@@ -57,7 +57,7 @@
   "dependencies": {
     "@sproot/common": "file:../common",
     "bcrypt": "^6.0.0",
-    "bme280": "github:jhoffi/bme280-typings",
+    "bme280": "^2.1.1",
     "bonjour-service": "^1.4.4",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
