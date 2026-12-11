@@ -3,6 +3,14 @@ import * as Constants from "@sproot/common/utility/Constants";
 
 const DATABASE_DEFAULT_PORT = 5432;
 
+/**
+ * Note that migrations always load from the compiled `dist` tree for development and production,
+ * never from `src`. Knex records each migration under its raw filename, extension included, so
+ * letting the extension vary by runtime would write `.ts` names in one run and `.js` names in the
+ * next against the same database, which knex then reports as a corrupt migration directory. The
+ * tradeoff is that `dist` has to be current before the server starts - both the `start` and
+ * `start:dev` scripts run `build` first for that reason.
+ */
 function getMigrationDirectory(extension: ".js" | ".ts"): string {
   const sourceRoot = extension === ".ts" ? "src" : "dist";
   return `${sourceRoot}/database/migrations`;
