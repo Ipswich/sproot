@@ -1,5 +1,6 @@
 import { configDotenv } from "dotenv";
-configDotenv();
+// dotenv keeps the first file that defines a key, so a local .env always wins over the committed template.
+configDotenv({ path: [".env", ".env.development"] });
 import bcrypt from "bcrypt";
 import cookieParser from "cookie-parser";
 import cors from "cors";
