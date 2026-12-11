@@ -16,13 +16,39 @@ Grab the `docker-compose.yaml` file (or clone the repo), and run `sudo docker co
 If you'd rather build the project yourself, clone the repo and edit the relevant lines in the `docker-compose.yaml` file and run `docker compose build [server | client]` from the root of the project.
 
 ## Running for Development
-### Server
-Because some of the libraries required to build the project are Linux specific, it's generally recommended to work inside of a docker container.
 
-You can easily spin up a development instance by running `sudo docker compose -f docker-compose.yml.development up -d` from the project's root. This will build and run the whole project, except with some extra packages preinstalled, and some tweaked development environment variables. You can then remote into (or attach your IDE to) the server's container (probably looks something like `sproot-server-1`). Once inside the container, navigate to `/sproot/server` and run `npm run start:dev` (or `npm run start` for no nodemon) to get things started.
+Some of the libraries this project builds against are Linux specific, so working inside of a container is generally recommended. There are two shortcuts for the pieces that don't need one.
 
-### Client
-Navigate to the `sproot/client` directory. If your api server is running on a different host, open `.env.development` and update `VITE_API_SERVER_URL` to contain your servers URL (i.e, `http://192.168.1.1`). Finally, run `npm run start:dev` to start the vite development server.
+### Everything in containers
+
+From the project's root:
+
+```
+sudo docker compose -f docker-compose.yaml.development up -d
+```
+
+This will build and run the whole project, except with some extra packages preinstalled, and some tweaked development environment variables. You can then remote into (or attach your IDE to) the server's container (probably looks something like `sproot-server-1`). Once inside the container, navigate to `/sproot/server` and run `npm run start:dev` (or `npm run start` for no nodemon) to get things started.
+
+If you only need the database, `up -d postgres pgadmin` brings up just those two services.
+
+### The client, on the host
+
+The client has no Linux specific dependencies, so it generally runs fine outside of a container. From the `client` directory, run `npm run start:dev`.
+
+Vite picks up `client/.env.development` on its own, so no setup is needed. If your api server is running on a different host, copy that file to `client/.env.local` and update `VITE_API_SERVER_URL` there (i.e, `http://192.168.1.1`) rather than editing it in place - `.env.local` is gitignored, so your edit won't dirty the working tree.
+
+### The server, on the host
+
+From the `server` directory, `npm run start:dev` runs against a Postgres instance with no setup at all. The server loads `server/.env.development` automatically, and a local `server/.env` will override it if you create one.
+
+Two things to have on the host:
+
+* A Postgres to connect to - the development compose file's database is the easiest way to get one: `sudo docker compose -f docker-compose.yaml.development up -d postgres pgadmin`
+* `postgresql-client` - some database maintenance queries shell out to `psql`, and without it you'll see `Failed to delete old database ...: spawn psql ENOENT`
+
+No hardware is required. The server boots and serves fine, and sensors that aren't present simply fail to read.
+
+One caveat that applies inside the container as well: knex reads migrations from the compiled `dist` tree, so a newly added migration file won't be picked up by nodemon's automatic restart. Stop `start:dev` and run it again so that it rebuilds.
 
 ## Parts
 Foremost, I'd like to note that my implementation is soldered. This can still be implemented on a breadboard if that's more your speed, though it'll change what parts you truly need and make it "difficult" to attach it to the 3D printed mount.

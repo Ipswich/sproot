@@ -89,7 +89,7 @@ src/
 - ESP32 Subcontrollers: REST-based communication for remote ESP32 devices (firmware updates via `POST /api/v2/subcontrollers/firmware/esp32/ota-update/:deviceId`)
 - Sensors: BME280, DS18B20, ADS1115 (Analog-to-digital sensor)
 
-## Environment Variables (`server/.env`)
+## Environment Variables (`server/.env.development`)
 
 ```
 NODE_ENV=development
@@ -106,7 +106,7 @@ DATABASE_PASSWORD=<db password>
 INTERSERVICE_AUTHENTICATION_KEY=<key>
 ```
 
-**Note:** Copy `server/.env.development` to `server/.env` before running. `server/.env` may contain secrets and is not currently git-ignored by the repository, so do not commit it unless ignore rules are added separately.
+**Note:** No copy step is required - the server reads `server/.env.development` automatically, and `server/.env` takes precedence when present. `server/.env` is already git-ignored, so it is safe for secrets; the committed template is not.
 
 ## TypeScript Configuration
 

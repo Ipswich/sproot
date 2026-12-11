@@ -142,7 +142,7 @@ npm run preview
 VITE_API_SERVER_URL=<your server URL>
 ```
 
-**Note:** Copy `client/.env.development` to `client/.env.local` before running.
+**Note:** Vite loads `client/.env.development` automatically, so no copy step is required. To override without modifying the tracked template, copy it to `client/.env.local` and edit that instead - it is git-ignored.
 
 ## Build Configuration
 
