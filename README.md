@@ -35,7 +35,7 @@ If you only need the database, `up -d postgres pgadmin` brings up just those two
 
 The client has no Linux specific dependencies, so it generally runs fine outside of a container. From the `client` directory, run `npm run start:dev`.
 
-Vite picks up `client/.env.development` on its own, so no setup is needed. If your api server is running on a different host, copy that file to `client/.env.local` and update `VITE_API_SERVER_URL` there (i.e, `http://192.168.1.1`) rather than editing it in place - `.env.local` is gitignored, so your edit won't dirty the working tree.
+Vite picks up `client/.env.development` on its own, so no setup is needed. If your api server is running on a different host, create `client/.env.development.local` and set `VITE_API_SERVER_URL` there (i.e, `http://192.168.1.1`) rather than editing the template in place. It is gitignored, and unlike `.env.local` it takes precedence over `.env.development`.
 
 ### The server, on the host
 
