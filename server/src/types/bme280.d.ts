@@ -2,19 +2,49 @@ declare module "bme280" {
   interface OpenOptions {
     i2cBusNumber?: number;
     i2cAddress?: number;
-    humidityOversampling?: number;
-    pressureOversampling?: number;
-    temperatureOversampling?: number;
-    filterCoefficient?: number;
+    humidityOversampling?: OVERSAMPLE;
+    pressureOversampling?: OVERSAMPLE;
+    temperatureOversampling?: OVERSAMPLE;
+    filterCoefficient?: FILTER;
+    standby?: STANDBY;
     forcedMode?: boolean;
-    standby?: number;
   }
 
   type data = {
-    temperature?: number;
-    humidity?: number;
-    pressure?: number;
+    temperature: number;
+    humidity: number;
+    pressure: number;
   };
+
+  // Values mirror the OVERSAMPLE/FILTER/STANDBY objects exported by bme280.js.
+  // The driver ships no type declarations of its own, so these are maintained here.
+  enum OVERSAMPLE {
+    SKIPPED = 0,
+    X1 = 1,
+    X2 = 2,
+    X4 = 3,
+    X8 = 4,
+    X16 = 5,
+  }
+
+  enum FILTER {
+    OFF = 0,
+    F2 = 1,
+    F4 = 2,
+    F8 = 3,
+    F16 = 4,
+  }
+
+  enum STANDBY {
+    MS_0_5 = 0,
+    MS_62_5 = 1,
+    MS_125 = 2,
+    MS_250 = 3,
+    MS_500 = 4,
+    MS_1000 = 5,
+    MS_10 = 6,
+    MS_20 = 7,
+  }
 
   interface Bme280 {
     read(): Promise<data>;
@@ -25,33 +55,7 @@ declare module "bme280" {
   }
 
   namespace bme280 {
-    export const OVERSAMPLE: {
-      X1: number;
-      X2: number;
-      X4: number;
-      X8: number;
-      X16: number;
-    };
-    export const FILTER: {
-      F1: number;
-      F2: number;
-      F4: number;
-      F8: number;
-      F16: number;
-    };
-    export const STANDBY: {
-      MS_0_5: number;
-      MS_62_5: number;
-      MS_125: number;
-      MS_250: number;
-      MS_500: number;
-      MS_1000: number;
-      MS_2000: number;
-      MS_4000: number;
-      MS_6000: number;
-      MS_7000: number;
-      MS_8000: number;
-    };
+    export { OVERSAMPLE, FILTER, STANDBY };
     export function open(options?: OpenOptions): Promise<Bme280>;
     export { Bme280 as Bme280 };
     export { data };

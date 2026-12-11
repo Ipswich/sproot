@@ -1,4 +1,4 @@
-FROM node:24.13.1-bookworm-slim AS build
+FROM node:26.15.0-bookworm-slim AS build
 
 ENV DEBIAN_FRONTEND=noninteractive
 
@@ -18,7 +18,7 @@ RUN npm ci --workspace=common --workspace=server \
   && rm -rf /sproot/node_modules \
   && npm ci --workspace=common --workspace=server --omit=dev
 
-FROM node:24.13.1-bookworm-slim
+FROM node:26.15.0-bookworm-slim
 
 # Copy node production dependencies
 COPY --from=build /sproot/node_modules /sproot/node_modules

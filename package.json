@@ -33,6 +33,9 @@
   },
   "author": "Ben Steele",
   "license": "ISC",
+  "allowScripts": {
+    "i2c-bus": true
+  },
   "workspaces": [
     "common",
     "server",
