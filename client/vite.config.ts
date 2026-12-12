@@ -15,7 +15,9 @@ export default defineConfig(({ mode }) => {
     },
     resolve: {
       alias: {
-        "@sproot/common": fileURLToPath(new URL("../common/src", import.meta.url)),
+        "@sproot/common": fileURLToPath(
+          new URL("../common/src", import.meta.url),
+        ),
       },
     },
     // Dev server only. The client calls the API on its own origin, and this forwards those
