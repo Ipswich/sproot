@@ -311,7 +311,7 @@ class SensorList {
     }
   }
 
-  async addSensorAsync(sensor: SDBSensor): Promise<void> {
+  async addSensorAsync(sensor: Omit<SDBSensor, "id">): Promise<void> {
     await this.#sensorsRepository.addAsync(sensor);
     await this.#eventBus.publishAsync(new SensorModifiedEvent({}));
   }

@@ -132,8 +132,8 @@ export default function NewSensorModal({
           return null;
         }
       },
-      address: (value: string) =>
-        !value || (value.length > 0 && value.length <= 64)
+      address: (value: string | null) =>
+        value && value.length <= 64
           ? null
           : "Address must be between 1 and 64 characters",
       pin: (value: string | null) =>

@@ -129,10 +129,14 @@ export default function NewOutputModal({
           return null;
         }
       },
-      address: (value: string) =>
-        !value || (value.length > 0 && value.length <= 64)
+      address: (value: string) => {
+        if (newOutputForm.values.model === Models.OUTPUT_GROUP) {
+          return null;
+        }
+        return value && value.length <= 64
           ? null
-          : "Address must be between 1 and 64 characters",
+          : "Address must be between 1 and 64 characters";
+      },
       deviceZoneId: (value: number | undefined) =>
         value == undefined || value > 0
           ? null

@@ -156,7 +156,11 @@ describe("OutputHandlers.ts tests", () => {
 
       const success = (await addAsync(mockRequest, mockResponse)) as SuccessResponse;
       assert.equal(success.statusCode, 201);
-      assert.deepEqual(success.content?.data, newOutput);
+      assert.deepEqual(success.content?.data, {
+        ...newOutput,
+        deviceZoneId: null,
+        parentOutputId: null,
+      });
       assert.equal(success.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
       assert.equal(success.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
       assert.isTrue(outputList.addOutputAsync.calledOnce);
@@ -170,7 +174,83 @@ describe("OutputHandlers.ts tests", () => {
         color: "#FF0000",
         automationTimeout: 60,
         subcontrollerId: null,
+        deviceZoneId: null,
+        parentOutputId: null,
       });
+    });
+
+    const validOutputBody = {
+      model: Models.PCA9685,
+      address: "0x40",
+      name: "test output",
+      pin: "0",
+      isPwm: false,
+      isInvertedPwm: false,
+      color: "#FF0000",
+      automationTimeout: 60,
+    };
+
+    it("should keep the device zone sent as a string or a number", async () => {
+      for (const sentZoneId of ["2", 2]) {
+        const mockRequest = {
+          app: {
+            get: (_dependency: string) => (_dependency === "outputList" ? outputList : undefined),
+          },
+          body: { ...validOutputBody, deviceZoneId: sentZoneId },
+        } as unknown as Request;
+
+        const success = (await addAsync(mockRequest, mockResponse)) as SuccessResponse;
+
+        assert.equal(success.statusCode, 201);
+        assert.strictEqual(outputList.addOutputAsync.lastCall.args[0].deviceZoneId, 2);
+      }
+    });
+
+    it("should store no device zone when the zone is cleared", async () => {
+      const mockRequest = {
+        app: {
+          get: (_dependency: string) => (_dependency === "outputList" ? outputList : undefined),
+        },
+        body: { ...validOutputBody, deviceZoneId: null },
+      } as unknown as Request;
+
+      const success = (await addAsync(mockRequest, mockResponse)) as SuccessResponse;
+
+      assert.equal(success.statusCode, 201);
+      assert.isNull(outputList.addOutputAsync.firstCall.args[0].deviceZoneId);
+    });
+
+    it("should return a 400 for an empty address or an invalid device zone", async () => {
+      const mockRequest = {
+        app: {
+          get: (_dependency: string) => (_dependency === "outputList" ? outputList : undefined),
+        },
+        originalUrl: "/api/v2/outputs",
+        body: { ...validOutputBody, address: "", deviceZoneId: "0" },
+      } as unknown as Request;
+
+      const error = (await addAsync(mockRequest, mockResponse)) as ErrorResponse;
+
+      assert.equal(error.statusCode, 400);
+      assert.deepEqual(error.error["details"], [
+        "Missing required field: address",
+        "Invalid deviceZoneId: 0",
+      ]);
+      assert.isTrue(outputList.addOutputAsync.notCalled);
+    });
+
+    it("should accept an empty address for an output group", async () => {
+      const mockRequest = {
+        app: {
+          get: (_dependency: string) => (_dependency === "outputList" ? outputList : undefined),
+        },
+        body: { ...validOutputBody, model: Models.OUTPUT_GROUP, address: "", pin: "" },
+      } as unknown as Request;
+
+      const success = (await addAsync(mockRequest, mockResponse)) as SuccessResponse;
+
+      assert.equal(success.statusCode, 201);
+      assert.isTrue(outputList.addOutputAsync.calledOnce);
     });
 
     it("should return a 400 and details for each missing required field", async () => {

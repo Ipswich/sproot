@@ -4,6 +4,7 @@ import { SuccessResponse, ErrorResponse } from "@sproot/api/v2/Responses";
 import { Request, Response } from "express";
 import { Models } from "@sproot/common/sensors/Models";
 import { SensorList } from "../../../../sensors/list/SensorList";
+import { parseDeviceZoneId } from "../../shared/parseDeviceZoneId";
 
 /**
  * Possible statusCodes: 200, 404
@@ -62,14 +63,18 @@ export async function addAsync(
   const sensorList = request.app.get(DI_KEYS.SensorList) as SensorList;
   let addSensorResponse: SuccessResponse | ErrorResponse;
 
-  const newSensor = {
+  const deviceZoneId = parseDeviceZoneId(request.body["deviceZoneId"]);
+  const newSensor: Omit<SDBSensor, "id"> = {
     name: request.body["name"],
     model: request.body["model"],
     subcontrollerId: request.body["subcontrollerId"],
     address: request.body["address"],
     color: request.body["color"],
     pin: request.body["pin"],
-  } as SDBSensor;
+    deviceZoneId: deviceZoneId.valid ? deviceZoneId.value : null,
+    lowCalibrationPoint: null,
+    highCalibrationPoint: null,
+  };
 
   const missingFields: Array<string> = [];
   if (newSensor.name == undefined || newSensor.name == null) {
@@ -97,8 +102,11 @@ export async function addAsync(
     }
   }
 
-  if (newSensor.address == undefined || newSensor.address == null) {
+  if (typeof newSensor.address !== "string" || newSensor.address.trim() === "") {
     missingFields.push("Missing required field: address");
+  }
+  if (!deviceZoneId.valid) {
+    missingFields.push(`Invalid deviceZoneId: ${String(request.body["deviceZoneId"])}`);
   }
 
   if (missingFields.length > 0) {

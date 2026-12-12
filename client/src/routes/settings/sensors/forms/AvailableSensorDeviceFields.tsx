@@ -53,23 +53,34 @@ export default function AvailableSensorDeviceFields({
   });
 
   const devices = useMemo(() => getDevices.data ?? [], [getDevices.data]);
-  const selectedDevice =
-    devices.find((device) => device.address === form.values.address) ??
-    devices[0];
+  const selectedDevice = devices.find(
+    (device) => device.address === form.values.address,
+  );
   const pinOptions = (selectedDevice?.pins ?? []).map((pin) => ({
     label: pin,
     value: pin,
   }));
   const showsPinSelect = PIN_MODELS.has(form.values.model);
+  const keepsSavedAddress =
+    selectedSensor !== undefined &&
+    form.values.model === selectedSensor.model &&
+    form.values.address === selectedSensor.address;
 
   useEffect(() => {
-    if (devices.length === 0) {
+    const [firstDevice] = devices;
+    if (!firstDevice) {
       return;
     }
 
     if (!selectedDevice) {
-      form.setFieldValue("address", devices[0]?.address ?? null);
-      form.setFieldValue("pin", devices[0]?.pins?.[0] ?? null);
+      if (keepsSavedAddress) {
+        return;
+      }
+      form.setFieldValue("address", firstDevice.address);
+      form.setFieldValue(
+        "pin",
+        showsPinSelect ? (firstDevice.pins?.[0] ?? null) : null,
+      );
       return;
     }
 
@@ -83,7 +94,14 @@ export default function AvailableSensorDeviceFields({
     if (!(selectedDevice.pins ?? []).includes(form.values.pin ?? "")) {
       form.setFieldValue("pin", selectedDevice.pins?.[0] ?? null);
     }
-  }, [devices, selectedDevice, showsPinSelect, form, form.values.pin]);
+  }, [
+    devices,
+    selectedDevice,
+    showsPinSelect,
+    keepsSavedAddress,
+    form,
+    form.values.pin,
+  ]);
 
   return (
     <>

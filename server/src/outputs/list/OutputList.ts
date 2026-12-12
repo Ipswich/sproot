@@ -372,7 +372,7 @@ class OutputList implements AsyncDisposable {
     });
   }
 
-  async addOutputAsync(output: SDBOutput): Promise<number> {
+  async addOutputAsync(output: Omit<SDBOutput, "id">): Promise<number> {
     const newOutputId = await this.#outputsRepository.addAsync(output);
     await this.#eventBus.publishAsync(new OutputModifiedEvent({}));
     return newOutputId;

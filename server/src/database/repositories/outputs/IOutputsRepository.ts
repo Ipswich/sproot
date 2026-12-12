@@ -6,7 +6,7 @@ import { OutputDataQueryRequest, OutputDataQueryResponse } from "@sproot/api/v2/
 export interface IOutputsRepository {
   getAllAsync(): Promise<SDBOutput[]>;
   getByIdAsync(id: number): Promise<SDBOutput[]>;
-  addAsync(output: SDBOutput): Promise<number>;
+  addAsync(output: Omit<SDBOutput, "id">): Promise<number>;
   updateAsync(output: SDBOutput): Promise<void>;
   deleteAsync(id: number): Promise<void>;
   updateLastOutputStateAsync(output: {

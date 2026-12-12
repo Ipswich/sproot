@@ -174,10 +174,14 @@ export default function EditTable({
           return null;
         }
       },
-      address: (value: string) =>
-        !value || (value.length > 0 && value.length <= 64)
+      address: (value: string) => {
+        if (updateOutputForm.values.model === Models.OUTPUT_GROUP) {
+          return null;
+        }
+        return value && value.length <= 64
           ? null
-          : "Address must be between 1 and 64 characters",
+          : "Address must be between 1 and 64 characters";
+      },
       pin: (value: string) =>
         value != null && value != undefined ? null : "Pin must be defined",
       isPwm: (value: boolean) =>
