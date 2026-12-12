@@ -61,7 +61,7 @@ The root format check prints one result per workspace; judge it by its exit code
 
 ## CI and releases
 
-- `Test.yaml`, on every push: Prettier check, ESLint, and the unit and API tests (against a Postgres container) as parallel jobs. The lint and test jobs have a 5 minute limit. A new push to the same branch cancels the run still in progress.
+- `Test.yaml`, on every push: Prettier check, ESLint, and the unit and API tests (against a Postgres container) as parallel jobs. Each job has a 5 minute limit. A new push to the same branch cancels the run still in progress.
 - `SystemTest.yaml`, on pull requests to `main`: builds and starts the production compose stack.
 - `Publish-Release.yaml`, on `v*` tags: the tag must match the root `package.json` version and point to a commit on `main`. Builds and pushes `ghcr.io/ipswich/sproot-server` and `ghcr.io/ipswich/sproot-client`.
 - Pull requests are squash-merged, so the PR title becomes the commit subject on `main`.

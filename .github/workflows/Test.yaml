@@ -31,6 +31,7 @@ jobs:
   prettier:
     name: Style Check
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v6
       - name: Use Node.js
@@ -52,6 +53,7 @@ jobs:
         uses: actions/setup-node@v6
         with:
           node-version-file: .nvmrc
+          cache: npm
       - name: Install dependencies
         run: npm ci
       - name: Run ESLint
@@ -67,6 +69,7 @@ jobs:
         uses: actions/setup-node@v6
         with:
           node-version-file: .nvmrc
+          cache: npm
       - name: Build PostgreSQL image
         run: docker build -f ./postgres/Dockerfile -t sproot-postgres:ci .
       - name: Start PostgreSQL
