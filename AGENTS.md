@@ -109,7 +109,7 @@ When using `docker-compose.yaml.development`:
 
 **Server (`server/.env.development`):**
 
-The server loads env via `dotenv/config`, which reads `server/.env` by default. Copy `server/.env.development` to `server/.env` (or set `DOTENV_CONFIG_PATH=.env.development`) before running locally. **Do not commit any `.env` files to version control; ensure `server/.env` (and other `.env*` files) are listed in `.gitignore`.**
+The server calls `configDotenv()` with a path list, so it reads `server/.env` first and falls back to the committed `server/.env.development`. No copy step is needed to run locally - create `server/.env` only when you want to override the template. `.gitignore` already covers `server/.env` and the other `.env*` variants; **do not put real secrets in the committed template.**
 
 ```
 NODE_ENV=development
@@ -128,8 +128,11 @@ INTERSERVICE_AUTHENTICATION_KEY=<key>
 
 **Client (`client/.env.development`):**
 ```
-VITE_API_SERVER_URL=<your server URL>
+VITE_API_SERVER_URL=""                    # empty: call the API on the page's own origin
+API_PROXY_TARGET=http://localhost:3000    # where the Vite dev server forwards /api
 ```
+
+Override `API_PROXY_TARGET` in the git-ignored `client/.env.development.local` to use a backend on another machine.
 
 ## Frontend Architecture
 
