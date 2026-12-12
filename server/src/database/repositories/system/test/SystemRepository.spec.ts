@@ -1,0 +1,146 @@
+import { assert } from "chai";
+import { Knex } from "knex";
+import * as sinon from "sinon";
+import * as winston from "winston";
+import { SystemRepository } from "../SystemRepository";
+
+const AGGREGATE_TABLES = [
+  "sensor_data_5m",
+  "sensor_data_1h",
+  "sensor_data_1d",
+  "output_data_5m",
+  "output_data_1h",
+  "output_data_1d",
+];
+
+function createLockError(): Error & { code: string } {
+  return Object.assign(new Error("due to a concurrent refresh"), { code: "55P03" });
+}
+
+function createConnection(oldest: Date | null, raw: sinon.SinonStub): Knex {
+  const connection = () => ({ min: sinon.stub().resolves([{ oldest }]) });
+  return Object.assign(connection, { raw }) as unknown as Knex;
+}
+
+function createLogger() {
+  return { info: sinon.stub(), error: sinon.stub() };
+}
+
+describe("SystemRepository", () => {
+  describe("refreshAllAggregateTablesAsync", () => {
+    let clock: sinon.SinonFakeTimers;
+
+    beforeEach(() => {
+      clock = sinon.useFakeTimers({ now: new Date(2026, 11, 12, 12, 0, 0), toFake: ["Date"] });
+    });
+
+    afterEach(() => {
+      clock.restore();
+      sinon.restore();
+    });
+
+    it("refreshes each aggregate from its oldest row in monthly windows", async () => {
+      const raw = sinon.stub().resolves();
+      const logger = createLogger();
+      const repository = new SystemRepository(
+        createConnection(new Date(2026, 10, 20, 8, 0, 0), raw),
+      );
+
+      await repository.refreshAllAggregateTablesAsync(logger as unknown as winston.Logger);
+
+      assert.equal(raw.callCount, AGGREGATE_TABLES.length * 2);
+      assert.deepEqual(raw.firstCall.args[1], [
+        "sensor_data_5m",
+        "2026-12-01T00:00:00",
+        "2026-12-12T12:00:00",
+      ]);
+      assert.deepEqual(raw.secondCall.args[1], [
+        "sensor_data_5m",
+        "2026-11-20T08:00:00",
+        "2026-12-01T00:00:00",
+      ]);
+      assert.deepEqual(
+        raw.getCalls().map((call) => call.args[1][0]),
+        AGGREGATE_TABLES.flatMap((table) => [table, table]),
+      );
+      assert.isTrue(
+        logger.info.calledWith(
+          "Refreshed sensor_data_5m: 2026-11-20T08:00:00 to 2026-12-12T12:00:00",
+        ),
+      );
+      assert.isTrue(logger.error.notCalled);
+    });
+
+    it("retries a window while a concurrent refresh holds the lock", async () => {
+      const raw = sinon.stub().resolves();
+      raw.onFirstCall().rejects(createLockError());
+      raw.onSecondCall().rejects(createLockError());
+      const logger = createLogger();
+      const repository = new SystemRepository(
+        createConnection(new Date(2026, 11, 5, 0, 0, 0), raw),
+        { retryDelayMs: 0 },
+      );
+
+      await repository.refreshAllAggregateTablesAsync(logger as unknown as winston.Logger);
+
+      assert.equal(raw.callCount, AGGREGATE_TABLES.length + 2);
+      assert.isTrue(logger.error.notCalled);
+      assert.isTrue(
+        logger.info.calledWith(
+          "Refreshed sensor_data_5m: 2026-12-05T00:00:00 to 2026-12-12T12:00:00",
+        ),
+      );
+    });
+
+    it("logs a window that fails and carries on with the other aggregates", async () => {
+      const failure = Object.assign(new Error("relation does not exist"), { code: "42P01" });
+      const raw = sinon.stub().resolves();
+      raw.onFirstCall().rejects(failure);
+      const logger = createLogger();
+      const repository = new SystemRepository(
+        createConnection(new Date(2026, 11, 5, 0, 0, 0), raw),
+        { retryDelayMs: 0 },
+      );
+
+      await repository.refreshAllAggregateTablesAsync(logger as unknown as winston.Logger);
+
+      assert.equal(raw.callCount, AGGREGATE_TABLES.length);
+      assert.isTrue(
+        logger.error.calledWith(
+          "Failed to refresh sensor_data_5m chunk 2026-12-05T00:00:00 to 2026-12-12T12:00:00:",
+          failure,
+        ),
+      );
+      assert.isFalse(logger.info.calledWithMatch(/^Refreshed sensor_data_5m/));
+      assert.isTrue(logger.info.calledWithMatch(/^Refreshed sensor_data_1h/));
+    });
+
+    it("gives up on a window after the maximum number of attempts", async () => {
+      const raw = sinon.stub().resolves();
+      raw.onCall(0).rejects(createLockError());
+      raw.onCall(1).rejects(createLockError());
+      const logger = createLogger();
+      const repository = new SystemRepository(
+        createConnection(new Date(2026, 11, 5, 0, 0, 0), raw),
+        { maxAttempts: 2, retryDelayMs: 0 },
+      );
+
+      await repository.refreshAllAggregateTablesAsync(logger as unknown as winston.Logger);
+
+      assert.isTrue(logger.error.calledOnce);
+      assert.equal((logger.error.firstCall.args[1] as { code: string }).code, "55P03");
+      assert.equal(raw.callCount, AGGREGATE_TABLES.length + 1);
+    });
+
+    it("skips aggregates whose raw table has no rows", async () => {
+      const raw = sinon.stub().resolves();
+      const logger = createLogger();
+      const repository = new SystemRepository(createConnection(null, raw));
+
+      await repository.refreshAllAggregateTablesAsync(logger as unknown as winston.Logger);
+
+      assert.isTrue(raw.notCalled);
+      assert.isTrue(logger.info.calledWith("Aggregate table refresh complete"));
+    });
+  });
+});

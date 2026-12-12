@@ -3,9 +3,16 @@ import type { ISystemRepository } from "./ISystemRepository";
 import { Knex } from "knex";
 import * as winston from "winston";
 import { BaseKnexRepository } from "../utils/BaseKnexRepository";
+import {
+  refreshContinuousAggregateAsync,
+  RefreshOptions,
+} from "../../ContinuousAggregateUtilities";
 
 export class SystemRepository extends BaseKnexRepository implements ISystemRepository {
-  constructor(connection: Knex) {
+  constructor(
+    connection: Knex,
+    private readonly refreshRetryOptions: Pick<RefreshOptions, "maxAttempts" | "retryDelayMs"> = {},
+  ) {
     super(connection);
   }
 
@@ -145,52 +152,53 @@ export class SystemRepository extends BaseKnexRepository implements ISystemRepos
 
     let windowEnd = new Date();
     let windowStart = this.alignToMonth(windowEnd);
-    let minStart: string | null = null;
-    let maxEnd: string | null = null;
+    const refreshed: { minStart: string | null; maxEnd: string | null } = {
+      minStart: null,
+      maxEnd: null,
+    };
 
     while (windowStart > oldestTime) {
-      const startStr = this.formatDbDate(windowStart);
-      const endStr = this.formatDbDate(windowEnd);
-      try {
-        await this.connection.raw(
-          `CALL refresh_continuous_aggregate('${tableName}', '${startStr}', '${endStr}');`,
-        );
-        if (minStart === null || startStr < minStart) {
-          minStart = startStr;
-        }
-        if (maxEnd === null || endStr > maxEnd) {
-          maxEnd = endStr;
-        }
-      } catch (error) {
-        logger.error(`Failed to refresh ${tableName} chunk ${startStr} to ${endStr}:`, error);
-      }
+      await this.refreshAggregateChunkAsync(tableName, windowStart, windowEnd, refreshed, logger);
       windowEnd = windowStart;
       windowStart = new Date(windowStart.getFullYear(), windowStart.getMonth() - 1, 1, 0, 0, 0, 0);
     }
 
     if (windowStart <= oldestTime) {
-      const startStr = this.formatDbDate(oldestTime);
-      const endStr = this.formatDbDate(windowEnd);
-      try {
-        await this.connection.raw(
-          `CALL refresh_continuous_aggregate('${tableName}', '${startStr}', '${endStr}');`,
-        );
-        if (minStart === null || startStr < minStart) {
-          minStart = startStr;
-        }
-        if (maxEnd === null || endStr > maxEnd) {
-          maxEnd = endStr;
-        }
-      } catch (error) {
-        logger.error(`Failed to refresh ${tableName} chunk ${startStr} to ${endStr}:`, error);
-      }
+      await this.refreshAggregateChunkAsync(tableName, oldestTime, windowEnd, refreshed, logger);
     }
 
-    if (minStart === null || maxEnd === null) {
+    if (refreshed.minStart === null || refreshed.maxEnd === null) {
       return null;
     }
 
-    return { tableName, minStart, maxEnd };
+    return { tableName, minStart: refreshed.minStart, maxEnd: refreshed.maxEnd };
+  }
+
+  /** Refreshes one window of an aggregate and widens the refreshed range on success. */
+  private async refreshAggregateChunkAsync(
+    tableName: string,
+    windowStart: Date,
+    windowEnd: Date,
+    refreshed: { minStart: string | null; maxEnd: string | null },
+    logger: winston.Logger,
+  ): Promise<void> {
+    const startStr = this.formatDbDate(windowStart);
+    const endStr = this.formatDbDate(windowEnd);
+    try {
+      await refreshContinuousAggregateAsync(this.connection, tableName, {
+        windowStart: startStr,
+        windowEnd: endStr,
+        ...this.refreshRetryOptions,
+      });
+      if (refreshed.minStart === null || startStr < refreshed.minStart) {
+        refreshed.minStart = startStr;
+      }
+      if (refreshed.maxEnd === null || endStr > refreshed.maxEnd) {
+        refreshed.maxEnd = endStr;
+      }
+    } catch (error) {
+      logger.error(`Failed to refresh ${tableName} chunk ${startStr} to ${endStr}:`, error);
+    }
   }
 
   private alignToMonth(date: Date): Date {

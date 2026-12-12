@@ -55,7 +55,10 @@ before(async function () {
 });
 
 after(async () => {
-  await gracefulHaltAsync(server, app, async () => {});
+  // When setup fails, mainAsync has already released what it opened and there is no server.
+  if (app && server) {
+    await gracefulHaltAsync(server, app, async () => {});
+  }
   sinon.restore();
   console.log("Server closed!");
 });
