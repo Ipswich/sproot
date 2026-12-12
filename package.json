@@ -41,5 +41,8 @@
     "server",
     "client",
     "docs"
-  ]
+  ],
+  "devDependencies": {
+    "prettier": "3.10.2"
+  }
 }

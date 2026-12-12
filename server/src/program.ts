@@ -1,5 +1,6 @@
 import { configDotenv } from "dotenv";
-// dotenv keeps the first file that defines a key, so a local .env always wins over the committed template.
+// Runs before the imports below because some of them read process.env as they load. dotenv keeps
+// the first file that defines a key, so a local .env overrides the committed template.
 configDotenv({ path: [".env", ".env.development"] });
 import bcrypt from "bcrypt";
 import cookieParser from "cookie-parser";

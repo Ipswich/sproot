@@ -35,6 +35,8 @@ jobs:
         uses: actions/setup-node@v6
         with:
           node-version: ${{ env.NODE_VERSION }}
+      - name: Install Prettier
+        run: npm ci --workspaces=false
       - name: Check code style
         run: npm run prettier:check
 
