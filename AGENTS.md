@@ -29,7 +29,8 @@ Run from the repository root unless noted. Node 26.15.0 with npm 12 (`.nvmrc`).
 | Unit tests (common + server) | `npm test` |
 | API tests (needs Postgres) | `npm run test:api` |
 | Format | `npm run prettier:write` |
-| Check formatting (what CI runs) | `npm run prettier:check` |
+| Check formatting | `npm run prettier:check` |
+| Everything CI checks (format, unit, API) | `npm run check` |
 | Server dev mode | `npm run start:dev:server` |
 | Client dev server (port 5173) | `npm run start:dev:client` |
 

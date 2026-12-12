@@ -6,14 +6,13 @@
   "module": "dist/index.js",
   "types": "dist/index.d.ts",
   "scripts": {
-    "build": "tsc --build --verbose",
+    "build": "tsc --build",
     "clean": "rimraf tsconfig.tsbuildinfo && rimraf ./dist",
-    "lint": "npx eslint ./src",
+    "lint": "eslint ./src",
     "coverage": "nyc npm run test",
-    "prettier:write": "npm exec -- prettier . --write",
-    "prettier:check": "npm exec -- prettier . --check",
-    "test": "mocha -r ts-node/register --colors ./src/**/*.spec.ts",
-    "check": "npm run prettier:check && mocha -r ts-node/register --colors ./src/**/*.spec.ts"
+    "prettier:write": "prettier . --write",
+    "prettier:check": "prettier . --check",
+    "test": "mocha -r ts-node/register --colors './src/**/*.spec.ts'"
   },
   "author": "Ben Steele",
   "license": "ISC",
