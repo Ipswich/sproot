@@ -6,6 +6,7 @@ import bcrypt from "bcrypt";
 import cookieParser from "cookie-parser";
 import cors from "cors";
 import express, { Express } from "express";
+import { Knex } from "knex";
 import * as winston from "winston";
 
 import * as Constants from "@sproot/common/utility/Constants";
@@ -35,21 +36,43 @@ import { MemoryEventBus } from "./eventbus/MemoryEventBus";
 import { LogHistoryService } from "./system/LogHistoryService";
 import { SettingsService } from "./settings/SettingsService";
 import { RetentionService } from "./retention/RetentionService";
-import { addLogStreamingTransport } from "./logger";
+import { addLogStreamingTransport, DebugLoggingController } from "./logger";
 import { TimeExpressionResolver } from "./automation/conditions/TimeExpressionResolver";
 import { DebugLoggingService } from "./system/DebugLoggingService";
+import { disposeAppAsync } from "./system/AppDisposal";
 
 export default async function setupAsync(): Promise<Express> {
   const app = express();
   const { logger, debugLoggingController } = setupLogger(app);
   const profiler = logger.startTimer();
   logger.info("Initializing sproot app. . .");
+  app.set(DI_KEYS.Logger, logger);
   const knexConnection = await getKnexConnectionAsync();
   app.set(DI_KEYS.KnexConnection, knexConnection);
 
+  try {
+    await initializeServicesAsync(app, knexConnection, logger, debugLoggingController);
+  } catch (error) {
+    await disposeAppAsync(app);
+    throw error;
+  }
+
+  profiler.done({
+    message: "Sproot server initialization time",
+    level: "debug",
+  });
+
+  return app;
+}
+
+async function initializeServicesAsync(
+  app: Express,
+  knexConnection: Knex,
+  logger: winston.Logger,
+  debugLoggingController: DebugLoggingController,
+): Promise<void> {
   const sprootDB = new SprootDB(knexConnection);
   app.set(DI_KEYS.SprootDB, sprootDB);
-  app.set(DI_KEYS.Logger, logger);
 
   await defaultUserCheck(sprootDB, logger);
 
@@ -167,13 +190,6 @@ export default async function setupAsync(): Promise<Express> {
   ApiRootV2(app);
 
   await retentionService.reconcileAllAsync();
-
-  profiler.done({
-    message: "Sproot server initialization time",
-    level: "debug",
-  });
-
-  return app;
 }
 
 export async function gracefulHaltAsync(
@@ -185,49 +201,15 @@ export async function gracefulHaltAsync(
   logger.info("Shutting down...");
   server.closeAllConnections();
   server.close(async () => {
-    app.get(DI_KEYS.MdnsService)[Symbol.dispose]();
-    // Stop updating database and sensors
-    await app.get(DI_KEYS.DatabaseUpdateCronJob).stop();
-    await app.get(DI_KEYS.AutomationsCronJob).stop();
-    await app.get(DI_KEYS.BackupCronJob).stop();
-    try {
-      // Cleanup Cameras
-      await app.get(DI_KEYS.CameraManager)[Symbol.asyncDispose]();
-
-      // Cleanup sensors and turn off outputs
-      await app.get(DI_KEYS.SensorList)[Symbol.asyncDispose]();
-      await app.get(DI_KEYS.OutputList)[Symbol.asyncDispose]();
-
-      // Cleanup system status monitor
-      app.get(DI_KEYS.SystemStatusMonitor)[Symbol.dispose]();
-
-      // Cleanup notification action manager
-      app.get(DI_KEYS.NotificationActionManager)[Symbol.dispose]();
-
-      // Cleanup log history service (unsubscribes from event bus)
-      app.get(DI_KEYS.LogHistoryService)[Symbol.dispose]();
-
-      // Cleanup debug logging settings service (unsubscribes from event bus)
-      app.get(DI_KEYS.DebugLoggingService)[Symbol.dispose]();
-
-      // Cleanup retention service (unsubscribes from event bus)
-      app.get(DI_KEYS.RetentionService)[Symbol.dispose]();
-
-      // Close database connection
-      await app.get(DI_KEYS.SprootDB)[Symbol.asyncDispose]();
-    } catch (err) {
-      //Dgaf, swallow anything, we're shutting down anyway.
-      logger.error(err);
-    } finally {
-      if (afterHalt) {
-        await afterHalt();
-      }
-      // Give everything a hot sec to finish whatever it's up to - call backs really mess with just calling process.exit.
-      setTimeout(() => {
-        logger.info("Done! See you next time!");
-        process.exit(0);
-      }, 250);
+    await disposeAppAsync(app);
+    if (afterHalt) {
+      await afterHalt();
     }
+    // Give everything a hot sec to finish whatever it's up to - call backs really mess with just calling process.exit.
+    setTimeout(() => {
+      logger.info("Done! See you next time!");
+      process.exit(0);
+    }, 250);
   });
 }
 

@@ -1,9 +1,26 @@
 import { Models } from "@sproot/common/outputs/Models";
 import { Knex } from "knex";
 import { toDbDate } from "../../utils/dateUtils";
+import {
+  pauseContinuousAggregatePoliciesAsync,
+  refreshContinuousAggregateAsync,
+} from "../ContinuousAggregateUtilities";
 import { SprootDB } from "../SprootDB";
 
+const CONTINUOUS_AGGREGATE_VIEWS = [
+  "sensor_data_5m",
+  "sensor_data_1h",
+  "sensor_data_1d",
+  "output_data_5m",
+  "output_data_1h",
+  "output_data_1d",
+];
+
 export async function seed(knex: Knex): Promise<void> {
+  // The seed refreshes the aggregates itself, and a policy run on the same aggregate makes that
+  // refresh fail.
+  await pauseContinuousAggregatePoliciesAsync(knex);
+
   console.log("Truncating tables...");
 
   const tables = await getSeedTableNamesAsync(knex);
@@ -285,13 +302,9 @@ export async function seed(knex: Knex): Promise<void> {
   // Bulk seed data spanning 3 days for aggregate tests
   await generateDataQuerySeedData(knex, new SprootDB(knex));
 
-  // Refresh continuous aggregates so downsample: "1h"/"1d" sees seeded data
-  await knex.raw(`CALL refresh_continuous_aggregate('sensor_data_5m', NULL, NULL);`);
-  await knex.raw(`CALL refresh_continuous_aggregate('sensor_data_1h', NULL, NULL);`);
-  await knex.raw(`CALL refresh_continuous_aggregate('sensor_data_1d', NULL, NULL);`);
-  await knex.raw(`CALL refresh_continuous_aggregate('output_data_5m', NULL, NULL);`);
-  await knex.raw(`CALL refresh_continuous_aggregate('output_data_1h', NULL, NULL);`);
-  await knex.raw(`CALL refresh_continuous_aggregate('output_data_1d', NULL, NULL);`);
+  for (const viewName of CONTINUOUS_AGGREGATE_VIEWS) {
+    await refreshContinuousAggregateAsync(knex, viewName);
+  }
 
   console.log("Seeding complete.");
 }
