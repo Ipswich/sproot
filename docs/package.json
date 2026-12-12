@@ -7,15 +7,13 @@
     "start": "docusaurus start",
     "build": "docusaurus build",
     "swizzle": "docusaurus swizzle",
-    "deploy": "docusaurus deploy",
     "clear": "docusaurus clear",
     "serve": "docusaurus serve",
-    "write-translations": "docusaurus write-translations",
     "write-heading-ids": "docusaurus write-heading-ids",
     "typecheck": "tsc",
     "clean": "rimraf build",
-    "prettier:write": "npm exec -- prettier . --write",
-    "prettier:check": "npm exec -- prettier . --check"
+    "prettier:write": "prettier . --write",
+    "prettier:check": "prettier . --check"
   },
   "dependencies": {
     "@docusaurus/core": "3.10.2",

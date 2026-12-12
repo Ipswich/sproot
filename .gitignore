@@ -72,9 +72,7 @@ web_modules/
 # Yarn Integrity file
 .yarn-integrity
 
-# dotenv environment variable files. A pattern with no slash matches at any
-# depth, so these cover every workspace rather than only the server. The
-# .env.development templates are tracked on purpose and are deliberately absent.
+# dotenv environment variable files
 .env
 .env.test
 .env.production
@@ -144,6 +142,7 @@ docker_volumes/
 /docs/build
 .prompts/**.superpowers
 .opencode/
+.plans/
 .superpowers
 ANCHOR.md
 .camera-venv

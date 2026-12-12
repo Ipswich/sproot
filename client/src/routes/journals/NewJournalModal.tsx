@@ -133,7 +133,6 @@ export default function NewJournalModal({
                   // ignore
                 }
               } catch (e) {
-                // eslint-disable-next-line no-console
                 console.error("Error applying tags after creation", e);
               }
             }

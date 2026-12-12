@@ -1,6 +1,3 @@
-import { configDotenv } from "dotenv";
-// dotenv keeps the first file that defines a key, so a local .env always wins over the committed template.
-configDotenv({ path: [".env", ".env.development"] });
 import mainAsync, { gracefulHaltAsync } from "./program";
 import { DI_KEYS } from "./utils/DependencyInjectionConstants";
 import { ISprootDB } from "./database/ISprootDB";
