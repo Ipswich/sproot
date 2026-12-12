@@ -30,13 +30,14 @@ Run from the repository root unless noted. Node 26.15.0 with npm 12 (`.nvmrc`).
 | API tests (needs Postgres) | `npm run test:api` |
 | Format | `npm run prettier:write` |
 | Check formatting | `npm run prettier:check` |
+| Lint | `npm run lint` |
 | Everything CI checks (format, unit, API) | `npm run check` |
 | Server dev mode | `npm run start:dev:server` |
 | Client dev server (port 5173) | `npm run start:dev:client` |
 
 The root format check prints one result per workspace; judge it by its exit code, not its last line.
 
-`npm run lint` does not currently work: the ESLint configs are legacy `.eslintrc` files, which ESLint 10 no longer reads.
+`npm run lint` runs ESLint (flat config, `eslint.config.*` in each workspace) but still fails on existing violations, so CI does not run it. Don't add new violations in files you touch.
 
 ## Running locally
 

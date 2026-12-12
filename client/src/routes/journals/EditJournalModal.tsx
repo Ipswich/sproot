@@ -167,7 +167,6 @@ export default function EditJournalModal({
         // ignore
       }
     } catch (e) {
-      // eslint-disable-next-line no-console
       console.error("Error applying tag changes", e);
     }
     setIsUpdating(false);

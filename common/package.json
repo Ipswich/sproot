@@ -17,14 +17,13 @@
   "author": "Ben Steele",
   "license": "ISC",
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@istanbuljs/nyc-config-typescript": "^1.0.2",
     "@types/chai": "^5.2.3",
     "@types/chai-as-promised": "^8.0.2",
     "@types/mocha": "^10.0.10",
     "@types/node": "^26.2.0",
     "@types/sinon": "^22.0.0",
-    "@typescript-eslint/eslint-plugin": "^8.66.0",
-    "@typescript-eslint/parser": "^8.66.0",
     "chai": "^6.2.2",
     "chai-as-promised": "^8.0.2",
     "eslint": "^10.8.1",
@@ -34,7 +33,8 @@
     "sinon": "^22.1.0",
     "source-map-support": "^0.5.21",
     "ts-node": "^10.9.2",
-    "typescript": "^6.0.3"
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.75.0"
   },
   "dependencies": {
     "winston": "^3.19.0"

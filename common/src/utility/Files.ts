@@ -70,7 +70,7 @@ export async function sortDirectoryByStatsAsync(
     return fileStats.map((f) => {
       return { name: path.join(directoryPath, f.file), stats: f.stats };
     });
-  } catch (error) {
+  } catch {
     return null;
   }
 }
