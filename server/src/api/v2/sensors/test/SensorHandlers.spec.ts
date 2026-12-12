@@ -104,7 +104,7 @@ describe("SensorHandlers.ts tests", () => {
     let sensorList: sinon.SinonStubbedInstance<SensorList>;
     beforeEach(() => {
       sensorList = sinon.createStubInstance(SensorList);
-      sensorList.addSensorAsync.resolves();
+      sensorList.addSensorAsync.resolves(7);
     });
 
     afterEach(() => {
@@ -136,10 +136,20 @@ describe("SensorHandlers.ts tests", () => {
         body: newSensor,
       } as unknown as Request;
 
+      const defaultFields = {
+        deviceZoneId: null,
+        lowCalibrationPoint: null,
+        highCalibrationPoint: null,
+      };
       let success = (await addAsync(mockRequest, mockResponse)) as SuccessResponse;
 
       assert.equal(success.statusCode, 201);
-      assert.deepEqual(success.content?.data, { ...newSensor, pin: undefined });
+      assert.deepEqual(success.content?.data, {
+        ...newSensor,
+        ...defaultFields,
+        pin: undefined,
+        id: 7,
+      });
       assert.equal(success.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
       assert.equal(success.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
       assert.isTrue(sensorList.addSensorAsync.calledOnce);
@@ -150,11 +160,81 @@ describe("SensorHandlers.ts tests", () => {
       newSensor.pin = "4";
       success = (await addAsync(mockRequest, mockResponse)) as SuccessResponse;
       assert.equal(success.statusCode, 201);
-      assert.deepEqual(success.content?.data, newSensor);
+      assert.deepEqual(success.content?.data, { ...newSensor, ...defaultFields, id: 7 });
       assert.equal(success.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
       assert.equal(success.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
       assert.isTrue(sensorList.addSensorAsync.calledTwice);
-      assert.isTrue(sensorList.addSensorAsync.secondCall.calledWithExactly(newSensor));
+      assert.deepEqual(sensorList.addSensorAsync.secondCall.args[0], {
+        ...newSensor,
+        ...defaultFields,
+      });
+    });
+
+    it("should keep the device zone sent as a string or a number", async () => {
+      for (const sentZoneId of ["2", 2]) {
+        const mockRequest = {
+          app: {
+            get: (_dependency: string) => (_dependency === "sensorList" ? sensorList : undefined),
+          },
+          body: {
+            name: "zoned sensor",
+            model: Models.BME280,
+            address: "0x76",
+            color: "#000000",
+            deviceZoneId: sentZoneId,
+          },
+        } as unknown as Request;
+
+        const success = (await addAsync(mockRequest, mockResponse)) as SuccessResponse;
+
+        assert.equal(success.statusCode, 201);
+        assert.strictEqual(sensorList.addSensorAsync.lastCall.args[0].deviceZoneId, 2);
+      }
+    });
+
+    it("should store no device zone when the zone is cleared", async () => {
+      const mockRequest = {
+        app: {
+          get: (_dependency: string) => (_dependency === "sensorList" ? sensorList : undefined),
+        },
+        body: {
+          name: "unzoned sensor",
+          model: Models.BME280,
+          address: "0x76",
+          color: "#000000",
+          deviceZoneId: "",
+        },
+      } as unknown as Request;
+
+      const success = (await addAsync(mockRequest, mockResponse)) as SuccessResponse;
+
+      assert.equal(success.statusCode, 201);
+      assert.isNull(sensorList.addSensorAsync.firstCall.args[0].deviceZoneId);
+    });
+
+    it("should return a 400 for an empty address or an invalid device zone", async () => {
+      const mockRequest = {
+        app: {
+          get: (_dependency: string) => (_dependency === "sensorList" ? sensorList : undefined),
+        },
+        originalUrl: "/api/v2/sensors",
+        body: {
+          name: "bad sensor",
+          model: Models.BME280,
+          address: "",
+          color: "#000000",
+          deviceZoneId: "zone",
+        },
+      } as unknown as Request;
+
+      const error = (await addAsync(mockRequest, mockResponse)) as ErrorResponse;
+
+      assert.equal(error.statusCode, 400);
+      assert.deepEqual(error.error["details"], [
+        "Missing required field: address",
+        "Invalid deviceZoneId: zone",
+      ]);
+      assert.isTrue(sensorList.addSensorAsync.notCalled);
     });
 
     it("should return a 400 and details for each missing required field", async () => {
@@ -333,6 +413,86 @@ describe("SensorHandlers.ts tests", () => {
         highCalibrationPoint: 75,
         deviceZoneId: 2,
       });
+    });
+
+    const existingZonedSensor = (): SDBSensor => ({
+      id: 1,
+      name: "zoned sensor",
+      model: Models.BME280,
+      subcontrollerId: null,
+      address: "0x76",
+      color: "#000000",
+      pin: null,
+      deviceZoneId: 3,
+      lowCalibrationPoint: null,
+      highCalibrationPoint: null,
+    });
+
+    const updateRequest = (body: Record<string, unknown>) =>
+      ({
+        app: {
+          get: (_dependency: string) => (_dependency === "sensorList" ? sensorList : undefined),
+        },
+        originalUrl: "/api/v2/sensors/1",
+        params: { sensorId: "1" },
+        body,
+      }) as unknown as Request;
+
+    it("should keep the device zone when it is not sent", async () => {
+      sinon.stub(sensorList, "sensorData").value({ 1: existingZonedSensor() });
+
+      const success = (await updateAsync(
+        updateRequest({ name: "renamed" }),
+        mockResponse,
+      )) as SuccessResponse;
+
+      assert.equal(success.statusCode, 200);
+      assert.strictEqual(sensorList.updateSensorAsync.firstCall.args[0].deviceZoneId, 3);
+    });
+
+    it("should clear the device zone when null or an empty string is sent", async () => {
+      sinon.stub(sensorList, "sensorData").get(() => ({ 1: existingZonedSensor() }));
+      for (const sentZoneId of [null, ""]) {
+        const success = (await updateAsync(
+          updateRequest({ deviceZoneId: sentZoneId }),
+          mockResponse,
+        )) as SuccessResponse;
+
+        assert.equal(success.statusCode, 200);
+        assert.isNull(sensorList.updateSensorAsync.lastCall.args[0].deviceZoneId);
+      }
+    });
+
+    it("should store a device zone sent as a string as a number", async () => {
+      sinon.stub(sensorList, "sensorData").value({ 1: existingZonedSensor() });
+
+      const success = (await updateAsync(
+        updateRequest({ deviceZoneId: "5" }),
+        mockResponse,
+      )) as SuccessResponse;
+
+      assert.equal(success.statusCode, 200);
+      assert.strictEqual(sensorList.updateSensorAsync.firstCall.args[0].deviceZoneId, 5);
+    });
+
+    it("should return a 400 for an empty address or an invalid device zone", async () => {
+      const existingSensor = existingZonedSensor();
+      sinon.stub(sensorList, "sensorData").value({ 1: existingSensor });
+
+      const error = (await updateAsync(
+        updateRequest({ address: " ", deviceZoneId: "zone" }),
+        mockResponse,
+      )) as ErrorResponse;
+
+      assert.equal(error.statusCode, 400);
+      assert.equal(error.error.name, "Bad Request");
+      assert.equal(error.error.url, "/api/v2/sensors/1");
+      assert.deepEqual(error.error["details"], [
+        "Missing required field: address",
+        "Invalid deviceZoneId: zone",
+      ]);
+      assert.isTrue(sensorList.updateSensorAsync.notCalled);
+      assert.deepEqual(existingSensor, existingZonedSensor());
     });
 
     it("should return a 400 and details for the invalid request", async () => {

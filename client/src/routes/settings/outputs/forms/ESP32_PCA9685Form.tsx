@@ -36,29 +36,38 @@ export default function ESP32_PCA9685Form({
     enabled: form.values.subcontrollerId != null,
   });
   const devices = useMemo(() => getDevices.data ?? [], [getDevices.data]);
-  const selectedDevice =
-    devices.find((device) => device.address === form.values.address) ??
-    devices[0];
+  const selectedDevice = devices.find(
+    (device) => device.address === form.values.address,
+  );
   const pinOptions = (selectedDevice?.pins ?? []).map((pin) => ({
     label: pin,
     value: pin,
   }));
+  const keepsSavedAddress =
+    selectedOutput !== undefined &&
+    form.values.model === selectedOutput.model &&
+    form.values.subcontrollerId === selectedOutput.subcontrollerId &&
+    form.values.address === selectedOutput.address;
 
   useEffect(() => {
-    if (devices.length === 0) {
+    const [firstDevice] = devices;
+    if (!firstDevice) {
       return;
     }
 
     if (!selectedDevice) {
-      form.setFieldValue("address", devices[0]?.address ?? "");
-      form.setFieldValue("pin", devices[0]?.pins?.[0] ?? "");
+      if (keepsSavedAddress) {
+        return;
+      }
+      form.setFieldValue("address", firstDevice.address);
+      form.setFieldValue("pin", firstDevice.pins?.[0] ?? "");
       return;
     }
 
     if (!(selectedDevice.pins ?? []).includes(form.values.pin)) {
       form.setFieldValue("pin", selectedDevice.pins?.[0] ?? "");
     }
-  }, [devices, selectedDevice, form, form.values.pin]);
+  }, [devices, selectedDevice, keepsSavedAddress, form, form.values.pin]);
 
   return (
     <Fragment>

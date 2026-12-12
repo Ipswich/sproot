@@ -99,7 +99,7 @@ export default function NewSensorModal({
       model: supportedModels[0] ?? "",
       address: "",
       pin: null,
-      deviceZoneId: null,
+      deviceZoneId: null as number | null,
     },
 
     validate: {
@@ -132,16 +132,14 @@ export default function NewSensorModal({
           return null;
         }
       },
-      address: (value: string) =>
-        !value || (value.length > 0 && value.length <= 64)
+      address: (value: string | null) =>
+        value && value.length <= 64
           ? null
           : "Address must be between 1 and 64 characters",
       pin: (value: string | null) =>
         !value || (value.length > 0 && value.length <= 64) ? null : null,
-      deviceZoneId: (value: number | null) =>
-        value == undefined || value > 0
-          ? null
-          : "Group must be a positive integer",
+      deviceZoneId: (value: number | null | undefined) =>
+        value == null || value > 0 ? null : "Group must be a positive integer",
     },
   });
 
@@ -213,6 +211,17 @@ export default function NewSensorModal({
                   clearable
                   allowDeselect={true}
                   {...newSensorForm.getInputProps("deviceZoneId")}
+                  value={
+                    newSensorForm.values.deviceZoneId != null
+                      ? String(newSensorForm.values.deviceZoneId)
+                      : null
+                  }
+                  onChange={(val) =>
+                    newSensorForm.setFieldValue(
+                      "deviceZoneId",
+                      val !== null ? parseInt(val, 10) : null,
+                    )
+                  }
                 />
                 {(newSensorForm.values.model === Models.ESP32_ADS1115 ||
                   newSensorForm.values.model ===

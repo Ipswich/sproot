@@ -17,7 +17,7 @@ const createMockSensorsRepo = (): ISensorsRepository => ({
   getAllAsync: async () => [],
   getByIdAsync: async () => [],
   getDS18B20AddressesAsync: async () => [],
-  addAsync: async () => {},
+  addAsync: async () => 1,
   updateAsync: async () => {},
   updateSensorCalibrationAsync: async () => {},
   deleteAsync: async () => {},
@@ -156,6 +156,48 @@ describe("SensorList.ts tests", function () {
     assert.equal(sensorData["2"]!["model"], "DS18B20");
     assert.equal(sensorData["2"]!["address"], "28-00000");
     assert.exists(sensorList.sensors["1"]!["sensorsRepository"]);
+  });
+
+  it("should add a sensor and return its new ID", async function () {
+    const mockMdnsService = sinon.createStubInstance(MdnsService);
+    sinon.stub(mockSensorsRepo, "getAllAsync").resolves([]);
+    const addAsyncStub = sinon.stub(mockSensorsRepo, "addAsync").resolves(9);
+    sinon.stub(winston, "createLogger").callsFake(
+      () =>
+        ({
+          info: () => {},
+          error: () => {},
+          startTimer: () => ({ done: () => {} }) as winston.Profiler,
+        }) as unknown as winston.Logger,
+    );
+    const logger = winston.createLogger();
+    const eventBus = new MemoryEventBus(logger);
+    await using sensorList = await SensorList.createInstanceAsync(
+      eventBus,
+      mockSensorsRepo,
+      mockSubcontrollersRepo,
+      mockMdnsService,
+      5,
+      5,
+      5,
+      logger,
+    );
+    const newSensor: Omit<SDBSensor, "id"> = {
+      name: "new sensor",
+      model: Models.BME280,
+      subcontrollerId: null,
+      address: "0x77",
+      color: "#000000",
+      pin: null,
+      deviceZoneId: 2,
+      lowCalibrationPoint: null,
+      highCalibrationPoint: null,
+    };
+
+    const newSensorId = await sensorList.addSensorAsync(newSensor);
+
+    assert.equal(newSensorId, 9);
+    assert.isTrue(addAsyncStub.calledOnceWithExactly(newSensor));
   });
 
   it("should handle errors when building sensors", async function () {

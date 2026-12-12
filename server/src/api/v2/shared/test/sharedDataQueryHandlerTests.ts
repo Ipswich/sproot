@@ -24,7 +24,7 @@ const createMockSensorsRepo = (): ISensorsRepository => ({
   getAllAsync: async () => [],
   getByIdAsync: async () => [],
   getDS18B20AddressesAsync: async () => [],
-  addAsync: async () => {},
+  addAsync: async () => 1,
   updateAsync: async () => {},
   updateSensorCalibrationAsync: async () => {},
   deleteAsync: async () => {},

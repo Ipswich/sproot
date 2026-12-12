@@ -98,7 +98,7 @@ export default function NewOutputModal({
       model: supportedModels[0] ?? "",
       subcontrollerId: subcontrollersQuery.data?.recognized?.[0]?.id,
       address: "",
-      // deviceZoneId: undefined,
+      deviceZoneId: null,
       pin: "0",
       isPwm: false,
       isInvertedPwm: false,
@@ -129,14 +129,16 @@ export default function NewOutputModal({
           return null;
         }
       },
-      address: (value: string) =>
-        !value || (value.length > 0 && value.length <= 64)
+      address: (value: string) => {
+        if (newOutputForm.values.model === Models.OUTPUT_GROUP) {
+          return null;
+        }
+        return value && value.length <= 64
           ? null
-          : "Address must be between 1 and 64 characters",
-      deviceZoneId: (value: number | undefined) =>
-        value == undefined || value > 0
-          ? null
-          : "Zone must be a positive integer",
+          : "Address must be between 1 and 64 characters";
+      },
+      deviceZoneId: (value: number | null | undefined) =>
+        value == null || value > 0 ? null : "Zone must be a positive integer",
       pin: (value: string) =>
         value != null && value != undefined ? null : "Must have a value",
       isPwm: (value: boolean) =>
@@ -264,6 +266,17 @@ export default function NewOutputModal({
                   clearable
                   allowDeselect={true}
                   {...newOutputForm.getInputProps("deviceZoneId")}
+                  value={
+                    newOutputForm.values.deviceZoneId != null
+                      ? String(newOutputForm.values.deviceZoneId)
+                      : null
+                  }
+                  onChange={(val) =>
+                    newOutputForm.setFieldValue(
+                      "deviceZoneId",
+                      val !== null ? parseInt(val, 10) : null,
+                    )
+                  }
                 />
                 {newOutputForm.values.model === Models.PCA9685 ? (
                   <PCA9685Form form={newOutputForm} />

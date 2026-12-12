@@ -174,10 +174,14 @@ export default function EditTable({
           return null;
         }
       },
-      address: (value: string) =>
-        !value || (value.length > 0 && value.length <= 64)
+      address: (value: string) => {
+        if (updateOutputForm.values.model === Models.OUTPUT_GROUP) {
+          return null;
+        }
+        return value && value.length <= 64
           ? null
-          : "Address must be between 1 and 64 characters",
+          : "Address must be between 1 and 64 characters";
+      },
       pin: (value: string) =>
         value != null && value != undefined ? null : "Pin must be defined",
       isPwm: (value: boolean) =>
@@ -188,10 +192,8 @@ export default function EditTable({
         value != null && value != undefined && value >= 0 && value <= 999999999
           ? null
           : "Must be between 0 and 99999999",
-      deviceZoneId: (value: number | undefined) =>
-        value == undefined || value > 0
-          ? null
-          : "Zone must be a positive integer",
+      deviceZoneId: (value: number | null | undefined) =>
+        value == null || value > 0 ? null : "Zone must be a positive integer",
     },
   });
 
@@ -214,10 +216,7 @@ export default function EditTable({
       "automationTimeout",
       output.automationTimeout,
     );
-    updateOutputForm.setFieldValue(
-      "deviceZoneId",
-      output.deviceZoneId ?? undefined,
-    );
+    updateOutputForm.setFieldValue("deviceZoneId", output.deviceZoneId ?? null);
     // populate groupedOutputIds for group edits
     if (output.model === Models.OUTPUT_GROUP) {
       const childIds = Object.values(outputs)
@@ -329,6 +328,17 @@ export default function EditTable({
                   clearable
                   allowDeselect={true}
                   {...updateOutputForm.getInputProps("deviceZoneId")}
+                  value={
+                    updateOutputForm.values.deviceZoneId != null
+                      ? String(updateOutputForm.values.deviceZoneId)
+                      : null
+                  }
+                  onChange={(val) =>
+                    updateOutputForm.setFieldValue(
+                      "deviceZoneId",
+                      val !== null ? parseInt(val, 10) : null,
+                    )
+                  }
                 />
                 {selectedOutput.model === Models.PCA9685 ? (
                   <PCA9685Form

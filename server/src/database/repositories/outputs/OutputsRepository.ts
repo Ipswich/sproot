@@ -31,7 +31,7 @@ export class OutputsRepository extends BaseKnexRepository implements IOutputsRep
       .where("id", id);
   }
 
-  async addAsync(output: SDBOutput): Promise<number> {
+  async addAsync(output: Omit<SDBOutput, "id">): Promise<number> {
     return this.insertAndGetIdAsync("outputs", {
       name: output.name,
       model: output.model,

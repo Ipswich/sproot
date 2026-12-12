@@ -57,6 +57,7 @@ The root format check prints one result per workspace; judge it by its exit code
 - Unit tests are `*.spec.ts` files in `test/` folders next to the code, run with mocha and ts-node.
 - API tests live in `server/src/test/`. They boot the real app against a Postgres database named `sproot-test`, created and migrated automatically, so they need a running Postgres and touch nothing else.
 - The client has no automated tests. Verify client changes in the browser through the dev server.
+- Every change to server code comes with tests, including small fixes made along the way. Add or update unit tests for the code you changed, and add API tests in `server/src/test/API.spec.ts` when the change can be reached through `/api/v2`. Cover the failure paths (validation errors, missing records) as well as the success path.
 
 ## CI and releases
 
