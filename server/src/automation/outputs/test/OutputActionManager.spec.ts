@@ -1,10 +1,15 @@
+import { MockSprootDB } from "../../../test/stubs";
 import { OutputActionManager } from "../OutputActionManager";
 import { OutputAction } from "../OutputAction";
 import { assert } from "chai";
 import sinon from "sinon";
 import winston from "winston";
 import { MemoryEventBus } from "../../../eventbus/MemoryEventBus";
-import { AutomationsTriggeredEvent } from "../../../eventbus/events/automations/AutomationsTriggeredEvent";
+import {
+  AutomationsTriggeredEvent,
+  type AutomationsTriggeredPayload,
+} from "../../../eventbus/events/automations/AutomationsTriggeredEvent";
+import { IAutomationEventPayload } from "@sproot/automation/IAutomationEventPayload";
 import { OutputActionAddedEvent } from "../../../eventbus/events/actions/OutputActionEvents";
 import { IOutputActionsRepository } from "../../../database/repositories/automations/actions/IOutputActionsRepository";
 
@@ -27,7 +32,7 @@ const createStubSprootDB = () => {
         output: outputActionsRepo,
       },
     },
-  } as any;
+  } as unknown as MockSprootDB;
   return sprootDB;
 };
 
@@ -36,7 +41,7 @@ describe("OutputActionManager.ts tests", () => {
 
   const publishAutomationEventAsync = async (
     eventBus: MemoryEventBus,
-    triggeredAutomations: Map<number, any>,
+    triggeredAutomations: AutomationsTriggeredPayload,
     occurredAt = new Date(),
   ) => {
     await eventBus.publishAsync(new AutomationsTriggeredEvent(triggeredAutomations, occurredAt));
@@ -86,7 +91,7 @@ describe("OutputActionManager.ts tests", () => {
       );
 
       // Create event with triggered automation
-      const triggeredAutomations = new Map<number, any>();
+      const triggeredAutomations = new Map<number, IAutomationEventPayload>();
       triggeredAutomations.set(1, {
         automationId: 1,
         automationName: "testAutomation",
@@ -157,7 +162,7 @@ describe("OutputActionManager.ts tests", () => {
       );
 
       // Create event with both automations triggered
-      const triggeredAutomations = new Map<number, any>();
+      const triggeredAutomations = new Map<number, IAutomationEventPayload>();
       triggeredAutomations.set(1, {
         automationId: 1,
         automationName: "automation1",
@@ -225,7 +230,7 @@ describe("OutputActionManager.ts tests", () => {
         60,
       );
 
-      const triggeredAutomations = new Map<number, any>();
+      const triggeredAutomations = new Map<number, IAutomationEventPayload>();
       triggeredAutomations.set(1, {
         automationId: 1,
         automationName: "automation1",
@@ -285,7 +290,7 @@ describe("OutputActionManager.ts tests", () => {
         60,
       );
 
-      const triggeredAutomations = new Map<number, any>();
+      const triggeredAutomations = new Map<number, IAutomationEventPayload>();
       triggeredAutomations.set(1, {
         automationId: 1,
         automationName: "automation1",
@@ -325,7 +330,7 @@ describe("OutputActionManager.ts tests", () => {
         60, // 60 second timeout
       );
 
-      const triggeredAutomations = new Map<number, any>();
+      const triggeredAutomations = new Map<number, IAutomationEventPayload>();
       triggeredAutomations.set(1, {
         automationId: 1,
         automationName: "testAutomation",
@@ -371,7 +376,7 @@ describe("OutputActionManager.ts tests", () => {
         60, // 60 second timeout
       );
 
-      const triggeredAutomations = new Map<number, any>();
+      const triggeredAutomations = new Map<number, IAutomationEventPayload>();
       triggeredAutomations.set(1, {
         automationId: 1,
         automationName: "testAutomation",
@@ -427,7 +432,7 @@ describe("OutputActionManager.ts tests", () => {
       );
 
       // First call with automation triggered — sets value to 75
-      const triggeredAutomations = new Map<number, any>();
+      const triggeredAutomations = new Map<number, IAutomationEventPayload>();
       triggeredAutomations.set(1, {
         automationId: 1,
         automationName: "testAutomation",
@@ -480,7 +485,7 @@ describe("OutputActionManager.ts tests", () => {
 
       // Second call with automation triggered — value changes to 75
       // Timeout should reset because value changed (0 → 75)
-      const triggeredAutomations = new Map<number, any>();
+      const triggeredAutomations = new Map<number, IAutomationEventPayload>();
       triggeredAutomations.set(1, {
         automationId: 1,
         automationName: "testAutomation",
@@ -578,7 +583,7 @@ describe("OutputActionManager.ts tests", () => {
       );
 
       // First call with both automations triggered — collision → undefined
-      const triggeredBoth = new Map<number, any>();
+      const triggeredBoth = new Map<number, IAutomationEventPayload>();
       triggeredBoth.set(1, {
         automationId: 1,
         automationName: "automation1",
@@ -631,7 +636,7 @@ describe("OutputActionManager.ts tests", () => {
         0,
       );
 
-      const triggeredAutomations = new Map<number, any>();
+      const triggeredAutomations = new Map<number, IAutomationEventPayload>();
       triggeredAutomations.set(1, {
         automationId: 1,
         automationName: "testAutomation",
@@ -693,7 +698,7 @@ describe("OutputActionManager.ts tests", () => {
         },
       ]);
 
-      const triggeredAutomations = new Map<number, any>();
+      const triggeredAutomations = new Map<number, IAutomationEventPayload>();
       triggeredAutomations.set(1, {
         automationId: 1,
         automationName: "automation1",
@@ -739,7 +744,7 @@ describe("OutputActionManager.ts tests", () => {
         0,
       );
 
-      const triggeredAutomations = new Map<number, any>();
+      const triggeredAutomations = new Map<number, IAutomationEventPayload>();
       triggeredAutomations.set(1, {
         automationId: 1,
         automationName: "testAutomation",

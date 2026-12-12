@@ -8,6 +8,9 @@ import { SDBUser } from "@sproot/database/SDBUser";
 import { ErrorResponse, SuccessResponse } from "@sproot/api/v2/Responses";
 import { randomUUID } from "crypto";
 
+/** The token is optional because the login route removes it before responding. */
+type TokenData = { token?: string; "csrf-token"?: string };
+
 export async function getTokenAsync(
   request: Request,
   response: Response,
@@ -15,8 +18,8 @@ export async function getTokenAsync(
   jwtExpiration: number,
   jwtSecret: string,
   withCsrfToken: boolean,
-): Promise<SuccessResponse | ErrorResponse> {
-  let authenticationResponse: SuccessResponse | ErrorResponse;
+): Promise<SuccessResponse<TokenData> | ErrorResponse> {
+  let authenticationResponse: SuccessResponse<TokenData> | ErrorResponse;
   if (isAuthEnabled.toLowerCase() != "true") {
     authenticationResponse = {
       statusCode: 501,
@@ -53,7 +56,7 @@ export async function getTokenAsync(
   let user: SDBUser[];
   try {
     user = await sprootDB.users.getByIdAsync(request.body.username);
-  } catch (error) {
+  } catch {
     authenticationResponse = {
       statusCode: 503,
       error: {
@@ -67,7 +70,7 @@ export async function getTokenAsync(
   }
   if (user?.length > 0 && (await bcrypt.compare(request.body.password, user[0]!["hash"]))) {
     let token: string;
-    let data = {};
+    let data: TokenData;
     if (withCsrfToken) {
       const csrf = randomUUID();
       token = jwt.sign({ username: request.body.username, csrf }, jwtSecret, {

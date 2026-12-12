@@ -35,15 +35,15 @@ describe("CameraHandlers.ts", () => {
     jsonSpy = sinon.spy();
     sendSpy = sinon.spy(() => res);
     setHeaderSpy = sinon.spy();
-    statusStub = sinon.stub().callsFake(() => ({ json: jsonSpy, send: sendSpy }) as any);
+    statusStub = sinon.stub().callsFake(() => ({ json: jsonSpy, send: sendSpy }));
 
     req = {
       app: {
-        get: ((key: string) => {
+        get: (key: string) => {
           if (key === "cameraManager") return cameraManager;
           if (key === "logger") return logger;
           return undefined;
-        }) as any,
+        },
       },
       params: { cameraId: "1" },
       query: {},
@@ -51,13 +51,13 @@ describe("CameraHandlers.ts", () => {
     } as unknown as Request;
 
     res = {
-      status: statusStub as any,
-      setHeader: setHeaderSpy as any,
-      destroy: sinon.stub() as any,
+      status: statusStub,
+      setHeader: setHeaderSpy,
+      destroy: sinon.stub(),
       once: sinon.stub().callsFake((_event: string, callback: () => void) => {
         void callback;
         return res;
-      }) as any,
+      }),
       locals: {
         defaultProperties: {
           timestamp: "2023-01-01T00:00:00Z",
@@ -97,7 +97,7 @@ describe("CameraHandlers.ts", () => {
   });
 
   it("returns 400 for an invalid camera id", async () => {
-    req.params = { cameraId: "nope" } as any;
+    req.params = { cameraId: "nope" };
 
     await getLatestImageAsync(req, res);
 
@@ -105,7 +105,7 @@ describe("CameraHandlers.ts", () => {
   });
 
   it("captures a fresh latest image when requested", async () => {
-    req.query = { captureNew: "true" } as any;
+    req.query = { captureNew: "true" };
 
     await getLatestImageAsync(req, res);
 
@@ -116,7 +116,7 @@ describe("CameraHandlers.ts", () => {
   });
 
   it("returns 502 when fresh image capture fails", async () => {
-    req.query = { captureNew: "1" } as any;
+    req.query = { captureNew: "1" };
     (cameraManager.captureLatestImageAsync as sinon.SinonStub).resolves(null);
 
     await getLatestImageAsync(req, res);
@@ -125,8 +125,8 @@ describe("CameraHandlers.ts", () => {
   });
 
   it("tests a latest image URL and returns the proxied image", async () => {
-    req.params = {} as any;
-    req.query = { captureUrl: "http://camera:3002/capture" } as any;
+    req.params = {};
+    req.query = { captureUrl: "http://camera:3002/capture" };
     req.originalUrl = "/api/v2/camera/test/latest-image";
 
     const fetchStub = sinon.stub(globalThis, "fetch").resolves({
@@ -145,8 +145,8 @@ describe("CameraHandlers.ts", () => {
   });
 
   it("rejects invalid latest image test URLs", async () => {
-    req.params = {} as any;
-    req.query = { captureUrl: "ftp://camera" } as any;
+    req.params = {};
+    req.query = { captureUrl: "ftp://camera" };
     req.originalUrl = "/api/v2/camera/test/latest-image";
 
     await testLatestImageHandlerAsync(req, res);
@@ -155,8 +155,8 @@ describe("CameraHandlers.ts", () => {
   });
 
   it("tests a health URL and returns status details", async () => {
-    req.params = {} as any;
-    req.query = { healthUrl: "http://camera:3002/health" } as any;
+    req.params = {};
+    req.query = { healthUrl: "http://camera:3002/health" };
     req.originalUrl = "/api/v2/camera/test/health";
 
     const fetchStub = sinon.stub(globalThis, "fetch").resolves({
@@ -175,8 +175,8 @@ describe("CameraHandlers.ts", () => {
   });
 
   it("tests a stream URL and pipes the upstream response", async () => {
-    req.params = {} as any;
-    req.query = { streamUrl: "http://camera:3002/stream.mjpg" } as any;
+    req.params = {};
+    req.query = { streamUrl: "http://camera:3002/stream.mjpg" };
     req.originalUrl = "/api/v2/camera/test/stream";
 
     const upstreamStream = new PassThrough();

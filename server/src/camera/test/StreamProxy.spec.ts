@@ -4,6 +4,7 @@ import { FrameBuffer } from "../FrameBuffer";
 import StreamProxy from "../StreamProxy";
 import { UpstreamConnection } from "../UpstreamConnection";
 import sinon from "sinon";
+import type { Request, Response } from "express";
 import winston from "winston";
 import { streamHandlerAsync } from "../../api/v2/camera/handlers/CameraHandlers";
 import { DI_KEYS } from "../../utils/DependencyInjectionConstants";
@@ -115,7 +116,7 @@ describe("FrameBuffer", () => {
       writableEnded: false,
       writable: true,
       write: () => true,
-    } as any;
+    } as unknown as Response;
 
     const subscriber = {
       onChunk: (_chunk: Buffer) => {},
@@ -137,7 +138,7 @@ describe("FrameBuffer", () => {
       writableEnded: false,
       writable: true,
       write: () => true,
-    } as any;
+    } as unknown as Response;
 
     const subscriber = {
       onChunk: (chunk: Buffer) => receivedChunks.push(chunk),
@@ -162,7 +163,7 @@ describe("FrameBuffer", () => {
       writableEnded: false,
       writable: true,
       write: () => true,
-    } as any;
+    } as unknown as Response;
 
     const mockResponse2 = {
       statusCode: 200,
@@ -170,7 +171,7 @@ describe("FrameBuffer", () => {
       writableEnded: false,
       writable: true,
       write: () => true,
-    } as any;
+    } as unknown as Response;
 
     const subscriber1 = {
       onChunk: (chunk: Buffer) => receivedChunks1.push(chunk),
@@ -202,7 +203,7 @@ describe("FrameBuffer", () => {
       writableEnded: false,
       writable: true,
       write: () => true,
-    } as any;
+    } as unknown as Response;
 
     const subscriber = {
       onChunk: (_chunk: Buffer) => {},
@@ -222,7 +223,7 @@ describe("FrameBuffer", () => {
       writable: false,
       destroyed: true,
       write: () => true,
-    } as any;
+    } as unknown as Response;
 
     const subscriber = {
       onChunk: (_chunk: Buffer) => {},
@@ -246,7 +247,7 @@ describe("FrameBuffer", () => {
       writable: true,
       destroyed: false,
       write: () => true,
-    } as any;
+    } as unknown as Response;
 
     const subscriber = {
       onChunk: () => {
@@ -264,9 +265,17 @@ describe("FrameBuffer", () => {
   });
 });
 
+type MockStreamResponse = PassThrough & {
+  headersSent: boolean;
+  locals: Record<string, unknown>;
+  setHeader: sinon.SinonStub;
+  status: sinon.SinonStub;
+  json: sinon.SinonStub;
+};
+
 describe("streamHandlerAsync", () => {
-  let request: any;
-  let response: any;
+  let request: Request;
+  let response: MockStreamResponse;
   let cameraManager: { fetchStreamAsync: sinon.SinonStub };
   let upstreamStream: PassThrough;
   let bodyCancelSpy: sinon.SinonSpy;
@@ -304,16 +313,15 @@ describe("streamHandlerAsync", () => {
           return undefined;
         },
       },
-    };
+    } as unknown as Request;
 
-    response = new PassThrough() as any;
-    response.headersSent = false;
-    response.locals = {
-      defaultProperties: {},
-    };
-    response.setHeader = sinon.stub();
-    response.status = sinon.stub().returnsThis();
-    response.json = sinon.stub().returnsThis();
+    response = Object.assign(new PassThrough(), {
+      headersSent: false,
+      locals: { defaultProperties: {} },
+      setHeader: sinon.stub(),
+      status: sinon.stub().returnsThis(),
+      json: sinon.stub().returnsThis(),
+    });
     sinon.spy(response, "destroy");
   });
 
@@ -321,7 +329,7 @@ describe("streamHandlerAsync", () => {
     const receivedChunks: Buffer[] = [];
     response.on("data", (chunk: Buffer) => receivedChunks.push(chunk));
 
-    await streamHandlerAsync(request, response);
+    await streamHandlerAsync(request, response as unknown as Response);
     upstreamStream.write(Buffer.from("test frame"));
     await new Promise((resolve) => setImmediate(resolve));
 
@@ -340,7 +348,7 @@ describe("streamHandlerAsync", () => {
   it("should return 502 when the upstream stream is unavailable", async () => {
     cameraManager.fetchStreamAsync.resolves(null);
 
-    await streamHandlerAsync(request, response);
+    await streamHandlerAsync(request, response as unknown as Response);
 
     assert.isTrue(response.status.calledOnceWithExactly(502));
     assert.isTrue(response.json.calledOnce);
@@ -349,7 +357,7 @@ describe("streamHandlerAsync", () => {
   it("should return 400 for an invalid camera id", async () => {
     request.params = { cameraId: "invalid" };
 
-    await streamHandlerAsync(request, response);
+    await streamHandlerAsync(request, response as unknown as Response);
 
     assert.isTrue(response.status.calledOnceWithExactly(400));
     assert.isTrue(response.json.calledOnce);
@@ -358,7 +366,7 @@ describe("streamHandlerAsync", () => {
   it("should return 502 when fetching the upstream stream throws", async () => {
     cameraManager.fetchStreamAsync.rejects(new Error("upstream failed"));
 
-    await streamHandlerAsync(request, response);
+    await streamHandlerAsync(request, response as unknown as Response);
 
     assert.isTrue(response.status.calledOnceWithExactly(502));
     assert.isTrue(response.json.calledOnce);

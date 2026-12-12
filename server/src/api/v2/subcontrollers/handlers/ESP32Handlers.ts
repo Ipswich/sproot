@@ -244,7 +244,7 @@ export async function updateESP32FirmwareOTAAsync(
     device = await sprootDB.subcontrollers
       .getAllAsync()
       .then((devices) => devices.find((d) => d.id === id));
-  } catch (e) {
+  } catch {
     return {
       statusCode: 503,
       error: {

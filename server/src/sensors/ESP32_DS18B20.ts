@@ -90,7 +90,7 @@ class ESP32_DS18B20 extends SensorBase {
         `http://${hostName}/api/sensors/ds18b20/addresses`,
       );
       return data?.addresses ?? [];
-    } catch (error) {
+    } catch {
       return [];
     }
   }

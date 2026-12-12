@@ -98,7 +98,9 @@ export async function getSubcontrollerOnlineAsync(
         };
       }
     }
-  } catch {}
+  } catch {
+    // An unreachable device or unreadable reply is reported as offline below.
+  }
 
   return {
     statusCode: 200,

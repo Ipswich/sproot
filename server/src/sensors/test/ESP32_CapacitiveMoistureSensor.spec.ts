@@ -186,7 +186,7 @@ describe("ESP32_CapacitiveMoistureSensor.ts tests", function () {
       } as SDBReading);
     }
 
-    (stubbedMockSensorsRepo.getSensorReadingsAsync as any).resolves(mockedReadings);
+    (stubbedMockSensorsRepo.getSensorReadingsAsync as sinon.SinonStub).resolves(mockedReadings);
     await using capacitiveMoistureSensor2 =
       await ESP32_CapacitiveMoistureSensor.createInstanceAsync(
         mockADS1115Data,

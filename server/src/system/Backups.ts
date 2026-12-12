@@ -104,7 +104,7 @@ export class Backups {
           const base = path.basename(f.name);
           return base.endsWith(suffix) ? base.slice(0, -suffix.length) : path.parse(base).name;
         });
-    } catch (error) {
+    } catch {
       return [];
     }
   }

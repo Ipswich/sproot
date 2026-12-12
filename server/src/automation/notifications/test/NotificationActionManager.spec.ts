@@ -1,29 +1,34 @@
+import { IAutomationEventPayload } from "@sproot/automation/IAutomationEventPayload";
 import { NotificationActionManager } from "../NotificationActionManager";
 import { NotificationAction } from "../NotificationAction";
 import { assert } from "chai";
 import sinon from "sinon";
 import winston from "winston";
 import { MemoryEventBus } from "../../../eventbus/MemoryEventBus";
-import { AutomationsTriggeredEvent } from "../../../eventbus/events/automations/AutomationsTriggeredEvent";
+import {
+  AutomationsTriggeredEvent,
+  type AutomationsTriggeredPayload,
+} from "../../../eventbus/events/automations/AutomationsTriggeredEvent";
 import { NotificationActionAddedEvent } from "../../../eventbus/events/actions/NotificationActionEvents";
 import type { INotificationActionsRepository } from "../../../database/repositories/automations/actions/INotificationActionsRepository";
 
-const createStubNotificationActionsRepository = (): INotificationActionsRepository =>
-  ({
-    getAllAsync: sinon.stub(),
-    getAsync: sinon.stub(),
-    addAsync: sinon.stub(),
-    getNotificationActionByIdAsync: sinon.stub(),
-    updateAsync: sinon.stub(),
-    deleteAsync: sinon.stub(),
-  }) as any;
+const createStubNotificationActionsRepository =
+  (): sinon.SinonStubbedInstance<INotificationActionsRepository> =>
+    ({
+      getAllAsync: sinon.stub(),
+      getAsync: sinon.stub(),
+      addAsync: sinon.stub(),
+      getNotificationActionByIdAsync: sinon.stub(),
+      updateAsync: sinon.stub(),
+      deleteAsync: sinon.stub(),
+    }) as unknown as sinon.SinonStubbedInstance<INotificationActionsRepository>;
 
 describe("NotificationActionManager.ts tests", () => {
   let mockLogger: winston.Logger;
 
   const publishAutomationEventAsync = async (
     eventBus: MemoryEventBus,
-    triggeredAutomations: Map<number, any>,
+    triggeredAutomations: AutomationsTriggeredPayload,
     occurredAt = new Date(),
   ) => {
     await eventBus.publishAsync(new AutomationsTriggeredEvent(triggeredAutomations, occurredAt));
@@ -51,7 +56,7 @@ describe("NotificationActionManager.ts tests", () => {
 
   describe("activeNotifications", () => {
     it("should return active notifications with correct structure", async () => {
-      const notificationActions = createStubNotificationActionsRepository() as any;
+      const notificationActions = createStubNotificationActionsRepository();
       const eventBus = new MemoryEventBus(mockLogger);
       notificationActions.getAllAsync.resolves([
         {
@@ -68,7 +73,7 @@ describe("NotificationActionManager.ts tests", () => {
         mockLogger,
       );
 
-      const triggeredAutomations = new Map<number, any>();
+      const triggeredAutomations = new Map<number, IAutomationEventPayload>();
       triggeredAutomations.set(1, {
         automationId: 1,
         automationName: "testAutomation",
@@ -89,7 +94,7 @@ describe("NotificationActionManager.ts tests", () => {
     });
 
     it("should return empty notifications when no automations trigger", async () => {
-      const notificationActions = createStubNotificationActionsRepository() as any;
+      const notificationActions = createStubNotificationActionsRepository();
       const eventBus = new MemoryEventBus(mockLogger);
       notificationActions.getAllAsync.resolves([
         {
@@ -115,7 +120,7 @@ describe("NotificationActionManager.ts tests", () => {
     });
 
     it("should return multiple active notifications when multiple automations trigger", async () => {
-      const notificationActions = createStubNotificationActionsRepository() as any;
+      const notificationActions = createStubNotificationActionsRepository();
       const eventBus = new MemoryEventBus(mockLogger);
       notificationActions.getAllAsync.resolves([
         {
@@ -138,7 +143,7 @@ describe("NotificationActionManager.ts tests", () => {
         mockLogger,
       );
 
-      const triggeredAutomations = new Map<number, any>();
+      const triggeredAutomations = new Map<number, IAutomationEventPayload>();
       triggeredAutomations.set(1, {
         automationId: 1,
         automationName: "automation1",
@@ -164,7 +169,7 @@ describe("NotificationActionManager.ts tests", () => {
     });
 
     it("should return multiple active notifications for one automation when it has multiple actions", async () => {
-      const notificationActions = createStubNotificationActionsRepository() as any;
+      const notificationActions = createStubNotificationActionsRepository();
       const eventBus = new MemoryEventBus(mockLogger);
       notificationActions.getAllAsync.resolves([
         {
@@ -187,7 +192,7 @@ describe("NotificationActionManager.ts tests", () => {
         mockLogger,
       );
 
-      const triggeredAutomations = new Map<number, any>();
+      const triggeredAutomations = new Map<number, IAutomationEventPayload>();
       triggeredAutomations.set(1, {
         automationId: 1,
         automationName: "automation1",
@@ -208,7 +213,7 @@ describe("NotificationActionManager.ts tests", () => {
     });
 
     it("should update lastRunAt when events are processed", async () => {
-      const notificationActions = createStubNotificationActionsRepository() as any;
+      const notificationActions = createStubNotificationActionsRepository();
       const eventBus = new MemoryEventBus(mockLogger);
       notificationActions.getAllAsync.resolves([
         {
@@ -225,7 +230,7 @@ describe("NotificationActionManager.ts tests", () => {
         mockLogger,
       );
 
-      const triggeredAutomations = new Map<number, any>();
+      const triggeredAutomations = new Map<number, IAutomationEventPayload>();
       triggeredAutomations.set(1, {
         automationId: 1,
         automationName: "testAutomation",
@@ -247,7 +252,7 @@ describe("NotificationActionManager.ts tests", () => {
 
   describe("reloadActionsAsync", () => {
     it("should load notification actions from database on creation", async () => {
-      const notificationActions = createStubNotificationActionsRepository() as any;
+      const notificationActions = createStubNotificationActionsRepository();
       const eventBus = new MemoryEventBus(mockLogger);
       notificationActions.getAllAsync.resolves([
         {
@@ -263,7 +268,7 @@ describe("NotificationActionManager.ts tests", () => {
         mockLogger,
       );
 
-      const triggeredAutomations = new Map<number, any>();
+      const triggeredAutomations = new Map<number, IAutomationEventPayload>();
       triggeredAutomations.set(1, {
         automationId: 1,
         automationName: "testAutomation",
@@ -280,7 +285,7 @@ describe("NotificationActionManager.ts tests", () => {
     });
 
     it("should reload actions from database on NotificationActionsUpdated event", async () => {
-      const notificationActions = createStubNotificationActionsRepository() as any;
+      const notificationActions = createStubNotificationActionsRepository();
       const eventBus = new MemoryEventBus(mockLogger);
       notificationActions.getAllAsync.resolves([
         {
@@ -296,7 +301,7 @@ describe("NotificationActionManager.ts tests", () => {
         mockLogger,
       );
 
-      const triggeredAutomations = new Map<number, any>();
+      const triggeredAutomations = new Map<number, IAutomationEventPayload>();
       triggeredAutomations.set(1, {
         automationId: 1,
         automationName: "testAutomation",
@@ -330,7 +335,7 @@ describe("NotificationActionManager.ts tests", () => {
 
   describe("createInstanceAsync", () => {
     it("should create manager and load actions", async () => {
-      const notificationActions = createStubNotificationActionsRepository() as any;
+      const notificationActions = createStubNotificationActionsRepository();
       const eventBus = new MemoryEventBus(mockLogger);
       notificationActions.getAllAsync.resolves([
         {
@@ -352,7 +357,7 @@ describe("NotificationActionManager.ts tests", () => {
     });
 
     it("should handle empty action list", async () => {
-      const notificationActions = createStubNotificationActionsRepository() as any;
+      const notificationActions = createStubNotificationActionsRepository();
       const eventBus = new MemoryEventBus(mockLogger);
       notificationActions.getAllAsync.resolves([]);
 
@@ -400,7 +405,7 @@ describe("NotificationActionManager.ts tests", () => {
 
   describe("event listener cleanup", () => {
     it("should remove event listeners when disposed", async () => {
-      const notificationActions = createStubNotificationActionsRepository() as any;
+      const notificationActions = createStubNotificationActionsRepository();
       const eventBus = new MemoryEventBus(mockLogger);
       notificationActions.getAllAsync.resolves([]);
 
@@ -422,14 +427,14 @@ describe("NotificationActionManager.ts tests", () => {
     it("should log error when reloading actions fails", async () => {
       const errorCalls: string[] = [];
       const mockErrorLogger = {
-        error: sinon.stub().callsFake((...args: any[]) => errorCalls.push(args.join(" "))),
+        error: sinon.stub().callsFake((...args: unknown[]) => errorCalls.push(args.join(" "))),
         info: sinon.stub(),
         debug: sinon.stub(),
         warn: sinon.stub(),
         verbose: sinon.stub(),
         child: sinon.stub(),
       } as unknown as winston.Logger;
-      const notificationActions = createStubNotificationActionsRepository() as any;
+      const notificationActions = createStubNotificationActionsRepository();
       const eventBus = new MemoryEventBus(mockErrorLogger);
       notificationActions.getAllAsync.rejects(new Error("DB Error"));
 

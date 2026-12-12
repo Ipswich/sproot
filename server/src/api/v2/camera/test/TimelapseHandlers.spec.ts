@@ -82,7 +82,7 @@ describe("TimelapseHandlers", () => {
   it("sets archive headers when a timelapse archive exists", async () => {
     const mockArchive = createReadStream("/dev/null");
     (cameraManager.getTimelapseArchiveAsync as sinon.SinonStub).resolves(mockArchive);
-    (mockArchive as any).pipe = sinon.stub();
+    Object.assign(mockArchive, { pipe: sinon.stub() });
 
     await getTimelapseArchiveAsync(req as Request, res as Response);
 

@@ -24,7 +24,7 @@ import { SystemRepository } from "./repositories/system/SystemRepository";
 import { SettingsRepository } from "./settings/SettingsRepository";
 import { UsersRepository } from "./repositories/users/UsersRepository";
 
-export class SprootDB {
+export class SprootDB implements ISprootDB {
   readonly sensors: ISensorsRepository;
   readonly outputs: IOutputsRepository;
   readonly retention: IRetentionRepository;
@@ -59,5 +59,4 @@ export class SprootDB {
   }
 }
 
-export interface SprootDB extends ISprootDB {}
 export { InvalidCursorError };

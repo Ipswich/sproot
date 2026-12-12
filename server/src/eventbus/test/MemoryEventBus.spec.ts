@@ -119,12 +119,11 @@ describe("MemoryEventBus", () => {
 
   it("allows a handler to unsubscribe itself without breaking the current dispatch", async () => {
     const persistentHandler = sinon.stub().resolves();
-    let unsubscribe: (() => void) | undefined;
     const selfRemovingHandler = sinon.stub().callsFake(() => {
-      unsubscribe!();
+      unsubscribe();
     });
 
-    unsubscribe = eventBus.subscribe(Events.OUTPUT_ACTION_ADDED_EVENT, selfRemovingHandler);
+    const unsubscribe = eventBus.subscribe(Events.OUTPUT_ACTION_ADDED_EVENT, selfRemovingHandler);
     eventBus.subscribe(Events.OUTPUT_ACTION_ADDED_EVENT, persistentHandler);
 
     await eventBus.publishAsync(

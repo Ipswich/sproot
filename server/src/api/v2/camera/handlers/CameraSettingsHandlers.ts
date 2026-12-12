@@ -261,7 +261,7 @@ export async function getCameraSettingsAsync(
 export async function createCameraSettingsAsync(
   request: Request,
   response: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<SDBCameraSettings> | ErrorResponse> {
   const newSettings = request.body as Partial<CameraSettingsInput>;
   const settingsService = request.app.get(DI_KEYS.SettingsService) as SettingsService;
   const missingOrInvalidFields = await validateCameraSettingsInput(settingsService, newSettings);
@@ -305,7 +305,7 @@ export async function createCameraSettingsAsync(
 export async function updateCameraSettingsAsync(
   request: Request,
   response: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<SDBCameraSettings> | ErrorResponse> {
   const cameraId = getCameraId(request);
   if (cameraId === null) {
     return {

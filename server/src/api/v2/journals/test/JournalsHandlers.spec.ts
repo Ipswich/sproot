@@ -1,7 +1,8 @@
+import { MockSprootDB } from "../../../../test/stubs";
+import { SDBJournal } from "@sproot/common/database/SDBJournal";
 import { Request, Response } from "express";
 import { assert } from "chai";
 import sinon from "sinon";
-import { IJournalRepository } from "../../../../database/repositories/journals/IJournalRepository";
 import JournalManager from "../../../../journals/managers/JournalManager";
 import { SuccessResponse, ErrorResponse } from "@sproot/common/api/v2/Responses";
 import {
@@ -16,7 +17,7 @@ import {
 describe("JournalsHandlers.ts tests", () => {
   afterEach(() => sinon.restore());
 
-  function stubJournalsMethods(sprootDB: any) {
+  function stubJournalsMethods(sprootDB: MockSprootDB) {
     const mockEntryTagsRepo = {
       getTagsAsync: sinon.stub(),
       addTagAsync: sinon.stub(),
@@ -46,7 +47,7 @@ describe("JournalsHandlers.ts tests", () => {
       deleteLookupAsync: sinon.stub(),
     };
 
-    const journals: IJournalRepository = {
+    const journals = {
       getAllAsync: sinon.stub(),
       getByIdAsync: sinon.stub(),
       addAsync: sinon.stub(),
@@ -54,7 +55,7 @@ describe("JournalsHandlers.ts tests", () => {
       deleteAsync: sinon.stub(),
       entries: mockEntriesRepo,
       tags: mockJournalTagsRepo,
-    } as IJournalRepository;
+    } as unknown as MockSprootDB["journals"];
 
     sprootDB.journals = journals;
   }
@@ -96,7 +97,10 @@ describe("JournalsHandlers.ts tests", () => {
       const success = (await getAsync(mockRequest, mockResponse)) as SuccessResponse;
       assert.equal(success.statusCode, 200);
       assert.isArray(success.content?.data);
-      assert.strictEqual((success.content?.data as Array<any>)[0].journal.id, 1);
+      assert.strictEqual(
+        (success.content?.data as Array<{ journal: SDBJournal }>)[0]!.journal.id,
+        1,
+      );
     });
 
     it("should return 400 for invalid id param", async () => {
@@ -176,7 +180,7 @@ describe("JournalsHandlers.ts tests", () => {
         body: { title: "New Journal", description: "d", icon: null, color: null },
       } as unknown as Request;
 
-      const success = (await addAsync(mockRequest, mockResponse)) as SuccessResponse;
+      const success = (await addAsync(mockRequest, mockResponse)) as SuccessResponse<SDBJournal>;
       assert.equal(success.statusCode, 201);
       assert.equal(success.content?.data.id, 7);
       assert.equal(success.content?.data.title, "New Journal");
@@ -327,7 +331,7 @@ describe("JournalsHandlers.ts tests", () => {
         body: { title: "new" },
       } as unknown as Request;
 
-      const success = (await updateAsync(mockRequest, mockResponse)) as SuccessResponse;
+      const success = (await updateAsync(mockRequest, mockResponse)) as SuccessResponse<SDBJournal>;
       assert.equal(success.statusCode, 200);
       assert.equal(success.content?.data.title, "new");
     });
@@ -810,7 +814,7 @@ describe("JournalsHandlers.ts tests", () => {
   });
 });
 
-const createMockSprootDB = (): any => {
+const createMockSprootDB = (): MockSprootDB => {
   const stub = () => sinon.stub();
   return {
     sensors: {
@@ -962,5 +966,5 @@ const createMockSprootDB = (): any => {
         deleteLookupAsync: stub(),
       },
     },
-  } as any;
+  } as unknown as MockSprootDB;
 };

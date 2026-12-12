@@ -84,31 +84,38 @@ function ApiRootV2(app: Express) {
   app.use("/api/v2/settings", authenticateMiddleware, settingsRouter);
 
   // Error handler - anything unexpected ends up here.
-  app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
-    // format error
-    const errorResponse = {
-      statusCode: err.status ?? 500,
-      error: {
-        request: {
-          method: req.method,
+  app.use(
+    (
+      err: { status?: number; name?: string; errors?: unknown[] },
+      req: Request,
+      res: Response,
+      _next: NextFunction,
+    ) => {
+      // format error
+      const errorResponse = {
+        statusCode: err.status ?? 500,
+        error: {
+          request: {
+            method: req.method,
+            url: req.originalUrl,
+            body: req.body,
+            query: req.query,
+          },
+          name: err.name ?? "Internal Server Error",
           url: req.originalUrl,
-          body: req.body,
-          query: req.query,
+          details: err.errors ?? [],
         },
-        name: err.name ?? "Internal Server Error",
-        url: req.originalUrl,
-        details: err.errors ?? [],
-      },
-      ...(res.locals["defaultProperties"] ?? createDefaultProperties()),
-    };
+        ...(res.locals["defaultProperties"] ?? createDefaultProperties()),
+      };
 
-    // Log 500s
-    if (err.status === 500) {
-      logger.error(JSON.stringify(errorResponse));
-    }
+      // Log 500s
+      if (err.status === 500) {
+        logger.error(JSON.stringify(errorResponse));
+      }
 
-    res.status(err.status ?? 500).json(errorResponse);
-  });
+      res.status(err.status ?? 500).json(errorResponse);
+    },
+  );
 }
 
 export default ApiRootV2;

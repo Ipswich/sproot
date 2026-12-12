@@ -9,9 +9,7 @@ export type KnexConnectionOptions = {
   runSeeds?: boolean;
 };
 
-export async function getKnexConnectionAsync(
-  options: KnexConnectionOptions = {},
-): Promise<Knex<any, unknown>> {
+export async function getKnexConnectionAsync(options: KnexConnectionOptions = {}): Promise<Knex> {
   const config = getKnexConfigForEnvironment(process.env["NODE_ENV"]);
   if (!config) {
     throw new Error("Invalid NODE_ENV, could not find knex configuration.");

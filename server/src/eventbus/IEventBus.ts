@@ -20,8 +20,8 @@ export interface SprootEvent<TType extends keyof EventMap = keyof EventMap> {
   eventId: string;
   occurredAt: Date;
 
-  correlationId?: string;
-  causationId?: string;
+  correlationId?: string | undefined;
+  causationId?: string | undefined;
 }
 
 export type Unsubscribe = () => void;

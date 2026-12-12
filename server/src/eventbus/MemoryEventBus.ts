@@ -4,7 +4,7 @@ import { EventMap } from "./events/EventMap";
 
 export class MemoryEventBus implements IEventBus {
   #logger: winston.Logger;
-  #handlers = new Map<keyof EventMap, Set<(event: SprootEvent) => any>>();
+  #handlers = new Map<keyof EventMap, Set<(event: SprootEvent) => unknown>>();
 
   constructor(logger: winston.Logger) {
     this.#logger = logger;
@@ -38,10 +38,10 @@ export class MemoryEventBus implements IEventBus {
 
     const handlers = this.#handlers.get(type)!;
 
-    handlers.add(handler as any);
+    handlers.add(handler as (event: SprootEvent) => unknown);
 
     return () => {
-      handlers.delete(handler as any);
+      handlers.delete(handler as (event: SprootEvent) => unknown);
     };
   }
 }

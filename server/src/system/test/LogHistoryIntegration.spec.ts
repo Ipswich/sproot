@@ -4,6 +4,7 @@ import { LogHistoryService } from "../LogHistoryService";
 import { LiveLogTransport } from "../LiveLogTransport";
 import { MemoryEventBus } from "../../eventbus/MemoryEventBus";
 import { Events } from "../../eventbus/events/Events";
+import { LogEvent } from "../../eventbus/events/logging/LogEvent";
 describe("LogHistoryService + LiveLogTransport integration", () => {
   let logger: winston.Logger;
   let eventBus: MemoryEventBus;
@@ -13,7 +14,7 @@ describe("LogHistoryService + LiveLogTransport integration", () => {
   beforeEach(() => {
     eventBus = new MemoryEventBus(winston.createLogger({ silent: true }));
     historyService = new LogHistoryService(50, eventBus);
-    transport = new LiveLogTransport(eventBus, (eventBus as any).logger);
+    transport = new LiveLogTransport(eventBus, winston.createLogger({ silent: true }));
     logger = winston.createLogger({
       transports: [transport],
       level: "info",
@@ -21,7 +22,7 @@ describe("LogHistoryService + LiveLogTransport integration", () => {
   });
 
   it("log entries flow from Winston logger through transport to history service", (done) => {
-    (logger.info as any)("user logged in", { userId: 42, action: "login" });
+    logger.info("user logged in", { userId: 42, action: "login" });
 
     setTimeout(() => {
       const history = historyService.getHistory();
@@ -34,7 +35,7 @@ describe("LogHistoryService + LiveLogTransport integration", () => {
   });
 
   it("event is published to event bus with correct type", (done) => {
-    const receivedEvents: any[] = [];
+    const receivedEvents: LogEvent[] = [];
     eventBus.subscribe(Events.LOG_EVENT, (event) => {
       receivedEvents.push(event);
     });
@@ -43,14 +44,14 @@ describe("LogHistoryService + LiveLogTransport integration", () => {
 
     setTimeout(() => {
       assert.strictEqual(receivedEvents.length, 1);
-      assert.strictEqual(receivedEvents[0].type, Events.LOG_EVENT);
-      assert.strictEqual(receivedEvents[0].payload.message, "test event bus publish");
+      assert.strictEqual(receivedEvents[0]!.type, Events.LOG_EVENT);
+      assert.strictEqual(receivedEvents[0]!.payload.message, "test event bus publish");
       done();
     }, 50);
   });
 
   it("history service receives events published by transport", (done) => {
-    const receivedEvents: any[] = [];
+    const receivedEvents: LogEvent[] = [];
     eventBus.subscribe(Events.LOG_EVENT, (event) => {
       receivedEvents.push(event);
     });
@@ -62,13 +63,13 @@ describe("LogHistoryService + LiveLogTransport integration", () => {
       assert.strictEqual(history.length, 1);
       assert.strictEqual(history[0]!.payload.message, "integration test message");
       assert.strictEqual(receivedEvents.length, 1);
-      assert.strictEqual(receivedEvents[0].payload.message, "integration test message");
+      assert.strictEqual(receivedEvents[0]!.payload.message, "integration test message");
       done();
     }, 50);
   });
 
   it("multiple log entries are all stored and published", async () => {
-    const receivedEvents: any[] = [];
+    const receivedEvents: LogEvent[] = [];
     eventBus.subscribe(Events.LOG_EVENT, (event) => {
       receivedEvents.push(event);
     });

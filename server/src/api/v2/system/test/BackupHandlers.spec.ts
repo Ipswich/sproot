@@ -311,6 +311,7 @@ describe("BackupHandlers.ts", () => {
 
     it("should return a 500 if an exception occurs during restore", async () => {
       const requestStream = Readable.from(
+        // eslint-disable-next-line require-yield -- The stream fails on its first read without producing data.
         (async function* () {
           throw new Error("SOMETHING BROKE");
         })(),
@@ -379,7 +380,9 @@ describe("BackupHandlers.ts", () => {
           },
         },
       } as unknown as Response;
-      const result = (await systemBackupCreateStatusHandlerAsync(response)) as SuccessResponse;
+      const result = (await systemBackupCreateStatusHandlerAsync(response)) as SuccessResponse<{
+        isGeneratingBackup?: boolean;
+      }>;
       assert.equal(result.statusCode, 200);
 
       assert.equal(result.timestamp, response.locals["defaultProperties"]["timestamp"]);

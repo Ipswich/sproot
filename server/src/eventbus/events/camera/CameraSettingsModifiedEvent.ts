@@ -13,4 +13,4 @@ export class CameraSettingsModifiedEvent implements SprootEvent<
   ) {}
 }
 
-export type CameraSettingsModifiedPayload = {};
+export type CameraSettingsModifiedPayload = Record<string, never>;

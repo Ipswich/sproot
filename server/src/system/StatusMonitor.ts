@@ -27,7 +27,7 @@ export class SystemStatusMonitor implements Disposable {
 
   async getStatusAsync(): Promise<SystemStatus> {
     const fileStats = await statfsAsync("/");
-    const pool = (this.#knexConnection.client as Knex.Client).pool! as TarnPool<any>;
+    const pool = (this.#knexConnection.client as Knex.Client).pool! as TarnPool<unknown>;
     return {
       system: {
         totalDiskSize: (fileStats.blocks * fileStats.bsize) / 1024 / 1024,

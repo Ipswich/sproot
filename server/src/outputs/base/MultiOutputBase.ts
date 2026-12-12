@@ -10,8 +10,8 @@ import { OutputBase } from "./OutputBase";
 import { SDBOutput } from "@sproot/database/SDBOutput";
 import { IEventBus } from "../../eventbus/IEventBus";
 
-export abstract class MultiOutputBase implements AsyncDisposable {
-  readonly boardRecord: Record<string, any> = {};
+export abstract class MultiOutputBase<TBoard = unknown> implements AsyncDisposable {
+  readonly boardRecord: Record<string, TBoard> = {};
   readonly outputs: Record<string, OutputBase> = {};
   readonly usedPins: Record<string, string[] | Record<string, string[]>> = {};
   protected eventBus: IEventBus;

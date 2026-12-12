@@ -1,7 +1,7 @@
 // server/src/api/v2/system/test/LogStreamHandler.spec.ts
 import { assert } from "chai";
 import sinon, { SinonStub } from "sinon";
-import express, { Express } from "express";
+import express, { Express, Request, Response } from "express";
 import winston from "winston";
 import { MemoryEventBus } from "../../../../eventbus/MemoryEventBus";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
@@ -10,25 +10,30 @@ import { LogEvent } from "../../../../eventbus/events/logging/LogEvent";
 import { logStreamHandler } from "../LogStreamHandler";
 import { EventEmitter } from "events";
 
+type MockResponse = EventEmitter & {
+  write: SinonStub;
+  setHeader: SinonStub;
+  flushHeaders: SinonStub;
+  writableEnded: boolean;
+};
+
 describe("logStreamHandler", () => {
   let eventBus: MemoryEventBus;
   let logHistoryService: LogHistoryService;
   let logger: winston.Logger;
   let app: Express;
-  let mockRes: any;
+  let mockRes: MockResponse;
 
   function createMockResponse(): void {
-    const ee: any = new EventEmitter();
-    ee.write = sinon.stub();
-    ee.setHeader = sinon.stub();
-    ee.flushHeaders = sinon.stub();
-    ee.writableEnded = false;
-    mockRes = ee;
+    mockRes = Object.assign(new EventEmitter(), {
+      write: sinon.stub(),
+      setHeader: sinon.stub(),
+      flushHeaders: sinon.stub(),
+      writableEnded: false,
+    });
   }
 
-  function createMockRequest(_app: Express): {
-    app: { get: SinonStub };
-  } {
+  function createMockRequest(_app: Express): Request {
     return {
       app: {
         get: (key: string) => {
@@ -37,7 +42,7 @@ describe("logStreamHandler", () => {
           return undefined;
         },
       },
-    } as unknown as any;
+    } as unknown as Request;
   }
 
   beforeEach(() => {
@@ -59,7 +64,7 @@ describe("logStreamHandler", () => {
     createMockResponse();
     const req = createMockRequest(app);
 
-    logStreamHandler(req as any, mockRes);
+    logStreamHandler(req, mockRes as unknown as Response);
 
     assert.isTrue(
       (mockRes.setHeader as sinon.SinonStub).calledWith(
@@ -88,12 +93,12 @@ describe("logStreamHandler", () => {
       message: "second",
     });
 
-    await eventBus.publishAsync(event1 as any);
-    await eventBus.publishAsync(event2 as any);
+    await eventBus.publishAsync(event1);
+    await eventBus.publishAsync(event2);
 
-    logStreamHandler(req as any, mockRes);
+    logStreamHandler(req, mockRes as unknown as Response);
 
-    const writeCalls = (mockRes.write as sinon.SinonStub).args.map((a: any) => a[0]);
+    const writeCalls = mockRes.write.args.map((a: unknown[]) => String(a[0]));
     assert.isAtLeast(writeCalls.length, 2);
 
     const firstData = JSON.parse(writeCalls[0]!.replace(/^data: /, ""));
@@ -109,16 +114,16 @@ describe("logStreamHandler", () => {
     createMockResponse();
     const req = createMockRequest(app);
 
-    logStreamHandler(req as any, mockRes);
+    logStreamHandler(req, mockRes as unknown as Response);
 
-    assert.isFalse((mockRes.write as sinon.SinonStub).called);
+    assert.isFalse(mockRes.write.called);
   });
 
   it("streams new log events via event bus subscription", async () => {
     createMockResponse();
     const req = createMockRequest(app);
 
-    logStreamHandler(req as any, mockRes);
+    logStreamHandler(req, mockRes as unknown as Response);
 
     const newEvent = new LogEvent({
       timestamp: "2024-01-01T00:00:02.000Z",
@@ -127,9 +132,9 @@ describe("logStreamHandler", () => {
     });
 
     // Publish via event bus (mimics what LiveLogTransport does)
-    await eventBus.publishAsync(newEvent as any);
+    await eventBus.publishAsync(newEvent);
 
-    const writeCalls = (mockRes.write as sinon.SinonStub).args.map((a: any) => a[0]);
+    const writeCalls = mockRes.write.args.map((a: unknown[]) => String(a[0]));
     const streamingData = writeCalls.find((w: string) => w.includes("streaming test"));
     assert.isDefined(streamingData);
     assert.strictEqual(JSON.parse(streamingData!.replace(/^data: /, "")).level, "error");
@@ -142,20 +147,20 @@ describe("logStreamHandler", () => {
       eventId,
     );
 
-    await eventBus.publishAsync(event as any);
+    await eventBus.publishAsync(event);
 
     createMockResponse();
     const req = createMockRequest(app);
 
-    logStreamHandler(req as any, mockRes);
+    logStreamHandler(req, mockRes as unknown as Response);
 
     // Clear history writes so we only count live stream writes
-    (mockRes.write as sinon.SinonStub).resetHistory();
+    mockRes.write.resetHistory();
 
     // Publish the same event again via event bus (same eventId)
-    await eventBus.publishAsync(event as any);
+    await eventBus.publishAsync(event);
 
-    const writeCalls = (mockRes.write as sinon.SinonStub).args.map((a: any) => a[0]);
+    const writeCalls = mockRes.write.args.map((a: unknown[]) => String(a[0]));
     const dedupCount = writeCalls.filter((w: string) => w.includes("dedup test")).length;
     assert.strictEqual(
       dedupCount,
@@ -168,24 +173,21 @@ describe("logStreamHandler", () => {
     createMockResponse();
     const req = createMockRequest(app);
 
-    logStreamHandler(req as any, mockRes);
+    logStreamHandler(req, mockRes as unknown as Response);
 
     // Emit close to trigger cleanup
     mockRes.emit("close");
 
     // After close, the event bus should have no more subscribers for LOG_EVENT
     // We verify by publishing an event and confirming nothing is written
-    (mockRes.write as sinon.SinonStub).resetHistory();
+    mockRes.write.resetHistory();
     const testEvent = new LogEvent({
       timestamp: "2024-01-01T00:00:00.000Z",
       level: "info",
       message: "after-close",
     });
-    await eventBus.publishAsync(testEvent as any);
-    assert.isFalse(
-      (mockRes.write as sinon.SinonStub).called,
-      "No writes should occur after unsubscribe",
-    );
+    await eventBus.publishAsync(testEvent);
+    assert.isFalse(mockRes.write.called, "No writes should occur after unsubscribe");
   });
 
   it("stops heartbeat timer on disconnect", () => {
@@ -195,7 +197,7 @@ describe("logStreamHandler", () => {
     createMockResponse();
     const req = createMockRequest(app);
 
-    logStreamHandler(req as any, mockRes);
+    logStreamHandler(req, mockRes as unknown as Response);
 
     assert.isTrue(setIntervalStub.calledOnce, "setInterval should be called once for heartbeat");
 
@@ -212,10 +214,10 @@ describe("logStreamHandler", () => {
     mockRes.writableEnded = true;
     const req = createMockRequest(app);
 
-    logStreamHandler(req as any, mockRes);
+    logStreamHandler(req, mockRes as unknown as Response);
 
     // Headers should still be set, but no writes should occur
     assert.isTrue(mockRes.flushHeaders.calledOnce);
-    assert.isFalse((mockRes.write as sinon.SinonStub).called);
+    assert.isFalse(mockRes.write.called);
   });
 });

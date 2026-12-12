@@ -14,7 +14,7 @@ export default class EntryManager {
     entryId?: number,
     withContent?: boolean,
   ): Promise<Array<{ entry: SDBJournalEntry; tags: SDBJournalEntryTag[] }>> {
-    let entries: SDBJournalEntry[] = [];
+    let entries: SDBJournalEntry[];
     if (journalId != null) {
       entries = await this.#entriesRepository.getEntriesAsync(journalId, withContent ?? true);
     } else if (entryId != null) {

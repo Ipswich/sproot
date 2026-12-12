@@ -15,10 +15,9 @@ export async function getByJournalIdAsync(
 ): Promise<SuccessResponse | ErrorResponse> {
   let response: SuccessResponse | ErrorResponse;
   const journalService = req.app.get(DI_KEYS.JournalService) as JournalService;
-  let journalId: number | undefined = undefined;
   let withContent = true;
 
-  journalId = parseInt((req.params["journalId"] as string) ?? "", 10);
+  const journalId = parseInt((req.params["journalId"] as string) ?? "", 10);
   const badRequests: string[] = [];
   if (isNaN(journalId) || journalId <= 0) {
     badRequests.push("Valid Journal ID is required.");

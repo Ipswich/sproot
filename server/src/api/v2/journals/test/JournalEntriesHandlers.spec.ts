@@ -211,11 +211,13 @@ describe("JournalEntriesHandlers", () => {
       } as unknown as Request;
 
       const res = makeRes();
-      const result = (await getByJournalIdAsync(req, res)) as SuccessResponse;
+      const result = (await getByJournalIdAsync(req, res)) as SuccessResponse<
+        { entry: SDBJournalEntry; tags: SDBJournalEntryTag[] }[]
+      >;
       assert.equal(result.statusCode, 200);
       assert.exists(result.content);
       assert.isArray(result.content.data);
-      assert.equal(result.content.data[0].entry.id, sampleEntry.id);
+      assert.equal(result.content!.data[0]!.entry.id, sampleEntry.id);
     });
 
     it("should return 503 when underlying DB throws", async () => {
@@ -276,11 +278,13 @@ describe("JournalEntriesHandlers", () => {
       } as unknown as Request;
 
       const res = makeRes();
-      const result = (await getByJournalIdAsync(req, res)) as SuccessResponse;
+      const result = (await getByJournalIdAsync(req, res)) as SuccessResponse<
+        { entry: SDBJournalEntry; tags: SDBJournalEntryTag[] }[]
+      >;
       assert.equal(result.statusCode, 200);
       assert.exists(result.content);
       assert.isArray(result.content.data);
-      assert.isUndefined(result.content.data[0].entry.content);
+      assert.isUndefined(result.content!.data[0]!.entry.content);
     });
   });
 
@@ -347,18 +351,20 @@ describe("JournalEntriesHandlers", () => {
       } as unknown as Request;
 
       const res = makeRes();
-      const result = (await getByEntryIdAsync(req, res)) as SuccessResponse;
+      const result = (await getByEntryIdAsync(req, res)) as SuccessResponse<
+        { entry: SDBJournalEntry; tags: SDBJournalEntryTag[] }[]
+      >;
       assert.equal(result.statusCode, 200);
       assert.exists(result.content);
       assert.isArray(result.content.data);
-      assert.equal(result.content.data[0].entry.id, sampleEntry.id);
+      assert.equal(result.content!.data[0]!.entry.id, sampleEntry.id);
     });
 
     it("should return 200 and entry with undefined content when withContent=false", async () => {
       const repos = createMockRepositories();
       stubRepositories(repos);
-      const sampleNoContent = { ...sampleEntry } as SDBJournalEntry;
-      (sampleNoContent as any).content = undefined;
+      const sampleNoContent: Partial<SDBJournalEntry> = { ...sampleEntry };
+      delete sampleNoContent.content;
       (repos.entriesRepoInner.getEntryAsync as sinon.SinonStub).resolves([sampleNoContent]);
       (repos.entryTagsRepoInner.getLookupsAsync as sinon.SinonStub).resolves([
         { id: 101, journalEntryId: 5, tagId: 11 },
@@ -374,11 +380,13 @@ describe("JournalEntriesHandlers", () => {
       } as unknown as Request;
 
       const res = makeRes();
-      const result = (await getByEntryIdAsync(req, res)) as SuccessResponse;
+      const result = (await getByEntryIdAsync(req, res)) as SuccessResponse<
+        { entry: SDBJournalEntry; tags: SDBJournalEntryTag[] }[]
+      >;
       assert.equal(result.statusCode, 200);
       assert.exists(result.content);
       assert.isArray(result.content.data);
-      assert.isUndefined(result.content.data[0].entry.content);
+      assert.isUndefined(result.content!.data[0]!.entry.content);
     });
 
     it("should return 503 when DB throws", async () => {
@@ -517,7 +525,7 @@ describe("JournalEntriesHandlers", () => {
       } as unknown as Request;
 
       const res = makeRes();
-      const result = (await addAsync(req, res)) as SuccessResponse;
+      const result = (await addAsync(req, res)) as SuccessResponse<SDBJournalEntry>;
       assert.equal(result.statusCode, 201);
       assert.exists(result.content);
       assert.isObject(result.content!.data);

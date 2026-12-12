@@ -340,7 +340,7 @@ class SensorList {
   }
 
   async #createSensorAsync(sensor: SDBSensor): Promise<void> {
-    let newSensor: SensorBase | null = null;
+    let newSensor: SensorBase | null;
     let subcontroller: SDBSubcontroller | undefined;
 
     switch (sensor.model.toLowerCase()) {

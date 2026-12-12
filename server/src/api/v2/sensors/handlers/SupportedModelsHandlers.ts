@@ -2,7 +2,7 @@ import { SuccessResponse } from "@sproot/api/v2/Responses";
 import { ModelList } from "@sproot/common/sensors/Models";
 import { Response } from "express";
 
-export function supportedModelsHandler(response: Response): SuccessResponse {
+export function supportedModelsHandler(response: Response): SuccessResponse<typeof ModelList> {
   return {
     statusCode: 200,
     content: {

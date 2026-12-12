@@ -4,7 +4,7 @@ import { Request, Response } from "express";
 
 import { getESP32ManifestAsync, getESP32FirmwareBinaryAsync } from "../handlers/ESP32Handlers";
 import { FirmwareManager } from "../../../../system/FirmwareManager";
-import { ErrorResponse } from "@sproot/api/v2/Responses";
+import { ErrorResponse, SuccessResponse } from "@sproot/api/v2/Responses";
 import { createReadStream } from "fs";
 
 describe("ESP32Handlers.ts tests", function () {
@@ -45,11 +45,11 @@ describe("ESP32Handlers.ts tests", function () {
       const result = (await getESP32ManifestAsync(
         req as Request,
         res as unknown as Response,
-      )) as ErrorResponse;
+      )) as SuccessResponse;
 
       assert.isObject(result, "result should be an object");
       assert.strictEqual(result.statusCode, 200, "statusCode should be 200");
-      assert.deepEqual((result as any).content.data, JSON.stringify(fakeManifest));
+      assert.deepEqual(result.content?.data, JSON.stringify(fakeManifest));
       assert.equal(result.requestId, "req-123");
       assert.equal(result.timestamp, "2023-01-01T00:00:00Z");
     });

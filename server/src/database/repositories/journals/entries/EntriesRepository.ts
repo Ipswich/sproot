@@ -15,7 +15,7 @@ export class EntriesRepository extends BaseKnexRepository implements IEntriesRep
   }
 
   async getEntriesAsync(journalId: number, withContent?: boolean): Promise<SDBJournalEntry[]> {
-    let results: SDBJournalEntry[] = [];
+    let results: SDBJournalEntry[];
     if (!withContent) {
       results = await this.connection("journal_entries")
         .where("journal_id", journalId)
@@ -29,7 +29,7 @@ export class EntriesRepository extends BaseKnexRepository implements IEntriesRep
   }
 
   async getEntryAsync(entryId: number, withContent?: boolean): Promise<SDBJournalEntry[]> {
-    let results: SDBJournalEntry[] = [];
+    let results: SDBJournalEntry[];
     if (!withContent) {
       results = await this.connection("journal_entries")
         .where("id", entryId)

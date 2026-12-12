@@ -124,13 +124,13 @@ export async function addAsync(
       },
       ...response.locals["defaultProperties"],
     };
-  } catch (error: any) {
+  } catch (error) {
     addSensorResponse = {
       statusCode: 503,
       error: {
         name: "Service Unreachable",
         url: request.originalUrl,
-        details: ["Failed to add sensor to database", error.message],
+        details: ["Failed to add sensor to database", (error as Error).message],
       },
       ...response.locals["defaultProperties"],
     };
@@ -196,13 +196,13 @@ export async function updateAsync(
 
   try {
     await sensorList.updateSensorAsync(sensorData);
-  } catch (error: any) {
+  } catch (error) {
     updateSensorResponse = {
       statusCode: 503,
       error: {
         name: "Service Unreachable",
         url: request.originalUrl,
-        details: ["Failed to update sensor in database.", error.message],
+        details: ["Failed to update sensor in database.", (error as Error).message],
       },
       ...response.locals["defaultProperties"],
     };
@@ -270,13 +270,13 @@ export async function deleteAsync(
       },
       ...response.locals["defaultProperties"],
     };
-  } catch (error: any) {
+  } catch (error) {
     deleteSensorResponse = {
       statusCode: 503,
       error: {
         name: "Service Unreachable",
         url: request.originalUrl,
-        details: ["Failed to delete sensor from database.", error.message],
+        details: ["Failed to delete sensor from database.", (error as Error).message],
       },
       ...response.locals["defaultProperties"],
     };

@@ -1,5 +1,6 @@
 import { assert } from "chai";
 import sinon from "sinon";
+import { Knex } from "knex";
 import { SettingsRepository } from "../settings/SettingsRepository";
 import { SETTINGS, type SettingsKey } from "../settings/SettingsSchema";
 
@@ -7,58 +8,58 @@ import { SETTINGS, type SettingsKey } from "../settings/SettingsSchema";
 // Helpers — sinon-based Knex stubs (mirroring SprootDB.spec.ts pattern)
 // ---------------------------------------------------------------------------
 
-function createQueryBuilderStub(rows: unknown[]): any {
-  const builder: any = {};
-  builder.then = (onfulfilled: (value: unknown) => unknown) =>
-    Promise.resolve(rows).then(onfulfilled);
+const CHAIN_METHODS = [
+  "select",
+  "where",
+  "whereRaw",
+  "whereBetween",
+  "whereIn",
+  "whereNull",
+  "whereNotNull",
+  "distinct",
+  "orderBy",
+  "limit",
+  "groupByRaw",
+  "join",
+  "insert",
+  "del",
+  "update",
+  "count",
+  "onConflict",
+  "merge",
+] as const;
 
-  const chainMethods = [
-    "select",
-    "where",
-    "whereRaw",
-    "whereBetween",
-    "whereIn",
-    "whereNull",
-    "whereNotNull",
-    "distinct",
-    "orderBy",
-    "limit",
-    "groupByRaw",
-    "join",
-    "insert",
-    "del",
-    "update",
-    "count",
-    "onConflict",
-    "merge",
-  ];
-  for (const method of chainMethods) {
+type FakeBuilder = Record<
+  (typeof CHAIN_METHODS)[number] | "returning" | "first" | "toQuery" | "then",
+  sinon.SinonStub
+>;
+type FakeKnex = ((tableName?: string) => FakeBuilder) & { raw: (sql: string) => unknown };
+
+function createQueryBuilderStub(rows: unknown[]): FakeBuilder {
+  const builder = {} as FakeBuilder;
+  builder.then = sinon
+    .stub()
+    .callsFake((onfulfilled: (value: unknown) => unknown) =>
+      Promise.resolve(rows).then(onfulfilled),
+    );
+  for (const method of CHAIN_METHODS) {
     builder[method] = sinon.stub().callsFake(() => builder);
   }
-
   builder.returning = sinon.stub().callsFake((_returning: string[]) => builder);
   builder.first = sinon.stub().callsFake(() => Promise.resolve(rows[0] ?? undefined));
   builder.toQuery = sinon.stub().returns("SELECT * FROM test");
   return builder;
 }
 
-function createKnexStub(rows: unknown[]): any {
+function createKnexStub(rows: unknown[]): FakeKnex {
   const builder = createQueryBuilderStub(rows);
-  const knex: any = function (_tableName?: string) {
-    return builder;
-  };
-  knex.raw = function (sql: string) {
-    const rawObj: any = function () {
-      return rawObj;
-    };
-    rawObj.toQuery = function () {
-      return sql;
-    };
-    rawObj.then = (onfulfilled: (value: unknown) => unknown) =>
-      Promise.resolve({ rows: [{ count: 1 }] }).then(onfulfilled);
-    return rawObj;
-  };
-  return knex;
+  return Object.assign((_tableName?: string) => builder, {
+    raw: (sql: string) => ({
+      toQuery: () => sql,
+      then: (onfulfilled: (value: unknown) => unknown) =>
+        Promise.resolve({ rows: [{ count: 1 }] }).then(onfulfilled),
+    }),
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -70,7 +71,7 @@ describe("SettingsRepository", () => {
     it("should return the value for an existing key", async () => {
       const rows = [{ key: SETTINGS.sensors.data_retention, value: "30 days" }];
       const knex = createKnexStub(rows);
-      const repo = new SettingsRepository(knex as any);
+      const repo = new SettingsRepository(knex as unknown as Knex);
 
       const result = await repo.getAsync(SETTINGS.sensors.data_retention);
 
@@ -80,7 +81,7 @@ describe("SettingsRepository", () => {
     it("should return undefined for a non-existent key", async () => {
       const rows: unknown[] = [];
       const knex = createKnexStub(rows);
-      const repo = new SettingsRepository(knex as any);
+      const repo = new SettingsRepository(knex as unknown as Knex);
 
       const result = await repo.getAsync(SETTINGS.sensors.data_retention);
 
@@ -95,7 +96,7 @@ describe("SettingsRepository", () => {
         { key: SETTINGS.outputs.data_retention, value: "60 days" },
       ];
       const knex = createKnexStub(rows);
-      const repo = new SettingsRepository(knex as any);
+      const repo = new SettingsRepository(knex as unknown as Knex);
 
       const result = await repo.getManyAsync([
         SETTINGS.sensors.data_retention,
@@ -109,7 +110,7 @@ describe("SettingsRepository", () => {
     it("should return undefined for missing keys", async () => {
       const rows = [{ key: SETTINGS.sensors.data_retention, value: "30 days" }];
       const knex = createKnexStub(rows);
-      const repo = new SettingsRepository(knex as any);
+      const repo = new SettingsRepository(knex as unknown as Knex);
 
       const result = await repo.getManyAsync([
         SETTINGS.sensors.data_retention,
@@ -128,7 +129,7 @@ describe("SettingsRepository", () => {
         { key: SETTINGS.outputs.data_retention, value: "60 days" },
       ];
       const knex = createKnexStub(rows);
-      const repo = new SettingsRepository(knex as any);
+      const repo = new SettingsRepository(knex as unknown as Knex);
 
       const result = await repo.getAllAsync();
 
@@ -142,7 +143,7 @@ describe("SettingsRepository", () => {
         { key: "unknown.foo", value: "bar" },
       ];
       const knex = createKnexStub(rows);
-      const repo = new SettingsRepository(knex as any);
+      const repo = new SettingsRepository(knex as unknown as Knex);
 
       const result = await repo.getAllAsync();
 
@@ -163,7 +164,7 @@ describe("SettingsRepository", () => {
     it("should return all undefined when no settings exist", async () => {
       const rows: unknown[] = [];
       const knex = createKnexStub(rows);
-      const repo = new SettingsRepository(knex as any);
+      const repo = new SettingsRepository(knex as unknown as Knex);
 
       const result = await repo.getAllAsync();
 
@@ -190,11 +191,11 @@ describe("SettingsRepository", () => {
   describe("set", () => {
     it("should serialize and store a string value", async () => {
       const knex = createKnexStub([]);
-      const repo = new SettingsRepository(knex as any);
+      const repo = new SettingsRepository(knex as unknown as Knex);
 
       await repo.setAsync(SETTINGS.sensors.data_retention, "45 days");
 
-      const builder = (knex as any)("settings");
+      const builder = knex("settings");
       assert.isTrue(builder.insert.calledOnce);
       const insertArgs = builder.insert.firstCall.args[0];
       assert.equal(insertArgs.key, SETTINGS.sensors.data_retention);
@@ -203,12 +204,12 @@ describe("SettingsRepository", () => {
 
     it("should serialize and store an object value", async () => {
       const knex = createKnexStub([]);
-      const repo = new SettingsRepository(knex as any);
+      const repo = new SettingsRepository(knex as unknown as Knex);
       const objValue = { enabled: true, threshold: 75 };
 
-      await repo.setAsync(SETTINGS.sensors.data_retention, objValue as any);
+      await repo.setAsync(SETTINGS.sensors.data_retention, objValue as unknown as string);
 
-      const builder = (knex as any)("settings");
+      const builder = knex("settings");
       assert.isTrue(builder.insert.calledOnce);
       const insertArgs = builder.insert.firstCall.args[0];
       assert.equal(insertArgs.key, SETTINGS.sensors.data_retention);
@@ -217,11 +218,11 @@ describe("SettingsRepository", () => {
 
     it("should upsert — call onConflict().merge() for existing key", async () => {
       const knex = createKnexStub([]);
-      const repo = new SettingsRepository(knex as any);
+      const repo = new SettingsRepository(knex as unknown as Knex);
 
       await repo.setAsync(SETTINGS.sensors.data_retention, "45 days");
 
-      const builder = (knex as any)("settings");
+      const builder = knex("settings");
       assert.isTrue(builder.insert.calledOnce);
       const insertArgs = builder.insert.firstCall.args[0];
       assert.equal(insertArgs.key, SETTINGS.sensors.data_retention);
@@ -233,11 +234,11 @@ describe("SettingsRepository", () => {
 
     it("should store null values as json null", async () => {
       const knex = createKnexStub([]);
-      const repo = new SettingsRepository(knex as any);
+      const repo = new SettingsRepository(knex as unknown as Knex);
 
       await repo.setAsync(SETTINGS.system.latitude, null);
 
-      const builder = (knex as any)("settings");
+      const builder = knex("settings");
       assert.isTrue(builder.insert.calledOnce);
       const insertArgs = builder.insert.firstCall.args[0];
       assert.equal(insertArgs.key, SETTINGS.system.latitude);
@@ -246,11 +247,11 @@ describe("SettingsRepository", () => {
 
     it("should store boolean values without stringifying them", async () => {
       const knex = createKnexStub([]);
-      const repo = new SettingsRepository(knex as any);
+      const repo = new SettingsRepository(knex as unknown as Knex);
 
       await repo.setAsync(SETTINGS.system.log_debug, true);
 
-      const builder = (knex as any)("settings");
+      const builder = knex("settings");
       assert.isTrue(builder.insert.calledOnce);
       const insertArgs = builder.insert.firstCall.args[0];
       assert.equal(insertArgs.key, SETTINGS.system.log_debug);
@@ -262,7 +263,7 @@ describe("SettingsRepository", () => {
     it("should return true for an existing key", async () => {
       const rows = [{ count: 1 }];
       const knex = createKnexStub(rows);
-      const repo = new SettingsRepository(knex as any);
+      const repo = new SettingsRepository(knex as unknown as Knex);
 
       const result = await repo.existsAsync(SETTINGS.sensors.data_retention);
 
@@ -272,7 +273,7 @@ describe("SettingsRepository", () => {
     it("should return false for a non-existent key", async () => {
       const rows = [{ count: 0 }];
       const knex = createKnexStub(rows);
-      const repo = new SettingsRepository(knex as any);
+      const repo = new SettingsRepository(knex as unknown as Knex);
 
       const result = await repo.existsAsync("nonexistent.key");
 
@@ -283,11 +284,11 @@ describe("SettingsRepository", () => {
   describe("delete", () => {
     it("should delete a setting by key", async () => {
       const knex = createKnexStub([]);
-      const repo = new SettingsRepository(knex as any);
+      const repo = new SettingsRepository(knex as unknown as Knex);
 
       await repo.deleteAsync(SETTINGS.sensors.data_retention);
 
-      const builder = (knex as any)("settings");
+      const builder = knex("settings");
       assert.isTrue(builder.del.calledOnce);
     });
   });
