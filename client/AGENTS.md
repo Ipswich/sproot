@@ -139,8 +139,11 @@ npm run preview
 ## Environment Variables (`client/.env.development`)
 
 ```
-VITE_API_SERVER_URL=<your server URL>
+VITE_API_SERVER_URL=""                    # empty: call the API on the page's own origin
+API_PROXY_TARGET=http://localhost:3000    # where the Vite dev server forwards /api
 ```
+
+The dev server proxies `/api` to `API_PROXY_TARGET` (see `vite.config.ts`), so the client works from any address the dev server is reachable on. `API_PROXY_TARGET` has no `VITE_` prefix, so it never reaches the bundle. Production builds don't read this file; the gateway serves the client and API on one origin.
 
 **Note:** Vite loads `client/.env.development` automatically, so no copy step is required. To override without modifying the tracked template, create `client/.env.development.local` - it is git-ignored and takes precedence. `.env.local` does not override it, because Vite loads `.env.[mode]` after `.env.local`.
 
@@ -178,7 +181,7 @@ VITE_API_SERVER_URL=<your server URL>
 
 - Uses `useQuery` from React Query for fetching data
 - Loaders in React Router fetch initial data
-- API server URL from `import.meta.env.VITE_API_SERVER_URL`
+- API server URL from `import.meta.env.VITE_API_SERVER_URL`, falling back to `window.location.origin` when empty
 
 **Type Imports:**
 

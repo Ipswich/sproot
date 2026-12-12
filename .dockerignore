@@ -2,4 +2,7 @@
 **/dist
 docs/build
 **/*.tsbuildinfo
+# Local env files can hold real secrets; the committed .env.development templates are still sent.
+**/.env
+**/.env*.local
 docker_volumes

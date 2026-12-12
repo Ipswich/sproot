@@ -128,8 +128,11 @@ INTERSERVICE_AUTHENTICATION_KEY=<key>
 
 **Client (`client/.env.development`):**
 ```
-VITE_API_SERVER_URL=<your server URL>
+VITE_API_SERVER_URL=""                    # empty: call the API on the page's own origin
+API_PROXY_TARGET=http://localhost:3000    # where the Vite dev server forwards /api
 ```
+
+Override `API_PROXY_TARGET` in the git-ignored `client/.env.development.local` to use a backend on another machine.
 
 ## Frontend Architecture
 
