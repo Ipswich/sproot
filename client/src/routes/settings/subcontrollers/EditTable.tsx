@@ -232,7 +232,6 @@ export default function EditTable({
                   await deleteSubcontrollerMutation.mutateAsync(
                     selectedDevice.id,
                   );
-                  delete subcontrollers[selectedDevice.id];
                   setIsUpdating(false);
                   setShouldResetAfterClose(true);
                   newSubcontrollerCloseModal();

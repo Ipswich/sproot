@@ -45,7 +45,7 @@ export default function FlashSubcontroller(): JSX.Element {
         try {
           const t = transportRef.current;
           if (t && typeof t.disconnect === "function") await t.disconnect();
-        } catch (e) {
+        } catch {
           // ignore
         }
       })();

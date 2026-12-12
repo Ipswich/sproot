@@ -25,7 +25,8 @@ import PCA9685Form from "@sproot/sproot-client/src/routes/settings/outputs/forms
 import { OutputFormValues } from "@sproot/sproot-client/src/routes/settings/outputs/OutputSettings";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { DefaultColors } from "@sproot/common/utility/Constants";
-import { Fragment, useEffect } from "react";
+import { randomDefaultColor } from "../../../utils/randomDefaultColor";
+import { Fragment, useEffect, useState } from "react";
 
 import { useRevalidator } from "react-router-dom";
 import TPLinkSmartPlugForm from "./forms/TPLinkSmartPlugForm";
@@ -82,6 +83,8 @@ export default function NewOutputModal({
     refetchInterval: 60000,
   });
 
+  const [initialColor] = useState(randomDefaultColor);
+
   const newOutputForm = useForm({
     // Note - `mode: "uncontrolled"` prevents the form from rerendering every time a value in the form changes.
     // If and when we get around to adding other output types (besides PCA9685), we'll probably want to set this
@@ -91,7 +94,7 @@ export default function NewOutputModal({
     // mode: "uncontrolled",
     initialValues: {
       name: "",
-      color: DefaultColors[Math.floor(Math.random() * DefaultColors.length)],
+      color: initialColor,
       model: supportedModels[0] ?? "",
       subcontrollerId: subcontrollersQuery.data?.recognized?.[0]?.id,
       address: "",
@@ -253,7 +256,7 @@ export default function NewOutputModal({
                   data={Object.keys(zoneQuery.data ?? {}).map((key) => {
                     const zone = zoneQuery.data?.[parseInt(key)];
                     return {
-                      value: String(zone?.id) ?? "",
+                      value: String(zone?.id ?? ""),
                       label: zone?.name ?? "",
                     };
                   })}

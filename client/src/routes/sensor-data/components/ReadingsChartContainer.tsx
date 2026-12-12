@@ -199,7 +199,14 @@ export default function ReadingsChartContainer({
     }
 
     return convertTemperatureSeries(mergedDataSeries, useAlternateUnits);
-  }, [downsample, readingType, timeRange, transformed, useAlternateUnits]);
+  }, [
+    aggregate,
+    downsample,
+    readingType,
+    timeRange,
+    transformed,
+    useAlternateUnits,
+  ]);
 
   const hasVisibleValues = displayDataSeries.some((dataPoint) =>
     Object.keys(dataPoint).some(

@@ -1,7 +1,7 @@
 import { Select, Stack, Switch } from "@mantine/core";
 import { UseFormReturnType } from "@mantine/form";
 import { IOutputBase } from "@sproot/common/outputs/IOutputBase";
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useState, useMemo } from "react";
 import { OutputFormValues } from "../OutputSettings";
 import { useQuery } from "@tanstack/react-query";
 import { getAvailableDevicesAsync } from "../../../../requests/requests_v2";
@@ -21,7 +21,7 @@ export default function PCA9685Form({
     queryKey: ["pca9685-output-devices", filterUsed],
     queryFn: () => getAvailableDevicesAsync("PCA9685", undefined, filterUsed),
   });
-  const devices = getDevices.data ?? [];
+  const devices = useMemo(() => getDevices.data ?? [], [getDevices.data]);
   const selectedDevice =
     devices.find((device) => device.address === form.values.address) ??
     devices[0];

@@ -118,7 +118,7 @@ function ZoneAccordion({
       } else {
         setDeviceZones(deviceZones);
       }
-    } catch (e) {
+    } catch {
       setDeviceZones(deviceZones);
     }
     setOutputs(outputsByDeviceZone);

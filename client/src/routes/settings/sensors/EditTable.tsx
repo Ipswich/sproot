@@ -247,7 +247,7 @@ export default function EditTable({
                   data={Object.keys(groupQuery.data ?? {}).map((key) => {
                     const group = groupQuery.data?.[parseInt(key)];
                     return {
-                      value: String(group?.id) ?? "",
+                      value: String(group?.id ?? ""),
                       label: group?.name ?? "",
                     };
                   })}
@@ -341,7 +341,6 @@ export default function EditTable({
                 onConfirm={async () => {
                   setIsUpdating(true);
                   await deleteSensorMutation.mutateAsync(selectedSensor.id);
-                  delete sensors[selectedSensor.id];
                   setIsUpdating(false);
                   setShouldResetAfterClose(true);
                   closeModal();

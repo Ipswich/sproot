@@ -74,7 +74,7 @@ export default function NewJournalEntryModal({
           const all = await getJournalEntryTagsAsync();
           setAvailableTags(all || []);
           setSelectedTags([]);
-        } catch (e) {
+        } catch {
           // ignore
         }
       })();
@@ -134,7 +134,7 @@ export default function NewJournalEntryModal({
                     queryKey: ["journals"],
                     queryFn: () => getJournalsAsync(),
                   });
-                } catch (e) {
+                } catch {
                   // ignore
                 }
                 try {
@@ -142,10 +142,10 @@ export default function NewJournalEntryModal({
                     queryKey: ["journal-entries", journalId],
                     queryFn: () => getJournalEntriesAsync(journalId),
                   });
-                } catch (e) {
+                } catch {
                   // ignore
                 }
-              } catch (err) {
+              } catch {
                 // ignore
               }
             }

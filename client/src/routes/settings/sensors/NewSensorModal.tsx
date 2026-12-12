@@ -20,7 +20,8 @@ import {
 import { useForm } from "@mantine/form";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { DefaultColors } from "@sproot/common/utility/Constants";
-import { Fragment } from "react";
+import { randomDefaultColor } from "../../../utils/randomDefaultColor";
+import { Fragment, useState } from "react";
 import { useRevalidator } from "react-router-dom";
 import { Models } from "@sproot/common/sensors/Models";
 import { SDBSubcontroller } from "@sproot/common/database/SDBSubcontroller";
@@ -88,10 +89,12 @@ export default function NewSensorModal({
     refetchInterval: 60000,
   });
 
+  const [initialColor] = useState(randomDefaultColor);
+
   const newSensorForm = useForm({
     initialValues: {
       name: "",
-      color: DefaultColors[Math.floor(Math.random() * DefaultColors.length)],
+      color: initialColor,
       subcontrollerId: subcontrollersQuery.data?.recognized?.[0]?.id,
       model: supportedModels[0] ?? "",
       address: "",
@@ -202,7 +205,7 @@ export default function NewSensorModal({
                   data={Object.keys(groupQuery.data ?? {}).map((key) => {
                     const group = groupQuery.data?.[parseInt(key)];
                     return {
-                      value: String(group?.id) ?? "",
+                      value: String(group?.id ?? ""),
                       label: group?.name ?? "",
                     };
                   })}

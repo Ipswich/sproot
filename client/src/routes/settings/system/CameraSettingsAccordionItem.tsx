@@ -341,8 +341,9 @@ export default function CameraSettingsAccordionItem() {
   }, [cameraSettingsQuery.data]);
 
   useEffect(() => {
+    const previewObjectUrls = previewObjectUrlsRef.current;
     return () => {
-      Object.values(previewObjectUrlsRef.current).forEach((previewUrl) => {
+      Object.values(previewObjectUrls).forEach((previewUrl) => {
         URL.revokeObjectURL(previewUrl);
       });
     };

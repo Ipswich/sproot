@@ -28,6 +28,7 @@ import { IconArchive, IconInbox } from "@tabler/icons-react";
 import { useForm } from "@mantine/form";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { DefaultColors } from "@sproot/common/utility/Constants";
+import { randomDefaultColor } from "../../utils/randomDefaultColor";
 import { computeTagPillDiffs } from "./utils/tags/tagPillHelpers";
 import ConfirmDeleteButton from "../../components/ConfirmDeleteButton";
 import { useMediaQuery } from "@mantine/hooks";
@@ -57,6 +58,8 @@ export default function EditJournalModal({
     color: string | null;
     archived: boolean;
   };
+
+  const [fallbackColor] = useState(randomDefaultColor);
 
   const form = useForm<JournalForm>({
     initialValues: {
@@ -117,7 +120,7 @@ export default function EditJournalModal({
         try {
           const all = await getJournalTagsAsync();
           setAvailableTags(all || []);
-        } catch (e) {
+        } catch {
           // ignore
         }
       })();
@@ -163,7 +166,7 @@ export default function EditJournalModal({
           queryKey: ["journals"],
           queryFn: () => getJournalsAsync(),
         });
-      } catch (err) {
+      } catch {
         // ignore
       }
     } catch (e) {
@@ -255,12 +258,7 @@ export default function EditJournalModal({
                 <IconSelect
                   required
                   label="Icon"
-                  iconColor={
-                    form.values.color ??
-                    DefaultColors[
-                      Math.floor(Math.random() * DefaultColors.length)
-                    ]!
-                  }
+                  iconColor={form.values.color ?? fallbackColor}
                   value={form.values.icon}
                   onChange={(v) =>
                     form.setFieldValue("icon", String(v ?? "NullIcon"))

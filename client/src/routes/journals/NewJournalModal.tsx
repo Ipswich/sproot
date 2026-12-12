@@ -22,6 +22,7 @@ import {
 } from "@sproot/sproot-client/src/requests/requests_v2";
 import { SDBJournal } from "@sproot/database/SDBJournal";
 import { DefaultColors } from "@sproot/common/utility/Constants";
+import { randomDefaultColor } from "../../utils/randomDefaultColor";
 import TagsPillsCombo from "./utils/tags/TagsPillsCombo";
 import { useMediaQuery } from "@mantine/hooks";
 
@@ -50,15 +51,14 @@ export default function NewJournalModal({
   >([]);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
 
+  const [initialColor] = useState(randomDefaultColor);
+
   const form = useForm({
     initialValues: {
       title: "",
       description: "",
       icon: "",
-      color:
-        DefaultColors[Math.floor(Math.random() * DefaultColors.length)] ??
-        DefaultColors[0] ??
-        "#000000",
+      color: initialColor,
       archived: false,
     },
     validate: {
@@ -72,10 +72,7 @@ export default function NewJournalModal({
 
   useEffect(() => {
     if (modalOpened) {
-      const rc =
-        DefaultColors[Math.floor(Math.random() * DefaultColors.length)] ??
-        DefaultColors[0] ??
-        "#000000";
+      const rc = randomDefaultColor();
       form.setFieldValue("color", rc);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -88,7 +85,7 @@ export default function NewJournalModal({
           const all = await getJournalTagsAsync();
           setAvailableTags(all || []);
           setSelectedTags([]);
-        } catch (e) {
+        } catch {
           // ignore
         }
       })();
@@ -129,7 +126,7 @@ export default function NewJournalModal({
                     queryKey: ["journals"],
                     queryFn: () => getJournalsAsync(),
                   });
-                } catch (err) {
+                } catch {
                   // ignore
                 }
               } catch (e) {
