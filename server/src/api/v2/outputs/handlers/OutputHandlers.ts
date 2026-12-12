@@ -118,13 +118,13 @@ export async function addAsync(
       ...response.locals["defaultProperties"],
     };
     return addOutputResponse;
-  } catch (error: any) {
+  } catch (error) {
     addOutputResponse = {
       statusCode: 503,
       error: {
         name: "Service Unreachable",
         url: request.originalUrl,
-        details: ["Failed to add output to database.", error.message],
+        details: ["Failed to add output to database.", (error as Error).message],
       },
       ...response.locals["defaultProperties"],
     };
@@ -195,13 +195,13 @@ export async function updateAsync(
 
   try {
     await outputList.updateOutputAsync(outputData);
-  } catch (error: any) {
+  } catch (error) {
     updateOutputResponse = {
       statusCode: 503,
       error: {
         name: "Service Unreachable",
         url: request.originalUrl,
-        details: ["Failed to update output in database.", error.message],
+        details: ["Failed to update output in database.", (error as Error).message],
       },
       ...response.locals["defaultProperties"],
     };
@@ -266,13 +266,13 @@ export async function deleteAsync(
       },
       ...response.locals["defaultProperties"],
     };
-  } catch (error: any) {
+  } catch (error) {
     deleteOutputResponse = {
       statusCode: 503,
       error: {
         name: "Service Unreachable",
         url: request.originalUrl,
-        details: ["Failed to delete output from database.", error.message],
+        details: ["Failed to delete output from database.", (error as Error).message],
       },
       ...response.locals["defaultProperties"],
     };

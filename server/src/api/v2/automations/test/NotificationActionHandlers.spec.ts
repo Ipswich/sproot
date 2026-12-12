@@ -1,3 +1,4 @@
+import { MockSprootDB } from "../../../../test/stubs";
 import { ErrorResponse, SuccessResponse } from "@sproot/api/v2/Responses";
 import { Request, Response } from "express";
 import {
@@ -20,11 +21,11 @@ import winston from "winston";
 import { MemoryEventBus } from "../../../../eventbus/MemoryEventBus";
 
 const createStubSprootDB = () => {
-  const sprootDB = createMockSprootDB() as any;
+  const sprootDB = createMockSprootDB();
   sprootDB.automations = {
     getAllAsync: sinon.stub(),
     getByIdAsync: sinon.stub(),
-  } as any;
+  } as unknown as MockSprootDB["automations"];
   sprootDB.automations = {
     getAllAsync: sinon.stub(),
     getByIdAsync: sinon.stub(),
@@ -84,14 +85,14 @@ const createStubSprootDB = () => {
         deleteAsync: sinon.stub(),
       },
     },
-  };
+  } as unknown as MockSprootDB["automations"];
   return sprootDB;
 };
 
 describe("NotificationActionHandlers.ts tests", () => {
   let mockLogger: winston.Logger;
 
-  const createAutomationServiceAsync = (sprootDB: any) =>
+  const createAutomationServiceAsync = (sprootDB: MockSprootDB) =>
     AutomationService.createInstanceAsync(
       sprootDB.automations,
       new MemoryEventBus(mockLogger),
@@ -841,11 +842,11 @@ describe("NotificationActionHandlers.ts tests", () => {
       const success = (await getActiveNotificationsAsync(
         mockRequest,
         mockResponse,
-      )) as SuccessResponse;
+      )) as SuccessResponse<{ lastRunAt: number; notifications: unknown[] }>;
 
       assert.equal(success.statusCode, 200);
       assert.equal(success.content?.data?.lastRunAt, 0);
-      assert.lengthOf(success.content?.data?.notifications, 0);
+      assert.lengthOf(success.content!.data.notifications, 0);
     });
 
     it("should return a 503 if the notification action manager throws an error", async () => {
@@ -885,7 +886,7 @@ describe("NotificationActionHandlers.ts tests", () => {
   });
 });
 
-const createMockSprootDB = (): any => {
+const createMockSprootDB = (): MockSprootDB => {
   const stub = () => sinon.stub();
   return {
     sensors: {
@@ -1031,5 +1032,5 @@ const createMockSprootDB = (): any => {
       addJournalEntryTagLookupAsync: stub(),
       deleteJournalEntryTagLookupAsync: stub(),
     },
-  } as any;
+  } as unknown as MockSprootDB;
 };

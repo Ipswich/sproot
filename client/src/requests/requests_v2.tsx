@@ -42,6 +42,12 @@ import type {
 const SERVER_URL =
   import.meta.env["VITE_API_SERVER_URL"] || window.location.origin;
 
+/** Reads a success response body and returns its `content.data`, typed by the caller's return type. */
+async function readDataAsync<T>(response: Response): Promise<T> {
+  const body = (await response.json()) as SuccessResponse<T>;
+  return body.content?.data as T;
+}
+
 export type SystemLogEvent = {
   timestamp: string;
   level: string;
@@ -107,8 +113,7 @@ export async function getReadingTypesAsync(): Promise<
   if (!response.ok) {
     console.error(`Error fetching reading types: ${response}`);
   }
-  const deserializedResponse = (await response.json()) as SuccessResponse;
-  return deserializedResponse.content?.data;
+  return readDataAsync(response);
 }
 
 export async function getSensorsAsync(): Promise<Record<string, ISensorBase>> {
@@ -121,8 +126,7 @@ export async function getSensorsAsync(): Promise<Record<string, ISensorBase>> {
   if (!response.ok) {
     console.error(`Error fetching sensors: ${response}`);
   }
-  const deserializedResponse = (await response.json()) as SuccessResponse;
-  return deserializedResponse.content?.data;
+  return readDataAsync(response);
 }
 
 export async function getSupportedSensorModelsAsync(): Promise<
@@ -140,8 +144,7 @@ export async function getSupportedSensorModelsAsync(): Promise<
   if (!response.ok) {
     console.error(`Error fetching supported sensor models: ${response}`);
   }
-  const deserializedResponse = (await response.json()) as SuccessResponse;
-  return deserializedResponse.content?.data;
+  return readDataAsync(response);
 }
 
 export async function addSensorAsync(sensor: ISensorBase): Promise<void> {
@@ -192,8 +195,7 @@ export async function getOutputsAsync(): Promise<Record<string, IOutputBase>> {
   if (!response.ok) {
     console.error(`Error fetching outputs: ${response}`);
   }
-  const deserializedResponse = (await response.json()) as SuccessResponse;
-  return deserializedResponse.content?.data;
+  return readDataAsync(response);
 }
 
 export async function getDeviceZonesAsync(): Promise<SDBDeviceZone[]> {
@@ -208,8 +210,7 @@ export async function getDeviceZonesAsync(): Promise<SDBDeviceZone[]> {
     console.error(`Error fetching device zones: ${response}`);
     return [];
   }
-  const deserializedResponse = (await response.json()) as SuccessResponse;
-  return deserializedResponse.content?.data;
+  return readDataAsync(response);
 }
 
 export async function addDeviceZoneAsync(name: string): Promise<void> {
@@ -266,8 +267,7 @@ export async function getAutomationsAsync(): Promise<IAutomation[]> {
     console.error(`Error fetching automations: ${response}`);
     return [];
   }
-  const deserializedResponse = (await response.json()) as SuccessResponse;
-  return deserializedResponse.content?.data;
+  return readDataAsync(response);
 }
 
 export async function addAutomationAsync(
@@ -361,8 +361,7 @@ export async function getConditionsAsync(automationId: number): Promise<{
   if (!response.ok) {
     console.error(`Error fetching sensor conditions: ${response}`);
   }
-  const deserializedResponse = (await response.json()) as SuccessResponse;
-  return deserializedResponse.content?.data;
+  return readDataAsync(response);
 }
 
 export async function addSensorConditionAsync(
@@ -391,8 +390,7 @@ export async function addSensorConditionAsync(
       // credentials: "include",
     },
   );
-  const deserializedResponse = (await response.json()) as SuccessResponse;
-  return deserializedResponse.content?.data;
+  return readDataAsync(response);
 }
 
 export async function deleteSensorConditionAsync(
@@ -437,8 +435,7 @@ export async function addOutputConditionAsync(
       // credentials: "include",
     },
   );
-  const deserializedResponse = (await response.json()) as SuccessResponse;
-  return deserializedResponse.content?.data;
+  return readDataAsync(response);
 }
 
 export async function deleteOutputConditionAsync(
@@ -495,7 +492,7 @@ export async function addTimeConditionAsync(
     );
   }
 
-  return (deserializedResponse as SuccessResponse).content?.data;
+  return (deserializedResponse as SuccessResponse<void>).content?.data;
 }
 
 export async function deleteTimeConditionAsync(
@@ -531,8 +528,7 @@ export async function addWeekdayConditionAsync(
       // credentials: "include",
     },
   );
-  const deserializedResponse = (await response.json()) as SuccessResponse;
-  return deserializedResponse.content?.data;
+  return readDataAsync(response);
 }
 
 export async function deleteWeekdayConditionAsync(
@@ -568,8 +564,7 @@ export async function addMonthConditionAsync(
       // credentials: "include",
     },
   );
-  const deserializedResponse = (await response.json()) as SuccessResponse;
-  return deserializedResponse.content?.data;
+  return readDataAsync(response);
 }
 
 export async function deleteMonthConditionAsync(
@@ -614,8 +609,7 @@ export async function addDateRangeConditionAsync(
       // credentials: "include",
     },
   );
-  const deserializedResponse = (await response.json()) as SuccessResponse;
-  return deserializedResponse.content?.data;
+  return readDataAsync(response);
 }
 
 export async function deleteDateRangeConditionAsync(
@@ -651,8 +645,7 @@ export async function getOutputActionsByAutomationIdAsync(
   if (!response.ok) {
     console.error(`Error fetching output actions: ${response}`);
   }
-  const deserializedResponse = (await response.json()) as SuccessResponse;
-  return deserializedResponse.content?.data;
+  return readDataAsync(response);
 }
 
 export async function addOutputActionAsync(
@@ -773,8 +766,7 @@ export async function getSupportedOutputModelsAsync(): Promise<
   if (!response.ok) {
     console.error(`Error fetching supported output models: ${response}`);
   }
-  const deserializedResponse = (await response.json()) as SuccessResponse;
-  return deserializedResponse.content?.data;
+  return readDataAsync(response);
 }
 
 export async function addOutputAsync(
@@ -879,8 +871,10 @@ export async function getJournalsAsync(): Promise<
     console.error(`Error fetching journals: ${response}`);
     return [];
   }
-  const deserializedResponse = (await response.json()) as SuccessResponse;
-  return deserializedResponse.content?.data || [];
+  const journals = await readDataAsync<
+    { journal: SDBJournal; tags: SDBJournalTag[] }[] | undefined
+  >(response);
+  return journals ?? [];
 }
 
 export async function getJournalTagsAsync(): Promise<SDBJournalTag[]> {
@@ -894,8 +888,7 @@ export async function getJournalTagsAsync(): Promise<SDBJournalTag[]> {
     console.error(`Error fetching journal tags: ${response}`);
     return [];
   }
-  const deserializedResponse = (await response.json()) as SuccessResponse;
-  return deserializedResponse.content?.data;
+  return readDataAsync(response);
 }
 
 export async function addJournalTagAsync(
@@ -1128,8 +1121,7 @@ export async function addJournalEntryAsync(
     console.error(`Error adding journal entry: ${response}`);
     return undefined;
   }
-  const deserializedResponse = (await response.json()) as SuccessResponse;
-  return deserializedResponse.content?.data;
+  return readDataAsync(response);
 }
 
 export async function getJournalEntryAsync(
@@ -1151,8 +1143,11 @@ export async function getJournalEntryAsync(
     console.error(`Error fetching journal entry: ${response}`);
     return undefined;
   }
-  const deserializedResponse = (await response.json()) as SuccessResponse;
-  return deserializedResponse.content?.data[0];
+  const entries = await readDataAsync<
+    | { entry: Partial<SDBJournalEntry>; tags: SDBJournalEntryTag[] }[]
+    | undefined
+  >(response);
+  return entries?.[0];
 }
 
 export async function getJournalEntriesAsync(
@@ -1172,8 +1167,7 @@ export async function getJournalEntriesAsync(
     console.error(`Error fetching journal entries: ${response}`);
     return [];
   }
-  const deserializedResponse = (await response.json()) as SuccessResponse;
-  return deserializedResponse.content?.data;
+  return readDataAsync(response);
 }
 
 export async function updateJournalEntryAsync(
@@ -1264,8 +1258,7 @@ export async function getAvailableDevicesAsync(
         // credentials: "include",
       },
     );
-    const deserializedResponse = (await response.json()) as SuccessResponse;
-    return deserializedResponse.content?.data;
+    return await readDataAsync<AvailableDevice[]>(response);
   } catch (e) {
     console.error(`Error fetching children for ${model}: ${e}`);
     return [];
@@ -1288,8 +1281,7 @@ export async function getAvailableSensorDevicesAsync(
         mode: "cors",
       },
     );
-    const deserializedResponse = (await response.json()) as SuccessResponse;
-    return deserializedResponse.content?.data;
+    return await readDataAsync<AvailableDevice[]>(response);
   } catch (e) {
     console.error(`Error fetching sensor devices for ${model}: ${e}`);
     return [];
@@ -1413,8 +1405,7 @@ export async function getTimelapseArchiveStatusAsync(
   if (!response.ok) {
     console.error(`Error fetching timelapse archive status: ${response}`);
   }
-  const deserializedResponse = (await response.json()) as SuccessResponse;
-  return deserializedResponse.content?.data;
+  return readDataAsync(response);
 }
 
 export async function regenerateTimelapseArchiveAsync(
@@ -1432,8 +1423,7 @@ export async function regenerateTimelapseArchiveAsync(
   if (!response.ok) {
     console.error(`Error regenerating timelapse archive: ${response}`);
   }
-  const deserializedResponse = (await response.json()) as SuccessResponse;
-  return deserializedResponse.content?.data;
+  return readDataAsync(response);
 }
 
 export async function getLivestreamAsync(cameraId: number) {
@@ -1452,8 +1442,7 @@ export async function getCameraSettingsListAsync(): Promise<
   if (!response.ok) {
     console.error(`Error fetching camera settings: ${response}`);
   }
-  const deserializedResponse = (await response.json()) as SuccessResponse;
-  return deserializedResponse.content?.data;
+  return readDataAsync(response);
 }
 
 export async function getCameraSettingsAsync(
@@ -1470,8 +1459,7 @@ export async function getCameraSettingsAsync(
   if (!response.ok) {
     console.error(`Error fetching camera settings: ${response}`);
   }
-  const deserializedResponse = (await response.json()) as SuccessResponse;
-  return deserializedResponse.content?.data;
+  return readDataAsync(response);
 }
 
 export async function createCameraSettingsAsync(
@@ -1486,8 +1474,7 @@ export async function createCameraSettingsAsync(
   if (!response.ok) {
     console.error(`Error creating camera settings: ${response}`);
   }
-  const deserializedResponse = (await response.json()) as SuccessResponse;
-  return deserializedResponse.content?.data;
+  return readDataAsync(response);
 }
 
 export async function updateCameraSettingsAsync(
@@ -1547,8 +1534,7 @@ export async function getSystemStatusAsync(): Promise<SystemStatus> {
   if (!response.ok) {
     console.error(`Error fetching camera settings: ${response}`);
   }
-  const deserializedResponse = (await response.json()) as SuccessResponse;
-  return deserializedResponse.content?.data;
+  return readDataAsync(response);
 }
 
 export async function getApplicationSettingsAsync(): Promise<ApplicationSettings> {
@@ -1617,8 +1603,7 @@ export async function getSubcontrollerAsync(): Promise<{
   if (!response.ok) {
     console.error(`Error fetching subcontrollers: ${response}`);
   }
-  const deserializedResponse = (await response.json()) as SuccessResponse;
-  return deserializedResponse.content?.data;
+  return readDataAsync(response);
 }
 
 export async function getBackupsListAsync(): Promise<string[]> {
@@ -1631,8 +1616,7 @@ export async function getBackupsListAsync(): Promise<string[]> {
   if (!response.ok) {
     console.error(`Error fetching backups list: ${response}`);
   }
-  const deserializedResponse = (await response.json()) as SuccessResponse;
-  return deserializedResponse.content?.data;
+  return readDataAsync(response);
 }
 
 export async function downloadBackupAsync(
@@ -1690,7 +1674,7 @@ export async function createBackupAsync(): Promise<void> {
   if (!response.ok) {
     console.error(`Error creating backup: ${response}`);
   }
-  const result = (await response.json()) as SuccessResponse;
+  const result = (await response.json()) as SuccessResponse<void>;
   return result.content?.data;
 }
 
@@ -1709,8 +1693,7 @@ export async function getBackupCreationStatusAsync(): Promise<{
   if (!response.ok) {
     console.error(`Error fetching backup creation status: ${response}`);
   }
-  const deserializedResponse = (await response.json()) as SuccessResponse;
-  return deserializedResponse.content?.data;
+  return readDataAsync(response);
 }
 
 export async function getSubcontrollerConnectionStatusAsync(
@@ -1728,8 +1711,7 @@ export async function getSubcontrollerConnectionStatusAsync(
   if (!response.ok) {
     console.error(`Error fetching subcontrollers: ${response}`);
   }
-  const deserializedResponse = (await response.json()) as SuccessResponse;
-  return deserializedResponse.content?.data;
+  return readDataAsync(response);
 }
 
 export async function addSubcontrollerAsync(device: {
@@ -1787,8 +1769,7 @@ export async function getFirmwareManifestAsync(): Promise<{
       `Error fetching subcontroller firmware manifest: ${response}`,
     );
   }
-  const deserializedResponse = (await response.json()) as SuccessResponse;
-  return deserializedResponse.content?.data;
+  return readDataAsync(response);
 }
 
 export async function triggerSubcontrollerFirmwareUpdateAsync(
@@ -1813,10 +1794,12 @@ export async function triggerSubcontrollerFirmwareUpdateAsync(
       message: deserializedResponse.error.details[0]!,
     };
   }
-  const deserializedResponse = (await response.json()) as SuccessResponse;
+  const deserializedResponse = (await response.json()) as SuccessResponse<{
+    message: string;
+  }>;
   return {
     status: response.status,
-    message: deserializedResponse.content?.data?.message,
+    message: deserializedResponse.content?.data?.message ?? "",
   };
 }
 
@@ -2069,11 +2052,8 @@ export async function fetchOutputDataAsync(
 function queryBuilder(
   params: Record<string, string | number | boolean | undefined>,
 ): string {
-  return (
-    Object.entries(params)
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      .filter(([_, value]) => value !== undefined)
-      .map(([key, value]) => `${key}=${value}`)
-      .join("&")
-  );
+  return Object.entries(params)
+    .filter(([_, value]) => value !== undefined)
+    .map(([key, value]) => `${key}=${value}`)
+    .join("&");
 }

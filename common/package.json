@@ -8,7 +8,7 @@
   "scripts": {
     "build": "tsc --build",
     "clean": "rimraf tsconfig.tsbuildinfo && rimraf ./dist",
-    "lint": "eslint ./src",
+    "lint": "eslint ./src --max-warnings 0",
     "coverage": "nyc npm run test",
     "prettier:write": "prettier . --write",
     "prettier:check": "prettier . --check",

@@ -1,3 +1,4 @@
+import { Knex } from "knex";
 import { describe, it } from "mocha";
 import { assert } from "chai";
 import { SinonSandbox, SinonStub, createSandbox } from "sinon";
@@ -7,7 +8,7 @@ import { DEFAULTS } from "../SettingsDefaults";
 
 describe("SettingsRepository", () => {
   let sandbox: SinonSandbox;
-  let mockKnex: SinonStub;
+  let mockKnex: SinonStub & { insert?: SinonStub };
   let insertStub: SinonStub;
   let repo: SettingsRepository;
 
@@ -17,16 +18,16 @@ describe("SettingsRepository", () => {
 
     // Knex query chain: knex("settings").insert(rows).onConflict("key").merge()
     // mockKnex("settings") returns the stub itself (which has .insert)
-    const insertChain: any = sandbox.stub();
+    const insertChain: SinonStub & { onConflict?: SinonStub } = sandbox.stub();
     const mergeStub = sandbox.stub().resolves();
-    const onConflictResult: any = sandbox.stub();
+    const onConflictResult: SinonStub & { merge?: SinonStub } = sandbox.stub();
     onConflictResult.merge = mergeStub;
     insertChain.onConflict = sandbox.stub().returns(onConflictResult);
     insertStub = sandbox.stub().returns(insertChain);
-    (mockKnex as any).insert = insertStub;
+    mockKnex.insert = insertStub;
     mockKnex.returns(mockKnex);
 
-    repo = new SettingsRepository(mockKnex as any);
+    repo = new SettingsRepository(mockKnex as unknown as Knex);
   });
 
   afterEach(() => {
@@ -35,7 +36,7 @@ describe("SettingsRepository", () => {
 
   describe("syncDefaultsAsync", () => {
     it("should insert defaults for keys that do not exist", async () => {
-      const existsStub = sandbox.stub(repo as any, "existsAsync");
+      const existsStub = sandbox.stub(repo, "existsAsync");
       existsStub.withArgs("sensors.data_retention").resolves(true);
       existsStub.callsFake(async () => false);
 
@@ -61,7 +62,7 @@ describe("SettingsRepository", () => {
     });
 
     it("should not insert when all defaults already exist", async () => {
-      const existsStub = sandbox.stub(repo as any, "existsAsync");
+      const existsStub = sandbox.stub(repo, "existsAsync");
       existsStub.resolves(true);
 
       await repo.syncDefaultsAsync();
@@ -70,7 +71,7 @@ describe("SettingsRepository", () => {
     });
 
     it("should insert all defaults when none exist", async () => {
-      const existsStub = sandbox.stub(repo as any, "existsAsync");
+      const existsStub = sandbox.stub(repo, "existsAsync");
       existsStub.resolves(false);
 
       await repo.syncDefaultsAsync();

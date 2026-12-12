@@ -1,3 +1,4 @@
+import { MockSprootDB } from "../../../../test/stubs";
 import { Request, Response } from "express";
 import { ErrorResponse, SuccessResponse } from "@sproot/common/api/v2/Responses";
 import { SDBAutomation } from "@sproot/database/SDBAutomation";
@@ -110,7 +111,7 @@ const createMockNotificationActionsRepo = (): INotificationActionsRepository => 
   deleteAsync: async () => {},
 });
 
-const createStubSprootDB = (): any => {
+const createStubSprootDB = (): MockSprootDB => {
   const automations = createMockAutomationsRepo();
   const sensorConditions = createMockSensorConditionsRepo();
   const outputConditions = createMockOutputConditionsRepo();
@@ -171,16 +172,13 @@ const createStubSprootDB = (): any => {
   sinon.stub(notificationActions, "addAsync");
   sinon.stub(notificationActions, "deleteAsync");
 
-  const sprootDB = {
-    automations,
-  };
-  return sprootDB;
+  return { automations } as unknown as MockSprootDB;
 };
 
 describe("AutomationHandlers", () => {
   let mockLogger: winston.Logger;
 
-  const createAutomationServiceAsync = (sprootDB: any) =>
+  const createAutomationServiceAsync = (sprootDB: MockSprootDB) =>
     AutomationService.createInstanceAsync(
       sprootDB.automations,
       new MemoryEventBus(mockLogger),
@@ -244,7 +242,9 @@ describe("AutomationHandlers", () => {
         },
       } as unknown as Request;
 
-      const success = (await getAsync(mockRequest, mockResponse)) as SuccessResponse;
+      const success = (await getAsync(mockRequest, mockResponse)) as SuccessResponse<
+        (SDBAutomation & { triggered: boolean })[]
+      >;
       assert.equal(success.statusCode, 200);
       assert.equal(success.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
       assert.equal(success.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
@@ -325,7 +325,9 @@ describe("AutomationHandlers", () => {
         },
       } as unknown as Request;
 
-      const success = (await getByIdAsync(mockRequest, mockResponse)) as SuccessResponse;
+      const success = (await getByIdAsync(mockRequest, mockResponse)) as SuccessResponse<
+        SDBAutomation & { triggered: boolean }
+      >;
       assert.equal(success.statusCode, 200);
       assert.equal(success.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
       assert.equal(success.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
@@ -478,7 +480,7 @@ describe("AutomationHandlers", () => {
         },
       } as unknown as Request;
 
-      const success = (await addAsync(mockRequest, mockResponse)) as SuccessResponse;
+      const success = (await addAsync(mockRequest, mockResponse)) as SuccessResponse<SDBAutomation>;
       assert.equal(success.statusCode, 201);
       assert.equal(success.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
       assert.equal(success.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
@@ -611,7 +613,10 @@ describe("AutomationHandlers", () => {
         },
       } as unknown as Request;
 
-      const success = (await updateAsync(mockRequest, mockResponse)) as SuccessResponse;
+      const success = (await updateAsync(
+        mockRequest,
+        mockResponse,
+      )) as SuccessResponse<SDBAutomation>;
       assert.equal(success.statusCode, 200);
       assert.equal(success.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
       assert.equal(success.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);

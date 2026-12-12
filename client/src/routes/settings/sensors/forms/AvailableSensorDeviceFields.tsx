@@ -1,13 +1,26 @@
 import { Select } from "@mantine/core";
+import type { GetInputPropsReturnType } from "@mantine/form";
 import { useQuery } from "@tanstack/react-query";
 import { ISensorBase } from "@sproot/common/sensors/ISensorBase";
 import { Models } from "@sproot/common/sensors/Models";
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { getAvailableSensorDevicesAsync } from "../../../../requests/requests_v2";
+
+/** The parts of a sensor form that the device fields read and set. */
+interface SensorDeviceForm {
+  values: {
+    model: string;
+    subcontrollerId?: number | null | undefined;
+    address: string | null | undefined;
+    pin: string | null;
+  };
+  setFieldValue(path: "address" | "pin", value: string | null): void;
+  getInputProps(path: "address" | "pin"): GetInputPropsReturnType;
+}
 
 interface AvailableSensorDeviceFieldsProps {
   selectedSensor?: ISensorBase;
-  form: any;
+  form: SensorDeviceForm;
 }
 
 const PIN_MODELS = new Set<string>([
@@ -39,7 +52,7 @@ export default function AvailableSensorDeviceFields({
     enabled: Boolean(form.values.model),
   });
 
-  const devices = getDevices.data ?? [];
+  const devices = useMemo(() => getDevices.data ?? [], [getDevices.data]);
   const selectedDevice =
     devices.find((device) => device.address === form.values.address) ??
     devices[0];

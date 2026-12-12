@@ -38,7 +38,7 @@ export default class JournalManager {
   async getJournalsAsync(
     journalId?: number,
   ): Promise<Array<{ journal: SDBJournal; tags: SDBJournalTag[] }>> {
-    let journals: SDBJournal[] = [];
+    let journals: SDBJournal[];
     if (journalId != null) {
       journals = await this.#journalsRepository.getByIdAsync(journalId);
     } else {

@@ -5,37 +5,12 @@ import { assert } from "chai";
 import sinon from "sinon";
 import { SensorList } from "../../sensors/list/SensorList";
 import { OutputList } from "../../outputs/list/OutputList";
-import type { IConditionsRepository } from "../../database/repositories/automations/conditions/IConditionsRepository";
-
-type ConditionStub = {
-  getAsync: sinon.SinonStub<any[], any>;
-  addAsync: sinon.SinonStub<any[], any>;
-  updateAsync: sinon.SinonStub<any[], any>;
-  getMostRecentViolationAsync: sinon.SinonStub<any[], any>;
-  deleteAsync: sinon.SinonStub<any[], any>;
-};
-
-const makeConditionStub = (): ConditionStub => ({
-  getAsync: sinon.stub().resolves([]),
-  addAsync: sinon.stub(),
-  updateAsync: sinon.stub(),
-  getMostRecentViolationAsync: sinon.stub().resolves(null),
-  deleteAsync: sinon.stub(),
-});
-
-const createStubConditionsRepository = (): IConditionsRepository => ({
-  sensor: makeConditionStub(),
-  output: makeConditionStub(),
-  time: makeConditionStub(),
-  weekday: makeConditionStub(),
-  month: makeConditionStub(),
-  dateRange: makeConditionStub(),
-});
+import { createConditionsRepositoryStub } from "../../test/stubs";
 
 describe("Automation.ts tests", () => {
   describe("evaluate", () => {
     it("should return true when conditions are met", async () => {
-      const conditions = createStubConditionsRepository() as any;
+      const conditions = createConditionsRepositoryStub();
       const sensorListMock = sinon.createStubInstance(SensorList);
       const outputListMock = sinon.createStubInstance(OutputList);
 
@@ -62,6 +37,10 @@ describe("Automation.ts tests", () => {
           groupType: "allOf",
           startTime: null,
           endTime: null,
+          repeatInterval: null,
+          repeatDuration: null,
+          phaseAnchorType: null,
+          phaseAnchorValue: null,
         },
       ]);
       conditions.weekday.getAsync.resolves([]);
@@ -78,7 +57,7 @@ describe("Automation.ts tests", () => {
     });
 
     it("should return false when conditions are not met", async () => {
-      const conditions = createStubConditionsRepository() as any;
+      const conditions = createConditionsRepositoryStub();
       const sensorListMock = sinon.createStubInstance(SensorList);
       const outputListMock = sinon.createStubInstance(OutputList);
       const now = new Date();
@@ -105,6 +84,10 @@ describe("Automation.ts tests", () => {
           groupType: "allOf",
           startTime: "13:00",
           endTime: null,
+          repeatInterval: null,
+          repeatDuration: null,
+          phaseAnchorType: null,
+          phaseAnchorValue: null,
         },
         {
           id: 2,
@@ -112,6 +95,10 @@ describe("Automation.ts tests", () => {
           groupType: "allOf",
           startTime: "12:00",
           endTime: null,
+          repeatInterval: null,
+          repeatDuration: null,
+          phaseAnchorType: null,
+          phaseAnchorValue: null,
         },
       ]);
       conditions.weekday.getAsync.resolves([]);
@@ -129,7 +116,7 @@ describe("Automation.ts tests", () => {
 
   describe("enabled flag", () => {
     it("should return false for disabled automations", async () => {
-      const conditions = createStubConditionsRepository() as any;
+      const conditions = createConditionsRepositoryStub();
       const sensorListMock = sinon.createStubInstance(SensorList);
       const outputListMock = sinon.createStubInstance(OutputList);
 
@@ -173,6 +160,10 @@ describe("Automation.ts tests", () => {
           groupType: "anyOf",
           startTime: null,
           endTime: null,
+          repeatInterval: null,
+          repeatDuration: null,
+          phaseAnchorType: null,
+          phaseAnchorValue: null,
         },
       ]);
       conditions.weekday.getAsync.resolves([]);

@@ -1,3 +1,4 @@
+import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import { SensorDataQueryRequest } from "../../../../../../common/dist/api/v2/QueryTypes";
 import { sensorDataQueryHandlerAsync } from "../handlers/SensorDataQueryHandler";
 import { testDataQueryHandlerTests } from "../../shared/test/sharedDataQueryHandlerTests";
@@ -36,7 +37,7 @@ testDataQueryHandlerTests<SensorDataQueryRequest, typeof responseData>({
       name: "invalid readingTypes",
       body: {
         timeRange: { start: "2024-01-01T00:00:00.000Z", end: "2024-01-01T01:00:00.000Z" },
-        readingTypes: [123] as any,
+        readingTypes: [123] as unknown as ReadingType[],
       },
     },
     {

@@ -128,7 +128,7 @@ function SensorTableAccordion({
       } else {
         setDeviceZones(deviceZones);
       }
-    } catch (e) {
+    } catch {
       setDeviceZones(deviceZones);
     }
     setSensors(sensorsByDeviceZone);

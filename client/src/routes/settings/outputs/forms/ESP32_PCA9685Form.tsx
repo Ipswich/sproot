@@ -1,7 +1,7 @@
 import { Select, Stack, Switch } from "@mantine/core";
 import { UseFormReturnType } from "@mantine/form";
 import { IOutputBase } from "@sproot/common/outputs/IOutputBase";
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useState, useMemo } from "react";
 import { OutputFormValues } from "../OutputSettings";
 import { SDBSubcontroller } from "@sproot/common/database/SDBSubcontroller";
 import { useQuery } from "@tanstack/react-query";
@@ -35,7 +35,7 @@ export default function ESP32_PCA9685Form({
       ),
     enabled: form.values.subcontrollerId != null,
   });
-  const devices = getDevices.data ?? [];
+  const devices = useMemo(() => getDevices.data ?? [], [getDevices.data]);
   const selectedDevice =
     devices.find((device) => device.address === form.values.address) ??
     devices[0];

@@ -321,7 +321,7 @@ export default function EditTable({
                   data={Object.keys(zoneQuery.data ?? {}).map((key) => {
                     const zone = zoneQuery.data?.[parseInt(key)];
                     return {
-                      value: String(zone?.id) ?? "",
+                      value: String(zone?.id ?? ""),
                       label: zone?.name ?? "",
                     };
                   })}
@@ -393,7 +393,6 @@ export default function EditTable({
                 onConfirm={async () => {
                   setIsUpdating(true);
                   await deleteOutputMutation.mutateAsync(selectedOutput.id);
-                  delete outputs[selectedOutput.id];
                   setIsUpdating(false);
                   setShouldResetAfterClose(true);
                   closeModal();

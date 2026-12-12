@@ -1,3 +1,4 @@
+import { ErrorResponse, SuccessResponse } from "@sproot/common/api/v2/Responses";
 import { sensorDataQueryHandlerAsync } from "../SensorDataQueryHandler";
 import { SprootDB } from "../../../../../database/SprootDB";
 import { assert } from "chai";
@@ -7,8 +8,8 @@ import type { Request, Response } from "express";
 function createMockResponse(): Response {
   const res = {} as Response;
   res.locals = { defaultProperties: { timestamp: "2024-01-01T00:00:00.000Z", version: "v2" } };
-  res.status = sinon.stub().returnsThis() as any;
-  res.json = sinon.stub().returnsThis() as any;
+  res.status = sinon.stub().returnsThis();
+  res.json = sinon.stub().returnsThis();
   return res;
 }
 
@@ -22,7 +23,7 @@ describe("SensorDataQueryHandler", () => {
     const res = createMockResponse();
     const result = await sensorDataQueryHandlerAsync(req, res);
     assert.equal(result.statusCode, 400);
-    assert.equal((result as any).error.name, "Validation Error");
+    assert.equal((result as ErrorResponse).error.name, "Validation Error");
   });
 
   it("should return 400 for missing timeRange", async () => {
@@ -65,8 +66,8 @@ describe("SensorDataQueryHandler", () => {
     const res = createMockResponse();
     const result = await sensorDataQueryHandlerAsync(req, res);
     assert.equal(result.statusCode, 200);
-    assert.isNotNull((result as any).content.data);
-    assert.equal((result as any).content.data.id, 1);
+    assert.isNotNull((result as SuccessResponse<{ id: number }>).content!.data);
+    assert.equal((result as SuccessResponse<{ id: number }>).content!.data.id, 1);
   });
 
   it("should return 500 when DB query throws", async () => {
@@ -89,7 +90,7 @@ describe("SensorDataQueryHandler", () => {
     const res = createMockResponse();
     const result = await sensorDataQueryHandlerAsync(req, res);
     assert.equal(result.statusCode, 500);
-    assert.equal((result as any).error.name, "Internal server error");
+    assert.equal((result as ErrorResponse).error.name, "Internal server error");
   });
 
   it("should include nextCursor in response when present", async () => {
@@ -116,6 +117,6 @@ describe("SensorDataQueryHandler", () => {
     const res = createMockResponse();
     const result = await sensorDataQueryHandlerAsync(req, res);
     assert.equal(result.statusCode, 200);
-    assert.property((result as any).content, "nextCursor");
+    assert.property((result as SuccessResponse<{ id: number }>).content, "nextCursor");
   });
 });

@@ -5,6 +5,7 @@ import winston from "winston";
 import sinon from "sinon";
 import { assert } from "chai";
 import Timelapse from "../Timelapse";
+import { TimeExpressionResolver } from "../../automation/conditions/TimeExpressionResolver";
 import * as Constants from "@sproot/common/utility/Constants";
 import { SDBCameraSettings } from "@sproot/database/SDBCameraSettings";
 import {
@@ -365,7 +366,7 @@ describe("Timelapse.ts tests", function () {
     } as SDBCameraSettings);
 
     assert.equal(clock.countTimers(), 1);
-    await (timelapse as any).addImage();
+    await timelapse["addImage"]();
     assert.equal(addImageSpy.callCount, 1);
 
     timelapse.updateSettings({
@@ -394,7 +395,7 @@ describe("Timelapse.ts tests", function () {
       timelapseEndTime: null,
     } as SDBCameraSettings);
 
-    await (timelapse as any).addImage();
+    await timelapse["addImage"]();
 
     assert.equal(addImageSpy.callCount, 1);
     assert.include(addImageSpy.firstCall.args[0], "camera1");
@@ -408,7 +409,7 @@ describe("Timelapse.ts tests", function () {
       timelapseEndTime: null,
     } as SDBCameraSettings);
 
-    await (timelapse as any).addImage();
+    await timelapse["addImage"]();
 
     assert.equal(addImageSpy.callCount, 2);
     assert.include(addImageSpy.secondCall.args[0], "camera2");
@@ -530,7 +531,6 @@ describe("Timelapse.ts tests", function () {
         now: new Date(2025, 4, 26, 17, 31), // May 26, 2025, 17:31
         shouldAdvanceTime: true,
       });
-      ``;
 
       assert.isFalse(timelapse.shouldGenerateTimelapseArchive());
     });
@@ -578,13 +578,13 @@ describe("Timelapse.ts tests", function () {
     it("should honor end offsets for dynamic timelapse windows", function () {
       const resolver = {
         resolveToDate: sinon.stub().returns(new Date(2025, 4, 26, 17, 32, 0)),
-      } as any;
+      };
       using timelapse = new Timelapse(
         testAddImageFunctionAsync,
         logger,
         undefined,
         undefined,
-        resolver,
+        resolver as unknown as TimeExpressionResolver,
       );
 
       clock.restore();

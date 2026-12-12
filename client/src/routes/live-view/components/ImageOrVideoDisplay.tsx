@@ -59,8 +59,9 @@ export default function ImageOrVideoDisplay({
   }, [imageQuery.data]);
 
   useEffect(() => {
+    const img = imgRef.current;
     return () => {
-      imgRef.current?.removeAttribute("src");
+      img?.removeAttribute("src");
 
       if (latestImageObjectUrlRef.current) {
         URL.revokeObjectURL(latestImageObjectUrlRef.current);

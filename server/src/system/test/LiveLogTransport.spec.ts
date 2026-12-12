@@ -4,6 +4,7 @@ import winston from "winston";
 import { LiveLogTransport } from "../LiveLogTransport";
 import { IEventBus } from "../../eventbus/IEventBus";
 import { Events } from "../../eventbus/events/Events";
+import { LogEvent } from "../../eventbus/events/logging/LogEvent";
 
 describe("LiveLogTransport", () => {
   let eventBusMock: sinon.SinonStubbedInstance<IEventBus>;
@@ -19,8 +20,8 @@ describe("LiveLogTransport", () => {
     transport = new LiveLogTransport(eventBusMock, logger);
   });
 
-  function getPublishedEvent(): any {
-    return eventBusMock.publishAsync.firstCall.args[0];
+  function getPublishedEvent(): LogEvent {
+    return eventBusMock.publishAsync.firstCall.args[0] as LogEvent;
   }
 
   it("publishes one event per Winston log call", (done) => {

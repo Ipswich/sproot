@@ -1,6 +1,6 @@
 import { describe, it, beforeEach, afterEach } from "mocha";
 import { assert } from "chai";
-import { createSandbox, SinonSandbox } from "sinon";
+import { createSandbox, SinonSandbox, SinonStub } from "sinon";
 import { Request, Response } from "express";
 import {
   createCameraSettingsAsync,
@@ -69,11 +69,11 @@ describe("CameraSettingsHandlers.ts", () => {
   function createRequest(overrides: Partial<Request> = {}) {
     return {
       app: {
-        get: ((key: string) => {
+        get: (key: string) => {
           if (key === DI_KEYS.CameraManager) return mockCameraManager;
           if (key === DI_KEYS.SettingsService) return mockSettingsService;
           return undefined;
-        }) as any,
+        },
       },
       originalUrl: "/api/v2/camera/1/settings",
       params: { cameraId: "1" },
@@ -132,7 +132,7 @@ describe("CameraSettingsHandlers.ts", () => {
       assert.fail("Expected success response content");
     }
     assert.equal(result.content?.data.name, "Updated Camera");
-    assert.isTrue((mockCameraManager.updateCameraSettingsAsync as any).calledOnce);
+    assert.isTrue((mockCameraManager.updateCameraSettingsAsync as SinonStub).calledOnce);
   });
 
   it("validates camera urls", async () => {
@@ -256,6 +256,8 @@ describe("CameraSettingsHandlers.ts", () => {
     const result = await deleteCameraSettingsAsync(createRequest(), mockResponse);
 
     assert.equal(result.statusCode, 200);
-    assert.isTrue((mockCameraManager.deleteCameraSettingsAsync as any).calledOnceWithExactly(1));
+    assert.isTrue(
+      (mockCameraManager.deleteCameraSettingsAsync as SinonStub).calledOnceWithExactly(1),
+    );
   });
 });

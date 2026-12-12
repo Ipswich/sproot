@@ -16,7 +16,7 @@ const PCA9685_ADDRESSES = Array.from(
 );
 const PCA9685_PINS = Array.from({ length: 16 }, (_, index) => index.toString());
 
-class PCA9685 extends MultiOutputBase {
+class PCA9685 extends MultiOutputBase<Pca9685Driver> {
   constructor(
     eventBus: IEventBus,
     outputsRepository: IOutputsRepository,

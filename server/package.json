@@ -7,7 +7,7 @@
     "build": "tsc --build",
     "clean": "rimraf tsconfig.tsbuildinfo && rimraf ./dist",
     "coverage": "nyc npm run test",
-    "lint": "eslint ./src",
+    "lint": "eslint ./src --max-warnings 0",
     "prettier:write": "prettier . --write",
     "prettier:check": "prettier . --check",
     "start": "npm run build && node ./dist/index.js",

@@ -7,39 +7,19 @@ import winston from "winston";
 import { MemoryEventBus } from "../../eventbus/MemoryEventBus";
 import { Events } from "../../eventbus/events/Events";
 import { AutomationsTriggeredEvent } from "../../eventbus/events/automations/AutomationsTriggeredEvent";
+import { createConditionsRepositoryStub, DeepStubbed } from "../../test/stubs";
 import type { IAutomationsRepository } from "../../database/repositories/automations/IAutomationsRepository";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
 
-type ConditionStub = {
-  getAsync: sinon.SinonStub<any[], any>;
-  addAsync: sinon.SinonStub<any[], any>;
-  updateAsync: sinon.SinonStub<any[], any>;
-  getMostRecentViolationAsync: sinon.SinonStub<any[], any>;
-  deleteAsync: sinon.SinonStub<any[], any>;
-};
+type StubbedAutomationsRepository = DeepStubbed<IAutomationsRepository>;
 
-const makeConditionStub = (): ConditionStub => ({
-  getAsync: sinon.stub().resolves([]),
-  addAsync: sinon.stub(),
-  updateAsync: sinon.stub(),
-  getMostRecentViolationAsync: sinon.stub().resolves(null),
-  deleteAsync: sinon.stub(),
-});
-
-const createStubAutomationsRepository = (): IAutomationsRepository => ({
+const createStubAutomationsRepository = (): StubbedAutomationsRepository => ({
   getAllAsync: sinon.stub(),
   getByIdAsync: sinon.stub(),
   addAsync: sinon.stub(),
   updateAsync: sinon.stub(),
   deleteAsync: sinon.stub(),
-  conditions: {
-    sensor: makeConditionStub(),
-    output: makeConditionStub(),
-    time: makeConditionStub(),
-    weekday: makeConditionStub(),
-    month: makeConditionStub(),
-    dateRange: makeConditionStub(),
-  },
+  conditions: createConditionsRepositoryStub(),
   actions: {
     output: {
       getAllAsync: sinon.stub(),
@@ -104,7 +84,7 @@ describe("AutomationService", () => {
 
   describe("evaluateAllAutomationsAsync", () => {
     it("should emit event with enabled automation when conditions are met", async () => {
-      const automations = createStubAutomationsRepository() as any;
+      const automations = createStubAutomationsRepository();
       automations.conditions.sensor.getAsync.resolves([]);
       automations.conditions.output.getAsync.resolves([]);
       automations.conditions.time.getAsync.resolves([
@@ -113,6 +93,10 @@ describe("AutomationService", () => {
           automationId: 1,
           startTime: null,
           endTime: null,
+          repeatInterval: null,
+          repeatDuration: null,
+          phaseAnchorType: null,
+          phaseAnchorValue: null,
           groupType: "anyOf",
         },
       ]);
@@ -156,7 +140,7 @@ describe("AutomationService", () => {
     });
 
     it("should mark automations as not triggered when conditions are not met", async () => {
-      const automations = createStubAutomationsRepository() as any;
+      const automations = createStubAutomationsRepository();
       automations.conditions.sensor.getAsync.resolves([]);
       automations.conditions.output.getAsync.resolves([]);
       automations.conditions.time.getAsync.resolves([]);
@@ -191,7 +175,7 @@ describe("AutomationService", () => {
     });
 
     it("should emit event with timestamp matching the input 'now' parameter", async () => {
-      const automations = createStubAutomationsRepository() as any;
+      const automations = createStubAutomationsRepository();
       automations.conditions.sensor.getAsync.resolves([]);
       automations.conditions.output.getAsync.resolves([]);
       automations.conditions.time.getAsync.resolves([
@@ -200,6 +184,10 @@ describe("AutomationService", () => {
           automationId: 1,
           startTime: null,
           endTime: null,
+          repeatInterval: null,
+          repeatDuration: null,
+          phaseAnchorType: null,
+          phaseAnchorValue: null,
           groupType: "anyOf",
         },
       ]);
@@ -236,7 +224,7 @@ describe("AutomationService", () => {
     });
 
     it("should emit single event with multiple automations with conditions met", async () => {
-      const automations = createStubAutomationsRepository() as any;
+      const automations = createStubAutomationsRepository();
       automations.conditions.sensor.getAsync.resolves([]);
       automations.conditions.output.getAsync.resolves([]);
       automations.conditions.time.getAsync.resolves([
@@ -245,6 +233,10 @@ describe("AutomationService", () => {
           automationId: 1,
           startTime: null,
           endTime: null,
+          repeatInterval: null,
+          repeatDuration: null,
+          phaseAnchorType: null,
+          phaseAnchorValue: null,
           groupType: "anyOf",
         },
         {
@@ -252,6 +244,10 @@ describe("AutomationService", () => {
           automationId: 3,
           startTime: null,
           endTime: null,
+          repeatInterval: null,
+          repeatDuration: null,
+          phaseAnchorType: null,
+          phaseAnchorValue: null,
           groupType: "anyOf",
         },
       ]);
@@ -302,7 +298,7 @@ describe("AutomationService", () => {
     });
 
     it("should emit (empty) event with disabled automation (conditions met)", async () => {
-      const automations = createStubAutomationsRepository() as any;
+      const automations = createStubAutomationsRepository();
       automations.conditions.sensor.getAsync.resolves([]);
       automations.conditions.output.getAsync.resolves([]);
       automations.conditions.time.getAsync.resolves([
@@ -311,6 +307,10 @@ describe("AutomationService", () => {
           automationId: 1,
           startTime: null,
           endTime: null,
+          repeatInterval: null,
+          repeatDuration: null,
+          phaseAnchorType: null,
+          phaseAnchorValue: null,
           groupType: "anyOf",
         },
       ]);
@@ -347,7 +347,7 @@ describe("AutomationService", () => {
     });
 
     it("should emit (empty) event with enabled automation when no conditions are met", async () => {
-      const automations = createStubAutomationsRepository() as any;
+      const automations = createStubAutomationsRepository();
       automations.conditions.sensor.getAsync.resolves([]);
       automations.conditions.output.getAsync.resolves([]);
       automations.conditions.time.getAsync.resolves([]);
@@ -385,7 +385,7 @@ describe("AutomationService", () => {
     });
 
     it("should emit (empty)event when handling empty automation list", async () => {
-      const automations = createStubAutomationsRepository() as any;
+      const automations = createStubAutomationsRepository();
       automations.getAllAsync.resolves([]);
 
       const sensorListMock = sinon.createStubInstance(SensorList);
@@ -409,7 +409,7 @@ describe("AutomationService", () => {
 
   describe("targeted automation reloads", () => {
     it("reloads only the affected automation after adding a sensor condition", async () => {
-      const automations = createStubAutomationsRepository() as any;
+      const automations = createStubAutomationsRepository();
       automations.getAllAsync.resolves([
         { id: 1, name: "Automation 1", operator: "or", enabled: true },
         { id: 2, name: "Automation 2", operator: "or", enabled: true },

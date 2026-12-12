@@ -52,7 +52,6 @@ export default function SensorData() {
     localStorage.getItem(`${readingTypeString}-showReferenceLines`) !== "false",
   );
 
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const [_, startTransition] = useTransition();
 
   return (

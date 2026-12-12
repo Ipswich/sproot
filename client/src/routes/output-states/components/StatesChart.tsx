@@ -36,7 +36,6 @@ export default function StatesChart({
   const data = useMemo(
     () =>
       dataSeries.map((dataPoint) => {
-        // eslint-disable-next-line @typescript-eslint/no-unused-vars
         const { units: _, ...rest } = dataPoint;
         return rest;
       }),
@@ -74,13 +73,13 @@ export default function StatesChart({
         <LineChart
           tooltipProps={{
             position: {},
-            content: (props: any) => {
+            content: (props) => {
               const rawTimestamp = props.payload?.[0]?.payload?.rawTimestamp;
               return (
                 <ChartTooltip
-                  label={props.label}
+                  label={String(props.label ?? "")}
                   payload={
-                    (props.payload || []) as {
+                    (props.payload || []) as unknown as {
                       name: string;
                       color: string;
                       value: string;
@@ -167,7 +166,13 @@ function ChartTooltip({
   );
 }
 
-function ActiveDot(props: any) {
+interface ActiveDotProps {
+  cx?: number;
+  cy?: number | null;
+  fill?: string;
+}
+
+function ActiveDot(props: ActiveDotProps) {
   if (props.cy == null || props.cy < 0 || props.cy > 300) {
     return null;
   }

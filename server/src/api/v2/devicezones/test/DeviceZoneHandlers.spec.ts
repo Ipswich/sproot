@@ -1,3 +1,4 @@
+import { ISprootDB } from "../../../../database/ISprootDB";
 import { Request, Response } from "express";
 import { ErrorResponse, SuccessResponse } from "@sproot/common/api/v2/Responses";
 import { SDBDeviceZone } from "@sproot/common/database/SDBDeviceZone";
@@ -17,7 +18,7 @@ describe("DeviceZoneHandlers.ts", function () {
         updateAsync: sinon.stub().resolves(),
         deleteAsync: sinon.stub().resolves(),
       };
-      const mockSprootDb = { deviceZones } as any;
+      const mockSprootDb = { deviceZones } as unknown as ISprootDB;
       const mockRequest = {
         app: {
           get: () => mockSprootDb,
@@ -34,7 +35,9 @@ describe("DeviceZoneHandlers.ts", function () {
         },
       } as unknown as Response;
 
-      const success = (await getAsync(mockRequest, mockResponse)) as SuccessResponse;
+      const success = (await getAsync(mockRequest, mockResponse)) as SuccessResponse<
+        SDBDeviceZone[]
+      >;
 
       assert.equal(success.statusCode, 200);
       assert.isArray(success.content!.data);
@@ -50,7 +53,7 @@ describe("DeviceZoneHandlers.ts", function () {
         updateAsync: sinon.stub().resolves(),
         deleteAsync: sinon.stub().resolves(),
       };
-      const mockSprootDb = { deviceZones } as any;
+      const mockSprootDb = { deviceZones } as unknown as ISprootDB;
       const mockRequest = {
         app: {
           get: () => mockSprootDb,
@@ -83,7 +86,7 @@ describe("DeviceZoneHandlers.ts", function () {
         updateAsync: sinon.stub().resolves(),
         deleteAsync: sinon.stub().resolves(),
       };
-      const mockSprootDb = { deviceZones } as any;
+      const mockSprootDb = { deviceZones } as unknown as ISprootDB;
       const mockRequest = {
         app: {
           get: () => mockSprootDb,
@@ -103,7 +106,7 @@ describe("DeviceZoneHandlers.ts", function () {
         },
       } as unknown as Response;
 
-      const success = (await addAsync(mockRequest, mockResponse)) as SuccessResponse;
+      const success = (await addAsync(mockRequest, mockResponse)) as SuccessResponse<SDBDeviceZone>;
 
       assert.equal(success.statusCode, 201);
       assert.equal(success.content!.data.id, 1);
@@ -117,7 +120,7 @@ describe("DeviceZoneHandlers.ts", function () {
         updateAsync: sinon.stub().resolves(),
         deleteAsync: sinon.stub().resolves(),
       };
-      const mockSprootDb = { deviceZones } as any;
+      const mockSprootDb = { deviceZones } as unknown as ISprootDB;
       const mockRequest = {
         app: {
           get: () => mockSprootDb,
@@ -151,7 +154,7 @@ describe("DeviceZoneHandlers.ts", function () {
         updateAsync: sinon.stub().resolves(),
         deleteAsync: sinon.stub().resolves(),
       };
-      const mockSprootDb = { deviceZones } as any;
+      const mockSprootDb = { deviceZones } as unknown as ISprootDB;
       const mockRequest = {
         app: {
           get: () => mockSprootDb,
@@ -187,7 +190,7 @@ describe("DeviceZoneHandlers.ts", function () {
         updateAsync: sinon.stub().resolves(),
         deleteAsync: sinon.stub().resolves(),
       };
-      const mockSprootDb = { deviceZones } as any;
+      const mockSprootDb = { deviceZones } as unknown as ISprootDB;
       const mockRequest = {
         app: {
           get: () => mockSprootDb,
@@ -210,7 +213,10 @@ describe("DeviceZoneHandlers.ts", function () {
         },
       } as unknown as Response;
 
-      const success = (await updateAsync(mockRequest, mockResponse)) as SuccessResponse;
+      const success = (await updateAsync(
+        mockRequest,
+        mockResponse,
+      )) as SuccessResponse<SDBDeviceZone>;
 
       assert.equal(success.statusCode, 200);
       assert.equal(success.content!.data.id, 1);
@@ -224,7 +230,7 @@ describe("DeviceZoneHandlers.ts", function () {
         updateAsync: sinon.stub().resolves(),
         deleteAsync: sinon.stub().resolves(),
       };
-      const mockSprootDb = { deviceZones } as any;
+      const mockSprootDb = { deviceZones } as unknown as ISprootDB;
       const mockRequest = {
         app: {
           get: () => mockSprootDb,
@@ -260,7 +266,7 @@ describe("DeviceZoneHandlers.ts", function () {
         updateAsync: sinon.stub().resolves(),
         deleteAsync: sinon.stub().resolves(),
       };
-      const mockSprootDb = { deviceZones } as any;
+      const mockSprootDb = { deviceZones } as unknown as ISprootDB;
       const mockRequest = {
         app: {
           get: () => mockSprootDb,
@@ -297,7 +303,7 @@ describe("DeviceZoneHandlers.ts", function () {
         updateAsync: sinon.stub().rejects(new Error("Database error")),
         deleteAsync: sinon.stub().resolves(),
       };
-      const mockSprootDb = { deviceZones } as any;
+      const mockSprootDb = { deviceZones } as unknown as ISprootDB;
       const mockRequest = {
         app: {
           get: () => mockSprootDb,
@@ -336,7 +342,7 @@ describe("DeviceZoneHandlers.ts", function () {
         updateAsync: sinon.stub().resolves(),
         deleteAsync: sinon.stub().resolves(),
       };
-      const mockSprootDb = { deviceZones } as any;
+      const mockSprootDb = { deviceZones } as unknown as ISprootDB;
       const mockRequest = {
         app: {
           get: () => mockSprootDb,
@@ -368,7 +374,7 @@ describe("DeviceZoneHandlers.ts", function () {
         updateAsync: sinon.stub().resolves(),
         deleteAsync: sinon.stub().resolves(),
       };
-      const mockSprootDb = { deviceZones } as any;
+      const mockSprootDb = { deviceZones } as unknown as ISprootDB;
       const mockRequest = {
         app: {
           get: () => mockSprootDb,
@@ -402,7 +408,7 @@ describe("DeviceZoneHandlers.ts", function () {
         updateAsync: sinon.stub().resolves(),
         deleteAsync: sinon.stub().rejects(new Error("Database error")),
       };
-      const mockSprootDb = { deviceZones } as any;
+      const mockSprootDb = { deviceZones } as unknown as ISprootDB;
       const mockRequest = {
         app: {
           get: () => mockSprootDb,

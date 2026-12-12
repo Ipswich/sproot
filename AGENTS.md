@@ -31,13 +31,13 @@ Run from the repository root unless noted. Node 26.15.0 with npm 12 (`.nvmrc`).
 | Format | `npm run prettier:write` |
 | Check formatting | `npm run prettier:check` |
 | Lint | `npm run lint` |
-| Everything CI checks (format, unit, API) | `npm run check` |
+| Everything CI checks (format, lint, unit, API) | `npm run check` |
 | Server dev mode | `npm run start:dev:server` |
 | Client dev server (port 5173) | `npm run start:dev:client` |
 
 The root format check prints one result per workspace; judge it by its exit code, not its last line.
 
-`npm run lint` runs ESLint (flat config, `eslint.config.*` in each workspace) but still fails on existing violations, so CI does not run it. Don't add new violations in files you touch.
+`npm run lint` runs ESLint (flat config, `eslint.config.*` in each workspace) and fails on any error or warning. Prefix intentionally unused names with `_`. Don't use `any`: in tests, type mocks with sinon stub types, `Partial<T>` or `as unknown as T`; `server/src/test/stubs.ts` has `DeepStubbed<T>` and `MockSprootDB` for nested repository stubs.
 
 ## Running locally
 
@@ -60,7 +60,7 @@ The root format check prints one result per workspace; judge it by its exit code
 
 ## CI and releases
 
-- `Test.yaml`, on every push: Prettier check, then unit and API tests against a Postgres container. The test job has a 5 minute limit. Tests do not run if the format check fails.
+- `Test.yaml`, on every push: Prettier check, then ESLint and the unit and API tests (against a Postgres container) as separate jobs. The test job has a 5 minute limit. Lint and tests do not run if the format check fails.
 - `SystemTest.yaml`, on pull requests to `main`: builds and starts the production compose stack.
 - `Publish-Release.yaml`, on `v*` tags: the tag must match the root `package.json` version and point to a commit on `main`. Builds and pushes `ghcr.io/ipswich/sproot-server` and `ghcr.io/ipswich/sproot-client`.
 - Pull requests are squash-merged, so the PR title becomes the commit subject on `main`.

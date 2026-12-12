@@ -12,7 +12,7 @@ import { EventEmitter } from "events";
 import { toDbDate } from "../utils/dateUtils";
 import { IEventBus } from "../eventbus/IEventBus";
 
-class TPLinkSmartPlugs extends MultiOutputBase {
+class TPLinkSmartPlugs extends MultiOutputBase<string[]> {
   readonly plugRegistry = new PlugRegistry();
   readonly initializingPlugs: Record<string, string[]> = {};
   #client: Client;
@@ -120,8 +120,7 @@ class TPLinkSmartPlugs extends MultiOutputBase {
       this.initializingPlugs[output.address]?.push(output.pin);
 
       if (!this.boardRecord[output.address]) {
-        this.boardRecord[output.address] = [];
-        this.boardRecord[output.address].push(output.pin);
+        this.boardRecord[output.address] = [output.pin];
         this.usedPins[output.address] = [];
       }
 

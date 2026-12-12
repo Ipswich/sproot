@@ -1,3 +1,4 @@
+import { createConditionsRepositoryStub, MockSprootDB } from "../../../../test/stubs";
 import { Request, Response } from "express";
 import { ErrorResponse, SuccessResponse } from "@sproot/common/api/v2/Responses";
 
@@ -27,51 +28,12 @@ import winston from "winston";
 import { MemoryEventBus } from "../../../../eventbus/MemoryEventBus";
 
 const createStubSprootDB = () => {
-  const sprootDB = createMockSprootDB() as any;
+  const sprootDB = createMockSprootDB();
   sprootDB.automations = {
     getAllAsync: sinon.stub(),
     getByIdAsync: sinon.stub().resolves([]),
-  } as any;
-  sprootDB.automations.conditions = {
-    sensor: {
-      getAsync: sinon.stub().resolves([]),
-      addAsync: sinon.stub(),
-      updateAsync: sinon.stub(),
-      getMostRecentViolationAsync: sinon.stub().resolves(null),
-      deleteAsync: sinon.stub(),
-    },
-    output: {
-      getAsync: sinon.stub().resolves([]),
-      addAsync: sinon.stub(),
-      updateAsync: sinon.stub(),
-      getMostRecentViolationAsync: sinon.stub().resolves(null),
-      deleteAsync: sinon.stub(),
-    },
-    time: {
-      getAsync: sinon.stub().resolves([]),
-      addAsync: sinon.stub(),
-      updateAsync: sinon.stub(),
-      deleteAsync: sinon.stub(),
-    },
-    weekday: {
-      getAsync: sinon.stub().resolves([]),
-      addAsync: sinon.stub(),
-      updateAsync: sinon.stub(),
-      deleteAsync: sinon.stub(),
-    },
-    month: {
-      getAsync: sinon.stub().resolves([]),
-      addAsync: sinon.stub(),
-      updateAsync: sinon.stub(),
-      deleteAsync: sinon.stub(),
-    },
-    dateRange: {
-      getAsync: sinon.stub().resolves([]),
-      addAsync: sinon.stub(),
-      updateAsync: sinon.stub(),
-      deleteAsync: sinon.stub(),
-    },
-  };
+  } as unknown as MockSprootDB["automations"];
+  sprootDB.automations.conditions = createConditionsRepositoryStub();
   sprootDB.automations.actions = {
     output: {
       getAsync: sinon.stub(),
@@ -87,14 +49,14 @@ const createStubSprootDB = () => {
       addAsync: sinon.stub(),
       deleteAsync: sinon.stub(),
     },
-  };
+  } as unknown as MockSprootDB["automations"]["actions"];
   return sprootDB;
 };
 
 describe("ConditionHandlers.ts", () => {
   let mockLogger: winston.Logger;
 
-  const createAutomationServiceAsync = (sprootDB: any) =>
+  const createAutomationServiceAsync = (sprootDB: MockSprootDB) =>
     AutomationService.createInstanceAsync(
       sprootDB.automations,
       new MemoryEventBus(mockLogger),
@@ -1335,7 +1297,7 @@ describe("ConditionHandlers.ts", () => {
   });
 
   describe("addAsync", () => {
-    let sprootDB: any;
+    let sprootDB: MockSprootDB;
     beforeEach(() => {
       sprootDB = createStubSprootDB();
       sprootDB.automations.getAllAsync.resolves([]);
@@ -2125,7 +2087,7 @@ describe("ConditionHandlers.ts", () => {
   });
 
   describe("updateAsync", () => {
-    let sprootDB: any;
+    let sprootDB: MockSprootDB;
     beforeEach(() => {
       sprootDB = createStubSprootDB();
       sprootDB.automations.getAllAsync.resolves([]);
@@ -3485,7 +3447,7 @@ describe("ConditionHandlers.ts", () => {
   });
 });
 
-const createMockSprootDB = (): any => {
+const createMockSprootDB = (): MockSprootDB => {
   const stub = () => sinon.stub();
   return {
     sensors: {
@@ -3631,5 +3593,5 @@ const createMockSprootDB = (): any => {
       addJournalEntryTagLookupAsync: stub(),
       deleteJournalEntryTagLookupAsync: stub(),
     },
-  } as any;
+  } as unknown as MockSprootDB;
 };

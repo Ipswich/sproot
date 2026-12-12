@@ -60,9 +60,9 @@ export function testDataQueryHandlerTests<RequestType, ResponseType>(
 
     function getQueryStub(): sinon.SinonStub {
       if (config.entityType === "sensor") {
-        return (sprootDBStub.sensors as any).getDataAsync;
+        return sprootDBStub.sensors.getDataAsync as sinon.SinonStub;
       }
-      return (sprootDBStub.outputs as any).getDataAsync;
+      return sprootDBStub.outputs.getDataAsync as sinon.SinonStub;
     }
 
     beforeEach(() => {
@@ -96,7 +96,7 @@ export function testDataQueryHandlerTests<RequestType, ResponseType>(
     });
 
     it("should return a 200 with data", async () => {
-      getQueryStub().resolves(config.responseData as any);
+      getQueryStub().resolves(config.responseData);
 
       const mockRequest = {
         app: {
@@ -113,7 +113,7 @@ export function testDataQueryHandlerTests<RequestType, ResponseType>(
       const result = (await config.handler(mockRequest, mockResponse)) as SuccessResponse;
 
       assert.equal(result.statusCode, 200);
-      assert.deepEqual(result.content?.data, (config.responseData as any).data);
+      assert.deepEqual(result.content?.data, (config.responseData as { data?: unknown }).data);
       assert.equal(result.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
       assert.equal(result.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
       assert.isTrue(getQueryStub().calledOnce);
@@ -125,7 +125,7 @@ export function testDataQueryHandlerTests<RequestType, ResponseType>(
         nextCursor: "test-cursor-value",
       } as ResponseType;
 
-      getQueryStub().resolves(responseDataWithCursor as any);
+      getQueryStub().resolves(responseDataWithCursor);
 
       const mockRequest = {
         app: {
@@ -361,7 +361,7 @@ export function testDataQueryHandlerTests<RequestType, ResponseType>(
     });
 
     it("should pass through all request params to SprootDB", async () => {
-      getQueryStub().resolves(config.responseData as any);
+      getQueryStub().resolves(config.responseData);
 
       const mockRequest = {
         app: {
@@ -396,7 +396,7 @@ export function testDataQueryHandlerTests<RequestType, ResponseType>(
         data: {},
       } as ResponseType;
 
-      getQueryStub().resolves(emptyResponse as any);
+      getQueryStub().resolves(emptyResponse);
 
       const mockRequest = {
         app: {
@@ -413,7 +413,7 @@ export function testDataQueryHandlerTests<RequestType, ResponseType>(
       const result = (await config.handler(mockRequest, mockResponse)) as SuccessResponse;
 
       assert.equal(result.statusCode, 200);
-      assert.deepEqual(result.content?.data, (emptyResponse as any).data);
+      assert.deepEqual(result.content?.data, (emptyResponse as { data?: unknown }).data);
     });
 
     if (config.extraValidationTests) {

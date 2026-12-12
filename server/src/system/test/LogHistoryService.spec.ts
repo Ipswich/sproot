@@ -20,7 +20,7 @@ describe("LogHistoryService", () => {
       message: "test message",
     });
 
-    await eventBus.publishAsync(event as any);
+    await eventBus.publishAsync(event);
     const history = service.getHistory();
 
     assert.strictEqual(history.length, 1);
@@ -40,7 +40,7 @@ describe("LogHistoryService", () => {
     ];
 
     for (const event of events) {
-      await eventBus.publishAsync(event as any);
+      await eventBus.publishAsync(event);
     }
 
     const history = service.getHistory();
@@ -57,7 +57,7 @@ describe("LogHistoryService", () => {
     ];
 
     for (const event of events) {
-      await eventBus.publishAsync(event as any);
+      await eventBus.publishAsync(event);
     }
 
     const history = service.getHistory();
@@ -73,7 +73,7 @@ describe("LogHistoryService", () => {
       message: "test",
     });
 
-    await eventBus.publishAsync(event as any);
+    await eventBus.publishAsync(event);
     const history = service.getHistory();
 
     // Mutate the returned array
@@ -101,7 +101,7 @@ describe("LogHistoryService", () => {
           timestamp: `t${i}`,
           level: "info",
           message: `message ${i}`,
-        }) as any,
+        }),
       );
     }
 
@@ -115,7 +115,7 @@ describe("LogHistoryService", () => {
           timestamp: `t${i}`,
           level: "info",
           message: `message ${i}`,
-        }) as any,
+        }),
       );
     }
 
@@ -132,7 +132,7 @@ describe("LogHistoryService", () => {
       eventId,
     );
 
-    await eventBus.publishAsync(event as any);
+    await eventBus.publishAsync(event);
     const history = service.getHistory();
 
     assert.strictEqual(history[0]!.eventId, eventId);
@@ -148,7 +148,7 @@ describe("LogHistoryService", () => {
           timestamp: `t${i}`,
           level: "info",
           message: `message ${i}`,
-        }) as any,
+        }),
       );
     }
 

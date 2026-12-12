@@ -18,13 +18,13 @@ export async function systemStatusMonitorHandlerAsync(
       },
       ...response.locals["defaultProperties"],
     };
-  } catch (error: any) {
+  } catch (error) {
     return {
       statusCode: 500,
       error: {
         name: "Internal Server Error",
         url: request.originalUrl,
-        details: [`Failed to retrieve system status: ${error.message}`],
+        details: [`Failed to retrieve system status: ${(error as Error).message}`],
       },
       ...response.locals["defaultProperties"],
     };

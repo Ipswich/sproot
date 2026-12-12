@@ -6,13 +6,12 @@ import { ErrorResponse } from "@sproot/api/v2/Responses";
 // Validates JWT tokens in either the Authorization header or cookie
 export function authorize(isAuthEnabled: string, jwtSecret: string) {
   return (request: Request, response: Response, next: NextFunction) => {
-    let errorResponse: ErrorResponse;
     if (isAuthEnabled.toLowerCase() != "true") {
       next();
       return;
     }
     const details: string[] = [];
-    errorResponse = {
+    const errorResponse: ErrorResponse = {
       statusCode: 401,
       error: {
         name: "Unauthorized",
@@ -47,7 +46,7 @@ export function authorize(isAuthEnabled: string, jwtSecret: string) {
       response.locals["username"] = decoded["username"];
       next();
       return;
-    } catch (err) {
+    } catch {
       details.push("Invalid JWT.");
       response.status(401).json(errorResponse);
       return;

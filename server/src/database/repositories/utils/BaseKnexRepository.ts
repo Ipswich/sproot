@@ -125,7 +125,9 @@ export abstract class BaseKnexRepository {
     return Array.isArray((result as { rows?: T[] })?.rows) ? (result as { rows: T[] }).rows : [];
   }
 
-  protected getFirstRawRow(result: any): Record<string, unknown> | undefined {
+  protected getFirstRawRow(
+    result: { rows?: unknown } | null | undefined,
+  ): Record<string, unknown> | undefined {
     return Array.isArray(result?.rows)
       ? (result.rows[0] as Record<string, unknown> | undefined)
       : undefined;
@@ -618,7 +620,9 @@ export abstract class BaseKnexRepository {
     try {
       archiveStats = await fs.promises.stat(archiveFile);
     } catch (error) {
-      throw new Error(`Backup archive is not readable: ${(error as Error).message}`);
+      throw new Error(`Backup archive is not readable: ${(error as Error).message}`, {
+        cause: error,
+      });
     }
 
     if (!archiveStats.isFile()) {

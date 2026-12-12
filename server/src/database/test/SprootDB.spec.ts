@@ -8,6 +8,8 @@ import {
 } from "../../../../common/dist/api/v2/QueryTypes";
 import { assert } from "chai";
 import sinon from "sinon";
+import { Knex } from "knex";
+import { SettingsRepository } from "../settings/SettingsRepository";
 
 function statsArr(entry: DeviceDataQueryRow, key: string): (number | null)[] {
   return entry["statistics"][key] as (number | null)[];
@@ -31,9 +33,15 @@ function assertFirstEntry(data: DeviceDataQueryRow): DeviceDataQueryRow {
 // Helpers — sinon-based Knex stubs
 // ---------------------------------------------------------------------------
 
-function createQueryBuilderStub(rows: unknown[]): any {
-  const builder: any = {};
-  builder.then = (onfulfilled: (value: unknown) => unknown) =>
+type FakeRaw = {
+  (): FakeRaw;
+  toQuery: () => string;
+  then: (onfulfilled: (value: unknown) => unknown) => Promise<unknown>;
+};
+
+function createQueryBuilderStub(rows: unknown[]): Record<string, unknown> {
+  const builder: Record<string, unknown> = {};
+  builder["then"] = (onfulfilled: (value: unknown) => unknown) =>
     Promise.resolve(rows).then(onfulfilled);
 
   const chainMethods = [
@@ -54,23 +62,14 @@ function createQueryBuilderStub(rows: unknown[]): any {
     builder[method] = sinon.stub().callsFake(() => builder);
   }
 
-  builder.toQuery = sinon.stub().returns("SELECT * FROM test");
+  builder["toQuery"] = sinon.stub().returns("SELECT * FROM test");
   return builder;
 }
 
-function createKnexStub(rows: unknown[]): any {
-  const builder = createQueryBuilderStub(rows);
-  const knex: any = function (_tableName?: string) {
-    return builder;
-  };
-  knex.raw = function (sql: string) {
-    const rawObj: any = function () {
-      return rawObj;
-    };
-    rawObj.toQuery = function () {
-      return sql;
-    };
-    rawObj.then = (onfulfilled: (value: unknown) => unknown) => {
+function createRaw(sql: string): FakeRaw {
+  const rawObj: FakeRaw = Object.assign(() => rawObj, {
+    toQuery: () => sql,
+    then: (onfulfilled: (value: unknown) => unknown) => {
       let resolvedValue: unknown;
       if (sql.includes("pg_tables") && sql.includes("tablename IN")) {
         resolvedValue = {
@@ -87,48 +86,28 @@ function createKnexStub(rows: unknown[]): any {
         resolvedValue = { rows: [{ exists: true }] };
       }
       return Promise.resolve(resolvedValue).then(onfulfilled);
-    };
-    return rawObj;
-  };
-  return knex;
+    },
+  });
+  return rawObj;
 }
 
-function createKnexStubWithCapture(rows: unknown[]): any {
+function createKnexStub(rows: unknown[]): Knex {
+  const builder = createQueryBuilderStub(rows);
+  const knex = Object.assign((_tableName?: string) => builder, { raw: createRaw });
+  return knex as unknown as Knex;
+}
+
+function createKnexStubWithCapture(rows: unknown[]): Knex & { rawCalls: string[] } {
   const builder = createQueryBuilderStub(rows);
   const rawCalls: string[] = [];
-  const knex: any = function (_tableName?: string) {
-    return builder;
-  };
-  knex.rawCalls = rawCalls;
-  knex.raw = function (sql: string) {
-    rawCalls.push(sql);
-    const rawObj: any = function () {
-      return rawObj;
-    };
-    rawObj.toQuery = function () {
-      return sql;
-    };
-    rawObj.then = (onfulfilled: (value: unknown) => unknown) => {
-      let resolvedValue: unknown;
-      if (sql.includes("pg_tables") && sql.includes("tablename IN")) {
-        resolvedValue = {
-          rows: [
-            { tablename: "sensor_data_5m" },
-            { tablename: "sensor_data_1h" },
-            { tablename: "sensor_data_1d" },
-            { tablename: "output_data_5m" },
-            { tablename: "output_data_1h" },
-            { tablename: "output_data_1d" },
-          ],
-        };
-      } else {
-        resolvedValue = { rows: [{ exists: true }] };
-      }
-      return Promise.resolve(resolvedValue).then(onfulfilled);
-    };
-    return rawObj;
-  };
-  return knex;
+  const knex = Object.assign((_tableName?: string) => builder, {
+    rawCalls,
+    raw: (sql: string) => {
+      rawCalls.push(sql);
+      return createRaw(sql);
+    },
+  });
+  return knex as unknown as Knex & { rawCalls: string[] };
 }
 
 // ---------------------------------------------------------------------------
@@ -164,7 +143,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
     it("should return data for 5m downsample", async () => {
       const rows = makeRows(1, "temperature", 1);
       const knex = createKnexStub(rows);
-      const db = new SprootDB(knex as any);
+      const db = new SprootDB(knex);
 
       const result = await db.sensors.getDataAsync({
         timeRange: { start: "2024-01-01T00:00:00.000Z", end: "2024-01-01T01:00:00.000Z" },
@@ -183,7 +162,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
     it("should return nextCursor when rows exceed limit", async () => {
       const rows = makeRows(1, "temperature", 11);
       const knex = createKnexStub(rows);
-      const db = new SprootDB(knex as any);
+      const db = new SprootDB(knex);
 
       const result = await db.sensors.getDataAsync({
         timeRange: { start: "2024-01-01T00:00:00.000Z", end: "2024-01-01T10:00:00.000Z" },
@@ -200,7 +179,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
     it("should filter by sensor IDs", async () => {
       const rows = makeRows(2, "humidity", 1);
       const knex = createKnexStub(rows);
-      const db = new SprootDB(knex as any);
+      const db = new SprootDB(knex);
 
       const result = await db.sensors.getDataAsync({
         timeRange: { start: "2024-01-01T00:00:00.000Z", end: "2024-01-01T01:00:00.000Z" },
@@ -214,7 +193,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
     it("should filter by reading types", async () => {
       const rows = makeRows(1, "temperature", 1);
       const knex = createKnexStub(rows);
-      const db = new SprootDB(knex as any);
+      const db = new SprootDB(knex);
 
       const result = await db.sensors.getDataAsync({
         timeRange: { start: "2024-01-01T00:00:00.000Z", end: "2024-01-01T01:00:00.000Z" },
@@ -229,7 +208,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
     it("should handle cursor-based pagination", async () => {
       const rows = makeRows(1, "temperature", 1, 1);
       const knex = createKnexStub(rows);
-      const db = new SprootDB(knex as any);
+      const db = new SprootDB(knex);
 
       const originalCursor = "2024-01-01T00:30:00.000Z";
       const base64Cursor = Buffer.from(originalCursor).toString("base64");
@@ -249,7 +228,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
 
       // 1h
       const knex1h = createKnexStub(rows);
-      const db1h = new SprootDB(knex1h as any);
+      const db1h = new SprootDB(knex1h);
       const r1h = await db1h.sensors.getDataAsync({
         timeRange: { start: "2024-01-01T00:00:00.000Z", end: "2024-01-02T00:00:00.000Z" },
         downsample: "1h",
@@ -259,7 +238,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
 
       // 1d
       const knex1d = createKnexStub(rows);
-      const db1d = new SprootDB(knex1d as any);
+      const db1d = new SprootDB(knex1d);
       const r1d = await db1d.sensors.getDataAsync({
         timeRange: { start: "2024-01-01T00:00:00.000Z", end: "2024-03-01T00:00:00.000Z" },
         downsample: "1d",
@@ -271,7 +250,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
     it("should use default limit when none provided", async () => {
       const rows = makeRows(1, "temperature", 501);
       const knex = createKnexStub(rows);
-      const db = new SprootDB(knex as any);
+      const db = new SprootDB(knex);
 
       const result = await db.sensors.getDataAsync({
         timeRange: { start: "2024-01-01T00:00:00.000Z", end: "2024-01-02T00:00:00.000Z" },
@@ -285,7 +264,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
     it("should cap limit at MAX_LIMIT", async () => {
       const rows = makeRows(1, "temperature", 10001);
       const knex = createKnexStub(rows);
-      const db = new SprootDB(knex as any);
+      const db = new SprootDB(knex);
 
       const result = await db.sensors.getDataAsync({
         timeRange: { start: "2024-01-01T00:00:00.000Z", end: "2024-01-02T00:00:00.000Z" },
@@ -323,7 +302,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
     it("should return data for 5m downsample", async () => {
       const rows = makeOutputRows(1, 1);
       const knex = createKnexStub(rows);
-      const db = new SprootDB(knex as any);
+      const db = new SprootDB(knex);
 
       const result = await db.outputs.getDataAsync({
         timeRange: { start: "2024-01-01T00:00:00.000Z", end: "2024-01-01T01:00:00.000Z" },
@@ -340,7 +319,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
     it("should return nextCursor when rows exceed limit", async () => {
       const rows = makeOutputRows(1, 11);
       const knex = createKnexStub(rows);
-      const db = new SprootDB(knex as any);
+      const db = new SprootDB(knex);
 
       const result = await db.outputs.getDataAsync({
         timeRange: { start: "2024-01-01T00:00:00.000Z", end: "2024-01-01T10:00:00.000Z" },
@@ -356,7 +335,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
     it("should filter by output IDs", async () => {
       const rows = makeOutputRows(3, 1);
       const knex = createKnexStub(rows);
-      const db = new SprootDB(knex as any);
+      const db = new SprootDB(knex);
 
       const result = await db.outputs.getDataAsync({
         timeRange: { start: "2024-01-01T00:00:00.000Z", end: "2024-01-01T01:00:00.000Z" },
@@ -370,7 +349,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
     it("should use default limit when none provided", async () => {
       const rows = makeOutputRows(1, 501);
       const knex = createKnexStub(rows);
-      const db = new SprootDB(knex as any);
+      const db = new SprootDB(knex);
 
       const result = await db.outputs.getDataAsync({
         timeRange: { start: "2024-01-01T00:00:00.000Z", end: "2024-01-02T00:00:00.000Z" },
@@ -384,7 +363,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
     it("should cap limit at MAX_LIMIT", async () => {
       const rows = makeOutputRows(1, 10001);
       const knex = createKnexStub(rows);
-      const db = new SprootDB(knex as any);
+      const db = new SprootDB(knex);
 
       const result = await db.outputs.getDataAsync({
         timeRange: { start: "2024-01-01T00:00:00.000Z", end: "2024-01-02T00:00:00.000Z" },
@@ -399,7 +378,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
     it("should handle limit=1 correctly", async () => {
       const rows = makeOutputRows(1, 1);
       const knex = createKnexStub(rows);
-      const db = new SprootDB(knex as any);
+      const db = new SprootDB(knex);
 
       const result = await db.outputs.getDataAsync({
         timeRange: { start: "2024-01-01T00:00:00.000Z", end: "2024-01-01T01:00:00.000Z" },
@@ -414,7 +393,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
     it("should use custom percentile in output aggregate query", async () => {
       const knex = createKnexStub([]);
       const rawSpy = sinon.spy(knex, "raw");
-      const db = new SprootDB(knex as any);
+      const db = new SprootDB(knex);
 
       await db.outputs.getDataAsync({
         timeRange: { start: "2024-01-01T00:00:00.000Z", end: "2024-01-01T01:00:00.000Z" },
@@ -427,7 +406,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
         .getCalls()
         .filter((c) => c.args[0]?.includes("approx_percentile"));
       assert.isAtLeast(percentileCalls.length, 1);
-      assert.equal(percentileCalls[0]!.args[1]?.[0], 0.95);
+      assert.equal((percentileCalls[0]!.args[1] as unknown[] | undefined)?.[0], 0.95);
     });
   });
 
@@ -450,7 +429,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
         },
       ];
       const knex = createKnexStub(rows);
-      const db = new SprootDB(knex as any);
+      const db = new SprootDB(knex);
 
       const result = await db.outputs.getDataAsync({
         timeRange: { start: "2024-01-01T00:00:00.000Z", end: "2024-01-01T01:00:00.000Z" },
@@ -493,7 +472,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
     it("should query raw sensor_data for 15 minutes interval", async () => {
       const rows = makeRows(1, "temperature", 1);
       const knex = createKnexStub(rows);
-      const db = new SprootDB(knex as any);
+      const db = new SprootDB(knex);
 
       const result = await db.sensors.getDataAsync({
         timeRange: { start: "2024-01-01T00:00:00.000Z", end: "2024-01-01T04:00:00.000Z" },
@@ -511,7 +490,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
     it("should query raw sensor_data for 4 hours interval", async () => {
       const rows = makeRows(1, "humidity", 1);
       const knex = createKnexStub(rows);
-      const db = new SprootDB(knex as any);
+      const db = new SprootDB(knex);
 
       const result = await db.sensors.getDataAsync({
         timeRange: { start: "2024-01-01T00:00:00.000Z", end: "2024-01-02T00:00:00.000Z" },
@@ -528,7 +507,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
     it("should filter by reading types in raw path", async () => {
       const rows = makeRows(1, "temperature", 2);
       const knex = createKnexStub(rows);
-      const db = new SprootDB(knex as any);
+      const db = new SprootDB(knex);
 
       const result = await db.sensors.getDataAsync({
         timeRange: { start: "2024-01-01T00:00:00.000Z", end: "2024-01-01T04:00:00.000Z" },
@@ -545,7 +524,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
     it("should return nextCursor when rows exceed limit in raw path", async () => {
       const rows = makeRows(1, "temperature", 11);
       const knex = createKnexStub(rows);
-      const db = new SprootDB(knex as any);
+      const db = new SprootDB(knex);
 
       const result = await db.sensors.getDataAsync({
         timeRange: { start: "2024-01-01T00:00:00.000Z", end: "2024-01-02T00:00:00.000Z" },
@@ -587,7 +566,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
     it("should query raw output_data for 15 minutes interval", async () => {
       const rows = makeRows(1, 1);
       const knex = createKnexStub(rows);
-      const db = new SprootDB(knex as any);
+      const db = new SprootDB(knex);
 
       const result = await db.outputs.getDataAsync({
         timeRange: { start: "2024-01-01T00:00:00.000Z", end: "2024-01-01T04:00:00.000Z" },
@@ -603,7 +582,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
     it("should query raw output_data for 4 hours interval", async () => {
       const rows = makeRows(2, 1);
       const knex = createKnexStub(rows);
-      const db = new SprootDB(knex as any);
+      const db = new SprootDB(knex);
 
       const result = await db.outputs.getDataAsync({
         timeRange: { start: "2024-01-01T00:00:00.000Z", end: "2024-01-02T00:00:00.000Z" },
@@ -619,7 +598,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
     it("should return nextCursor when rows exceed limit in raw output path", async () => {
       const rows = makeRows(1, 11);
       const knex = createKnexStub(rows);
-      const db = new SprootDB(knex as any);
+      const db = new SprootDB(knex);
 
       const result = await db.outputs.getDataAsync({
         timeRange: { start: "2024-01-01T00:00:00.000Z", end: "2024-01-02T00:00:00.000Z" },
@@ -658,7 +637,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
       ];
       const knex = createKnexStub(rows);
       const rawSpy = sinon.spy(knex, "raw");
-      const db = new SprootDB(knex as any);
+      const db = new SprootDB(knex);
 
       await db.sensors.getDataAsync({
         timeRange: { start: "2024-01-01T00:00:00.000Z", end: "2024-01-01T02:00:00.000Z" },
@@ -667,8 +646,10 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
         limit: 10,
       } as SensorDataQueryRequest);
 
-      const cursorCall = rawSpy.getCalls().find((c) => c.args[1]?.[1] instanceof Date);
-      const cursorParam = cursorCall!.args[1]?.[1];
+      const cursorCall = rawSpy
+        .getCalls()
+        .find((c) => (c.args[1] as unknown[] | undefined)?.[1] instanceof Date);
+      const cursorParam = (cursorCall!.args[1] as unknown[] | undefined)?.[1];
       assert.instanceOf(cursorParam, Date, "cursor should be a Date object");
       assert.isFalse(
         isNaN(cursorParam.getTime()),
@@ -695,7 +676,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
       ];
       const knex = createKnexStub(rows);
       const rawSpy = sinon.spy(knex, "raw");
-      const db = new SprootDB(knex as any);
+      const db = new SprootDB(knex);
 
       await db.outputs.getDataAsync({
         timeRange: { start: "2024-01-01T00:00:00.000Z", end: "2024-01-01T02:00:00.000Z" },
@@ -704,8 +685,10 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
         limit: 10,
       } as OutputDataQueryRequest);
 
-      const cursorCall = rawSpy.getCalls().find((c) => c.args[1]?.[1] instanceof Date);
-      const cursorParam = cursorCall!.args[1]?.[1];
+      const cursorCall = rawSpy
+        .getCalls()
+        .find((c) => (c.args[1] as unknown[] | undefined)?.[1] instanceof Date);
+      const cursorParam = (cursorCall!.args[1] as unknown[] | undefined)?.[1];
       assert.instanceOf(cursorParam, Date, "cursor should be a Date object");
       assert.isFalse(
         isNaN(cursorParam.getTime()),
@@ -720,7 +703,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
   describe("aggregate filter SQL generation", () => {
     it("should generate correct sensor_id filter SQL", async () => {
       const knex = createKnexStubWithCapture([]);
-      const db = new SprootDB(knex as any);
+      const db = new SprootDB(knex);
 
       await db.sensors.getDataAsync({
         timeRange: { start: "2024-01-01T00:00:00.000Z", end: "2024-01-01T01:00:00.000Z" },
@@ -729,7 +712,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
         limit: 10,
       } as SensorDataQueryRequest);
 
-      const rawCalls = (knex as any).rawCalls || [];
+      const rawCalls = knex.rawCalls;
       const idFilterSql = rawCalls.find((s: string) => s.includes("sensor_id") && s.includes("="));
       assert.isDefined(idFilterSql, "Should have a sensor_id = filter");
       assert.include(idFilterSql!, "?");
@@ -738,7 +721,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
 
     it("should generate correct metric filter SQL when readingTypes provided", async () => {
       const knex = createKnexStubWithCapture([]);
-      const db = new SprootDB(knex as any);
+      const db = new SprootDB(knex);
 
       await db.sensors.getDataAsync({
         timeRange: { start: "2024-01-01T00:00:00.000Z", end: "2024-01-01T01:00:00.000Z" },
@@ -747,7 +730,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
         limit: 10,
       } as SensorDataQueryRequest);
 
-      const rawCalls = (knex as any).rawCalls || [];
+      const rawCalls = knex.rawCalls;
       const metricFilterSql = rawCalls.find(
         (s: string) => s.includes('"metric"') && s.includes("IN"),
       );
@@ -758,7 +741,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
 
     it("should generate correct output_id filter SQL", async () => {
       const knex = createKnexStubWithCapture([]);
-      const db = new SprootDB(knex as any);
+      const db = new SprootDB(knex);
 
       await db.outputs.getDataAsync({
         timeRange: { start: "2024-01-01T00:00:00.000Z", end: "2024-01-01T01:00:00.000Z" },
@@ -767,7 +750,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
         limit: 10,
       } as OutputDataQueryRequest);
 
-      const rawCalls = (knex as any).rawCalls || [];
+      const rawCalls = knex.rawCalls;
       const idFilterSql = rawCalls.find((s: string) => s.includes("output_id") && s.includes("="));
       assert.isDefined(idFilterSql, "Should have an output_id = filter");
       assert.include(idFilterSql!, "?");
@@ -777,7 +760,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
     it("should use cursor filter with end bound when cursor provided", async () => {
       const base64Cursor = Buffer.from("2024-01-01T00:30:00.000Z").toString("base64");
       const knex = createKnexStubWithCapture([]);
-      const db = new SprootDB(knex as any);
+      const db = new SprootDB(knex);
 
       await db.sensors.getDataAsync({
         timeRange: { start: "2024-01-01T00:00:00.000Z", end: "2024-01-01T02:00:00.000Z" },
@@ -786,7 +769,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
         limit: 10,
       } as SensorDataQueryRequest);
 
-      const rawCalls = (knex as any).rawCalls || [];
+      const rawCalls = knex.rawCalls;
       const cursorFilterSql = rawCalls.find(
         (s: string) => s.includes("bucket") && s.includes(">") && s.includes("<"),
       );
@@ -795,7 +778,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
 
     it("should use BETWEEN filter when no cursor", async () => {
       const knex = createKnexStubWithCapture([]);
-      const db = new SprootDB(knex as any);
+      const db = new SprootDB(knex);
 
       await db.sensors.getDataAsync({
         timeRange: { start: "2024-01-01T00:00:00.000Z", end: "2024-01-01T01:00:00.000Z" },
@@ -803,7 +786,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
         limit: 10,
       } as SensorDataQueryRequest);
 
-      const rawCalls = (knex as any).rawCalls || [];
+      const rawCalls = knex.rawCalls;
       const timeFilterSql = rawCalls.find(
         (s: string) => s.includes("bucket") && s.includes("BETWEEN"),
       );
@@ -816,7 +799,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
   describe("edge cases", () => {
     it("should handle empty sensor list in aggregate path", async () => {
       const knex = createKnexStub([]);
-      const db = new SprootDB(knex as any);
+      const db = new SprootDB(knex);
 
       const result = await db.sensors.getDataAsync({
         timeRange: { start: "2024-01-01T00:00:00.000Z", end: "2024-01-01T01:00:00.000Z" },
@@ -832,7 +815,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
 
     it("should handle empty output list in aggregate path", async () => {
       const knex = createKnexStub([]);
-      const db = new SprootDB(knex as any);
+      const db = new SprootDB(knex);
 
       const result = await db.outputs.getDataAsync({
         timeRange: { start: "2024-01-01T00:00:00.000Z", end: "2024-01-01T01:00:00.000Z" },
@@ -863,7 +846,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
         },
       ];
       const knex = createKnexStub(rows);
-      const db = new SprootDB(knex as any);
+      const db = new SprootDB(knex);
 
       const result = await db.sensors.getDataAsync({
         timeRange: { start: "2024-01-01T00:00:00.000Z", end: "2024-01-01T01:00:00.000Z" },
@@ -878,7 +861,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
     it("should use custom percentile in sensor aggregate query", async () => {
       const knex = createKnexStub([]);
       const rawSpy = sinon.spy(knex, "raw");
-      const db = new SprootDB(knex as any);
+      const db = new SprootDB(knex);
 
       await db.sensors.getDataAsync({
         timeRange: { start: "2024-01-01T00:00:00.000Z", end: "2024-01-01T01:00:00.000Z" },
@@ -891,13 +874,13 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
         .getCalls()
         .filter((c) => c.args[0]?.includes("approx_percentile"));
       assert.isAtLeast(percentileCalls.length, 1);
-      assert.equal(percentileCalls[0]!.args[1]?.[0], 0.9);
+      assert.equal((percentileCalls[0]!.args[1] as unknown[] | undefined)?.[0], 0.9);
     });
 
     it("should use default percentile (0.5) in sensor aggregate query", async () => {
       const knex = createKnexStub([]);
       const rawSpy = sinon.spy(knex, "raw");
-      const db = new SprootDB(knex as any);
+      const db = new SprootDB(knex);
 
       await db.sensors.getDataAsync({
         timeRange: { start: "2024-01-01T00:00:00.000Z", end: "2024-01-01T01:00:00.000Z" },
@@ -909,13 +892,13 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
         .getCalls()
         .filter((c) => c.args[0]?.includes("approx_percentile"));
       assert.isAtLeast(percentileCalls.length, 1);
-      assert.equal(percentileCalls[0]!.args[1]?.[0], 0.5);
+      assert.equal((percentileCalls[0]!.args[1] as unknown[] | undefined)?.[0], 0.5);
     });
 
     it("should use custom percentile in output aggregate query", async () => {
       const knex = createKnexStub([]);
       const rawSpy = sinon.spy(knex, "raw");
-      const db = new SprootDB(knex as any);
+      const db = new SprootDB(knex);
 
       await db.outputs.getDataAsync({
         timeRange: { start: "2024-01-01T00:00:00.000Z", end: "2024-01-01T01:00:00.000Z" },
@@ -928,7 +911,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
         .getCalls()
         .filter((c) => c.args[0]?.includes("approx_percentile"));
       assert.isAtLeast(percentileCalls.length, 1);
-      assert.equal(percentileCalls[0]!.args[1]?.[0], 0.95);
+      assert.equal((percentileCalls[0]!.args[1] as unknown[] | undefined)?.[0], 0.95);
     });
   });
 
@@ -936,7 +919,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
     it("should return empty when cursor is at or beyond end of time range", async () => {
       const base64Cursor = Buffer.from("2024-01-01T02:00:00.000Z").toString("base64");
       const knex = createKnexStub([]);
-      const db = new SprootDB(knex as any);
+      const db = new SprootDB(knex);
 
       const result = await db.sensors.getDataAsync({
         timeRange: { start: "2024-01-01T00:00:00.000Z", end: "2024-01-01T02:00:00.000Z" },
@@ -952,7 +935,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
     it("should return empty when cursor is beyond end of time range", async () => {
       const base64Cursor = Buffer.from("2024-01-01T03:00:00.000Z").toString("base64");
       const knex = createKnexStub([]);
-      const db = new SprootDB(knex as any);
+      const db = new SprootDB(knex);
 
       const result = await db.sensors.getDataAsync({
         timeRange: { start: "2024-01-01T00:00:00.000Z", end: "2024-01-01T02:00:00.000Z" },
@@ -968,7 +951,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
     it("should respect end bound for output data with cursor", async () => {
       const base64Cursor = Buffer.from("2024-01-01T02:00:00.000Z").toString("base64");
       const knex = createKnexStub([]);
-      const db = new SprootDB(knex as any);
+      const db = new SprootDB(knex);
 
       const result = await db.outputs.getDataAsync({
         timeRange: { start: "2024-01-01T00:00:00.000Z", end: "2024-01-01T02:00:00.000Z" },
@@ -1031,7 +1014,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
       // Zone 2 has sensors 2 (DS18B20) and 4 (ADS1115)
       const rows = makeZoneSensorRows(1, 1);
       const knex = createKnexStub(rows);
-      const db = new SprootDB(knex as any);
+      const db = new SprootDB(knex);
 
       const result = await db.sensors.getDataAsync({
         timeRange: { start: "2024-01-01T00:00:00.000Z", end: "2024-01-02T00:00:00.000Z" },
@@ -1047,7 +1030,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
       // Zone 2 has sensors 2 (DS18B20) and 4 (ADS1115)
       const rows = makeZoneSensorRows(2, 2);
       const knex = createKnexStub(rows);
-      const db = new SprootDB(knex as any);
+      const db = new SprootDB(knex);
 
       const result = await db.sensors.getDataAsync({
         timeRange: { start: "2024-01-01T00:00:00.000Z", end: "2024-01-02T00:00:00.000Z" },
@@ -1064,7 +1047,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
       // Zone 2 has output 5 (Pwm #1)
       const rows = makeZoneOutputRows(1, 1);
       const knex = createKnexStub(rows);
-      const db = new SprootDB(knex as any);
+      const db = new SprootDB(knex);
 
       const result = await db.outputs.getDataAsync({
         timeRange: { start: "2024-01-01T00:00:00.000Z", end: "2024-01-02T00:00:00.000Z" },
@@ -1080,7 +1063,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
       // Zone 2 has output 5 (Pwm #1)
       const rows = makeZoneOutputRows(5, 2);
       const knex = createKnexStub(rows);
-      const db = new SprootDB(knex as any);
+      const db = new SprootDB(knex);
 
       const result = await db.outputs.getDataAsync({
         timeRange: { start: "2024-01-01T00:00:00.000Z", end: "2024-01-02T00:00:00.000Z" },
@@ -1094,7 +1077,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
 
     it("should return empty data when querying sensors from a non-existent zone", async () => {
       const knex = createKnexStub([]);
-      const db = new SprootDB(knex as any);
+      const db = new SprootDB(knex);
 
       const result = await db.sensors.getDataAsync({
         timeRange: { start: "2024-01-01T00:00:00.000Z", end: "2024-01-02T00:00:00.000Z" },
@@ -1108,7 +1091,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
 
     it("should return empty data when querying outputs from a non-existent zone", async () => {
       const knex = createKnexStub([]);
-      const db = new SprootDB(knex as any);
+      const db = new SprootDB(knex);
 
       const result = await db.outputs.getDataAsync({
         timeRange: { start: "2024-01-01T00:00:00.000Z", end: "2024-01-02T00:00:00.000Z" },
@@ -1128,27 +1111,10 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
 
 describe("SettingsRepository composition", () => {
   it("should expose SettingsRepository as db.settings", async () => {
-    // Inline stub — createKnexStub from SprootDB.spec.ts is not exported,
-    // so we define a minimal one here.
-    function createMinimalKnexStub(): any {
-      const builder: any = {};
-      builder.then = (fn: (v: unknown) => unknown) => Promise.resolve([]).then(fn);
-      return function (_table?: string) {
-        return builder;
-      };
-    }
+    const builder = { then: (fn: (v: unknown) => unknown) => Promise.resolve([]).then(fn) };
+    const knex = ((_table?: string) => builder) as unknown as Knex;
 
-    const knex = createMinimalKnexStub();
-    // Lazy imports to avoid SprootDB constructor running during module load
-    // (which would call all repository constructors, including the Knex stub).
-    const { SprootDB } = require("../SprootDB") as {
-      SprootDB: typeof import("../SprootDB").SprootDB;
-    };
-    const { SettingsRepository } = require("../settings/SettingsRepository") as {
-      SettingsRepository: typeof import("../settings/SettingsRepository").SettingsRepository;
-    };
-
-    const db = new SprootDB(knex as any);
+    const db = new SprootDB(knex);
 
     assert.isDefined(db.settings, "db.settings should be defined");
     assert.instanceOf(

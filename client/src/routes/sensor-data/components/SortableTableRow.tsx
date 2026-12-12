@@ -23,7 +23,6 @@ export default function SortableTableRow({
   sensorToggleStates,
   setSensorToggleState,
 }: SortableTableRowProps) {
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const [_, startTransition] = useTransition();
   const {
     attributes,

@@ -30,7 +30,6 @@ describe("RetentionRepository", () => {
           }),
         }),
       };
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const mockKnex = ((_tableName: string) => queryBuilder) as unknown as Knex;
 
       return mockKnex;
@@ -82,7 +81,6 @@ describe("RetentionRepository", () => {
           }),
         }),
       };
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const mockKnex = ((_tableName: string) => queryBuilder) as unknown as Knex;
 
       return mockKnex;

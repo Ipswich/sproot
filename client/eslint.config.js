@@ -22,5 +22,19 @@ export default defineConfig(globalIgnores(["dist", "dist-node"]), {
       "warn",
       { allowConstantExport: true },
     ],
+    // Names starting with an underscore mark values that are unused on purpose.
+    "@typescript-eslint/no-unused-vars": [
+      "error",
+      {
+        argsIgnorePattern: "^_",
+        varsIgnorePattern: "^_",
+        caughtErrorsIgnorePattern: "^_",
+        destructuredArrayIgnorePattern: "^_",
+        ignoreRestSiblings: true,
+      },
+    ],
+    // These React Compiler rules are off until the client has component tests.
+    "react-hooks/set-state-in-effect": "off",
+    "react-hooks/preserve-manual-memoization": "off",
   },
 });

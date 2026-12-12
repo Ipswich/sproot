@@ -1,3 +1,4 @@
+import { ISprootDB } from "../../../../database/ISprootDB";
 import jwt, { JwtPayload } from "jsonwebtoken";
 
 import { Request, Response } from "express";
@@ -22,7 +23,7 @@ describe("TokenHandlers.ts tests", () => {
       getByIdAsync: userGetByIdStub,
       addAsync: async () => {},
     };
-    const sprootDB = { users: userRepo } as any;
+    const sprootDB = { users: userRepo } as unknown as ISprootDB;
     const jwtExpiration = 259200000;
     const jwtSecret = "secret";
 
@@ -49,9 +50,9 @@ describe("TokenHandlers.ts tests", () => {
         jwtExpiration,
         jwtSecret,
         false,
-      )) as SuccessResponse;
+      )) as SuccessResponse<{ token: string }>;
       assert.equal(result.statusCode, 200);
-      const jwtPayload = jwt.verify(result.content?.data?.token, jwtSecret) as JwtPayload;
+      const jwtPayload = jwt.verify(result.content!.data.token, jwtSecret) as JwtPayload;
       assert.equal("dev-test", jwtPayload["username"]);
       assert.isUndefined(jwtPayload["csrf"]);
       assert.equal(result.timestamp, response.locals["defaultProperties"]["timestamp"]);
@@ -81,9 +82,9 @@ describe("TokenHandlers.ts tests", () => {
         jwtExpiration,
         jwtSecret,
         true,
-      )) as SuccessResponse;
+      )) as SuccessResponse<{ token: string }>;
       assert.equal(result.statusCode, 200);
-      const jwtPayload = jwt.verify(result.content?.data?.token, jwtSecret) as JwtPayload;
+      const jwtPayload = jwt.verify(result.content!.data.token, jwtSecret) as JwtPayload;
       assert.equal("dev-test", jwtPayload["username"]);
       assert.isString(jwtPayload["csrf"]);
       assert.equal(result.timestamp, response.locals["defaultProperties"]["timestamp"]);

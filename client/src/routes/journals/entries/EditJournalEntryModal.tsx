@@ -97,7 +97,7 @@ export default function EditJournalEntryModal({
         try {
           const all = await getJournalEntryTagsAsync();
           setAvailableTags(all || []);
-        } catch (e) {
+        } catch {
           // ignore
         }
       })();
@@ -138,7 +138,7 @@ export default function EditJournalEntryModal({
           queryKey: ["journal-entries", journalId],
           queryFn: () => getJournalEntriesAsync(journalId),
         });
-      } catch (e) {
+      } catch {
         // ignore
       }
       try {
@@ -146,10 +146,10 @@ export default function EditJournalEntryModal({
           queryKey: ["journals"],
           queryFn: () => getJournalsAsync(),
         });
-      } catch (e) {
+      } catch {
         // ignore
       }
-    } catch (e) {
+    } catch {
       // ignore
     }
 
@@ -168,7 +168,7 @@ export default function EditJournalEntryModal({
         queryKey: ["journal-entries", journalId],
         queryFn: () => getJournalEntriesAsync(journalId),
       });
-    } catch (e) {
+    } catch {
       // ignore
     }
     if (entry.id) onDeleted?.(entry.id);

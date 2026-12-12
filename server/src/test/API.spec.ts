@@ -1,4 +1,5 @@
 import { assert } from "chai";
+import { IOutputBase } from "@sproot/common/outputs/IOutputBase";
 import { get as httpGet } from "http";
 import sinon from "sinon";
 import request from "supertest";
@@ -20,14 +21,14 @@ describe("API Tests", async function () {
     new Promise((resolve) => setTimeout(resolve, milliseconds));
   const waitForOutputAsync = async (
     outputId: number,
-    predicate: (output: any) => boolean,
+    predicate: (output: IOutputBase) => boolean,
     attempts = 20,
-  ) => {
-    let lastOutput: any;
+  ): Promise<IOutputBase> => {
+    let lastOutput: IOutputBase | undefined;
 
     for (let attempt = 0; attempt < attempts; attempt++) {
       const response = await request(server).get(`/api/v2/outputs/${outputId}`).expect(200);
-      lastOutput = response.body["content"].data[0];
+      lastOutput = response.body["content"].data[0] as IOutputBase;
 
       if (predicate(lastOutput)) {
         validateMiddlewareValues(response);
@@ -42,10 +43,10 @@ describe("API Tests", async function () {
   const waitForOutputDataAsync = async (
     outputList: OutputList,
     outputId: number,
-    predicate: (output: any) => boolean,
+    predicate: (output: IOutputBase) => boolean,
     attempts = 40,
-  ) => {
-    let lastOutput: any;
+  ): Promise<IOutputBase> => {
+    let lastOutput: IOutputBase | undefined;
 
     for (let attempt = 0; attempt < attempts; attempt++) {
       lastOutput = outputList.outputData[outputId.toString()];
@@ -523,7 +524,7 @@ describe("API Tests", async function () {
           validateMiddlewareValues(response);
 
           const triggeredAutomation = response.body["content"].data.find(
-            (automation: any) => automation.id === automationId,
+            (automation: { id: number }) => automation.id === automationId,
           );
 
           assert.isTrue(triggeredAutomation.triggered);
@@ -2434,7 +2435,7 @@ describe("API Tests", async function () {
         validateMiddlewareValues(response);
         const content = response.body["content"];
         assert.isArray(content.data);
-        const found = content.data.find((t: any) => t.id === createdId);
+        const found = content.data.find((t: { id: number }) => t.id === createdId);
         assert.isObject(found);
         assert.lengthOf(Object.keys(found), 3);
         assert.deepInclude(found, {
@@ -2473,7 +2474,7 @@ describe("API Tests", async function () {
         const list = await request(server).get("/api/v2/tags/journals").expect(200);
         validateMiddlewareValues(list);
         const content = list.body["content"];
-        const found = content.data.find((t: any) => t.id === createdId);
+        const found = content.data.find((t: { id: number }) => t.id === createdId);
         assert.isUndefined(found);
       });
     });
@@ -2506,7 +2507,7 @@ describe("API Tests", async function () {
         validateMiddlewareValues(response);
         const content = response.body["content"];
         assert.isArray(content.data);
-        const found = content.data.find((t: any) => t.id === createdId);
+        const found = content.data.find((t: { id: number }) => t.id === createdId);
         assert.isObject(found);
         assert.lengthOf(Object.keys(found), 3);
         assert.deepInclude(found, {
@@ -2548,7 +2549,7 @@ describe("API Tests", async function () {
         const list = await request(server).get("/api/v2/tags/entries").expect(200);
         validateMiddlewareValues(list);
         const content = list.body["content"];
-        const found = content.data.find((t: any) => t.id === createdId);
+        const found = content.data.find((t: { id: number }) => t.id === createdId);
         assert.isUndefined(found);
       });
     });
@@ -2597,7 +2598,8 @@ describe("API Tests", async function () {
         const content = response.body["content"];
         assert.isArray(content.data);
         const found = content.data.find(
-          (j: any) => (j.journal ? j.journal.id : j.id) === journalId,
+          (j: { id?: number; journal?: { id: number } }) =>
+            (j.journal ? j.journal.id : j.id) === journalId,
         );
         assert.isObject(found);
         assert.lengthOf(Object.keys(found), 2);
@@ -2660,7 +2662,8 @@ describe("API Tests", async function () {
         validateMiddlewareValues(list);
         const content = list.body["content"];
         const found = content.data.find(
-          (j: any) => (j.journal ? j.journal.id : j.id) === journalId,
+          (j: { id?: number; journal?: { id: number } }) =>
+            (j.journal ? j.journal.id : j.id) === journalId,
         );
         assert.isUndefined(found);
       });
@@ -2709,7 +2712,7 @@ describe("API Tests", async function () {
         assert.lengthOf(Object.keys(journalRow), 2);
         assert.lengthOf(Object.keys(journalRow.journal), 9);
         assert.isArray(journalRow.tags);
-        const found = journalRow.tags.find((t: any) => t.id === tagId);
+        const found = journalRow.tags.find((t: { id: number }) => t.id === tagId);
         assert.isObject(found);
         assert.lengthOf(Object.keys(found), 3);
         assert.deepInclude(found, {
@@ -2735,7 +2738,7 @@ describe("API Tests", async function () {
         assert.lengthOf(Object.keys(journalRow), 2);
         assert.lengthOf(Object.keys(journalRow.journal), 9);
         assert.isArray(journalRow.tags);
-        const found = journalRow.tags.find((t: any) => t.id === tagId);
+        const found = journalRow.tags.find((t: { id: number }) => t.id === tagId);
         assert.isUndefined(found);
       });
     });
@@ -2779,7 +2782,9 @@ describe("API Tests", async function () {
           validateMiddlewareValues(response);
           const content = response.body.content;
           assert.isArray(content.data);
-          const found = content.data.find((e: any) => e.entry.id === localEntryId);
+          const found = content.data.find(
+            (e: { entry: { id: number } }) => e.entry.id === localEntryId,
+          );
           assert.isObject(found);
           assert.lengthOf(Object.keys(found.entry), 6);
           assert.equal(found.entry.journalId, localJournalId);
@@ -2830,7 +2835,7 @@ describe("API Tests", async function () {
         validateMiddlewareValues(response);
         const content = response.body["content"];
         assert.isArray(content.data);
-        const found = content.data.find((e: any) => e.entry.id === entryId);
+        const found = content.data.find((e: { entry: { id: number } }) => e.entry.id === entryId);
         assert.isObject(found);
         assert.lengthOf(Object.keys(found.entry), 6);
         assert.equal(found.entry.journalId, journalId);
@@ -2845,7 +2850,7 @@ describe("API Tests", async function () {
         validateMiddlewareValues(response);
         const content = response.body["content"];
         assert.isArray(content.data);
-        const found = content.data.find((e: any) => e.entry.id === entryId);
+        const found = content.data.find((e: { entry: { id: number } }) => e.entry.id === entryId);
         assert.isObject(found);
         assert.lengthOf(Object.keys(found.entry), 5);
         assert.equal(found.entry.journalId, journalId);
@@ -2911,7 +2916,7 @@ describe("API Tests", async function () {
             .expect(200);
           validateMiddlewareValues(resp);
           const content = resp.body["content"];
-          const found = content.data.find((e: any) => e.id === entryId);
+          const found = content.data.find((e: { id: number }) => e.id === entryId);
           assert.isUndefined(found);
         });
       });
@@ -2963,7 +2968,7 @@ describe("API Tests", async function () {
           const row = getResp.body.content.data[0];
           assert.lengthOf(Object.keys(row.entry), 6);
           assert.isArray(row.tags);
-          const found = row.tags.find((t: any) => t.id === entryTagId);
+          const found = row.tags.find((t: { id: number }) => t.id === entryTagId);
           assert.isObject(found);
           assert.lengthOf(Object.keys(found), 3);
           assert.deepInclude(found, {
@@ -2988,7 +2993,7 @@ describe("API Tests", async function () {
           const row = getResp.body.content.data[0];
           assert.lengthOf(Object.keys(row.entry), 6);
           assert.isArray(row.tags);
-          const found = row.tags.find((t: any) => t.id === entryTagId);
+          const found = row.tags.find((t: { id: number }) => t.id === entryTagId);
           assert.isUndefined(found);
         });
       });

@@ -228,7 +228,7 @@ describe("tplinkPlug.ts tests", async function () {
       "127.0.0.1",
     );
 
-    (await tplinkSmartPlugs.createOutputAsync({
+    await tplinkSmartPlugs.createOutputAsync({
       id: 1,
       model: "TPLINK_SMART_PLUG",
       address: simulatedHS300.address,
@@ -236,36 +236,36 @@ describe("tplinkPlug.ts tests", async function () {
       pin: simulatedHS300.children[0]?.sysinfo.id,
       isPwm: false,
       isInvertedPwm: false,
-    } as SDBOutput),
-      await Promise.allSettled([
-        tplinkSmartPlugs.createOutputAsync({
-          id: 1,
-          model: "TPLINK_SMART_PLUG",
-          address: simulatedHS300.address,
-          name: "test output 1",
-          pin: simulatedHS300.children[0]?.sysinfo.id,
-          isPwm: false,
-          isInvertedPwm: false,
-        } as SDBOutput),
-        tplinkSmartPlugs.createOutputAsync({
-          id: 1,
-          model: "TPLINK_SMART_PLUG",
-          address: simulatedHS300.address,
-          name: "test output 1",
-          pin: simulatedHS300.children[0]?.sysinfo.id,
-          isPwm: false,
-          isInvertedPwm: false,
-        } as SDBOutput),
-        tplinkSmartPlugs.createOutputAsync({
-          id: 1,
-          model: "TPLINK_SMART_PLUG",
-          address: simulatedHS300.address,
-          name: "test output 1",
-          pin: simulatedHS300.children[0]?.sysinfo.id,
-          isPwm: false,
-          isInvertedPwm: false,
-        } as SDBOutput),
-      ]));
+    } as SDBOutput);
+    await Promise.allSettled([
+      tplinkSmartPlugs.createOutputAsync({
+        id: 1,
+        model: "TPLINK_SMART_PLUG",
+        address: simulatedHS300.address,
+        name: "test output 1",
+        pin: simulatedHS300.children[0]?.sysinfo.id,
+        isPwm: false,
+        isInvertedPwm: false,
+      } as SDBOutput),
+      tplinkSmartPlugs.createOutputAsync({
+        id: 1,
+        model: "TPLINK_SMART_PLUG",
+        address: simulatedHS300.address,
+        name: "test output 1",
+        pin: simulatedHS300.children[0]?.sysinfo.id,
+        isPwm: false,
+        isInvertedPwm: false,
+      } as SDBOutput),
+      tplinkSmartPlugs.createOutputAsync({
+        id: 1,
+        model: "TPLINK_SMART_PLUG",
+        address: simulatedHS300.address,
+        name: "test output 1",
+        pin: simulatedHS300.children[0]?.sysinfo.id,
+        isPwm: false,
+        isInvertedPwm: false,
+      } as SDBOutput),
+    ]);
 
     assert.equal(warnStub.callCount, 2);
     await tplinkSmartPlugs.createOutputAsync({
@@ -307,7 +307,7 @@ describe("tplinkPlug.ts tests", async function () {
       isPwm: false,
       isInvertedPwm: false,
     } as SDBOutput);
-    let outputData = tplinkSmartPlugs.outputData;
+    const outputData = tplinkSmartPlugs.outputData;
 
     assert.equal(outputData["1"]!["name"], "test output 1");
     assert.equal(outputData["1"]!["pin"], simulatedHS300.children[0]?.sysinfo.id);
@@ -320,7 +320,6 @@ describe("tplinkPlug.ts tests", async function () {
     // and update their state on the fly). It takes a hot minute for the client to start lookin', so give it a few seconds
     // to figure itself out and grab the plug when it comes online.
     await new Promise((resolve) => setTimeout(resolve, 200));
-    outputData = tplinkSmartPlugs.outputData;
     assert.exists((tplinkSmartPlugs.outputs["1"]! as TPLinkPlug).tplinkPlug);
   });
 

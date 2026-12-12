@@ -789,7 +789,7 @@ function WeekdayConditionRow(weekdayCondition: SDBWeekdayCondition): ReactNode {
       );
     }
   }
-  let response: string | undefined = "";
+  let response: string | undefined;
   if (days.length == 1) {
     response = days[0];
   } else if (days.length == 2) {
@@ -823,7 +823,7 @@ function MonthConditionRow(monthCondition: SDBMonthCondition): ReactNode {
       );
     }
   }
-  let response: string | undefined = "";
+  let response: string | undefined;
   if (months.length == 1) {
     response = months[0];
   } else if (months.length == 2) {

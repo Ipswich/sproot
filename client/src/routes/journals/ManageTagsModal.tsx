@@ -13,6 +13,7 @@ import {
 } from "@mantine/core";
 import { IconDeviceFloppy, IconPlus } from "@tabler/icons-react";
 import { DefaultColors } from "@sproot/common/utility/Constants";
+import { randomDefaultColor } from "../../utils/randomDefaultColor";
 import ConfirmDeleteButton from "../../components/ConfirmDeleteButton";
 import { useMediaQuery } from "@mantine/hooks";
 
@@ -71,20 +72,13 @@ export default function ManageTagsModal<T extends TagLike>({
 
   const [localTags, setLocalTags] = useState<T[]>([]);
   const [newTagName, setNewTagName] = useState("");
-  const initialRandomColor =
-    DefaultColors[Math.floor(Math.random() * DefaultColors.length)] ??
-    DefaultColors[0] ??
-    "#000000";
   const [newTagColor, setNewTagColor] = useState<string | null>(
-    initialRandomColor,
+    randomDefaultColor,
   );
 
   useEffect(() => {
     if (modalOpened) {
-      const rc =
-        DefaultColors[Math.floor(Math.random() * DefaultColors.length)] ??
-        DefaultColors[0] ??
-        "#000000";
+      const rc = randomDefaultColor();
       setNewTagColor(rc);
       setNewTagName("");
     }
@@ -154,13 +148,7 @@ export default function ManageTagsModal<T extends TagLike>({
                         color: newTagColor,
                       });
                       setNewTagName("");
-                      setNewTagColor(
-                        DefaultColors[
-                          Math.floor(Math.random() * DefaultColors.length)
-                        ] ??
-                          DefaultColors[0] ??
-                          "#000000",
-                      );
+                      setNewTagColor(randomDefaultColor());
                       await tagsQuery.refetch();
                     }}
                   >

@@ -4,9 +4,9 @@ type ApiResponseBase = {
   requestId: string;
 };
 
-type SuccessResponse = ApiResponseBase & {
+type SuccessResponse<T = unknown> = ApiResponseBase & {
   content?: {
-    data: any;
+    data: T;
     nextCursor?: string;
   };
 };

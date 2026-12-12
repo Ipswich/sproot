@@ -21,7 +21,7 @@
     "start:dev:docs": "npm run start --workspace=docs",
     "test": "npm run test --workspaces --if-present",
     "test:api": "npm run test:api --workspace=server",
-    "check": "npm run prettier:check && npm test && npm run test:api"
+    "check": "npm run prettier:check && npm run lint && npm test && npm run test:api"
   },
   "author": "Ben Steele",
   "license": "ISC",

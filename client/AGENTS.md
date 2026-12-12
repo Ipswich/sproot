@@ -23,4 +23,4 @@ React 19, React Router 7 (`createBrowserRouter` data routes, defined in `src/mai
 
 ## Testing
 
-There is no automated test suite. Run `npm run build` to type-check, and check changes in the browser through `npm run start:dev`.
+There is no automated test suite. Run `npm run build` to type-check and `npm run lint` to lint, and check changes in the browser through `npm run start:dev`. The React Compiler rules `react-hooks/set-state-in-effect` and `react-hooks/preserve-manual-memoization` are off until component tests exist.

@@ -319,7 +319,7 @@ class OutputList implements AsyncDisposable {
             if (this.#outputs[key]?.parentOutputId) {
               await (
                 this.#outputs[this.#outputs[key]?.parentOutputId] as OutputGroup
-              )?.removeOutputAsync(this.#outputs[key]?.id!);
+              )?.removeOutputAsync(this.#outputs[key]!.id);
             }
             await this.#deleteOutputAsync(this.#outputs[key]!);
             delete this.#outputs[key];

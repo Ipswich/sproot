@@ -1,3 +1,6 @@
+import { Knex } from "knex";
+import { DeepStubbed, MockSprootDB } from "../../test/stubs";
+import { ISystemRepository } from "../../database/repositories/system/ISystemRepository";
 import { assert } from "chai";
 import sinon from "sinon";
 import { SystemStatusMonitor } from "../StatusMonitor";
@@ -11,9 +14,9 @@ describe("ServerStatsManager", () => {
   const eventBus = new MemoryEventBus(
     winston.createLogger({ transports: [new winston.transports.Console({ silent: true })] }),
   );
-  let sprootDBMock: any;
-  let systemRepoMock: any;
-  let knexConnectionMock: any;
+  let sprootDBMock: MockSprootDB;
+  let systemRepoMock: DeepStubbed<ISystemRepository>;
+  let knexConnectionMock: Knex;
 
   beforeEach(() => {
     sprootDBMock = {
@@ -27,10 +30,10 @@ describe("ServerStatsManager", () => {
         updateAsync: sinon.stub().resolves(),
         deleteAsync: sinon.stub().resolves(),
       },
-    };
+    } as unknown as MockSprootDB;
     systemRepoMock = {
       getDatabaseSizeAsync: sinon.stub().resolves(12345),
-    };
+    } as unknown as DeepStubbed<ISystemRepository>;
     knexConnectionMock = {
       client: {
         pool: {
@@ -40,7 +43,7 @@ describe("ServerStatsManager", () => {
           numPendingCreates: sinon.stub().returns(0),
         },
       },
-    };
+    } as unknown as Knex;
   });
 
   it("returns stats with correct properties", async () => {
