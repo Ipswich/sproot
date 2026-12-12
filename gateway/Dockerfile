@@ -10,6 +10,8 @@ RUN set -eux; \
   apt-get install -y --no-install-recommends ca-certificates g++ git make python3; \
   rm -rf /var/lib/apt/lists/*
 
+RUN npm install -g npm@12.2.3 && npm --version
+
 # Copy project
 COPY . /sproot
 WORKDIR /sproot

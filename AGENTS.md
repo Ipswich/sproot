@@ -19,7 +19,9 @@ Each workspace has its own `AGENTS.md` with details specific to it.
 
 ## Commands
 
-Run from the repository root unless noted. Node 26.15.0 with npm 12 (`.nvmrc`).
+Run from the repository root unless noted. Node 26.15.0 (`.nvmrc`) with npm 12.2.3 (`packageManager`); Node bundles npm 11, so install it with `npm install -g npm@12.2.3`. CI and the Dockerfiles do the same.
+
+npm 12 blocks dependency install scripts unless the root `package.json` `allowScripts` lists them. When `npm ci` warns about a new one, record a decision with `npm install-scripts approve --no-allow-scripts-pin <pkg>` or `npm install-scripts deny <pkg>`.
 
 | Task | Command |
 |---|---|
