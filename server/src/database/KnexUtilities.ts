@@ -25,12 +25,18 @@ export async function getKnexConnectionAsync(options: KnexConnectionOptions = {}
   }
 
   const connection = knex(config);
-  if (mergedOptions.runMigrations) {
-    await connection.migrate.latest();
-  }
+  try {
+    if (mergedOptions.runMigrations) {
+      await connection.migrate.latest();
+    }
 
-  if (mergedOptions.runSeeds) {
-    await seedDatabaseAsync(connection);
+    if (mergedOptions.runSeeds) {
+      await seedDatabaseAsync(connection);
+    }
+  } catch (error) {
+    // The pool keeps idle connections open, which would keep the process alive.
+    await connection.destroy();
+    throw error;
   }
 
   return connection;

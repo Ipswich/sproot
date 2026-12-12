@@ -1,0 +1,105 @@
+import { assert } from "chai";
+import express, { Express } from "express";
+import * as sinon from "sinon";
+import { DI_KEYS } from "../../utils/DependencyInjectionConstants";
+import { disposeAppAsync } from "../AppDisposal";
+
+function createDisposable() {
+  return { [Symbol.dispose]: sinon.stub() };
+}
+
+function createAsyncDisposable() {
+  return { [Symbol.asyncDispose]: sinon.stub().resolves() };
+}
+
+describe("AppDisposal", () => {
+  let app: Express;
+  let knexConnection: { destroy: sinon.SinonStub };
+
+  beforeEach(() => {
+    app = express();
+    knexConnection = { destroy: sinon.stub().resolves() };
+  });
+
+  afterEach(() => {
+    sinon.restore();
+  });
+
+  it("closes the database when no services were registered", async () => {
+    app.set(DI_KEYS.KnexConnection, knexConnection);
+
+    await disposeAppAsync(app);
+
+    assert.isTrue(knexConnection.destroy.calledOnce);
+  });
+
+  it("does nothing when neither services nor a database were registered", async () => {
+    await disposeAppAsync(app);
+  });
+
+  it("disposes registered services and stops the cron jobs before closing the database", async () => {
+    const mdnsService = createDisposable();
+    const cronJobs = [
+      DI_KEYS.DatabaseUpdateCronJob,
+      DI_KEYS.AutomationsCronJob,
+      DI_KEYS.BackupCronJob,
+    ].map((key) => {
+      const cronJob = { stop: sinon.stub().resolves() };
+      app.set(key, cronJob);
+      return cronJob;
+    });
+    const asyncServices = [DI_KEYS.CameraManager, DI_KEYS.SensorList, DI_KEYS.OutputList].map(
+      (key) => {
+        const service = createAsyncDisposable();
+        app.set(key, service);
+        return service;
+      },
+    );
+    const syncServices = [
+      DI_KEYS.SystemStatusMonitor,
+      DI_KEYS.NotificationActionManager,
+      DI_KEYS.LogHistoryService,
+      DI_KEYS.DebugLoggingService,
+      DI_KEYS.RetentionService,
+    ].map((key) => {
+      const service = createDisposable();
+      app.set(key, service);
+      return service;
+    });
+    app.set(DI_KEYS.MdnsService, mdnsService);
+    app.set(DI_KEYS.KnexConnection, knexConnection);
+
+    await disposeAppAsync(app);
+
+    assert.isTrue(mdnsService[Symbol.dispose].calledOnce);
+    for (const cronJob of cronJobs) {
+      assert.isTrue(cronJob.stop.calledOnce);
+    }
+    for (const service of asyncServices) {
+      assert.isTrue(service[Symbol.asyncDispose].calledOnce);
+      assert.isTrue(service[Symbol.asyncDispose].calledBefore(knexConnection.destroy));
+    }
+    for (const service of syncServices) {
+      assert.isTrue(service[Symbol.dispose].calledOnce);
+    }
+    assert.isTrue(knexConnection.destroy.calledOnce);
+  });
+
+  it("logs a failed disposal and still closes the database", async () => {
+    const logger = { error: sinon.stub() };
+    const disposalError = new Error("camera failed to stop");
+    app.set(DI_KEYS.Logger, logger);
+    app.set(DI_KEYS.CameraManager, {
+      [Symbol.asyncDispose]: sinon.stub().rejects(disposalError),
+    });
+    const sensorList = createAsyncDisposable();
+    app.set(DI_KEYS.SensorList, sensorList);
+    app.set(DI_KEYS.KnexConnection, knexConnection);
+
+    await disposeAppAsync(app);
+
+    assert.isTrue(logger.error.calledOnceWith(disposalError));
+    assert.isTrue(sensorList[Symbol.asyncDispose].notCalled);
+    assert.isTrue(knexConnection.destroy.calledOnce);
+  });
+});
