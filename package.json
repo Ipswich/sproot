@@ -25,8 +25,18 @@
   },
   "author": "Ben Steele",
   "license": "ISC",
+  "packageManager": "npm@12.2.3",
+  "engines": {
+    "npm": "^12.2.3"
+  },
   "allowScripts": {
-    "i2c-bus": true
+    "i2c-bus": true,
+    "bcrypt": true,
+    "@serialport/bindings-cpp": true,
+    "esbuild": true,
+    "@swc/core": true,
+    "@scarf/scarf": false,
+    "core-js": false
   },
   "workspaces": [
     "common",
