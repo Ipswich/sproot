@@ -1,8 +1,9 @@
+import { readFileSync } from "node:fs";
 import { Express, Request, Response, NextFunction } from "express";
 import { DI_KEYS } from "../../utils/DependencyInjectionConstants";
 import * as OpenApiValidator from "express-openapi-validator";
-import swaggerUi from "swagger-ui-express";
-import YAML from "yamljs";
+import swaggerUi, { JsonObject } from "swagger-ui-express";
+import { load as loadYaml } from "js-yaml";
 
 import addDefaultProperties, {
   createDefaultProperties,
@@ -26,7 +27,7 @@ import settingsRouter from "./settings/SettingsRouter";
 
 const spec_path = "../api_spec/openapi_v2.yaml";
 
-const openapi_v2_doc = YAML.load(spec_path);
+const openapi_v2_doc = loadYaml(readFileSync(spec_path, "utf8")) as JsonObject;
 const swaggerUiOptions = {
   swaggerOptions: { defaultModelsExpandDepth: -1 },
 };
