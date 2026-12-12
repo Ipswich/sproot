@@ -142,6 +142,7 @@ docker_volumes/
 /docs/build
 .prompts/**.superpowers
 .opencode/
+.plans/
 .superpowers
 ANCHOR.md
 .camera-venv

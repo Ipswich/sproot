@@ -1,206 +1,98 @@
-# CLAUDE.md
+# AGENTS.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+Sproot is a greenhouse controller and monitor that runs on a Raspberry Pi. An Express API drives sensors and outputs (relays, PWM, smart plugs, ESP32 subcontrollers) and runs automations; a React client displays and configures them.
 
-## Project Overview
+Each workspace has its own `AGENTS.md` with details specific to it.
 
-Sproot is a Raspberry Pi-based greenhouse controller and monitoring system with extensible software architecture. It uses 3D printed parts, common electronics, and flexible software for hands-off environmental regulation.
+## Layout
 
-**Monorepo Structure:**
-```
-sproot/
-├── common/          # Shared libraries, types, database schemas (TypeScript)
-├── server/          # Express.js REST API, database migrations, hardware integration
-├── client/          # React frontend with Vite + React Query
-├── docs/            # API documentation site (Docusaurus)
-└── gateway/         # Nginx gateway for Docker deployment (statically serves client and docs)
-```
+| Path | What it is |
+|---|---|
+| `common/` | Shared TypeScript: types, database row types (`SDB*`), constants and utilities used by both server and client |
+| `server/` | Express 5 REST API, Knex/PostgreSQL, hardware integration, automations |
+| `client/` | React 19 + Vite frontend |
+| `docs/` | Docusaurus site with end-user documentation, served at `/docs` |
+| `api_spec/openapi_v2.yaml` | OpenAPI contract for `/api/v2` |
+| `camera/` | Python (FastAPI) camera service, run as its own container |
+| `gateway/` | nginx image that serves the built client and docs and proxies `/api` to the server |
+| `postgres/` | PostgreSQL 18 + TimescaleDB image used by compose and CI |
 
-## Development Commands
+## Commands
 
-### Build
-- Server: `cd server && npm run build` (compiles TypeScript; tests via `cd server && npm run test`)
-- Client: `cd client && npm run build` (compiles TypeScript and builds Vite frontend)
-- Common: `cd common && npm run build` (compiles shared libraries)
-- Docs: `npm run build --workspace=docs` (builds Docusaurus documentation site)
+Run from the repository root unless noted. Node 26.15.0 with npm 12 (`.nvmrc`).
 
-### Run
-- Development: `cd server && npm run start:dev` (nodemon, auto-reload)
-- Client dev: `cd client && npm run start:dev` (Vite dev server on port 5173)
-- Docker: `sudo docker compose -f docker-compose.yaml.development up -d` (full dev stack, used for developing with linux-only libraries)
+| Task | Command |
+|---|---|
+| Install | `npm ci` |
+| Build everything | `npm run build` (workspace order: common, server, client, docs) |
+| Build server or client with common | `npm run build:server`, `npm run build:client` |
+| Unit tests (common + server) | `npm test` |
+| API tests (needs Postgres) | `npm run test:api` |
+| Format | `npm run prettier:write` |
+| Check formatting (what CI runs) | `npm run prettier:check` |
+| Server dev mode | `npm run start:dev:server` |
+| Client dev server (port 5173) | `npm run start:dev:client` |
 
-### Test
-- Common tests: `cd common && npm run test` (mocha + ts-node)
-- Server unit tests: `cd server && npm run test` (mocha + ts-node)
-- Server API tests: `cd server && npm run test:api` (inter-service API tests with mocks)
-- Client tests: No automated test suite currently. Use the Vite dev server with React DevTools for manual/exploratory testing.
+The root format check prints one result per workspace; judge it by its exit code, not its last line.
 
-### Lint/Format
-- Server Check: `cd server && npm run prettier:check`
-- Common check: `cd common && npm run prettier:check`
-- Client check: `cd client && npm run prettier:check`
+`npm run lint` does not currently work: the ESLint configs are legacy `.eslintrc` files, which ESLint 10 no longer reads.
 
-## API Architecture
+## Running locally
 
-**Versioned API:** Single v2 endpoint (`/api/v2/*`) with request-scoped JWT authentication via `authenticateMiddleware`.
-**OpenAPI Spec:** `api_spec/openapi_v2.yaml`
-**Router Structure** (`server/src/api/v2/ApiRootV2.ts`):
-```
-/api/v2/docs  - Public (OpenAPI docs)
-/api/v2/ping - Health check
-/api/v2/authenticate - JWT token management
-/api/v2/sensors - Reading data and readings
-/api/v2/outputs - Output device control and status
-/api/v2/automations - Automation conditions and actions
-/api/v2/camera - Image capture and livestream
-/api/v2/subcontrollers - ESP32 subcontroller management
-/api/v2/device-zones - Zone grouping for devices
-/api/v2/journals - Journal entries and views
-/api/v2/entries - Individual journal entries
-/api/v2/tags - Tag management for journals/entries
-```
+- Postgres: `sudo docker compose -f docker-compose.yaml.development up -d postgres pgadmin`. The server also needs `psql` (`postgresql-client`) on the host for database maintenance.
+- The server reads `server/.env`, then the committed `server/.env.development`. dotenv keeps the first value it finds, so `server/.env` overrides the template.
+- No hardware is needed. Sensors and outputs that are not present fail to read; the server still boots and serves.
+- The client's dev server proxies `/api/` to `API_PROXY_TARGET` (default `http://localhost:3000`), so it works from any address the dev server is reachable on.
+- The full container stack is `docker-compose.yaml.development`. Its server container does not start the app; exec in and run `npm run start:dev` in `/sproot/server`.
 
-## Data Models (Database - PostgreSQL)
+## Shared code and build order
 
-**Core Entity Types:**
-- `User` - Authentication accounts
-- `Sensor` - Physical sensors (temperature, humidity, etc.)
-- `Reading` - Sensor data points
-- `Output` - Control devices (relays, smart plugs)
-- `State` - Output data points
-- `OutputGroup` - Groups of outputs controlled as a unit
-- `DeviceZone` - Sensors or Outputs colocated together (shelf, room, etc.)
-- `Automation` - Scheduled rules (conditions → actions)
-- `Condition` - Triggers for an automation
-- `Actions` - (OutputAction) Automation subtypes
-- `Subcontrollers` - Child nodes controlled by core service (ESP32)
-- `Journal` - Text entries with tags
-- `JournalEntry` - Individual journal posts
+- Imports of shared code use `@sproot/common/<path>` (some older files use `@sproot/<folder>/<path>`). There is no package index; import the concrete module.
+- The server resolves `@sproot/*` to `common/dist`, the client to `common/src`. After changing `common`, rebuild it before running or testing the server. The root build scripts and `server`'s own build do this through project references.
 
-## Hardware Integration
+## Testing
 
-**Outputs:** PCA9685 to control relays and PWM circuits, TPLink Smart Plugs and Strips.
+- Unit tests are `*.spec.ts` files in `test/` folders next to the code, run with mocha and ts-node.
+- API tests live in `server/src/test/`. They boot the real app against a Postgres database named `sproot-test`, created and migrated automatically, so they need a running Postgres and touch nothing else.
+- The client has no automated tests. Verify client changes in the browser through the dev server.
 
-**Sensors:** Digital (DS18B20, BME280, ADS1115) and analog (capacitive moisture sensors) through ADS1115 digital sensor.
+## CI and releases
 
-**Subcontrollers:** ESP32 devices that can manage their own relays, pwm interfaces, and sensors (firmware flashing via `POST /api/v2/subcontrollers/firmware/esp32/ota-update/:deviceId`).
-
-**Camera:** Picamera livestreams (configured in camera settings).
-
-## Common Module Pattern
-
-The `common/` module contains shared TypeScript code:
-- Type definitions and interfaces
-- Database service classes (`SDB*`)
-- Lists of things (sensors, outputs, conditions, etc.) that need to be in-sync between client and server
-- Cross-service auth utilities (`InterserviceAuthentication`)
-
-**Build Order:** The `common` workspace must be built before `server`, since the server imports from `@sproot/sproot-common/dist/...`. For example, run `npm run build:server` or `npm run build --workspace=common --workspace=server` to build both in the correct order.
-
-## Docker Dev Mode
-
-When using `docker-compose.yaml.development`:
-- Server builds and runs from root project
-- Server must be manually started (Docker file does not have an entrypoint)
-- Runs full stack including PostgreSQL and pgAdmin
-- Logs and backups mounted from host directories
-
-## Environment Variables
-
-**Server (`server/.env.development`):**
-
-The server calls `configDotenv()` with a path list, so it reads `server/.env` first and falls back to the committed `server/.env.development`. No copy step is needed to run locally - create `server/.env` only when you want to override the template. `.gitignore` already covers `server/.env` and the other `.env*` variants; **do not put real secrets in the committed template.**
-
-```
-NODE_ENV=development
-JWT_SECRET=<random string>
-JWT_EXPIRATION=259200000
-DEFAULT_USER=<dev username>
-DEFAULT_USER_EMAIL=<dev email>
-DEFAULT_USER_PASSWORD=<dev password>
-AUTHENTICATION_ENABLED=false
-DATABASE_HOST=<db host>
-DATABASE_PORT=<db port>
-DATABASE_USER=<db username>
-DATABASE_PASSWORD=<db password>
-INTERSERVICE_AUTHENTICATION_KEY=<key>
-```
-
-**Client (`client/.env.development`):**
-```
-VITE_API_SERVER_URL=""                    # empty: call the API on the page's own origin
-API_PROXY_TARGET=http://localhost:3000    # where the Vite dev server forwards /api
-```
-
-Override `API_PROXY_TARGET` in the git-ignored `client/.env.development.local` to use a backend on another machine.
-
-## Frontend Architecture
-
-**Routing:** React Router v6 with lazy loaders fetching initial data from server.
-
-**State Management:** TanStack React Query for API caching and server state.
-
-**UI Library:** Mantine (components, dates, charts, forms).
-
-**Routes:**
-- `/live-view` - Camera livestream or redirect to temp sensor data
-- `/sensor-data/:readingType` - Charts and readings for one reading type (with zone grouping)
-- `/output-states` - Relay and PWM status (with zone grouping)
-- `/automations` - Conditions and actions table
-- `/journals` - Journal list view
-- `/journals/:journalId` - Journal view and entry list
-- `/journals/:journalId/entries/:entryId` - Entry view
-- `/settings/*` - Configuration pages for each component type
-
-## Build Configuration
-
-**TypeScript:** `common`, `server`, and `client` use the shared root `tsconfig.json` with project references (incremental builds). The `docs` workspace uses `docs/tsconfig.json`, extending `@docusaurus/tsconfig`.
-
-**Path Aliases:**
-- `common`: `@sproot/*` → `../common/dist/*`
-- `server`: `@sproot/*` → `../common/dist/*`
-- `client`: `@sproot/*` → `../common/src/*`, `../client/src/*`
-
-**Linting:** ESLint + TypeScript recommended rules, Prettier (100 char line width).
-
-## Docker Images
-
-**Server:** `ghcr.io/ipswich/sproot-server:latest`
-**Client:** `ghcr.io/ipswich/sproot-client:latest` (nginx + React)
-**DB:** `timescale/timescaledb-ha:pg18-ts2.26`
-**pgAdmin:** `dpage/pgadmin4:9.14.0`
-
-## Key Directories
-
-**Common:**
-- `common/src/api/*` - Base request and response types for all requests.
-- `common/src/automation/*` - Interfaces and types for automation classes
-- `common/src/database/*` - Raw types as they exist in the database; Interface for the database class.
-- `common/src/outputs/*` - Interfaces and types for outputs
-- `common/src/sensors/*` - Interfaces and types for sensors
-- `common/src/system/*` - Interfaces and types for system
-- `common/src/utility/*` - Utility classes and functions that may be used on either the frontend or backend
-
-**Server:**
-- `server/src/api/*` - Versioned API routes and handlers
-- `server/src/automation/*` - Condition/action logic
-- `server/src/camera/*` - Camera stream and snapshot integrations
-- `server/src/database/*` - database queries, migrations, and seeds
-- `server/src/journals/*` - journals, entries, and their tags
-- `server/src/outputs/*` - Outputs; lifecycle, data fetching, and logic
-- `server/src/sensors/*` - Sensors; lifecycle, data fetching, and logic
-- `server/src/system/*` - Status monitoring, backups, camera
-
-**Client:**
-- `client/src/routes/*` - Page components
-- `client/src/components/*` - Shareable, reusable, components
-- `client/src/requests/*` - API request utilities
-- `client/src/shell/*` - Header/navbar layout
+- `Test.yaml`, on every push: Prettier check, then unit and API tests against a Postgres container. The test job has a 5 minute limit. Tests do not run if the format check fails.
+- `SystemTest.yaml`, on pull requests to `main`: builds and starts the production compose stack.
+- `Publish-Release.yaml`, on `v*` tags: the tag must match the root `package.json` version and point to a commit on `main`. Builds and pushes `ghcr.io/ipswich/sproot-server` and `ghcr.io/ipswich/sproot-client`.
+- Pull requests are squash-merged, so the PR title becomes the commit subject on `main`.
 
 ## Instructions For Any Changes
+
 - ALWAYS ask before making a commit. Never make a commit without asking first.
+- ALWAYS run `npm run prettier:write` from the repository root before committing, then confirm `npm run prettier:check` exits 0. CI fails on any formatting difference.
 - ALWAYS ask before reverting or rolling back changes to a previous commit. This is potentially extremely destructive, and should not be done without asking first.
 
+## Code Comments
+
+These rules apply to comments in every source and config file in `common/`, `server/`, `client/`, and `gateway/` (TypeScript, TSX, YAML, Dockerfiles, env templates, nginx config), however the file is edited. They do not apply to the end-user prose in `docs/`.
+
+### 1. Comment on How the Code Works, Nothing Else
+* **Rule:** A comment explains what the code does or why it is written that way. Nothing else belongs there.
+* **Never include:** suggestions for future work, alternatives that were considered and rejected, opinions on the design, history of what the code used to do, or the bug that prompted the change.
+* **Action:** Put history and motivation in the commit message or PR description. File suggestions and follow-up ideas as a PR comment or a GitHub issue, not as a code comment.
+
+### 2. Default to No Inline Comment
+* **Rule:** Do not add a comment inside a function body unless the code is genuinely unintuitive: a non-obvious ordering constraint, a workaround for external behaviour (a library, the database, the hardware), a value that looks wrong but isn't.
+* **Test:** If the comment restates the line below it, delete the comment.
+* **Action:** Prefer a clear name over a comment. Renaming a variable or extracting a well-named function is always better than explaining the original.
+
+### 3. Keep JSDoc Short
+* **Rule:** A `/** ... */` block is one or two sentences. Add a second paragraph only for a rule a reader cannot infer from the signature and body.
+* **Avoid:** restating parameter names in prose, listing every failure mode that motivated the function, or narrating the call chain.
+* **Omit:** `@param` and `@returns` tags that only repeat the parameter name in words, and type annotations in tags (`@param {string}`). TypeScript already carries the types.
+
+### 4. Write Plainly
+* **Rule:** State the fact. Do not use emphasis markers (`*word*`), rhetorical framing ("worth knowing", "the trap here is", "this is load-bearing"), or second-person instruction to the reader.
+* **Goal:** A comment should read like the rest of the codebase, not like a review note or a chat message.
+
 ## Plans and Specs
-- NEVER write plans, specs, or implementation documents to the `docs/` directory. The `docs/` directory is a Docusaurus project that produces the project's public-facing documentation, and must only contain end-user or API documentation.
-- Plans and specs should be written to `.opencode/` instead.
+
+- NEVER write plans, specs, or implementation documents to the `docs/` directory. It is the Docusaurus project for the public documentation and must only contain end-user or API documentation.
+- Write plans and specs to `.plans/` at the repository root. It is git-ignored.
