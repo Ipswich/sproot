@@ -26,7 +26,7 @@ export interface OutputFormValues {
   model: keyof typeof Models;
   subcontrollerId?: number;
   address: string;
-  deviceZoneId?: number;
+  deviceZoneId?: number | null;
   pin: string;
   isPwm: boolean;
   isInvertedPwm: boolean;

@@ -45,8 +45,8 @@ export class SensorsRepository extends BaseKnexRepository implements ISensorsRep
     return this.normalizeSensors(sensors);
   }
 
-  async addAsync(sensor: Omit<SDBSensor, "id">): Promise<void> {
-    return this.connection("sensors").insert({
+  async addAsync(sensor: Omit<SDBSensor, "id">): Promise<number> {
+    return this.insertAndGetIdAsync("sensors", {
       name: sensor.name,
       model: sensor.model,
       subcontroller_id: sensor.subcontrollerId ?? null,

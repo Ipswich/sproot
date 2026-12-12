@@ -407,6 +407,101 @@ describe("OutputHandlers.ts tests", () => {
       });
     });
 
+    const existingZonedOutput = (): SDBOutput => ({
+      id: 1,
+      model: Models.PCA9685,
+      subcontrollerId: null,
+      address: "0x40",
+      name: "zoned output",
+      pin: "0",
+      deviceZoneId: 3,
+      parentOutputId: null,
+      isPwm: false,
+      isInvertedPwm: false,
+      color: "#FF0000",
+      automationTimeout: 60,
+    });
+
+    const updateRequest = (body: Record<string, unknown>) =>
+      ({
+        app: {
+          get: (_dependency: string) => (_dependency === "outputList" ? outputList : undefined),
+        },
+        originalUrl: "/api/v2/outputs/1",
+        params: { outputId: "1" },
+        body,
+      }) as unknown as Request;
+
+    it("should keep the device zone when it is not sent", async () => {
+      sinon.stub(outputList, "outputData").value({ 1: existingZonedOutput() });
+
+      const success = (await updateAsync(
+        updateRequest({ name: "renamed" }),
+        mockResponse,
+      )) as SuccessResponse;
+
+      assert.equal(success.statusCode, 200);
+      assert.strictEqual(outputList.updateOutputAsync.firstCall.args[0].deviceZoneId, 3);
+    });
+
+    it("should clear the device zone when an empty string is sent", async () => {
+      sinon.stub(outputList, "outputData").value({ 1: existingZonedOutput() });
+
+      const success = (await updateAsync(
+        updateRequest({ deviceZoneId: "" }),
+        mockResponse,
+      )) as SuccessResponse;
+
+      assert.equal(success.statusCode, 200);
+      assert.isNull(outputList.updateOutputAsync.firstCall.args[0].deviceZoneId);
+    });
+
+    it("should store a device zone sent as a string as a number", async () => {
+      sinon.stub(outputList, "outputData").value({ 1: existingZonedOutput() });
+
+      const success = (await updateAsync(
+        updateRequest({ deviceZoneId: "5" }),
+        mockResponse,
+      )) as SuccessResponse;
+
+      assert.equal(success.statusCode, 200);
+      assert.strictEqual(outputList.updateOutputAsync.firstCall.args[0].deviceZoneId, 5);
+    });
+
+    it("should return a 400 for an empty address or an invalid device zone", async () => {
+      const existingOutput = existingZonedOutput();
+      sinon.stub(outputList, "outputData").value({ 1: existingOutput });
+
+      const error = (await updateAsync(
+        updateRequest({ address: "", deviceZoneId: -1 }),
+        mockResponse,
+      )) as ErrorResponse;
+
+      assert.equal(error.statusCode, 400);
+      assert.equal(error.error.name, "Bad Request");
+      assert.equal(error.error.url, "/api/v2/outputs/1");
+      assert.deepEqual(error.error["details"], [
+        "Missing required field: address",
+        "Invalid deviceZoneId: -1",
+      ]);
+      assert.isTrue(outputList.updateOutputAsync.notCalled);
+      assert.deepEqual(existingOutput, existingZonedOutput());
+    });
+
+    it("should accept an empty address for an output group", async () => {
+      sinon
+        .stub(outputList, "outputData")
+        .value({ 1: { ...existingZonedOutput(), model: Models.OUTPUT_GROUP, address: "" } });
+
+      const success = (await updateAsync(
+        updateRequest({ name: "renamed group" }),
+        mockResponse,
+      )) as SuccessResponse;
+
+      assert.equal(success.statusCode, 200);
+      assert.isTrue(outputList.updateOutputAsync.calledOnce);
+    });
+
     it("should return a 400 and details for the invalid request", async () => {
       const updatedOutput = {
         1: {

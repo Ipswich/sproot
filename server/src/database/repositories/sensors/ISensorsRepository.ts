@@ -7,7 +7,7 @@ export interface ISensorsRepository {
   getAllAsync(): Promise<SDBSensor[]>;
   getByIdAsync(id: number): Promise<SDBSensor[]>;
   getDS18B20AddressesAsync(): Promise<SDBSensor[]>;
-  addAsync(sensor: Omit<SDBSensor, "id">): Promise<void>;
+  addAsync(sensor: Omit<SDBSensor, "id">): Promise<number>;
   updateAsync(sensor: SDBSensor): Promise<void>;
   updateSensorCalibrationAsync(
     sensorId: number,

@@ -192,10 +192,8 @@ export default function EditTable({
         value != null && value != undefined && value >= 0 && value <= 999999999
           ? null
           : "Must be between 0 and 99999999",
-      deviceZoneId: (value: number | undefined) =>
-        value == undefined || value > 0
-          ? null
-          : "Zone must be a positive integer",
+      deviceZoneId: (value: number | null | undefined) =>
+        value == null || value > 0 ? null : "Zone must be a positive integer",
     },
   });
 
@@ -218,10 +216,7 @@ export default function EditTable({
       "automationTimeout",
       output.automationTimeout,
     );
-    updateOutputForm.setFieldValue(
-      "deviceZoneId",
-      output.deviceZoneId ?? undefined,
-    );
+    updateOutputForm.setFieldValue("deviceZoneId", output.deviceZoneId ?? null);
     // populate groupedOutputIds for group edits
     if (output.model === Models.OUTPUT_GROUP) {
       const childIds = Object.values(outputs)
@@ -333,6 +328,17 @@ export default function EditTable({
                   clearable
                   allowDeselect={true}
                   {...updateOutputForm.getInputProps("deviceZoneId")}
+                  value={
+                    updateOutputForm.values.deviceZoneId != null
+                      ? String(updateOutputForm.values.deviceZoneId)
+                      : null
+                  }
+                  onChange={(val) =>
+                    updateOutputForm.setFieldValue(
+                      "deviceZoneId",
+                      val !== null ? parseInt(val, 10) : null,
+                    )
+                  }
                 />
                 {selectedOutput.model === Models.PCA9685 ? (
                   <PCA9685Form

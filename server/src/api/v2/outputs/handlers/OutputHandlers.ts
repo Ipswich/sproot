@@ -186,19 +186,43 @@ export async function updateAsync(
     return updateOutputResponse;
   }
 
-  outputData.model = request.body["model"] ?? outputData.model;
+  const model = request.body["model"] ?? outputData.model;
+  const address = request.body["address"] ?? outputData.address;
+  const deviceZoneId =
+    request.body["deviceZoneId"] === undefined
+      ? { valid: true as const, value: outputData.deviceZoneId }
+      : parseDeviceZoneId(request.body["deviceZoneId"]);
+
+  const invalidFields: Array<string> = [];
+  if (typeof address !== "string" || (model !== Models.OUTPUT_GROUP && address.trim() === "")) {
+    invalidFields.push("Missing required field: address");
+  }
+  if (!deviceZoneId.valid) {
+    invalidFields.push(`Invalid deviceZoneId: ${String(request.body["deviceZoneId"])}`);
+  }
+  if (invalidFields.length > 0) {
+    updateOutputResponse = {
+      statusCode: 400,
+      error: {
+        name: "Bad Request",
+        url: request.originalUrl,
+        details: invalidFields,
+      },
+      ...response.locals["defaultProperties"],
+    };
+    return updateOutputResponse;
+  }
+
+  outputData.model = model;
   outputData.subcontrollerId = request.body["subcontrollerId"] ?? outputData.subcontrollerId;
-  outputData.address = request.body["address"] ?? outputData.address;
+  outputData.address = address;
   outputData.name = request.body["name"] ?? outputData.name;
   outputData.pin = request.body["pin"] ?? outputData.pin;
   outputData.isPwm = request.body["isPwm"] ?? outputData.isPwm;
   outputData.isInvertedPwm = request.body["isInvertedPwm"] ?? outputData.isInvertedPwm;
   outputData.color = request.body["color"] ?? outputData.color;
   outputData.automationTimeout = request.body["automationTimeout"] ?? outputData.automationTimeout;
-  outputData.deviceZoneId =
-    request.body["deviceZoneId"] === null
-      ? null
-      : (request.body["deviceZoneId"] ?? outputData.deviceZoneId);
+  outputData.deviceZoneId = deviceZoneId.valid ? deviceZoneId.value : null;
   outputData.parentOutputId =
     request.body["parentOutputId"] === null
       ? null

@@ -107,7 +107,7 @@ export default function EditTable({
       subcontrollerId: selectedSensor.subcontrollerId ?? undefined,
       address: selectedSensor.address,
       pin: selectedSensor.pin ?? null,
-      deviceZoneId: selectedSensor.deviceZoneId ?? undefined,
+      deviceZoneId: selectedSensor.deviceZoneId ?? null,
     },
     validate: {
       id: (value: number) =>
@@ -149,10 +149,8 @@ export default function EditTable({
           : "Address must be between 1 and 64 characters",
       pin: (value: string | null) =>
         !value || (value.length > 0 && value.length <= 64) ? null : null,
-      deviceZoneId: (value: number | undefined) =>
-        value == undefined || value > 0
-          ? null
-          : "Group must be a positive integer",
+      deviceZoneId: (value: number | null | undefined) =>
+        value == null || value > 0 ? null : "Group must be a positive integer",
     },
   });
 
@@ -169,10 +167,7 @@ export default function EditTable({
     updateSensorForm.setFieldValue("address", sensor.address ?? "");
     updateSensorForm.setFieldValue("id", sensor.id);
     updateSensorForm.setFieldValue("pin", sensor.pin ?? null);
-    updateSensorForm.setFieldValue(
-      "deviceZoneId",
-      sensor.deviceZoneId ?? undefined,
-    );
+    updateSensorForm.setFieldValue("deviceZoneId", sensor.deviceZoneId ?? null);
     openModal();
   };
 
@@ -263,7 +258,7 @@ export default function EditTable({
                   onChange={(val) =>
                     updateSensorForm.setFieldValue(
                       "deviceZoneId",
-                      val !== null ? parseInt(val, 10) : undefined,
+                      val !== null ? parseInt(val, 10) : null,
                     )
                   }
                 />

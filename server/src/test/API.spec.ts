@@ -392,6 +392,34 @@ describe("API Tests", async function () {
             assert.equal(app.get("outputList").outputs["6"].name, "Test1 Output");
             assert.containsAllKeys(content.data, outputKeys);
           });
+
+          it("should change and clear the zone", async () => {
+            const changeResponse = await request(server)
+              .patch("/api/v2/outputs/6")
+              .send({ deviceZoneId: "2" })
+              .expect(200);
+            validateMiddlewareValues(changeResponse);
+            assert.strictEqual(app.get("outputList").outputs["6"].deviceZoneId, 2);
+
+            const clearResponse = await request(server)
+              .patch("/api/v2/outputs/6")
+              .send({ deviceZoneId: null })
+              .expect(200);
+            validateMiddlewareValues(clearResponse);
+            assert.isNull(app.get("outputList").outputs["6"].deviceZoneId);
+          });
+
+          it("should return 400 for an empty address", async () => {
+            const response = await request(server)
+              .patch("/api/v2/outputs/6")
+              .send({ address: "" })
+              .expect(400);
+            validateMiddlewareValues(response);
+            assert.deepEqual(response.body["error"]["details"], [
+              "Missing required field: address",
+            ]);
+            assert.equal(app.get("outputList").outputs["6"].address, "0x40");
+          });
         });
 
         describe("DELETE", async () => {
@@ -1511,6 +1539,7 @@ describe("API Tests", async function () {
             validateMiddlewareValues(response);
             assert.lengthOf(Object.keys(app.get("sensorList").sensors), 5);
             assert.strictEqual(app.get("sensorList").sensors["5"].deviceZoneId, 1);
+            assert.strictEqual(content.data.id, 5);
             assert.containsAllKeys(content.data, ["name", "model", "address", "color"]);
           });
         });
@@ -1531,6 +1560,34 @@ describe("API Tests", async function () {
             validateMiddlewareValues(response);
             assert.equal(app.get("sensorList").sensors["5"].name, "Test1 Sensor");
             assert.containsAllKeys(content.data, ["name", "model", "address", "color"]);
+          });
+
+          it("should change and clear the zone", async () => {
+            const changeResponse = await request(server)
+              .patch("/api/v2/sensors/5")
+              .send({ deviceZoneId: "2" })
+              .expect(200);
+            validateMiddlewareValues(changeResponse);
+            assert.strictEqual(app.get("sensorList").sensors["5"].deviceZoneId, 2);
+
+            const clearResponse = await request(server)
+              .patch("/api/v2/sensors/5")
+              .send({ deviceZoneId: null })
+              .expect(200);
+            validateMiddlewareValues(clearResponse);
+            assert.isNull(app.get("sensorList").sensors["5"].deviceZoneId);
+          });
+
+          it("should return 400 for an empty address", async () => {
+            const response = await request(server)
+              .patch("/api/v2/sensors/5")
+              .send({ address: "" })
+              .expect(400);
+            validateMiddlewareValues(response);
+            assert.deepEqual(response.body["error"]["details"], [
+              "Missing required field: address",
+            ]);
+            assert.equal(app.get("sensorList").sensors["5"].address, "0x76");
           });
         });
 
