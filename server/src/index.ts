@@ -1,4 +1,3 @@
-// program.ts loads the env files as its first statement, so importing it first is enough here.
 import mainAsync, { gracefulHaltAsync } from "./program";
 import { DI_KEYS } from "./utils/DependencyInjectionConstants";
 import { ISprootDB } from "./database/ISprootDB";

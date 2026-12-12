@@ -5,8 +5,6 @@ on:
     branches: ["**"]
 
 env:
-  NODE_VERSION: 26.15.0
-
   # Server configuration
   TZ: America/Los_Angeles
   NODE_ENV: test
@@ -24,7 +22,7 @@ env:
 
 permissions:
   contents: read
- 
+
 jobs:
   prettier:
     name: Style Check
@@ -34,7 +32,7 @@ jobs:
       - name: Use Node.js
         uses: actions/setup-node@v6
         with:
-          node-version: ${{ env.NODE_VERSION }}
+          node-version-file: .nvmrc
       - name: Install Prettier
         run: npm ci --workspaces=false
       - name: Check code style
@@ -42,33 +40,15 @@ jobs:
 
   test:
     needs: prettier
-    name: Run Tests (Node ${{ matrix.node-version }}) ${{ matrix.experimental && '(experimental)' || '' }}
+    name: Run Tests
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    continue-on-error: ${{ matrix.experimental }}
-    env:
-      BRIDGE_TEST_SOURCE_HOST: 127.0.0.1
-      BRIDGE_TEST_SOURCE_PORT: 3306
-      BRIDGE_TEST_SOURCE_USER: root
-      BRIDGE_TEST_SOURCE_PASSWORD: root
-      BRIDGE_TEST_TARGET_HOST: 127.0.0.1
-      BRIDGE_TEST_TARGET_PORT: 5432
-      BRIDGE_TEST_TARGET_USER: postgres
-      BRIDGE_TEST_TARGET_PASSWORD: postgres
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - node-version: 26.15.0
-            experimental: false
-          # - node-version: 22.x
-          #   experimental: true
     steps:
       - uses: actions/checkout@v6
-      - name: Use Node.js ${{ matrix.node-version }}
+      - name: Use Node.js
         uses: actions/setup-node@v6
         with:
-          node-version: ${{ matrix.node-version }}
+          node-version-file: .nvmrc
       - name: Build PostgreSQL image
         run: docker build -f ./postgres/Dockerfile -t sproot-postgres:ci .
       - name: Start PostgreSQL
