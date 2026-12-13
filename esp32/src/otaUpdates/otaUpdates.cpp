@@ -1,65 +1,60 @@
 #include "otaUpdates/otaUpdates.h"
-#include "otaUpdates.h"
-#include <Preferences.h>
 
-int otaUpdateResult = 0; // 0: idle, 1: in progress, 2: success, -1: failure
-String otaUpdateResultMessage;
-struct OTAParams
+#include <atomic>
+
+#include <ArduinoJson.h>
+#include <HTTPClient.h>
+#include <SHA2Builder.h>
+#include <Update.h>
+
+#include <FirmwareDownload.h>
+
+#include "Version.h"
+
+static const uint32_t kHttpTimeoutMs = 5000;
+static const uint32_t kDownloadStallTimeoutMs = 15000;
+static const uint32_t kRestartDelayMs = 1000;
+
+static std::atomic<int> otaUpdateResult(0);
+static char otaUpdateResultMessage[96] = "";
+static portMUX_TYPE otaMessageLock = portMUX_INITIALIZER_UNLOCKED;
+
+struct OtaParams
 {
-  String firmwareUrl;
-  String expectedSha;
-  String firmwareVersion;
-  TaskHandle_t callerHandle;
+  String host;
 };
 
-struct FetchManifestResponseContent
+struct Manifest
 {
-  Manifest data;
+  String version;
+  String sha256;
+  String path;
 };
 
-struct FetchManifestResponse
+class Sha2Hasher : public Sha256Hasher
 {
-  int statusCode;
-  FetchManifestResponseContent content;
-  String timestamp;
-  String requestId;
-};
+public:
+  Sha2Hasher() { sha_.begin(); }
 
-Manifest fetchManifest(const char *manifestUrl)
-{
-  Manifest manifest;
-  HTTPClient client;
-  client.begin(manifestUrl);
-  int code = client.GET();
+  void add(const uint8_t *data, size_t length) override { sha_.add(data, length); }
 
-  if (code == 200)
+  void finishHex(char (&hex)[65]) override
   {
-    String payload = client.getString();
-    JsonDocument doc;
-    if (deserializeJson(doc, payload) == DeserializationError::Ok)
-    {
-      manifest.version = doc["content"]["data"]["version"].as<String>();
-      manifest.sha256 = doc["content"]["data"]["sha256"].as<String>();
-      manifest.path = doc["content"]["data"]["path"].as<String>();
-    }
-    else
-    {
-      Serial.println("Failed to parse manifest JSON");
-    }
-  }
-  else
-  {
-    Serial.printf("Failed to fetch manifest, code: %d\n", code);
+    sha_.calculate();
+    memset(hex, 0, sizeof(hex));
+    strlcpy(hex, sha_.toString().c_str(), sizeof(hex));
   }
 
-  client.end();
-  return manifest;
-}
+private:
+  SHA2Builder sha_{SHA2_256_HASH_SIZE};
+};
 
-void setOTAUpdateResult(int resultCode, const String &resultMessage)
+static void setOTAUpdateResult(int resultCode, const String &resultMessage)
 {
+  portENTER_CRITICAL(&otaMessageLock);
+  strlcpy(otaUpdateResultMessage, resultMessage.c_str(), sizeof(otaUpdateResultMessage));
+  portEXIT_CRITICAL(&otaMessageLock);
   otaUpdateResult = resultCode;
-  otaUpdateResultMessage = resultMessage;
 }
 
 int getOTAUpdateResult()
@@ -69,172 +64,178 @@ int getOTAUpdateResult()
 
 String getOTAUpdateResultMessage()
 {
-  return otaUpdateResultMessage;
+  char message[sizeof(otaUpdateResultMessage)];
+  portENTER_CRITICAL(&otaMessageLock);
+  memcpy(message, otaUpdateResultMessage, sizeof(message));
+  portEXIT_CRITICAL(&otaMessageLock);
+  return String(message);
 }
 
-void otaTask(void *param)
+static bool fetchManifest(const String &manifestUrl, Manifest &manifest)
 {
-  Serial.println("Starting Update Task");
-  Preferences prefs;
-  setOTAUpdateResult(1, "OTA update in progress");
-  OTAParams *p = static_cast<OTAParams *>(param);
-  String firmwareUrl = p->firmwareUrl;
-  String expectedSha = p->expectedSha;
-  String firmwareVersion = p->firmwareVersion;
-  TaskHandle_t callerHandle = p->callerHandle;
-  delete p;
+  HTTPClient client;
+  client.setConnectTimeout(kHttpTimeoutMs);
+  client.setTimeout(kHttpTimeoutMs);
+  client.begin(manifestUrl);
+  int code = client.GET();
+  if (code != HTTP_CODE_OK)
+  {
+    Serial.printf("Failed to fetch manifest, code: %d\n", code);
+    client.end();
+    return false;
+  }
 
+  JsonDocument doc;
+  DeserializationError error = deserializeJson(doc, client.getString());
+  client.end();
+  if (error)
+  {
+    Serial.println("Failed to parse manifest JSON");
+    return false;
+  }
+
+  JsonVariantConst data = doc["content"]["data"];
+  manifest.version = data["version"] | "";
+  manifest.sha256 = data["sha256"] | "";
+  manifest.path = data["path"] | "";
+  return true;
+}
+
+static void failUpdate(HTTPClient &http, bool abortFlash, const String &message)
+{
+  Serial.println("OTA update failed: " + message);
+  if (abortFlash)
+  {
+    Update.abort();
+  }
+  http.end();
+  setOTAUpdateResult(-1, message);
+}
+
+static void runUpdate(const String &firmwareUrl, const String &expectedSha)
+{
   HTTPClient http;
-  http.setTimeout(5000);
+  http.setConnectTimeout(kHttpTimeoutMs);
+  http.setTimeout(kHttpTimeoutMs);
   http.begin(firmwareUrl);
   int httpCode = http.GET();
-
   if (httpCode != HTTP_CODE_OK)
   {
-    Serial.println("Failed firmware download");
-    setOTAUpdateResult(-1, "Failed to download firmware, HTTP code: " + String(httpCode));
-    http.end();
-    xTaskNotifyGive(callerHandle);
-    vTaskDelete(NULL);
+    failUpdate(http, false, "Failed to download firmware, HTTP code: " + String(httpCode));
     return;
   }
 
-  NetworkClient *stream = http.getStreamPtr();
-  int contentLength = http.getSize(); // use signed int to detect -1/unknown
-  bool unknownSize = (contentLength <= 0);
-
-  if (!Update.begin(unknownSize ? UPDATE_SIZE_UNKNOWN : (size_t)contentLength))
+  int contentLength = http.getSize();
+  if (!Update.begin(contentLength > 0 ? (size_t)contentLength : UPDATE_SIZE_UNKNOWN))
   {
-    Serial.println("Not enough space");
-    setOTAUpdateResult(-1, "Not enough space to begin OTA");
-    http.end();
-    xTaskNotifyGive(callerHandle);
-    vTaskDelete(NULL);
+    failUpdate(http, false, "Not enough space to begin OTA");
     return;
   }
 
-  SHA2Builder sha(SHA2_256_HASH_SIZE);
-  sha.begin();
-
+  Sha2Hasher hasher;
+  FirmwareDownload download(hasher, expectedSha.c_str(), contentLength, millis(), kDownloadStallTimeoutMs);
+  NetworkClient *stream = http.getStreamPtr();
   uint8_t buf[512];
-  size_t written = 0;
 
-  // continue while connection open or there's data available.
-  while ((http.connected() || stream->available()) && (unknownSize || written < (size_t)contentLength))
+  while (download.wantsMoreData())
   {
     size_t available = stream->available();
-    if (available)
+    if (available == 0)
     {
-      size_t toRead = min(sizeof(buf), available);
-      size_t len = stream->readBytes(buf, toRead);
-      if (len == 0)
+      if (!http.connected())
       {
-        // nothing read this iteration
-        delay(1);
-        continue;
+        break;
       }
-
-      size_t w = Update.write(buf, len);
-      if (w != len)
+      if (download.stalled(millis()))
       {
-        Serial.printf("Update.write failed: wrote %u of %u\n", (unsigned)w, (unsigned)len);
-        setOTAUpdateResult(-1, "OTA write failed");
-        Update.abort();
-        http.end();
-        xTaskNotifyGive(callerHandle);
-        vTaskDelete(NULL);
+        failUpdate(http, true, "Download stalled: no data for " + String(kDownloadStallTimeoutMs / 1000) + " s");
         return;
       }
-
-      sha.add(buf, len);
-      written += len;
-      Serial.printf("\rFlashed %d/%d bytes", (int)written, contentLength);
-    }
-    else
-    {
       delay(1);
+      continue;
     }
+
+    size_t len = stream->readBytes(buf, min(sizeof(buf), available));
+    if (len > 0 && Update.write(buf, len) != len)
+    {
+      failUpdate(http, true, "OTA write failed. Error: " + String(Update.getError()));
+      return;
+    }
+    download.addChunk(buf, len, millis());
   }
 
-  // If we knew the content length, ensure we received all bytes
-  if (!unknownSize && written != (size_t)contentLength)
+  switch (download.finish())
   {
-    Serial.printf("\nDownloaded size mismatch: got %u expected %d\n", (unsigned)written, contentLength);
-    setOTAUpdateResult(-1, "Incomplete download: size mismatch");
-    Update.abort();
-    http.end();
-    xTaskNotifyGive(callerHandle);
-    vTaskDelete(NULL);
+  case DownloadResult::SizeMismatch:
+    failUpdate(http, true,
+               "Incomplete download: got " + String((unsigned)download.received()) + " of " + String(contentLength) +
+                   " bytes");
     return;
-  }
-
-  sha.calculate();
-  String actualSha = sha.toString();
-
-  Serial.println("\n" + expectedSha);
-  Serial.println(actualSha);
-
-  if (!expectedSha.equalsIgnoreCase(actualSha))
-  {
-    Serial.println("SHA Mismatch!");
-    setOTAUpdateResult(-1, "SHA256 mismatch! Aborting OTA.");
-    Update.abort();
-    http.end();
-    xTaskNotifyGive(callerHandle);
-    vTaskDelete(NULL);
+  case DownloadResult::ShaMismatch:
+    failUpdate(http, true, "SHA256 mismatch");
     return;
+  case DownloadResult::Complete:
+    break;
   }
 
   if (!Update.end())
   {
-    Serial.println("Update failed!");
-    setOTAUpdateResult(-1, "OTA update failed. Error: " + String(Update.getError()));
-    http.end();
-    xTaskNotifyGive(callerHandle);
-    vTaskDelete(NULL);
+    failUpdate(http, false, "OTA update failed. Error: " + String(Update.getError()));
     return;
   }
 
-  Serial.println("Success!");
-  setOTAUpdateResult(2, "OTA successful!");
   http.end();
-
-  // Restart
+  Serial.println("OTA update succeeded; restarting");
+  setOTAUpdateResult(2, "OTA successful");
+  delay(kRestartDelayMs);
   ESP.restart();
-  xTaskNotifyGive(callerHandle);
-  vTaskDelete(NULL);
-  return;
 }
 
-String performOTAUpdate(String firmwareUrl, const String &expectedSha, const String firmwareVersion)
+static void checkAndRunUpdate(const String &host)
 {
-  setOTAUpdateResult(0, "");
+  setOTAUpdateResult(1, "Fetching manifest");
+  Manifest manifest;
+  if (!fetchManifest("http://" + host + "/api/v2/subcontrollers/firmware/esp32/manifest", manifest))
+  {
+    setOTAUpdateResult(-1, "Failed to fetch manifest");
+    return;
+  }
 
-  TaskHandle_t caller = xTaskGetCurrentTaskHandle();
-  xTaskNotifyStateClear(caller);
-  OTAParams *params = new OTAParams{firmwareUrl, expectedSha, firmwareVersion, caller};
+  ManifestError manifestError =
+      checkManifest(manifest.version.c_str(), manifest.sha256.c_str(), manifest.path.c_str(), VERSION);
+  if (manifestError != ManifestError::None)
+  {
+    setOTAUpdateResult(-1, manifestErrorMessage(manifestError));
+    return;
+  }
 
-  xTaskCreatePinnedToCore(
-      otaTask,
-      "OTAUpdate",
-      8192,
-      params,
-      1,
-      NULL,
-      1);
+  setOTAUpdateResult(1, "Downloading " + manifest.version);
+  runUpdate("http://" + host + manifest.path, manifest.sha256);
+}
 
-  ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+static void otaTask(void *param)
+{
+  OtaParams *params = static_cast<OtaParams *>(param);
+  checkAndRunUpdate(params->host);
+  delete params;
+  vTaskDelete(NULL);
+}
 
-  int result = getOTAUpdateResult();
-  String message = getOTAUpdateResultMessage();
+OtaStartResult startOTAUpdate(const String &host)
+{
+  int previous = otaUpdateResult;
+  if (previous == 1 || previous == 2 || !otaUpdateResult.compare_exchange_strong(previous, 1))
+  {
+    return OtaStartResult::AlreadyRunning;
+  }
+  setOTAUpdateResult(1, "Starting update");
 
-  return "{ \"status\": \"started\" }";
-  // if (result == 2)
-  // {
-  //   return
-  // }
-  // else
-  // {
-  //   return "{\"error\": \"" + message + "\", \"code\": " + String(result) + "}";
-  // }
+  OtaParams *params = new OtaParams{host};
+  if (xTaskCreatePinnedToCore(otaTask, "OTAUpdate", 8192, params, 1, NULL, 1) != pdPASS)
+  {
+    delete params;
+    setOTAUpdateResult(-1, "Failed to start the OTA update task");
+    return OtaStartResult::TaskFailed;
+  }
+  return OtaStartResult::Started;
 }

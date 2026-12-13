@@ -1,10 +1,17 @@
 #include "DeviceIdentity.h"
 
+#include <DeviceName.h>
+
 String getDeviceHostname()
 {
-  uint64_t chipid = ESP.getEfuseMac();
-  char hostname[32];
-  uint16_t last16 = (chipid >> 32) & 0xFFFF;
-  snprintf(hostname, sizeof(hostname), "sproot-esp32-%04X", last16);
+  char hostname[18];
+  formatDeviceHostname(ESP.getEfuseMac(), hostname);
   return String(hostname);
+}
+
+String getHotspotSsid()
+{
+  char ssid[18];
+  formatHotspotSsid(ESP.getEfuseMac(), ssid);
+  return String(ssid);
 }

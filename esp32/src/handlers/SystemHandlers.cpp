@@ -1,9 +1,9 @@
 #include "handlers/SystemHandlers.h"
 #include "otaUpdates/otaUpdates.h"
-#include "Version.h"
 
-#include <VersionCompare.h>
+#include <FirmwareDownload.h>
 
+#include <ArduinoJson.h>
 #include <ESPAsyncWebServer.h>
 #include <Preferences.h>
 
@@ -82,13 +82,15 @@ void handleTriggerOTAUpdatePost(AsyncWebServerRequest *request, uint8_t *data, s
     return;
   }
 
-  const char *host_c = doc["host"];
-  if (!host_c || host_c[0] == '\0') {
+  const char *host = doc["host"];
+  if (!host || host[0] == '\0') {
     request->send(400, "application/json", "{\"status\":\"missing host\"}");
     return;
   }
-
-  String host = String(host_c);
+  if (!isValidUpdateHost(host)) {
+    request->send(400, "application/json", "{\"status\":\"invalid host\"}");
+    return;
+  }
 
   // if (request->header("Authorization") != "Bearer " + token)
   // {
@@ -97,30 +99,26 @@ void handleTriggerOTAUpdatePost(AsyncWebServerRequest *request, uint8_t *data, s
   //   return;
   // }
 
-  // Get manifest
-  String manifestUrl = "http://" + host + "/api/v2/subcontrollers/firmware/esp32/manifest";
-  Manifest manifest = fetchManifest(manifestUrl.c_str());
-  if (manifest.version == "")
+  switch (startOTAUpdate(String(host)))
   {
-    request->send(502, "application/json", "{\"status\": \"Failed to fetch manifest\"}");
+  case OtaStartResult::Started:
+    request->send(202, "application/json", "{\"status\": \"started\"}");
+    return;
+  case OtaStartResult::AlreadyRunning:
+    request->send(409, "application/json", "{\"status\": \"An update is already in progress\"}");
+    return;
+  case OtaStartResult::TaskFailed:
+    request->send(500, "application/json", "{\"status\": \"Failed to start the update\"}");
     return;
   }
+}
 
-  // Verify version
-  if (!isNewerVersion(manifest.version.c_str(), String(VERSION).c_str()))
-  {
-    request->send(400, "application/json", "{\"status\": \"Device already has the latest firmware.\"}");
-    return;
-  }
-
-  // Perform update
-  String firmwareURL = "http://" + host + manifest.path;
-  String result = performOTAUpdate(firmwareURL.c_str(), manifest.sha256.c_str(), manifest.version);
-  if (result.indexOf("error") != -1)
-  {
-    request->send(500, "application/json", result);
-  } else {
-    request->send(202, "application/json", result);
-  }
-  return;
+void handleOTAUpdateStatusGet(AsyncWebServerRequest *request)
+{
+  JsonDocument doc;
+  doc["result"] = getOTAUpdateResult();
+  doc["message"] = getOTAUpdateResultMessage();
+  String json;
+  serializeJson(doc, json);
+  request->send(200, "application/json", json);
 }

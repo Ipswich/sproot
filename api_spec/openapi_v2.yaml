@@ -1236,7 +1236,10 @@ paths:
         - "Subcontroller Firmware"
       summary: Trigger an OTA update for the ESP32 subcontroller.
       description: >
-        Triggers an OTA update for the specified ESP32 subcontroller. The device will download and install the latest firmware.
+        Triggers an OTA update for the specified ESP32 subcontroller. The device replies as soon as the update has started,
+        then fetches the firmware manifest, downloads and installs the latest firmware in the background, and restarts.
+        A failure after the update has started (an unreachable manifest, a device already on the latest firmware, or a
+        failed download) is not reported in this response.
       parameters:
         - in: path
           name: deviceId
@@ -1255,11 +1258,12 @@ paths:
                   - $ref: "#/components/schemas/SuccessResponse"
                   - properties:
                       statusCode:
-                        example: 200
+                        example: 202
                       content:
                         properties:
                           data:
-                            example: "OTA update triggered successfully."
+                            example:
+                              message: "Firmware update initiated successfully."
         400:
           description: "Bad request"
           content:
@@ -1317,6 +1321,25 @@ paths:
                           details:
                             items:
                               example: "subcontroller with ID 1 not found."
+        409:
+          description: "An update is already in progress on the device"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 409
+                      error:
+                        properties:
+                          name:
+                            example: "Firmware Update Failed"
+                          url:
+                            example: "/api/v2/subcontrollers/firmware/esp32/ota-update/1"
+                          details:
+                            items:
+                              example: "Failed to initiate firmware update: An update is already in progress"
         500:
           description: "Internal server error"
           content:
@@ -1336,25 +1359,6 @@ paths:
                           details:
                             items:
                               example: "Failed to trigger OTA update."
-        502:
-          description: "Bad Gateway"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 502
-                      error:
-                        properties:
-                          name:
-                            example: "Bad Gateway"
-                          url:
-                            example: "/api/v2/subcontrollers/firmware/esp32/ota-update/1"
-                          details:
-                            items:
-                              example: "Failed to fetch manifest."
         503:
           description: "Service unavailable"
           content:

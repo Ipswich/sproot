@@ -2,6 +2,7 @@
 
 #include <OneWire.h>
 #include <DallasTemperature.h>
+#include <ReadingJson.h>
 
 #ifndef ONE_WIRE_BUS
 #define ONE_WIRE_BUS 4
@@ -10,5 +11,5 @@
 extern OneWire oneWire;
 extern DallasTemperature ds18b20;
 
-String readDS18B20ByAddress(const String& address);
+ReadingJson readDS18B20(const uint8_t (&address)[8]);
 String getDS1820AddressesJson();
