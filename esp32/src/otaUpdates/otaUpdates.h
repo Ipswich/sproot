@@ -3,7 +3,7 @@
 #include <HTTPClient.h>
 #include <Update.h>
 #include <ArduinoJson.h>
-#include <mbedtls/sha256.h>
+#include <SHA2Builder.h>
 
 struct Manifest
 {
