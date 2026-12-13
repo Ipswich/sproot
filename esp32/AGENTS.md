@@ -8,11 +8,12 @@ PlatformIO firmware for the ESP32 subcontrollers (Arduino framework). The Sproot
 |---|---|
 | `lib/sproot_core/` | Plain C++ with no Arduino or hardware includes: parsing, validation and other logic. Built for the ESP32 and for native tests |
 | `src/` | Arduino code: `main.cpp` (Wi-Fi mode switching), `servers/` (route setup), `handlers/` (HTTP handlers), `sensors/` and `outputs/` (drivers), `otaUpdates/` |
+| `scripts/release-firmware.mjs` | Builds the firmware and publishes it to `server/static/firmware/esp32/` (`npm run release:esp32`) |
 | `test/test_<name>/test_main.cpp` | Unity tests, one executable per folder, run on the host |
 
 ## Commands
 
-All commands need PlatformIO's `pio` on the `PATH`. The development container has it; for a host install see the README's "The ESP32 firmware" section. The root `package.json` wraps the two common ones: `npm run test:esp32` and `npm run build:esp32`.
+All commands need PlatformIO's `pio` on the `PATH`. The development container has it; for a host install see the README's "The ESP32 firmware" section. The root `package.json` wraps the common ones: `npm run test:esp32`, `npm run build:esp32` and `npm run release:esp32`.
 
 Run these from `esp32/`:
 
@@ -43,4 +44,4 @@ Run `pio test` with `-e native`. Without it PlatformIO also tries the ESP32 envi
 
 ## Releases
 
-The server serves the flashed image from `server/static/firmware/esp32/`, described by its `manifest.json`. Bump `src/Version.h` when publishing a new image there; devices only update to a higher version.
+The server serves the firmware committed in `server/static/firmware/esp32/` to the browser flasher and to devices updating over the air; `manifest.json` holds the version and the SHA-256 of `firmware.bin` that devices verify. To publish, bump `VERSION` in `src/Version.h`, run `npm run release:esp32` from the repository root (`scripts/release-firmware.mjs`), and commit `src/Version.h` with the updated files. The script refuses a version that is not higher than the published one, since devices only update to a higher version. The README's "Publishing a firmware release" section has the full steps.
