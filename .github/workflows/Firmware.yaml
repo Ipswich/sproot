@@ -3,9 +3,6 @@ name: "ESP32 Firmware"
 on:
   push:
     branches: ["**"]
-    paths:
-      - "esp32/**"
-      - ".github/workflows/Firmware.yaml"
 
 permissions:
   contents: read
