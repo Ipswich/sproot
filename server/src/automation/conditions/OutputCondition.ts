@@ -29,7 +29,7 @@ export class OutputCondition implements IOutputCondition {
     this.comparisonLookback = comparisonLookback;
   }
 
-  evaluate(outputList: OutputList, now: Date = new Date()): boolean {
+  evaluate(outputList: OutputList, now: Date): boolean {
     const lastOutputValue = outputList.outputs[this.outputId]?.value;
     if (lastOutputValue == null) {
       return false;
@@ -50,7 +50,7 @@ export class OutputCondition implements IOutputCondition {
 
   async initializeLookbackStateAsync(
     repository: IOutputConditionsRepository,
-    now: Date = new Date(),
+    now: Date,
   ): Promise<void> {
     if (this.comparisonLookback == null || this.comparisonLookback <= 0) {
       this.#latestViolationAt = null;

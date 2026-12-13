@@ -30,7 +30,7 @@ describe("SensorCondition.ts tests", () => {
         moisture: "0",
         voltage: "0",
       };
-      assert.isFalse(sensorCondition.evaluate(sensorListMock));
+      assert.isFalse(sensorCondition.evaluate(sensorListMock, new Date()));
       sensorMock.lastReading = {
         temperature: "50",
         humidity: "49",
@@ -38,10 +38,10 @@ describe("SensorCondition.ts tests", () => {
         moisture: "0",
         voltage: "0",
       };
-      assert.isTrue(sensorCondition.evaluate(sensorListMock));
+      assert.isTrue(sensorCondition.evaluate(sensorListMock, new Date()));
 
       sensorCondition.operator = "notEqual";
-      assert.isFalse(sensorCondition.evaluate(sensorListMock));
+      assert.isFalse(sensorCondition.evaluate(sensorListMock, new Date()));
       sensorMock.lastReading = {
         temperature: "51",
         humidity: "49",
@@ -49,7 +49,7 @@ describe("SensorCondition.ts tests", () => {
         moisture: "0",
         voltage: "0",
       };
-      assert.isTrue(sensorCondition.evaluate(sensorListMock));
+      assert.isTrue(sensorCondition.evaluate(sensorListMock, new Date()));
 
       sensorCondition.operator = "greaterOrEqual";
       sensorMock.lastReading = {
@@ -59,7 +59,7 @@ describe("SensorCondition.ts tests", () => {
         moisture: "0",
         voltage: "0",
       };
-      assert.isTrue(sensorCondition.evaluate(sensorListMock));
+      assert.isTrue(sensorCondition.evaluate(sensorListMock, new Date()));
       sensorMock.lastReading = {
         temperature: "51",
         humidity: "49",
@@ -67,7 +67,7 @@ describe("SensorCondition.ts tests", () => {
         moisture: "0",
         voltage: "0",
       };
-      assert.isTrue(sensorCondition.evaluate(sensorListMock));
+      assert.isTrue(sensorCondition.evaluate(sensorListMock, new Date()));
 
       sensorCondition.operator = "greater";
       sensorMock.lastReading = {
@@ -77,7 +77,7 @@ describe("SensorCondition.ts tests", () => {
         moisture: "0",
         voltage: "0",
       };
-      assert.isFalse(sensorCondition.evaluate(sensorListMock));
+      assert.isFalse(sensorCondition.evaluate(sensorListMock, new Date()));
       sensorMock.lastReading = {
         temperature: "51",
         humidity: "49",
@@ -85,7 +85,7 @@ describe("SensorCondition.ts tests", () => {
         moisture: "0",
         voltage: "0",
       };
-      assert.isTrue(sensorCondition.evaluate(sensorListMock));
+      assert.isTrue(sensorCondition.evaluate(sensorListMock, new Date()));
 
       sensorCondition.operator = "lessOrEqual";
       sensorMock.lastReading = {
@@ -95,7 +95,7 @@ describe("SensorCondition.ts tests", () => {
         moisture: "0",
         voltage: "0",
       };
-      assert.isTrue(sensorCondition.evaluate(sensorListMock));
+      assert.isTrue(sensorCondition.evaluate(sensorListMock, new Date()));
       sensorMock.lastReading = {
         temperature: "49",
         humidity: "49",
@@ -103,7 +103,7 @@ describe("SensorCondition.ts tests", () => {
         moisture: "0",
         voltage: "0",
       };
-      assert.isTrue(sensorCondition.evaluate(sensorListMock));
+      assert.isTrue(sensorCondition.evaluate(sensorListMock, new Date()));
 
       sensorCondition.operator = "less";
       sensorMock.lastReading = {
@@ -113,7 +113,7 @@ describe("SensorCondition.ts tests", () => {
         moisture: "0",
         voltage: "0",
       };
-      assert.isFalse(sensorCondition.evaluate(sensorListMock));
+      assert.isFalse(sensorCondition.evaluate(sensorListMock, new Date()));
       sensorMock.lastReading = {
         temperature: "49",
         humidity: "49",
@@ -121,7 +121,7 @@ describe("SensorCondition.ts tests", () => {
         moisture: "0",
         voltage: "0",
       };
-      assert.isTrue(sensorCondition.evaluate(sensorListMock));
+      assert.isTrue(sensorCondition.evaluate(sensorListMock, new Date()));
     });
 
     it("tracks the most recent violation for lookback evaluation", async () => {

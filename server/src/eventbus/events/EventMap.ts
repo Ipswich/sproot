@@ -22,8 +22,6 @@ export interface EventMap {
   [Events.OUTPUT_MODIFIED_EVENT]: OutputModifiedPayload;
   [Events.CAMERA_SETTINGS_MODIFIED_EVENT]: CameraSettingsModifiedPayload;
   [Events.LOG_EVENT]: LogEventPayload;
-  [Events.SENSOR_RETENTION_UPDATED]: SettingUpdatedPayload<typeof SETTINGS.sensors.data_retention>;
-  [Events.OUTPUT_RETENTION_UPDATED]: SettingUpdatedPayload<typeof SETTINGS.outputs.data_retention>;
   [Events.BACKUP_RETENTION_UPDATED]: SettingUpdatedPayload<typeof SETTINGS.system.backup_retention>;
   [Events.SYSTEM_LOG_DEBUG_UPDATED]: SettingUpdatedPayload<typeof SETTINGS.system.log_debug>;
   [Events.SYSTEM_LATITUDE_UPDATED]: SettingUpdatedPayload<typeof SETTINGS.system.latitude>;

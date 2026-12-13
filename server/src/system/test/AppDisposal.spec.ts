@@ -61,7 +61,6 @@ describe("AppDisposal", () => {
       DI_KEYS.NotificationActionManager,
       DI_KEYS.LogHistoryService,
       DI_KEYS.DebugLoggingService,
-      DI_KEYS.RetentionService,
     ].map((key) => {
       const service = createDisposable();
       app.set(key, service);

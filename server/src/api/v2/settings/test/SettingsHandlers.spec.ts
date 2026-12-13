@@ -11,7 +11,7 @@ describe("SettingsHandlers", () => {
   let sandbox: SinonSandbox;
   let mockRequest: Request;
   let mockResponse: Response;
-  let mockService: { getAllAsync: SinonStub; setAsync: SinonStub };
+  let mockService: { getAllAsync: SinonStub; updateAsync: SinonStub };
   let mockRetentionService: { isApplicableDurationAsync: SinonStub };
 
   beforeEach(() => {
@@ -26,7 +26,7 @@ describe("SettingsHandlers", () => {
         [SETTINGS.system.latitude]: "40.7128",
         [SETTINGS.system.longitude]: "-74.0060",
       }),
-      setAsync: sandbox.stub().resolves(),
+      updateAsync: sandbox.stub().resolves(),
     };
 
     mockRetentionService = { isApplicableDurationAsync: sandbox.stub().resolves(true) };
@@ -89,7 +89,9 @@ describe("SettingsHandlers", () => {
         "45 days",
       );
       assert.isTrue(
-        mockService.setAsync.calledOnceWith(SETTINGS.sensors.data_retention, "45 days"),
+        mockService.updateAsync.calledOnceWithExactly({
+          [SETTINGS.sensors.data_retention]: "45 days",
+        }),
       );
     });
 
@@ -105,7 +107,7 @@ describe("SettingsHandlers", () => {
 
       assert.equal(result.statusCode, 200);
       assert.equal(Object.keys(result.content!.data).length, 2);
-      assert.equal(mockService.setAsync.callCount, 2);
+      assert.isTrue(mockService.updateAsync.calledOnceWithExactly(mockRequest.body));
     });
 
     it("should return 400 for unknown key", async () => {
@@ -116,7 +118,7 @@ describe("SettingsHandlers", () => {
       assert.equal(result.statusCode, 400);
       assert.equal(result.error!.name, "Bad Request");
       assert.include(result.error!.details[0], "Unknown setting key: unknown.key");
-      assert.isTrue(mockService.setAsync.notCalled);
+      assert.isTrue(mockService.updateAsync.notCalled);
     });
 
     it("should return 400 for mixed valid and unknown keys", async () => {
@@ -130,7 +132,7 @@ describe("SettingsHandlers", () => {
       assert.equal(result.statusCode, 400);
       assert.equal(result.error!.details.length, 1);
       assert.include(result.error!.details[0], "Unknown setting key: unknown.key");
-      assert.isTrue(mockService.setAsync.notCalled);
+      assert.isTrue(mockService.updateAsync.notCalled);
     });
 
     it("should return 400 for type mismatch (number instead of string)", async () => {
@@ -142,7 +144,7 @@ describe("SettingsHandlers", () => {
       assert.include(result.error!.details[0], "Invalid type for");
       assert.include(result.error!.details[0], "expected string");
       assert.include(result.error!.details[0], "got number");
-      assert.isTrue(mockService.setAsync.notCalled);
+      assert.isTrue(mockService.updateAsync.notCalled);
     });
 
     it("should return 200 for null value (null is accepted for string settings)", async () => {
@@ -155,7 +157,9 @@ describe("SettingsHandlers", () => {
         (result.content!.data as Record<string, unknown>)[SETTINGS.sensors.data_retention],
         null,
       );
-      assert.isTrue(mockService.setAsync.calledOnceWith(SETTINGS.sensors.data_retention, null));
+      assert.isTrue(
+        mockService.updateAsync.calledOnceWithExactly({ [SETTINGS.sensors.data_retention]: null }),
+      );
     });
 
     it("should return 400 for invalid body (array)", async () => {
@@ -199,7 +203,7 @@ describe("SettingsHandlers", () => {
 
     it("should return 503 when service throws", async () => {
       mockRequest.body = { [SETTINGS.sensors.data_retention]: "45 days" };
-      mockService.setAsync.rejects(new Error("DB error"));
+      mockService.updateAsync.rejects(new Error("DB error"));
 
       const result = (await updateSettingsAsync(mockRequest, mockResponse)) as ErrorResponse;
 
@@ -215,7 +219,7 @@ describe("SettingsHandlers", () => {
 
       assert.equal(result.statusCode, 200);
       assert.deepEqual(result.content!.data, {});
-      assert.isTrue(mockService.setAsync.notCalled);
+      assert.isTrue(mockService.updateAsync.notCalled);
     });
 
     describe("duration validation for retention settings", () => {
@@ -228,7 +232,7 @@ describe("SettingsHandlers", () => {
         assert.equal(result.error!.name, "Bad Request");
         assert.include(result.error!.details[0], "Unknown time unit");
         assert.include(result.error!.details[0], "foobars");
-        assert.isTrue(mockService.setAsync.notCalled);
+        assert.isTrue(mockService.updateAsync.notCalled);
       });
 
       it("should return 400 for zero duration amount", async () => {
@@ -239,7 +243,7 @@ describe("SettingsHandlers", () => {
         assert.equal(result.statusCode, 400);
         assert.include(result.error!.details[0], "must be positive");
         assert.include(result.error!.details[0], "0");
-        assert.isTrue(mockService.setAsync.notCalled);
+        assert.isTrue(mockService.updateAsync.notCalled);
       });
 
       it("should return 400 for malformed duration", async () => {
@@ -249,7 +253,8 @@ describe("SettingsHandlers", () => {
 
         assert.equal(result.statusCode, 400);
         assert.include(result.error!.details[0], "does not match expected format");
-        assert.isTrue(mockService.setAsync.notCalled);
+        assert.isTrue(mockRetentionService.isApplicableDurationAsync.notCalled);
+        assert.isTrue(mockService.updateAsync.notCalled);
       });
 
       it("should return 200 for valid duration with different units", async () => {
@@ -261,7 +266,7 @@ describe("SettingsHandlers", () => {
         const result = (await updateSettingsAsync(mockRequest, mockResponse)) as SuccessResponse;
 
         assert.equal(result.statusCode, 200);
-        assert.equal(mockService.setAsync.callCount, 2);
+        assert.isTrue(mockService.updateAsync.calledOnceWithExactly(mockRequest.body));
       });
 
       it("should return 400 for a data retention duration the database cannot apply", async () => {
@@ -275,7 +280,7 @@ describe("SettingsHandlers", () => {
         assert.isTrue(
           mockRetentionService.isApplicableDurationAsync.calledOnceWith("200000000 years"),
         );
-        assert.isTrue(mockService.setAsync.notCalled);
+        assert.isTrue(mockService.updateAsync.notCalled);
       });
 
       it("should not check backup retention durations against the database", async () => {
@@ -294,7 +299,7 @@ describe("SettingsHandlers", () => {
 
         assert.equal(result.statusCode, 400);
         assert.include(result.error!.details[0], "does not match expected format");
-        assert.isTrue(mockService.setAsync.notCalled);
+        assert.isTrue(mockService.updateAsync.notCalled);
       });
 
       it("should accept boolean values for system.log_debug", async () => {
@@ -303,7 +308,9 @@ describe("SettingsHandlers", () => {
         const result = (await updateSettingsAsync(mockRequest, mockResponse)) as SuccessResponse;
 
         assert.equal(result.statusCode, 200);
-        assert.isTrue(mockService.setAsync.calledOnceWith(SETTINGS.system.log_debug, true));
+        assert.isTrue(
+          mockService.updateAsync.calledOnceWithExactly({ [SETTINGS.system.log_debug]: true }),
+        );
       });
 
       it("should reject non-boolean values for system.log_debug", async () => {
@@ -313,7 +320,7 @@ describe("SettingsHandlers", () => {
 
         assert.equal(result.statusCode, 400);
         assert.include(result.error!.details[0], "expected boolean");
-        assert.isTrue(mockService.setAsync.notCalled);
+        assert.isTrue(mockService.updateAsync.notCalled);
       });
 
       it("should return 400 with errors from multiple retention keys", async () => {
@@ -326,7 +333,7 @@ describe("SettingsHandlers", () => {
 
         assert.equal(result.statusCode, 400);
         assert.isAtLeast(result.error!.details.length, 2);
-        assert.isTrue(mockService.setAsync.notCalled);
+        assert.isTrue(mockService.updateAsync.notCalled);
       });
 
       it("should return 200 for null value on retention key (removes policy)", async () => {
@@ -335,7 +342,11 @@ describe("SettingsHandlers", () => {
         const result = (await updateSettingsAsync(mockRequest, mockResponse)) as SuccessResponse;
 
         assert.equal(result.statusCode, 200);
-        assert.isTrue(mockService.setAsync.calledOnceWith(SETTINGS.sensors.data_retention, null));
+        assert.isTrue(
+          mockService.updateAsync.calledOnceWithExactly({
+            [SETTINGS.sensors.data_retention]: null,
+          }),
+        );
       });
 
       it("should return 400 for empty string on retention key", async () => {
@@ -345,7 +356,7 @@ describe("SettingsHandlers", () => {
 
         assert.equal(result.statusCode, 400);
         assert.include(result.error!.details[0], "empty");
-        assert.isTrue(mockService.setAsync.notCalled);
+        assert.isTrue(mockService.updateAsync.notCalled);
       });
 
       it("should accept valid latitude and longitude settings", async () => {
@@ -357,7 +368,7 @@ describe("SettingsHandlers", () => {
         const result = (await updateSettingsAsync(mockRequest, mockResponse)) as SuccessResponse;
 
         assert.equal(result.statusCode, 200);
-        assert.equal(mockService.setAsync.callCount, 2);
+        assert.isTrue(mockService.updateAsync.calledOnceWithExactly(mockRequest.body));
       });
 
       it("should reject an invalid latitude", async () => {

@@ -23,7 +23,6 @@ export async function disposeAppAsync(app: Express): Promise<void> {
     app.get(DI_KEYS.NotificationActionManager)?.[Symbol.dispose]();
     app.get(DI_KEYS.LogHistoryService)?.[Symbol.dispose]();
     app.get(DI_KEYS.DebugLoggingService)?.[Symbol.dispose]();
-    app.get(DI_KEYS.RetentionService)?.[Symbol.dispose]();
   } catch (err) {
     logger?.error(err);
   } finally {

@@ -5,6 +5,7 @@ import { assert } from "chai";
 import sinon from "sinon";
 import { SensorList } from "../../sensors/list/SensorList";
 import { OutputList } from "../../outputs/list/OutputList";
+import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import { createConditionsRepositoryStub } from "../../test/stubs";
 
 describe("Automation.ts tests", () => {
@@ -110,6 +111,73 @@ describe("Automation.ts tests", () => {
       await automation.conditions.loadAsync();
 
       const result = await automation.evaluate(sensorListMock, outputListMock, now);
+      assert.isFalse(result.result);
+    });
+  });
+
+  describe("lookback state", () => {
+    it("queries a lookback condition's history at the first evaluation's time, once per load", async () => {
+      const conditions = createConditionsRepositoryStub();
+      conditions.sensor.getAsync.resolves([
+        {
+          id: 1,
+          automationId: 1,
+          groupType: "allOf",
+          sensorId: 1,
+          sensorName: "Sensor",
+          readingType: ReadingType.temperature,
+          operator: "greater",
+          comparisonValue: 20,
+          comparisonLookback: 10,
+        },
+      ]);
+      const sensorList = {
+        sensors: { 1: { lastReading: { [ReadingType.temperature]: "25" } } },
+      } as unknown as SensorList;
+      const outputList = { outputs: {} } as unknown as OutputList;
+      const firstEvaluation = new Date("2021-03-04T05:06:07Z");
+      const secondEvaluation = new Date("2021-03-04T05:07:07Z");
+      const afterReload = new Date("2021-03-04T05:08:07Z");
+
+      const automation = await Automation.createInstanceAsync(1, "test", "and", true, conditions);
+      assert.isTrue(conditions.sensor.getMostRecentViolationAsync.notCalled);
+
+      await automation.evaluate(sensorList, outputList, firstEvaluation);
+      await automation.evaluate(sensorList, outputList, secondEvaluation);
+      await automation.conditions.loadAsync();
+      await automation.evaluate(sensorList, outputList, afterReload);
+
+      assert.deepEqual(
+        conditions.sensor.getMostRecentViolationAsync.getCalls().map((call) => call.args[5]),
+        [firstEvaluation, afterReload],
+      );
+    });
+
+    it("does not trigger when the history shows a violation within the lookback window", async () => {
+      const conditions = createConditionsRepositoryStub();
+      conditions.sensor.getAsync.resolves([
+        {
+          id: 1,
+          automationId: 1,
+          groupType: "allOf",
+          sensorId: 1,
+          sensorName: "Sensor",
+          readingType: ReadingType.temperature,
+          operator: "greater",
+          comparisonValue: 20,
+          comparisonLookback: 10,
+        },
+      ]);
+      const now = new Date("2021-03-04T05:06:07Z");
+      conditions.sensor.getMostRecentViolationAsync.resolves(new Date(now.getTime() - 60_000));
+      const sensorList = {
+        sensors: { 1: { lastReading: { [ReadingType.temperature]: "25" } } },
+      } as unknown as SensorList;
+      const outputList = { outputs: {} } as unknown as OutputList;
+
+      const automation = await Automation.createInstanceAsync(1, "test", "and", true, conditions);
+      const result = await automation.evaluate(sensorList, outputList, now);
+
       assert.isFalse(result.result);
     });
   });

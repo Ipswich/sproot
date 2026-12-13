@@ -7,7 +7,11 @@ import { DI_KEYS } from "../utils/DependencyInjectionConstants";
 import { AutomationsRepository } from "../database/repositories/automations/AutomationsRepository";
 import { SensorConditionsRepository } from "../database/repositories/automations/conditions/SensorConditionsRepository";
 import { OutputConditionsRepository } from "../database/repositories/automations/conditions/OutputConditionsRepository";
-import { Automation } from "../automation/Automation";
+import winston from "winston";
+import { AutomationService } from "../automation/AutomationService";
+import { MemoryEventBus } from "../eventbus/MemoryEventBus";
+import { Events } from "../eventbus/events/Events";
+import { AutomationsTriggeredPayload } from "../eventbus/events/automations/AutomationsTriggeredEvent";
 import { SensorList } from "../sensors/list/SensorList";
 import { OutputList } from "../outputs/list/OutputList";
 
@@ -374,17 +378,16 @@ describe("Automation condition queries", function () {
     });
   });
 
-  describe("Automation loaded from the database and evaluated", () => {
-    /**
-     * An hour before the shared reference time, so a load that read the wall clock instead of the
-     * injected time would look at a lookback window with none of these readings in it.
-     */
-    const evaluatedAt = minutesBefore(now, 60);
+  describe("AutomationService evaluating an automation from the database", () => {
+    /** Years from the wall clock, so a lookback query that read the real time finds no readings. */
+    const evaluatedAt = new Date("2023-05-17T12:00:00Z");
 
     /**
      * Builds an automation whose only condition is "temperature <operator> <comparisonValue>" with
-     * the given lookback, logs the readings for its sensor, and reports whether it triggers while
-     * the sensor's latest reading is currentReading.
+     * the given lookback, logs the readings for its sensor, and reports whether a new
+     * AutomationService triggers it at evaluatedAt while the sensor's latest reading is
+     * currentReading. The service loads every automation in the database, so only this
+     * automation's entry in the triggered event is checked.
      */
     async function evaluateAutomationAsync(options: {
       operator: ConditionOperator;
@@ -408,23 +411,31 @@ describe("Automation condition queries", function () {
       );
       await insertSensorReadingsAsync(sensorId, options.readings, evaluatedAt);
 
-      const automation = await Automation.createInstanceAsync(
-        automationId,
-        "Lookback automation",
-        "and",
-        true,
-        automationsRepository.conditions,
-        undefined,
-        evaluatedAt,
-      );
       const sensorList = {
         sensors: {
           [sensorId]: { lastReading: { [ReadingType.temperature]: options.currentReading } },
         },
       } as unknown as SensorList;
       const outputList = { outputs: {} } as unknown as OutputList;
+      const logger = winston.createLogger({ silent: true });
+      const eventBus = new MemoryEventBus(logger);
+      let triggered: AutomationsTriggeredPayload | undefined;
+      eventBus.subscribe(Events.AUTOMATIONS_TRIGGERED_EVENT, (event) => {
+        triggered = event.payload;
+      });
+      const service = await AutomationService.createInstanceAsync(
+        automationsRepository,
+        eventBus,
+        sensorList,
+        outputList,
+        undefined,
+        logger,
+      );
 
-      return (await automation.evaluate(sensorList, outputList, evaluatedAt)).result;
+      await service.evaluateAllAutomationsAsync(evaluatedAt);
+
+      assert.exists(triggered);
+      return triggered!.has(automationId);
     }
 
     it("triggers when every reading in the lookback window satisfies the condition", async () => {

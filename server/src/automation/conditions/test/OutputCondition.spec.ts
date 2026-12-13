@@ -14,38 +14,38 @@ describe("OutputCondition.ts tests", () => {
       sinon.stub(outputListMock, "outputs").value({ 1: outputMock });
 
       const valueStub = sinon.stub(outputMock, "value").value(51);
-      assert.isFalse(outputCondition.evaluate(outputListMock));
+      assert.isFalse(outputCondition.evaluate(outputListMock, new Date()));
       valueStub.value(50);
-      assert.isTrue(outputCondition.evaluate(outputListMock));
+      assert.isTrue(outputCondition.evaluate(outputListMock, new Date()));
 
       outputCondition.operator = "notEqual";
-      assert.isFalse(outputCondition.evaluate(outputListMock));
+      assert.isFalse(outputCondition.evaluate(outputListMock, new Date()));
       valueStub.value(51);
-      assert.isTrue(outputCondition.evaluate(outputListMock));
+      assert.isTrue(outputCondition.evaluate(outputListMock, new Date()));
 
       outputCondition.operator = "greaterOrEqual";
       valueStub.value(50);
-      assert.isTrue(outputCondition.evaluate(outputListMock));
+      assert.isTrue(outputCondition.evaluate(outputListMock, new Date()));
       valueStub.value(51);
-      assert.isTrue(outputCondition.evaluate(outputListMock));
+      assert.isTrue(outputCondition.evaluate(outputListMock, new Date()));
 
       outputCondition.operator = "greater";
       valueStub.value(50);
-      assert.isFalse(outputCondition.evaluate(outputListMock));
+      assert.isFalse(outputCondition.evaluate(outputListMock, new Date()));
       valueStub.value(51);
-      assert.isTrue(outputCondition.evaluate(outputListMock));
+      assert.isTrue(outputCondition.evaluate(outputListMock, new Date()));
 
       outputCondition.operator = "lessOrEqual";
       valueStub.value(50);
-      assert.isTrue(outputCondition.evaluate(outputListMock));
+      assert.isTrue(outputCondition.evaluate(outputListMock, new Date()));
       valueStub.value(49);
-      assert.isTrue(outputCondition.evaluate(outputListMock));
+      assert.isTrue(outputCondition.evaluate(outputListMock, new Date()));
 
       outputCondition.operator = "less";
       valueStub.value(50);
-      assert.isFalse(outputCondition.evaluate(outputListMock));
+      assert.isFalse(outputCondition.evaluate(outputListMock, new Date()));
       valueStub.value(49);
-      assert.isTrue(outputCondition.evaluate(outputListMock));
+      assert.isTrue(outputCondition.evaluate(outputListMock, new Date()));
     });
 
     it("tracks the most recent violation for lookback evaluation", async () => {

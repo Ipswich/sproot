@@ -11,6 +11,12 @@ import type { ISystemRepository } from "./repositories/system/ISystemRepository"
 import type { IUsersRepository } from "./repositories/users/IUsersRepository";
 import type { ISettingsRepository } from "./settings/ISettingsRepository";
 
+/** The repositories available inside a transaction started by `runInTransactionAsync`. */
+export interface ISprootTransaction {
+  settings: ISettingsRepository;
+  retention: IRetentionRepository;
+}
+
 export interface ISprootDB {
   sensors: ISensorsRepository;
   outputs: IOutputsRepository;
@@ -24,5 +30,7 @@ export interface ISprootDB {
   system: ISystemRepository;
   settings: ISettingsRepository;
   journals: IJournalRepository;
+  /** Runs the work in one transaction, committing when it resolves and rolling back when it rejects. */
+  runInTransactionAsync<T>(work: (transaction: ISprootTransaction) => Promise<T>): Promise<T>;
   [Symbol.asyncDispose](): Promise<void>;
 }

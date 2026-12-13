@@ -91,7 +91,10 @@ async function initializeServicesAsync(
   const journalService = new JournalService(sprootDB.journals as IJournalRepository);
   app.set(DI_KEYS.JournalService, journalService);
 
-  const settingsService = new SettingsService(sprootDB.settings, eventBus);
+  const retentionService = new RetentionService(sprootDB.settings, sprootDB.retention, logger);
+  app.set(DI_KEYS.RetentionService, retentionService);
+
+  const settingsService = new SettingsService(sprootDB, retentionService, eventBus);
   app.set(DI_KEYS.SettingsService, settingsService);
 
   await settingsService.syncDefaultsAsync();
@@ -107,14 +110,6 @@ async function initializeServicesAsync(
     sprootDB.settings,
     eventBus,
   );
-
-  const retentionService = new RetentionService(
-    sprootDB.settings,
-    sprootDB.retention,
-    eventBus,
-    logger,
-  );
-  app.set(DI_KEYS.RetentionService, retentionService);
 
   logger.info("Creating sensor and output lists. . .");
   const sensorList = await SensorList.createInstanceAsync(

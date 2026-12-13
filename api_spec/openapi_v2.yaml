@@ -8610,7 +8610,11 @@ paths:
       tags:
         - "Settings"
       summary: Patch application settings.
-      description: Batch-patch settings. Body is a key-value map; only present keys are updated.
+      description: >
+        Batch-patch settings. Body is a key-value map; only present keys are updated. Changes to
+        `sensors.data_retention` and `outputs.data_retention` replace the TimescaleDB retention
+        policies of their tables. Either every key is saved and every policy replaced, or nothing
+        changes.
       security:
         - bearerAuth: []
       requestBody:
@@ -8654,7 +8658,9 @@ paths:
                             items:
                               example: "Unknown setting key: unknown.key"
         503:
-          description: Service Unavailable
+          description: >
+            The settings could not be saved or the retention policies could not be replaced. No
+            setting or policy was changed.
           content:
             application/json:
               schema:

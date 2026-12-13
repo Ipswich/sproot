@@ -6,13 +6,25 @@ import {
   type SettingsKey,
   type SettingsSchema,
 } from "../database/settings/SettingsSchema";
+import type { ISprootDB } from "../database/ISprootDB";
+import { RetentionService } from "../retention/RetentionService";
 
+/** Reads and writes settings, applying the ones that control retention policies as they are saved. */
 export class SettingsService {
+  readonly #sprootDB: Pick<ISprootDB, "settings" | "runInTransactionAsync">;
   readonly #settingsRepo: ISettingsRepository;
+  readonly #retentionService: RetentionService;
   readonly #eventBus: IEventBus;
+  #pendingUpdate: Promise<void> = Promise.resolve();
 
-  constructor(settingsRepo: ISettingsRepository, eventBus: IEventBus) {
-    this.#settingsRepo = settingsRepo;
+  constructor(
+    sprootDB: Pick<ISprootDB, "settings" | "runInTransactionAsync">,
+    retentionService: RetentionService,
+    eventBus: IEventBus,
+  ) {
+    this.#sprootDB = sprootDB;
+    this.#settingsRepo = sprootDB.settings;
+    this.#retentionService = retentionService;
     this.#eventBus = eventBus;
   }
 
@@ -30,26 +42,49 @@ export class SettingsService {
     return this.#settingsRepo.getManyAsync(keys);
   }
 
-  async setAsync<K extends SettingsKey>(key: K, value: SettingsSchema[K]): Promise<void> {
-    await this.#settingsRepo.setAsync(key, value);
-    const event = this.#createUpdatedEvent(key, value);
-    if (event) {
-      await this.#eventBus.publishAsync(event);
+  /**
+   * Saves the values and replaces the retention policies they control in one transaction, so
+   * either all of it is stored or none of it is. Updates run one at a time, in the order they were
+   * requested.
+   */
+  updateAsync(updates: Partial<SettingsSchema>): Promise<void> {
+    const next = this.#pendingUpdate.catch(() => undefined).then(() => this.#updateAsync(updates));
+    this.#pendingUpdate = next;
+    return next;
+  }
+
+  async #updateAsync(updates: Partial<SettingsSchema>): Promise<void> {
+    const entries = Object.entries(updates) as [SettingsKey, SettingsSchema[SettingsKey]][];
+
+    await this.#sprootDB.runInTransactionAsync(async (transaction) => {
+      for (const [key, value] of entries) {
+        if (this.#retentionService.isRetentionSetting(key)) {
+          await this.#retentionService.replacePoliciesAsync(
+            transaction.retention,
+            key,
+            value as string | null,
+          );
+        }
+        await transaction.settings.setAsync(key, value);
+      }
+    });
+
+    for (const [key, value] of entries) {
+      if (this.#retentionService.isRetentionSetting(key)) {
+        await this.#retentionService.runPoliciesAsync(key);
+      }
+      const event = this.#createUpdatedEvent(key, value);
+      if (event) {
+        await this.#eventBus.publishAsync(event);
+      }
     }
   }
 
-  #createUpdatedEvent(key: SettingsKey, value: SettingsSchema[SettingsKey]): AnySprootEvent {
+  #createUpdatedEvent(
+    key: SettingsKey,
+    value: SettingsSchema[SettingsKey],
+  ): AnySprootEvent | undefined {
     switch (key) {
-      case SETTINGS.sensors.data_retention:
-        return createEvent(Events.SENSOR_RETENTION_UPDATED, {
-          key,
-          value: value as SettingsSchema[typeof SETTINGS.sensors.data_retention],
-        });
-      case SETTINGS.outputs.data_retention:
-        return createEvent(Events.OUTPUT_RETENTION_UPDATED, {
-          key,
-          value: value as SettingsSchema[typeof SETTINGS.outputs.data_retention],
-        });
       case SETTINGS.system.backup_retention:
         return createEvent(Events.BACKUP_RETENTION_UPDATED, {
           key,
@@ -70,6 +105,8 @@ export class SettingsService {
           key,
           value: value as SettingsSchema[typeof SETTINGS.system.longitude],
         });
+      default:
+        return undefined;
     }
   }
 
