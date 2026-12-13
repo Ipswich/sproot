@@ -45,7 +45,7 @@ Run `pio test` with `-e native`. Without it PlatformIO also tries the ESP32 envi
 
 ## CI
 
-`.github/workflows/Firmware.yaml` runs on pushes that touch `esp32/`: the native tests, and a full firmware build.
+`.github/workflows/Firmware.yaml` runs on every push: the native tests, and a full firmware build.
 
 ## Releases
 

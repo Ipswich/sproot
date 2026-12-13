@@ -70,7 +70,7 @@ The root format check prints one result per workspace; judge it by its exit code
 ## CI and releases
 
 - `Test.yaml`, on every push: Prettier check, ESLint, and the unit and API tests (against a Postgres container) as parallel jobs. Each job has a 5 minute limit. A new push to the same branch cancels the run still in progress.
-- `Firmware.yaml`, on pushes that touch `esp32/`: the firmware's native unit tests (5 minute limit) and a full ESP32 build (10 minute limit, since a cold toolchain download is slow).
+- `Firmware.yaml`, on every push: the firmware's native unit tests (5 minute limit) and a full ESP32 build (10 minute limit, since a cold toolchain download is slow).
 - `SystemTest.yaml`, on pull requests to `main`: builds and starts the production compose stack.
 - `Publish-Release.yaml`, on `v*` tags: the tag must match the root `package.json` version and point to a commit on `main`. Builds and pushes `ghcr.io/ipswich/sproot-server`, `-client`, `-camera` and `-postgres`, reusing unchanged layers from a `:buildcache` tag on each image.
 - Dependabot (`.github/dependabot.yml`) opens weekly pull requests to update the GitHub Actions used in the workflows.
