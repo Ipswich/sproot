@@ -102,4 +102,31 @@ describe("AppDisposal", () => {
     assert.isTrue(sensorList[Symbol.asyncDispose].notCalled);
     assert.isTrue(knexConnection.destroy.calledOnce);
   });
+
+  it("shuts telemetry down after the database closes", async () => {
+    const outputList = createAsyncDisposable();
+    const telemetry = { shutdown: sinon.stub().resolves() };
+    app.set(DI_KEYS.OutputList, outputList);
+    app.set(DI_KEYS.KnexConnection, knexConnection);
+    app.set(DI_KEYS.Telemetry, telemetry);
+
+    await disposeAppAsync(app);
+
+    assert.isTrue(telemetry.shutdown.calledOnce);
+    assert.isTrue(telemetry.shutdown.calledAfter(outputList[Symbol.asyncDispose]));
+    assert.isTrue(telemetry.shutdown.calledAfter(knexConnection.destroy));
+  });
+
+  it("shuts telemetry down after a failed disposal", async () => {
+    const telemetry = { shutdown: sinon.stub().resolves() };
+    app.set(DI_KEYS.Logger, { error: sinon.stub() });
+    app.set(DI_KEYS.CameraManager, {
+      [Symbol.asyncDispose]: sinon.stub().rejects(new Error("camera failed to stop")),
+    });
+    app.set(DI_KEYS.Telemetry, telemetry);
+
+    await disposeAppAsync(app);
+
+    assert.isTrue(telemetry.shutdown.calledOnce);
+  });
 });

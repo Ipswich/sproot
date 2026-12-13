@@ -2,6 +2,9 @@ import { configDotenv } from "dotenv";
 // Runs before the imports below because some of them read process.env as they load. dotenv keeps
 // the first file that defines a key, so a local .env overrides the committed template.
 configDotenv({ path: [".env", ".env.development"] });
+import { startTelemetry } from "./telemetry/Telemetry";
+// Starts before the imports below so instrumentation can patch modules as they are first required.
+const telemetry = startTelemetry();
 import bcrypt from "bcrypt";
 import cookieParser from "cookie-parser";
 import cors from "cors";
@@ -49,6 +52,10 @@ export default async function setupAsync(): Promise<Express> {
   const profiler = logger.startTimer();
   logger.info("Initializing sproot app. . .");
   app.set(DI_KEYS.Logger, logger);
+  if (telemetry) {
+    app.set(DI_KEYS.Telemetry, telemetry);
+    logger.info(`Exporting telemetry to ${process.env["OTEL_EXPORTER_OTLP_ENDPOINT"]}`);
+  }
   const knexConnection = await getKnexConnectionAsync();
   app.set(DI_KEYS.KnexConnection, knexConnection);
 

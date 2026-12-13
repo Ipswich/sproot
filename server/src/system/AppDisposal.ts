@@ -1,10 +1,12 @@
 import { Express } from "express";
 import { Knex } from "knex";
+import { NodeSDK } from "@opentelemetry/sdk-node";
 import * as winston from "winston";
 import { DI_KEYS } from "../utils/DependencyInjectionConstants";
 
 /**
- * Stops the cron jobs and disposes every service registered on the app, then closes the database.
+ * Stops the cron jobs and disposes every service registered on the app, then closes the database
+ * and flushes telemetry.
  * Services that were never registered are skipped, so this also cleans up after a failed setup.
  */
 export async function disposeAppAsync(app: Express): Promise<void> {
@@ -27,5 +29,6 @@ export async function disposeAppAsync(app: Express): Promise<void> {
     logger?.error(err);
   } finally {
     await (app.get(DI_KEYS.KnexConnection) as Knex | undefined)?.destroy();
+    await (app.get(DI_KEYS.Telemetry) as NodeSDK | undefined)?.shutdown();
   }
 }

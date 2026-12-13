@@ -18,6 +18,7 @@ export const DI_KEYS = {
   // Infrastructure
   KnexConnection: "knexConnection",
   Logger: "logger",
+  Telemetry: "telemetry",
 
   // Cron Jobs
   AutomationsCronJob: "automationsCronJob",
