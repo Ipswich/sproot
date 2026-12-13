@@ -8,6 +8,7 @@ import {
   SETTINGS,
 } from "../../../../database/settings/SettingsSchema";
 import { validateDuration } from "../../../../utils/DurationValidation";
+import { RetentionService } from "../../../../retention/RetentionService";
 
 const KNOWN_KEYS = new Set<string>();
 for (const section of Object.values(SETTINGS)) {
@@ -20,6 +21,11 @@ const RETENTION_DURATION_KEYS = new Set<SettingsKey>([
   "sensors.data_retention",
   "outputs.data_retention",
   "system.backup_retention",
+]);
+
+const DATA_RETENTION_KEYS = new Set<SettingsKey>([
+  SETTINGS.sensors.data_retention,
+  SETTINGS.outputs.data_retention,
 ]);
 
 const BOOLEAN_KEYS = new Set<SettingsKey>([SETTINGS.system.log_debug]);
@@ -123,6 +129,11 @@ export async function updateSettingsAsync(
       const durationResult = validateDuration(value as string, key);
       if (!durationResult.valid) {
         errors.push(...durationResult.errors);
+      } else if (typeof value === "string" && DATA_RETENTION_KEYS.has(key as SettingsKey)) {
+        const retentionService = request.app.get(DI_KEYS.RetentionService) as RetentionService;
+        if (!(await retentionService.isApplicableDurationAsync(value))) {
+          errors.push(`${key}: "${value}" is out of range for a retention policy`);
+        }
       }
     }
 

@@ -34,18 +34,21 @@ export class SensorCondition implements ISensorCondition {
   }
 
   evaluate(sensorList: SensorList, now: Date = new Date()): boolean {
-    if (this.comparisonLookback == null || this.comparisonLookback == 0) {
-      const lastSensorValue = sensorList.sensors[this.sensorId]?.lastReading[this.readingType];
-      return lastSensorValue != null
-        ? evaluateNumber(parseFloat(lastSensorValue), this.operator, this.comparisonValue)
-        : false;
+    const lastSensorValue = sensorList.sensors[this.sensorId]?.lastReading[this.readingType];
+    if (lastSensorValue == null) {
+      return false;
     }
 
-    const lastSensorValue = sensorList.sensors[this.sensorId]?.lastReading[this.readingType];
-    if (
-      lastSensorValue != null &&
-      !evaluateNumber(parseFloat(lastSensorValue), this.operator, this.comparisonValue)
-    ) {
+    const isSatisfied = evaluateNumber(
+      parseFloat(lastSensorValue),
+      this.operator,
+      this.comparisonValue,
+    );
+    if (this.comparisonLookback == null || this.comparisonLookback <= 0) {
+      return isSatisfied;
+    }
+
+    if (!isSatisfied) {
       this.#latestViolationAt = now.getTime();
     }
 

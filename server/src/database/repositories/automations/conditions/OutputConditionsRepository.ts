@@ -5,6 +5,7 @@ import { SDBOutputCondition } from "@sproot/common/database/SDBOutputCondition";
 import { Knex } from "knex";
 import { BaseKnexRepository } from "../../utils/BaseKnexRepository";
 import { getLookbackDate } from "../../../databaseQueryUtils";
+import { buildViolationPredicate } from "./ViolationPredicate";
 
 export class OutputConditionsRepository
   extends BaseKnexRepository
@@ -15,7 +16,7 @@ export class OutputConditionsRepository
   }
 
   async getAsync(automationId: number): Promise<SDBOutputCondition[]> {
-    return this.connection("output_conditions as oc")
+    const rows: SDBOutputCondition[] = await this.connection("output_conditions as oc")
       .select([
         "oc.id",
         "oc.automation_id as automationId",
@@ -29,6 +30,7 @@ export class OutputConditionsRepository
       .innerJoin("outputs as o", "oc.output_id", "o.id")
       .where("automation_id", automationId)
       .orderBy("oc.id", "asc");
+    return rows.map((row) => ({ ...row, comparisonValue: Number(row.comparisonValue) }));
   }
 
   async addAsync(
@@ -83,22 +85,5 @@ export class OutputConditionsRepository
 
   async deleteAsync(conditionId: number): Promise<void> {
     return this.connection("output_conditions").where("id", conditionId).delete();
-  }
-}
-
-function buildViolationPredicate(valueExpression: string, operator: ConditionOperator): string {
-  switch (operator) {
-    case "equal":
-      return `${valueExpression} <> ?`;
-    case "notEqual":
-      return `${valueExpression} = ?`;
-    case "greater":
-      return `${valueExpression} <= ?`;
-    case "greaterOrEqual":
-      return `${valueExpression} < ?`;
-    case "less":
-      return `${valueExpression} >= ?`;
-    case "lessOrEqual":
-      return `${valueExpression} > ?`;
   }
 }

@@ -165,5 +165,29 @@ describe("SensorCondition.ts tests", () => {
       };
       assert.isFalse(sensorCondition.evaluate(sensorListMock, expiredNow));
     });
+
+    it("returns false in lookback mode when there is no current reading", async () => {
+      const sensorCondition = new SensorCondition(
+        1,
+        "allOf",
+        1,
+        ReadingType.temperature,
+        "greater",
+        50,
+        3,
+      );
+      const now = new Date();
+      const repository = {
+        getMostRecentViolationAsync: sinon.stub().resolves(null),
+      } as Partial<ISensorConditionsRepository> as ISensorConditionsRepository;
+      await sensorCondition.initializeLookbackStateAsync(repository, now);
+      const sensorMock = sinon.createStubInstance(SensorBase);
+      sensorMock.lastReading = {} as SensorBase["lastReading"];
+
+      assert.isFalse(sensorCondition.evaluate({ sensors: {} } as unknown as SensorList, now));
+      assert.isFalse(
+        sensorCondition.evaluate({ sensors: { 1: sensorMock } } as unknown as SensorList, now),
+      );
+    });
   });
 });

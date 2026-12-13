@@ -1,6 +1,5 @@
 import { assert } from "chai";
 import { Knex } from "knex";
-import winston from "winston";
 import { ConditionOperator } from "@sproot/common/automation/ConditionTypes";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import { app } from "./setup";
@@ -8,10 +7,7 @@ import { DI_KEYS } from "../utils/DependencyInjectionConstants";
 import { AutomationsRepository } from "../database/repositories/automations/AutomationsRepository";
 import { SensorConditionsRepository } from "../database/repositories/automations/conditions/SensorConditionsRepository";
 import { OutputConditionsRepository } from "../database/repositories/automations/conditions/OutputConditionsRepository";
-import { AutomationService } from "../automation/AutomationService";
-import { MemoryEventBus } from "../eventbus/MemoryEventBus";
-import { Events } from "../eventbus/events/Events";
-import { AutomationsTriggeredEvent } from "../eventbus/events/automations/AutomationsTriggeredEvent";
+import { Automation } from "../automation/Automation";
 import { SensorList } from "../sensors/list/SensorList";
 import { OutputList } from "../outputs/list/OutputList";
 
@@ -329,20 +325,74 @@ describe("Automation condition queries", function () {
     });
   });
 
-  describe("AutomationService.evaluateAllAutomationsAsync with a lookback condition", () => {
-    const silentLogger = {
-      info: () => {},
-      debug: () => {},
-      warn: () => {},
-      error: () => {},
-    } as unknown as winston.Logger;
+  describe("condition repositories' getAsync", () => {
+    let automationsRepository: AutomationsRepository;
+
+    before(() => {
+      automationsRepository = new AutomationsRepository(knex);
+    });
+
+    async function addAutomationAsync(): Promise<number> {
+      const automationId = await automationsRepository.addAsync("Condition types", "and");
+      automationIds.push(automationId);
+      return automationId;
+    }
+
+    it("returns a sensor condition's comparison value as a number", async () => {
+      const automationId = await addAutomationAsync();
+      const sensorId = await insertSensorAsync();
+      await automationsRepository.conditions.sensor.addAsync(
+        automationId,
+        "allOf",
+        "equal",
+        20.5,
+        null,
+        sensorId,
+        ReadingType.temperature,
+      );
+
+      const [condition] = await automationsRepository.conditions.sensor.getAsync(automationId);
+
+      assert.strictEqual(condition!.comparisonValue, 20.5);
+    });
+
+    it("returns an output condition's comparison value as a number", async () => {
+      const automationId = await addAutomationAsync();
+      const outputId = await insertOutputAsync();
+      await automationsRepository.conditions.output.addAsync(
+        automationId,
+        "allOf",
+        "equal",
+        42.25,
+        null,
+        outputId,
+      );
+
+      const [condition] = await automationsRepository.conditions.output.getAsync(automationId);
+
+      assert.strictEqual(condition!.comparisonValue, 42.25);
+    });
+  });
+
+  describe("Automation loaded from the database and evaluated", () => {
+    /**
+     * An hour before the shared reference time, so a load that read the wall clock instead of the
+     * injected time would look at a lookback window with none of these readings in it.
+     */
+    const evaluatedAt = minutesBefore(now, 60);
 
     /**
-     * Builds an automation whose only condition is "temperature greater than 20 for the last 10
-     * minutes", logs the given readings for its sensor, and reports whether it triggers while the
-     * sensor's latest reading is 25.
+     * Builds an automation whose only condition is "temperature <operator> <comparisonValue>" with
+     * the given lookback, logs the readings for its sensor, and reports whether it triggers while
+     * the sensor's latest reading is currentReading.
      */
-    async function evaluateAutomationWithReadingsAsync(readings: Reading[]): Promise<boolean> {
+    async function evaluateAutomationAsync(options: {
+      operator: ConditionOperator;
+      comparisonValue: number;
+      lookbackMinutes: number | null;
+      readings: Reading[];
+      currentReading: string;
+    }): Promise<boolean> {
       const automationsRepository = new AutomationsRepository(knex);
       const sensorId = await insertSensorAsync();
       const automationId = await automationsRepository.addAsync("Lookback automation", "and");
@@ -350,56 +400,75 @@ describe("Automation condition queries", function () {
       await automationsRepository.conditions.sensor.addAsync(
         automationId,
         "allOf",
-        "greater",
-        20,
-        10,
+        options.operator,
+        options.comparisonValue,
+        options.lookbackMinutes,
         sensorId,
         ReadingType.temperature,
       );
-      await insertSensorReadingsAsync(sensorId, readings, new Date());
+      await insertSensorReadingsAsync(sensorId, options.readings, evaluatedAt);
 
+      const automation = await Automation.createInstanceAsync(
+        automationId,
+        "Lookback automation",
+        "and",
+        true,
+        automationsRepository.conditions,
+        undefined,
+        evaluatedAt,
+      );
       const sensorList = {
-        sensors: { [sensorId]: { lastReading: { [ReadingType.temperature]: "25" } } },
+        sensors: {
+          [sensorId]: { lastReading: { [ReadingType.temperature]: options.currentReading } },
+        },
       } as unknown as SensorList;
       const outputList = { outputs: {} } as unknown as OutputList;
-      const eventBus = new MemoryEventBus(silentLogger);
-      const service = await AutomationService.createInstanceAsync(
-        automationsRepository,
-        eventBus,
-        sensorList,
-        outputList,
-        undefined,
-        silentLogger,
-      );
 
-      let triggered: AutomationsTriggeredEvent | undefined;
-      eventBus.subscribe(Events.AUTOMATIONS_TRIGGERED_EVENT, (event) => {
-        triggered = event;
-      });
-      await service.evaluateAllAutomationsAsync(new Date());
-
-      assert.exists(triggered);
-      return triggered!.payload.has(automationId);
+      return (await automation.evaluate(sensorList, outputList, evaluatedAt)).result;
     }
 
     it("triggers when every reading in the lookback window satisfies the condition", async () => {
-      const triggered = await evaluateAutomationWithReadingsAsync([
-        { minutesAgo: 15, value: 12 },
-        { minutesAgo: 8, value: 23 },
-        { minutesAgo: 3, value: 24 },
-      ]);
+      const triggered = await evaluateAutomationAsync({
+        operator: "greater",
+        comparisonValue: 20,
+        lookbackMinutes: 10,
+        readings: [
+          { minutesAgo: 15, value: 12 },
+          { minutesAgo: 8, value: 23 },
+          { minutesAgo: 3, value: 24 },
+        ],
+        currentReading: "25",
+      });
 
       assert.isTrue(triggered);
     });
 
     it("does not trigger when a logged reading broke the condition within the lookback window", async () => {
-      const triggered = await evaluateAutomationWithReadingsAsync([
-        { minutesAgo: 8, value: 23 },
-        { minutesAgo: 5, value: 18 },
-        { minutesAgo: 3, value: 24 },
-      ]);
+      const triggered = await evaluateAutomationAsync({
+        operator: "greater",
+        comparisonValue: 20,
+        lookbackMinutes: 10,
+        readings: [
+          { minutesAgo: 8, value: 23 },
+          { minutesAgo: 5, value: 18 },
+          { minutesAgo: 3, value: 24 },
+        ],
+        currentReading: "25",
+      });
 
       assert.isFalse(triggered);
+    });
+
+    it("matches a decimal comparison value stored in the database exactly", async () => {
+      const triggered = await evaluateAutomationAsync({
+        operator: "equal",
+        comparisonValue: 20.5,
+        lookbackMinutes: null,
+        readings: [{ minutesAgo: 2, value: 20.5 }],
+        currentReading: "20.5",
+      });
+
+      assert.isTrue(triggered);
     });
   });
 });

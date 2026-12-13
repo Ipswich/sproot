@@ -30,7 +30,7 @@ export class MemoryEventBus implements IEventBus {
 
   subscribe<T extends keyof EventMap>(
     type: T,
-    handler: (event: SprootEvent<T>) => void,
+    handler: (event: SprootEvent<T>) => void | Promise<void>,
   ): Unsubscribe {
     if (!this.#handlers.has(type)) {
       this.#handlers.set(type, new Set());
