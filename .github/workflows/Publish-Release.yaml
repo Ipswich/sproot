@@ -87,6 +87,10 @@ jobs:
             dockerfile: ./server/Dockerfile
           - service: client
             dockerfile: ./gateway/Dockerfile
+          - service: camera
+            dockerfile: ./camera/Dockerfile
+          - service: postgres
+            dockerfile: ./postgres/Dockerfile
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -110,6 +114,13 @@ jobs:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Registry references must be lowercase, and the repository owner is not.
+      - name: Set image name
+        id: image
+        env:
+          IMAGE: ${{ env.REGISTRY }}/${{ github.repository }}-${{ matrix.service }}
+        run: echo "name=${IMAGE,,}" >> "$GITHUB_OUTPUT"
 
       - name: Extract metadata (tags, labels) for Docker
         id: meta
@@ -138,6 +149,9 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          # Reuses unchanged layers from the previous release so they are not rebuilt or re-uploaded.
+          cache-from: type=registry,ref=${{ steps.image.outputs.name }}:buildcache
+          cache-to: type=registry,ref=${{ steps.image.outputs.name }}:buildcache
 
       - name: Generate artifact attestation
         uses: actions/attest@v4
