@@ -109,6 +109,7 @@ void test_normal_mode_stays_while_connected()
 {
   WifiController wifi;
   wifi.start(ServerMode::Normal, true);
+  wifi.mdnsResult(0, true);
   for (uint32_t now = 0; now <= 120000; now += 100)
   {
     TEST_ASSERT_TRUE(wifi.tick(now, true) == WifiAction::None);
@@ -120,6 +121,7 @@ void test_losing_wifi_switches_to_soft_ap_in_idle()
 {
   WifiController wifi;
   wifi.start(ServerMode::Normal, true);
+  wifi.mdnsResult(0, true);
   TEST_ASSERT_TRUE(wifi.tick(10001, true) == WifiAction::None);
   TEST_ASSERT_TRUE(wifi.tick(20002, false) == WifiAction::SwitchToSoftAP);
   TEST_ASSERT_TRUE(wifi.mode() == ServerMode::SoftAP);
@@ -137,6 +139,55 @@ void test_timers_survive_millis_wraparound()
   TEST_ASSERT_TRUE(wifi.state() == WifiConnectState::Connecting);
   wifi.tick(nearWrap + 15001, false);
   TEST_ASSERT_TRUE(wifi.state() == WifiConnectState::Failed);
+}
+
+void test_failed_mdns_is_retried_each_interval_while_connected()
+{
+  WifiController wifi;
+  wifi.start(ServerMode::Normal, true);
+  wifi.mdnsResult(0, false);
+  TEST_ASSERT_TRUE(wifi.tick(10000, true) == WifiAction::None);
+  TEST_ASSERT_TRUE(wifi.tick(10001, true) == WifiAction::StartMdns);
+  wifi.mdnsResult(10050, false);
+  TEST_ASSERT_TRUE(wifi.tick(20050, true) == WifiAction::None);
+  TEST_ASSERT_TRUE(wifi.tick(20051, true) == WifiAction::StartMdns);
+}
+
+void test_mdns_retries_stop_once_it_runs()
+{
+  WifiController wifi;
+  wifi.start(ServerMode::Normal, true);
+  wifi.mdnsResult(0, false);
+  TEST_ASSERT_TRUE(wifi.tick(10001, true) == WifiAction::StartMdns);
+  wifi.mdnsResult(10001, true);
+  for (uint32_t now = 10001; now <= 120000; now += 100)
+  {
+    TEST_ASSERT_TRUE(wifi.tick(now, true) == WifiAction::None);
+  }
+}
+
+void test_mdns_is_not_retried_while_wifi_is_down()
+{
+  WifiTimings timings;
+  timings.mdnsRetryIntervalMs = 1000;
+  WifiController wifi(timings);
+  wifi.start(ServerMode::Normal, true);
+  wifi.mdnsResult(0, false);
+  TEST_ASSERT_TRUE(wifi.tick(1500, false) == WifiAction::None);
+  TEST_ASSERT_TRUE(wifi.tick(1600, true) == WifiAction::StartMdns);
+}
+
+void test_entering_normal_mode_waits_for_mdns_report()
+{
+  WifiController wifi;
+  wifi.start(ServerMode::SoftAP, false);
+  wifi.credentialsSaved();
+  wifi.tick(1000, false);
+  wifi.tick(2000, true);
+  TEST_ASSERT_TRUE(wifi.tick(5501, true) == WifiAction::SwitchToNormal);
+  wifi.mdnsResult(5501, false);
+  TEST_ASSERT_TRUE(wifi.tick(15501, true) == WifiAction::None);
+  TEST_ASSERT_TRUE(wifi.tick(15502, true) == WifiAction::StartMdns);
 }
 
 void test_connection_status_names()
@@ -166,7 +217,15 @@ public:
     stationConnected_ = startMode == ServerMode::Normal;
     stationTrying_ = startMode == ServerMode::Normal;
     wifi.start(startMode, true);
+    if (startMode == ServerMode::Normal)
+    {
+      wifi.mdnsResult(now, true);
+      mdnsAdvertised = true;
+    }
   }
+
+  /** Makes the next `count` attempts to start mDNS fail. */
+  void failMdnsStarts(int count) { mdnsFailuresLeft_ = count; }
 
   void runUntil(uint32_t end)
   {
@@ -187,10 +246,16 @@ public:
         switchToSoftApCount++;
         stationTrying_ = false;
         stationConnected_ = false;
+        mdnsAdvertised = false;
         break;
       case WifiAction::SwitchToNormal:
         switchToNormalCount++;
         lastSwitchToNormalAt = now;
+        startMdns();
+        break;
+      case WifiAction::StartMdns:
+        startMdnsCount++;
+        startMdns();
         break;
       case WifiAction::None:
         break;
@@ -204,8 +269,26 @@ public:
   int switchToSoftApCount = 0;
   int switchToNormalCount = 0;
   uint32_t lastSwitchToNormalAt = 0;
+  int startMdnsCount = 0;
+  bool mdnsAdvertised = false;
+  uint32_t mdnsAdvertisedAt = 0;
 
 private:
+  void startMdns()
+  {
+    bool ok = mdnsFailuresLeft_ == 0;
+    if (!ok)
+    {
+      mdnsFailuresLeft_--;
+    }
+    else if (!mdnsAdvertised)
+    {
+      mdnsAdvertisedAt = now;
+    }
+    mdnsAdvertised = ok;
+    wifi.mdnsResult(now, ok);
+  }
+
   void updateStation()
   {
     bool up = accessPointUp_(now);
@@ -235,6 +318,7 @@ private:
   bool accessPointWasUp_ = false;
   uint32_t accessPointUpSince_ = 0;
   uint32_t trySince_ = 0;
+  int mdnsFailuresLeft_ = 0;
 };
 
 static bool accessPointPowerCycledFor60s(uint32_t now)
@@ -270,6 +354,18 @@ void test_access_point_power_cycle_returns_to_normal_mode()
   // One retry cycle (15 s timeout + 10 s wait) plus joining (3 s) and the grace period (3.5 s).
   TEST_ASSERT_GREATER_THAN_UINT32(90000, sim.lastSwitchToNormalAt);
   TEST_ASSERT_LESS_THAN_UINT32(90000 + 32000, sim.lastSwitchToNormalAt);
+}
+
+void test_mdns_failing_after_power_cycle_is_retried_until_advertised()
+{
+  Simulation sim(ServerMode::Normal, accessPointPowerCycledFor60s);
+  sim.failMdnsStarts(2);
+  sim.runUntil(180000);
+  TEST_ASSERT_TRUE(sim.wifi.mode() == ServerMode::Normal);
+  TEST_ASSERT_TRUE(sim.mdnsAdvertised);
+  TEST_ASSERT_EQUAL_INT(2, sim.startMdnsCount);
+  // Two failed starts: the one on entering Normal mode and the first retry, then success one interval later.
+  TEST_ASSERT_UINT32_WITHIN(200, sim.lastSwitchToNormalAt + 20000, sim.mdnsAdvertisedAt);
 }
 
 void test_brief_drop_between_checks_stays_in_normal_mode()
@@ -314,8 +410,13 @@ int main(int, char **)
   RUN_TEST(test_normal_mode_stays_while_connected);
   RUN_TEST(test_losing_wifi_switches_to_soft_ap_in_idle);
   RUN_TEST(test_timers_survive_millis_wraparound);
+  RUN_TEST(test_failed_mdns_is_retried_each_interval_while_connected);
+  RUN_TEST(test_mdns_retries_stop_once_it_runs);
+  RUN_TEST(test_mdns_is_not_retried_while_wifi_is_down);
+  RUN_TEST(test_entering_normal_mode_waits_for_mdns_report);
   RUN_TEST(test_connection_status_names);
   RUN_TEST(test_access_point_power_cycle_returns_to_normal_mode);
+  RUN_TEST(test_mdns_failing_after_power_cycle_is_retried_until_advertised);
   RUN_TEST(test_brief_drop_between_checks_stays_in_normal_mode);
   RUN_TEST(test_missing_access_point_is_retried_about_every_25_seconds);
   RUN_TEST(test_saved_network_that_never_appears_reports_failed_then_retries);

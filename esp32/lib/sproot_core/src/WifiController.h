@@ -21,7 +21,8 @@ enum class WifiAction
   None,
   BeginConnect,
   SwitchToNormal,
-  SwitchToSoftAP
+  SwitchToSoftAP,
+  StartMdns
 };
 
 struct WifiTimings
@@ -29,6 +30,7 @@ struct WifiTimings
   uint32_t checkIntervalMs = 10000;
   uint32_t connectTimeoutMs = 15000;
   uint32_t connectedGraceMs = 3500;
+  uint32_t mdnsRetryIntervalMs = 10000;
 };
 
 /**
@@ -49,6 +51,12 @@ public:
   /** Records newly saved credentials and asks for a connection attempt on the next idle tick. */
   void credentialsSaved();
 
+  /**
+   * Records whether mDNS is advertising the device after the caller started it, on entering Normal mode or after a
+   * StartMdns action. While it is not, `tick` returns StartMdns once per retry interval as long as Wi-Fi is connected.
+   */
+  void mdnsResult(uint32_t now, bool running);
+
   WifiAction tick(uint32_t now, bool stationConnected);
 
   ServerMode mode() const { return mode_; }
@@ -62,6 +70,8 @@ private:
   ServerMode mode_ = ServerMode::SoftAP;
   WifiConnectState state_ = WifiConnectState::Idle;
   bool hasCredentials_ = false;
+  bool mdnsRunning_ = false;
+  uint32_t mdnsAttemptAt_ = 0;
   volatile bool immediateConnectRequested_ = false;
   uint32_t lastCheckAt_ = 0;
   uint32_t stateChangedAt_ = 0;

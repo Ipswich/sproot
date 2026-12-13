@@ -10,12 +10,20 @@ void WifiController::start(ServerMode mode, bool hasCredentials)
   immediateConnectRequested_ = false;
   lastCheckAt_ = 0;
   stateChangedAt_ = 0;
+  mdnsRunning_ = false;
+  mdnsAttemptAt_ = 0;
 }
 
 void WifiController::credentialsSaved()
 {
   hasCredentials_ = true;
   immediateConnectRequested_ = true;
+}
+
+void WifiController::mdnsResult(uint32_t now, bool running)
+{
+  mdnsRunning_ = running;
+  mdnsAttemptAt_ = now;
 }
 
 WifiAction WifiController::tick(uint32_t now, bool stationConnected)
@@ -63,6 +71,8 @@ WifiAction WifiController::tickSoftAP(uint32_t now, bool stationConnected)
     if (now - stateChangedAt_ > timings_.connectedGraceMs)
     {
       mode_ = ServerMode::Normal;
+      mdnsRunning_ = false;
+      mdnsAttemptAt_ = now;
       return WifiAction::SwitchToNormal;
     }
     return WifiAction::None;
@@ -79,18 +89,23 @@ WifiAction WifiController::tickSoftAP(uint32_t now, bool stationConnected)
 
 WifiAction WifiController::tickNormal(uint32_t now, bool stationConnected)
 {
-  if (now - lastCheckAt_ <= timings_.checkIntervalMs)
+  if (now - lastCheckAt_ > timings_.checkIntervalMs)
   {
-    return WifiAction::None;
+    lastCheckAt_ = now;
+    if (!stationConnected)
+    {
+      mode_ = ServerMode::SoftAP;
+      state_ = WifiConnectState::Idle;
+      return WifiAction::SwitchToSoftAP;
+    }
   }
-  lastCheckAt_ = now;
-  if (stationConnected)
+
+  if (!mdnsRunning_ && stationConnected && now - mdnsAttemptAt_ > timings_.mdnsRetryIntervalMs)
   {
-    return WifiAction::None;
+    mdnsAttemptAt_ = now;
+    return WifiAction::StartMdns;
   }
-  mode_ = ServerMode::SoftAP;
-  state_ = WifiConnectState::Idle;
-  return WifiAction::SwitchToSoftAP;
+  return WifiAction::None;
 }
 
 const char *connectionStatusName(WifiConnectState state)
