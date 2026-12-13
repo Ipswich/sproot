@@ -29,6 +29,7 @@ export class RetentionService {
   readonly #logger: winston.Logger;
   readonly #settingsRepo: ISettingsRepository;
   readonly #retentionRepo: IRetentionRepository;
+  readonly #pendingReconciles = new Map<string, Promise<void>>();
   readonly #unsubscribeSensor: () => void;
   readonly #unsubscribeOutput: () => void;
 
@@ -42,39 +43,32 @@ export class RetentionService {
     this.#settingsRepo = settingsRepo;
     this.#retentionRepo = retentionRepo;
 
-    this.#unsubscribeSensor = eventBus.subscribe(Events.SENSOR_RETENTION_UPDATED, (event) => {
-      void this.reconcileAsync(event.payload.key);
-    });
+    this.#unsubscribeSensor = eventBus.subscribe(Events.SENSOR_RETENTION_UPDATED, (event) =>
+      this.reconcileAsync(event.payload.key),
+    );
 
-    this.#unsubscribeOutput = eventBus.subscribe(Events.OUTPUT_RETENTION_UPDATED, (event) => {
-      void this.reconcileAsync(event.payload.key);
-    });
+    this.#unsubscribeOutput = eventBus.subscribe(Events.OUTPUT_RETENTION_UPDATED, (event) =>
+      this.reconcileAsync(event.payload.key),
+    );
   }
 
-  async reconcileAsync(settingKey: string): Promise<void> {
+  /**
+   * Applies the stored value of a retention setting to its tables. Reconciles of the same setting
+   * run one at a time, each reading the setting when it starts, so the last stored value wins.
+   */
+  reconcileAsync(settingKey: string): Promise<void> {
     const targets = RETENTION_REGISTRY[settingKey];
     if (!targets) {
       this.#logger.debug(`No retention targets registered for setting: ${settingKey}`);
-      return;
+      return Promise.resolve();
     }
 
-    const value = await this.#settingsRepo.getAsync(settingKey as SettingsKey);
-    const stringValue = typeof value === "string" ? value : "";
-
-    if (!stringValue.trim()) {
-      await this.#removeRetentionPolicyForTargets(targets);
-      return;
-    }
-
-    const duration = this.#parseDuration(stringValue);
-    if (duration === null) {
-      this.#logger.warn(
-        `Invalid retention duration for ${settingKey}: "${stringValue}". Skipping.`,
-      );
-      return;
-    }
-
-    await this.#applyRetentionPolicyForTargets(targets, duration);
+    const previous = this.#pendingReconciles.get(settingKey) ?? Promise.resolve();
+    const next = previous
+      .catch(() => undefined)
+      .then(() => this.#reconcileTargetsAsync(settingKey, targets));
+    this.#pendingReconciles.set(settingKey, next);
+    return next;
   }
 
   async reconcileAllAsync(): Promise<void> {
@@ -88,68 +82,50 @@ export class RetentionService {
     }
   }
 
+  /** Returns whether a duration can be applied as a retention policy. */
+  async isApplicableDurationAsync(value: string): Promise<boolean> {
+    return (
+      validateDuration(value).valid && (await this.#retentionRepo.isApplicableIntervalAsync(value))
+    );
+  }
+
   [Symbol.dispose](): void {
     this.#unsubscribeSensor();
     this.#unsubscribeOutput();
   }
 
-  #parseDuration(value: string): string | null {
-    const result = validateDuration(value);
-    if (!result.valid) return null;
-    // Reconstruct normalized "N unit" form — validateDuration confirmed the
-    // format, but we need exactly one space between amount and unit for
-    // PostgreSQL INTERVAL compatibility.
-    const trimmed = String(value).trim();
-    const match = trimmed.match(/^(\d+)\s+([a-zA-Z]+)$/);
-    if (!match) return null;
-    return `${match[1]} ${match[2]}`;
-  }
-
-  async #removeRetentionPolicyForTargets(targets: readonly RetentionTarget[]): Promise<void> {
-    for (const target of targets) {
-      try {
-        const exists = await this.#retentionRepo.hasRetentionPolicyAsync(target.table);
-        if (!exists) {
-          continue;
-        }
-        await this.#retentionRepo.removeRetentionPolicyAsync(target.table);
-      } catch (err) {
-        this.#logger.warn(
-          `Failed to remove retention policy for ${target.table}: ${(err as Error).message}`,
-        );
-      }
-    }
-  }
-
-  async #applyRetentionPolicyForTargets(
+  async #reconcileTargetsAsync(
+    settingKey: string,
     targets: readonly RetentionTarget[],
-    duration: string,
   ): Promise<void> {
-    for (const target of targets) {
-      try {
-        const exists = await this.#retentionRepo.hasRetentionPolicyAsync(target.table);
-        if (exists) {
-          await this.#retentionRepo.removeRetentionPolicyAsync(target.table);
-        }
-        await this.#retentionRepo.addRetentionPolicyAsync(target.table, duration);
-      } catch (err) {
-        this.#logger.warn(
-          `Failed to apply retention policy for ${target.table}: ${(err as Error).message}`,
-        );
-        continue;
-      }
+    const tableNames = targets.map((target) => target.table);
+    const value = await this.#settingsRepo.getAsync(settingKey as SettingsKey);
+    const duration = typeof value === "string" ? value.trim() : "";
 
+    if (!duration) {
+      await this.#retentionRepo.replaceRetentionPoliciesAsync(tableNames, null);
+      return;
+    }
+
+    if (!validateDuration(duration).valid) {
+      this.#logger.warn(`Invalid retention duration for ${settingKey}: "${duration}". Skipping.`);
+      return;
+    }
+
+    await this.#retentionRepo.replaceRetentionPoliciesAsync(tableNames, duration);
+
+    for (const tableName of tableNames) {
       try {
-        const jobId = await this.#retentionRepo.getPolicyJobIdAsync(target.table);
+        const jobId = await this.#retentionRepo.getPolicyJobIdAsync(tableName);
         if (jobId !== null) {
           await this.#retentionRepo.runPolicyJobAsync(jobId);
           this.#logger.info(
-            `Retention policy executed immediately for ${target.table} (job ${jobId})`,
+            `Retention policy executed immediately for ${tableName} (job ${jobId})`,
           );
         }
       } catch (err) {
         this.#logger.warn(
-          `Failed to immediately execute retention policy for ${target.table}: ${(err as Error).message}`,
+          `Failed to immediately execute retention policy for ${tableName}: ${(err as Error).message}`,
         );
       }
     }

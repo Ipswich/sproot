@@ -17,9 +17,9 @@ export function evaluateNumber(
 ): boolean {
   switch (operator) {
     case "equal":
-      return reading == comparisonValue;
+      return reading === comparisonValue;
     case "notEqual":
-      return reading != comparisonValue;
+      return reading !== comparisonValue;
     case "greater":
       return reading > comparisonValue;
     case "less":

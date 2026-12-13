@@ -12,6 +12,7 @@ describe("SettingsHandlers", () => {
   let mockRequest: Request;
   let mockResponse: Response;
   let mockService: { getAllAsync: SinonStub; setAsync: SinonStub };
+  let mockRetentionService: { isApplicableDurationAsync: SinonStub };
 
   beforeEach(() => {
     sandbox = createSandbox();
@@ -28,10 +29,13 @@ describe("SettingsHandlers", () => {
       setAsync: sandbox.stub().resolves(),
     };
 
+    mockRetentionService = { isApplicableDurationAsync: sandbox.stub().resolves(true) };
+
     mockRequest = {
       app: {
         get: (key: string) => {
           if (key === DI_KEYS.SettingsService) return mockService;
+          if (key === DI_KEYS.RetentionService) return mockRetentionService;
           return undefined;
         },
       },
@@ -258,6 +262,29 @@ describe("SettingsHandlers", () => {
 
         assert.equal(result.statusCode, 200);
         assert.equal(mockService.setAsync.callCount, 2);
+      });
+
+      it("should return 400 for a data retention duration the database cannot apply", async () => {
+        mockRetentionService.isApplicableDurationAsync.resolves(false);
+        mockRequest.body = { [SETTINGS.outputs.data_retention]: "200000000 years" };
+
+        const result = (await updateSettingsAsync(mockRequest, mockResponse)) as ErrorResponse;
+
+        assert.equal(result.statusCode, 400);
+        assert.include(result.error!.details[0], "out of range for a retention policy");
+        assert.isTrue(
+          mockRetentionService.isApplicableDurationAsync.calledOnceWith("200000000 years"),
+        );
+        assert.isTrue(mockService.setAsync.notCalled);
+      });
+
+      it("should not check backup retention durations against the database", async () => {
+        mockRequest.body = { [SETTINGS.system.backup_retention]: "30 days" };
+
+        const result = (await updateSettingsAsync(mockRequest, mockResponse)) as SuccessResponse;
+
+        assert.equal(result.statusCode, 200);
+        assert.isTrue(mockRetentionService.isApplicableDurationAsync.notCalled);
       });
 
       it("should validate duration for system.backup_retention", async () => {

@@ -30,18 +30,17 @@ export class OutputCondition implements IOutputCondition {
   }
 
   evaluate(outputList: OutputList, now: Date = new Date()): boolean {
-    if (this.comparisonLookback == null || this.comparisonLookback == 0) {
-      const lastOutputValue = outputList.outputs[this.outputId]?.value;
-      return lastOutputValue != null
-        ? evaluateNumber(lastOutputValue, this.operator, this.comparisonValue)
-        : false;
+    const lastOutputValue = outputList.outputs[this.outputId]?.value;
+    if (lastOutputValue == null) {
+      return false;
     }
 
-    const lastOutputValue = outputList.outputs[this.outputId]?.value;
-    if (
-      lastOutputValue != null &&
-      !evaluateNumber(lastOutputValue, this.operator, this.comparisonValue)
-    ) {
+    const isSatisfied = evaluateNumber(lastOutputValue, this.operator, this.comparisonValue);
+    if (this.comparisonLookback == null || this.comparisonLookback <= 0) {
+      return isSatisfied;
+    }
+
+    if (!isSatisfied) {
       this.#latestViolationAt = now.getTime();
     }
 
