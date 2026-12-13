@@ -1,0 +1,986 @@
+import { assert } from "chai";
+import request from "supertest";
+import { validateMiddlewareValues } from "../utils";
+import { app, server } from "../setup";
+import { DI_KEYS } from "../../utils/DependencyInjectionConstants";
+import { AutomationService } from "../../automation/AutomationService";
+
+describe("API Tests", function () {
+  this.timeout(5000);
+
+  describe("Automation Routes", async () => {
+    describe("GET", async () => {
+      it("should return 200 and all automations", async () => {
+        const response = await request(server).get("/api/v2/automations").expect(200);
+        const content = response.body["content"];
+        validateMiddlewareValues(response);
+        assert.lengthOf(content.data, 2);
+        assert.containsAllKeys(content.data[0], ["id", "name", "operator", "enabled", "triggered"]);
+        assert.containsAllKeys(content.data[1], ["id", "name", "operator", "enabled", "triggered"]);
+      });
+
+      it("should return 200 and a single automation", async () => {
+        const response = await request(server).get("/api/v2/automations/1").expect(200);
+        const content = response.body["content"];
+        validateMiddlewareValues(response);
+        assert.containsAllKeys(content.data, ["id", "name", "operator", "enabled", "triggered"]);
+      });
+
+      it("should expose when an automation has evaluated to true", async () => {
+        const automationService = app.get(DI_KEYS.AutomationService) as AutomationService;
+        let automationId: number | undefined;
+
+        try {
+          const createAutomationResponse = await request(server)
+            .post("/api/v2/automations")
+            .send({
+              name: "Triggered Automation",
+              operator: "or",
+            })
+            .expect(201);
+          validateMiddlewareValues(createAutomationResponse);
+          automationId = createAutomationResponse.body["content"].data.id;
+
+          const createConditionResponse = await request(server)
+            .post(`/api/v2/automations/${automationId}/conditions/time`)
+            .send({
+              groupType: "oneOf",
+              startTime: "00:00",
+              endTime: "23:59",
+            })
+            .expect(201);
+          validateMiddlewareValues(createConditionResponse);
+
+          await automationService.evaluateAllAutomationsAsync(new Date("2026-08-10T10:00:00Z"));
+
+          const response = await request(server).get("/api/v2/automations").expect(200);
+          validateMiddlewareValues(response);
+
+          const triggeredAutomation = response.body["content"].data.find(
+            (automation: { id: number }) => automation.id === automationId,
+          );
+
+          assert.isTrue(triggeredAutomation.triggered);
+        } finally {
+          if (automationId !== undefined) {
+            const deleteAutomationResponse = await request(server)
+              .delete(`/api/v2/automations/${automationId}`)
+              .expect(200);
+            validateMiddlewareValues(deleteAutomationResponse);
+          }
+        }
+      });
+    });
+
+    describe("Create, Update, Delete", async () => {
+      let createdAutomationId: number;
+
+      describe("POST", async () => {
+        it("should return 201", async () => {
+          assert.lengthOf(await app.get("sprootDB").automations.getAllAsync(), 2);
+          const response = await request(server)
+            .post("/api/v2/automations")
+            .send({
+              name: "Test Automation",
+              operator: "or",
+            })
+            .expect(201);
+          createdAutomationId = response.body["content"].data.id;
+          assert.lengthOf(await app.get("sprootDB").automations.getAllAsync(), 3);
+        });
+      });
+      describe("PATCH", async () => {
+        it("should return 200", async () => {
+          assert.equal(
+            (await app.get("sprootDB").automations.getByIdAsync(createdAutomationId))[0].name,
+            "Test Automation",
+          );
+          await request(server)
+            .patch(`/api/v2/automations/${createdAutomationId}`)
+            .send({
+              name: "Test1 Automation",
+              operator: "and",
+            })
+            .expect(200);
+          assert.equal(
+            (await app.get("sprootDB").automations.getByIdAsync(createdAutomationId))[0].name,
+            "Test1 Automation",
+          );
+        });
+      });
+      describe("DELETE", async () => {
+        it("should return 200", async () => {
+          assert.lengthOf(await app.get("sprootDB").automations.getAllAsync(), 3);
+          await request(server).delete(`/api/v2/automations/${createdAutomationId}`).expect(200);
+          assert.lengthOf(await app.get("sprootDB").automations.getAllAsync(), 2);
+        });
+      });
+    });
+  });
+
+  describe("Automation Condition Routes", async () => {
+    describe("GET", async () => {
+      it("should return 200 and all conditions", async () => {
+        const response = await request(server).get("/api/v2/automations/1/conditions").expect(200);
+        const content = response.body["content"];
+        validateMiddlewareValues(response);
+        assert.lengthOf(content.data.sensor.oneOf, 2);
+        assert.lengthOf(content.data.output.oneOf, 2);
+        assert.lengthOf(content.data.time.oneOf, 2);
+        assert.lengthOf(content.data.weekday.oneOf, 2);
+        assert.lengthOf(content.data.month.oneOf, 2);
+      });
+    });
+
+    describe("Sensor Conditions", async () => {
+      describe("GET", async () => {
+        it("should return 200 and all sensor conditions", async () => {
+          const response = await request(server)
+            .get("/api/v2/automations/1/conditions/sensor")
+            .expect(200);
+          const content = response.body["content"];
+          validateMiddlewareValues(response);
+          assert.lengthOf(content.data.oneOf, 2);
+        });
+
+        it("should return 200 and a single sensor condition", async () => {
+          const response = await request(server)
+            .get("/api/v2/automations/1/conditions/sensor/1")
+            .expect(200);
+          const content = response.body["content"];
+          validateMiddlewareValues(response);
+          assert.containsAllKeys(content.data, [
+            "id",
+            "automationId",
+            "groupType",
+            "operator",
+            "comparisonValue",
+            "sensorId",
+            "readingType",
+          ]);
+        }).timeout(5000);
+      });
+      describe("Create, Update, Delete", async () => {
+        describe("POST", async () => {
+          it("should return 201", async () => {
+            assert.lengthOf(await app.get("sprootDB").automations.conditions.sensor.getAsync(1), 2);
+            await request(server)
+              .post("/api/v2/automations/1/conditions/sensor")
+              .send({
+                groupType: "oneOf",
+                operator: "greater",
+                comparisonValue: 20,
+                comparisionLookback: 3,
+                sensorId: 1,
+                readingType: "temperature",
+              })
+              .expect(201);
+            assert.lengthOf(await app.get("sprootDB").automations.conditions.sensor.getAsync(1), 3);
+          });
+        });
+
+        describe("PATCH", async () => {
+          it("should return 200", async () => {
+            assert.equal(
+              (await app.get("sprootDB").automations.conditions.sensor.getAsync(1))[2]
+                .comparisonValue,
+              20,
+            );
+            await request(server)
+              .patch("/api/v2/automations/1/conditions/sensor/3")
+              .send({
+                comparisonValue: 30,
+              })
+              .expect(200);
+            assert.equal(
+              (await app.get("sprootDB").automations.conditions.sensor.getAsync(1))[2]
+                .comparisonValue,
+              30,
+            );
+          });
+        });
+
+        describe("DELETE", async () => {
+          it("should return 200", async () => {
+            assert.lengthOf(await app.get("sprootDB").automations.conditions.sensor.getAsync(1), 3);
+            await request(server).delete("/api/v2/automations/1/conditions/sensor/3").expect(200);
+            assert.lengthOf(await app.get("sprootDB").automations.conditions.sensor.getAsync(1), 2);
+          });
+        });
+      });
+    });
+
+    describe("Output Conditions", async () => {
+      describe("GET", async () => {
+        it("should return 200 and all output conditions", async () => {
+          const response = await request(server)
+            .get("/api/v2/automations/1/conditions/output")
+            .expect(200);
+          const content = response.body["content"];
+          validateMiddlewareValues(response);
+          assert.lengthOf(content.data.oneOf, 2);
+        });
+
+        it("should return 200 and a single output condition", async () => {
+          const response = await request(server)
+            .get("/api/v2/automations/1/conditions/output/1")
+            .expect(200);
+          const content = response.body["content"];
+          validateMiddlewareValues(response);
+          assert.containsAllKeys(content.data, [
+            "id",
+            "automationId",
+            "groupType",
+            "operator",
+            "comparisonValue",
+            "outputId",
+          ]);
+        });
+      });
+
+      describe("Create, Update, Delete", async () => {
+        describe("POST", async () => {
+          it("should return 201", async () => {
+            assert.lengthOf(await app.get("sprootDB").automations.conditions.output.getAsync(1), 2);
+            await request(server)
+              .post("/api/v2/automations/1/conditions/output")
+              .send({
+                groupType: "oneOf",
+                operator: "greater",
+                comparisonValue: 20,
+                comparisionLookback: 3,
+                outputId: 1,
+              })
+              .expect(201);
+            assert.lengthOf(await app.get("sprootDB").automations.conditions.output.getAsync(1), 3);
+          });
+        });
+
+        describe("PATCH", async () => {
+          it("should return 200", async () => {
+            assert.equal(
+              (await app.get("sprootDB").automations.conditions.output.getAsync(1))[2]
+                .comparisonValue,
+              20,
+            );
+            await request(server)
+              .patch("/api/v2/automations/1/conditions/output/3")
+              .send({
+                comparisonValue: 30,
+              })
+              .expect(200);
+            assert.equal(
+              (await app.get("sprootDB").automations.conditions.output.getAsync(1))[2]
+                .comparisonValue,
+              30,
+            );
+          });
+        });
+
+        describe("DELETE", async () => {
+          it("should return 200", async () => {
+            assert.lengthOf(await app.get("sprootDB").automations.conditions.output.getAsync(1), 3);
+            await request(server).delete("/api/v2/automations/1/conditions/output/3").expect(200);
+            assert.lengthOf(await app.get("sprootDB").automations.conditions.output.getAsync(1), 2);
+          });
+        });
+      });
+    });
+
+    describe("Time Conditions", async () => {
+      describe("GET", async () => {
+        it("should return 200 and all time conditions", async () => {
+          const response = await request(server)
+            .get("/api/v2/automations/1/conditions/time")
+            .expect(200);
+          const content = response.body["content"];
+          validateMiddlewareValues(response);
+          assert.lengthOf(content.data.oneOf, 2);
+        });
+
+        it("should return 200 and a single time condition", async () => {
+          const response = await request(server)
+            .get("/api/v2/automations/1/conditions/time/1")
+            .expect(200);
+          const content = response.body["content"];
+          validateMiddlewareValues(response);
+          assert.containsAllKeys(content.data, [
+            "id",
+            "automationId",
+            "groupType",
+            "startTime",
+            "startOffsetSeconds",
+            "endTime",
+            "endOffsetSeconds",
+            "repeatInterval",
+            "repeatDuration",
+            "phaseAnchorType",
+            "phaseAnchorValue",
+          ]);
+        });
+      });
+
+      describe("Create, Update, Delete", async () => {
+        let createdTimeConditionId: number;
+
+        describe("POST", async () => {
+          it("should return 201", async () => {
+            assert.lengthOf(await app.get("sprootDB").automations.conditions.time.getAsync(1), 2);
+            const response = await request(server)
+              .post("/api/v2/automations/1/conditions/time")
+              .send({
+                groupType: "oneOf",
+                startTime: "00:00",
+                endTime: "11:59",
+              })
+              .expect(201);
+            createdTimeConditionId = response.body["content"].data.id;
+            assert.lengthOf(await app.get("sprootDB").automations.conditions.time.getAsync(1), 3);
+          });
+
+          it("should create a repeating time condition", async () => {
+            const response = await request(server)
+              .post("/api/v2/automations/1/conditions/time")
+              .send({
+                groupType: "oneOf",
+                startTime: "08:00",
+                endTime: "17:00",
+                repeatInterval: 30,
+                repeatDuration: 10,
+                phaseAnchorType: "default",
+              })
+              .expect(201);
+
+            assert.equal(response.body.content.data.repeatInterval, 30);
+            assert.equal(response.body.content.data.repeatDuration, 10);
+            assert.equal(response.body.content.data.phaseAnchorType, "default");
+            assert.isNull(response.body.content.data.phaseAnchorValue);
+
+            await request(server)
+              .delete(`/api/v2/automations/1/conditions/time/${response.body.content.data.id}`)
+              .expect(200);
+          });
+
+          it("should reject a time condition when repeatDuration >= repeatInterval", async () => {
+            await request(server)
+              .post("/api/v2/automations/1/conditions/time")
+              .send({
+                groupType: "oneOf",
+                startTime: "08:00",
+                endTime: "17:00",
+                repeatInterval: 30,
+                repeatDuration: 30,
+                phaseAnchorType: "default",
+              })
+              .expect(400);
+
+            await request(server)
+              .post("/api/v2/automations/1/conditions/time")
+              .send({
+                groupType: "oneOf",
+                startTime: "08:00",
+                endTime: "17:00",
+                repeatInterval: 30,
+                repeatDuration: 45,
+                phaseAnchorType: "default",
+              })
+              .expect(400);
+          });
+
+          it("should reject dynamic time points when location settings are missing", async () => {
+            await request(server)
+              .patch("/api/v2/settings")
+              .send({
+                "system.latitude": null,
+                "system.longitude": null,
+              })
+              .expect(200);
+
+            await request(server)
+              .post("/api/v2/automations/1/conditions/time")
+              .send({
+                groupType: "oneOf",
+                startTime: "sunrise",
+              })
+              .expect(400);
+          });
+
+          it("should create a dynamic time condition when location settings are configured", async () => {
+            await request(server)
+              .patch("/api/v2/settings")
+              .send({
+                "system.latitude": "40.7128",
+                "system.longitude": "-74.0060",
+              })
+              .expect(200);
+
+            const response = await request(server)
+              .post("/api/v2/automations/1/conditions/time")
+              .send({
+                groupType: "oneOf",
+                startTime: "goldenHourEnd",
+                endTime: "nauticalDusk",
+                repeatInterval: 30,
+                repeatDuration: 10,
+                phaseAnchorType: "clock",
+                phaseAnchorValue: "sunset",
+              })
+              .expect(201);
+
+            assert.equal(response.body.content.data.startTime, "goldenHourEnd");
+            assert.equal(response.body.content.data.endTime, "nauticalDusk");
+            assert.equal(response.body.content.data.phaseAnchorValue, "sunset");
+
+            await request(server)
+              .delete(`/api/v2/automations/1/conditions/time/${response.body.content.data.id}`)
+              .expect(200);
+          });
+
+          it("should persist dynamic time offsets on creation", async () => {
+            await request(server)
+              .patch("/api/v2/settings")
+              .send({
+                "system.latitude": "40.7128",
+                "system.longitude": "-74.0060",
+              })
+              .expect(200);
+
+            const response = await request(server)
+              .post("/api/v2/automations/1/conditions/time")
+              .send({
+                groupType: "oneOf",
+                startTime: "sunrise",
+                startOffsetSeconds: -300,
+                endTime: "sunset",
+                endOffsetSeconds: 7200,
+              })
+              .expect(201);
+
+            assert.equal(response.body.content.data.startTime, "sunrise");
+            assert.equal(response.body.content.data.startOffsetSeconds, -300);
+            assert.equal(response.body.content.data.endTime, "sunset");
+            assert.equal(response.body.content.data.endOffsetSeconds, 7200);
+
+            const stored = (await app.get("sprootDB").automations.conditions.time.getAsync(1)).find(
+              (condition: { id: number }) => condition.id === response.body.content.data.id,
+            );
+
+            assert.equal(stored?.startOffsetSeconds, -300);
+            assert.equal(stored?.endOffsetSeconds, 7200);
+
+            await request(server)
+              .delete(`/api/v2/automations/1/conditions/time/${response.body.content.data.id}`)
+              .expect(200);
+          });
+        });
+
+        describe("PATCH", async () => {
+          it("should return 200", async () => {
+            const beforeUpdate = (
+              await app.get("sprootDB").automations.conditions.time.getAsync(1)
+            ).find((condition: { id: number }) => condition.id === createdTimeConditionId);
+
+            assert.equal(beforeUpdate?.startTime, "00:00");
+            await request(server)
+              .patch(`/api/v2/automations/1/conditions/time/${createdTimeConditionId}`)
+              .send({
+                startTime: "01:00",
+              })
+              .expect(200);
+
+            const updatedCondition = (
+              await app.get("sprootDB").automations.conditions.time.getAsync(1)
+            ).find((condition: { id: number }) => condition.id === createdTimeConditionId);
+
+            assert.equal(updatedCondition?.startTime, "01:00");
+          });
+
+          it("should update a time condition with repeat settings", async () => {
+            const createResponse = await request(server)
+              .post("/api/v2/automations/1/conditions/time")
+              .send({
+                groupType: "oneOf",
+                startTime: "23:30",
+                endTime: "04:00",
+              })
+              .expect(201);
+
+            await request(server)
+              .patch(`/api/v2/automations/1/conditions/time/${createResponse.body.content.data.id}`)
+              .send({
+                repeatInterval: 17,
+                repeatDuration: 5,
+                phaseAnchorType: "window",
+              })
+              .expect(200);
+
+            const updated = (
+              await app.get("sprootDB").automations.conditions.time.getAsync(1)
+            ).find(
+              (condition: { id: number }) => condition.id === createResponse.body.content.data.id,
+            );
+
+            assert.equal(updated.repeatInterval, 17);
+            assert.equal(updated.repeatDuration, 5);
+            assert.equal(updated.phaseAnchorType, "window");
+
+            await request(server)
+              .delete(
+                `/api/v2/automations/1/conditions/time/${createResponse.body.content.data.id}`,
+              )
+              .expect(200);
+          });
+
+          it("should update dynamic time offsets", async () => {
+            await request(server)
+              .patch("/api/v2/settings")
+              .send({
+                "system.latitude": "40.7128",
+                "system.longitude": "-74.0060",
+              })
+              .expect(200);
+
+            const createResponse = await request(server)
+              .post("/api/v2/automations/1/conditions/time")
+              .send({
+                groupType: "oneOf",
+                startTime: "sunrise",
+                endTime: "sunset",
+              })
+              .expect(201);
+
+            await request(server)
+              .patch(`/api/v2/automations/1/conditions/time/${createResponse.body.content.data.id}`)
+              .send({
+                startOffsetSeconds: -600,
+                endOffsetSeconds: 1800,
+              })
+              .expect(200);
+
+            const updated = (
+              await app.get("sprootDB").automations.conditions.time.getAsync(1)
+            ).find(
+              (condition: { id: number }) => condition.id === createResponse.body.content.data.id,
+            );
+
+            assert.equal(updated?.startOffsetSeconds, -600);
+            assert.equal(updated?.endOffsetSeconds, 1800);
+
+            await request(server)
+              .delete(
+                `/api/v2/automations/1/conditions/time/${createResponse.body.content.data.id}`,
+              )
+              .expect(200);
+          });
+        });
+
+        describe("DELETE", async () => {
+          it("should return 200", async () => {
+            assert.lengthOf(await app.get("sprootDB").automations.conditions.time.getAsync(1), 3);
+            await request(server)
+              .delete(`/api/v2/automations/1/conditions/time/${createdTimeConditionId}`)
+              .expect(200);
+            assert.lengthOf(await app.get("sprootDB").automations.conditions.time.getAsync(1), 2);
+          });
+        });
+      });
+    });
+
+    describe("Weekday Conditions", async () => {
+      describe("GET", async () => {
+        it("should return 200 and all weekday conditions", async () => {
+          const response = await request(server)
+            .get("/api/v2/automations/1/conditions/weekday")
+            .expect(200);
+          const content = response.body["content"];
+          validateMiddlewareValues(response);
+          assert.lengthOf(content.data.oneOf, 2);
+        });
+
+        it("should return 200 and a single weekday condition", async () => {
+          const response = await request(server)
+            .get("/api/v2/automations/1/conditions/weekday/1")
+            .expect(200);
+          const content = response.body["content"];
+          validateMiddlewareValues(response);
+          assert.containsAllKeys(content.data, ["id", "automationId", "groupType", "weekdays"]);
+        });
+      });
+
+      describe("Create, Update, Delete", async () => {
+        describe("POST", async () => {
+          it("should return 201", async () => {
+            assert.lengthOf(
+              await app.get("sprootDB").automations.conditions.weekday.getAsync(1),
+              2,
+            );
+            await request(server)
+              .post("/api/v2/automations/1/conditions/weekday")
+              .send({
+                groupType: "oneOf",
+                weekdays: 5,
+              })
+              .expect(201);
+            assert.lengthOf(
+              await app.get("sprootDB").automations.conditions.weekday.getAsync(1),
+              3,
+            );
+          });
+        });
+
+        describe("PATCH", async () => {
+          it("should return 200", async () => {
+            assert.equal(
+              (await app.get("sprootDB").automations.conditions.weekday.getAsync(1))[2].weekdays,
+              5,
+            );
+            await request(server)
+              .patch("/api/v2/automations/1/conditions/weekday/3")
+              .send({
+                weekdays: 6,
+              })
+              .expect(200);
+            assert.equal(
+              (await app.get("sprootDB").automations.conditions.weekday.getAsync(1))[2].weekdays,
+              6,
+            );
+          });
+        });
+
+        describe("DELETE", async () => {
+          it("should return 200", async () => {
+            assert.lengthOf(
+              await app.get("sprootDB").automations.conditions.weekday.getAsync(1),
+              3,
+            );
+            await request(server).delete("/api/v2/automations/1/conditions/weekday/3").expect(200);
+            assert.lengthOf(
+              await app.get("sprootDB").automations.conditions.weekday.getAsync(1),
+              2,
+            );
+          });
+        });
+      });
+    });
+
+    describe("Month Conditions", async () => {
+      describe("GET", async () => {
+        it("should return 200 and all month conditions", async () => {
+          const response = await request(server)
+            .get("/api/v2/automations/1/conditions/month")
+            .expect(200);
+          const content = response.body["content"];
+          validateMiddlewareValues(response);
+          assert.lengthOf(content.data.oneOf, 2);
+        });
+
+        it("should return 200 and a single month condition", async () => {
+          const response = await request(server)
+            .get("/api/v2/automations/1/conditions/month/1")
+            .expect(200);
+          const content = response.body["content"];
+          validateMiddlewareValues(response);
+          assert.containsAllKeys(content.data, ["id", "automationId", "groupType", "months"]);
+        });
+      });
+
+      describe("Create, Update, Delete", async () => {
+        describe("POST", async () => {
+          it("should return 201", async () => {
+            assert.lengthOf(await app.get("sprootDB").automations.conditions.month.getAsync(1), 2);
+            await request(server)
+              .post("/api/v2/automations/1/conditions/month")
+              .send({
+                groupType: "oneOf",
+                months: 13,
+              })
+              .expect(201);
+            assert.lengthOf(await app.get("sprootDB").automations.conditions.month.getAsync(1), 3);
+          });
+        });
+
+        describe("PATCH", async () => {
+          it("should return 200", async () => {
+            assert.equal(
+              (await app.get("sprootDB").automations.conditions.month.getAsync(1))[2].months,
+              13,
+            );
+            await request(server)
+              .patch("/api/v2/automations/1/conditions/month/3")
+              .send({
+                months: 14,
+              })
+              .expect(200);
+            assert.equal(
+              (await app.get("sprootDB").automations.conditions.month.getAsync(1))[2].months,
+              14,
+            );
+          });
+        });
+
+        describe("DELETE", async () => {
+          it("should return 200", async () => {
+            assert.lengthOf(await app.get("sprootDB").automations.conditions.month.getAsync(1), 3);
+            await request(server).delete("/api/v2/automations/1/conditions/month/3").expect(200);
+            assert.lengthOf(await app.get("sprootDB").automations.conditions.month.getAsync(1), 2);
+          });
+        });
+      });
+    });
+
+    describe("DateRange Conditions", async () => {
+      describe("GET", async () => {
+        it("should return 200 and all date range conditions", async () => {
+          const response = await request(server)
+            .get("/api/v2/automations/1/conditions/date-range")
+            .expect(200);
+          const content = response.body["content"];
+          validateMiddlewareValues(response);
+          assert.lengthOf(content.data.oneOf, 2);
+        });
+
+        it("should return 200 and a single date range condition", async () => {
+          const response = await request(server)
+            .get("/api/v2/automations/1/conditions/date-range/1")
+            .expect(200);
+          const content = response.body["content"];
+          validateMiddlewareValues(response);
+          assert.containsAllKeys(content.data, [
+            "id",
+            "automationId",
+            "groupType",
+            "startMonth",
+            "startDate",
+            "endMonth",
+            "endDate",
+          ]);
+        });
+      });
+
+      describe("Create, Update, Delete", async () => {
+        describe("POST", async () => {
+          it("should return 201", async () => {
+            assert.lengthOf(
+              await app.get("sprootDB").automations.conditions.dateRange.getAsync(1),
+              2,
+            );
+            await request(server)
+              .post("/api/v2/automations/1/conditions/date-range")
+              .send({
+                groupType: "oneOf",
+                startMonth: 1,
+                startDate: 1,
+                endMonth: 1,
+                endDate: 31,
+              })
+              .expect(201);
+            assert.lengthOf(
+              await app.get("sprootDB").automations.conditions.dateRange.getAsync(1),
+              3,
+            );
+          });
+        });
+
+        describe("PATCH", async () => {
+          it("should return 200", async () => {
+            assert.equal(
+              (await app.get("sprootDB").automations.conditions.dateRange.getAsync(1))[2]
+                .startMonth,
+              1,
+            );
+            await request(server)
+              .patch("/api/v2/automations/1/conditions/date-range/3")
+              .send({
+                startMonth: 6,
+              })
+              .expect(200);
+            assert.equal(
+              (await app.get("sprootDB").automations.conditions.dateRange.getAsync(1))[2]
+                .startMonth,
+              6,
+            );
+          });
+        });
+
+        describe("DELETE", async () => {
+          it("should return 200", async () => {
+            assert.lengthOf(
+              await app.get("sprootDB").automations.conditions.dateRange.getAsync(1),
+              3,
+            );
+            await request(server)
+              .delete("/api/v2/automations/1/conditions/date-range/3")
+              .expect(200);
+            assert.lengthOf(
+              await app.get("sprootDB").automations.conditions.dateRange.getAsync(1),
+              2,
+            );
+          });
+        });
+      });
+    });
+  });
+
+  describe("Output Action Routes", async () => {
+    describe("GET", async () => {
+      it("should return 200 and all output actions", async () => {
+        const response = await request(server).get("/api/v2/output-actions").expect(200);
+        const content = response.body["content"];
+        validateMiddlewareValues(response);
+        assert.lengthOf(content.data, 5);
+        for (let i = 0; i < content.data.length; i++) {
+          assert.containsAllKeys(content.data[i], [
+            "id",
+            "automationId",
+            "outputId",
+            "value",
+            "precedence",
+          ]);
+        }
+      });
+
+      it("should return 200 and all output actions by automationID", async () => {
+        const response = await request(server)
+          .get("/api/v2/output-actions?automationId=2")
+          .expect(200);
+        const content = response.body["content"];
+        validateMiddlewareValues(response);
+        assert.lengthOf(content.data, 3);
+        assert.containsAllKeys(content.data[0], [
+          "id",
+          "automationId",
+          "outputId",
+          "value",
+          "precedence",
+        ]);
+        assert.containsAllKeys(content.data[1], [
+          "id",
+          "automationId",
+          "outputId",
+          "value",
+          "precedence",
+        ]);
+        assert.containsAllKeys(content.data[2], [
+          "id",
+          "automationId",
+          "outputId",
+          "value",
+          "precedence",
+        ]);
+      });
+
+      it("should return 200 and a single output action", async () => {
+        const response = await request(server).get("/api/v2/output-actions/1").expect(200);
+        const content = response.body["content"];
+        validateMiddlewareValues(response);
+        assert.containsAllKeys(content.data, [
+          "id",
+          "automationId",
+          "outputId",
+          "value",
+          "precedence",
+        ]);
+      });
+    });
+
+    describe("Create, Delete", async () => {
+      let createdActionId: number;
+
+      describe("POST", async () => {
+        it("should return 201", async () => {
+          assert.lengthOf(await app.get("sprootDB").automations.actions.output.getAllAsync(), 5);
+          const response = await request(server)
+            .post("/api/v2/output-actions")
+            .send({
+              automationId: 1,
+              outputId: 1,
+              value: 100,
+              precedence: "High",
+            })
+            .expect(201);
+          createdActionId = response.body["content"]["data"]["id"];
+          assert.lengthOf(await app.get("sprootDB").automations.actions.output.getAllAsync(), 6);
+        });
+      });
+
+      describe("DELETE", async () => {
+        it("should return 200", async () => {
+          assert.lengthOf(await app.get("sprootDB").automations.actions.output.getAllAsync(), 6);
+          await request(server).delete(`/api/v2/output-actions/${createdActionId}`).expect(200);
+          assert.lengthOf(await app.get("sprootDB").automations.actions.output.getAllAsync(), 5);
+        });
+      });
+    });
+  });
+
+  describe("Notification Action Routes", async () => {
+    describe("GET", async () => {
+      it("should return 200 and all notifications", async () => {
+        const response = await request(server).get("/api/v2/notification-actions").expect(200);
+        const content = response.body["content"];
+        validateMiddlewareValues(response);
+        assert.lengthOf(content.data, 3);
+        for (let i = 0; i < content.data.length; i++) {
+          assert.containsAllKeys(content.data[i], ["id", "automationId", "subject", "content"]);
+        }
+      });
+
+      it("should return 200 and all notifications by automationID", async () => {
+        const response = await request(server)
+          .get("/api/v2/notification-actions?automationId=1")
+          .expect(200);
+        const content = response.body["content"];
+        validateMiddlewareValues(response);
+        assert.lengthOf(content.data, 2);
+        assert.containsAllKeys(content.data[0], ["id", "automationId", "subject", "content"]);
+        assert.containsAllKeys(content.data[1], ["id", "automationId", "subject", "content"]);
+      });
+
+      it("should return 200 and a single notification", async () => {
+        const response = await request(server).get("/api/v2/notification-actions/1").expect(200);
+        const content = response.body["content"];
+        validateMiddlewareValues(response);
+        assert.containsAllKeys(content.data, ["id", "automationId", "subject", "content"]);
+        assert.equal(content.data.subject, "Test Notification 1");
+        assert.equal(content.data.content, "Test Content 1");
+      });
+    });
+
+    describe("Create, Delete", async () => {
+      describe("POST", async () => {
+        it("should return 201", async () => {
+          assert.lengthOf(
+            await app.get("sprootDB").automations.actions.notification.getAllAsync(),
+            3,
+          );
+          await request(server)
+            .post("/api/v2/notification-actions")
+            .send({
+              automationId: 1,
+              subject: "New Test Notification",
+              content: "New Test Content",
+            })
+            .expect(201);
+          assert.lengthOf(
+            await app.get("sprootDB").automations.actions.notification.getAllAsync(),
+            4,
+          );
+        });
+      });
+
+      describe("DELETE", async () => {
+        it("should return 200", async () => {
+          assert.lengthOf(
+            await app.get("sprootDB").automations.actions.notification.getAllAsync(),
+            4,
+          );
+          await request(server).delete("/api/v2/notification-actions/4").expect(200);
+          assert.lengthOf(
+            await app.get("sprootDB").automations.actions.notification.getAllAsync(),
+            3,
+          );
+        });
+      });
+    });
+  });
+});
