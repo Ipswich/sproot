@@ -3,7 +3,9 @@ import { Knex } from "knex";
 import request from "supertest";
 import { app, server } from "./setup";
 import { DI_KEYS } from "../utils/DependencyInjectionConstants";
+import sinon from "sinon";
 import { RetentionRepository } from "../database/repositories/retention/RetentionRepository";
+import { SettingsRepository } from "../database/settings/SettingsRepository";
 
 const SENSOR_TABLES = ["sensor_data", "sensor_data_5m", "sensor_data_1h", "sensor_data_1d"];
 const OUTPUT_TABLES = ["output_data", "output_data_5m", "output_data_1h", "output_data_1d"];
@@ -138,6 +140,52 @@ describe("Retention policies", function () {
 
         assert.equal(await getSettingAsync(key), DURATION_A);
         await assertRetentionJobsAsync(tables, DURATION_A);
+      });
+
+      describe("when applying the change fails", () => {
+        let stub: sinon.SinonStub | undefined;
+        let latitude: string | null;
+
+        beforeEach(async () => {
+          await patchSettingsAsync({ [key]: DURATION_A }, 200);
+          const response = await request(server).get("/api/v2/settings").expect(200);
+          latitude = response.body.content.data["system.latitude"];
+        });
+
+        afterEach(() => {
+          stub?.restore();
+          stub = undefined;
+        });
+
+        it("returns 503 and stores nothing when the policies cannot be replaced", async () => {
+          stub = sinon
+            .stub(RetentionRepository.prototype, "replaceRetentionPoliciesAsync")
+            .rejects(new Error("replace failed"));
+
+          const response = await patchSettingsAsync(
+            { "system.latitude": "12.5", [key]: DURATION_B },
+            503,
+          );
+          stub.restore();
+
+          assert.include(response.body.error.details.join(" "), "replace failed");
+          assert.equal(await getSettingAsync(key), DURATION_A);
+          const settings = await request(server).get("/api/v2/settings").expect(200);
+          assert.equal(settings.body.content.data["system.latitude"], latitude);
+          await assertRetentionJobsAsync(tables, DURATION_A);
+        });
+
+        it("rolls the new policies back when the setting cannot be saved", async () => {
+          stub = sinon
+            .stub(SettingsRepository.prototype, "setAsync")
+            .rejects(new Error("save failed"));
+
+          await patchSettingsAsync({ [key]: DURATION_B }, 503);
+          stub.restore();
+
+          assert.equal(await getSettingAsync(key), DURATION_A);
+          await assertRetentionJobsAsync(tables, DURATION_A);
+        });
       });
     });
   }

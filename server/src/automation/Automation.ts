@@ -36,7 +36,6 @@ export class Automation {
     enabled: boolean,
     conditionsRepository: IConditionsRepository,
     timeExpressionResolver: TimeExpressionResolver = TimeExpressionResolver.createNoop(),
-    now: Date = new Date(),
   ): Promise<Automation> {
     const automation = new Automation(
       id,
@@ -46,7 +45,7 @@ export class Automation {
       conditionsRepository,
       timeExpressionResolver,
     );
-    await automation.conditions.loadAsync(now);
+    await automation.conditions.loadAsync();
     return automation;
   }
 
@@ -78,7 +77,8 @@ export class Automation {
       };
     }
 
-    const evaluation = await this.conditions.evaluate(this.operator, sensorList, outputList, now);
+    await this.conditions.initializeLookbackStateAsync(now);
+    const evaluation = this.conditions.evaluate(this.operator, sensorList, outputList, now);
     this.#isTriggered = evaluation.result;
     return evaluation;
   }

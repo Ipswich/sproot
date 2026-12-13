@@ -167,10 +167,9 @@ export async function updateSettingsAsync(
   const service = request.app.get(DI_KEYS.SettingsService) as SettingsService;
 
   try {
-    const updatedData: Record<string, unknown> = {};
-    for (const [key, value] of updates) {
-      await service.setAsync(key, value as SettingsSchema[SettingsKey]);
-      updatedData[key] = value;
+    const updatedData = Object.fromEntries(updates) as Partial<SettingsSchema>;
+    if (updates.length > 0) {
+      await service.updateAsync(updatedData);
     }
     return {
       statusCode: 200,

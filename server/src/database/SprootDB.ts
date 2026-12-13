@@ -9,7 +9,7 @@ import type { ISensorsRepository } from "./repositories/sensors/ISensorsReposito
 import type { ISubcontrollersRepository } from "./repositories/subcontrollers/ISubcontrollersRepository";
 import type { ISystemRepository } from "./repositories/system/ISystemRepository";
 import type { ISettingsRepository } from "./settings/ISettingsRepository";
-import type { ISprootDB } from "./ISprootDB";
+import type { ISprootDB, ISprootTransaction } from "./ISprootDB";
 import type { IUsersRepository } from "./repositories/users/IUsersRepository";
 import { Knex } from "knex";
 import { AutomationsRepository } from "./repositories/automations/AutomationsRepository";
@@ -56,6 +56,12 @@ export class SprootDB implements ISprootDB {
     this.journals = new JournalsRepository(connection);
     this.system = new SystemRepository(connection);
     this.settings = new SettingsRepository(connection);
+  }
+
+  runInTransactionAsync<T>(work: (transaction: ISprootTransaction) => Promise<T>): Promise<T> {
+    return this.#connection.transaction((trx) =>
+      work({ settings: new SettingsRepository(trx), retention: new RetentionRepository(trx) }),
+    );
   }
 
   async [Symbol.asyncDispose](): Promise<void> {

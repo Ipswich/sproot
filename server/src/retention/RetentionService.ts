@@ -1,10 +1,7 @@
 import { ISettingsRepository } from "../database/settings/ISettingsRepository";
 import type { SettingsKey } from "../database/settings/SettingsSchema";
 import type { IRetentionRepository } from "../database/repositories/retention/IRetentionRepository";
-import { IEventBus } from "../eventbus/IEventBus";
-import { Events } from "../eventbus/events/Events";
 import winston from "winston";
-import { validateDuration } from "../utils/DurationValidation";
 
 interface RetentionTarget {
   table: string;
@@ -25,108 +22,89 @@ const OUTPUT_TARGETS: Readonly<RetentionTarget[]> = [
   { table: "output_data_1d", type: "continuous_aggregate" },
 ];
 
+/** Maps the data retention settings to the TimescaleDB retention policies of their tables. */
 export class RetentionService {
   readonly #logger: winston.Logger;
   readonly #settingsRepo: ISettingsRepository;
   readonly #retentionRepo: IRetentionRepository;
-  readonly #pendingReconciles = new Map<string, Promise<void>>();
-  readonly #unsubscribeSensor: () => void;
-  readonly #unsubscribeOutput: () => void;
 
   constructor(
     settingsRepo: ISettingsRepository,
     retentionRepo: IRetentionRepository,
-    eventBus: IEventBus,
     logger: winston.Logger,
   ) {
     this.#logger = logger;
     this.#settingsRepo = settingsRepo;
     this.#retentionRepo = retentionRepo;
+  }
 
-    this.#unsubscribeSensor = eventBus.subscribe(Events.SENSOR_RETENTION_UPDATED, (event) =>
-      this.reconcileAsync(event.payload.key),
-    );
+  /** Returns whether the setting controls retention policies. */
+  isRetentionSetting(settingKey: string): boolean {
+    return RETENTION_REGISTRY[settingKey] !== undefined;
+  }
 
-    this.#unsubscribeOutput = eventBus.subscribe(Events.OUTPUT_RETENTION_UPDATED, (event) =>
-      this.reconcileAsync(event.payload.key),
+  /** Returns whether PostgreSQL can apply the duration as a retention policy. */
+  isApplicableDurationAsync(value: string): Promise<boolean> {
+    return this.#retentionRepo.isApplicableIntervalAsync(value);
+  }
+
+  /**
+   * Replaces the policies of the setting's tables with ones for the duration, or removes them when
+   * the duration is null or blank. Runs through the given repository, so the caller can make it
+   * part of a transaction.
+   */
+  async replacePoliciesAsync(
+    retentionRepo: IRetentionRepository,
+    settingKey: string,
+    value: string | null,
+  ): Promise<void> {
+    const targets = RETENTION_REGISTRY[settingKey];
+    if (!targets) {
+      return;
+    }
+
+    const duration = value?.trim() ?? "";
+    await retentionRepo.replaceRetentionPoliciesAsync(
+      targets.map((target) => target.table),
+      duration === "" ? null : duration,
     );
   }
 
   /**
-   * Applies the stored value of a retention setting to its tables. Reconciles of the same setting
-   * run one at a time, each reading the setting when it starts, so the last stored value wins.
+   * Runs the setting's policies once now, so data past a shortened retention is dropped without
+   * waiting for the schedule. A failure is logged and the next table is tried.
    */
-  reconcileAsync(settingKey: string): Promise<void> {
-    const targets = RETENTION_REGISTRY[settingKey];
-    if (!targets) {
-      this.#logger.debug(`No retention targets registered for setting: ${settingKey}`);
-      return Promise.resolve();
-    }
-
-    const previous = this.#pendingReconciles.get(settingKey) ?? Promise.resolve();
-    const next = previous
-      .catch(() => undefined)
-      .then(() => this.#reconcileTargetsAsync(settingKey, targets));
-    this.#pendingReconciles.set(settingKey, next);
-    return next;
-  }
-
-  async reconcileAllAsync(): Promise<void> {
-    const keys = Object.keys(RETENTION_REGISTRY) as string[];
-    for (const key of keys) {
+  async runPoliciesAsync(settingKey: string): Promise<void> {
+    for (const target of RETENTION_REGISTRY[settingKey] ?? []) {
       try {
-        await this.reconcileAsync(key);
-      } catch (err) {
-        this.#logger.error(`Failed to reconcile retention for ${key}: ${err}`);
-      }
-    }
-  }
-
-  /** Returns whether a duration can be applied as a retention policy. */
-  async isApplicableDurationAsync(value: string): Promise<boolean> {
-    return (
-      validateDuration(value).valid && (await this.#retentionRepo.isApplicableIntervalAsync(value))
-    );
-  }
-
-  [Symbol.dispose](): void {
-    this.#unsubscribeSensor();
-    this.#unsubscribeOutput();
-  }
-
-  async #reconcileTargetsAsync(
-    settingKey: string,
-    targets: readonly RetentionTarget[],
-  ): Promise<void> {
-    const tableNames = targets.map((target) => target.table);
-    const value = await this.#settingsRepo.getAsync(settingKey as SettingsKey);
-    const duration = typeof value === "string" ? value.trim() : "";
-
-    if (!duration) {
-      await this.#retentionRepo.replaceRetentionPoliciesAsync(tableNames, null);
-      return;
-    }
-
-    if (!validateDuration(duration).valid) {
-      this.#logger.warn(`Invalid retention duration for ${settingKey}: "${duration}". Skipping.`);
-      return;
-    }
-
-    await this.#retentionRepo.replaceRetentionPoliciesAsync(tableNames, duration);
-
-    for (const tableName of tableNames) {
-      try {
-        const jobId = await this.#retentionRepo.getPolicyJobIdAsync(tableName);
+        const jobId = await this.#retentionRepo.getPolicyJobIdAsync(target.table);
         if (jobId !== null) {
           await this.#retentionRepo.runPolicyJobAsync(jobId);
           this.#logger.info(
-            `Retention policy executed immediately for ${tableName} (job ${jobId})`,
+            `Retention policy executed immediately for ${target.table} (job ${jobId})`,
           );
         }
       } catch (err) {
         this.#logger.warn(
-          `Failed to immediately execute retention policy for ${tableName}: ${(err as Error).message}`,
+          `Failed to immediately execute retention policy for ${target.table}: ${(err as Error).message}`,
         );
+      }
+    }
+  }
+
+  /** Applies the stored value of every retention setting to its tables. Runs at startup. */
+  async reconcileAllAsync(): Promise<void> {
+    for (const settingKey of Object.keys(RETENTION_REGISTRY)) {
+      try {
+        const value = await this.#settingsRepo.getAsync(settingKey as SettingsKey);
+        await this.replacePoliciesAsync(
+          this.#retentionRepo,
+          settingKey,
+          typeof value === "string" ? value : null,
+        );
+        await this.runPoliciesAsync(settingKey);
+      } catch (err) {
+        this.#logger.error(`Failed to reconcile retention for ${settingKey}: ${err}`);
       }
     }
   }

@@ -33,7 +33,7 @@ export class SensorCondition implements ISensorCondition {
     this.comparisonLookback = comparisonLookback;
   }
 
-  evaluate(sensorList: SensorList, now: Date = new Date()): boolean {
+  evaluate(sensorList: SensorList, now: Date): boolean {
     const lastSensorValue = sensorList.sensors[this.sensorId]?.lastReading[this.readingType];
     if (lastSensorValue == null) {
       return false;
@@ -58,7 +58,7 @@ export class SensorCondition implements ISensorCondition {
 
   async initializeLookbackStateAsync(
     repository: ISensorConditionsRepository,
-    now: Date = new Date(),
+    now: Date,
   ): Promise<void> {
     if (this.comparisonLookback == null || this.comparisonLookback <= 0) {
       this.#latestViolationAt = null;

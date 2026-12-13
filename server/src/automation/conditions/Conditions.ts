@@ -30,6 +30,7 @@ export class Conditions {
   #dateRangeConditions: Record<string, DateRangeCondition>;
   #conditionsRepository: IConditionsRepository;
   #timeExpressionResolver: TimeExpressionResolver;
+  #isLookbackStateInitialized = false;
 
   constructor(
     automationId: number,
@@ -286,9 +287,10 @@ export class Conditions {
     return null;
   }
 
-  /** Loads the automation's conditions, initializing lookback state as of `now`. */
-  async loadAsync(now: Date = new Date()): Promise<void> {
+  /** Loads the automation's conditions. Lookback state is initialized by the first evaluation. */
+  async loadAsync(): Promise<void> {
     //Clear any old ones out
+    this.#isLookbackStateInitialized = false;
     this.#sensorConditions = {};
     this.#outputConditions = {};
     this.#timeConditions = {};
@@ -298,51 +300,33 @@ export class Conditions {
 
     const promises = [];
     promises.push(
-      this.#conditionsRepository.sensor
-        .getAsync(this.#automationId)
-        .then(async (sensorConditions) => {
-          await Promise.all(
-            sensorConditions.map(async (sensorCondition) => {
-              const nextCondition = new SensorCondition(
-                sensorCondition.id,
-                sensorCondition.groupType,
-                sensorCondition.sensorId,
-                sensorCondition.readingType,
-                sensorCondition.operator,
-                sensorCondition.comparisonValue,
-                sensorCondition.comparisonLookback,
-              );
-              await nextCondition.initializeLookbackStateAsync(
-                this.#conditionsRepository.sensor,
-                now,
-              );
-              this.#sensorConditions[sensorCondition.id] = nextCondition;
-            }),
+      this.#conditionsRepository.sensor.getAsync(this.#automationId).then((sensorConditions) => {
+        sensorConditions.forEach((sensorCondition) => {
+          this.#sensorConditions[sensorCondition.id] = new SensorCondition(
+            sensorCondition.id,
+            sensorCondition.groupType,
+            sensorCondition.sensorId,
+            sensorCondition.readingType,
+            sensorCondition.operator,
+            sensorCondition.comparisonValue,
+            sensorCondition.comparisonLookback,
           );
-        }),
+        });
+      }),
     );
     promises.push(
-      this.#conditionsRepository.output
-        .getAsync(this.#automationId)
-        .then(async (outputConditions) => {
-          await Promise.all(
-            outputConditions.map(async (outputCondition) => {
-              const nextCondition = new OutputCondition(
-                outputCondition.id,
-                outputCondition.groupType,
-                outputCondition.outputId,
-                outputCondition.operator,
-                outputCondition.comparisonValue,
-                outputCondition.comparisonLookback,
-              );
-              await nextCondition.initializeLookbackStateAsync(
-                this.#conditionsRepository.output,
-                now,
-              );
-              this.#outputConditions[outputCondition.id] = nextCondition;
-            }),
+      this.#conditionsRepository.output.getAsync(this.#automationId).then((outputConditions) => {
+        outputConditions.forEach((outputCondition) => {
+          this.#outputConditions[outputCondition.id] = new OutputCondition(
+            outputCondition.id,
+            outputCondition.groupType,
+            outputCondition.outputId,
+            outputCondition.operator,
+            outputCondition.comparisonValue,
+            outputCondition.comparisonLookback,
           );
-        }),
+        });
+      }),
     );
     promises.push(
       this.#conditionsRepository.time.getAsync(this.#automationId).then((timeConditions) => {
@@ -403,5 +387,25 @@ export class Conditions {
     );
 
     await Promise.all(promises);
+  }
+
+  /**
+   * Initializes the lookback state of the sensor and output conditions from their logged history
+   * as of `now`. Does nothing once it has succeeded, until the conditions are loaded again.
+   */
+  async initializeLookbackStateAsync(now: Date): Promise<void> {
+    if (this.#isLookbackStateInitialized) {
+      return;
+    }
+
+    await Promise.all([
+      ...Object.values(this.#sensorConditions).map((condition) =>
+        condition.initializeLookbackStateAsync(this.#conditionsRepository.sensor, now),
+      ),
+      ...Object.values(this.#outputConditions).map((condition) =>
+        condition.initializeLookbackStateAsync(this.#conditionsRepository.output, now),
+      ),
+    ]);
+    this.#isLookbackStateInitialized = true;
   }
 }
