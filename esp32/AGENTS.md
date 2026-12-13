@@ -31,6 +31,10 @@ Run `pio test` with `-e native`. Without it PlatformIO also tries the ESP32 envi
 
 `platformio.ini` pins `espressif32@6.13.0`: Arduino core 2.0.17 on ESP-IDF v4.4.7, the same core the deployed images were built with. Newer platform majors switch to Arduino core 3 or 4, which drop headers this code uses (`mbedtls/sha256.h`) and change the image the devices receive over OTA, so moving to one needs testing on a device.
 
+## Partition table
+
+`board_build.partitions = min_spiffs.csv` gives two 1.9 MB app slots; the firmware uses no filesystem. Devices flashed with the older default table keep 1.25 MB app slots until they are re-flashed over USB, so `firmware.bin` must stay at or below `0x140000` bytes for them to update over the air. `scripts/release-firmware.mjs` and the CI build both enforce that limit. The README's "Partition table" section has the details.
+
 ## Testing
 
 - Logic goes in `lib/sproot_core/` and gets a native test. Keep it free of `Arduino.h`, `String` and hardware libraries: take `const char *` and plain integers, and return a result the caller turns into an HTTP response.

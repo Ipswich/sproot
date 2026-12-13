@@ -90,6 +90,12 @@ The server hands out whatever firmware is committed in `server/static/firmware/e
 
 Usually only `firmware.bin` and `manifest.json` change. The other three files come from the pinned ESP32 platform and only change when it does.
 
+#### Partition table
+
+The firmware uses the framework's `min_spiffs.csv` partition table (`board_build.partitions` in `esp32/platformio.ini`): two 1.9 MB app slots for over-the-air updates and a small, unused SPIFFS partition. A device's partition table is only written when it is flashed over USB, through the browser flasher or `pio run -t upload`; over-the-air updates replace the app and leave the table alone.
+
+Devices flashed before the firmware moved to `min_spiffs.csv` still have the default table, whose app slots are 1.25 MB (`0x140000` bytes), and cannot install a larger image over the air. Until every device has been re-flashed over USB once, `firmware.bin` has to stay within that limit: `npm run release:esp32` refuses to publish a larger image, and the firmware CI build fails on one. The browser flasher erases the whole device first, so a device re-flashed that way needs its Wi-Fi details entered again through its setup hotspot.
+
 ### Over SSH
 
 When the client and server run on a remote machine, open `http://<host>:5173` directly. Only the Vite port needs to be reachable, since it forwards API calls to the server. If it isn't reachable, forward it over SSH and open `http://localhost:5173`:
