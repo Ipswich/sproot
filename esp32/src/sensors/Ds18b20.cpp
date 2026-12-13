@@ -9,29 +9,18 @@
 OneWire oneWire(ONE_WIRE_BUS);
 DallasTemperature ds18b20(&oneWire);
 
-/**
- * @brief Reads data from the DS18B20 sensor at the given address and returns a JSON string with the reading.
- */
-String readDS18B20ByAddress(const String& address) {
+ReadingJson readDS18B20(const uint8_t (&address)[8])
+{
   DeviceAddress addr;
+  memcpy(addr, address, sizeof(addr));
 
-  if (!parseDs18b20Address(address.c_str(), addr)) {
-    return "{\"error\":\"Invalid address\"}";
-  }
-
-  if (!ds18b20.isConnected(addr)) {
-    return "{\"error\":\"Sensor not connected at given address\"}";
+  if (!ds18b20.isConnected(addr))
+  {
+    return {ReadingStatus::NotFound, "{\"error\":\"Sensor not connected at given address\"}"};
   }
 
   ds18b20.requestTemperatures();
-  float temperature = ds18b20.getTempC(addr);
-
-  String readingJsonString = "{";
-  readingJsonString += "\"address\":\"" + address + "\",";
-  readingJsonString += "\"temperature\":" + String(temperature, 2);
-  readingJsonString += "}";
-
-  return readingJsonString;
+  return ds18b20ReadingJson(address, ds18b20.getTempC(addr));
 }
 
 String getDS1820AddressesJson() {

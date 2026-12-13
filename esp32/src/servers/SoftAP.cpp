@@ -5,19 +5,19 @@
 #include "wifi/WifiState.h"
 #include "utils/DeviceIdentity.h"
 
+#include <WifiCredentials.h>
+
 const byte DNS_PORT = 53;
 
 void startSoftAPMode(AsyncWebServer& server, DNSServer& dnsServer)
 { 
-  uint64_t chipid = ESP.getEfuseMac();
-  char networkName[32];
-  snprintf(networkName, sizeof(networkName), "Sproot-esp32-%04llX", chipid & 0xFFFF); // Should give something like sensor-1A2B
+  String networkName = getHotspotSsid();
 
   Serial.println("Starting Soft AP mode...");
 
   WiFi.mode(WIFI_AP);
   WiFi.softAPConfig(IPAddress(192,168,1,1), IPAddress(192,168,1,1), IPAddress(255,255,255,0));
-  WiFi.softAP(networkName, "");
+  WiFi.softAP(networkName.c_str(), "");
 
   dnsServer.start(DNS_PORT, "*", IPAddress(192,168,1,1));
 
@@ -210,8 +210,10 @@ void startSoftAPMode(AsyncWebServer& server, DNSServer& dnsServer)
     if (request->hasParam("ssid", true)) ssid = request->getParam("ssid", true)->value();
     if (request->hasParam("pass", true)) pass = request->getParam("pass", true)->value();
 
-    if (ssid.length() == 0) {
-      request->send(400, "application/json", "{\"status\":\"error\",\"message\":\"SSID is required\"}");
+    WifiCredentialsError credentialsError = checkWifiCredentials(ssid.c_str(), pass.c_str());
+    if (credentialsError != WifiCredentialsError::None) {
+      request->send(400, "application/json",
+                    String("{\"status\":\"error\",\"message\":\"") + wifiCredentialsErrorMessage(credentialsError) + "\"}");
       return;
     }
 

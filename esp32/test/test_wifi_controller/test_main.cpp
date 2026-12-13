@@ -81,6 +81,28 @@ void test_connection_enters_grace_then_switches_to_normal()
   TEST_ASSERT_TRUE(wifi.mode() == ServerMode::Normal);
 }
 
+void test_wifi_dropping_during_grace_still_switches_to_normal_then_back_to_soft_ap()
+{
+  WifiController wifi;
+  wifi.start(ServerMode::SoftAP, false);
+  wifi.credentialsSaved();
+  wifi.tick(1000, false);
+  TEST_ASSERT_TRUE(wifi.tick(4000, true) == WifiAction::None);
+  TEST_ASSERT_TRUE(wifi.state() == WifiConnectState::ConnectedGrace);
+
+  // The station drops during the grace period. The controller does not look at the station until Normal mode.
+  TEST_ASSERT_TRUE(wifi.tick(5000, false) == WifiAction::None);
+  TEST_ASSERT_TRUE(wifi.tick(7501, false) == WifiAction::SwitchToNormal);
+  TEST_ASSERT_TRUE(wifi.mode() == ServerMode::Normal);
+  wifi.mdnsResult(7501, false);
+
+  // Normal mode checks the station one interval after the last check, which was the connect attempt at 1000.
+  TEST_ASSERT_TRUE(wifi.tick(11000, false) == WifiAction::None);
+  TEST_ASSERT_TRUE(wifi.tick(11001, false) == WifiAction::SwitchToSoftAP);
+  TEST_ASSERT_TRUE(wifi.mode() == ServerMode::SoftAP);
+  TEST_ASSERT_TRUE(wifi.state() == WifiConnectState::Idle);
+}
+
 void test_attempt_times_out_then_fails_then_returns_to_idle()
 {
   WifiController wifi;
@@ -405,6 +427,7 @@ int main(int, char **)
   RUN_TEST(test_immediate_request_is_used_once);
   RUN_TEST(test_request_made_while_connecting_waits_until_idle);
   RUN_TEST(test_connection_enters_grace_then_switches_to_normal);
+  RUN_TEST(test_wifi_dropping_during_grace_still_switches_to_normal_then_back_to_soft_ap);
   RUN_TEST(test_attempt_times_out_then_fails_then_returns_to_idle);
   RUN_TEST(test_normal_mode_checks_only_once_per_interval);
   RUN_TEST(test_normal_mode_stays_while_connected);

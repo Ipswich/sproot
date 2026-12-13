@@ -80,6 +80,7 @@ void setupRoutes(AsyncWebServer& server)
 
   // ===== System API Endpoints =====
   server.on("/api/system/update", HTTP_POST, [](AsyncWebServerRequest *request){}, NULL, handleTriggerOTAUpdatePost);
+  server.on("/api/system/update", HTTP_GET, handleOTAUpdateStatusGet);
 
   // ===== General API Endpoints =====
   server.on("/ping", HTTP_GET, [](AsyncWebServerRequest *request)

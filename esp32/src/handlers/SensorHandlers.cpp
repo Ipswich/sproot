@@ -4,6 +4,7 @@
 
 #include <Ds18b20Address.h>
 #include <I2cAddress.h>
+#include <ReadingJson.h>
 #include <RequestParsing.h>
 
 #include "sensors/Ds18b20.h"
@@ -30,6 +31,11 @@ static adsGain_t toAdafruitGain(Ads1115Gain gain)
   }
 }
 
+static void sendReading(AsyncWebServerRequest *request, const ReadingJson &reading)
+{
+  request->send(readingHttpStatus(reading.status), "application/json", reading.text);
+}
+
 void handleDs18b20Get(AsyncWebServerRequest *request)
 {
   String url = request->url();
@@ -42,15 +48,9 @@ void handleDs18b20Get(AsyncWebServerRequest *request)
     return;
   }
 
-  String response_json = readDS18B20ByAddress(address);
-  if (response_json.indexOf("error") == -1)
-  {
-    request->send(200, "application/json", response_json);
-  }
-  else
-  {
-    request->send(404, "application/json", response_json);
-  }
+  uint8_t rom[8];
+  parseDs18b20Address(address.c_str(), rom);
+  sendReading(request, readDS18B20(rom));
 }
 
 void handleDs18b20AddressesGet(AsyncWebServerRequest *request)
@@ -75,21 +75,7 @@ void handleBme280Get(AsyncWebServerRequest *request)
     return;
   }
 
-  Adafruit_BME280 *bme280 = getBME280(address);
-  if (bme280 == nullptr)
-  {
-    request->send(404, "application/json", "{\"error\":\"BME280 not found at address " + address_str + "\"}");
-    return;
-  }
-  String response_json = readBME280s(address);
-  if (response_json.indexOf("error") == -1)
-  {
-    request->send(200, "application/json", response_json);
-  }
-  else
-  {
-    request->send(404, "application/json", response_json);
-  }
+  sendReading(request, readBME280(address));
 }
 
 void handleADS1115Get(AsyncWebServerRequest *request)
@@ -110,13 +96,6 @@ void handleADS1115Get(AsyncWebServerRequest *request)
     break;
   }
 
-  Adafruit_ADS1X15 *ads1115 = getADS1115(target.address);
-  if (ads1115 == nullptr)
-  {
-    request->send(404, "application/json", "{\"error\":\"ADS1115 not found at address 0x" + String(target.address, HEX) + "\"}");
-    return;
-  }
-
   adsGain_t gain = GAIN_ONE;
   if (request->hasParam("gain"))
   {
@@ -130,13 +109,5 @@ void handleADS1115Get(AsyncWebServerRequest *request)
     gain = toAdafruitGain(parsedGain);
   }
 
-  String response_json = readADS1115(target.address, target.pin, gain);
-  if (response_json.indexOf("error") == -1)
-  {
-    request->send(200, "application/json", response_json);
-  }
-  else
-  {
-    request->send(404, "application/json", response_json);
-  }
+  sendReading(request, readADS1115(target.address, target.pin, gain));
 }

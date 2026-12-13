@@ -1,10 +1,9 @@
 #pragma once
 
-#include <map>
 #include <Adafruit_ADS1X15.h>
+#include <ReadingJson.h>
 
-extern std::map<uint8_t, Adafruit_ADS1115*> ads1115Registry;
+/** Returns the ADS1115 driver for `address`, or nullptr when no ADS1115 starts there. */
+Adafruit_ADS1115 *getADS1115(uint8_t address);
 
-Adafruit_ADS1115* getADS1115(uint8_t address);
-
-String readADS1115(uint8_t address, uint8_t pin, adsGain_t gain);
+ReadingJson readADS1115(uint8_t address, uint8_t pin, adsGain_t gain);
