@@ -1,0 +1,450 @@
+import { assert } from "chai";
+import request from "supertest";
+import {
+  flushAsync,
+  validateMiddlewareValues,
+  waitForOutputAsync,
+  waitForOutputDataAsync,
+} from "../utils";
+import { app, server } from "../setup";
+import { DI_KEYS } from "../../utils/DependencyInjectionConstants";
+import { AutomationsTriggeredEvent } from "../../eventbus/events/automations/AutomationsTriggeredEvent";
+import { OutputList } from "../../outputs/list/OutputList";
+
+describe("API Tests", function () {
+  this.timeout(5000);
+
+  describe("Output Routes", async () => {
+    const outputKeys = [
+      "id",
+      "model",
+      "address",
+      "name",
+      "pin",
+      "deviceZoneId",
+      "isPwm",
+      "isInvertedPwm",
+      "color",
+      "state",
+      "automationTimeout",
+      "actionWarnings",
+      "activeConflict",
+      "triggeredBy",
+    ];
+    const stateKeys = ["controlMode", "logTime", "value"];
+    describe("Outputs", async () => {
+      describe("GET", async () => {
+        it("should return 200 and all outputs", async () => {
+          const response = await request(server).get("/api/v2/outputs").expect(200);
+          const content = response.body["content"];
+
+          validateMiddlewareValues(response);
+          assert.lengthOf(content.data, 2);
+          assert.containsAllKeys(content.data[0], outputKeys);
+          assert.containsAllKeys(content.data[0].state, ["automatic", "controlMode", "manual"]);
+          assert.containsAllKeys(content.data[0].state.automatic, stateKeys);
+          assert.containsAllKeys(content.data[0].state.manual, stateKeys);
+          assert.containsAllKeys(content.data[1], outputKeys);
+          assert.containsAllKeys(content.data[1].state, ["automatic", "controlMode", "manual"]);
+          assert.containsAllKeys(content.data[1].state.automatic, stateKeys);
+          assert.containsAllKeys(content.data[1].state.manual, stateKeys);
+        });
+
+        it("should return 200 and a single output", async () => {
+          const response = await request(server).get("/api/v2/outputs/1").expect(200);
+          const content = response.body["content"];
+
+          validateMiddlewareValues(response);
+          assert.lengthOf(content.data, 1);
+          assert.containsAllKeys(content.data[0], outputKeys);
+          assert.containsAllKeys(content.data[0].state, ["automatic", "controlMode", "manual"]);
+          assert.containsAllKeys(content.data[0].state.automatic, stateKeys);
+          assert.containsAllKeys(content.data[0].state.manual, stateKeys);
+        });
+
+        it("should include precedence warnings when multiple automations control the same output at the same precedence", async () => {
+          let createdActionId: number | undefined;
+
+          try {
+            const createResponse = await request(server)
+              .post("/api/v2/output-actions")
+              .send({
+                automationId: 2,
+                outputId: 1,
+                value: 100,
+                precedence: "High",
+              })
+              .expect(201);
+
+            validateMiddlewareValues(createResponse);
+            createdActionId = createResponse.body["content"].data.id;
+
+            const output = await waitForOutputAsync(
+              1,
+              (candidate) =>
+                Array.isArray(candidate.actionWarnings) && candidate.actionWarnings.length === 1,
+            );
+
+            assert.deepEqual(output.actionWarnings, [
+              {
+                precedence: "High",
+                actions: [
+                  { automationId: 1, automationName: "Automation #1" },
+                  { automationId: 2, automationName: "Automation #2" },
+                ],
+              },
+            ]);
+            assert.isNull(output.activeConflict);
+          } finally {
+            if (createdActionId !== undefined) {
+              await request(server).delete(`/api/v2/output-actions/${createdActionId}`).expect(200);
+              await waitForOutputAsync(
+                1,
+                (candidate) =>
+                  Array.isArray(candidate.actionWarnings) && candidate.actionWarnings.length === 0,
+              );
+            }
+          }
+        });
+
+        it("should include an active conflict when the highest-precedence triggered actions disagree", async () => {
+          const eventBus = app.get(DI_KEYS.EventBus);
+          const outputList = app.get(DI_KEYS.OutputList) as OutputList;
+
+          let createdActionId: number | undefined;
+
+          try {
+            const timeoutUpdateResponse = await request(server)
+              .patch("/api/v2/outputs/1")
+              .send({ automationTimeout: 0 })
+              .expect(200);
+
+            validateMiddlewareValues(timeoutUpdateResponse);
+
+            const createResponse = await request(server)
+              .post("/api/v2/output-actions")
+              .send({
+                automationId: 2,
+                outputId: 1,
+                value: 100,
+                precedence: "High",
+              })
+              .expect(201);
+
+            validateMiddlewareValues(createResponse);
+            createdActionId = createResponse.body["content"].data.id;
+
+            const warningOutput = await waitForOutputAsync(
+              1,
+              (candidate) =>
+                Array.isArray(candidate.actionWarnings) && candidate.actionWarnings.length === 1,
+            );
+            assert.lengthOf(warningOutput.actionWarnings, 1);
+
+            await eventBus.publishAsync(
+              new AutomationsTriggeredEvent(
+                new Map([
+                  [
+                    1,
+                    {
+                      automationId: 1,
+                      automationName: "Automation #1",
+                      operator: "or",
+                      conditions: { allOf: [], anyOf: [], oneOf: [] },
+                    },
+                  ],
+                  [
+                    2,
+                    {
+                      automationId: 2,
+                      automationName: "Automation #2",
+                      operator: "or",
+                      conditions: { allOf: [], anyOf: [], oneOf: [] },
+                    },
+                  ],
+                ]),
+              ),
+            );
+            await flushAsync();
+
+            await waitForOutputDataAsync(
+              outputList,
+              1,
+              (candidate) => candidate.activeConflict !== null,
+            );
+
+            const response = await request(server).get("/api/v2/outputs/1").expect(200);
+            validateMiddlewareValues(response);
+            const output = response.body["content"].data[0];
+
+            assert.deepEqual(output.activeConflict, {
+              precedence: "High",
+              actions: [
+                { automationId: 1, automationName: "Automation #1", value: 0 },
+                { automationId: 2, automationName: "Automation #2", value: 100 },
+              ],
+            });
+          } finally {
+            if (createdActionId !== undefined) {
+              await request(server).delete(`/api/v2/output-actions/${createdActionId}`).expect(200);
+              const cleanupOutput = await waitForOutputAsync(
+                1,
+                (candidate) =>
+                  Array.isArray(candidate.actionWarnings) &&
+                  candidate.actionWarnings.length === 0 &&
+                  candidate.activeConflict === null,
+              );
+              assert.isNull(cleanupOutput.activeConflict);
+            }
+
+            const timeoutResetResponse = await request(server)
+              .patch("/api/v2/outputs/1")
+              .send({ automationTimeout: 1 })
+              .expect(200);
+
+            validateMiddlewareValues(timeoutResetResponse);
+          }
+        });
+
+        it("should include triggered automations for outputs with active automation actions", async () => {
+          const eventBus = app.get(DI_KEYS.EventBus);
+          const outputList = app.get(DI_KEYS.OutputList) as OutputList;
+          try {
+            const timeoutUpdateResponse = await request(server)
+              .patch("/api/v2/outputs/1")
+              .send({ automationTimeout: 0 })
+              .expect(200);
+
+            validateMiddlewareValues(timeoutUpdateResponse);
+
+            await eventBus.publishAsync(
+              new AutomationsTriggeredEvent(
+                new Map([
+                  [
+                    1,
+                    {
+                      automationId: 1,
+                      automationName: "Automation #1",
+                      operator: "or",
+                      conditions: { allOf: [], anyOf: [], oneOf: [] },
+                    },
+                  ],
+                ]),
+              ),
+            );
+            await flushAsync();
+
+            await waitForOutputDataAsync(
+              outputList,
+              1,
+              (candidate) =>
+                Array.isArray(candidate.triggeredBy) && candidate.triggeredBy.length === 1,
+            );
+
+            const response = await request(server).get("/api/v2/outputs/1").expect(200);
+            validateMiddlewareValues(response);
+            const output = response.body["content"].data[0];
+
+            assert.deepEqual(output.triggeredBy, [
+              {
+                automationId: 1,
+                automationName: "Automation #1",
+              },
+            ]);
+          } finally {
+            const timeoutResetResponse = await request(server)
+              .patch("/api/v2/outputs/1")
+              .send({ automationTimeout: 1 })
+              .expect(200);
+
+            validateMiddlewareValues(timeoutResetResponse);
+          }
+        });
+      });
+      describe("Create, Update, Delete", async () => {
+        let createdOutputId: number;
+
+        describe("POST", async () => {
+          it("should return 201", async () => {
+            assert.lengthOf(Object.keys(app.get("outputList").outputs), 2);
+            const response = await request(server)
+              .post("/api/v2/outputs")
+              .send({
+                model: "PCA9685",
+                address: "0x40",
+                name: "Test Output",
+                pin: "0",
+                isPwm: true,
+                isInvertedPwm: false,
+                color: "#82c91e",
+                automationTimeout: 1,
+                deviceZoneId: "1",
+              })
+              .expect(201);
+            validateMiddlewareValues(response);
+            createdOutputId = response.body["content"].data.id;
+            assert.lengthOf(Object.keys(app.get("outputList").outputs), 3);
+            assert.strictEqual(app.get("outputList").outputs[createdOutputId].deviceZoneId, 1);
+          });
+        });
+
+        describe("PATCH", async () => {
+          it("should return 200", async () => {
+            assert.equal(app.get("outputList").outputs[createdOutputId].name, "Test Output");
+            const response = await request(server)
+              .patch(`/api/v2/outputs/${createdOutputId}`)
+              .send({
+                name: "Test1 Output",
+              })
+              .expect(200);
+            const content = response.body["content"];
+            validateMiddlewareValues(response);
+            assert.equal(app.get("outputList").outputs[createdOutputId].name, "Test1 Output");
+            assert.containsAllKeys(content.data, outputKeys);
+          });
+
+          it("should change and clear the zone", async () => {
+            const changeResponse = await request(server)
+              .patch(`/api/v2/outputs/${createdOutputId}`)
+              .send({ deviceZoneId: "2" })
+              .expect(200);
+            validateMiddlewareValues(changeResponse);
+            assert.strictEqual(app.get("outputList").outputs[createdOutputId].deviceZoneId, 2);
+
+            const clearResponse = await request(server)
+              .patch(`/api/v2/outputs/${createdOutputId}`)
+              .send({ deviceZoneId: null })
+              .expect(200);
+            validateMiddlewareValues(clearResponse);
+            assert.isNull(app.get("outputList").outputs[createdOutputId].deviceZoneId);
+          });
+
+          it("should return 400 for an empty address", async () => {
+            const response = await request(server)
+              .patch(`/api/v2/outputs/${createdOutputId}`)
+              .send({ address: "" })
+              .expect(400);
+            validateMiddlewareValues(response);
+            assert.deepEqual(response.body["error"]["details"], [
+              "Missing required field: address",
+            ]);
+            assert.equal(app.get("outputList").outputs[createdOutputId].address, "0x40");
+          });
+        });
+
+        describe("DELETE", async () => {
+          it("should return 200", async () => {
+            assert.lengthOf(Object.keys(app.get("outputList").outputs), 3);
+            const response = await request(server)
+              .delete(`/api/v2/outputs/${createdOutputId}`)
+              .expect(200);
+            validateMiddlewareValues(response);
+            assert.lengthOf(Object.keys(app.get("outputList").outputs), 2);
+          });
+
+          it("should queue the output's history for purging", async () => {
+            const queue = await app.get(DI_KEYS.SprootDB).historyPurge.getQueueAsync();
+            assert.isTrue(
+              queue.some(
+                (entry: { historyTable: string; deviceId: number }) =>
+                  entry.historyTable === "output_data" && entry.deviceId === createdOutputId,
+              ),
+            );
+          });
+
+          it("should return 404 for an output that was already deleted", async () => {
+            const response = await request(server)
+              .delete(`/api/v2/outputs/${createdOutputId}`)
+              .expect(404);
+            validateMiddlewareValues(response);
+          });
+
+          it("should return 404 for the deleted output's data", async () => {
+            const response = await request(server)
+              .get(`/api/v2/outputs/${createdOutputId}/data`)
+              .query({
+                "timeRange.start": new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
+                "timeRange.end": new Date().toISOString(),
+              })
+              .expect(404);
+            validateMiddlewareValues(response);
+            assert.deepEqual(response.body["error"]["details"], [
+              `Output with ID ${createdOutputId} not found.`,
+            ]);
+          });
+        });
+      });
+    });
+
+    describe("SupportedModels", async () => {
+      describe("GET", async () => {
+        it("should return 200", async () => {
+          const response = await request(server)
+            .get("/api/v2/outputs/supported-models")
+            .expect(200);
+          const content = response.body["content"];
+          validateMiddlewareValues(response);
+          assert.deepEqual(content.data, {
+            ESP32_PCA9685: "ESP32 PCA9685",
+            OUTPUT_GROUP: "Output Group",
+            PCA9685: "PCA9685",
+            TPLINK_SMART_PLUG: "TPLink Smart Plug",
+          });
+        });
+      });
+
+      describe("AvailableDevices", async () => {
+        it("should return static PCA9685 options", async () => {
+          const response = await request(server)
+            .get("/api/v2/outputs/available-devices/PCA9685")
+            .expect(200);
+
+          const content = response.body["content"];
+          validateMiddlewareValues(response);
+          assert.lengthOf(content.data, 64);
+          const firstBoard = content.data[0];
+          assert.deepEqual(firstBoard.address, "0x40");
+          assert.isNull(firstBoard.alias);
+          assert.isNull(firstBoard.externalId);
+          assert.isNull(firstBoard.subcontrollerId);
+          assert.isArray(firstBoard.pins);
+          assert.notInclude(firstBoard.pins, "0");
+        });
+      });
+    });
+  });
+
+  describe("Output State Routes", async () => {
+    describe("Control Mode", async () => {
+      describe("PUT", async () => {
+        it("should return 200", async () => {
+          assert.equal(app.get("outputList").outputs["1"].state.controlMode, "automatic");
+          const response = await request(server)
+            .put("/api/v2/outputs/1/control-mode")
+            .send({
+              controlMode: "manual",
+            })
+            .expect(200);
+          validateMiddlewareValues(response);
+          assert.equal(app.get("outputList").outputs["1"].state.controlMode, "manual");
+        });
+      });
+    });
+
+    describe("Manual State", async () => {
+      describe("PUT", async () => {
+        it("should return 200", async () => {
+          assert.equal(app.get("outputList").outputs["1"].state.manual.value, 0);
+          const response = await request(server)
+            .put("/api/v2/outputs/1/manual-state")
+            .send({
+              value: 100,
+            })
+            .expect(200);
+          validateMiddlewareValues(response);
+          assert.equal(app.get("outputList").outputs["1"].state.manual.value, 100);
+        });
+      });
+    });
+  });
+});
