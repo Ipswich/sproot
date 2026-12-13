@@ -10,6 +10,7 @@
     "build:docs": "npm run build --workspace=docs",
     "build:client": "npm run build --workspace=common --workspace=client",
     "build:server": "npm run build --workspace=common --workspace=server",
+    "build:esp32": "pio run -d esp32 -e esp32doit-devkit-v1",
     "clean": "npm run clean --workspaces --if-present",
     "coverage": "npm run coverage --workspaces --if-present",
     "prettier:check": "npm run prettier:check --workspaces --if-present",
@@ -21,6 +22,7 @@
     "start:dev:docs": "npm run start --workspace=docs",
     "test": "npm run test --workspaces --if-present",
     "test:api": "npm run test:api --workspace=server",
+    "test:esp32": "pio test -d esp32 -e native",
     "check": "npm run prettier:check && npm run lint && npm test && npm run test:api"
   },
   "author": "Ben Steele",

@@ -2,7 +2,7 @@
 
 Sproot is a greenhouse controller and monitor that runs on a Raspberry Pi. An Express API drives sensors and outputs (relays, PWM, smart plugs, ESP32 subcontrollers) and runs automations; a React client displays and configures them.
 
-Each workspace has its own `AGENTS.md` with details specific to it.
+Each workspace, and `esp32/`, has its own `AGENTS.md` with details specific to it.
 
 ## Layout
 
@@ -13,6 +13,7 @@ Each workspace has its own `AGENTS.md` with details specific to it.
 | `client/` | React 19 + Vite frontend |
 | `docs/` | Docusaurus site with end-user documentation, served at `/docs` |
 | `api_spec/openapi_v2.yaml` | OpenAPI contract for `/api/v2` |
+| `esp32/` | PlatformIO firmware for the ESP32 subcontrollers, with native unit tests; not an npm workspace |
 | `camera/` | Python (FastAPI) camera service, run as its own container |
 | `gateway/` | nginx image that serves the built client and docs and proxies `/api` to the server |
 | `postgres/` | PostgreSQL 18 + TimescaleDB image used by compose and CI |
@@ -34,6 +35,8 @@ npm 12 blocks dependency install scripts unless the root `package.json` `allowSc
 | Check formatting | `npm run prettier:check` |
 | Lint | `npm run lint` |
 | Everything CI checks (format, lint, unit, API) | `npm run check` |
+| ESP32 firmware unit tests (needs `pio`) | `npm run test:esp32` |
+| ESP32 firmware build (needs `pio`) | `npm run build:esp32` |
 | Server dev mode | `npm run start:dev:server` |
 | Client dev server (port 5173) | `npm run start:dev:client` |
 
@@ -59,12 +62,14 @@ The root format check prints one result per workspace; judge it by its exit code
 - Unit tests are `*.spec.ts` files in `test/` folders next to the code, run with mocha and ts-node.
 - API tests live in `server/src/test/`, with one spec file per domain in `server/src/test/api/` (`outputs.spec.ts`, `sensors.spec.ts`, `automations.spec.ts` and so on). They boot the real app against a Postgres database named `sproot-test`, created and migrated automatically, so they need a running Postgres and touch nothing else.
 - All API spec files share one app and one seeded database, and run in no fixed order. Keep each file independent: clean up what a test creates, and use the id a create request returns instead of assuming the next id.
+- ESP32 firmware tests are PlatformIO Unity tests in `esp32/test/`, run on the host with `npm run test:esp32`. They are not part of `npm test`, since they need PlatformIO. See `esp32/AGENTS.md`.
 - The client has no automated tests. Verify client changes in the browser through the dev server.
 - Every change to server code comes with tests, including small fixes made along the way. Add or update unit tests for the code you changed, and add API tests to the matching file in `server/src/test/api/` when the change can be reached through `/api/v2`. Cover the failure paths (validation errors, missing records) as well as the success path.
 
 ## CI and releases
 
 - `Test.yaml`, on every push: Prettier check, ESLint, and the unit and API tests (against a Postgres container) as parallel jobs. Each job has a 5 minute limit. A new push to the same branch cancels the run still in progress.
+- `Firmware.yaml`, on pushes that touch `esp32/`: the firmware's native unit tests (5 minute limit) and a full ESP32 build (10 minute limit, since a cold toolchain download is slow).
 - `SystemTest.yaml`, on pull requests to `main`: builds and starts the production compose stack.
 - `Publish-Release.yaml`, on `v*` tags: the tag must match the root `package.json` version and point to a commit on `main`. Builds and pushes `ghcr.io/ipswich/sproot-server`, `-client`, `-camera` and `-postgres`, reusing unchanged layers from a `:buildcache` tag on each image.
 - Dependabot (`.github/dependabot.yml`) opens weekly pull requests to update the GitHub Actions used in the workflows.
