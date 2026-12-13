@@ -3,7 +3,9 @@
 #include <ArduinoJson.h>
 #include <ESPAsyncWebServer.h>
 
-#include "utils/i2cUtils.h"
+#include <I2cAddress.h>
+#include <RequestParsing.h>
+
 #include "outputs/Pca9685.h"
 
 void handlePCA9685Put(AsyncWebServerRequest *request, uint8_t *data, size_t len, size_t index, size_t total)
@@ -44,41 +46,27 @@ void handlePCA9685Put(AsyncWebServerRequest *request, uint8_t *data, size_t len,
   }
   int value = doc["value"];
 
-  // Extract address and pin from URL
-  String url = request->url();
-
-  String before = url.substring(0, url.lastIndexOf('/'));
-  int prevSlash = before.lastIndexOf('/');
-  String addressStr = before.substring(prevSlash + 1);
-  if (addressStr == "pca9685")
+  DevicePin target = parsePca9685Path(request->url().c_str());
+  switch (target.error)
   {
+  case PathError::MissingPin:
     request->send(400, "application/json", "{\"error\":\"Missing PCA9685 pin\"}");
     return;
-  }
-
-  // Get address
-  uint8_t address = validateI2CHexAddress(addressStr, 0x40, 0x7F);
-  if (address == 0)
-  {
+  case PathError::InvalidAddress:
     request->send(400, "application/json", "{\"error\":\"Invalid PCA9685 address\"}");
     return;
-  }
-
-  // Get pin
-  String pinStr = url.substring(url.lastIndexOf('/') + 1);
-  if ((pinStr.length() == 2 && pinStr.charAt(0) != '1') ||
-      (pinStr.length() == 2 && pinStr.charAt(0) == '1' && pinStr.charAt(1) > '5') ||
-      (pinStr.length() == 1 && (pinStr.charAt(0) < '0' || pinStr.charAt(0) > '9')))
-  {
+  case PathError::InvalidPin:
     request->send(400, "application/json", "{\"error\":\"Invalid PCA9685 pin\"}");
     return;
+  case PathError::None:
+    break;
   }
-  uint8_t pin = (uint8_t)strtoul(pinStr.c_str(), nullptr, 0);
+  uint8_t address = target.address;
+  uint8_t pin = target.pin;
 
-  // Validate inputs
-  if (value < 0 || value > 100)
+  if (!isValidPca9685Percentage(value))
   {
-    request->send(400, "application/json", "{\"error\":\"invalid pin or value\"}");
+    request->send(400, "application/json", "{\"error\":\"value must be between 0 and 100\"}");
     return;
   }
 
@@ -102,7 +90,7 @@ void handlePCA9685Get(AsyncWebServerRequest *request)
   String addressStr = url.substring(url.lastIndexOf('/') + 1);
 
   // Get address
-  uint8_t address = validateI2CHexAddress(addressStr, 0x40, 0x7F);
+  uint8_t address = parseI2CHexAddress(addressStr.c_str(), 0x40, 0x7F);
   if (address == 0)
   {
     request->send(400, "application/json", "{\"error\":\"Invalid PCA9685 address\"}");

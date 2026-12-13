@@ -1,0 +1,46 @@
+# esp32/AGENTS.md
+
+PlatformIO firmware for the ESP32 subcontrollers (Arduino framework). The Sproot server talks to it over HTTP. See the root `AGENTS.md` for repository rules.
+
+## Layout
+
+| Path | What it is |
+|---|---|
+| `lib/sproot_core/` | Plain C++ with no Arduino or hardware includes: parsing, validation and other logic. Built for the ESP32 and for native tests |
+| `src/` | Arduino code: `main.cpp` (Wi-Fi mode switching), `servers/` (route setup), `handlers/` (HTTP handlers), `sensors/` and `outputs/` (drivers), `otaUpdates/` |
+| `test/test_<name>/test_main.cpp` | Unity tests, one executable per folder, run on the host |
+
+## Commands
+
+All commands need PlatformIO's `pio` on the `PATH`. The development container has it; for a host install see the README's "The ESP32 firmware" section. The root `package.json` wraps the two common ones: `npm run test:esp32` and `npm run build:esp32`.
+
+Run these from `esp32/`:
+
+| Task | Command |
+|---|---|
+| Unit tests (on this machine, no board needed) | `pio test -e native` |
+| One test suite | `pio test -e native -f test_i2c_address` |
+| Build firmware | `pio run -e esp32doit-devkit-v1` |
+| Flash a connected board | `pio run -e esp32doit-devkit-v1 -t upload` |
+| Serial output from a connected board | `pio device monitor` |
+
+Run `pio test` with `-e native`. Without it PlatformIO also tries the ESP32 environment, which needs a board connected.
+
+## Platform version
+
+`platformio.ini` pins `espressif32@6.13.0`: Arduino core 2.0.17 on ESP-IDF v4.4.7, the same core the deployed images were built with. Newer platform majors switch to Arduino core 3 or 4, which drop headers this code uses (`mbedtls/sha256.h`) and change the image the devices receive over OTA, so moving to one needs testing on a device.
+
+## Testing
+
+- Logic goes in `lib/sproot_core/` and gets a native test. Keep it free of `Arduino.h`, `String` and hardware libraries: take `const char *` and plain integers, and return a result the caller turns into an HTTP response.
+- Handlers and drivers in `src/` stay thin: read the request, call `sproot_core`, call the hardware, send the response.
+- A new test suite is a new folder `test/test_<name>/` with a `test_main.cpp` that defines `setUp`, `tearDown` and `main`. Each folder builds as its own program.
+- Cover the rejection paths (bad addresses, out-of-range pins, malformed input) as well as the success path.
+
+## CI
+
+`.github/workflows/Firmware.yaml` runs on pushes that touch `esp32/`: the native tests, and a full firmware build.
+
+## Releases
+
+The server serves the flashed image from `server/static/firmware/esp32/`, described by its `manifest.json`. Bump `src/Version.h` when publishing a new image there; devices only update to a higher version.

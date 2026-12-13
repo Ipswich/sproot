@@ -2,6 +2,7 @@
 
 #include <OneWire.h>
 #include <DallasTemperature.h>
+#include <Ds18b20Address.h>
 
 // ===== Hardware Config =====
 #define ONE_WIRE_BUS 4 // DS18B20 Pin
@@ -14,13 +15,8 @@ DallasTemperature ds18b20(&oneWire);
 String readDS18B20ByAddress(const String& address) {
   DeviceAddress addr;
 
-  if (address.length() != 16) {
-    return "{\"error\":\"Invalid address length\"}";
-  }
-  
-  for (uint8_t i = 0; i < 8; i++) {
-    String byteString = address.substring(i * 2, i * 2 + 2);
-    addr[i] = (uint8_t) strtoul(byteString.c_str(), nullptr, 16);
+  if (!parseDs18b20Address(address.c_str(), addr)) {
+    return "{\"error\":\"Invalid address\"}";
   }
 
   if (!ds18b20.isConnected(addr)) {
@@ -47,11 +43,10 @@ String getDS1820AddressesJson() {
   for (int i = 0; i < count; i++) {
     if (ds18b20.getAddress(addr, i)) {
       if (i > 0) addressesJsonString += ",";
+      char addressText[17];
+      formatDs18b20Address(addr, addressText);
       addressesJsonString += "\"";
-      for (uint8_t j = 0; j < 8; j++) {
-        if (addr[j] < 16) addressesJsonString += "0";
-        addressesJsonString += String(addr[j], HEX);
-      }
+      addressesJsonString += addressText;
       addressesJsonString += "\"";
     }
   }
