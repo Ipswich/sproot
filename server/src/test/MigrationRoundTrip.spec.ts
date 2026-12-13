@@ -81,6 +81,31 @@ async function snapshotSchemaAsync(connection: Knex): Promise<SchemaSnapshot> {
   return snapshot;
 }
 
+/**
+ * Unschedules the database's TimescaleDB jobs and waits for any run in progress, so the background
+ * scheduler cannot refresh a continuous aggregate while a migration drops it.
+ */
+async function pauseBackgroundJobsAsync(connection: Knex): Promise<void> {
+  if ((await connection("pg_extension").where("extname", "timescaledb").first()) == null) {
+    return;
+  }
+  await connection.raw(
+    `SELECT alter_job(job_id, scheduled => false)
+     FROM timescaledb_information.jobs WHERE job_id >= 1000 AND scheduled`,
+  );
+  for (let attempt = 0; attempt < 600; attempt++) {
+    const result = await connection.raw<{ rows: { running: number }[] }>(
+      `SELECT count(*)::int AS running
+       FROM timescaledb_information.job_stats WHERE job_status = 'Running'`,
+    );
+    if (result.rows[0]!.running === 0) {
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error("TimescaleDB jobs were still running after 60 seconds");
+}
+
 describe("Migration round trip", function () {
   this.timeout(120000);
 
@@ -128,12 +153,14 @@ describe("Migration round trip", function () {
     const snapshots: SchemaSnapshot[] = [await snapshotSchemaAsync(db)];
     for (let index = 0; index < migrationNames.length; index++) {
       await db.migrate.up();
+      await pauseBackgroundJobsAsync(db);
       snapshots.push(await snapshotSchemaAsync(db));
     }
 
     const rollbackDifferences: Record<string, ReturnType<typeof diffSnapshots>> = {};
     for (let index = migrationNames.length - 1; index > irreversibleIndex; index--) {
       await db.migrate.down();
+      await pauseBackgroundJobsAsync(db);
       const difference = diffSnapshots(snapshots[index]!, await snapshotSchemaAsync(db));
       if (Object.keys(difference).length > 0) {
         rollbackDifferences[migrationNames[index]!] = difference;
@@ -146,6 +173,7 @@ describe("Migration round trip", function () {
     );
 
     await db.migrate.latest();
+    await pauseBackgroundJobsAsync(db);
     assert.deepEqual(
       diffSnapshots(snapshots[migrationNames.length]!, await snapshotSchemaAsync(db)),
       {},
@@ -156,12 +184,14 @@ describe("Migration round trip", function () {
   it("refuses to roll back the irreversible migration and leaves the schema as it was", async () => {
     const db = scratchConnection!;
     await db.migrate.latest();
+    await pauseBackgroundJobsAsync(db);
     while (true) {
       const [completed] = (await db.migrate.list()) as [{ name: string }[], unknown];
       if (completed.at(-1)?.name === IRREVERSIBLE_MIGRATION) {
         break;
       }
       await db.migrate.down();
+      await pauseBackgroundJobsAsync(db);
     }
     const before = await snapshotSchemaAsync(db);
 
