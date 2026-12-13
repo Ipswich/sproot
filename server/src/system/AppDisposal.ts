@@ -13,6 +13,7 @@ export async function disposeAppAsync(app: Express): Promise<void> {
   await app.get(DI_KEYS.DatabaseUpdateCronJob)?.stop();
   await app.get(DI_KEYS.AutomationsCronJob)?.stop();
   await app.get(DI_KEYS.BackupCronJob)?.stop();
+  await app.get(DI_KEYS.HistoryPurgeCronJob)?.stop();
   try {
     await app.get(DI_KEYS.CameraManager)?.[Symbol.asyncDispose]();
     await app.get(DI_KEYS.SensorList)?.[Symbol.asyncDispose]();

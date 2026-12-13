@@ -43,6 +43,7 @@ describe("AppDisposal", () => {
       DI_KEYS.DatabaseUpdateCronJob,
       DI_KEYS.AutomationsCronJob,
       DI_KEYS.BackupCronJob,
+      DI_KEYS.HistoryPurgeCronJob,
     ].map((key) => {
       const cronJob = { stop: sinon.stub().resolves() };
       app.set(key, cronJob);

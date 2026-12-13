@@ -429,6 +429,21 @@ describe("API Tests", async function () {
             validateMiddlewareValues(response);
             assert.lengthOf(Object.keys(app.get("outputList").outputs), 2);
           });
+
+          it("should queue the output's history for purging", async () => {
+            const queue = await app.get(DI_KEYS.SprootDB).historyPurge.getQueueAsync();
+            assert.isTrue(
+              queue.some(
+                (entry: { historyTable: string; deviceId: number }) =>
+                  entry.historyTable === "output_data" && entry.deviceId === 6,
+              ),
+            );
+          });
+
+          it("should return 404 for an output that was already deleted", async () => {
+            const response = await request(server).delete("/api/v2/outputs/6").expect(404);
+            validateMiddlewareValues(response);
+          });
         });
       });
     });
@@ -1597,6 +1612,21 @@ describe("API Tests", async function () {
             const response = await request(server).delete("/api/v2/sensors/5").expect(200);
             validateMiddlewareValues(response);
             assert.lengthOf(Object.keys(app.get("sensorList").sensors), 4);
+          });
+
+          it("should queue the sensor's history for purging", async () => {
+            const queue = await app.get(DI_KEYS.SprootDB).historyPurge.getQueueAsync();
+            assert.isTrue(
+              queue.some(
+                (entry: { historyTable: string; deviceId: number }) =>
+                  entry.historyTable === "sensor_data" && entry.deviceId === 5,
+              ),
+            );
+          });
+
+          it("should return 404 for a sensor that was already deleted", async () => {
+            const response = await request(server).delete("/api/v2/sensors/5").expect(404);
+            validateMiddlewareValues(response);
           });
         });
       });
