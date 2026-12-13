@@ -9,6 +9,8 @@
 
 #include <FirmwareDownload.h>
 
+#include "Version.h"
+
 static const uint32_t kHttpTimeoutMs = 5000;
 static const uint32_t kDownloadStallTimeoutMs = 15000;
 static const uint32_t kRestartDelayMs = 1000;
@@ -19,8 +21,14 @@ static portMUX_TYPE otaMessageLock = portMUX_INITIALIZER_UNLOCKED;
 
 struct OtaParams
 {
-  String firmwareUrl;
-  String expectedSha;
+  String host;
+};
+
+struct Manifest
+{
+  String version;
+  String sha256;
+  String path;
 };
 
 class Sha2Hasher : public Sha256Hasher
@@ -63,7 +71,7 @@ String getOTAUpdateResultMessage()
   return String(message);
 }
 
-bool fetchManifest(const String &manifestUrl, Manifest &manifest)
+static bool fetchManifest(const String &manifestUrl, Manifest &manifest)
 {
   HTTPClient client;
   client.setConnectTimeout(kHttpTimeoutMs);
@@ -183,24 +191,46 @@ static void runUpdate(const String &firmwareUrl, const String &expectedSha)
   ESP.restart();
 }
 
+static void checkAndRunUpdate(const String &host)
+{
+  setOTAUpdateResult(1, "Fetching manifest");
+  Manifest manifest;
+  if (!fetchManifest("http://" + host + "/api/v2/subcontrollers/firmware/esp32/manifest", manifest))
+  {
+    setOTAUpdateResult(-1, "Failed to fetch manifest");
+    return;
+  }
+
+  ManifestError manifestError =
+      checkManifest(manifest.version.c_str(), manifest.sha256.c_str(), manifest.path.c_str(), VERSION);
+  if (manifestError != ManifestError::None)
+  {
+    setOTAUpdateResult(-1, manifestErrorMessage(manifestError));
+    return;
+  }
+
+  setOTAUpdateResult(1, "Downloading " + manifest.version);
+  runUpdate("http://" + host + manifest.path, manifest.sha256);
+}
+
 static void otaTask(void *param)
 {
   OtaParams *params = static_cast<OtaParams *>(param);
-  runUpdate(params->firmwareUrl, params->expectedSha);
+  checkAndRunUpdate(params->host);
   delete params;
   vTaskDelete(NULL);
 }
 
-OtaStartResult startOTAUpdate(const String &firmwareUrl, const String &expectedSha)
+OtaStartResult startOTAUpdate(const String &host)
 {
   int previous = otaUpdateResult;
   if (previous == 1 || previous == 2 || !otaUpdateResult.compare_exchange_strong(previous, 1))
   {
     return OtaStartResult::AlreadyRunning;
   }
-  setOTAUpdateResult(1, "OTA update in progress");
+  setOTAUpdateResult(1, "Starting update");
 
-  OtaParams *params = new OtaParams{firmwareUrl, expectedSha};
+  OtaParams *params = new OtaParams{host};
   if (xTaskCreatePinnedToCore(otaTask, "OTAUpdate", 8192, params, 1, NULL, 1) != pdPASS)
   {
     delete params;

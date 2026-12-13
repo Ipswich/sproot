@@ -1,9 +1,7 @@
 #include "handlers/SystemHandlers.h"
 #include "otaUpdates/otaUpdates.h"
-#include "Version.h"
 
 #include <FirmwareDownload.h>
-#include <VersionCompare.h>
 
 #include <ArduinoJson.h>
 #include <ESPAsyncWebServer.h>
@@ -84,13 +82,15 @@ void handleTriggerOTAUpdatePost(AsyncWebServerRequest *request, uint8_t *data, s
     return;
   }
 
-  const char *host_c = doc["host"];
-  if (!host_c || host_c[0] == '\0') {
+  const char *host = doc["host"];
+  if (!host || host[0] == '\0') {
     request->send(400, "application/json", "{\"status\":\"missing host\"}");
     return;
   }
-
-  String host = String(host_c);
+  if (!isValidUpdateHost(host)) {
+    request->send(400, "application/json", "{\"status\":\"invalid host\"}");
+    return;
+  }
 
   // if (request->header("Authorization") != "Bearer " + token)
   // {
@@ -99,29 +99,7 @@ void handleTriggerOTAUpdatePost(AsyncWebServerRequest *request, uint8_t *data, s
   //   return;
   // }
 
-  String manifestUrl = "http://" + host + "/api/v2/subcontrollers/firmware/esp32/manifest";
-  Manifest manifest;
-  if (!fetchManifest(manifestUrl, manifest))
-  {
-    request->send(502, "application/json", "{\"status\": \"Failed to fetch manifest\"}");
-    return;
-  }
-
-  ManifestError manifestError = checkManifest(manifest.version.c_str(), manifest.sha256.c_str(), manifest.path.c_str());
-  if (manifestError != ManifestError::None)
-  {
-    request->send(502, "application/json", "{\"status\": \"" + String(manifestErrorMessage(manifestError)) + "\"}");
-    return;
-  }
-
-  if (!isNewerVersion(manifest.version.c_str(), VERSION))
-  {
-    request->send(400, "application/json", "{\"status\": \"Device already has the latest firmware.\"}");
-    return;
-  }
-
-  String firmwareUrl = "http://" + host + manifest.path;
-  switch (startOTAUpdate(firmwareUrl, manifest.sha256))
+  switch (startOTAUpdate(String(host)))
   {
   case OtaStartResult::Started:
     request->send(202, "application/json", "{\"status\": \"started\"}");

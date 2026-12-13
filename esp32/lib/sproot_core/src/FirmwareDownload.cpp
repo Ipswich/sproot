@@ -3,6 +3,8 @@
 #include <cctype>
 #include <cstring>
 
+#include "VersionCompare.h"
+
 FirmwareDownload::FirmwareDownload(Sha256Hasher &hasher, const char *expectedSha256, int32_t contentLength,
                                    uint32_t now, uint32_t stallTimeoutMs)
     : hasher_(hasher), contentLength_(contentLength), lastDataAt_(now), stallTimeoutMs_(stallTimeoutMs)
@@ -64,6 +66,28 @@ DownloadResult FirmwareDownload::finish()
   return DownloadResult::Complete;
 }
 
+bool isValidUpdateHost(const char *host)
+{
+  if (!host)
+  {
+    return false;
+  }
+  size_t length = std::strlen(host);
+  if (length == 0 || length > 255)
+  {
+    return false;
+  }
+  for (size_t i = 0; i < length; ++i)
+  {
+    unsigned char c = static_cast<unsigned char>(host[i]);
+    if (!std::isalnum(c) && c != '.' && c != '-' && c != '_' && c != ':' && c != '[' && c != ']')
+    {
+      return false;
+    }
+  }
+  return true;
+}
+
 bool isSha256Hex(const char *text)
 {
   if (!text || std::strlen(text) != 64)
@@ -80,7 +104,7 @@ bool isSha256Hex(const char *text)
   return true;
 }
 
-ManifestError checkManifest(const char *version, const char *sha256, const char *path)
+ManifestError checkManifest(const char *version, const char *sha256, const char *path, const char *currentVersion)
 {
   if (!version || version[0] == '\0')
   {
@@ -101,6 +125,10 @@ ManifestError checkManifest(const char *version, const char *sha256, const char 
       return ManifestError::InvalidPath;
     }
   }
+  if (!isNewerVersion(version, currentVersion))
+  {
+    return ManifestError::NotNewer;
+  }
   return ManifestError::None;
 }
 
@@ -116,6 +144,8 @@ const char *manifestErrorMessage(ManifestError error)
     return "Manifest sha256 is not 64 hex characters";
   case ManifestError::InvalidPath:
     return "Manifest path must start with / and contain no spaces";
+  case ManifestError::NotNewer:
+    return "Device already has the latest firmware";
   }
   return "Invalid manifest";
 }

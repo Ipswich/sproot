@@ -175,37 +175,78 @@ void test_stall_timer_survives_millis_wraparound()
 
 void test_accepts_a_valid_manifest()
 {
-  TEST_ASSERT_TRUE(checkManifest("1.2.3", kAbcSha256, "/api/v2/subcontrollers/firmware/esp32/binary") ==
+  TEST_ASSERT_TRUE(checkManifest("1.2.3", kAbcSha256, "/api/v2/subcontrollers/firmware/esp32/binary", "v1.0.0") ==
                    ManifestError::None);
-  TEST_ASSERT_TRUE(checkManifest("1.2.3", kAbcSha256Upper, "/firmware.bin") == ManifestError::None);
+  TEST_ASSERT_TRUE(checkManifest("1.2.3", kAbcSha256Upper, "/firmware.bin", "v1.0.0") == ManifestError::None);
 }
 
 void test_rejects_a_missing_version()
 {
-  TEST_ASSERT_TRUE(checkManifest("", kAbcSha256, "/firmware.bin") == ManifestError::MissingVersion);
-  TEST_ASSERT_TRUE(checkManifest(nullptr, kAbcSha256, "/firmware.bin") == ManifestError::MissingVersion);
+  TEST_ASSERT_TRUE(checkManifest("", kAbcSha256, "/firmware.bin", "v1.0.0") == ManifestError::MissingVersion);
+  TEST_ASSERT_TRUE(checkManifest(nullptr, kAbcSha256, "/firmware.bin", "v1.0.0") == ManifestError::MissingVersion);
 }
 
 void test_rejects_a_bad_sha()
 {
-  TEST_ASSERT_TRUE(checkManifest("1.2.3", "", "/firmware.bin") == ManifestError::InvalidSha256);
-  TEST_ASSERT_TRUE(checkManifest("1.2.3", nullptr, "/firmware.bin") == ManifestError::InvalidSha256);
-  TEST_ASSERT_TRUE(checkManifest("1.2.3", "ba7816bf", "/firmware.bin") == ManifestError::InvalidSha256);
+  TEST_ASSERT_TRUE(checkManifest("1.2.3", "", "/firmware.bin", "v1.0.0") == ManifestError::InvalidSha256);
+  TEST_ASSERT_TRUE(checkManifest("1.2.3", nullptr, "/firmware.bin", "v1.0.0") == ManifestError::InvalidSha256);
+  TEST_ASSERT_TRUE(checkManifest("1.2.3", "ba7816bf", "/firmware.bin", "v1.0.0") == ManifestError::InvalidSha256);
   // 64 characters, but the last one is not hex.
   TEST_ASSERT_TRUE(checkManifest("1.2.3", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ag",
-                                 "/firmware.bin") == ManifestError::InvalidSha256);
+                                 "/firmware.bin", "v1.0.0") == ManifestError::InvalidSha256);
   // 65 hex characters.
   TEST_ASSERT_TRUE(checkManifest("1.2.3", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad0",
-                                 "/firmware.bin") == ManifestError::InvalidSha256);
+                                 "/firmware.bin", "v1.0.0") == ManifestError::InvalidSha256);
 }
 
 void test_rejects_a_bad_path()
 {
-  TEST_ASSERT_TRUE(checkManifest("1.2.3", kAbcSha256, "") == ManifestError::InvalidPath);
-  TEST_ASSERT_TRUE(checkManifest("1.2.3", kAbcSha256, nullptr) == ManifestError::InvalidPath);
-  TEST_ASSERT_TRUE(checkManifest("1.2.3", kAbcSha256, "firmware.bin") == ManifestError::InvalidPath);
-  TEST_ASSERT_TRUE(checkManifest("1.2.3", kAbcSha256, "http://other/firmware.bin") == ManifestError::InvalidPath);
-  TEST_ASSERT_TRUE(checkManifest("1.2.3", kAbcSha256, "/firm ware.bin") == ManifestError::InvalidPath);
+  TEST_ASSERT_TRUE(checkManifest("1.2.3", kAbcSha256, "", "v1.0.0") == ManifestError::InvalidPath);
+  TEST_ASSERT_TRUE(checkManifest("1.2.3", kAbcSha256, nullptr, "v1.0.0") == ManifestError::InvalidPath);
+  TEST_ASSERT_TRUE(checkManifest("1.2.3", kAbcSha256, "firmware.bin", "v1.0.0") == ManifestError::InvalidPath);
+  TEST_ASSERT_TRUE(checkManifest("1.2.3", kAbcSha256, "http://other/firmware.bin", "v1.0.0") == ManifestError::InvalidPath);
+  TEST_ASSERT_TRUE(checkManifest("1.2.3", kAbcSha256, "/firm ware.bin", "v1.0.0") == ManifestError::InvalidPath);
+}
+
+void test_rejects_a_version_that_is_not_newer()
+{
+  TEST_ASSERT_TRUE(checkManifest("1.0.0", kAbcSha256, "/firmware.bin", "v1.0.0") == ManifestError::NotNewer);
+  TEST_ASSERT_TRUE(checkManifest("0.9.9", kAbcSha256, "/firmware.bin", "v1.0.0") == ManifestError::NotNewer);
+  TEST_ASSERT_TRUE(checkManifest("v1.0.1", kAbcSha256, "/firmware.bin", "v1.0.0") == ManifestError::None);
+}
+
+void test_field_errors_are_reported_before_the_version_comparison()
+{
+  TEST_ASSERT_TRUE(checkManifest("0.1.0", "", "/firmware.bin", "v1.0.0") == ManifestError::InvalidSha256);
+  TEST_ASSERT_TRUE(checkManifest("0.1.0", kAbcSha256, "", "v1.0.0") == ManifestError::InvalidPath);
+}
+
+// ===== Update host =====
+
+void test_accepts_update_hosts_the_server_sends()
+{
+  TEST_ASSERT_TRUE(isValidUpdateHost("sproot.local"));
+  TEST_ASSERT_TRUE(isValidUpdateHost("sproot.local:3000"));
+  TEST_ASSERT_TRUE(isValidUpdateHost("192.168.1.20:80"));
+  TEST_ASSERT_TRUE(isValidUpdateHost("[fe80::1]:80"));
+  TEST_ASSERT_TRUE(isValidUpdateHost("green_house-1"));
+}
+
+void test_rejects_update_hosts_that_would_change_the_url()
+{
+  TEST_ASSERT_FALSE(isValidUpdateHost(""));
+  TEST_ASSERT_FALSE(isValidUpdateHost(nullptr));
+  TEST_ASSERT_FALSE(isValidUpdateHost("sproot.local/evil"));
+  TEST_ASSERT_FALSE(isValidUpdateHost("user@sproot.local"));
+  TEST_ASSERT_FALSE(isValidUpdateHost("sproot local"));
+  TEST_ASSERT_FALSE(isValidUpdateHost("sproot.local?x=1"));
+}
+
+void test_rejects_update_hosts_over_255_characters()
+{
+  std::string longest(255, 'a');
+  TEST_ASSERT_TRUE(isValidUpdateHost(longest.c_str()));
+  TEST_ASSERT_FALSE(isValidUpdateHost((longest + "a").c_str()));
 }
 
 void test_manifest_error_messages()
@@ -215,6 +256,7 @@ void test_manifest_error_messages()
                            manifestErrorMessage(ManifestError::InvalidSha256));
   TEST_ASSERT_EQUAL_STRING("Manifest path must start with / and contain no spaces",
                            manifestErrorMessage(ManifestError::InvalidPath));
+  TEST_ASSERT_EQUAL_STRING("Device already has the latest firmware", manifestErrorMessage(ManifestError::NotNewer));
 }
 
 int main(int, char **)
@@ -238,6 +280,11 @@ int main(int, char **)
   RUN_TEST(test_rejects_a_missing_version);
   RUN_TEST(test_rejects_a_bad_sha);
   RUN_TEST(test_rejects_a_bad_path);
+  RUN_TEST(test_rejects_a_version_that_is_not_newer);
+  RUN_TEST(test_field_errors_are_reported_before_the_version_comparison);
+  RUN_TEST(test_accepts_update_hosts_the_server_sends);
+  RUN_TEST(test_rejects_update_hosts_that_would_change_the_url);
+  RUN_TEST(test_rejects_update_hosts_over_255_characters);
   RUN_TEST(test_manifest_error_messages);
   return UNITY_END();
 }

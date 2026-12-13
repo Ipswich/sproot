@@ -63,13 +63,23 @@ enum class ManifestError
   None,
   MissingVersion,
   InvalidSha256,
-  InvalidPath
+  InvalidPath,
+  NotNewer
 };
 
-/** Checks the fields of the server's firmware manifest: a version, a 64-character hex SHA-256 and a path starting with "/". */
-ManifestError checkManifest(const char *version, const char *sha256, const char *path);
+/**
+ * Checks the fields of the server's firmware manifest: a version higher than `currentVersion`, a 64-character
+ * hex SHA-256 and a path starting with "/".
+ */
+ManifestError checkManifest(const char *version, const char *sha256, const char *path, const char *currentVersion);
 
 const char *manifestErrorMessage(ManifestError error);
+
+/**
+ * Returns true for a host to fetch firmware from, as the server sends it from its Host header: a name or IP
+ * address with an optional port, such as "sproot.local:3000" or "[fe80::1]:80". At most 255 characters.
+ */
+bool isValidUpdateHost(const char *host);
 
 /** Returns true for exactly 64 hex characters, upper or lower case. */
 bool isSha256Hex(const char *text);
