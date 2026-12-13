@@ -88,13 +88,7 @@ The server hands out whatever firmware is committed in `server/static/firmware/e
 2. Run `npm run release:esp32` from the repository root. It builds the firmware, copies `firmware.bin`, `bootloader.bin`, `partitions.bin` and `boot_app0.bin` into `server/static/firmware/esp32/`, and rewrites `manifest.json` with the new version and the SHA-256 of `firmware.bin`, which devices check before installing.
 3. Commit `esp32/src/Version.h` and `server/static/firmware/esp32/` together. Once a server running that commit is deployed, its subcontrollers page offers the update.
 
-Usually only `firmware.bin` and `manifest.json` change. The other three files come from the pinned ESP32 platform and only change when it does.
-
-#### Partition table
-
-The firmware uses the framework's `min_spiffs.csv` partition table (`board_build.partitions` in `esp32/platformio.ini`): two 1.9 MB app slots for over-the-air updates and a small, unused SPIFFS partition. A device's partition table is only written when it is flashed over USB, through the browser flasher or `pio run -t upload`; over-the-air updates replace the app and leave the table alone.
-
-Devices flashed before the firmware moved to `min_spiffs.csv` still have the default table, whose app slots are 1.25 MB (`0x140000` bytes), and cannot install a larger image over the air. Until every device has been re-flashed over USB once, `firmware.bin` has to stay within that limit: `npm run release:esp32` refuses to publish a larger image, and the firmware CI build fails on one. The browser flasher erases the whole device first, so a device re-flashed that way needs its Wi-Fi details entered again through its setup hotspot.
+Usually only `firmware.bin` and `manifest.json` change. The other three come from the pinned ESP32 platform and the partition table set in `esp32/platformio.ini`, and only change when one of those does.
 
 ### Over SSH
 

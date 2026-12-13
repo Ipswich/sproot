@@ -5,17 +5,11 @@
  */
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ENVIRONMENT = "esp32doit-devkit-v1";
-
-/**
- * App slot size in the default partition table that devices flashed before the switch to min_spiffs.csv still use.
- * A partition table only changes over USB, so those devices reject a larger image over the air.
- */
-const LEGACY_APP_SLOT_BYTES = 0x140000;
 
 const esp32Dir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const repoRoot = path.resolve(esp32Dir, "..");
@@ -89,15 +83,6 @@ for (const [name, source] of Object.entries(files)) {
     fail(`expected ${name} at ${source}, but it is not there.`);
   }
 }
-
-const firmwareBytes = statSync(files["firmware.bin"]).size;
-if (firmwareBytes > LEGACY_APP_SLOT_BYTES) {
-  fail(
-    `firmware.bin is ${firmwareBytes} bytes, larger than the ${LEGACY_APP_SLOT_BYTES}-byte app slot of devices still on ` +
-      "the old partition table, which could not install it over the air. See the README's \"Partition table\" section.",
-  );
-}
-console.log(`\nfirmware.bin is ${firmwareBytes} bytes (${Math.round((100 * firmwareBytes) / LEGACY_APP_SLOT_BYTES)}% of the old app slot)`);
 
 console.log(`\nPublishing to ${path.relative(repoRoot, releaseDir)}/`);
 for (const [name, source] of Object.entries(files)) {

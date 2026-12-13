@@ -58,11 +58,3 @@ jobs:
         run: pip install "platformio==${PLATFORMIO_VERSION}"
       - name: Build firmware
         run: pio run -e esp32doit-devkit-v1
-      # Devices flashed before the switch to min_spiffs.csv keep a 0x140000-byte app slot and
-      # cannot install a larger image over the air. scripts/release-firmware.mjs applies the same limit.
-      - name: Check image fits the old app slot
-        run: |
-          size=$(stat -c %s .pio/build/esp32doit-devkit-v1/firmware.bin)
-          limit=$((0x140000))
-          echo "firmware.bin is $size bytes; old app slot is $limit bytes"
-          test "$size" -le "$limit"

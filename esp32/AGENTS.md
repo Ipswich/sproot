@@ -33,7 +33,7 @@ Run `pio test` with `-e native`. Without it PlatformIO also tries the ESP32 envi
 
 ## Partition table
 
-`board_build.partitions = min_spiffs.csv` gives two 1.9 MB app slots; the firmware uses no filesystem. Devices flashed with the older default table keep 1.25 MB app slots until they are re-flashed over USB, so `firmware.bin` must stay at or below `0x140000` bytes for them to update over the air. `scripts/release-firmware.mjs` and the CI build both enforce that limit. The README's "Partition table" section has the details.
+`board_build.partitions = min_spiffs.csv` gives two 1.9 MB app slots; the firmware uses no filesystem. A partition table is only written over USB; over-the-air updates leave it alone.
 
 ## Testing
 
