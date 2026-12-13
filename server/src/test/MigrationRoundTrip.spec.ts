@@ -1,0 +1,200 @@
+import { assert } from "chai";
+import knex, { Knex } from "knex";
+import { getKnexConfigForEnvironment } from "../knexfile";
+
+const SCRATCH_DATABASE = `sproot-migration-round-trip-${process.pid}`;
+const KNEX_TABLES = ["knex_migrations", "knex_migrations_lock"];
+const IRREVERSIBLE_MIGRATION = "20260428010000_timescale-history.ts";
+
+type SchemaSnapshot = Record<string, string[]>;
+
+/**
+ * Describes everything the migrations create in the public schema, as sorted text, so two
+ * snapshots can be compared with deepEqual. Object ids and generated names that TimescaleDB
+ * assigns afresh on each run are left out.
+ */
+async function snapshotSchemaAsync(connection: Knex): Promise<SchemaSnapshot> {
+  const queries: Record<string, string> = {
+    tables: `
+      SELECT c.relname || ' ' || c.relkind::text AS item
+      FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p', 'v', 'm')`,
+    columns: `
+      SELECT table_name || '.' || column_name || ' ' || data_type
+        || ' nullable=' || is_nullable
+        || ' length=' || coalesce(character_maximum_length::text, '-')
+        || ' default=' || coalesce(column_default, '-') AS item
+      FROM information_schema.columns WHERE table_schema = 'public'`,
+    indexes: `SELECT indexdef AS item FROM pg_indexes WHERE schemaname = 'public'`,
+    constraints: `
+      SELECT conrelid::regclass::text || ' ' || conname || ' ' || pg_get_constraintdef(oid) AS item
+      FROM pg_constraint
+      WHERE connamespace = 'public'::regnamespace`,
+    triggers: `
+      SELECT pg_get_triggerdef(t.oid) AS item
+      FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid
+      WHERE c.relnamespace = 'public'::regnamespace AND NOT t.tgisinternal`,
+    functions: `
+      SELECT p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')' AS item
+      FROM pg_proc p
+      WHERE p.pronamespace = 'public'::regnamespace
+        AND NOT EXISTS (
+          SELECT 1 FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e'
+        )`,
+    types: `
+      SELECT t.typname || ' ' || coalesce(
+        (SELECT string_agg(e.enumlabel, ',' ORDER BY e.enumsortorder)
+         FROM pg_enum e WHERE e.enumtypid = t.oid), '') AS item
+      FROM pg_type t
+      WHERE t.typnamespace = 'public'::regnamespace AND t.typtype IN ('e', 'd')`,
+    sequences: `SELECT sequencename AS item FROM pg_sequences WHERE schemaname = 'public'`,
+    hypertables: `
+      SELECT d.hypertable_name || ' ' || d.column_name || ' ' || coalesce(d.time_interval::text, '-')
+        AS item
+      FROM timescaledb_information.dimensions d
+      WHERE d.hypertable_schema = 'public'`,
+    continuousAggregates: `
+      SELECT view_name || ' materialized_only=' || materialized_only || ' ' || view_definition AS item
+      FROM timescaledb_information.continuous_aggregates
+      WHERE view_schema = 'public'`,
+    jobs: `
+      SELECT j.proc_name || ' ' || j.hypertable_name || ' ' || j.schedule_interval || ' '
+        || (j.config - 'hypertable_id' - 'mat_hypertable_id')::text AS item
+      FROM timescaledb_information.jobs j
+      WHERE j.hypertable_schema = 'public'`,
+  };
+
+  const hasTimescale =
+    (await connection("pg_extension").where("extname", "timescaledb").first()) != null;
+  const snapshot: SchemaSnapshot = {};
+  for (const [name, sql] of Object.entries(queries)) {
+    if (!hasTimescale && ["hypertables", "continuousAggregates", "jobs"].includes(name)) {
+      snapshot[name] = [];
+      continue;
+    }
+    const result = await connection.raw<{ rows: { item: string }[] }>(sql);
+    snapshot[name] = result.rows
+      .map((row) => row.item)
+      .filter((item) => !KNEX_TABLES.some((table) => item.includes(table)))
+      .sort();
+  }
+  return snapshot;
+}
+
+describe("Migration round trip", function () {
+  this.timeout(120000);
+
+  let adminConnection: Knex;
+  let scratchConnection: Knex | undefined;
+  let migrationNames: string[];
+
+  async function dropScratchDatabaseAsync(): Promise<void> {
+    await adminConnection.raw(`DROP DATABASE IF EXISTS "${SCRATCH_DATABASE}" WITH (FORCE)`);
+  }
+
+  before(async () => {
+    const testConfig = getKnexConfigForEnvironment("test")!;
+    const connection = testConfig.connection as Knex.StaticConnectionConfig;
+    adminConnection = knex({
+      ...testConfig,
+      pool: { min: 0, max: 1 },
+      connection: { ...connection, database: "postgres" },
+    });
+    await dropScratchDatabaseAsync();
+    await adminConnection.raw(`CREATE DATABASE "${SCRATCH_DATABASE}"`);
+
+    scratchConnection = knex({
+      ...testConfig,
+      pool: { min: 0, max: 2 },
+      connection: { ...connection, database: SCRATCH_DATABASE },
+    });
+    const [, pending] = (await scratchConnection.migrate.list()) as [unknown, { file: string }[]];
+    migrationNames = pending.map((migration) => migration.file);
+  });
+
+  after(async () => {
+    await scratchConnection?.destroy();
+    if (adminConnection) {
+      await dropScratchDatabaseAsync();
+      await adminConnection.destroy();
+    }
+  });
+
+  it("rolls each migration after the irreversible one back to the schema it started from, then migrates up again", async () => {
+    const db = scratchConnection!;
+    const irreversibleIndex = migrationNames.indexOf(IRREVERSIBLE_MIGRATION);
+    assert.isAtLeast(irreversibleIndex, 0, `${IRREVERSIBLE_MIGRATION} is not a migration`);
+
+    const snapshots: SchemaSnapshot[] = [await snapshotSchemaAsync(db)];
+    for (let index = 0; index < migrationNames.length; index++) {
+      await db.migrate.up();
+      snapshots.push(await snapshotSchemaAsync(db));
+    }
+
+    const rollbackDifferences: Record<string, ReturnType<typeof diffSnapshots>> = {};
+    for (let index = migrationNames.length - 1; index > irreversibleIndex; index--) {
+      await db.migrate.down();
+      const difference = diffSnapshots(snapshots[index]!, await snapshotSchemaAsync(db));
+      if (Object.keys(difference).length > 0) {
+        rollbackDifferences[migrationNames[index]!] = difference;
+      }
+    }
+    assert.deepEqual(
+      rollbackDifferences,
+      {},
+      "These migrations did not roll back to the schema they started from",
+    );
+
+    await db.migrate.latest();
+    assert.deepEqual(
+      diffSnapshots(snapshots[migrationNames.length]!, await snapshotSchemaAsync(db)),
+      {},
+      "Migrating up again after rolling back produced a different schema",
+    );
+  });
+
+  it("refuses to roll back the irreversible migration and leaves the schema as it was", async () => {
+    const db = scratchConnection!;
+    await db.migrate.latest();
+    while (true) {
+      const [completed] = (await db.migrate.list()) as [{ name: string }[], unknown];
+      if (completed.at(-1)?.name === IRREVERSIBLE_MIGRATION) {
+        break;
+      }
+      await db.migrate.down();
+    }
+    const before = await snapshotSchemaAsync(db);
+
+    let rollbackError: unknown;
+    try {
+      await db.migrate.down();
+    } catch (error) {
+      rollbackError = error;
+    }
+
+    assert.instanceOf(rollbackError, Error);
+    assert.include((rollbackError as Error).message, "cannot be rolled back");
+    const [completed] = (await db.migrate.list()) as [{ name: string }[], unknown];
+    assert.equal(completed.at(-1)?.name, IRREVERSIBLE_MIGRATION);
+    assert.deepEqual(diffSnapshots(before, await snapshotSchemaAsync(db)), {});
+    await db.migrate.latest();
+  });
+});
+
+/** Lists, per category, the items only one of the snapshots has. */
+function diffSnapshots(
+  expected: SchemaSnapshot,
+  actual: SchemaSnapshot,
+): Record<string, { missing: string[]; unexpected: string[] }> {
+  const differences: Record<string, { missing: string[]; unexpected: string[] }> = {};
+  for (const category of Object.keys(expected)) {
+    const expectedItems = expected[category] ?? [];
+    const actualItems = actual[category] ?? [];
+    const missing = expectedItems.filter((item) => !actualItems.includes(item));
+    const unexpected = actualItems.filter((item) => !expectedItems.includes(item));
+    if (missing.length > 0 || unexpected.length > 0) {
+      differences[category] = { missing, unexpected };
+    }
+  }
+  return differences;
+}
