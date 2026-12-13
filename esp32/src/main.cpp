@@ -28,7 +28,7 @@ void loadCredentials() {
 void switchToNormalMode() {
   stopSoftAPMode(server, dnsServer);
   WiFi.softAPdisconnect(true);
-  startNormalMode(server);
+  wifiController.mdnsResult(millis(), startNormalMode(server));
 }
 
 void switchToCaptivePortal() {
@@ -53,8 +53,9 @@ void setup()
     WiFi.mode(WIFI_STA);
     WiFi.begin(savedSSID.c_str(), savedPASS.c_str());
     if (WiFi.waitForConnectResult() == WL_CONNECTED) {
-      startNormalMode(server);
+      bool mdnsRunning = startNormalMode(server);
       wifiController.start(ServerMode::Normal, hasCredentials);
+      wifiController.mdnsResult(millis(), mdnsRunning);
       return;
     }
   }
@@ -88,6 +89,9 @@ void loop() {
     case WifiAction::SwitchToSoftAP:
       Serial.println("Wi-Fi connection lost, switching to captive portal mode.\n");
       switchToCaptivePortal();
+      break;
+    case WifiAction::StartMdns:
+      wifiController.mdnsResult(millis(), startMdns());
       break;
     case WifiAction::None:
       break;
