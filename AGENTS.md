@@ -37,6 +37,7 @@ npm 12 blocks dependency install scripts unless the root `package.json` `allowSc
 | Everything CI checks (format, lint, unit, API) | `npm run check` |
 | ESP32 firmware unit tests (needs `pio`) | `npm run test:esp32` |
 | ESP32 firmware build (needs `pio`) | `npm run build:esp32` |
+| Publish an ESP32 firmware release to `server/static/firmware/esp32/` (needs `pio`) | `npm run release:esp32` |
 | Server dev mode | `npm run start:dev:server` |
 | Client dev server (port 5173) | `npm run start:dev:client` |
 

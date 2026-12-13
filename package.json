@@ -11,6 +11,7 @@
     "build:client": "npm run build --workspace=common --workspace=client",
     "build:server": "npm run build --workspace=common --workspace=server",
     "build:esp32": "pio run -d esp32 -e esp32doit-devkit-v1",
+    "release:esp32": "node esp32/scripts/release-firmware.mjs",
     "clean": "npm run clean --workspaces --if-present",
     "coverage": "npm run coverage --workspaces --if-present",
     "prettier:check": "npm run prettier:check --workspaces --if-present",
