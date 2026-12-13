@@ -1,66 +1,70 @@
-import { Bonjour, Browser, Service } from "bonjour-service";
+import makeMdns from "multicast-dns";
 import winston from "winston";
 
 import { MDNS_SERVICE_TYPE } from "@sproot/common/utility/Constants";
+import { MdnsDevice, MdnsDeviceEntry, MdnsDeviceTable } from "./MdnsDeviceTable";
+
+export const MDNS_REFRESH_INTERVAL_MS = 60000;
 
 export class MdnsService implements Disposable {
-  readonly #bonjour: Bonjour = new Bonjour();
-  readonly #browser: Browser;
+  readonly #mdns: makeMdns.MulticastDNS;
+  readonly #table = new MdnsDeviceTable(MDNS_SERVICE_TYPE);
   readonly #logger: winston.Logger;
-  readonly #expireTimer: NodeJS.Timeout;
+  readonly #refreshTimer: NodeJS.Timeout;
 
-  constructor(logger: winston.Logger) {
+  constructor(logger: winston.Logger, createMdns: () => makeMdns.MulticastDNS = makeMdns) {
     this.#logger = logger;
-    this.#browser = this.#bonjour.find({ type: MDNS_SERVICE_TYPE }, (service) => {
-      this.#logger.info(
-        `Discovered MDNS service: ${service.name} at ${service.host}:${service.port}`,
-      );
-    });
+    this.#mdns = createMdns();
 
-    this.#browser.on("down", (service) => {
-      this.#logger.info(`MDNS service expired: ${service.name} at ${service.host}:${service.port}`);
-    });
-
-    this.#expireTimer = setInterval(() => {
-      this.#browser.expire();
-      this.#browser.update();
-    }, 60000);
-  }
-
-  get services(): Service[] {
-    return this.#browser.services;
-  }
-
-  get devices(): { name: string; hostName: string; address: string | string[] }[] {
-    const record: { name: string; hostName: string; address: string | string[] }[] = [];
-    for (const service of this.#browser.services) {
-      if (!service.addresses || service.addresses.length === 0) {
-        continue;
+    this.#mdns.on("response", (packet) => {
+      const { added, changed, removed } = this.#table.apply(packet, Date.now());
+      for (const entry of added) {
+        this.#logger.info(`Discovered MDNS service: ${describe(entry)}`);
       }
-      const host = service.host;
-      const address = service.addresses.length === 1 ? service.addresses[0]! : service.addresses;
-      record.push({ name: service.name, hostName: host, address });
-    }
-    return record;
+      for (const entry of changed) {
+        this.#logger.info(`MDNS service updated: ${describe(entry)}`);
+      }
+      for (const entry of removed) {
+        this.#logger.info(`MDNS service expired: ${entry.name} at ${entry.host}:${entry.port}`);
+      }
+    });
+    this.#mdns.on("error", (error) => {
+      this.#logger.error(`MDNS error: ${error.message}`);
+    });
+
+    this.#query();
+    this.#refreshTimer = setInterval(() => {
+      for (const entry of this.#table.expire(Date.now())) {
+        this.#logger.info(`MDNS service expired: ${entry.name} at ${entry.host}:${entry.port}`);
+      }
+      this.#query();
+    }, MDNS_REFRESH_INTERVAL_MS);
+  }
+
+  get devices(): MdnsDevice[] {
+    return this.#table.devices;
   }
 
   getIPAddressByHostName(hostName: string | null): string | null {
-    if (hostName == null) {
-      return null;
-    }
-    for (const service of this.#browser.services) {
-      if (service.host === hostName) {
-        if (service.addresses && service.addresses.length > 0) {
-          return service.addresses[0]!;
-        }
-      }
-    }
-    return null;
+    return this.#table.getIPAddressByHostName(hostName);
   }
 
   [Symbol.dispose](): void {
-    clearInterval(this.#expireTimer);
-    this.#browser.stop();
-    this.#bonjour.destroy();
+    clearInterval(this.#refreshTimer);
+    this.#mdns.removeAllListeners("response");
+    this.#mdns.destroy();
   }
+
+  #query(): void {
+    this.#mdns.query({ questions: [{ name: this.#table.serviceFqdn, type: "PTR" }] }, (error) => {
+      if (error) {
+        this.#logger.error(`MDNS query failed: ${error.message}`);
+      }
+    });
+  }
+}
+
+function describe(entry: MdnsDeviceEntry): string {
+  const addresses = [...entry.ipv4, ...entry.ipv6].join(", ");
+  return `${entry.name} at ${entry.host}:${entry.port} (${addresses})`;
 }
