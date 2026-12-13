@@ -13,16 +13,21 @@
 
 void setupRoutes(AsyncWebServer& server);
 
-void startNormalMode(AsyncWebServer& server)
+bool startMdns()
+{
+  MDNS.end();
+  String hostname = getDeviceHostname();
+  if (!MDNS.begin(hostname.c_str()) || !MDNS.addService("sproot-device", "tcp", 80)) {
+    Serial.println("Error starting mDNS; will retry");
+    MDNS.end();
+    return false;
+  }
+  return true;
+}
+
+bool startNormalMode(AsyncWebServer& server)
 {
   Serial.println("Starting Normal Mode...");
-  String hostname = getDeviceHostname();
-
-  if (!MDNS.begin(hostname.c_str())) {
-    Serial.println("Error starting mDNS");
-    return;
-  }
-  MDNS.addService("sproot-device", "tcp", 80);
 
   ds18b20.begin();
 
@@ -56,6 +61,8 @@ void startNormalMode(AsyncWebServer& server)
   });
 
   server.begin();
+
+  return startMdns();
 }
 
 void setupRoutes(AsyncWebServer& server) 

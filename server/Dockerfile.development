@@ -7,7 +7,7 @@ RUN set -eux; \
   echo "Acquire::http::No-Cache true;" >> /etc/apt/apt.conf.d/99custom; \
   echo "Acquire::BrokenProxy true;" >> /etc/apt/apt.conf.d/99custom; \
   apt-get update; \
-  apt-get install -y --no-install-recommends ca-certificates curl g++ git gnupg make nano python3 wget; \
+  apt-get install -y --no-install-recommends ca-certificates curl g++ git gnupg make nano python3 python3-venv wget; \
   curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \
     | gpg --dearmor -o /usr/share/keyrings/githubcli-archive-keyring.gpg; \
   echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" > /etc/apt/sources.list.d/github-cli.list; \
@@ -17,6 +17,15 @@ RUN set -eux; \
   apt-get update; \
   apt-get install -y --no-install-recommends gh postgresql-client-18; \
   rm -rf /var/lib/apt/lists/*
+
+# PlatformIO for the ESP32 firmware (npm run test:esp32, npm run build:esp32).
+# Debian's system Python refuses pip installs, so it gets its own venv.
+ARG PLATFORMIO_VERSION=6.2.0
+RUN set -eux; \
+  python3 -m venv /opt/platformio; \
+  /opt/platformio/bin/pip install --no-cache-dir "platformio==${PLATFORMIO_VERSION}"; \
+  ln -s /opt/platformio/bin/pio /usr/local/bin/pio; \
+  ln -s /opt/platformio/bin/platformio /usr/local/bin/platformio
 
 # Copy project
 COPY . /sproot

@@ -2,6 +2,8 @@
 #include "otaUpdates/otaUpdates.h"
 #include "Version.h"
 
+#include <VersionCompare.h>
+
 #include <ESPAsyncWebServer.h>
 #include <Preferences.h>
 

@@ -3,7 +3,7 @@
 #include <HTTPClient.h>
 #include <Update.h>
 #include <ArduinoJson.h>
-#include <mbedtls/sha256.h>
+#include <SHA2Builder.h>
 
 struct Manifest
 {
@@ -13,6 +13,5 @@ struct Manifest
 };
 
 String performOTAUpdate(const String firmwareUrl, const String &expectedSha, const String manifestVersion);
-bool isNewerVersion(const char *latest, const char *current);
 Manifest fetchManifest(const char *manifestUrl);
 

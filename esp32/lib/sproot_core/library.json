@@ -1,0 +1,7 @@
+{
+  "name": "sproot_core",
+  "version": "0.0.0",
+  "description": "Hardware-independent firmware logic, built for the ESP32 and for native unit tests.",
+  "frameworks": "*",
+  "platforms": "*"
+}

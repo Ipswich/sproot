@@ -2,7 +2,7 @@
 #include <ESPAsyncWebServer.h>
 #include <Preferences.h>
 #include <WiFi.h>
-#include "wifi/WifiConnectState.h"
+#include "wifi/WifiState.h"
 #include "utils/DeviceIdentity.h"
 
 const byte DNS_PORT = 53;
@@ -221,28 +221,21 @@ void startSoftAPMode(AsyncWebServer& server, DNSServer& dnsServer)
     prefs.putString("pass", pass);
     prefs.end();
 
-    requestImmediateConnect();
+    wifiController.credentialsSaved();
 
     request->send(200, "application/json", "{\"status\":\"success\",\"message\":\"Credentials saved. Attempting to connect...\"}");
     Serial.println("Credentials saved! Requesting immediate connection attempt.");
   });
 
   server.on("/connection-status", HTTP_GET, [](AsyncWebServerRequest *request) {
-    WifiConnectState state = getWifiConnectState();
-    const char *stateStr;
-    switch (state) {
-      case WifiConnectState::Idle: stateStr = "idle"; break;
-      case WifiConnectState::Connecting: stateStr = "connecting"; break;
-      case WifiConnectState::ConnectedGrace: stateStr = "connected"; break;
-      case WifiConnectState::Failed: stateStr = "failed"; break;
-    }
+    WifiConnectState state = wifiController.state();
 
     char json[128];
     if (state == WifiConnectState::ConnectedGrace) {
       snprintf(json, sizeof(json), "{\"state\":\"connected\",\"hostname\":\"%s.local\",\"ip\":\"%s\"}",
                getDeviceHostname().c_str(), WiFi.localIP().toString().c_str());
     } else {
-      snprintf(json, sizeof(json), "{\"state\":\"%s\"}", stateStr);
+      snprintf(json, sizeof(json), "{\"state\":\"%s\"}", connectionStatusName(state));
     }
 
     request->send(200, "application/json", json);

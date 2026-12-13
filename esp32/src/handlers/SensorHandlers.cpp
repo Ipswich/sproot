@@ -2,10 +2,33 @@
 #include <AsyncTCP.h>
 #include <ESPAsyncWebServer.h>
 
-#include "utils/i2cUtils.h"
+#include <Ds18b20Address.h>
+#include <I2cAddress.h>
+#include <RequestParsing.h>
+
 #include "sensors/Ds18b20.h"
 #include "sensors/Bme280.h"
 #include "sensors/Ads1115.h"
+
+static adsGain_t toAdafruitGain(Ads1115Gain gain)
+{
+  switch (gain)
+  {
+  case Ads1115Gain::TwoThirds:
+    return GAIN_TWOTHIRDS;
+  case Ads1115Gain::Two:
+    return GAIN_TWO;
+  case Ads1115Gain::Four:
+    return GAIN_FOUR;
+  case Ads1115Gain::Eight:
+    return GAIN_EIGHT;
+  case Ads1115Gain::Sixteen:
+    return GAIN_SIXTEEN;
+  case Ads1115Gain::One:
+  default:
+    return GAIN_ONE;
+  }
+}
 
 void handleDs18b20Get(AsyncWebServerRequest *request)
 {
@@ -13,9 +36,7 @@ void handleDs18b20Get(AsyncWebServerRequest *request)
   int lastSlash = url.lastIndexOf('/');
 
   String address = request->urlDecode(url.substring(lastSlash + 1));
-  const char *s = address.c_str();
-  if (address.length() != 16 || !address.startsWith("28") ||
-      strspn(s + 2, "0123456789abcdefABCDEF") != 14)
+  if (!isValidDs18b20Address(address.c_str()))
   {
     request->send(400, "application/json", "{\"error\":\"Invalid DS18B20 address\"}");
     return;
@@ -46,7 +67,7 @@ void handleBme280Get(AsyncWebServerRequest *request)
   String address_str = request->urlDecode(url.substring(lastSlash + 1));
 
   // Get address
-  uint8_t address = validateI2CHexAddress(address_str, 0x76, 0x77);
+  uint8_t address = parseI2CHexAddress(address_str.c_str(), 0x76, 0x77);
   if (address == 0)
   {
     String error_json = "{\"error\":\"Invalid " + deviceName + " address format\"}";
@@ -73,81 +94,43 @@ void handleBme280Get(AsyncWebServerRequest *request)
 
 void handleADS1115Get(AsyncWebServerRequest *request)
 {
-  adsGain_t gain = GAIN_ONE; // Default gain
-
-  // Extract address and pin from URL
-  String url = request->url();
-
-  // Get address
-  String before = url.substring(0, url.lastIndexOf('/'));
-  int prevSlash = before.lastIndexOf('/');
-  String addressStr = before.substring(prevSlash + 1);
-  String pinStr = url.substring(url.lastIndexOf('/') + 1);
-  if (addressStr == "ads1115")
+  DevicePin target = parseAds1115Path(request->url().c_str());
+  switch (target.error)
   {
+  case PathError::MissingPin:
     request->send(400, "application/json", "{\"error\":\"Missing ADS1115 pin\"}");
     return;
-  }
-  
-  // Get address
-  uint8_t address = validateI2CHexAddress(addressStr, 0x48, 0x4B);
-  if (address == 0)
-  {
+  case PathError::InvalidAddress:
     request->send(400, "application/json", "{\"error\":\"Invalid ADS1115 address\"}");
     return;
-  }
-
-  // Get pin
-  if (pinStr.length() > 1 || pinStr.charAt(0) < '0' || pinStr.charAt(0) > '3')
-  {
+  case PathError::InvalidPin:
     request->send(400, "application/json", "{\"error\":\"Invalid ADS1115 pin\"}");
     return;
+  case PathError::None:
+    break;
   }
-  uint8_t pin = (uint8_t)strtoul(pinStr.c_str(), nullptr, 0);
 
-
-  Adafruit_ADS1X15 *ads1115 = getADS1115(address);
+  Adafruit_ADS1X15 *ads1115 = getADS1115(target.address);
   if (ads1115 == nullptr)
   {
-    request->send(404, "application/json", "{\"error\":\"ADS1115 not found at address " + addressStr + "\"}");
+    request->send(404, "application/json", "{\"error\":\"ADS1115 not found at address 0x" + String(target.address, HEX) + "\"}");
     return;
   }
 
+  adsGain_t gain = GAIN_ONE;
   if (request->hasParam("gain"))
   {
+    Ads1115Gain parsedGain;
     String gainStr = request->urlDecode(request->getParam("gain")->value());
-    if (gainStr == "2/3")
-    {
-      gain = GAIN_TWOTHIRDS;
-    }
-    else if (gainStr == "1")
-    {
-      gain = GAIN_ONE;
-    }
-    else if (gainStr == "2")
-    {
-      gain = GAIN_TWO;
-    }
-    else if (gainStr == "4")
-    {
-      gain = GAIN_FOUR;
-    }
-    else if (gainStr == "8")
-    {
-      gain = GAIN_EIGHT;
-    }
-    else if (gainStr == "16")
-    {
-      gain = GAIN_SIXTEEN;
-    }
-    else
+    if (!parseAds1115Gain(gainStr.c_str(), parsedGain))
     {
       request->send(400, "application/json", "{\"error\":\"Invalid ADS1115 gain parameter\"}");
       return;
     }
+    gain = toAdafruitGain(parsedGain);
   }
 
-  String response_json = readADS1115(address, pin, gain);
+  String response_json = readADS1115(target.address, target.pin, gain);
   if (response_json.indexOf("error") == -1)
   {
     request->send(200, "application/json", response_json);

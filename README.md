@@ -53,6 +53,43 @@ No hardware is required. The server boots and serves fine, and sensors that aren
 
 One caveat that applies inside the container as well: knex reads migrations from the compiled `dist` tree, so a newly added migration file won't be picked up by nodemon's automatic restart. Stop `start:dev` and run it again so that it rebuilds.
 
+### The ESP32 firmware
+
+The subcontroller firmware in `esp32/` is a [PlatformIO](https://platformio.org) project. It is not part of the npm workspaces, but the root `package.json` has shortcuts for it:
+
+```
+npm run test:esp32    # unit tests, run on your machine - no board needed
+npm run build:esp32   # compile the firmware for the ESP32
+```
+
+Both need the `pio` command on your `PATH`:
+
+* **In the development container** it is already installed. Run either command from `/sproot`.
+* **If you use the PlatformIO extension for VS Code**, it has already installed PlatformIO for you in `~/.platformio/penv`. Add `~/.platformio/penv/bin` to your `PATH` (for example in `~/.bashrc`) to use the same install from a terminal.
+* **Otherwise, on Linux**, install it with pipx: `sudo apt install pipx`, then `pipx install platformio` (and `pipx ensurepath` if `pio` isn't found afterwards).
+
+The first build downloads the ESP32 toolchain (a few hundred MB) into `~/.platformio`. Tests download only a small native toolchain.
+
+To flash a board over USB from Linux, install PlatformIO's udev rules and add yourself to the `dialout` group, then log out and back in:
+
+```
+curl -fsSL https://raw.githubusercontent.com/platformio/platformio-core/develop/platformio/assets/system/99-platformio-udev.rules | sudo tee /etc/udev/rules.d/99-platformio-udev.rules
+sudo udevadm control --reload-rules && sudo udevadm trigger
+sudo usermod -a -G dialout $USER
+```
+
+Then, from `esp32/`, `pio run -e esp32doit-devkit-v1 -t upload` builds and flashes the connected board, and `pio device monitor` shows its serial output.
+
+#### Publishing a firmware release
+
+The server hands out whatever firmware is committed in `server/static/firmware/esp32/`: the browser flasher (Settings -> Subcontrollers) writes all four `.bin` files to a fresh board, and devices already on the network update over the air when `manifest.json` lists a newer version than they run. To publish a new build:
+
+1. Bump `VERSION` in `esp32/src/Version.h` (for example `v0.0.5` to `v0.0.6`). Devices only update to a higher version, so the script refuses to publish a version that is already there.
+2. Run `npm run release:esp32` from the repository root. It builds the firmware, copies `firmware.bin`, `bootloader.bin`, `partitions.bin` and `boot_app0.bin` into `server/static/firmware/esp32/`, and rewrites `manifest.json` with the new version and the SHA-256 of `firmware.bin`, which devices check before installing.
+3. Commit `esp32/src/Version.h` and `server/static/firmware/esp32/` together. Once a server running that commit is deployed, its subcontrollers page offers the update.
+
+Usually only `firmware.bin` and `manifest.json` change. The other three come from the pinned ESP32 platform and the partition table set in `esp32/platformio.ini`, and only change when one of those does.
+
 ### Over SSH
 
 When the client and server run on a remote machine, open `http://<host>:5173` directly. Only the Vite port needs to be reachable, since it forwards API calls to the server. If it isn't reachable, forward it over SSH and open `http://localhost:5173`:

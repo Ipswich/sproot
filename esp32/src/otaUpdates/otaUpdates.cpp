@@ -25,72 +25,6 @@ struct FetchManifestResponse
   String requestId;
 };
 
-bool isNewerVersion(const char *latest, const char *current)
-{
-  if (!latest || !current)
-  {
-    return false;
-  }
-
-  auto parseVersion = [](const char *versionString, int &maj, int &min, int &patch)
-  {
-    maj = min = patch = 0;
-    if (!versionString)
-    {
-      return;
-    }
-    while (*versionString && isspace((unsigned char)*versionString))
-    {
-      ++versionString;
-    }
-    if (*versionString == 'v' || *versionString == 'V')
-    {
-      ++versionString;
-    }
-    char *end;
-    long val = strtol(versionString, &end, 10);
-    if (end != versionString)
-    {
-      maj = (int)val;
-    }
-    versionString = end;
-    if (*versionString == '.')
-    {
-      ++versionString;
-    }
-    val = strtol(versionString, &end, 10);
-    if (end != versionString)
-    {
-      min = (int)val;
-    }
-    versionString = end;
-    if (*versionString == '.')
-    {
-      ++versionString;
-    }
-    val = strtol(versionString, &end, 10);
-    if (end != versionString)
-    {
-      patch = (int)val;
-    }
-  };
-
-  int lmaj, lmin, lpatch;
-  int cmaj, cmin, cpatch;
-  parseVersion(latest, lmaj, lmin, lpatch);
-  parseVersion(current, cmaj, cmin, cpatch);
-
-  if (lmaj != cmaj)
-  {
-    return lmaj > cmaj;
-  }
-  if (lmin != cmin)
-  {
-    return lmin > cmin;
-  }
-  return lpatch > cpatch;
-}
-
 Manifest fetchManifest(const char *manifestUrl)
 {
   Manifest manifest;
@@ -165,7 +99,7 @@ void otaTask(void *param)
     return;
   }
 
-  WiFiClient *stream = http.getStreamPtr();
+  NetworkClient *stream = http.getStreamPtr();
   int contentLength = http.getSize(); // use signed int to detect -1/unknown
   bool unknownSize = (contentLength <= 0);
 
@@ -179,10 +113,8 @@ void otaTask(void *param)
     return;
   }
 
-  // SHA256 calculation on the fly while flashing
-  mbedtls_sha256_context shaCtx;
-  mbedtls_sha256_init(&shaCtx);
-  mbedtls_sha256_starts(&shaCtx, 0);
+  SHA2Builder sha(SHA2_256_HASH_SIZE);
+  sha.begin();
 
   uint8_t buf[512];
   size_t written = 0;
@@ -214,7 +146,7 @@ void otaTask(void *param)
         return;
       }
 
-      mbedtls_sha256_update(&shaCtx, buf, len);
+      sha.add(buf, len);
       written += len;
       Serial.printf("\rFlashed %d/%d bytes", (int)written, contentLength);
     }
@@ -236,21 +168,13 @@ void otaTask(void *param)
     return;
   }
 
-  // finish hash into a dedicated 32-byte buffer
-  uint8_t hashBuf[32];
-  mbedtls_sha256_finish(&shaCtx, hashBuf);
-  mbedtls_sha256_free(&shaCtx);
-
-  // Convert hash to hex
-  char hashHex[65];
-  for (int i = 0; i < 32; i++)
-    sprintf(hashHex + i * 2, "%02x", hashBuf[i]);
-  hashHex[64] = 0;
+  sha.calculate();
+  String actualSha = sha.toString();
 
   Serial.println("\n" + expectedSha);
-  Serial.println(String(hashHex));
+  Serial.println(actualSha);
 
-  if (!expectedSha.equalsIgnoreCase(String(hashHex)))
+  if (!expectedSha.equalsIgnoreCase(actualSha))
   {
     Serial.println("SHA Mismatch!");
     setOTAUpdateResult(-1, "SHA256 mismatch! Aborting OTA.");

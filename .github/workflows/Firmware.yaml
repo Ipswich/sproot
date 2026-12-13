@@ -1,0 +1,60 @@
+name: "ESP32 Firmware"
+
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - "esp32/**"
+      - ".github/workflows/Firmware.yaml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PLATFORMIO_VERSION: "6.2.0"
+
+jobs:
+  native-tests:
+    name: Native Unit Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: esp32
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Install PlatformIO
+        run: pip install "platformio==${PLATFORMIO_VERSION}"
+      - name: Run native tests
+        run: pio test -e native
+
+  build:
+    name: Build Firmware
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: esp32
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Cache PlatformIO toolchains and libraries
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.platformio
+            esp32/.pio/libdeps
+          key: platformio-${{ env.PLATFORMIO_VERSION }}-${{ hashFiles('esp32/platformio.ini') }}
+      - name: Install PlatformIO
+        run: pip install "platformio==${PLATFORMIO_VERSION}"
+      - name: Build firmware
+        run: pio run -e esp32doit-devkit-v1
