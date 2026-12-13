@@ -1,32 +1,21 @@
-/**
- * Contract for TimescaleDB retention policy operations.
- * Encapsulates all SQL queries related to data retention policies on hypertables.
- */
+/** TimescaleDB retention policy operations on hypertables and continuous aggregates. */
 export interface IRetentionRepository {
   /**
-   * Check if a retention policy exists for a hypertable.
-   * Returns true if a retention policy job is found, false otherwise.
+   * Sets each table's retention policy to drop data older than the interval, or removes the
+   * policies when the interval is null. Runs in one transaction, so a failure leaves every
+   * table's previous policy in place.
    */
-  hasRetentionPolicyAsync(tableName: string): Promise<boolean>;
+  replaceRetentionPoliciesAsync(
+    tableNames: readonly string[],
+    interval: string | null,
+  ): Promise<void>;
 
-  /**
-   * Remove the retention policy from a hypertable (or no-op if none exists).
-   */
-  removeRetentionPolicyAsync(tableName: string): Promise<void>;
-
-  /**
-   * Add a retention policy to a hypertable that drops chunks older than the given interval.
-   */
-  addRetentionPolicyAsync(tableName: string, interval: string): Promise<void>;
-
-  /**
-   * Look up the job_id for a retention policy associated with a hypertable.
-   * Returns null if no retention policy job is found for the table.
-   */
+  /** Returns the job id of the table's retention policy, or null when it has none. */
   getPolicyJobIdAsync(tableName: string): Promise<number | null>;
 
-  /**
-   * Immediately execute a retention policy job by its ID.
-   */
+  /** Runs a TimescaleDB job immediately. */
   runPolicyJobAsync(jobId: number): Promise<void>;
+
+  /** Returns whether PostgreSQL can parse the interval and subtract it from the current time. */
+  isApplicableIntervalAsync(interval: string): Promise<boolean>;
 }

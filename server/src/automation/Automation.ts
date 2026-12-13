@@ -36,6 +36,7 @@ export class Automation {
     enabled: boolean,
     conditionsRepository: IConditionsRepository,
     timeExpressionResolver: TimeExpressionResolver = TimeExpressionResolver.createNoop(),
+    now: Date = new Date(),
   ): Promise<Automation> {
     const automation = new Automation(
       id,
@@ -45,7 +46,7 @@ export class Automation {
       conditionsRepository,
       timeExpressionResolver,
     );
-    await automation.conditions.loadAsync();
+    await automation.conditions.loadAsync(now);
     return automation;
   }
 

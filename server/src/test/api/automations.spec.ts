@@ -158,6 +158,7 @@ describe("API Tests", function () {
             "sensorId",
             "readingType",
           ]);
+          assert.isNumber(content.data.comparisonValue);
         }).timeout(5000);
       });
       describe("Create, Update, Delete", async () => {
@@ -235,6 +236,7 @@ describe("API Tests", function () {
             "comparisonValue",
             "outputId",
           ]);
+          assert.isNumber(content.data.comparisonValue);
         });
       });
 

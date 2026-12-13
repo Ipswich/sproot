@@ -69,5 +69,21 @@ describe("OutputCondition.ts tests", () => {
       (outputMock.value as number) = 49;
       assert.isFalse(outputCondition.evaluate(outputListMock, expiredNow));
     });
+
+    it("returns false in lookback mode when there is no current value", async () => {
+      const outputCondition = new OutputCondition(1, "allOf", 1, "greater", 50, 3);
+      const now = new Date();
+      const repository = {
+        getMostRecentViolationAsync: sinon.stub().resolves(null),
+      } as Partial<IOutputConditionsRepository> as IOutputConditionsRepository;
+      await outputCondition.initializeLookbackStateAsync(repository, now);
+      const outputMock = sinon.createStubInstance(OutputBase);
+      sinon.stub(outputMock, "value").value(null);
+
+      assert.isFalse(outputCondition.evaluate({ outputs: {} } as unknown as OutputList, now));
+      assert.isFalse(
+        outputCondition.evaluate({ outputs: { 1: outputMock } } as unknown as OutputList, now),
+      );
+    });
   });
 });

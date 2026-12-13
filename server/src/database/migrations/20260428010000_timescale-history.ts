@@ -133,7 +133,12 @@ export async function up(knex: Knex): Promise<void> {
   `);
 }
 
-export async function down(knex: Knex): Promise<void> {
-  await knex.raw(`DROP MATERIALIZED VIEW IF EXISTS \"${SENSOR_AGGREGATE_VIEW}\";`);
-  await knex.raw(`DROP MATERIALIZED VIEW IF EXISTS \"${OUTPUT_AGGREGATE_VIEW}\";`);
+/**
+ * Irreversible. TimescaleDB cannot turn a hypertable back into a plain table, so undoing this
+ * migration means copying all history into new tables; restore a backup instead.
+ */
+export async function down(_knex: Knex): Promise<void> {
+  throw new Error(
+    "The timescale-history migration cannot be rolled back. Restore a database backup instead.",
+  );
 }

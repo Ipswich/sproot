@@ -6,6 +6,7 @@ import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import { Knex } from "knex";
 import { BaseKnexRepository } from "../../utils/BaseKnexRepository";
 import { getLookbackDate } from "../../../databaseQueryUtils";
+import { buildViolationPredicate } from "./ViolationPredicate";
 
 export class SensorConditionsRepository
   extends BaseKnexRepository
@@ -16,7 +17,7 @@ export class SensorConditionsRepository
   }
 
   async getAsync(automationId: number): Promise<SDBSensorCondition[]> {
-    return this.connection("sensor_conditions as sc")
+    const rows: SDBSensorCondition[] = await this.connection("sensor_conditions as sc")
       .select([
         "sc.id",
         "sc.automation_id as automationId",
@@ -31,6 +32,7 @@ export class SensorConditionsRepository
       .innerJoin("sensors as s", "sc.sensor_id", "s.id")
       .where("automation_id", automationId)
       .orderBy("sc.id", "asc");
+    return rows.map((row) => ({ ...row, comparisonValue: Number(row.comparisonValue) }));
   }
 
   async addAsync(
@@ -93,22 +95,5 @@ export class SensorConditionsRepository
 
   async deleteAsync(conditionId: number): Promise<void> {
     return this.connection("sensor_conditions").where("id", conditionId).delete();
-  }
-}
-
-function buildViolationPredicate(valueExpression: string, operator: ConditionOperator): string {
-  switch (operator) {
-    case "equal":
-      return `${valueExpression} <> ?`;
-    case "notEqual":
-      return `${valueExpression} = ?`;
-    case "greater":
-      return `${valueExpression} <= ?`;
-    case "greaterOrEqual":
-      return `${valueExpression} < ?`;
-    case "less":
-      return `${valueExpression} >= ?`;
-    case "lessOrEqual":
-      return `${valueExpression} > ?`;
   }
 }

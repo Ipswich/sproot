@@ -286,7 +286,8 @@ export class Conditions {
     return null;
   }
 
-  async loadAsync(): Promise<void> {
+  /** Loads the automation's conditions, initializing lookback state as of `now`. */
+  async loadAsync(now: Date = new Date()): Promise<void> {
     //Clear any old ones out
     this.#sensorConditions = {};
     this.#outputConditions = {};
@@ -295,7 +296,6 @@ export class Conditions {
     this.#monthConditions = {};
     this.#dateRangeConditions = {};
 
-    const now = new Date();
     const promises = [];
     promises.push(
       this.#conditionsRepository.sensor
