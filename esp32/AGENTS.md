@@ -29,7 +29,7 @@ Run `pio test` with `-e native`. Without it PlatformIO also tries the ESP32 envi
 
 ## Platform version
 
-`platformio.ini` pins `espressif32@6.13.0`: Arduino core 2.0.17 on ESP-IDF v4.4.7, the same core the deployed images were built with. Newer platform majors switch to Arduino core 3 or 4, which drop headers this code uses (`mbedtls/sha256.h`) and change the image the devices receive over OTA, so moving to one needs testing on a device.
+`platformio.ini` pins `espressif32@9.0.0`: Arduino core 4.0.0 on ESP-IDF v6.1.1, with mbedTLS 4, whose low-level hash headers such as `mbedtls/sha256.h` are not public. Hash with the core's `SHA2Builder` (as `otaUpdates.cpp` does) rather than mbedTLS directly. A platform change also changes the bootloader, which over-the-air updates never replace, so a device gets a new bootloader only when it is flashed over USB; test a platform change on a device, including one over-the-air update.
 
 ## Partition table
 
