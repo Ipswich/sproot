@@ -1,6 +1,7 @@
 import type { IAutomationsRepository } from "./repositories/automations/IAutomationsRepository";
 import type { ICameraRepository } from "./repositories/camera/ICameraRepository";
 import type { IDeviceZonesRepository } from "./repositories/device-zones/IDeviceZonesRepository";
+import type { IHistoryPurgeRepository } from "./repositories/history-purge/IHistoryPurgeRepository";
 import type { IJournalRepository } from "./repositories/journals/IJournalRepository";
 import type { IOutputsRepository } from "./repositories/outputs/IOutputsRepository";
 import type { IRetentionRepository } from "./repositories/retention/IRetentionRepository";
@@ -15,6 +16,7 @@ import { AutomationsRepository } from "./repositories/automations/AutomationsRep
 import { CameraRepository } from "./repositories/camera/CameraRepository";
 import { DeviceZonesRepository } from "./repositories/device-zones/DeviceZonesRepository";
 import { InvalidCursorError } from "./repositories/utils/BaseKnexRepository";
+import { HistoryPurgeRepository } from "./repositories/history-purge/HistoryPurgeRepository";
 import { JournalsRepository } from "./repositories/journals/JournalsRepository";
 import { OutputsRepository } from "./repositories/outputs/OutputsRepository";
 import { RetentionRepository } from "./repositories/retention/RetentionRepository";
@@ -28,6 +30,7 @@ export class SprootDB implements ISprootDB {
   readonly sensors: ISensorsRepository;
   readonly outputs: IOutputsRepository;
   readonly retention: IRetentionRepository;
+  readonly historyPurge: IHistoryPurgeRepository;
   readonly subcontrollers: ISubcontrollersRepository;
   readonly automations: IAutomationsRepository;
   readonly camera: ICameraRepository;
@@ -44,6 +47,7 @@ export class SprootDB implements ISprootDB {
     this.sensors = new SensorsRepository(connection);
     this.outputs = new OutputsRepository(connection);
     this.retention = new RetentionRepository(connection);
+    this.historyPurge = new HistoryPurgeRepository(connection);
     this.subcontrollers = new SubcontrollersRepository(connection);
     this.automations = new AutomationsRepository(connection);
     this.camera = new CameraRepository(connection);

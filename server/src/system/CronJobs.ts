@@ -8,6 +8,7 @@ import { ISystemRepository } from "../database/repositories/system/ISystemReposi
 import { ISettingsRepository } from "../database/settings/ISettingsRepository";
 import { SETTINGS } from "../database/settings/SettingsSchema";
 import { AutomationService } from "../automation/AutomationService";
+import { HistoryPurgeService } from "../history/HistoryPurgeService";
 
 export function createAutomationsCronJob(
   automationService: AutomationService,
@@ -123,5 +124,43 @@ export function createBackupCronJob(
     null,
     true,
     (err) => logger.error(`Backup cron error: ${err}`),
+  );
+}
+
+/** Second 15 of every minute, away from the readings write at second 0. */
+const HISTORY_PURGE_SCHEDULE = "15 * * * * *";
+
+export function createHistoryPurgeCronJob(
+  historyPurgeService: HistoryPurgeService,
+  logger: winston.Logger,
+) {
+  let running = false;
+  return new CronJob(
+    HISTORY_PURGE_SCHEDULE,
+    async function () {
+      if (running) {
+        logger.warn("History purge cron skipped: previous job still running.");
+        return;
+      }
+      running = true;
+      try {
+        await historyPurgeService.purgeAsync();
+      } catch (e) {
+        logger.error(`Exception in history purge loop: ${e}`);
+      } finally {
+        running = false;
+      }
+    },
+    () => {
+      logger.warn("History purge cron stopped.");
+    },
+    true,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    (err) => logger.error(`History purge cron error: ${err}`),
   );
 }
