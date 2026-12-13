@@ -444,6 +444,18 @@ describe("API Tests", async function () {
             const response = await request(server).delete("/api/v2/outputs/6").expect(404);
             validateMiddlewareValues(response);
           });
+
+          it("should return 404 for the deleted output's data", async () => {
+            const response = await request(server)
+              .get("/api/v2/outputs/6/data")
+              .query({
+                "timeRange.start": new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
+                "timeRange.end": new Date().toISOString(),
+              })
+              .expect(404);
+            validateMiddlewareValues(response);
+            assert.deepEqual(response.body["error"]["details"], ["Output with ID 6 not found."]);
+          });
         });
       });
     });
@@ -1627,6 +1639,18 @@ describe("API Tests", async function () {
           it("should return 404 for a sensor that was already deleted", async () => {
             const response = await request(server).delete("/api/v2/sensors/5").expect(404);
             validateMiddlewareValues(response);
+          });
+
+          it("should return 404 for the deleted sensor's data", async () => {
+            const response = await request(server)
+              .get("/api/v2/sensors/5/data")
+              .query({
+                "timeRange.start": new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
+                "timeRange.end": new Date().toISOString(),
+              })
+              .expect(404);
+            validateMiddlewareValues(response);
+            assert.deepEqual(response.body["error"]["details"], ["Sensor with ID 5 not found."]);
           });
         });
       });

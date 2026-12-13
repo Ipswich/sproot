@@ -7,4 +7,11 @@ import { createDataQueryHandler } from "../../shared/DataQueryHandler";
 export const sensorDataQueryHandlerAsync = createDataQueryHandler<
   SensorDataQueryRequest,
   { data: unknown; nextCursor?: string }
->(validateSensorDataQueryRequest, async (db, params) => db.sensors.getDataAsync(params));
+>(
+  validateSensorDataQueryRequest,
+  {
+    label: "Sensor",
+    existsAsync: async (db, id) => (await db.sensors.getByIdAsync(id)).length > 0,
+  },
+  async (db, params) => db.sensors.getDataAsync(params),
+);

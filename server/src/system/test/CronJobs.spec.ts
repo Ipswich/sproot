@@ -28,11 +28,13 @@ describe("CronJobs", () => {
       );
     }
 
-    it("purges history at the start of every minute", async () => {
+    it("purges history at second 15 of every minute", async () => {
       purgeAsync.resolves();
       const job = createJob();
 
-      await clock.tickAsync(30_000);
+      await clock.tickAsync(44_999);
+      assert.equal(purgeAsync.callCount, 0);
+      await clock.tickAsync(1);
       assert.equal(purgeAsync.callCount, 1);
       await clock.tickAsync(60_000);
       assert.equal(purgeAsync.callCount, 2);
@@ -44,7 +46,7 @@ describe("CronJobs", () => {
       purgeAsync.returns(new Promise(() => {}));
       const job = createJob();
 
-      await clock.tickAsync(90_000);
+      await clock.tickAsync(110_000);
 
       assert.equal(purgeAsync.callCount, 1);
       assert.isTrue(
@@ -59,7 +61,7 @@ describe("CronJobs", () => {
       purgeAsync.onSecondCall().resolves();
       const job = createJob();
 
-      await clock.tickAsync(90_000);
+      await clock.tickAsync(110_000);
 
       assert.equal(purgeAsync.callCount, 2);
       assert.isTrue(logger.error.calledWith("Exception in history purge loop: Error: DB Error"));

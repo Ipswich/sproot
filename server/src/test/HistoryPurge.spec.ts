@@ -156,57 +156,112 @@ describe("History purge", function () {
   });
 
   describe("HistoryPurgeRepository", () => {
-    it("deletes history one window at a time, starting from the oldest row", async () => {
+    async function queueDeletedOutputAsync(days: number): Promise<HistoryPurgeEntry> {
       const outputId = await insertOutputAsync();
-      await insertHistoryAsync("output_data", outputId, 3);
+      if (days > 0) {
+        await insertHistoryAsync("output_data", outputId, days);
+      }
       await knex("outputs").where("id", outputId).delete();
-      const entry = (await getQueueEntryAsync("output_data", outputId))!;
+      return (await getQueueEntryAsync("output_data", outputId))!;
+    }
 
-      const oldestBefore = await knex("output_data")
+    async function getOldestAsync(outputId: number): Promise<Date> {
+      const row = await knex("output_data")
         .where("output_id", outputId)
         .min<{ min: Date }>("logTime")
         .first();
-      const deleted = await sprootDB.historyPurge.deleteOldestHistoryAsync(entry, 1);
-      const oldestAfter = await knex("output_data")
-        .where("output_id", outputId)
-        .min<{ min: Date }>("logTime")
-        .first();
+      return row!.min;
+    }
 
-      assert.equal(deleted, 24);
-      assert.equal(await countHistoryAsync("output_data", outputId), 48);
-      assert.equal(oldestAfter!.min.getTime() - oldestBefore!.min.getTime(), DAY_MS);
+    it("queues a new entry with no progress", async () => {
+      const entry = await queueDeletedOutputAsync(1);
+
+      assert.isNull(entry.purgedBefore);
     });
 
-    it("deletes nothing when the device has no history left", async () => {
-      const outputId = await insertOutputAsync();
-      await knex("outputs").where("id", outputId).delete();
-      const entry = (await getQueueEntryAsync("output_data", outputId))!;
+    it("starts at the oldest row, deletes one window and saves the progress", async () => {
+      const entry = await queueDeletedOutputAsync(3);
+      const oldest = await getOldestAsync(entry.deviceId);
 
-      assert.equal(await sprootDB.historyPurge.deleteOldestHistoryAsync(entry, 1), 0);
+      const result = await sprootDB.historyPurge.deleteNextWindowAsync(entry, 1);
+
+      assert.equal(result.deletedRows, 24);
+      assert.isFalse(result.reachedPresent);
+      assert.equal(result.entry.purgedBefore!.getTime(), oldest.getTime() + DAY_MS);
+      assert.equal(await countHistoryAsync("output_data", entry.deviceId), 48);
+      const saved = await getQueueEntryAsync("output_data", entry.deviceId);
+      assert.equal(saved!.purgedBefore!.getTime(), oldest.getTime() + DAY_MS);
+    });
+
+    it("continues from the saved progress without looking for older rows", async () => {
+      const entry = await queueDeletedOutputAsync(3);
+      const oldest = await getOldestAsync(entry.deviceId);
+      const first = await sprootDB.historyPurge.deleteNextWindowAsync(entry, 1);
+      await knex("output_data").insert({
+        output_id: entry.deviceId,
+        value: 1,
+        controlMode: "manual",
+        logTime: new Date(oldest.getTime() - DAY_MS),
+      });
+
+      const second = await sprootDB.historyPurge.deleteNextWindowAsync(first.entry, 1);
+
+      assert.equal(second.deletedRows, 24);
+      assert.equal(second.entry.purgedBefore!.getTime(), oldest.getTime() + 2 * DAY_MS);
+      assert.equal(await countHistoryAsync("output_data", entry.deviceId), 25);
+    });
+
+    it("reports reaching the present once the window passes the current time", async () => {
+      const entry = await queueDeletedOutputAsync(1);
+
+      const result = await sprootDB.historyPurge.deleteNextWindowAsync(entry, 2);
+
+      assert.equal(result.deletedRows, 24);
+      assert.isTrue(result.reachedPresent);
+      assert.equal(await countHistoryAsync("output_data", entry.deviceId), 0);
+    });
+
+    it("does nothing once the saved progress is past the current time", async () => {
+      const entry = await queueDeletedOutputAsync(1);
+      const done = await sprootDB.historyPurge.deleteNextWindowAsync(entry, 2);
+
+      const again = await sprootDB.historyPurge.deleteNextWindowAsync(done.entry, 2);
+
+      assert.equal(again.deletedRows, 0);
+      assert.isTrue(again.reachedPresent);
+      assert.equal(again.entry.purgedBefore!.getTime(), done.entry.purgedBefore!.getTime());
+    });
+
+    it("reaches the present at once when the device has no history", async () => {
+      const entry = await queueDeletedOutputAsync(0);
+
+      const result = await sprootDB.historyPurge.deleteNextWindowAsync(entry, 1);
+
+      assert.equal(result.deletedRows, 0);
+      assert.isTrue(result.reachedPresent);
+      assert.isNotNull(result.entry.purgedBefore);
     });
 
     it("leaves other devices' history alone", async () => {
       const keptOutputId = await insertOutputAsync();
       const keptRows = await insertHistoryAsync("output_data", keptOutputId, 1);
-      const deletedOutputId = await insertOutputAsync();
-      await insertHistoryAsync("output_data", deletedOutputId, 1);
-      await knex("outputs").where("id", deletedOutputId).delete();
-      const entry = (await getQueueEntryAsync("output_data", deletedOutputId))!;
+      const entry = await queueDeletedOutputAsync(1);
 
-      await sprootDB.historyPurge.deleteOldestHistoryAsync(entry, 30);
+      await sprootDB.historyPurge.deleteNextWindowAsync(entry, 30);
 
-      assert.equal(await countHistoryAsync("output_data", deletedOutputId), 0);
+      assert.equal(await countHistoryAsync("output_data", entry.deviceId), 0);
       assert.equal(await countHistoryAsync("output_data", keptOutputId), keptRows);
     });
 
-    it("keeps the queue entry while history remains", async () => {
-      const sensorId = await insertSensorAsync();
-      await insertHistoryAsync("sensor_data", sensorId, 1);
-      await knex("sensors").where("id", sensorId).delete();
-      const entry = (await getQueueEntryAsync("sensor_data", sensorId))!;
+    it("keeps the entry and restarts its progress while history remains", async () => {
+      const entry = await queueDeletedOutputAsync(3);
+      const result = await sprootDB.historyPurge.deleteNextWindowAsync(entry, 1);
 
-      assert.isFalse(await sprootDB.historyPurge.removeIfPurgedAsync(entry, 0));
-      assert.exists(await getQueueEntryAsync("sensor_data", sensorId));
+      assert.isFalse(await sprootDB.historyPurge.removeIfPurgedAsync(result.entry, 0));
+
+      const saved = await getQueueEntryAsync("output_data", entry.deviceId);
+      assert.exists(saved);
+      assert.isNull(saved!.purgedBefore);
     });
 
     it("keeps the queue entry until the grace period has passed", async () => {
@@ -226,10 +281,11 @@ describe("History purge", function () {
         historyTable: "users",
         deviceId: 1,
         queuedAt: new Date(),
+        purgedBefore: null,
       } as unknown as HistoryPurgeEntry;
 
       try {
-        await sprootDB.historyPurge.deleteOldestHistoryAsync(entry, 1);
+        await sprootDB.historyPurge.deleteNextWindowAsync(entry, 1);
         assert.fail("Expected an error");
       } catch (err) {
         assert.equal((err as Error).message, "Invalid history table: users");
@@ -251,6 +307,7 @@ describe("History purge", function () {
         windowDays: 1,
         maxBatchesPerRun: 2,
         graceSeconds: 0,
+        pauseMilliseconds: 0,
       });
 
       const runs = await drainQueueAsync(service);
@@ -262,13 +319,14 @@ describe("History purge", function () {
       assert.equal(await countHistoryAsync("sensor_data", 1), sensorCountBefore);
     });
 
-    it("purges a reading written after the delete before removing the entry", async () => {
+    it("finds a reading written after the delete and purges it on the next run", async () => {
       const outputId = await insertOutputAsync();
       await insertHistoryAsync("output_data", outputId, 1);
       await knex("outputs").where("id", outputId).delete();
       const service = new HistoryPurgeService(sprootDB.historyPurge, silentLogger, {
         maxBatchesPerRun: 100,
         graceSeconds: 3600,
+        pauseMilliseconds: 0,
       });
 
       await service.purgeAsync();
@@ -278,6 +336,9 @@ describe("History purge", function () {
         controlMode: "automatic",
         logTime: new Date(),
       });
+      await service.purgeAsync();
+      assert.equal(await countHistoryAsync("output_data", outputId), 1);
+      assert.isNull((await getQueueEntryAsync("output_data", outputId))!.purgedBefore);
       await service.purgeAsync();
 
       assert.equal(await countHistoryAsync("output_data", outputId), 0);

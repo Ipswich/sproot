@@ -25,6 +25,7 @@ export async function up(knex: Knex): Promise<void> {
     table.string("historyTable", 32).notNullable();
     table.integer("deviceId").notNullable();
     table.timestamp("queuedAt", { useTz: true }).notNullable().defaultTo(knex.fn.now());
+    table.timestamp("purgedBefore", { useTz: true }).nullable();
     table.primary(["historyTable", "deviceId"]);
     table.check(
       `"historyTable" IN ('output_data', 'sensor_data')`,
@@ -38,7 +39,8 @@ export async function up(knex: Knex): Promise<void> {
     BEGIN
       INSERT INTO ${QUEUE_TABLE} ("historyTable", "deviceId")
       VALUES (TG_ARGV[0], OLD.id)
-      ON CONFLICT ("historyTable", "deviceId") DO UPDATE SET "queuedAt" = NOW();
+      ON CONFLICT ("historyTable", "deviceId")
+      DO UPDATE SET "queuedAt" = NOW(), "purgedBefore" = NULL;
       RETURN OLD;
     END;
     $$ LANGUAGE plpgsql;

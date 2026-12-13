@@ -127,13 +127,16 @@ export function createBackupCronJob(
   );
 }
 
+/** Second 15 of every minute, away from the readings write at second 0. */
+const HISTORY_PURGE_SCHEDULE = "15 * * * * *";
+
 export function createHistoryPurgeCronJob(
   historyPurgeService: HistoryPurgeService,
   logger: winston.Logger,
 ) {
   let running = false;
   return new CronJob(
-    Constants.CRON.EVERY_MINUTE,
+    HISTORY_PURGE_SCHEDULE,
     async function () {
       if (running) {
         logger.warn("History purge cron skipped: previous job still running.");

@@ -8,17 +8,21 @@ export interface HistoryPurgeOptions {
   maxBatchesPerRun: number;
   /** Minimum age of a queue entry before it can be removed. */
   graceSeconds: number;
+  /** Wait between delete statements in one run. */
+  pauseMilliseconds: number;
 }
 
 export const DEFAULT_HISTORY_PURGE_OPTIONS: Readonly<HistoryPurgeOptions> = {
   windowDays: 1,
   maxBatchesPerRun: 30,
   graceSeconds: 300,
+  pauseMilliseconds: 1000,
 };
 
 /**
  * Removes the history of deleted outputs and sensors in small batches. Database triggers queue a
- * device when its row is deleted; each run deletes a bounded amount of that device's history.
+ * device when its row is deleted; each run deletes a bounded number of one-window batches,
+ * oldest first.
  *
  * Queue entries stay for `graceSeconds` after the delete so that a reading written just after
  * the delete is also removed.
@@ -41,27 +45,34 @@ export class HistoryPurgeService {
   async purgeAsync(): Promise<void> {
     const queue = await this.#repository.getQueueAsync();
     let batchesLeft = this.#options.maxBatchesPerRun;
+    let hasRunBatch = false;
 
-    for (const entry of queue) {
+    for (const queuedEntry of queue) {
       if (batchesLeft <= 0) {
         return;
       }
-      const name = `${entry.historyTable} for device ${entry.deviceId}`;
+      const name = `${queuedEntry.historyTable} for device ${queuedEntry.deviceId}`;
       try {
+        let entry = queuedEntry;
         let deletedRows = 0;
         while (batchesLeft > 0) {
           batchesLeft--;
-          const deleted = await this.#repository.deleteOldestHistoryAsync(
+          if (hasRunBatch) {
+            await new Promise((resolve) => setTimeout(resolve, this.#options.pauseMilliseconds));
+          }
+          hasRunBatch = true;
+          const result = await this.#repository.deleteNextWindowAsync(
             entry,
             this.#options.windowDays,
           );
-          if (deleted === 0) {
+          entry = result.entry;
+          deletedRows += result.deletedRows;
+          if (result.reachedPresent) {
             if (await this.#repository.removeIfPurgedAsync(entry, this.#options.graceSeconds)) {
               this.#logger.info(`Finished purging ${name}.`);
             }
             break;
           }
-          deletedRows += deleted;
         }
         if (deletedRows > 0) {
           this.#logger.debug(`Purged ${deletedRows} rows of ${name}.`);

@@ -3,6 +3,7 @@ import sinon from "sinon";
 import winston from "winston";
 import { HistoryPurgeService } from "../HistoryPurgeService";
 import type {
+  HistoryPurgeBatchResult,
   HistoryPurgeEntry,
   IHistoryPurgeRepository,
 } from "../../database/repositories/history-purge/IHistoryPurgeRepository";
@@ -15,17 +16,32 @@ describe("HistoryPurgeService", () => {
     historyTable: "output_data",
     deviceId: 1,
     queuedAt: new Date(),
+    purgedBefore: null,
   };
   const sensorEntry: HistoryPurgeEntry = {
     historyTable: "sensor_data",
     deviceId: 2,
     queuedAt: new Date(),
+    purgedBefore: null,
   };
+
+  function batch(
+    entry: HistoryPurgeEntry,
+    deletedRows: number,
+    reachedPresent = false,
+    day = 1,
+  ): HistoryPurgeBatchResult {
+    return {
+      entry: { ...entry, purgedBefore: new Date(Date.UTC(2026, 0, day)) },
+      deletedRows,
+      reachedPresent,
+    };
+  }
 
   beforeEach(() => {
     repository = {
       getQueueAsync: sinon.stub(),
-      deleteOldestHistoryAsync: sinon.stub(),
+      deleteNextWindowAsync: sinon.stub(),
       removeIfPurgedAsync: sinon.stub(),
     };
     logger = {
@@ -44,6 +60,7 @@ describe("HistoryPurgeService", () => {
       windowDays: 2,
       maxBatchesPerRun,
       graceSeconds: 60,
+      pauseMilliseconds: 0,
     });
   }
 
@@ -52,72 +69,95 @@ describe("HistoryPurgeService", () => {
 
     await createService().purgeAsync();
 
-    assert.isTrue(repository.deleteOldestHistoryAsync.notCalled);
+    assert.isTrue(repository.deleteNextWindowAsync.notCalled);
     assert.isTrue(repository.removeIfPurgedAsync.notCalled);
   });
 
-  it("deletes batches until none are left, then removes the entry", async () => {
+  it("passes each batch's updated entry to the next batch", async () => {
     repository.getQueueAsync.resolves([outputEntry]);
-    repository.deleteOldestHistoryAsync.onCall(0).resolves(100);
-    repository.deleteOldestHistoryAsync.onCall(1).resolves(50);
-    repository.deleteOldestHistoryAsync.onCall(2).resolves(0);
+    const first = batch(outputEntry, 100, false, 2);
+    const second = batch(first.entry, 50, false, 4);
+    const third = batch(second.entry, 10, true, 6);
+    repository.deleteNextWindowAsync.onCall(0).resolves(first);
+    repository.deleteNextWindowAsync.onCall(1).resolves(second);
+    repository.deleteNextWindowAsync.onCall(2).resolves(third);
     repository.removeIfPurgedAsync.resolves(true);
 
     await createService().purgeAsync();
 
-    assert.equal(repository.deleteOldestHistoryAsync.callCount, 3);
-    assert.isTrue(repository.deleteOldestHistoryAsync.alwaysCalledWithExactly(outputEntry, 2));
-    assert.isTrue(repository.removeIfPurgedAsync.calledOnceWithExactly(outputEntry, 60));
+    assert.equal(repository.deleteNextWindowAsync.callCount, 3);
+    assert.isTrue(repository.deleteNextWindowAsync.getCall(0).calledWithExactly(outputEntry, 2));
+    assert.isTrue(repository.deleteNextWindowAsync.getCall(1).calledWithExactly(first.entry, 2));
+    assert.isTrue(repository.deleteNextWindowAsync.getCall(2).calledWithExactly(second.entry, 2));
+    assert.isTrue(repository.removeIfPurgedAsync.calledOnceWithExactly(third.entry, 60));
     assert.isTrue(logger.info.calledOnce);
+    assert.include(logger.debug.firstCall.args[0] as unknown as string, "160 rows");
+  });
+
+  it("keeps going through windows that have no rows", async () => {
+    repository.getQueueAsync.resolves([outputEntry]);
+    repository.deleteNextWindowAsync.onCall(0).resolves(batch(outputEntry, 0));
+    repository.deleteNextWindowAsync.onCall(1).resolves(batch(outputEntry, 20, true));
+    repository.removeIfPurgedAsync.resolves(true);
+
+    await createService().purgeAsync();
+
+    assert.equal(repository.deleteNextWindowAsync.callCount, 2);
+    assert.isTrue(repository.removeIfPurgedAsync.calledOnce);
   });
 
   it("does not log completion when the entry is kept", async () => {
     repository.getQueueAsync.resolves([outputEntry]);
-    repository.deleteOldestHistoryAsync.resolves(0);
+    repository.deleteNextWindowAsync.resolves(batch(outputEntry, 0, true));
     repository.removeIfPurgedAsync.resolves(false);
 
     await createService().purgeAsync();
 
     assert.isTrue(repository.removeIfPurgedAsync.calledOnce);
     assert.isTrue(logger.info.notCalled);
+    assert.isTrue(logger.debug.notCalled);
   });
 
   it("stops after the batch limit without removing the entry", async () => {
     repository.getQueueAsync.resolves([outputEntry, sensorEntry]);
-    repository.deleteOldestHistoryAsync.resolves(100);
+    repository.deleteNextWindowAsync.resolves(batch(outputEntry, 100));
 
     await createService(3).purgeAsync();
 
-    assert.equal(repository.deleteOldestHistoryAsync.callCount, 3);
-    assert.isTrue(repository.deleteOldestHistoryAsync.alwaysCalledWith(outputEntry, 2));
+    assert.equal(repository.deleteNextWindowAsync.callCount, 3);
+    assert.isTrue(
+      repository.deleteNextWindowAsync
+        .getCalls()
+        .every((call) => call.args[0].historyTable === "output_data"),
+    );
     assert.isTrue(repository.removeIfPurgedAsync.notCalled);
   });
 
   it("shares the batch limit across entries", async () => {
     repository.getQueueAsync.resolves([outputEntry, sensorEntry]);
-    repository.deleteOldestHistoryAsync.withArgs(outputEntry).onCall(0).resolves(10);
-    repository.deleteOldestHistoryAsync.withArgs(outputEntry).onCall(1).resolves(0);
-    repository.deleteOldestHistoryAsync.withArgs(sensorEntry).resolves(10);
+    repository.deleteNextWindowAsync.withArgs(outputEntry).resolves(batch(outputEntry, 10, true));
+    repository.deleteNextWindowAsync.resolves(batch(sensorEntry, 10));
     repository.removeIfPurgedAsync.resolves(true);
 
-    await createService(4).purgeAsync();
+    await createService(3).purgeAsync();
 
-    assert.equal(repository.deleteOldestHistoryAsync.withArgs(outputEntry).callCount, 2);
-    assert.equal(repository.deleteOldestHistoryAsync.withArgs(sensorEntry).callCount, 2);
-    assert.isTrue(repository.removeIfPurgedAsync.calledOnceWithExactly(outputEntry, 60));
+    assert.equal(repository.deleteNextWindowAsync.callCount, 3);
+    assert.equal(repository.deleteNextWindowAsync.getCall(1).args[0], sensorEntry);
+    assert.isTrue(repository.removeIfPurgedAsync.calledOnce);
   });
 
   it("logs a failed entry and continues with the next", async () => {
     repository.getQueueAsync.resolves([outputEntry, sensorEntry]);
-    repository.deleteOldestHistoryAsync.withArgs(outputEntry).rejects(new Error("DB Error"));
-    repository.deleteOldestHistoryAsync.withArgs(sensorEntry).resolves(0);
+    repository.deleteNextWindowAsync.withArgs(outputEntry).rejects(new Error("DB Error"));
+    repository.deleteNextWindowAsync.withArgs(sensorEntry).resolves(batch(sensorEntry, 0, true));
     repository.removeIfPurgedAsync.resolves(true);
 
     await createService().purgeAsync();
 
     assert.isTrue(logger.error.calledOnce);
     assert.include(logger.error.firstCall.args[0] as unknown as string, "DB Error");
-    assert.isTrue(repository.removeIfPurgedAsync.calledOnceWithExactly(sensorEntry, 60));
+    assert.isTrue(repository.removeIfPurgedAsync.calledOnce);
+    assert.equal(repository.removeIfPurgedAsync.firstCall.args[0].historyTable, "sensor_data");
   });
 
   it("propagates a failure to read the queue", async () => {
@@ -131,14 +171,40 @@ describe("HistoryPurgeService", () => {
     }
   });
 
+  it("pauses between batches but not before the first", async () => {
+    const clock = sinon.useFakeTimers();
+    repository.getQueueAsync.resolves([outputEntry, sensorEntry]);
+    repository.deleteNextWindowAsync.withArgs(outputEntry).resolves(batch(outputEntry, 10));
+    repository.deleteNextWindowAsync.resolves(batch(sensorEntry, 10));
+    repository.deleteNextWindowAsync.onCall(1).resolves(batch(outputEntry, 10, true));
+    repository.removeIfPurgedAsync.resolves(true);
+    const service = new HistoryPurgeService(repository, logger as unknown as winston.Logger, {
+      maxBatchesPerRun: 3,
+      pauseMilliseconds: 1000,
+    });
+
+    const run = service.purgeAsync();
+    await clock.tickAsync(0);
+    assert.equal(repository.deleteNextWindowAsync.callCount, 1);
+    await clock.tickAsync(999);
+    assert.equal(repository.deleteNextWindowAsync.callCount, 1);
+    await clock.tickAsync(1);
+    assert.equal(repository.deleteNextWindowAsync.callCount, 2);
+    await clock.tickAsync(1000);
+    assert.equal(repository.deleteNextWindowAsync.callCount, 3);
+    assert.equal(repository.deleteNextWindowAsync.thirdCall.args[0], sensorEntry);
+    await run;
+    clock.restore();
+  });
+
   it("uses the default options when none are given", async () => {
     repository.getQueueAsync.resolves([outputEntry]);
-    repository.deleteOldestHistoryAsync.resolves(0);
+    repository.deleteNextWindowAsync.resolves(batch(outputEntry, 0, true));
     repository.removeIfPurgedAsync.resolves(false);
 
     await new HistoryPurgeService(repository, logger as unknown as winston.Logger).purgeAsync();
 
-    assert.isTrue(repository.deleteOldestHistoryAsync.calledOnceWithExactly(outputEntry, 1));
-    assert.isTrue(repository.removeIfPurgedAsync.calledOnceWithExactly(outputEntry, 300));
+    assert.isTrue(repository.deleteNextWindowAsync.calledOnceWithExactly(outputEntry, 1));
+    assert.equal(repository.removeIfPurgedAsync.firstCall.args[1], 300);
   });
 });
