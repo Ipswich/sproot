@@ -36,7 +36,8 @@
  *   view, then recreate both via this migration.
  *
  * Rollback:
- *   Run the `down` function of this migration to drop all aggregates and views.
+ *   Run the `down` function of this migration to drop all aggregates and views, then recreate
+ *   sensor_data_5m and output_data_5m as the timescale-history migration defined them.
  *   Be aware:
  *     1. Dropping aggregates will cause queries against these views to fail
  *        (the views will no longer exist).
@@ -332,4 +333,54 @@ export async function down(knex: Knex): Promise<void> {
   await knex.raw(`DROP MATERIALIZED VIEW IF EXISTS "${SENSOR_1D_VIEW}";`);
   await knex.raw(`DROP MATERIALIZED VIEW IF EXISTS "${OUTPUT_1H_VIEW}";`);
   await knex.raw(`DROP MATERIALIZED VIEW IF EXISTS "${OUTPUT_1D_VIEW}";`);
+
+  await knex.raw(`
+    CREATE MATERIALIZED VIEW "sensor_data_5m"
+    WITH (timescaledb.continuous) AS
+    SELECT
+      time_bucket(INTERVAL '5 minutes', "logTime") AS bucket,
+      sensor_id,
+      metric,
+      units,
+      COUNT(*) AS sample_count,
+      AVG(data)::numeric(12, 7) AS average_data,
+      MIN(data) AS minimum_data,
+      MAX(data) AS maximum_data,
+      MAX("logTime") AS last_log_time
+    FROM "sensor_data"
+    GROUP BY bucket, sensor_id, metric, units
+    WITH NO DATA;
+  `);
+  await knex.raw(`
+    CREATE MATERIALIZED VIEW "output_data_5m"
+    WITH (timescaledb.continuous) AS
+    SELECT
+      time_bucket(INTERVAL '5 minutes', "logTime") AS bucket,
+      output_id,
+      COUNT(*) AS sample_count,
+      MIN(value) AS minimum_value,
+      MAX(value) AS maximum_value,
+      MAX("logTime") AS last_log_time
+    FROM "output_data"
+    GROUP BY bucket, output_id
+    WITH NO DATA;
+  `);
+  await knex.raw(`
+    CREATE INDEX IF NOT EXISTS "idx_sensor_data_5m_lookup"
+    ON "sensor_data_5m" ("sensor_id", "metric", bucket DESC);
+  `);
+  await knex.raw(`
+    CREATE INDEX IF NOT EXISTS "idx_output_data_5m_lookup"
+    ON "output_data_5m" ("output_id", bucket DESC);
+  `);
+  for (const view of ["sensor_data_5m", "output_data_5m"]) {
+    await knex.raw(`
+      SELECT add_continuous_aggregate_policy(
+        '${view}',
+        start_offset => INTERVAL '8 days',
+        end_offset => INTERVAL '5 minutes',
+        schedule_interval => INTERVAL '1 minute'
+      );
+    `);
+  }
 }
