@@ -2,6 +2,7 @@ import { assert } from "chai";
 import request from "supertest";
 import { validateMiddlewareValues } from "../utils";
 import { app, server } from "../setup";
+import { DI_KEYS } from "../../utils/DependencyInjectionConstants";
 
 describe("API Tests", function () {
   this.timeout(5000);
@@ -127,6 +128,37 @@ describe("API Tests", function () {
               .expect(200);
             validateMiddlewareValues(response);
             assert.lengthOf(Object.keys(app.get("sensorList").sensors), 4);
+          });
+
+          it("should queue the sensor's history for purging", async () => {
+            const queue = await app.get(DI_KEYS.SprootDB).historyPurge.getQueueAsync();
+            assert.isTrue(
+              queue.some(
+                (entry: { historyTable: string; deviceId: number }) =>
+                  entry.historyTable === "sensor_data" && entry.deviceId === createdSensorId,
+              ),
+            );
+          });
+
+          it("should return 404 for a sensor that was already deleted", async () => {
+            const response = await request(server)
+              .delete(`/api/v2/sensors/${createdSensorId}`)
+              .expect(404);
+            validateMiddlewareValues(response);
+          });
+
+          it("should return 404 for the deleted sensor's data", async () => {
+            const response = await request(server)
+              .get(`/api/v2/sensors/${createdSensorId}/data`)
+              .query({
+                "timeRange.start": new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
+                "timeRange.end": new Date().toISOString(),
+              })
+              .expect(404);
+            validateMiddlewareValues(response);
+            assert.deepEqual(response.body["error"]["details"], [
+              `Sensor with ID ${createdSensorId} not found.`,
+            ]);
           });
         });
       });

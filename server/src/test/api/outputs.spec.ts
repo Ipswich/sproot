@@ -341,6 +341,37 @@ describe("API Tests", function () {
             validateMiddlewareValues(response);
             assert.lengthOf(Object.keys(app.get("outputList").outputs), 2);
           });
+
+          it("should queue the output's history for purging", async () => {
+            const queue = await app.get(DI_KEYS.SprootDB).historyPurge.getQueueAsync();
+            assert.isTrue(
+              queue.some(
+                (entry: { historyTable: string; deviceId: number }) =>
+                  entry.historyTable === "output_data" && entry.deviceId === createdOutputId,
+              ),
+            );
+          });
+
+          it("should return 404 for an output that was already deleted", async () => {
+            const response = await request(server)
+              .delete(`/api/v2/outputs/${createdOutputId}`)
+              .expect(404);
+            validateMiddlewareValues(response);
+          });
+
+          it("should return 404 for the deleted output's data", async () => {
+            const response = await request(server)
+              .get(`/api/v2/outputs/${createdOutputId}/data`)
+              .query({
+                "timeRange.start": new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
+                "timeRange.end": new Date().toISOString(),
+              })
+              .expect(404);
+            validateMiddlewareValues(response);
+            assert.deepEqual(response.body["error"]["details"], [
+              `Output with ID ${createdOutputId} not found.`,
+            ]);
+          });
         });
       });
     });

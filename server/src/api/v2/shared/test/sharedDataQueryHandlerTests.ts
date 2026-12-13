@@ -58,6 +58,13 @@ export function testDataQueryHandlerTests<RequestType, ResponseType>(
     let mockResponse: Response;
     let sprootDBStub: { sensors: ISensorsRepository; outputs: IOutputsRepository };
 
+    function getByIdStub(): sinon.SinonStub {
+      if (config.entityType === "sensor") {
+        return sprootDBStub.sensors.getByIdAsync as sinon.SinonStub;
+      }
+      return sprootDBStub.outputs.getByIdAsync as sinon.SinonStub;
+    }
+
     function getQueryStub(): sinon.SinonStub {
       if (config.entityType === "sensor") {
         return sprootDBStub.sensors.getDataAsync as sinon.SinonStub;
@@ -80,6 +87,13 @@ export function testDataQueryHandlerTests<RequestType, ResponseType>(
         writable: true,
         configurable: true,
       });
+      for (const repo of [sensorsRepo, outputsRepo]) {
+        Object.defineProperty(repo, "getByIdAsync", {
+          value: sinon.stub().resolves([{ id: 1 }]),
+          writable: true,
+          configurable: true,
+        });
+      }
       sprootDBStub = { sensors: sensorsRepo, outputs: outputsRepo };
       mockResponse = {
         locals: {
@@ -117,6 +131,53 @@ export function testDataQueryHandlerTests<RequestType, ResponseType>(
       assert.equal(result.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
       assert.equal(result.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
       assert.isTrue(getQueryStub().calledOnce);
+    });
+
+    it("should return 404 when the device does not exist", async () => {
+      getByIdStub().resolves([]);
+
+      const mockRequest = {
+        app: {
+          get: (key: string) => {
+            if (key === "sprootDB") return sprootDBStub;
+            return undefined;
+          },
+        },
+        originalUrl: config.url,
+        params: { id: 7 },
+        query: { ...config.validBody },
+      } as unknown as Request;
+
+      const result = (await config.handler(mockRequest, mockResponse)) as ErrorResponse;
+
+      assert.equal(result.statusCode, 404);
+      assert.equal(result.error.name, "Not Found");
+      assert.equal(result.error.url, config.url);
+      const label = config.entityType === "sensor" ? "Sensor" : "Output";
+      assert.deepEqual(result.error.details, [`${label} with ID 7 not found.`]);
+      assert.isTrue(getByIdStub().calledOnceWithExactly(7));
+      assert.isFalse(getQueryStub().called);
+    });
+
+    it("should return 500 when the device lookup fails", async () => {
+      getByIdStub().rejects(new Error("Database connection failed"));
+
+      const mockRequest = {
+        app: {
+          get: (key: string) => {
+            if (key === "sprootDB") return sprootDBStub;
+            return undefined;
+          },
+        },
+        originalUrl: config.url,
+        params: { id: 1 },
+        query: { ...config.validBody },
+      } as unknown as Request;
+
+      const result = (await config.handler(mockRequest, mockResponse)) as ErrorResponse;
+
+      assert.equal(result.statusCode, 500);
+      assert.isFalse(getQueryStub().called);
     });
 
     it("should return nextCursor in response when present", async () => {

@@ -1975,6 +1975,25 @@ paths:
                               example:
                                 - "timeRange.start is required and must be a string"
                                 - "downsample must be one of: 5m, 1h, 1d"
+        404:
+          description: "Output not found"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 404
+                      error:
+                        properties:
+                          name:
+                            example: "Not Found"
+                          url:
+                            example: "/api/v2/outputs/1/data"
+                          details:
+                            items:
+                              example: "Output with ID 1 not found."
         401:
           description: "Unauthorized"
           content:
@@ -5016,6 +5035,25 @@ paths:
                               example:
                                 - "timeRange.start is required and must be a string"
                                 - "downsample must be one of: 5m, 1h, 1d"
+        404:
+          description: "Sensor not found"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 404
+                      error:
+                        properties:
+                          name:
+                            example: "Not Found"
+                          url:
+                            example: "/api/v2/sensors/1/data"
+                          details:
+                            items:
+                              example: "Sensor with ID 1 not found."
         401:
           description: "Unauthorized"
           content:

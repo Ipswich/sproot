@@ -29,6 +29,7 @@ import {
   createDatabaseUpdateCronJob,
   createAutomationsCronJob,
   createBackupCronJob,
+  createHistoryPurgeCronJob,
 } from "./system/CronJobs";
 import { MdnsService } from "./system/MdnsService";
 import { NotificationActionManager } from "./automation/notifications/NotificationActionManager";
@@ -36,6 +37,7 @@ import { MemoryEventBus } from "./eventbus/MemoryEventBus";
 import { LogHistoryService } from "./system/LogHistoryService";
 import { SettingsService } from "./settings/SettingsService";
 import { RetentionService } from "./retention/RetentionService";
+import { HistoryPurgeService } from "./history/HistoryPurgeService";
 import { addLogStreamingTransport, DebugLoggingController } from "./logger";
 import { TimeExpressionResolver } from "./automation/conditions/TimeExpressionResolver";
 import { DebugLoggingService } from "./system/DebugLoggingService";
@@ -181,6 +183,12 @@ async function initializeServicesAsync(
 
   const backupCronJob = createBackupCronJob(sprootDB.system, sprootDB.settings, logger);
   app.set(DI_KEYS.BackupCronJob, backupCronJob);
+
+  const historyPurgeCronJob = createHistoryPurgeCronJob(
+    new HistoryPurgeService(sprootDB.historyPurge, logger),
+    logger,
+  );
+  app.set(DI_KEYS.HistoryPurgeCronJob, historyPurgeCronJob);
 
   app.use(cors());
   app.use(cookieParser());

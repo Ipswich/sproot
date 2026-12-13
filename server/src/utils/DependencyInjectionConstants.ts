@@ -23,4 +23,5 @@ export const DI_KEYS = {
   AutomationsCronJob: "automationsCronJob",
   DatabaseUpdateCronJob: "updateDatabaseCronJob",
   BackupCronJob: "backupCronJob",
+  HistoryPurgeCronJob: "historyPurgeCronJob",
 } as const;

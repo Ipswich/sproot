@@ -12,10 +12,17 @@ type ValidatorFn = (
 
 type QueryFn<T, R> = (db: SprootDB, params: T) => Promise<R>;
 
-export function createDataQueryHandler<T, R extends { data: unknown; nextCursor?: string }>(
-  validate: ValidatorFn,
-  queryMethod: QueryFn<T, R>,
-) {
+export interface DataQueryDevice {
+  /** Device name used in the not-found message, such as "Output". */
+  label: string;
+  existsAsync: (db: SprootDB, id: number) => Promise<boolean>;
+}
+
+/** Builds a handler that validates the request and returns 404 when the device does not exist. */
+export function createDataQueryHandler<
+  T extends { id: number },
+  R extends { data: unknown; nextCursor?: string },
+>(validate: ValidatorFn, device: DataQueryDevice, queryMethod: QueryFn<T, R>) {
   return async (request: Request, response: Response): Promise<SuccessResponse | ErrorResponse> => {
     const sprootDB = request.app.get(DI_KEYS.SprootDB) as SprootDB;
 
@@ -37,6 +44,18 @@ export function createDataQueryHandler<T, R extends { data: unknown; nextCursor?
     const requestParams = validation.data as T;
 
     try {
+      if (!(await device.existsAsync(sprootDB, requestParams.id))) {
+        return {
+          statusCode: 404,
+          error: {
+            name: "Not Found",
+            url: request.originalUrl,
+            details: [`${device.label} with ID ${requestParams.id} not found.`],
+          },
+          ...response.locals["defaultProperties"],
+        };
+      }
+
       const result = await queryMethod(sprootDB, requestParams);
       const responseData: Record<string, unknown> = {
         data: result.data,
