@@ -13,7 +13,7 @@
     "start": "npm run build && node ./dist/index.js",
     "start:dev": "npm run build && nodemon --delay 3",
     "test": "npm run build && mocha -r ts-node/register --colors --exclude 'src/test/**/*.spec.ts' 'src/**/*.spec.ts'",
-    "test:api": "npm run build && mocha -r ts-node/register --file ./src/test/setup.ts --colors './src/test/**/*.spec.ts'"
+    "test:integration": "npm run build && mocha -r ts-node/register --file ./src/test/setup.ts --colors './src/test/**/*.spec.ts'"
   },
   "author": "Ben Steele",
   "license": "ISC",

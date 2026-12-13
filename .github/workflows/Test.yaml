@@ -108,5 +108,5 @@ jobs:
         run: npm ci
       - name: Run unit tests
         run: npm test
-      - name: Run API tests
-        run: npm run test:api
+      - name: Run integration tests (API and database)
+        run: npm run test:integration

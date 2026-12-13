@@ -34,4 +34,4 @@ Routes are described in `../api_spec/openapi_v2.yaml`, which also serves the doc
 ## Tests
 
 - `npm test` runs unit tests: `src/**/*.spec.ts`, excluding `src/test/`. HTTP calls are mocked with `nock`, TP-Link devices with `tplink-smarthome-simulator`.
-- `npm run test:api` runs `src/test/` with `src/test/setup.ts`, which starts the real app on a random port with the PCA9685 driver stubbed. The API specs are in `src/test/api/`, one file per domain; `src/test/utils.ts` has shared helpers such as `validateMiddlewareValues` and `waitForOutputAsync`.
+- `npm run test:integration` runs `src/test/` with `src/test/setup.ts`, which starts the real app on a random port with the PCA9685 driver stubbed. The API specs are in `src/test/api/`, one file per domain, and the database specs are directly in `src/test/`; `src/test/utils.ts` has shared helpers such as `validateMiddlewareValues` and `waitForOutputAsync`.

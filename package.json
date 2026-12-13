@@ -22,9 +22,9 @@
     "start:dev:client": "npm run start:dev --workspace=client",
     "start:dev:docs": "npm run start --workspace=docs",
     "test": "npm run test --workspaces --if-present",
-    "test:api": "npm run test:api --workspace=server",
+    "test:integration": "npm run test:integration --workspace=server",
     "test:esp32": "pio test -d esp32 -e native",
-    "check": "npm run prettier:check && npm run lint && npm test && npm run test:api"
+    "check": "npm run prettier:check && npm run lint && npm test && npm run test:integration"
   },
   "author": "Ben Steele",
   "license": "ISC",
