@@ -6,8 +6,8 @@ PlatformIO firmware for the ESP32 subcontrollers (Arduino framework). The Sproot
 
 | Path | What it is |
 |---|---|
-| `lib/sproot_core/` | Plain C++ with no Arduino or hardware includes: parsing, validation and other logic. Built for the ESP32 and for native tests |
-| `src/` | Arduino code: `main.cpp` (Wi-Fi mode switching), `servers/` (route setup), `handlers/` (HTTP handlers), `sensors/` and `outputs/` (drivers), `otaUpdates/` |
+| `lib/sproot_core/` | Plain C++ with no Arduino or hardware includes: parsing, validation, and `WifiController`, which decides when to switch between the Wi-Fi network and the setup hotspot. Built for the ESP32 and for native tests |
+| `src/` | Arduino code: `main.cpp` (carries out `WifiController`'s actions), `servers/` (route setup), `handlers/` (HTTP handlers), `sensors/` and `outputs/` (drivers), `otaUpdates/` |
 | `scripts/release-firmware.mjs` | Builds the firmware and publishes it to `server/static/firmware/esp32/` (`npm run release:esp32`) |
 | `test/test_<name>/test_main.cpp` | Unity tests, one executable per folder, run on the host |
 
@@ -35,6 +35,7 @@ Run `pio test` with `-e native`. Without it PlatformIO also tries the ESP32 envi
 
 - Logic goes in `lib/sproot_core/` and gets a native test. Keep it free of `Arduino.h`, `String` and hardware libraries: take `const char *` and plain integers, and return a result the caller turns into an HTTP response.
 - Handlers and drivers in `src/` stay thin: read the request, call `sproot_core`, call the hardware, send the response.
+- Logic that depends on time or hardware state takes them as arguments (`now`, `stationConnected`) and returns what to do, rather than calling `millis()` or `WiFi` itself. `WifiController` is the example: `loop()` passes in `millis()` and `WiFi.status()` and carries out the returned action, and `test/test_wifi_controller` drives it with a simulated access point to replay scenarios such as a router power cycle.
 - A new test suite is a new folder `test/test_<name>/` with a `test_main.cpp` that defines `setUp`, `tearDown` and `main`. Each folder builds as its own program.
 - Cover the rejection paths (bad addresses, out-of-range pins, malformed input) as well as the success path.
 
