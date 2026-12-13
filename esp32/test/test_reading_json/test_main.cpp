@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include <cstdint>
+#include <vector>
 
 #include <ReadingJson.h>
 
@@ -93,6 +94,31 @@ void test_ds18b20_rejects_nan()
   TEST_ASSERT_EQUAL_STRING("{\"error\":\"DS18B20 returned an invalid reading\"}", json.text);
 }
 
+// ===== DS18B20 address list =====
+
+void test_ds18b20_addresses_empty_list()
+{
+  TEST_ASSERT_EQUAL_STRING("{\"addresses\":[]}", ds18b20AddressesJson({}).c_str());
+}
+
+void test_ds18b20_addresses_single()
+{
+  std::vector<Ds18b20Rom> roms = {{{0x28, 0xff, 0x64, 0x1e, 0x0f, 0x00, 0x00, 0x8a}}};
+  TEST_ASSERT_EQUAL_STRING("{\"addresses\":[\"28ff641e0f00008a\"]}", ds18b20AddressesJson(roms).c_str());
+}
+
+void test_ds18b20_addresses_separated_by_commas()
+{
+  std::vector<Ds18b20Rom> roms = {
+      {{0x28, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07}},
+      {{0x28, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff, 0x00}},
+      {{0x28, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01}},
+  };
+  TEST_ASSERT_EQUAL_STRING(
+      "{\"addresses\":[\"2801020304050607\",\"28aabbccddeeff00\",\"2800000000000001\"]}",
+      ds18b20AddressesJson(roms).c_str());
+}
+
 int main(int, char **)
 {
   UNITY_BEGIN();
@@ -106,5 +132,8 @@ int main(int, char **)
   RUN_TEST(test_ds18b20_reading);
   RUN_TEST(test_ds18b20_disconnected_value_is_not_found);
   RUN_TEST(test_ds18b20_rejects_nan);
+  RUN_TEST(test_ds18b20_addresses_empty_list);
+  RUN_TEST(test_ds18b20_addresses_single);
+  RUN_TEST(test_ds18b20_addresses_separated_by_commas);
   return UNITY_END();
 }

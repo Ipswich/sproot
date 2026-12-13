@@ -23,25 +23,17 @@ ReadingJson readDS18B20(const uint8_t (&address)[8])
   return ds18b20ReadingJson(address, ds18b20.getTempC(addr));
 }
 
-String getDS1820AddressesJson() {
-  String addressesJsonString = "{ \"addresses\": [";
-
+String getDS1820AddressesJson()
+{
+  std::vector<Ds18b20Rom> roms;
   int count = ds18b20.getDeviceCount();
-  DeviceAddress addr;
-
-  for (int i = 0; i < count; i++) {
-    if (ds18b20.getAddress(addr, i)) {
-      if (i > 0) addressesJsonString += ",";
-      char addressText[17];
-      formatDs18b20Address(addr, addressText);
-      addressesJsonString += "\"";
-      addressesJsonString += addressText;
-      addressesJsonString += "\"";
+  for (int i = 0; i < count; i++)
+  {
+    Ds18b20Rom rom;
+    if (ds18b20.getAddress(rom.bytes, i))
+    {
+      roms.push_back(rom);
     }
   }
-
-  addressesJsonString += "] }";
-  return addressesJsonString;
+  return String(ds18b20AddressesJson(roms).c_str());
 }
-
-

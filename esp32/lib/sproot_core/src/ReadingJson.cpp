@@ -87,3 +87,22 @@ ReadingJson ds18b20ReadingJson(const uint8_t (&address)[8], float temperatureC)
   snprintf(result.text, sizeof(result.text), "{\"address\":\"%s\",\"temperature\":%.2f}", addressText, temperatureC);
   return result;
 }
+
+std::string ds18b20AddressesJson(const std::vector<Ds18b20Rom> &roms)
+{
+  std::string json = "{\"addresses\":[";
+  for (size_t i = 0; i < roms.size(); ++i)
+  {
+    char addressText[17];
+    formatDs18b20Address(roms[i].bytes, addressText);
+    if (i > 0)
+    {
+      json += ",";
+    }
+    json += "\"";
+    json += addressText;
+    json += "\"";
+  }
+  json += "]}";
+  return json;
+}

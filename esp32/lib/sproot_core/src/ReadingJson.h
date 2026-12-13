@@ -1,6 +1,8 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
+#include <vector>
 
 enum class ReadingStatus
 {
@@ -36,3 +38,11 @@ constexpr float kDs18b20DisconnectedC = -127.0f;
  * kDs18b20DisconnectedC, and an InvalidReading error when it is not finite.
  */
 ReadingJson ds18b20ReadingJson(const uint8_t (&address)[8], float temperatureC);
+
+struct Ds18b20Rom
+{
+  uint8_t bytes[8];
+};
+
+/** `{"addresses":["28...","28..."]}` listing each ROM code as 16 lowercase hex characters. */
+std::string ds18b20AddressesJson(const std::vector<Ds18b20Rom> &roms);
