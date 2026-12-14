@@ -1,6 +1,6 @@
 import { assert } from "chai";
 import request from "supertest";
-import { validateMiddlewareValues } from "../utils";
+import { validateMiddlewareValues, validateRequestIdHeader } from "../utils";
 import { app, server } from "../setup";
 
 describe("API Tests", function () {
@@ -114,7 +114,7 @@ describe("API Tests", function () {
               const response = await request(server)
                 .get("/api/v2/subcontrollers/firmware/esp32/bootloader")
                 .expect(200);
-              validateMiddlewareValues(response);
+              validateRequestIdHeader(response);
 
               assert.equal(response.headers["content-type"], "application/octet-stream");
               assert.isNotNull(response.body);
@@ -127,7 +127,7 @@ describe("API Tests", function () {
               const response = await request(server)
                 .get("/api/v2/subcontrollers/firmware/esp32/partitions")
                 .expect(200);
-              validateMiddlewareValues(response);
+              validateRequestIdHeader(response);
 
               assert.equal(response.headers["content-type"], "application/octet-stream");
               assert.isNotNull(response.body);
@@ -140,7 +140,7 @@ describe("API Tests", function () {
               const response = await request(server)
                 .get("/api/v2/subcontrollers/firmware/esp32/application")
                 .expect(200);
-              validateMiddlewareValues(response);
+              validateRequestIdHeader(response);
 
               assert.equal(response.headers["content-type"], "application/octet-stream");
               assert.isNotNull(response.body);
@@ -153,7 +153,7 @@ describe("API Tests", function () {
               const response = await request(server)
                 .get("/api/v2/subcontrollers/firmware/esp32/binary")
                 .expect(200);
-              validateMiddlewareValues(response);
+              validateRequestIdHeader(response);
 
               assert.equal(response.headers["content-type"], "application/octet-stream");
               assert.isNotNull(response.body);

@@ -4,8 +4,24 @@ import { IOutputBase } from "@sproot/common/outputs/IOutputBase";
 import { OutputList } from "../outputs/list/OutputList";
 import { server } from "./setup";
 
-export function validateMiddlewareValues(response: { body: Record<string, unknown> }) {
-  assert.isNotNull(response.body["requestId"]);
+const TRACE_ID = /^[0-9a-f]{32}$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+type ApiResponse = { body: Record<string, unknown>; headers: Record<string, string> };
+
+/** Checks the X-Request-Id header that every API response sends, file downloads included. */
+export function validateRequestIdHeader(response: Pick<ApiResponse, "headers">): string {
+  const requestId = response.headers["x-request-id"];
+  assert.isString(requestId);
+  assert.isTrue(
+    TRACE_ID.test(requestId!) || UUID.test(requestId!),
+    `X-Request-Id ${requestId} is neither a trace ID nor a UUID`,
+  );
+  return requestId!;
+}
+
+export function validateMiddlewareValues(response: ApiResponse) {
+  assert.equal(response.body["requestId"], validateRequestIdHeader(response));
   assert.isNotNull(response.body["timestamp"]);
   assert.isNotNull(response.body["statusCode"]);
 }

@@ -1,17 +1,27 @@
 import { Request, Response, NextFunction } from "express";
+import { isSpanContextValid, trace } from "@opentelemetry/api";
 
+export const REQUEST_ID_HEADER = "X-Request-Id";
+
+/** Stores the default response properties for handlers, and sends the request ID as a header too. */
 function addDefaultProperties(_req: Request, res: Response, next: NextFunction) {
-  res.locals["defaultProperties"] = {
-    ...createDefaultProperties(),
-  };
+  const defaultProperties = createDefaultProperties();
+  res.locals["defaultProperties"] = defaultProperties;
+  res.setHeader(REQUEST_ID_HEADER, defaultProperties.requestId);
   next();
 }
 
 export function createDefaultProperties() {
   return {
     timestamp: new Date().toISOString(),
-    requestId: crypto.randomUUID(),
+    requestId: getRequestId(),
   };
+}
+
+/** The active trace ID, so a request can be looked up in tracing, or a random UUID when it is not traced. */
+export function getRequestId(): string {
+  const spanContext = trace.getActiveSpan()?.spanContext();
+  return spanContext && isSpanContextValid(spanContext) ? spanContext.traceId : crypto.randomUUID();
 }
 
 export default addDefaultProperties;

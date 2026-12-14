@@ -22,6 +22,7 @@ import { OutputList } from "./outputs/list/OutputList";
 import { DI_KEYS } from "./utils/DependencyInjectionConstants";
 import setupLogger from "./logger";
 import ApiRootV2 from "./api/v2/ApiRootV2";
+import { REQUEST_ID_HEADER } from "./api/v2/middleware/DefaultResponseProperties";
 import { AutomationService } from "./automation/AutomationService";
 
 import { CameraManager } from "./camera/CameraManager";
@@ -192,7 +193,7 @@ async function initializeServicesAsync(
   );
   app.set(DI_KEYS.HistoryPurgeCronJob, historyPurgeCronJob);
 
-  app.use(cors());
+  app.use(cors({ exposedHeaders: [REQUEST_ID_HEADER] }));
   app.use(cookieParser());
   app.use(express.json());
 

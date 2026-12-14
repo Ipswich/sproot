@@ -9,6 +9,7 @@ import {
 } from "@opentelemetry/sdk-trace";
 import type { Express } from "express";
 import request from "supertest";
+import addDefaultProperties from "../../api/v2/middleware/DefaultResponseProperties";
 import { createInstrumentations } from "../Telemetry";
 
 describe("Telemetry tracing", () => {
@@ -34,13 +35,14 @@ describe("Telemetry tracing", () => {
     const express = require("express") as typeof import("express");
     const { Router } = express;
     app = express();
+    app.use("/api/v2/", addDefaultProperties);
     const sensorsRouter = Router();
     sensorsRouter.get("/:id", (req, res) => {
-      res.json({ id: req.params["id"] });
+      res.json({ id: req.params["id"], ...res.locals["defaultProperties"] });
     });
     app.use("/api/v2/sensors", sensorsRouter);
     app.get("/api/v2/ping", (_req, res) => {
-      res.send("pong");
+      res.json({ ...res.locals["defaultProperties"] });
     });
     app.get("/api/v2/camera/:cameraId/stream", (_req, res) => {
       res.send("frame");
@@ -82,6 +84,22 @@ describe("Telemetry tracing", () => {
       .find((span) => span.name === "request handler - /api/v2/sensors/:id");
     assert.exists(handlerSpan);
     assert.equal(handlerSpan!.spanContext().traceId, serverSpan!.spanContext().traceId);
+  });
+
+  it("returns the trace ID as the request ID", async () => {
+    const response = await request(app).get("/api/v2/sensors/7").expect(200);
+
+    const [serverSpan] = await getServerSpansAsync();
+    assert.equal(response.body.requestId, serverSpan!.spanContext().traceId);
+  });
+
+  it("returns a random UUID as the request ID of an untraced request", async () => {
+    const response = await request(app).get("/api/v2/ping").expect(200);
+
+    assert.match(
+      response.body.requestId,
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+    );
   });
 
   it("does not trace health checks", async () => {

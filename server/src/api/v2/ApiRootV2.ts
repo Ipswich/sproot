@@ -7,6 +7,7 @@ import { load as loadYaml } from "js-yaml";
 
 import addDefaultProperties, {
   createDefaultProperties,
+  REQUEST_ID_HEADER,
 } from "./middleware/DefaultResponseProperties";
 import { authorize } from "./middleware/Authorize";
 import authenticationRouter from "./authentication/AuthenticationRouter";
@@ -91,7 +92,7 @@ function ApiRootV2(app: Express) {
     res: Response,
     _next: NextFunction,
   ) {
-    // format error
+    const defaultProperties = res.locals["defaultProperties"] ?? createDefaultProperties();
     const errorResponse = {
       statusCode: err.status ?? 500,
       error: {
@@ -105,7 +106,7 @@ function ApiRootV2(app: Express) {
         url: req.originalUrl,
         details: err.errors ?? [],
       },
-      ...(res.locals["defaultProperties"] ?? createDefaultProperties()),
+      ...defaultProperties,
     };
 
     // Log 500s
@@ -113,6 +114,7 @@ function ApiRootV2(app: Express) {
       logger.error(JSON.stringify(errorResponse));
     }
 
+    res.setHeader(REQUEST_ID_HEADER, defaultProperties.requestId);
     res.status(err.status ?? 500).json(errorResponse);
   });
 }
