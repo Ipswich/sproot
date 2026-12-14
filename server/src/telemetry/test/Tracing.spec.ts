@@ -1,0 +1,98 @@
+import { assert } from "chai";
+import { context, SpanKind } from "@opentelemetry/api";
+import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
+import { Instrumentation } from "@opentelemetry/instrumentation";
+import {
+  InMemorySpanExporter,
+  SimpleSpanProcessor,
+  TracerProvider,
+} from "@opentelemetry/sdk-trace";
+import type { Express } from "express";
+import request from "supertest";
+import { createInstrumentations } from "../Telemetry";
+
+describe("Telemetry tracing", () => {
+  const exporter = new InMemorySpanExporter();
+  const provider = new TracerProvider({ spanProcessors: [new SimpleSpanProcessor({ exporter })] });
+  const contextManager = new AsyncLocalStorageContextManager();
+  let instrumentations: Instrumentation[];
+  let app: Express;
+
+  before(() => {
+    context.setGlobalContextManager(contextManager.enable());
+    instrumentations = createInstrumentations();
+    for (const instrumentation of instrumentations) {
+      instrumentation.setTracerProvider(provider);
+      instrumentation.enable();
+    }
+
+    // The require hook patches a module the next time it is required, and other specs may have
+    // loaded these already, so both are required again after the instrumentations are enabled.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- import() loads through the ESM loader, which the require hook does not see.
+    require("http");
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- As above.
+    const express = require("express") as typeof import("express");
+    const { Router } = express;
+    app = express();
+    const sensorsRouter = Router();
+    sensorsRouter.get("/:id", (req, res) => {
+      res.json({ id: req.params["id"] });
+    });
+    app.use("/api/v2/sensors", sensorsRouter);
+    app.get("/api/v2/ping", (_req, res) => {
+      res.send("pong");
+    });
+    app.get("/api/v2/camera/:cameraId/stream", (_req, res) => {
+      res.send("frame");
+    });
+  });
+
+  afterEach(() => {
+    exporter.reset();
+  });
+
+  after(async () => {
+    for (const instrumentation of instrumentations) {
+      instrumentation.disable();
+    }
+    await provider.shutdown();
+    context.disable();
+  });
+
+  async function getServerSpansAsync() {
+    await provider.forceFlush();
+    return exporter.getFinishedSpans().filter((span) => span.kind === SpanKind.SERVER);
+  }
+
+  it("names the request span after the route template", async () => {
+    await request(app).get("/api/v2/sensors/7").expect(200);
+
+    const serverSpans = await getServerSpansAsync();
+    assert.lengthOf(serverSpans, 1);
+    assert.equal(serverSpans[0]!.name, "GET /api/v2/sensors/:id");
+    assert.equal(serverSpans[0]!.attributes["http.route"], "/api/v2/sensors/:id");
+  });
+
+  it("records the Express handler as a child of the request span", async () => {
+    await request(app).get("/api/v2/sensors/7").expect(200);
+
+    const [serverSpan] = await getServerSpansAsync();
+    const handlerSpan = exporter
+      .getFinishedSpans()
+      .find((span) => span.name === "request handler - /api/v2/sensors/:id");
+    assert.exists(handlerSpan);
+    assert.equal(handlerSpan!.spanContext().traceId, serverSpan!.spanContext().traceId);
+  });
+
+  it("does not trace health checks", async () => {
+    await request(app).get("/api/v2/ping").expect(200);
+
+    assert.isEmpty(await getServerSpansAsync());
+  });
+
+  it("does not trace camera streams", async () => {
+    await request(app).get("/api/v2/camera/1/stream").expect(200);
+
+    assert.isEmpty(await getServerSpansAsync());
+  });
+});

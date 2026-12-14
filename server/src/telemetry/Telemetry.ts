@@ -1,3 +1,7 @@
+import { IncomingMessage } from "http";
+import { Instrumentation } from "@opentelemetry/instrumentation";
+import { ExpressInstrumentation } from "@opentelemetry/instrumentation-express";
+import { HttpInstrumentation } from "@opentelemetry/instrumentation-http";
 import { NodeSDK } from "@opentelemetry/sdk-node";
 import { resourceFromAttributes } from "@opentelemetry/resources";
 import { ATTR_SERVICE_NAME } from "@opentelemetry/semantic-conventions";
@@ -31,6 +35,26 @@ export function getBaseResourceAttributes(env: NodeJS.ProcessEnv): Record<string
   return attributes;
 }
 
+/** Health checks polled by the client, and streams that stay open for as long as a page does. */
+const UNTRACED_PATHS = [
+  /^\/api\/v2\/ping\/?$/,
+  /^\/api\/v2\/system\/logs\/stream\/?$/,
+  /^\/api\/v2\/camera\/[^/]+\/stream\/?$/,
+];
+
+export function isUntracedRequest(request: Pick<IncomingMessage, "url">): boolean {
+  const path = (request.url ?? "").split("?")[0]!;
+  return UNTRACED_PATHS.some((pattern) => pattern.test(path));
+}
+
+/** Created disabled; `NodeSDK.start()` enables them, so nothing is patched until telemetry starts. */
+export function createInstrumentations(): Instrumentation[] {
+  return [
+    new HttpInstrumentation({ enabled: false, ignoreIncomingRequestHook: isUntracedRequest }),
+    new ExpressInstrumentation({ enabled: false }),
+  ];
+}
+
 /**
  * Creates the OpenTelemetry SDK, or returns undefined when telemetry is off. Exporters, protocol
  * and endpoint come from the standard `OTEL_*` environment variables.
@@ -39,7 +63,10 @@ export function createTelemetry(env: NodeJS.ProcessEnv = process.env): NodeSDK |
   if (!isTelemetryEnabled(env)) {
     return undefined;
   }
-  return new NodeSDK({ resource: resourceFromAttributes(getBaseResourceAttributes(env)) });
+  return new NodeSDK({
+    resource: resourceFromAttributes(getBaseResourceAttributes(env)),
+    instrumentations: createInstrumentations(),
+  });
 }
 
 export function startTelemetry(env: NodeJS.ProcessEnv = process.env): NodeSDK | undefined {

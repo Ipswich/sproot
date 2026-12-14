@@ -7,6 +7,10 @@ import { authorize } from "../Authorize";
 describe("Authenticate.ts tests", () => {
   const jwtSecret = "secret";
   describe("authenticate", () => {
+    it("names the middleware so traces and stack traces can identify it", () => {
+      assert.equal(authorize("false", jwtSecret).name, "authenticateMiddleware");
+    });
+
     it("should call next on disabled authentication", () => {
       const request = {
         headers: {},

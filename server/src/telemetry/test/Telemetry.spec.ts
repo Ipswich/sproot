@@ -1,11 +1,15 @@
 import { assert } from "chai";
 import * as sinon from "sinon";
+import { ExpressInstrumentation } from "@opentelemetry/instrumentation-express";
+import { HttpInstrumentation } from "@opentelemetry/instrumentation-http";
 import { NodeSDK } from "@opentelemetry/sdk-node";
 import {
+  createInstrumentations,
   createTelemetry,
   DEFAULT_SERVICE_NAME,
   getBaseResourceAttributes,
   isTelemetryEnabled,
+  isUntracedRequest,
   startTelemetry,
 } from "../Telemetry";
 
@@ -69,6 +73,56 @@ describe("Telemetry", () => {
       assert.deepEqual(getBaseResourceAttributes({ NODE_ENV: " " }), {
         "service.name": DEFAULT_SERVICE_NAME,
       });
+    });
+  });
+
+  describe("isUntracedRequest", () => {
+    it("skips health checks and streams", () => {
+      for (const url of [
+        "/api/v2/ping",
+        "/api/v2/ping/",
+        "/api/v2/ping?ts=1",
+        "/api/v2/system/logs/stream",
+        "/api/v2/camera/1/stream",
+        "/api/v2/camera/test/stream?token=abc",
+      ]) {
+        assert.isTrue(isUntracedRequest({ url }), url);
+      }
+    });
+
+    it("traces every other request", () => {
+      for (const url of [
+        "/api/v2/sensors",
+        "/api/v2/sensors/1",
+        "/api/v2/system/logs",
+        "/api/v2/camera/1/latest-image",
+        "/api/v2/ping/extra",
+        "/api/v2/camera/1/stream/extra",
+      ]) {
+        assert.isFalse(isUntracedRequest({ url }), url);
+      }
+    });
+
+    it("traces a request without a URL", () => {
+      assert.isFalse(isUntracedRequest({ url: undefined }));
+    });
+  });
+
+  describe("createInstrumentations", () => {
+    it("instruments HTTP, skipping untraced requests, and Express", () => {
+      const instrumentations = createInstrumentations();
+
+      assert.lengthOf(instrumentations, 2);
+      const http = instrumentations[0] as HttpInstrumentation;
+      assert.instanceOf(http, HttpInstrumentation);
+      assert.strictEqual(http.getConfig().ignoreIncomingRequestHook, isUntracedRequest);
+      assert.instanceOf(instrumentations[1], ExpressInstrumentation);
+    });
+
+    it("creates the instrumentations disabled, so nothing is patched until the SDK starts", () => {
+      for (const instrumentation of createInstrumentations()) {
+        assert.isFalse(instrumentation.getConfig().enabled);
+      }
     });
   });
 
