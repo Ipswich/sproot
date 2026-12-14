@@ -2,6 +2,7 @@ import { IncomingMessage } from "http";
 import { Instrumentation } from "@opentelemetry/instrumentation";
 import { ExpressInstrumentation } from "@opentelemetry/instrumentation-express";
 import { HttpInstrumentation } from "@opentelemetry/instrumentation-http";
+import { PgInstrumentation } from "@opentelemetry/instrumentation-pg";
 import { NodeSDK } from "@opentelemetry/sdk-node";
 import { resourceFromAttributes } from "@opentelemetry/resources";
 import { ATTR_SERVICE_NAME } from "@opentelemetry/semantic-conventions";
@@ -52,6 +53,9 @@ export function createInstrumentations(): Instrumentation[] {
   return [
     new HttpInstrumentation({ enabled: false, ignoreIncomingRequestHook: isUntracedRequest }),
     new ExpressInstrumentation({ enabled: false }),
+    // Background jobs query the database outside of any request; without a parent span each of
+    // those queries would become a trace of its own.
+    new PgInstrumentation({ enabled: false, requireParentSpan: true }),
   ];
 }
 

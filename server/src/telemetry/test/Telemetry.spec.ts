@@ -2,6 +2,7 @@ import { assert } from "chai";
 import * as sinon from "sinon";
 import { ExpressInstrumentation } from "@opentelemetry/instrumentation-express";
 import { HttpInstrumentation } from "@opentelemetry/instrumentation-http";
+import { PgInstrumentation } from "@opentelemetry/instrumentation-pg";
 import { NodeSDK } from "@opentelemetry/sdk-node";
 import {
   createInstrumentations,
@@ -109,14 +110,22 @@ describe("Telemetry", () => {
   });
 
   describe("createInstrumentations", () => {
-    it("instruments HTTP, skipping untraced requests, and Express", () => {
+    it("instruments HTTP, skipping untraced requests, Express, and PostgreSQL", () => {
       const instrumentations = createInstrumentations();
 
-      assert.lengthOf(instrumentations, 2);
+      assert.lengthOf(instrumentations, 3);
       const http = instrumentations[0] as HttpInstrumentation;
       assert.instanceOf(http, HttpInstrumentation);
       assert.strictEqual(http.getConfig().ignoreIncomingRequestHook, isUntracedRequest);
       assert.instanceOf(instrumentations[1], ExpressInstrumentation);
+      assert.instanceOf(instrumentations[2], PgInstrumentation);
+    });
+
+    it("records only queries made inside a span, and never their parameter values", () => {
+      const pg = createInstrumentations()[2] as PgInstrumentation;
+
+      assert.isTrue(pg.getConfig().requireParentSpan);
+      assert.notOk(pg.getConfig().enhancedDatabaseReporting);
     });
 
     it("creates the instrumentations disabled, so nothing is patched until the SDK starts", () => {
