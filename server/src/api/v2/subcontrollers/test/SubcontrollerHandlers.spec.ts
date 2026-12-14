@@ -28,7 +28,7 @@ function esp32Row(overrides: Partial<SDBSubcontroller> = {}): SDBSubcontroller {
     id: 1,
     name: "Greenhouse",
     type: "ESP32",
-    hostName: "sproot-a1b2c3",
+    hostName: "sproot-a1b2c3.local",
     deviceKey: KEY_HEX,
     pendingDeviceKey: null,
     hotspotPassword: "hotspot-pass",
@@ -48,7 +48,7 @@ function setup(rows: SDBSubcontroller[] = [esp32Row()]) {
   const esp32Connections = sinon.createStubInstance(ESP32ConnectionRegistry);
   const mdnsService = sinon.createStubInstance(MdnsService);
   sinon.stub(mdnsService, "devices").get(() => [
-    { name: "a", hostName: "sproot-a1b2c3", address: "10.0.0.2" },
+    { name: "a", hostName: "sproot-a1b2c3.local", address: "10.0.0.2" },
     { name: "b", hostName: "sproot-ffffff", address: "10.0.0.2" },
   ]);
   const sensorList = { regenerateAsync: sinon.stub().resolves() };
@@ -86,7 +86,7 @@ describe("SubcontrollerHandlers.ts tests", function () {
         unrecognized: { hostName: string }[];
       };
       assert.deepEqual(data.recognized, [
-        { id: 1, name: "Greenhouse", type: "ESP32", hostName: "sproot-a1b2c3" },
+        { id: 1, name: "Greenhouse", type: "ESP32", hostName: "sproot-a1b2c3.local" },
       ]);
       assert.deepEqual(
         data.unrecognized.map((device) => device.hostName),
@@ -205,7 +205,7 @@ describe("SubcontrollerHandlers.ts tests", function () {
         id: 1,
         name: "Renamed",
         type: "ESP32",
-        hostName: "sproot-a1b2c3",
+        hostName: "sproot-a1b2c3.local",
       });
       assert.equal(subcontrollers.updateAsync.firstCall.args[0].name, "Renamed");
       assert.isTrue(esp32Connections.rebuildAsync.calledOnceWith(1));
@@ -288,7 +288,7 @@ describe("SubcontrollerHandlers.ts tests", function () {
       assert.isAtMost(data.apPassword.length, 63);
       assert.deepEqual(subcontrollers.addAsync.firstCall.args[0], {
         name: "Shed",
-        hostName: "sproot-000002",
+        hostName: "sproot-000002.local",
         type: "ESP32",
         deviceKey: null,
         pendingDeviceKey: data.key,
@@ -323,6 +323,32 @@ describe("SubcontrollerHandlers.ts tests", function () {
       assert.isTrue(esp32Connections.rebuildAsync.calledOnceWith(1));
     });
 
+    it("matches an existing subcontroller whether or not the host name ends in .local", async function () {
+      for (const hostName of ["sproot-a1b2c3.local", "SPROOT-A1B2C3"]) {
+        const { request, response, subcontrollers } = setup();
+
+        const result = await adoptESP32HandlerAsync(
+          request({}, { ...validBody, hostName }),
+          response,
+        );
+
+        assert.equal(result.statusCode, 200, hostName);
+        assert.isTrue(subcontrollers.setPendingDeviceKeyAsync.calledOnce, hostName);
+      }
+    });
+
+    it("stores one .local suffix for a host name that already has it", async function () {
+      const { request, response, subcontrollers } = setup();
+
+      await adoptESP32HandlerAsync(
+        request({}, { ...validBody, hostName: "sproot-000002.local" }),
+        response,
+      );
+
+      assert.equal(subcontrollers.addAsync.firstCall.args[0].hostName, "sproot-000002.local");
+      assert.equal(subcontrollers.addAsync.firstCall.args[0].name, "sproot-000002");
+    });
+
     it("gives each adoption a different key", async function () {
       const { request, response } = setup();
 
@@ -343,7 +369,7 @@ describe("SubcontrollerHandlers.ts tests", function () {
 
     it("refuses a host name that belongs to another kind of subcontroller", async function () {
       const { request, response, subcontrollers } = setup([
-        esp32Row({ type: "OTHER", hostName: "sproot-000002" }),
+        esp32Row({ type: "OTHER", hostName: "sproot-000002.local" }),
       ]);
 
       const result = await adoptESP32HandlerAsync(request({}, validBody), response);

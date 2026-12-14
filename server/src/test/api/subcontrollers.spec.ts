@@ -70,6 +70,7 @@ describe("API Tests", function () {
             (device: { id: number }) => device.id === id,
           );
           assert.equal(created.name, "Shed");
+          assert.equal(created.hostName, "sproot-adopt-1.local");
           assert.equal(created.type, "ESP32");
           assert.isNull(created.deviceKey);
           assert.equal(created.pendingDeviceKey, key);
@@ -98,7 +99,7 @@ describe("API Tests", function () {
           await app.get("sprootDB").subcontrollers.promotePendingDeviceKeyAsync(id, key);
           const second = await request(server)
             .post("/api/v2/subcontrollers/esp32/adopt")
-            .send({ hostName: "sproot-adopt-2", version: "1.0.1", protocol: 1 })
+            .send({ hostName: "sproot-adopt-2.local", version: "1.0.1", protocol: 1 })
             .expect(200);
           validateMiddlewareValues(second);
           const readopted = second.body["content"].data;
@@ -106,7 +107,7 @@ describe("API Tests", function () {
           assert.notEqual(readopted.key, key);
 
           const devices = (await app.get("sprootDB").subcontrollers.getAllAsync()).filter(
-            (device: { hostName: string }) => device.hostName === "sproot-adopt-2",
+            (device: { hostName: string }) => device.hostName === "sproot-adopt-2.local",
           );
           assert.lengthOf(devices, 1);
           assert.equal(devices[0].name, "sproot-adopt-2");

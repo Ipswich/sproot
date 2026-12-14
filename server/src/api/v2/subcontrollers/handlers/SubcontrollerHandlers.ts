@@ -310,9 +310,11 @@ const MAX_VERSION_LENGTH = 32;
 const HOTSPOT_PASSWORD_BYTES = 12;
 
 /**
- * Creates or updates the subcontroller for a device read over USB and gives it a new pending key and
- * hotspot password, which the client then provisions onto the device. The pending key becomes the
- * device key after the first handshake that uses it.
+ * Creates or updates the subcontroller for a device read over USB and gives it a new pending key and hotspot
+ * password for the client to provision onto the device. The pending key becomes the device key after the first
+ * handshake that uses it.
+ *
+ * The device reports its bare host name; the subcontroller stores the mDNS name ending in `.local`, as discovery does.
  */
 export async function adoptESP32HandlerAsync(
   request: Request,
@@ -359,13 +361,14 @@ export async function adoptESP32HandlerAsync(
     };
   }
 
-  const validHostName = hostName as string;
+  const deviceName = (hostName as string).replace(/\.local$/i, "");
+  const mdnsHostName = `${deviceName}.local`;
   const key = randomBytes(DEVICE_KEY_BYTES).toString("hex");
   const apPassword = randomBytes(HOTSPOT_PASSWORD_BYTES).toString("base64url");
 
   try {
     const existing = (await sprootDB.subcontrollers.getAllAsync()).find(
-      (device) => device.hostName === validHostName,
+      (device) => device.hostName.toLowerCase() === mdnsHostName.toLowerCase(),
     );
     if (existing && existing.type !== "ESP32") {
       return {
@@ -373,7 +376,7 @@ export async function adoptESP32HandlerAsync(
         error: {
           name: "Conflict",
           url: request.originalUrl,
-          details: [`Subcontroller ${validHostName} exists and is not an ESP32.`],
+          details: [`Subcontroller ${mdnsHostName} exists and is not an ESP32.`],
         },
         ...response.locals["defaultProperties"],
       };
@@ -385,8 +388,8 @@ export async function adoptESP32HandlerAsync(
       await sprootDB.subcontrollers.setPendingDeviceKeyAsync(id, key, apPassword);
     } else {
       id = await sprootDB.subcontrollers.addAsync({
-        name: (name as string | undefined) ?? validHostName,
-        hostName: validHostName,
+        name: (name as string | undefined) ?? deviceName,
+        hostName: mdnsHostName,
         type: "ESP32",
         deviceKey: null,
         pendingDeviceKey: key,
