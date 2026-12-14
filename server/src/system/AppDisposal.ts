@@ -1,6 +1,6 @@
 import { Express } from "express";
 import { Knex } from "knex";
-import { NodeSDK } from "@opentelemetry/sdk-node";
+import { Telemetry } from "../telemetry/Telemetry";
 import * as winston from "winston";
 import { DI_KEYS } from "../utils/DependencyInjectionConstants";
 
@@ -29,6 +29,6 @@ export async function disposeAppAsync(app: Express): Promise<void> {
     logger?.error(err);
   } finally {
     await (app.get(DI_KEYS.KnexConnection) as Knex | undefined)?.destroy();
-    await (app.get(DI_KEYS.Telemetry) as NodeSDK | undefined)?.shutdown();
+    await (app.get(DI_KEYS.Telemetry) as Telemetry | undefined)?.shutdown();
   }
 }

@@ -3,6 +3,12 @@ import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
 import { CameraManager } from "../../../../camera/CameraManager";
 import winston from "winston";
 import { Readable } from "stream";
+import { Span } from "@opentelemetry/api";
+import {
+  recordSpanFailure,
+  trackOpenStream,
+  withCameraStreamOpenSpanAsync,
+} from "../../../../telemetry/Streams";
 
 type CameraTestUrlQueryKey = "captureUrl" | "streamUrl" | "healthUrl";
 
@@ -146,6 +152,17 @@ export async function streamHandlerAsync(request: Request, response: Response): 
     return;
   }
 
+  await withCameraStreamOpenSpanAsync(cameraId, (span) =>
+    openCameraStreamAsync(request, response, cameraId, span),
+  );
+}
+
+async function openCameraStreamAsync(
+  request: Request,
+  response: Response,
+  cameraId: number,
+  span: Span,
+): Promise<void> {
   const cameraManager = request.app.get(DI_KEYS.CameraManager) as CameraManager;
   const logger = request.app.get(DI_KEYS.Logger) as winston.Logger;
   let upstreamResponse: globalThis.Response | null;
@@ -154,20 +171,33 @@ export async function streamHandlerAsync(request: Request, response: Response): 
     upstreamResponse = await cameraManager.fetchStreamAsync(cameraId);
   } catch (error) {
     logger.error(`StreamHandler: failed to fetch upstream stream for camera ${cameraId}: ${error}`);
+    recordSpanFailure(span, error);
     sendBadGateway(request, response, [`Camera stream not available for camera ${cameraId}`]);
     return;
   }
 
+  if (upstreamResponse) {
+    span.setAttribute("sproot.camera.upstream.status_code", upstreamResponse.status);
+  }
+
   if (!upstreamResponse || !upstreamResponse.ok || !upstreamResponse.body) {
     logger.error(`StreamHandler: upstream stream not available for camera ${cameraId}`);
+    recordSpanFailure(
+      span,
+      upstreamResponse
+        ? `Upstream responded with status ${upstreamResponse.status}`
+        : "Camera is disabled or has no stream URL",
+    );
     sendBadGateway(request, response, [`Camera stream not available for camera ${cameraId}`]);
     return;
   }
 
   try {
     pipeUpstreamResponse(upstreamResponse, response, logger, `StreamHandler camera ${cameraId}`);
+    trackOpenStream(response, "camera");
   } catch (e) {
     logger.error(`StreamHandler: error handling stream: ${e}`);
+    recordSpanFailure(span, e);
     if (!response.headersSent) {
       sendBadGateway(request, response, [`Could not connect to camera stream`]);
     }

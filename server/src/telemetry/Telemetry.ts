@@ -1,13 +1,17 @@
 import { IncomingMessage } from "http";
+import { PrometheusExporter } from "@opentelemetry/exporter-prometheus";
 import { Instrumentation } from "@opentelemetry/instrumentation";
 import { ExpressInstrumentation } from "@opentelemetry/instrumentation-express";
 import { HttpInstrumentation } from "@opentelemetry/instrumentation-http";
 import { PgInstrumentation } from "@opentelemetry/instrumentation-pg";
+import { RuntimeNodeInstrumentation } from "@opentelemetry/instrumentation-runtime-node";
 import { NodeSDK } from "@opentelemetry/sdk-node";
 import { resourceFromAttributes } from "@opentelemetry/resources";
 import { ATTR_SERVICE_NAME } from "@opentelemetry/semantic-conventions";
 
 export const DEFAULT_SERVICE_NAME = "sproot-server";
+export const DEFAULT_PROMETHEUS_HOST = "localhost";
+export const DEFAULT_PROMETHEUS_PORT = 9464;
 
 // Defined here because the semantic conventions package only exports it from its unstable entry point.
 const ATTR_DEPLOYMENT_ENVIRONMENT_NAME = "deployment.environment.name";
@@ -36,9 +40,11 @@ export function getBaseResourceAttributes(env: NodeJS.ProcessEnv): Record<string
   return attributes;
 }
 
-/** Health checks polled by the client, and streams that stay open for as long as a page does. */
+/**
+ * Streams that stay open for as long as a page does. Requests to these paths are neither traced
+ * nor counted in the HTTP metrics.
+ */
 const UNTRACED_PATHS = [
-  /^\/api\/v2\/ping\/?$/,
   /^\/api\/v2\/system\/logs\/stream\/?$/,
   /^\/api\/v2\/camera\/[^/]+\/stream\/?$/,
 ];
@@ -56,25 +62,81 @@ export function createInstrumentations(): Instrumentation[] {
     // Background jobs query the database outside of any request; without a parent span each of
     // those queries would become a trace of its own.
     new PgInstrumentation({ enabled: false, requireParentSpan: true }),
+    new RuntimeNodeInstrumentation({ enabled: false }),
   ];
+}
+
+export type MetricsServerResult = { url: string } | { error: unknown } | undefined;
+
+/** The running SDK, and the Prometheus endpoint that serves its metrics when they are pulled. */
+export class Telemetry {
+  readonly #sdk: NodeSDK;
+  readonly #prometheus: { exporter: PrometheusExporter; url: string } | undefined;
+  #metricsServer: Promise<MetricsServerResult> = Promise.resolve(undefined);
+
+  constructor(sdk: NodeSDK, prometheus?: { exporter: PrometheusExporter; url: string }) {
+    this.#sdk = sdk;
+    this.#prometheus = prometheus;
+  }
+
+  start(): void {
+    this.#sdk.start();
+    const prometheus = this.#prometheus;
+    if (prometheus) {
+      this.#metricsServer = prometheus.exporter.startServer().then(
+        () => ({ url: prometheus.url }),
+        (error: unknown) => ({ error }),
+      );
+    }
+  }
+
+  /** Settles once the metrics server is listening or has failed to; never rejects. */
+  getMetricsServerResultAsync(): Promise<MetricsServerResult> {
+    return this.#metricsServer;
+  }
+
+  shutdown(): Promise<void> {
+    return this.#sdk.shutdown();
+  }
+}
+
+/**
+ * Serves metrics for Prometheus to scrape, unless `OTEL_METRICS_EXPORTER` chooses other exporters,
+ * which the SDK then creates itself. The server starts with `Telemetry.start()`, not here.
+ */
+export function createPrometheusExporter(
+  env: NodeJS.ProcessEnv,
+): { exporter: PrometheusExporter; url: string } | undefined {
+  if (env["OTEL_METRICS_EXPORTER"]?.trim()) {
+    return undefined;
+  }
+  const host = env["OTEL_EXPORTER_PROMETHEUS_HOST"]?.trim() || DEFAULT_PROMETHEUS_HOST;
+  const port = Number(env["OTEL_EXPORTER_PROMETHEUS_PORT"]) || DEFAULT_PROMETHEUS_PORT;
+  return {
+    exporter: new PrometheusExporter({ host, port, preventServerStart: true }),
+    url: `http://${host}:${port}/metrics`,
+  };
 }
 
 /**
  * Creates the OpenTelemetry SDK, or returns undefined when telemetry is off. Exporters, protocol
  * and endpoint come from the standard `OTEL_*` environment variables.
  */
-export function createTelemetry(env: NodeJS.ProcessEnv = process.env): NodeSDK | undefined {
+export function createTelemetry(env: NodeJS.ProcessEnv = process.env): Telemetry | undefined {
   if (!isTelemetryEnabled(env)) {
     return undefined;
   }
-  return new NodeSDK({
+  const prometheus = createPrometheusExporter(env);
+  const sdk = new NodeSDK({
     resource: resourceFromAttributes(getBaseResourceAttributes(env)),
     instrumentations: createInstrumentations(),
+    ...(prometheus ? { metricReaders: [prometheus.exporter] } : {}),
   });
+  return new Telemetry(sdk, prometheus);
 }
 
-export function startTelemetry(env: NodeJS.ProcessEnv = process.env): NodeSDK | undefined {
-  const sdk = createTelemetry(env);
-  sdk?.start();
-  return sdk;
+export function startTelemetry(env: NodeJS.ProcessEnv = process.env): Telemetry | undefined {
+  const telemetry = createTelemetry(env);
+  telemetry?.start();
+  return telemetry;
 }

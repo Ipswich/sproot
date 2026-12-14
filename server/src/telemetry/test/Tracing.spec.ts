@@ -1,5 +1,5 @@
 import { assert } from "chai";
-import { context, SpanKind } from "@opentelemetry/api";
+import { context, SpanKind, trace } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import { Instrumentation } from "@opentelemetry/instrumentation";
 import {
@@ -10,6 +10,7 @@ import {
 import type { Express } from "express";
 import request from "supertest";
 import addDefaultProperties from "../../api/v2/middleware/DefaultResponseProperties";
+import { CAMERA_STREAM_OPEN_SPAN, withCameraStreamOpenSpanAsync } from "../Streams";
 import { createInstrumentations } from "../Telemetry";
 
 describe("Telemetry tracing", () => {
@@ -21,6 +22,7 @@ describe("Telemetry tracing", () => {
 
   before(() => {
     context.setGlobalContextManager(contextManager.enable());
+    trace.setGlobalTracerProvider(provider);
     instrumentations = createInstrumentations();
     for (const instrumentation of instrumentations) {
       instrumentation.setTracerProvider(provider);
@@ -44,8 +46,10 @@ describe("Telemetry tracing", () => {
     app.get("/api/v2/ping", (_req, res) => {
       res.json({ ...res.locals["defaultProperties"] });
     });
-    app.get("/api/v2/camera/:cameraId/stream", (_req, res) => {
-      res.send("frame");
+    app.get("/api/v2/camera/:cameraId/stream", async (_req, res) => {
+      await withCameraStreamOpenSpanAsync(1, async () => {
+        res.json({ ...res.locals["defaultProperties"] });
+      });
     });
   });
 
@@ -57,6 +61,7 @@ describe("Telemetry tracing", () => {
     for (const instrumentation of instrumentations) {
       instrumentation.disable();
     }
+    trace.disable();
     await provider.shutdown();
     context.disable();
   });
@@ -94,7 +99,7 @@ describe("Telemetry tracing", () => {
   });
 
   it("returns a random UUID as the request ID of an untraced request", async () => {
-    const response = await request(app).get("/api/v2/ping").expect(200);
+    const response = await request(app).get("/api/v2/camera/1/stream").expect(200);
 
     assert.match(
       response.body.requestId,
@@ -102,15 +107,29 @@ describe("Telemetry tracing", () => {
     );
   });
 
-  it("does not trace health checks", async () => {
-    await request(app).get("/api/v2/ping").expect(200);
+  it("traces health checks", async () => {
+    const response = await request(app).get("/api/v2/ping").expect(200);
 
-    assert.isEmpty(await getServerSpansAsync());
+    const serverSpans = await getServerSpansAsync();
+    assert.lengthOf(serverSpans, 1);
+    assert.equal(serverSpans[0]!.name, "GET /api/v2/ping");
+    assert.equal(response.body.requestId, serverSpans[0]!.spanContext().traceId);
   });
 
   it("does not trace camera streams", async () => {
     await request(app).get("/api/v2/camera/1/stream").expect(200);
 
     assert.isEmpty(await getServerSpansAsync());
+  });
+
+  it("records the camera stream setup span as its own trace", async () => {
+    await request(app).get("/api/v2/camera/1/stream").expect(200);
+
+    await provider.forceFlush();
+    const spans = exporter
+      .getFinishedSpans()
+      .filter((span) => span.name === CAMERA_STREAM_OPEN_SPAN);
+    assert.lengthOf(spans, 1);
+    assert.isUndefined(spans[0]!.parentSpanContext);
   });
 });

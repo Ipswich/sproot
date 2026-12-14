@@ -20,9 +20,11 @@ describe("Database tracing", () => {
   const contextManager = new AsyncLocalStorageContextManager();
   let instrumentations: Instrumentation[];
   let knex: Knex;
+  let databaseName: string;
 
   before(() => {
     knex = app.get(DI_KEYS.KnexConnection);
+    databaseName = (knex.client.config.connection as { database: string }).database;
     context.setGlobalContextManager(contextManager.enable());
     instrumentations = createInstrumentations();
     for (const instrumentation of instrumentations) {
@@ -68,7 +70,7 @@ describe("Database tracing", () => {
       assert.equal(span.spanContext().traceId, serverSpan!.spanContext().traceId);
       assert.equal(span.kind, SpanKind.CLIENT);
       assert.equal(span.attributes["db.system.name"], "postgresql");
-      assert.equal(span.attributes["db.namespace"], "sproot-test");
+      assert.equal(span.attributes["db.namespace"], databaseName);
     }
   });
 
@@ -82,7 +84,7 @@ describe("Database tracing", () => {
     const querySpans = await getQuerySpansAsync();
     assert.lengthOf(querySpans, 1);
     const [span] = querySpans;
-    assert.equal(span!.name, "pg.query:SELECT sproot-test");
+    assert.equal(span!.name, `pg.query:SELECT ${databaseName}`);
     assert.include(String(span!.attributes["db.query.text"]), "$1");
     for (const value of Object.values(span!.attributes)) {
       assert.notInclude(String(value), secret);
