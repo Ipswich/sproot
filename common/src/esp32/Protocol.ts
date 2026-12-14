@@ -1,0 +1,161 @@
+/**
+ * The protocol between Sproot and its ESP32 subcontrollers: JSON messages inside Noise transport frames, carried
+ * one frame per binary WebSocket message at `ws://<device>/api/ws`, and `@sproot` lines over USB serial.
+ */
+
+export const NOISE_PROTOCOL_NAME = "Noise_NNpsk0_25519_AESGCM_SHA256";
+
+export const PROTOCOL_VERSION = 1;
+
+/** Both sides pass this to the Noise handshake, so peers on different protocol versions fail the handshake. */
+export const NOISE_PROLOGUE = `sproot/${PROTOCOL_VERSION}`;
+
+export const DEVICE_WEBSOCKET_PATH = "/api/ws";
+
+export const DEVICE_KEY_BYTES = 32;
+
+/** The largest Noise message, ciphertext and tag included. */
+export const NOISE_MAX_MESSAGE_BYTES = 65535;
+
+/** Request and reply ids are unsigned 32-bit integers. */
+export const MAX_MESSAGE_ID = 0xffffffff;
+
+export const ERROR_CODES = [
+  "malformed",
+  "unsupported_version",
+  "unknown_op",
+  "invalid_params",
+  "not_found",
+  "device_error",
+  "busy",
+] as const;
+export type ErrorCode = (typeof ERROR_CODES)[number];
+
+export interface ProtocolError {
+  code: ErrorCode;
+  message: string;
+}
+
+/** Params of an op or command that takes none. Extra fields are ignored rather than rejected. */
+export type NoParams = Record<never, never>;
+
+export const ADS1115_GAINS = ["2/3", "1", "2", "4", "8", "16"] as const;
+export type Ads1115Gain = (typeof ADS1115_GAINS)[number];
+
+/** Parameters and results for each op. Addresses are hex strings as Sproot stores them, such as "0x76". */
+export interface OpDefinitions {
+  hello: {
+    params: NoParams;
+    result: { version: string; protocol: number; hostName: string };
+  };
+  ping: {
+    params: NoParams;
+    result: Record<string, never>;
+  };
+  ds18b20Addresses: {
+    params: NoParams;
+    result: { addresses: string[] };
+  };
+  ds18b20Read: {
+    params: { address: string };
+    result: { address: string; temperature: number };
+  };
+  bme280Read: {
+    params: { address: string };
+    result: { readings: { temperature: number; humidity: number; pressure: number } };
+  };
+  ads1115Read: {
+    params: { address: string; pin: number; gain?: Ads1115Gain };
+    result: { readings: { raw: number; voltage: number } };
+  };
+  pca9685Write: {
+    params: { address: string; pin: number; value: number };
+    result: { address: string; pin: number; value: number };
+  };
+  update: {
+    params: { url: string; size: number; sha256: string };
+    result: Record<string, never>;
+  };
+}
+
+export type Op = keyof OpDefinitions;
+
+export const OPS = [
+  "hello",
+  "ping",
+  "ds18b20Addresses",
+  "ds18b20Read",
+  "bme280Read",
+  "ads1115Read",
+  "pca9685Write",
+  "update",
+] as const satisfies readonly Op[];
+
+export type OpParams<O extends Op> = OpDefinitions[O]["params"];
+export type OpResult<O extends Op> = OpDefinitions[O]["result"];
+
+export type Request<O extends Op = Op> = { [K in O]: { id: number; op: K } & OpParams<K> }[O];
+
+export interface SuccessReply<O extends Op = Op> {
+  id: number;
+  result: OpResult<O>;
+}
+
+/** `id` is null when the device could not read the id of the request it is rejecting. */
+export interface ErrorReply {
+  id: number | null;
+  error: ProtocolError;
+}
+
+export type Reply<O extends Op = Op> = SuccessReply<O> | ErrorReply;
+
+export interface EventDefinitions {
+  /** Sent while an update downloads. `received` and `size` count bytes. */
+  updateProgress: { received: number; size: number };
+  /** Sent once an update ends. On success the device restarts after sending it. */
+  updateFinished: { success: boolean; message: string };
+}
+
+export type EventName = keyof EventDefinitions;
+
+export const EVENTS = ["updateProgress", "updateFinished"] as const satisfies readonly EventName[];
+
+export type DeviceEvent<E extends EventName = EventName> = {
+  [K in E]: { event: K } & EventDefinitions[K];
+}[E];
+
+/** Every serial message is one line: this prefix, then the JSON. Lines without it are ordinary log output. */
+export const SERIAL_LINE_PREFIX = "@sproot ";
+
+export interface SerialCommandDefinitions {
+  identify: {
+    params: NoParams;
+    result: { hostName: string; version: string; protocol: number };
+  };
+  /** `key` is the device key as 64 hex characters. An empty `pass` joins an open network. */
+  provision: {
+    params: { ssid: string; pass: string; key: string; apPassword: string };
+    result: Record<string, never>;
+  };
+  /** Clears the device's stored settings; the device restarts after replying. */
+  reset: {
+    params: NoParams;
+    result: Record<string, never>;
+  };
+}
+
+export type SerialCommandName = keyof SerialCommandDefinitions;
+
+export const SERIAL_COMMANDS = [
+  "identify",
+  "provision",
+  "reset",
+] as const satisfies readonly SerialCommandName[];
+
+export type SerialCommand<C extends SerialCommandName = SerialCommandName> = {
+  [K in C]: { v: number; id: number; op: K } & SerialCommandDefinitions[K]["params"];
+}[C];
+
+export type SerialReply<C extends SerialCommandName = SerialCommandName> =
+  | { v: number; id: number; result: SerialCommandDefinitions[C]["result"] }
+  | { v: number; id: number | null; error: ProtocolError };

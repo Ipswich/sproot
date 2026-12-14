@@ -8,6 +8,8 @@ Shared TypeScript used by both the server and the client. See the root `AGENTS.m
 - `src/api/`: request and response types for `/api/v2`.
 - `src/automation/`, `src/outputs/`, `src/sensors/`, `src/system/`: domain types and lists that the server and client must agree on, such as reading types and condition types.
 - `src/utility/`: constants and helpers, including `InterserviceAuthentication` for the camera service.
+- `src/esp32/`: the protocol between the server and the ESP32 subcontrollers (Noise constants, ops, events, error codes, serial provisioning messages) and the validation the server applies to what a device sends.
+- `fixtures/esp32/`: example protocol messages and the Noise test vectors, read by the common, server and firmware tests. Its `README.md` describes the format.
 
 ## Rules
 
