@@ -1,9 +1,7 @@
 #pragma once
 
 #include <Adafruit_BME280.h>
-#include <ReadingJson.h>
+#include <DeviceProtocol.h>
 
-/** Returns the BME280 driver for `address`, or nullptr when no BME280 starts there. */
-Adafruit_BME280 *getBME280(uint8_t address);
-
-ReadingJson readBME280(uint8_t address);
+/** Call with the I2C bus lock held. */
+ReadResult readBME280(uint8_t address);
