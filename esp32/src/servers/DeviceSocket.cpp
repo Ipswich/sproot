@@ -53,7 +53,18 @@ namespace
     uint32_t queuedAt;
   };
 
+  struct PendingClose
+  {
+    uint32_t clientId;
+    SessionCloseReason reason;
+  };
+
   PsaCrypto crypto;
+
+  // Lock order: sendLock, then the WebSocket library's own locks or `lock`. `lock` guards this file's state and is
+  // never held while calling into AsyncWebSocket, because the library calls onEvent while holding its client list
+  // lock. sendLock is held from encrypting a frame until it is queued, so frames go out in nonce order.
+  std::recursive_mutex sendLock;
   std::recursive_mutex lock;
   AsyncWebSocket *ws = nullptr;
   std::vector<Connection> connections;
@@ -111,17 +122,25 @@ namespace
     }
   }
 
-  void closeConnection(uint32_t clientId, SessionCloseReason reason)
+  /** Forgets a session and records it to close once `lock` is released. */
+  void markClosed(std::vector<PendingClose> &closes, uint32_t clientId, SessionCloseReason reason)
   {
     Serial.printf("session %u closed: %s\n", (unsigned)clientId, sessionCloseReasonText(reason));
-    if (ws)
-    {
-      if (AsyncWebSocketClient *client = ws->client(clientId))
-      {
-        client->close(sessionCloseCode(reason), sessionCloseReasonText(reason));
-      }
-    }
     forget(clientId);
+    closes.push_back({clientId, reason});
+  }
+
+  /** Sends the close frames. Called without `lock`. */
+  void sendCloses(AsyncWebSocket *socket, const std::vector<PendingClose> &closes)
+  {
+    if (!socket)
+    {
+      return;
+    }
+    for (const PendingClose &close : closes)
+    {
+      socket->close(close.clientId, sessionCloseCode(close.reason), sessionCloseReasonText(close.reason));
+    }
   }
 
   class Ops : public DeviceOps
@@ -200,7 +219,7 @@ namespace
     return true;
   }
 
-  void onEstablished(Connection &connection, uint32_t startedAt)
+  void onEstablished(Connection &connection, uint32_t startedAt, std::vector<PendingClose> &closes)
   {
     ephemeralReady = false;
     noiseSecureZero(&nextEphemeral, sizeof(nextEphemeral));
@@ -222,12 +241,13 @@ namespace
     }
     for (uint32_t other : others)
     {
-      closeConnection(other, SessionCloseReason::Replaced);
+      markClosed(closes, other, SessionCloseReason::Replaced);
     }
     Serial.printf("session %u established in %u ms\n", (unsigned)clientId, (unsigned)(millis() - startedAt));
   }
 
-  void handleMessage(AsyncWebSocketClient *client, Connection &connection)
+  /** Runs a complete message through the session. Returns true when `out` holds a frame to send. */
+  bool handleMessage(Connection &connection, std::vector<uint8_t> &out, std::vector<PendingClose> &closes)
   {
     uint32_t startedAt = millis();
     uint32_t clientId = connection.clientId;
@@ -236,8 +256,8 @@ namespace
     {
       if (cryptoState != CryptoState::Ok || !peekEphemeral(ephemeral))
       {
-        closeConnection(clientId, SessionCloseReason::Internal);
-        return;
+        markClosed(closes, clientId, SessionCloseReason::Internal);
+        return false;
       }
     }
 
@@ -246,7 +266,6 @@ namespace
     ops.generation = connection.generation;
     std::vector<uint8_t> message;
     message.swap(connection.buffer);
-    std::vector<uint8_t> out;
     SessionStep step = connection.session->receive(message.data(), message.size(), hasKey ? key : nullptr,
                                                    ephemeral, ops, millis(), out);
     noiseSecureZero(key, sizeof(key));
@@ -255,82 +274,108 @@ namespace
     switch (step.action)
     {
     case SessionStep::Action::Close:
-      closeConnection(clientId, step.reason);
-      return;
+      markClosed(closes, clientId, step.reason);
+      return false;
     case SessionStep::Action::Nothing:
-      return;
+      return false;
     case SessionStep::Action::Send:
       break;
     }
-    if (!client->binary(out.data(), out.size()))
-    {
-      closeConnection(clientId, SessionCloseReason::SendFailed);
-      return;
-    }
     if (step.established)
     {
-      onEstablished(connection, startedAt);
+      onEstablished(connection, startedAt, closes);
     }
+    return true;
   }
 
-  void handleData(AsyncWebSocketClient *client, Connection &connection, AwsFrameInfo *info, uint8_t *data,
+  void handleData(AsyncWebSocket *socket, AsyncWebSocketClient *client, AwsFrameInfo *info, uint8_t *data,
                   size_t length)
   {
-    if (info->len > kMaxDeviceMessage)
+    std::lock_guard<std::recursive_mutex> sending(sendLock);
+    uint32_t clientId = client->id();
+    std::vector<PendingClose> closes;
+    std::vector<uint8_t> out;
+    bool send = false;
     {
-      closeConnection(connection.clientId, SessionCloseReason::MessageTooLarge);
-      return;
+      std::lock_guard<std::recursive_mutex> guard(lock);
+      Connection *connection = socket == ws ? findConnection(clientId) : nullptr;
+      if (!connection)
+      {
+        return;
+      }
+      if (info->len > kMaxDeviceMessage)
+      {
+        markClosed(closes, clientId, SessionCloseReason::MessageTooLarge);
+      }
+      else if (info->opcode != WS_BINARY || info->num != 0 || !info->final)
+      {
+        markClosed(closes, clientId, SessionCloseReason::UnsupportedFrame);
+      }
+      else
+      {
+        if (info->index == 0)
+        {
+          connection->buffer.clear();
+        }
+        connection->buffer.insert(connection->buffer.end(), data, data + length);
+        if (info->index + length == info->len)
+        {
+          send = handleMessage(*connection, out, closes);
+        }
+      }
     }
-    if (info->opcode != WS_BINARY || info->num != 0 || !info->final)
+    if (send && !client->binary(out.data(), out.size()))
     {
-      closeConnection(connection.clientId, SessionCloseReason::UnsupportedFrame);
-      return;
+      std::lock_guard<std::recursive_mutex> guard(lock);
+      if (findConnection(clientId))
+      {
+        markClosed(closes, clientId, SessionCloseReason::SendFailed);
+      }
     }
-    if (info->index == 0)
-    {
-      connection.buffer.clear();
-    }
-    connection.buffer.insert(connection.buffer.end(), data, data + length);
-    if (info->index + length == info->len)
-    {
-      handleMessage(client, connection);
-    }
+    sendCloses(socket, closes);
   }
 
-  void onEvent(AsyncWebSocket *, AsyncWebSocketClient *client, AwsEventType type, void *arg, uint8_t *data,
+  void onEvent(AsyncWebSocket *socket, AsyncWebSocketClient *client, AwsEventType type, void *arg, uint8_t *data,
                size_t length)
   {
-    std::lock_guard<std::recursive_mutex> guard(lock);
-    if (!ws)
-    {
-      return;
-    }
     switch (type)
     {
     case WS_EVT_CONNECT:
+    {
       client->setCloseClientOnQueueFull(false);
-      if (connections.size() >= kMaxConnections)
+      bool accepted = false;
+      {
+        std::lock_guard<std::recursive_mutex> guard(lock);
+        if (socket != ws)
+        {
+          return;
+        }
+        if (connections.size() < kMaxConnections)
+        {
+          connections.push_back({client->id(), nextGeneration++,
+                                 std::unique_ptr<DeviceSession>(new DeviceSession(crypto, millis())), {}, millis()});
+          accepted = true;
+        }
+      }
+      if (!accepted)
       {
         Serial.printf("session %u refused: too many connections\n", (unsigned)client->id());
         client->close(1013, "too many connections");
-        return;
       }
-      connections.push_back(
-          {client->id(), nextGeneration++, std::unique_ptr<DeviceSession>(new DeviceSession(crypto, millis())), {},
-           millis()});
       return;
+    }
     case WS_EVT_DISCONNECT:
+    {
+      std::lock_guard<std::recursive_mutex> guard(lock);
       if (findConnection(client->id()))
       {
         Serial.printf("session %u disconnected by the peer or the network\n", (unsigned)client->id());
         forget(client->id());
       }
       return;
+    }
     case WS_EVT_DATA:
-      if (Connection *connection = findConnection(client->id()))
-      {
-        handleData(client, *connection, static_cast<AwsFrameInfo *>(arg), data, length);
-      }
+      handleData(socket, client, static_cast<AwsFrameInfo *>(arg), data, length);
       return;
     case WS_EVT_ERROR:
       Serial.printf("session %u error\n", (unsigned)client->id());
@@ -375,45 +420,81 @@ namespace
     }
   }
 
-  /** Sends queued replies and events. Returns false when the front item has to wait for room to send. */
-  bool sendNext()
+  enum class SendResult
   {
-    Outbound &item = outbound.front();
-    Connection *connection = activeConnection();
-    AsyncWebSocketClient *client = connection && ws ? ws->client(connection->clientId) : nullptr;
-    if (!client || item.generation != activeGeneration)
+    Sent,
+    Wait,
+    Empty
+  };
+
+  /** Sends the front queued reply or event, or drops it when its session is gone. */
+  SendResult sendNext()
+  {
+    AsyncWebSocket *socket;
+    uint32_t clientId;
     {
-      outbound.pop_front();
-      return true;
-    }
-    if (!client->canSend())
-    {
-      if (!item.reply)
+      std::lock_guard<std::recursive_mutex> guard(lock);
+      socket = ws;
+      if (outbound.empty())
+      {
+        return SendResult::Empty;
+      }
+      Connection *connection = activeConnection();
+      if (!socket || !connection || outbound.front().generation != activeGeneration)
       {
         outbound.pop_front();
-        return true;
+        return SendResult::Sent;
       }
-      if (millis() - item.queuedAt > kReplySendTimeoutMs)
-      {
-        outbound.pop_front();
-        closeConnection(connection->clientId, SessionCloseReason::SendFailed);
-        return true;
-      }
-      return false;
+      clientId = connection->clientId;
     }
+
+    bool writable = socket->availableForWrite(clientId);
+
+    std::vector<PendingClose> closes;
     std::vector<uint8_t> frame;
-    std::string text;
-    text.swap(item.text);
-    outbound.pop_front();
-    if (!connection->session->encrypt(text, frame))
     {
-      closeConnection(connection->clientId, SessionCloseReason::ReplyTooLarge);
+      std::lock_guard<std::recursive_mutex> guard(lock);
+      Connection *connection = activeConnection();
+      if (outbound.empty() || !connection || connection->clientId != clientId)
+      {
+        return SendResult::Sent;
+      }
+      Outbound &item = outbound.front();
+      if (!writable)
+      {
+        if (item.reply && millis() - item.queuedAt <= kReplySendTimeoutMs)
+        {
+          return SendResult::Wait;
+        }
+        bool reply = item.reply;
+        outbound.pop_front();
+        if (reply)
+        {
+          markClosed(closes, clientId, SessionCloseReason::SendFailed);
+        }
+      }
+      else
+      {
+        std::string text;
+        text.swap(item.text);
+        outbound.pop_front();
+        if (!connection->session->encrypt(text, frame))
+        {
+          markClosed(closes, clientId, SessionCloseReason::ReplyTooLarge);
+        }
+      }
     }
-    else if (!client->binary(frame.data(), frame.size()))
+
+    if (!frame.empty() && !socket->binary(clientId, frame.data(), frame.size()))
     {
-      closeConnection(connection->clientId, SessionCloseReason::SendFailed);
+      std::lock_guard<std::recursive_mutex> guard(lock);
+      if (findConnection(clientId))
+      {
+        markClosed(closes, clientId, SessionCloseReason::SendFailed);
+      }
     }
-    return true;
+    sendCloses(socket, closes);
+    return SendResult::Sent;
   }
 
   void senderLoop(void *)
@@ -421,8 +502,8 @@ namespace
     for (;;)
     {
       ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(kSenderIntervalMs));
-      std::lock_guard<std::recursive_mutex> guard(lock);
-      while (!outbound.empty() && sendNext())
+      std::lock_guard<std::recursive_mutex> sending(sendLock);
+      while (sendNext() == SendResult::Sent)
       {
       }
     }
@@ -450,56 +531,71 @@ namespace DeviceSocket
       startSensorTask();
     }
 
-    std::lock_guard<std::recursive_mutex> guard(lock);
-    connections.clear();
-    activeGeneration = 0;
-    outbound.clear();
-    sensorCache.clearWaiting();
-    ws = new AsyncWebSocket(kPath);
-    ws->onEvent(onEvent);
-    server.addHandler(ws);
+    AsyncWebSocket *socket = new AsyncWebSocket(kPath);
+    socket->onEvent(onEvent);
+    {
+      std::lock_guard<std::recursive_mutex> sending(sendLock);
+      std::lock_guard<std::recursive_mutex> guard(lock);
+      connections.clear();
+      activeGeneration = 0;
+      outbound.clear();
+      sensorCache.clearWaiting();
+      ws = socket;
+    }
+    server.addHandler(socket);
   }
 
   void stop()
   {
-    std::lock_guard<std::recursive_mutex> guard(lock);
-    if (!ws)
+    std::lock_guard<std::recursive_mutex> sending(sendLock);
+    AsyncWebSocket *socket;
     {
-      return;
+      std::lock_guard<std::recursive_mutex> guard(lock);
+      socket = ws;
+      if (!socket)
+      {
+        return;
+      }
+      for (const Connection &connection : connections)
+      {
+        Serial.printf("session %u closed: the device is leaving normal mode\n", (unsigned)connection.clientId);
+      }
+      connections.clear();
+      activeGeneration = 0;
+      outbound.clear();
+      sensorCache.clearWaiting();
+      ws = nullptr;
     }
-    for (const Connection &connection : connections)
-    {
-      Serial.printf("session %u closed: the device is leaving normal mode\n", (unsigned)connection.clientId);
-    }
-    ws->closeAll(1001, "the device is leaving normal mode");
-    connections.clear();
-    activeGeneration = 0;
-    outbound.clear();
-    sensorCache.clearWaiting();
-    ws = nullptr;
+    socket->closeAll(1001, "the device is leaving normal mode");
   }
 
   void tick()
   {
-    std::lock_guard<std::recursive_mutex> guard(lock);
-    if (!ws)
+    AsyncWebSocket *socket;
+    std::vector<PendingClose> closes;
     {
-      return;
-    }
-    uint32_t now = millis();
-    std::vector<uint32_t> timedOut;
-    for (const Connection &connection : connections)
-    {
-      if (connection.session->timedOut(now))
+      std::lock_guard<std::recursive_mutex> guard(lock);
+      socket = ws;
+      if (!socket)
       {
-        timedOut.push_back(connection.clientId);
+        return;
+      }
+      uint32_t now = millis();
+      std::vector<uint32_t> timedOut;
+      for (const Connection &connection : connections)
+      {
+        if (connection.session->timedOut(now))
+        {
+          timedOut.push_back(connection.clientId);
+        }
+      }
+      for (uint32_t clientId : timedOut)
+      {
+        markClosed(closes, clientId, SessionCloseReason::TimedOut);
       }
     }
-    for (uint32_t clientId : timedOut)
-    {
-      closeConnection(clientId, SessionCloseReason::TimedOut);
-    }
-    ws->cleanupClients(kMaxConnections + 1);
+    sendCloses(socket, closes);
+    socket->cleanupClients(kMaxConnections + 1);
   }
 
   void sendEvent(const std::string &json)
