@@ -9,6 +9,7 @@ export const DI_KEYS = {
   JournalService: "journalService",
   SystemStatusMonitor: "systemStatusMonitor",
   MdnsService: "mdnsService",
+  ESP32Connections: "esp32Connections",
   NotificationActionManager: "notificationActionManager",
   LogHistoryService: "logHistoryService",
   SettingsService: "settingsService",

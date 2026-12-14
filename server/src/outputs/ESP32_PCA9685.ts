@@ -7,7 +7,7 @@ import type { ISubcontrollersRepository } from "../database/repositories/subcont
 import { AvailableDevice } from "@sproot/common/outputs/AvailableDevice";
 import winston from "winston";
 import { MultiOutputBase } from "./base/MultiOutputBase";
-import { MdnsService } from "../system/MdnsService";
+import { ESP32ConnectionRegistry } from "../esp32/ESP32ConnectionRegistry";
 import { IEventBus } from "../eventbus/IEventBus";
 
 const PCA9685_ADDRESSES = Array.from(
@@ -17,14 +17,14 @@ const PCA9685_ADDRESSES = Array.from(
 const PCA9685_PINS = Array.from({ length: 16 }, (_, index) => index.toString());
 
 class ESP32_PCA9685 extends MultiOutputBase {
-  #mdnsService: MdnsService;
+  #esp32Connections: ESP32ConnectionRegistry;
 
   constructor(
     eventBus: IEventBus,
     outputsRepository: IOutputsRepository,
     outputActionsRepository: IOutputActionsRepository,
     subcontrollersRepository: ISubcontrollersRepository,
-    mdnsService: MdnsService,
+    esp32Connections: ESP32ConnectionRegistry,
     maxCacheSize: number,
     initialCacheLookback: number,
     cacheBucketMinutes: number,
@@ -42,7 +42,7 @@ class ESP32_PCA9685 extends MultiOutputBase {
       frequency,
       logger,
     );
-    this.#mdnsService = mdnsService;
+    this.#esp32Connections = esp32Connections;
   }
 
   async createOutputAsync(output: SDBOutput): Promise<OutputBase | undefined> {
@@ -74,7 +74,7 @@ class ESP32_PCA9685 extends MultiOutputBase {
       this.eventBus,
       this.outputsRepository,
       this.outputActionsRepository,
-      this.#mdnsService,
+      this.#esp32Connections,
       this.maxCacheSize,
       this.initialCacheLookback,
       this.cacheBucketMinutes,
@@ -129,7 +129,12 @@ class ESP32_PCA9685 extends MultiOutputBase {
 
 class ESP32_PCA9685Output extends OutputBase {
   subcontroller: SDBSubcontroller;
-  #mdnsService: MdnsService;
+  #esp32Connections: ESP32ConnectionRegistry;
+  #onEstablished = (subcontrollerId: number): void => {
+    if (subcontrollerId === this.subcontroller.id) {
+      void this.executeStateAsync(true);
+    }
+  };
 
   static createInstanceAsync(
     output: SDBOutput,
@@ -137,7 +142,7 @@ class ESP32_PCA9685Output extends OutputBase {
     eventBus: IEventBus,
     outputsRepository: IOutputsRepository,
     outputActionsRepository: IOutputActionsRepository,
-    mdnsService: MdnsService,
+    esp32Connections: ESP32ConnectionRegistry,
     maxCacheSize: number,
     initialCacheLookback: number,
     cacheBucketMinutes: number,
@@ -149,7 +154,7 @@ class ESP32_PCA9685Output extends OutputBase {
       eventBus,
       outputsRepository,
       outputActionsRepository,
-      mdnsService,
+      esp32Connections,
       maxCacheSize,
       initialCacheLookback,
       cacheBucketMinutes,
@@ -164,7 +169,7 @@ class ESP32_PCA9685Output extends OutputBase {
     eventBus: IEventBus,
     outputsRepository: IOutputsRepository,
     outputActionsRepository: IOutputActionsRepository,
-    mdnsService: MdnsService,
+    esp32Connections: ESP32ConnectionRegistry,
     maxCacheSize: number,
     initialCacheLookback: number,
     cacheBucketMinutes: number,
@@ -181,7 +186,9 @@ class ESP32_PCA9685Output extends OutputBase {
       logger,
     );
     this.subcontroller = subcontroller;
-    this.#mdnsService = mdnsService;
+    this.#esp32Connections = esp32Connections;
+    // A device that restarted has every channel off, so the state is sent again after each new handshake.
+    esp32Connections.on("established", this.#onEstablished);
   }
 
   async executeStateAsync(forceExecution: boolean = false): Promise<void> {
@@ -191,34 +198,25 @@ class ESP32_PCA9685Output extends OutputBase {
   }
 
   override async [Symbol.asyncDispose](): Promise<void> {
+    this.#esp32Connections.off("established", this.#onEstablished);
     await super[Symbol.asyncDispose]();
-    await this.#setPCA9685ValueAsync(0);
+    try {
+      await this.#setPCA9685ValueAsync(0);
+    } catch (error) {
+      this.logger.warn(`Failed to turn off PCA9685 output ${this.outputData.id}. ${error}`);
+    }
   }
 
   async #setPCA9685ValueAsync(value: number): Promise<void> {
-    const ipAddress = this.#mdnsService.getIPAddressByHostName(this.subcontroller.hostName);
-    if (ipAddress == null) {
-      this.logger.error(
-        `Failed to set PCA9685 output ${this.outputData.id} value. Unable to resolve hostname ${this.subcontroller.hostName}.`,
-      );
-      return;
+    const pin = Number(this.outputData.pin);
+    if (!/^\d+$/.test(this.outputData.pin) || pin > 15) {
+      throw new Error(`Invalid PCA9685 pin: ${this.outputData.pin}. Must be 0 to 15.`);
     }
-    const response = await fetch(
-      `http://${ipAddress}/api/outputs/pca9685/${this.outputData.address}/${this.outputData.pin}`,
-      {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          value,
-        }),
-      },
-    );
-    if (!response.ok) {
-      throw new Error(`Failed to set PCA9685 output value. Status: ${response.status}`);
-    }
-    return;
+    await this.#esp32Connections.requestAsync(this.subcontroller.id, "pca9685Write", {
+      address: this.outputData.address,
+      pin,
+      value: Math.round(value),
+    });
   }
 }
 

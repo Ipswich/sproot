@@ -676,10 +676,10 @@ paths:
     get:
       tags:
         - "Subcontrollers"
-      summary: Get subcontrollers discovered via mDNS.
+      summary: Get subcontrollers, and devices discovered via mDNS.
       description: >
-        Returns a list of subcontrollers discovered on the local network via mDNS/Bonjour.
-        This includes basic information about each device, such as name, host, and address.
+        Returns the subcontrollers in the database, and the devices discovered on the local network via mDNS/Bonjour
+        that are not among them.
       responses:
         200:
           description: "Success"
@@ -697,11 +697,13 @@ paths:
                             allOf:
                               - type: object
                                 properties:
-                                  recognizedDevices:
+                                  recognized:
+                                    description: "Subcontrollers in the database. Keys and hotspot passwords are never returned."
                                     type: array
                                     items:
                                       $ref: "#/components/schemas/SDBSubcontroller"
-                                  unrecognizedDevices:
+                                  unrecognized:
+                                    description: "Devices found over mDNS that are not in the database."
                                     type: array
                                     items:
                                       $ref: "#/components/schemas/UnrecognizedSubcontrollers"
@@ -790,6 +792,132 @@ paths:
                           details:
                             items:
                               example: "Failed to add subcontroller."
+  /api/v2/subcontrollers/esp32/adopt:
+    post:
+      tags:
+        - "Subcontrollers"
+      summary: Adopt an ESP32 set up over USB.
+      description: >
+        Creates the subcontroller for an ESP32, or finds the existing one with the same host name, and gives it a new
+        pending device key and hotspot password. The client writes both to the device over USB with the serial
+        `provision` command. Sproot keeps using the current key until a handshake with the pending key succeeds, then
+        stores the pending key as the device key. The body is the device's reply to the serial `identify` command.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - "hostName"
+                - "version"
+                - "protocol"
+              properties:
+                hostName:
+                  type: string
+                  minLength: 1
+                  maxLength: 63
+                  example: "sproot-a1b2c3"
+                version:
+                  type: string
+                  minLength: 1
+                  maxLength: 32
+                  example: "1.0.0"
+                protocol:
+                  type: integer
+                  description: "The device's protocol version. Only this Sproot's protocol version is accepted."
+                  example: 1
+                name:
+                  type: string
+                  minLength: 1
+                  description: "The name of a new subcontroller. Defaults to the host name; ignored when re-adopting."
+                  example: "Greenhouse ESP32"
+      responses:
+        200:
+          description: "An existing subcontroller was given a new pending key"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            $ref: "#/components/schemas/ESP32Adoption"
+        201:
+          description: "A subcontroller was created"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 201
+                      content:
+                        properties:
+                          data:
+                            $ref: "#/components/schemas/ESP32Adoption"
+        400:
+          description: "Bad request"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 400
+                      error:
+                        properties:
+                          name:
+                            example: "Bad Request"
+                          url:
+                            example: "/api/v2/subcontrollers/esp32/adopt"
+                          details:
+                            example:
+                              - "Unsupported protocol 2: this Sproot speaks protocol 1."
+        409:
+          description: "A subcontroller of another type has this host name"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 409
+                      error:
+                        properties:
+                          name:
+                            example: "Conflict"
+                          url:
+                            example: "/api/v2/subcontrollers/esp32/adopt"
+                          details:
+                            items:
+                              example: "Subcontroller sproot-a1b2c3 exists and is not an ESP32."
+        500:
+          description: "Internal server error"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 500
+                      error:
+                        properties:
+                          name:
+                            example: "Internal Server Error"
+                          url:
+                            example: "/api/v2/subcontrollers/esp32/adopt"
+                          details:
+                            items:
+                              example: "Failed to adopt subcontroller."
   /api/v2/subcontrollers/{deviceId}:
     patch:
       tags:
@@ -960,7 +1088,8 @@ paths:
         - "Subcontrollers"
       summary: Get subcontroller connection status.
       description: >
-        Returns the connection status of a subcontroller.
+        Returns the state of Sproot's encrypted connection to a subcontroller. `status` is absent for a subcontroller
+        Sproot does not connect to.
       parameters:
         - in: path
           name: deviceId
@@ -986,10 +1115,14 @@ paths:
                             properties:
                               online:
                                 type: boolean
+                                description: "True when Sproot has an established encrypted session with the device."
                                 example: true
                               version:
                                 type: string
-                                example: "v1.0.0"
+                                description: "The device's firmware version, while online."
+                                example: "1.0.0"
+                              status:
+                                $ref: "#/components/schemas/ESP32ConnectionStatus"
         404:
           description: "subcontroller not found"
           content:
@@ -1236,10 +1369,8 @@ paths:
         - "Subcontroller Firmware"
       summary: Trigger an OTA update for the ESP32 subcontroller.
       description: >
-        Triggers an OTA update for the specified ESP32 subcontroller. The device replies as soon as the update has started,
-        then fetches the firmware manifest, downloads and installs the latest firmware in the background, and restarts.
-        A failure after the update has started (an unreachable manifest, a device already on the latest firmware, or a
-        failed download) is not reported in this response.
+        Not available with the encrypted device connection yet: for an existing ESP32 subcontroller this returns 501,
+        and its firmware is updated by flashing it over USB.
       parameters:
         - in: path
           name: deviceId
@@ -1359,6 +1490,25 @@ paths:
                           details:
                             items:
                               example: "Failed to trigger OTA update."
+        501:
+          description: "Firmware updates over the network are not available yet"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 501
+                      error:
+                        properties:
+                          name:
+                            example: "Not Implemented"
+                          url:
+                            example: "/api/v2/subcontrollers/firmware/esp32/ota-update/1"
+                          details:
+                            items:
+                              example: "Firmware updates over the network are not available with the encrypted device connection yet. Flash the firmware over USB instead."
         503:
           description: "Service unavailable"
           content:
@@ -9697,6 +9847,59 @@ components:
         hostName:
           type: string
           example: "sproot-esp32-1C78.local"
+        type:
+          type: string
+          readOnly: true
+          example: "ESP32"
+
+    ESP32ConnectionStatus:
+      description: >
+        The state of Sproot's encrypted connection to an ESP32. `connecting` covers the first attempt and reconnecting
+        after a session closes; `handshakeFailed` means the device refused Sproot's key; `oldFirmware` means the device
+        answers the HTTP API of firmware from before the encrypted connection; `notAdopted` means Sproot has no key for
+        the device.
+      type: object
+      required:
+        - "state"
+        - "since"
+      properties:
+        state:
+          type: string
+          enum:
+            - "connecting"
+            - "connected"
+            - "unreachable"
+            - "handshakeFailed"
+            - "oldFirmware"
+            - "notAdopted"
+          example: "connected"
+        detail:
+          type: string
+          example: "the host name did not resolve over mDNS"
+        version:
+          type: string
+          example: "1.0.0"
+        since:
+          type: string
+          format: date-time
+          description: "When the connection entered this state."
+
+    ESP32Adoption:
+      description: >
+        The settings to write to an ESP32 with the serial `provision` command.
+      type: object
+      properties:
+        id:
+          type: number
+          example: 1
+        key:
+          type: string
+          description: "The pending device key, as 64 hex characters."
+          example: "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+        apPassword:
+          type: string
+          description: "The WPA2 password of the device's setup hotspot."
+          example: "pE3x8qkV1sQ2uZ7m"
 
     SupportedModels:
       description: >
@@ -10060,13 +10263,13 @@ components:
       type: object
       required:
         - "name"
-        - "host"
+        - "hostName"
         - "address"
       properties:
         name:
           type: string
           example: "sproot-esp32-1C78"
-        host:
+        hostName:
           type: string
           example: "sproot-esp32-1C78.local"
         address:

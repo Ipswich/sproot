@@ -32,6 +32,7 @@ import {
   createHistoryPurgeCronJob,
 } from "./system/CronJobs";
 import { MdnsService } from "./system/MdnsService";
+import { ESP32ConnectionRegistry } from "./esp32/ESP32ConnectionRegistry";
 import { NotificationActionManager } from "./automation/notifications/NotificationActionManager";
 import { MemoryEventBus } from "./eventbus/MemoryEventBus";
 import { LogHistoryService } from "./system/LogHistoryService";
@@ -88,6 +89,13 @@ async function initializeServicesAsync(
   const mdnsService = new MdnsService(logger);
   app.set(DI_KEYS.MdnsService, mdnsService);
 
+  const esp32Connections = await new ESP32ConnectionRegistry(
+    sprootDB.subcontrollers,
+    (hostName) => mdnsService.getIPAddressByHostName(hostName),
+    logger,
+  ).initializeAsync();
+  app.set(DI_KEYS.ESP32Connections, esp32Connections);
+
   const journalService = new JournalService(sprootDB.journals as IJournalRepository);
   app.set(DI_KEYS.JournalService, journalService);
 
@@ -116,7 +124,7 @@ async function initializeServicesAsync(
     eventBus,
     sprootDB.sensors,
     sprootDB.subcontrollers,
-    mdnsService,
+    esp32Connections,
     Constants.MAX_CACHE_SIZE,
     Constants.INITIAL_CACHE_LOOKBACK,
     Constants.CACHE_BUCKET_MINUTES,
@@ -128,7 +136,7 @@ async function initializeServicesAsync(
     sprootDB.outputs,
     sprootDB.automations.actions.output,
     sprootDB.subcontrollers,
-    mdnsService,
+    esp32Connections,
     Constants.MAX_CACHE_SIZE,
     Constants.INITIAL_CACHE_LOOKBACK,
     Constants.CACHE_BUCKET_MINUTES,

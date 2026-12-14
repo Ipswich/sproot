@@ -10,10 +10,10 @@ import { ControlMode } from "@sproot/common/outputs/IOutputBase";
 import { SDBOutputState } from "@sproot/common/database/SDBOutputState";
 
 import { assert } from "chai";
-import nock from "nock";
 import * as sinon from "sinon";
 import winston from "winston";
-import { MdnsService } from "../../system/MdnsService";
+import { ESP32ConnectionRegistry } from "../../esp32/ESP32ConnectionRegistry";
+import { ESP32RequestError } from "../../esp32/ESP32Connection";
 import { MemoryEventBus } from "../../eventbus/MemoryEventBus";
 
 const createMockOutputsRepo = (): IOutputsRepository => ({
@@ -48,6 +48,8 @@ const createMockSubcontrollersRepo = (): ISubcontrollersRepository => ({
   addAsync: async () => 0,
   updateAsync: async () => 0,
   deleteAsync: async () => 0,
+  setPendingDeviceKeyAsync: async () => 0,
+  promotePendingDeviceKeyAsync: async () => 0,
 });
 
 const mockOutputsRepo = createMockOutputsRepo();
@@ -62,7 +64,9 @@ describe("ESP32_PCA9685.ts tests", function () {
         type: "ESP32",
         hostName: "sproot-device.local",
         name: "PCA9685 Controller",
-        secureToken: "token",
+        deviceKey: null,
+        pendingDeviceKey: null,
+        hotspotPassword: null,
       },
     ]);
   });
@@ -71,12 +75,8 @@ describe("ESP32_PCA9685.ts tests", function () {
   });
 
   it("should create and delete PCA9685 outputs", async function () {
-    const mockMdnsService = sinon.createStubInstance(MdnsService);
-    mockMdnsService.getIPAddressByHostName.returns("127.0.0.1");
-    const scope = nock("http://127.0.0.1")
-      .persist()
-      .put(/^\/api\/outputs\/pca9685\/0x(?:[0-7][0-9A-Fa-f]|[0-9A-Fa-f])\/(?:[0-9]|1[0-5])$/)
-      .reply(200, { status: "ok" });
+    const esp32Connections = sinon.createStubInstance(ESP32ConnectionRegistry);
+    esp32Connections.requestAsync.resolves({ address: "0x40", pin: 0, value: 0 });
 
     sinon
       .stub(winston, "createLogger")
@@ -89,7 +89,7 @@ describe("ESP32_PCA9685.ts tests", function () {
       mockOutputsRepo,
       mockOutputActionsRepo,
       mockSubcontrollersRepo,
-      mockMdnsService,
+      esp32Connections,
       5,
       5,
       5,
@@ -178,13 +178,17 @@ describe("ESP32_PCA9685.ts tests", function () {
     await pca9685.disposeOutputAsync(output3!);
     assert.equal(Object.keys(pca9685.outputs).length, 0);
     assert.isEmpty((pca9685.usedPins["1"] as Record<string, string[]>)["0x40"]);
-
-    scope.done();
+    assert.isTrue(
+      esp32Connections.requestAsync.calledWith(1, "pca9685Write", {
+        address: "0x40",
+        pin: 3,
+        value: 0,
+      }),
+    );
   });
 
   it("should return output data (no functions)", async function () {
-    const mockMdnsService = sinon.createStubInstance(MdnsService);
-    mockMdnsService.getIPAddressByHostName.returns("127.0.0.5");
+    const esp32Connections = sinon.createStubInstance(ESP32ConnectionRegistry);
     sinon
       .stub(winston, "createLogger")
       .callsFake(() => ({ info: () => {}, error: () => {} }) as unknown as winston.Logger);
@@ -196,7 +200,7 @@ describe("ESP32_PCA9685.ts tests", function () {
       mockOutputsRepo,
       mockOutputActionsRepo,
       mockSubcontrollersRepo,
-      mockMdnsService,
+      esp32Connections,
       5,
       5,
       5,
@@ -224,8 +228,7 @@ describe("ESP32_PCA9685.ts tests", function () {
   });
 
   it("should update and apply states with respect to control mode", async function () {
-    const mockMdnsService = sinon.createStubInstance(MdnsService);
-    mockMdnsService.getIPAddressByHostName.returns("127.0.0.2");
+    const esp32Connections = sinon.createStubInstance(ESP32ConnectionRegistry);
     sinon.stub(winston, "createLogger").callsFake(
       () =>
         ({
@@ -238,28 +241,17 @@ describe("ESP32_PCA9685.ts tests", function () {
     const logger = winston.createLogger();
     const eventBus = new MemoryEventBus(logger);
 
-    let callCount = 0;
-    let capturedBody: { value: number } | null = null;
-    const scope = nock("http://127.0.0.2")
-      .persist()
-      .put(
-        /^\/api\/outputs\/pca9685\/0x(?:[0-7][0-9A-Fa-f]|[0-9A-Fa-f])\/(?:[0-9]|1[0-5])$/,
-        (body) => {
-          capturedBody = body;
-          return true;
-        },
-      )
-      .reply(200, () => {
-        callCount++;
-        return { status: "ok" };
-      });
+    esp32Connections.requestAsync.resolves({ address: "0x40", pin: 0, value: 0 });
+    const callCount = () => esp32Connections.requestAsync.callCount;
+    const sentValue = () =>
+      (esp32Connections.requestAsync.lastCall.args[2] as { value: number }).value;
 
     const pca9685 = new ESP32_PCA9685(
       eventBus,
       mockOutputsRepo,
       mockOutputActionsRepo,
       mockSubcontrollersRepo,
-      mockMdnsService,
+      esp32Connections,
       5,
       5,
       5,
@@ -284,8 +276,8 @@ describe("ESP32_PCA9685.ts tests", function () {
       logTime: new Date().toISOString(),
     } as SDBOutputState);
     assert.equal(pca9685.outputs["1"]?.state.automatic.value, 100);
-    assert.equal(callCount, 1);
-    assert.equal(capturedBody!.value, 100);
+    assert.equal(callCount(), 1);
+    assert.equal(sentValue(), 100);
 
     //Automatic Low
     await pca9685.setAndExecuteStateAsync("1", {
@@ -294,12 +286,12 @@ describe("ESP32_PCA9685.ts tests", function () {
       logTime: new Date().toISOString(),
     } as SDBOutputState);
     assert.equal(pca9685.outputs["1"]?.state.automatic.value, 0);
-    assert.equal(callCount, 2);
-    assert.equal(capturedBody!.value, 0);
+    assert.equal(callCount(), 2);
+    assert.equal(sentValue(), 0);
 
     //Swap to Manual (+0 execution call, manual is also low)
     await pca9685.updateControlModeAsync("1", ControlMode.manual);
-    assert.equal(callCount, 2);
+    assert.equal(callCount(), 2);
 
     //Manual High
     await pca9685.setAndExecuteStateAsync("1", {
@@ -308,17 +300,17 @@ describe("ESP32_PCA9685.ts tests", function () {
       logTime: new Date().toISOString(),
     } as SDBOutputState);
     assert.equal(pca9685.outputs["1"]?.state.manual.value, 100);
-    assert.equal(callCount, 3);
-    assert.equal(capturedBody!.value, 100);
+    assert.equal(callCount(), 3);
+    assert.equal(sentValue(), 100);
 
     //Automatic Low (+1 execution call, switching back to automatic mode (high -> low))
     await pca9685.updateControlModeAsync("1", ControlMode.automatic);
-    assert.equal(callCount, 4);
-    assert.equal(capturedBody!.value, 0);
+    assert.equal(callCount(), 4);
+    assert.equal(sentValue(), 0);
 
     //Automatic Low (+0 execution call, switching back to automatic mode (low -> low))
     await pca9685.updateControlModeAsync("1", ControlMode.automatic);
-    assert.equal(callCount, 4);
+    assert.equal(callCount(), 4);
 
     //Inverted PWM Execution
     await pca9685.createOutputAsync({
@@ -337,8 +329,8 @@ describe("ESP32_PCA9685.ts tests", function () {
       controlMode: ControlMode.automatic,
     } as SDBOutputState);
     assert.equal(pca9685.outputs["1"]?.state.automatic.value, 100);
-    assert.equal(callCount, 5);
-    assert.equal(capturedBody!.value, 0);
+    assert.equal(callCount(), 5);
+    assert.equal(sentValue(), 0);
 
     //PWM error handling
     await pca9685.setAndExecuteStateAsync("1", {
@@ -346,14 +338,14 @@ describe("ESP32_PCA9685.ts tests", function () {
       controlMode: ControlMode.automatic,
     } as SDBOutputState);
     assert.equal(pca9685.outputs["1"]?.state.automatic.value, 0);
-    assert.equal(callCount, 6);
+    assert.equal(callCount(), 6);
 
     await pca9685.setAndExecuteStateAsync("1", {
       value: 101,
       controlMode: ControlMode.automatic,
     } as SDBOutputState);
     assert.equal(pca9685.outputs["1"]?.state.automatic.value, 100);
-    assert.equal(callCount, 7);
+    assert.equal(callCount(), 7);
 
     //Non-PWM error handling
     await pca9685.createOutputAsync({
@@ -371,7 +363,169 @@ describe("ESP32_PCA9685.ts tests", function () {
       value: 75,
       controlMode: ControlMode.automatic,
     } as SDBOutputState);
-    assert.equal(callCount, 7);
-    scope.done();
+    assert.equal(callCount(), 7);
+  });
+
+  it("should send every channel's state again after a new handshake", async function () {
+    sinon.stub(winston, "createLogger").callsFake(
+      () =>
+        ({
+          info: () => {},
+          error: () => {},
+          warn: () => {},
+          verbose: () => {},
+          debug: () => {},
+        }) as unknown as winston.Logger,
+    );
+    const logger = winston.createLogger();
+    const eventBus = new MemoryEventBus(logger);
+    const esp32Connections = new ESP32ConnectionRegistry(
+      mockSubcontrollersRepo,
+      () => null,
+      logger,
+    );
+    const requestStub = sinon
+      .stub(esp32Connections, "requestAsync")
+      .resolves({ address: "0x40", pin: 4, value: 100 });
+
+    const pca9685 = new ESP32_PCA9685(
+      eventBus,
+      mockOutputsRepo,
+      mockOutputActionsRepo,
+      mockSubcontrollersRepo,
+      esp32Connections,
+      5,
+      5,
+      5,
+      undefined,
+      logger,
+    );
+    await pca9685.createOutputAsync({
+      id: 1,
+      model: Models.ESP32_PCA9685,
+      subcontrollerId: 1,
+      address: "0x40",
+      name: "test output 1",
+      pin: "4",
+      isPwm: true,
+      isInvertedPwm: false,
+    } as SDBOutput);
+    await pca9685.setAndExecuteStateAsync("1", {
+      value: 100,
+      controlMode: ControlMode.automatic,
+      logTime: new Date().toISOString(),
+    } as SDBOutputState);
+    requestStub.resetHistory();
+
+    esp32Connections.emit("established", 2);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.isTrue(requestStub.notCalled);
+
+    esp32Connections.emit("established", 1);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.isTrue(
+      requestStub.calledOnceWith(1, "pca9685Write", { address: "0x40", pin: 4, value: 100 }),
+    );
+
+    requestStub.resetHistory();
+    await pca9685[Symbol.asyncDispose]();
+    assert.equal(esp32Connections.listenerCount("established"), 0);
+    assert.isTrue(
+      requestStub.calledOnceWith(1, "pca9685Write", { address: "0x40", pin: 4, value: 0 }),
+    );
+  });
+
+  it("should log and carry on when turning an output off fails while disposing", async function () {
+    const warnSpy = sinon.spy();
+    sinon.stub(winston, "createLogger").callsFake(
+      () =>
+        ({
+          info: () => {},
+          error: () => {},
+          warn: warnSpy,
+          verbose: () => {},
+          debug: () => {},
+        }) as unknown as winston.Logger,
+    );
+    const logger = winston.createLogger();
+    const eventBus = new MemoryEventBus(logger);
+    const esp32Connections = sinon.createStubInstance(ESP32ConnectionRegistry);
+    esp32Connections.requestAsync.rejects(
+      new ESP32RequestError("not_connected", "sproot-device.local is not connected"),
+    );
+
+    const pca9685 = new ESP32_PCA9685(
+      eventBus,
+      mockOutputsRepo,
+      mockOutputActionsRepo,
+      mockSubcontrollersRepo,
+      esp32Connections,
+      5,
+      5,
+      5,
+      undefined,
+      logger,
+    );
+    const output = await pca9685.createOutputAsync({
+      id: 1,
+      model: Models.ESP32_PCA9685,
+      subcontrollerId: 1,
+      address: "0x40",
+      name: "test output 1",
+      pin: "0",
+      isPwm: true,
+      isInvertedPwm: false,
+    } as SDBOutput);
+
+    await pca9685.disposeOutputAsync(output!);
+    assert.isTrue(warnSpy.calledOnce);
+    assert.isUndefined(pca9685.outputs["1"]);
+  });
+
+  it("should refuse a pin outside 0 to 15 without sending a request", async function () {
+    const errorSpy = sinon.spy();
+    sinon.stub(winston, "createLogger").callsFake(
+      () =>
+        ({
+          info: () => {},
+          error: errorSpy,
+          warn: () => {},
+          verbose: () => {},
+          debug: () => {},
+        }) as unknown as winston.Logger,
+    );
+    const logger = winston.createLogger();
+    const eventBus = new MemoryEventBus(logger);
+    const esp32Connections = sinon.createStubInstance(ESP32ConnectionRegistry);
+
+    const pca9685 = new ESP32_PCA9685(
+      eventBus,
+      mockOutputsRepo,
+      mockOutputActionsRepo,
+      mockSubcontrollersRepo,
+      esp32Connections,
+      5,
+      5,
+      5,
+      undefined,
+      logger,
+    );
+    await pca9685.createOutputAsync({
+      id: 1,
+      model: Models.ESP32_PCA9685,
+      subcontrollerId: 1,
+      address: "0x40",
+      name: "test output 1",
+      pin: "16",
+      isPwm: true,
+      isInvertedPwm: false,
+    } as SDBOutput);
+    await pca9685.setAndExecuteStateAsync("1", {
+      value: 100,
+      controlMode: ControlMode.automatic,
+      logTime: new Date().toISOString(),
+    } as SDBOutputState);
+
+    assert.isTrue(esp32Connections.requestAsync.notCalled);
   });
 });

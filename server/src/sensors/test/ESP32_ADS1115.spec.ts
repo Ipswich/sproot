@@ -1,4 +1,4 @@
-import { ESP32_ADS1115, ESP32_Ads1115Device, ESP32_ADS1115Response } from "../ESP32_ADS1115";
+import { ESP32_ADS1115, ESP32_Ads1115Device } from "../ESP32_ADS1115";
 
 import { ISensorsRepository } from "../../database/repositories/sensors/ISensorsRepository";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
@@ -6,10 +6,10 @@ import { SDBSensor } from "@sproot/common/database/SDBSensor";
 import { SDBReading } from "@sproot/common/database/SDBReading";
 
 import { assert } from "chai";
-import nock from "nock";
 import * as sinon from "sinon";
 import winston from "winston";
-import { MdnsService } from "../../system/MdnsService";
+import { ESP32ConnectionRegistry } from "../../esp32/ESP32ConnectionRegistry";
+import { ESP32RequestError } from "../../esp32/ESP32Connection";
 import { SDBSubcontroller } from "@sproot/common/database/SDBSubcontroller";
 import { DeviceDataQueryRow } from "@sproot/common/api/v2/QueryTypes";
 
@@ -35,7 +35,7 @@ describe("ESP32_ADS1115.ts tests", function () {
     sinon.restore();
   });
   it("should initialize an ESP32_ADS1115 sensor", async () => {
-    const mockMdnsService = sinon.createStubInstance(MdnsService);
+    const esp32Connections = sinon.createStubInstance(ESP32ConnectionRegistry);
     const mockSubcontroller = {
       id: 1,
       name: "sproot-device-7ab3",
@@ -79,7 +79,7 @@ describe("ESP32_ADS1115.ts tests", function () {
       ReadingType.voltage,
       "2/3",
       mockSensorsRepo,
-      mockMdnsService,
+      esp32Connections,
       5,
       5,
       5,
@@ -97,20 +97,13 @@ describe("ESP32_ADS1115.ts tests", function () {
   });
 
   it("should take a reading from an ESP32_ADS1115 sensor", async () => {
-    let callCount = 0;
-    const mockMdnsService = sinon.createStubInstance(MdnsService);
+    const esp32Connections = sinon.createStubInstance(ESP32ConnectionRegistry);
     const mockSubcontroller = {
       id: 1,
       name: "sproot-device-7ab3",
       hostName: "sproot-device-7ab3.local",
     } as SDBSubcontroller;
-    mockMdnsService.getIPAddressByHostName.returns("127.0.0.5");
-    const scope = nock("http://127.0.0.5")
-      .get(new RegExp("^/api/sensors/ads1115/0x48/[0-3]"))
-      .reply(200, () => {
-        callCount++;
-        return { readings: { channel: 0, voltage: 1234, raw: 1234 } } as ESP32_ADS1115Response;
-      });
+    esp32Connections.requestAsync.resolves({ readings: { raw: 1234, voltage: 0.2314 } });
     const mockADS1115Data = {
       id: 1,
       name: "test sensor 1",
@@ -138,7 +131,7 @@ describe("ESP32_ADS1115.ts tests", function () {
       ReadingType.voltage,
       "2/3",
       mockSensorsRepo,
-      mockMdnsService,
+      esp32Connections,
       5,
       5,
       5,
@@ -147,7 +140,13 @@ describe("ESP32_ADS1115.ts tests", function () {
 
     await ads1115Sensor!.takeReadingAsync();
 
-    assert.equal(callCount, 1);
+    assert.isTrue(
+      esp32Connections.requestAsync.calledOnceWith(1, "ads1115Read", {
+        address: "0x48",
+        pin: 0,
+        gain: "2/3",
+      }),
+    );
     assert.equal(
       ads1115Sensor!.lastReading[ReadingType.voltage],
       String(ESP32_Ads1115Device.computeVoltage(mockReading, "2/3")),
@@ -160,19 +159,35 @@ describe("ESP32_ADS1115.ts tests", function () {
       ReadingType.voltage,
       "2/3",
       mockSensorsRepo,
-      mockMdnsService,
+      esp32Connections,
       5,
       5,
       5,
       logger,
     );
-    scope.get(new RegExp("^/api/sensors/ads1115/0x48/[0-3]")).reply(500, () => {
-      return { error: "Internal Server Error" };
-    });
+    esp32Connections.requestAsync.rejects(new ESP32RequestError("device_error", "read failed"));
 
     await ads1115Sensor2!.takeReadingAsync();
     assert.isUndefined(ads1115Sensor2!.lastReading[ReadingType.voltage]);
     assert.isTrue(loggerSpy.calledOnce);
-    scope.done();
+  });
+
+  it("should reject a pin that is not 0 to 3 without sending a request", async () => {
+    const esp32Connections = sinon.createStubInstance(ESP32ConnectionRegistry);
+
+    for (const pin of ["4", "-1", "a", "01", "", null]) {
+      const error = await ESP32_Ads1115Device.getReadingFromDeviceAsync(
+        esp32Connections,
+        1,
+        "0x48",
+        pin,
+        "1",
+      ).then(
+        () => undefined,
+        (rejection: Error) => rejection,
+      );
+      assert.include(error?.message, "Invalid pin", `pin ${pin}`);
+    }
+    assert.isTrue(esp32Connections.requestAsync.notCalled);
   });
 });

@@ -1,5 +1,5 @@
 import { SDBSensor } from "@sproot/common/database/SDBSensor";
-import { MdnsService } from "../system/MdnsService";
+import { ESP32ConnectionRegistry } from "../esp32/ESP32ConnectionRegistry";
 import { ISensorsRepository } from "../database/repositories/sensors/ISensorsRepository";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import { SensorBase } from "./base/SensorBase";
@@ -8,14 +8,14 @@ import { SDBSubcontroller } from "@sproot/common/database/SDBSubcontroller";
 
 class ESP32_BME280 extends SensorBase {
   static readonly MAX_SENSOR_READ_TIME = 3500;
-  #mdnsService: MdnsService;
+  #esp32Connections: ESP32ConnectionRegistry;
   subcontroller: SDBSubcontroller;
 
   static createInstanceAsync(
     sdbsensor: SDBSensor,
     subcontroller: SDBSubcontroller,
     sensorsRepository: ISensorsRepository,
-    mdnsService: MdnsService,
+    esp32Connections: ESP32ConnectionRegistry,
     maxCacheSize: number,
     initialCacheLookback: number,
     cacheBucketMinutes: number,
@@ -25,7 +25,7 @@ class ESP32_BME280 extends SensorBase {
       sdbsensor,
       subcontroller,
       sensorsRepository,
-      mdnsService,
+      esp32Connections,
       maxCacheSize,
       initialCacheLookback,
       cacheBucketMinutes,
@@ -38,7 +38,7 @@ class ESP32_BME280 extends SensorBase {
     sdbsensor: SDBSensor,
     subcontroller: SDBSubcontroller,
     sensorsRepository: ISensorsRepository,
-    mdnsService: MdnsService,
+    esp32Connections: ESP32ConnectionRegistry,
     maxCacheSize: number,
     initialCacheLookback: number,
     cacheBucketMinutes: number,
@@ -54,31 +54,23 @@ class ESP32_BME280 extends SensorBase {
       logger,
     );
 
-    this.#mdnsService = mdnsService;
+    this.#esp32Connections = esp32Connections;
     this.subcontroller = subcontroller;
   }
 
   override async takeReadingAsync(): Promise<void> {
     const profiler = this.logger.startTimer();
     try {
-      const ipAddress = this.#mdnsService.getIPAddressByHostName(this.subcontroller.hostName);
-      if (ipAddress == null) {
-        throw new Error(
-          `Could not resolve IP address for host name: ${this.subcontroller.hostName}`,
-        );
-      }
+      if (!this.address) throw new Error("Missing sensor address");
       this.lastReadingTime = new Date();
-      const response = await fetch(`http://${ipAddress}/api/sensors/bme280/${this.address}`, {
-        method: "GET",
-      });
-      if (response.ok) {
-        const readings = ((await response.json()) as ESP32_BME280Response).readings;
-        this.lastReading[ReadingType.temperature] = String(readings.temperature);
-        this.lastReading[ReadingType.humidity] = String(readings.humidity);
-        this.lastReading[ReadingType.pressure] = String(readings.pressure);
-      } else {
-        throw new Error(`Invalid response from sensor: ${response.status} ${response.statusText}`);
-      }
+      const { readings } = await this.#esp32Connections.requestAsync(
+        this.subcontroller.id,
+        "bme280Read",
+        { address: this.address },
+      );
+      this.lastReading[ReadingType.temperature] = String(readings.temperature);
+      this.lastReading[ReadingType.humidity] = String(readings.humidity);
+      this.lastReading[ReadingType.pressure] = String(readings.pressure);
     } catch (err) {
       this.lastReading[ReadingType.temperature] = undefined;
       this.lastReading[ReadingType.humidity] = undefined;
@@ -90,14 +82,6 @@ class ESP32_BME280 extends SensorBase {
       level: "debug",
     });
   }
-}
-
-interface ESP32_BME280Response {
-  readings: {
-    temperature: number;
-    humidity: number;
-    pressure: number;
-  };
 }
 
 export { ESP32_BME280 };

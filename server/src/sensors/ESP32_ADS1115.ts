@@ -1,24 +1,25 @@
 import { SDBSensor } from "@sproot/common/database/SDBSensor";
 import { ISensorsRepository } from "../database/repositories/sensors/ISensorsRepository";
-import { MdnsService } from "../system/MdnsService";
+import { ESP32ConnectionRegistry } from "../esp32/ESP32ConnectionRegistry";
 import { SensorBase } from "./base/SensorBase";
 import winston from "winston";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import { SDBSubcontroller } from "@sproot/common/database/SDBSubcontroller";
+import { Ads1115Gain } from "@sproot/common/esp32/Protocol";
 
 export class ESP32_ADS1115 extends SensorBase {
   static readonly MAX_SENSOR_READ_TIME = 3500;
-  readonly gain: "2/3" | "1" | "2" | "4" | "8" | "16";
-  #mdnsService: MdnsService;
+  readonly gain: Ads1115Gain;
+  #esp32Connections: ESP32ConnectionRegistry;
   subcontroller: SDBSubcontroller;
 
   static createInstanceAsync(
     sdbSensor: SDBSensor,
     subcontroller: SDBSubcontroller,
     readingType: ReadingType,
-    gain: "2/3" | "1" | "2" | "4" | "8" | "16",
+    gain: Ads1115Gain,
     sensorsRepository: ISensorsRepository,
-    mdnsService: MdnsService,
+    esp32Connections: ESP32ConnectionRegistry,
     maxCacheSize: number,
     initialCacheLookback: number,
     cacheBucketMinutes: number,
@@ -30,7 +31,7 @@ export class ESP32_ADS1115 extends SensorBase {
       readingType,
       gain,
       sensorsRepository,
-      mdnsService,
+      esp32Connections,
       maxCacheSize,
       initialCacheLookback,
       cacheBucketMinutes,
@@ -43,9 +44,9 @@ export class ESP32_ADS1115 extends SensorBase {
     sdbSensor: SDBSensor,
     subcontroller: SDBSubcontroller,
     readingType: ReadingType,
-    gain: "2/3" | "1" | "2" | "4" | "8" | "16",
+    gain: Ads1115Gain,
     sensorsRepository: ISensorsRepository,
-    mdnsService: MdnsService,
+    esp32Connections: ESP32ConnectionRegistry,
     maxCacheSize: number,
     initialCacheLookback: number,
     cacheBucketMinutes: number,
@@ -61,22 +62,17 @@ export class ESP32_ADS1115 extends SensorBase {
       logger,
     );
     this.gain = gain;
-    this.#mdnsService = mdnsService;
+    this.#esp32Connections = esp32Connections;
     this.subcontroller = subcontroller;
   }
 
   override async takeReadingAsync(): Promise<void> {
     try {
-      const ipAddress = this.#mdnsService.getIPAddressByHostName(this.subcontroller.hostName);
-      if (ipAddress == null) {
-        throw new Error(
-          `Could not resolve IP address for host name: ${this.subcontroller.hostName}`,
-        );
-      }
       const reading = await ESP32_Ads1115Device.getReadingFromDeviceAsync(
-        this.pin,
+        this.#esp32Connections,
+        this.subcontroller.id,
         this.address!,
-        ipAddress,
+        this.pin,
         this.gain,
       );
       this.lastReading[ReadingType.voltage] = ESP32_Ads1115Device.computeVoltage(
@@ -91,31 +87,27 @@ export class ESP32_ADS1115 extends SensorBase {
 }
 
 export class ESP32_Ads1115Device {
+  /** Reads one channel and returns the raw 16-bit value. Sproot stores the pin as a string; the device takes an integer. */
   static async getReadingFromDeviceAsync(
-    pin: string | null,
+    esp32Connections: ESP32ConnectionRegistry,
+    subcontrollerId: number,
     deviceAddress: string,
-    ipAddress: string,
-    gain: string,
+    pin: string | null,
+    gain: Ads1115Gain,
   ): Promise<number> {
-    if (pin == null || !(pin in ["0", "1", "2", "3"])) {
+    const pinNumber = pin == null || !/^[0-3]$/.test(pin) ? NaN : Number(pin);
+    if (isNaN(pinNumber)) {
       throw new Error(`Invalid pin: ${pin}. Must be one of '0', '1', '2', or '3'.`);
     }
-    const calculatedGain = (gain as "2/3" | "1" | "2" | "4" | "8" | "16") ?? undefined;
-    const response = await fetch(
-      `http://${ipAddress}/api/sensors/ads1115/${deviceAddress}/${pin}?gain=${calculatedGain}`,
-      {
-        method: "GET",
-      },
-    );
-    if (response.ok) {
-      const readings = ((await response.json()) as ESP32_ADS1115Response).readings;
-      return readings.raw;
-    } else {
-      throw new Error(`Invalid response from sensor: ${response.status} ${response.statusText}`);
-    }
+    const { readings } = await esp32Connections.requestAsync(subcontrollerId, "ads1115Read", {
+      address: deviceAddress,
+      pin: pinNumber,
+      gain,
+    });
+    return readings.raw;
   }
 
-  static computeVoltage(raw: number, gain: "2/3" | "1" | "2" | "4" | "8" | "16"): number {
+  static computeVoltage(raw: number, gain: Ads1115Gain): number {
     switch (gain) {
       case "2/3":
         return (raw * 6.144) / 32768;
@@ -133,11 +125,4 @@ export class ESP32_Ads1115Device {
         throw new Error("Invalid gain value");
     }
   }
-}
-
-export interface ESP32_ADS1115Response {
-  readings: {
-    raw: number;
-    voltage: number;
-  };
 }
