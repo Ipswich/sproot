@@ -67,14 +67,24 @@ namespace
   /** Returns null when the params are valid, otherwise the invalid_params message. */
   const char *readProvision(JsonObjectConst message, ProvisionSettings &settings)
   {
-    if (!readString(message, "ssid", settings.ssid) || settings.ssid.empty() || settings.ssid.size() > 32)
+    bool hasSsid = !message["ssid"].isUnbound();
+    bool hasPass = !message["pass"].isUnbound();
+    settings.keepWifi = !hasSsid && !hasPass;
+    if (!settings.keepWifi)
     {
-      return "ssid must be 1 to 32 bytes";
-    }
-    if (!readString(message, "pass", settings.pass) ||
-        (!settings.pass.empty() && (settings.pass.size() < 8 || settings.pass.size() > 63)))
-    {
-      return "pass must be empty or 8 to 63 bytes";
+      if (!hasSsid || !hasPass)
+      {
+        return "ssid and pass must be sent together";
+      }
+      if (!readString(message, "ssid", settings.ssid) || settings.ssid.empty() || settings.ssid.size() > 32)
+      {
+        return "ssid must be 1 to 32 bytes";
+      }
+      if (!readString(message, "pass", settings.pass) ||
+          (!settings.pass.empty() && (settings.pass.size() < 8 || settings.pass.size() > 63)))
+      {
+        return "pass must be empty or 8 to 63 bytes";
+      }
     }
     if (!message["key"].is<const char *>() || !parseKey(message["key"].as<const char *>(), settings.key))
     {
@@ -193,12 +203,13 @@ std::string formatSerialError(bool hasId, uint32_t id, ProtocolErrorCode code, c
   return kSerialLinePrefix + json;
 }
 
-std::string identifyResult(const char *hostName, const char *version)
+std::string identifyResult(const char *hostName, const char *version, const char *ssid)
 {
   JsonDocument doc;
   doc["hostName"] = hostName;
   doc["version"] = version;
   doc["protocol"] = kProtocolVersion;
+  doc["ssid"] = ssid;
   std::string text;
   serializeJson(doc, text);
   return text;

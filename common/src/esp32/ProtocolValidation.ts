@@ -431,15 +431,19 @@ function checkSerialVersion(message: JsonObject): void {
 
 function checkProvisionParams(m: JsonObject): void {
   const { ssid, pass, key, apPassword } = m;
-  requireParam(
-    typeof ssid === "string" && utf8Length(ssid) >= 1 && utf8Length(ssid) <= 32,
-    "ssid must be 1 to 32 bytes",
-  );
-  requireParam(
-    typeof pass === "string" &&
-      (pass.length === 0 || (utf8Length(pass) >= 8 && utf8Length(pass) <= 63)),
-    "pass must be empty or 8 to 63 bytes",
-  );
+  const keepsWifi = !("ssid" in m) && !("pass" in m);
+  if (!keepsWifi) {
+    requireParam("ssid" in m && "pass" in m, "ssid and pass must be sent together");
+    requireParam(
+      typeof ssid === "string" && utf8Length(ssid) >= 1 && utf8Length(ssid) <= 32,
+      "ssid must be 1 to 32 bytes",
+    );
+    requireParam(
+      typeof pass === "string" &&
+        (pass.length === 0 || (utf8Length(pass) >= 8 && utf8Length(pass) <= 63)),
+      "pass must be empty or 8 to 63 bytes",
+    );
+  }
   requireParam(isHex(key, 64), "key must be 64 hex characters");
   requireParam(
     typeof apPassword === "string" && utf8Length(apPassword) >= 8 && utf8Length(apPassword) <= 63,
@@ -493,6 +497,10 @@ export function parseSerialReply<C extends SerialCommandName>(
         !isInteger(result["protocol"], 1, Number.MAX_SAFE_INTEGER)
       ) {
         reject("invalid_result", "identify result must hold hostName, version and protocol");
+      }
+      const ssid = result["ssid"];
+      if (ssid !== undefined && (typeof ssid !== "string" || utf8Length(ssid) > 32)) {
+        reject("invalid_result", "identify ssid must be a string of at most 32 bytes");
       }
     } else if ("result" in message && !isObject(message["result"])) {
       reject("invalid_result", `${command} result must be an object`);

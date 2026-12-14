@@ -1162,6 +1162,25 @@
       "text": "@sproot {\"v\":1,\"id\":5,\"op\":\"provision\",\"ssid\":\"Greenhouse\",\"pass\":\"ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp\",\"key\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\",\"apPassword\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}"
     },
     {
+      "name": "provision keeping the saved Wi-Fi details",
+      "valid": true,
+      "text": "@sproot {\"v\":1,\"id\":21,\"op\":\"provision\",\"key\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\",\"apPassword\":\"sproot-setup-1\"}"
+    },
+    {
+      "name": "provision with an ssid and no pass",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 22,
+      "text": "@sproot {\"v\":1,\"id\":22,\"op\":\"provision\",\"ssid\":\"Greenhouse\",\"key\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\",\"apPassword\":\"sproot-setup-1\"}"
+    },
+    {
+      "name": "provision with a pass and no ssid",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 23,
+      "text": "@sproot {\"v\":1,\"id\":23,\"op\":\"provision\",\"pass\":\"hunter2hunter2\",\"key\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\",\"apPassword\":\"sproot-setup-1\"}"
+    },
+    {
       "name": "reset",
       "valid": true,
       "text": "@sproot {\"v\":1,\"id\":6,\"op\":\"reset\"}"
@@ -1329,6 +1348,34 @@
       "reason": "malformed",
       "id": null,
       "text": "Attempting to connect to Greenhouse..."
+    },
+    {
+      "name": "identify with a saved network",
+      "valid": true,
+      "command": "identify",
+      "text": "@sproot {\"v\":1,\"id\":1,\"result\":{\"hostName\":\"sproot-device-a1b2c3\",\"version\":\"1.4.0\",\"protocol\":1,\"ssid\":\"Greenhouse\"}}"
+    },
+    {
+      "name": "identify with no saved network",
+      "valid": true,
+      "command": "identify",
+      "text": "@sproot {\"v\":1,\"id\":1,\"result\":{\"hostName\":\"sproot-device-a1b2c3\",\"version\":\"1.4.0\",\"protocol\":1,\"ssid\":\"\"}}"
+    },
+    {
+      "name": "identify with a numeric ssid",
+      "valid": false,
+      "command": "identify",
+      "reason": "invalid_result",
+      "id": 1,
+      "text": "@sproot {\"v\":1,\"id\":1,\"result\":{\"hostName\":\"sproot-device-a1b2c3\",\"version\":\"1.4.0\",\"protocol\":1,\"ssid\":5}}"
+    },
+    {
+      "name": "identify with a 33-byte ssid",
+      "valid": false,
+      "command": "identify",
+      "reason": "invalid_result",
+      "id": 1,
+      "text": "@sproot {\"v\":1,\"id\":1,\"result\":{\"hostName\":\"sproot-device-a1b2c3\",\"version\":\"1.4.0\",\"protocol\":1,\"ssid\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}}"
     },
     {
       "name": "identify without a protocol",

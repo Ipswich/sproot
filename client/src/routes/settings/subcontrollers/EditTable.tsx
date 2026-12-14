@@ -12,68 +12,33 @@ import { Fragment, useState } from "react";
 import {
   deleteSubcontrollerAsync,
   updateSubcontrollerAsync,
-  getSubcontrollerConnectionStatusAsync,
 } from "@sproot/sproot-client/src/requests/requests_v2";
 import { useDisclosure } from "@mantine/hooks";
 import { useForm } from "@mantine/form";
 import EditablesTable from "@sproot/sproot-client/src/routes/common/EditablesTable";
 import { ISubcontroller } from "@sproot/common/system/ISubcontroller";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { useRevalidator } from "react-router-dom";
-import { SubcontrollerFormValues } from "./NewSubcontrollerModal";
-import {
-  IconAntennaBars5,
-  IconAntennaBarsOff,
-  IconLoader,
-} from "@tabler/icons-react";
 import UpdateFirmwareContainer from "./UpdateFirmwareContainer";
 import ConfirmDeleteButton from "../../../components/ConfirmDeleteButton";
 import { useMediaQuery } from "@mantine/hooks";
+import {
+  ConnectionStatusIndicator,
+  ConnectionStatusPanel,
+} from "./ConnectionStatusPanel";
+
+interface SubcontrollerFormValues {
+  id?: number;
+  name: string;
+  hostName: string;
+}
 
 interface EditTableProps {
   subcontrollers: ISubcontroller[];
   setIsStale: (isStale: boolean) => void;
   sortBy?: "name" | "id";
   sortDir?: "asc" | "desc";
-}
-
-function SubcontrollerConnectionIndicator({
-  deviceId,
-}: {
-  deviceId: number | undefined;
-}) {
-  const connectionStatusQuery = useQuery<{
-    online: boolean;
-    version?: string;
-  }>({
-    queryKey: ["subcontroller-connection-status", deviceId],
-    queryFn: async () => {
-      if (typeof deviceId === "undefined" || deviceId === null) {
-        return { online: false };
-      }
-      return await getSubcontrollerConnectionStatusAsync(deviceId);
-    },
-  });
-
-  const isConnected =
-    connectionStatusQuery.data?.online === true &&
-    !connectionStatusQuery.isError;
-
-  if (connectionStatusQuery.isLoading) {
-    return (
-      <IconLoader
-        size="28px"
-        className="animate-spin"
-        color="var(--mantine-color-gray-filled)"
-      />
-    );
-  }
-
-  return isConnected ? (
-    <IconAntennaBars5 size="28px" color="var(--mantine-color-green-filled)" />
-  ) : (
-    <IconAntennaBarsOff size="28px" color="var(--mantine-color-red-filled)" />
-  );
+  onSetUp: (device: ISubcontroller, options: { flash: boolean }) => void;
 }
 
 export default function EditTable({
@@ -81,6 +46,7 @@ export default function EditTable({
   setIsStale,
   sortBy,
   sortDir,
+  onSetUp,
 }: EditTableProps) {
   const isMobile = useMediaQuery("(max-width: 48em)");
   const revalidator = useRevalidator();
@@ -213,7 +179,23 @@ export default function EditTable({
               </Stack>
             </Paper>
 
-            <UpdateFirmwareContainer id={selectedDevice.id} />
+            <ConnectionStatusPanel
+              id={selectedDevice.id}
+              onSetUp={(options) => {
+                setShouldResetAfterClose(true);
+                newSubcontrollerCloseModal();
+                onSetUp(selectedDevice, options);
+              }}
+            />
+
+            <UpdateFirmwareContainer
+              id={selectedDevice.id}
+              onFlash={() => {
+                setShouldResetAfterClose(true);
+                newSubcontrollerCloseModal();
+                onSetUp(selectedDevice, { flash: true });
+              }}
+            />
 
             <Group justify="space-between" mt="xs" wrap="wrap">
               <Button
@@ -255,9 +237,7 @@ export default function EditTable({
               label: "",
               Component: (editable: unknown) => {
                 const device = editable as ISubcontroller;
-                return (
-                  <SubcontrollerConnectionIndicator deviceId={device.id} />
-                );
+                return <ConnectionStatusIndicator id={device.id} />;
               },
             }}
           />

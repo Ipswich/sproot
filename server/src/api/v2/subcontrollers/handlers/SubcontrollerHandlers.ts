@@ -4,6 +4,7 @@ import { MdnsService } from "../../../../system/MdnsService";
 import { ISprootDB } from "../../../../database/ISprootDB";
 import { randomBytes } from "crypto";
 import { SDBSubcontroller } from "@sproot/common/database/SDBSubcontroller";
+import { ISubcontrollerHotspotPassword } from "@sproot/common/system/ISubcontroller";
 import { DEVICE_KEY_BYTES, PROTOCOL_VERSION } from "@sproot/common/esp32/Protocol";
 import { ESP32ConnectionRegistry } from "../../../../esp32/ESP32ConnectionRegistry";
 import { SensorList } from "../../../../sensors/list/SensorList";
@@ -102,6 +103,62 @@ export async function getSubcontrollerOnlineAsync(
         ...(status ? { status } : {}),
       },
     },
+    ...response.locals["defaultProperties"],
+  };
+}
+
+/** Returns the password of a subcontroller's setup hotspot, which the user needs to join it when it can't reach Wi-Fi. */
+export async function getSubcontrollerHotspotPasswordAsync(
+  request: Request,
+  response: Response,
+): Promise<SuccessResponse | ErrorResponse> {
+  const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
+  const { deviceId } = request.params as { deviceId: string | undefined };
+
+  const id = Number(deviceId);
+  if (!Number.isInteger(id) || id < 1) {
+    return {
+      statusCode: 400,
+      error: {
+        name: "Bad Request",
+        url: request.originalUrl,
+        details: ["Invalid 'id' parameter."],
+      },
+      ...response.locals["defaultProperties"],
+    };
+  }
+
+  let device: SDBSubcontroller | undefined;
+  try {
+    device = (await sprootDB.subcontrollers.getAllAsync()).find((device) => device.id === id);
+  } catch {
+    return {
+      statusCode: 503,
+      error: {
+        name: "Service Unavailable",
+        url: request.originalUrl,
+        details: [`Database connection failed.`],
+      },
+      ...response.locals["defaultProperties"],
+    };
+  }
+
+  if (!device) {
+    return {
+      statusCode: 404,
+      error: {
+        name: "Not Found",
+        url: request.originalUrl,
+        details: [`Subcontroller with id ${id} not found.`],
+      },
+      ...response.locals["defaultProperties"],
+    };
+  }
+
+  const data: ISubcontrollerHotspotPassword = { hotspotPassword: device.hotspotPassword };
+  return {
+    statusCode: 200,
+    content: { data },
     ...response.locals["defaultProperties"],
   };
 }

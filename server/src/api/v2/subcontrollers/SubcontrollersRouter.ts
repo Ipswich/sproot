@@ -3,6 +3,7 @@ import express, { Request, Response } from "express";
 import {
   getSubcontrollerHandlerAsync,
   getSubcontrollerOnlineAsync,
+  getSubcontrollerHotspotPasswordAsync,
   postSubcontrollerHandlerAsync,
   patchSubcontrollerHandlerAsync,
   deleteSubcontrollerAsync,
@@ -57,6 +58,13 @@ router.delete("/:deviceId", async (req: Request, res: Response) => {
 
 router.get("/:deviceId/connection-status", async (req: Request, res: Response) => {
   const response = await getSubcontrollerOnlineAsync(req, res);
+
+  res.status(response.statusCode).json(response);
+  return;
+});
+
+router.get("/:deviceId/hotspot-password", async (req: Request, res: Response) => {
+  const response = await getSubcontrollerHotspotPasswordAsync(req, res);
 
   res.status(response.statusCode).json(response);
   return;

@@ -80,6 +80,35 @@ void test_lengths_count_bytes_not_characters()
   TEST_ASSERT_TRUE(command.code == ProtocolErrorCode::InvalidParams);
 }
 
+void test_provision_without_wifi_details_keeps_the_saved_ones()
+{
+  SerialCommand command = parse("@sproot {\"v\":1,\"id\":2,\"op\":\"provision\",\"key\":\"" + std::string(64, 'a') +
+                                "\",\"apPassword\":\"sproot-setup-1\"}");
+
+  TEST_ASSERT_TRUE(command.valid);
+  TEST_ASSERT_TRUE(command.provision.keepWifi);
+  TEST_ASSERT_TRUE(command.provision.ssid.empty());
+  TEST_ASSERT_EQUAL_STRING("sproot-setup-1", command.provision.apPassword.c_str());
+}
+
+void test_provision_with_wifi_details_replaces_the_saved_ones()
+{
+  SerialCommand command = parse("@sproot {\"v\":1,\"id\":2,\"op\":\"provision\",\"ssid\":\"Greenhouse\",\"pass\":\"\","
+                                "\"key\":\"" + std::string(64, 'a') + "\",\"apPassword\":\"sproot-setup-1\"}");
+
+  TEST_ASSERT_TRUE(command.valid);
+  TEST_ASSERT_FALSE(command.provision.keepWifi);
+}
+
+void test_provision_with_a_null_ssid_is_rejected()
+{
+  SerialCommand command = parse("@sproot {\"v\":1,\"id\":2,\"op\":\"provision\",\"ssid\":null,\"pass\":\"\","
+                                "\"key\":\"" + std::string(64, 'a') + "\",\"apPassword\":\"sproot-setup-1\"}");
+
+  TEST_ASSERT_FALSE(command.valid);
+  TEST_ASSERT_TRUE(command.code == ProtocolErrorCode::InvalidParams);
+}
+
 void test_an_empty_line_and_a_bare_prefix_are_malformed()
 {
   TEST_ASSERT_TRUE(parse("").code == ProtocolErrorCode::Malformed);
@@ -92,8 +121,12 @@ void test_replies()
   TEST_ASSERT_EQUAL_STRING("@sproot {\"v\":1,\"id\":4,\"result\":{}}", formatSerialResult(4, "{}").c_str());
   TEST_ASSERT_EQUAL_STRING(
       "@sproot {\"v\":1,\"id\":1,\"result\":{\"hostName\":\"sproot-esp32-AB12\",\"version\":\"v0.0.5\","
-      "\"protocol\":1}}",
-      formatSerialResult(1, identifyResult("sproot-esp32-AB12", "v0.0.5")).c_str());
+      "\"protocol\":1,\"ssid\":\"Greenhouse\"}}",
+      formatSerialResult(1, identifyResult("sproot-esp32-AB12", "v0.0.5", "Greenhouse")).c_str());
+  TEST_ASSERT_EQUAL_STRING(
+      "@sproot {\"v\":1,\"id\":1,\"result\":{\"hostName\":\"sproot-esp32-AB12\",\"version\":\"v0.0.5\","
+      "\"protocol\":1,\"ssid\":\"\"}}",
+      formatSerialResult(1, identifyResult("sproot-esp32-AB12", "v0.0.5", "")).c_str());
   TEST_ASSERT_EQUAL_STRING(
       "@sproot {\"v\":1,\"id\":null,\"error\":{\"code\":\"malformed\",\"message\":\"not valid JSON\"}}",
       formatSerialError(false, 0, ProtocolErrorCode::Malformed, "not valid JSON").c_str());
@@ -142,6 +175,9 @@ int main()
   UNITY_BEGIN();
   RUN_TEST(test_every_serial_command_fixture);
   RUN_TEST(test_provision_settings_are_read);
+  RUN_TEST(test_provision_without_wifi_details_keeps_the_saved_ones);
+  RUN_TEST(test_provision_with_wifi_details_replaces_the_saved_ones);
+  RUN_TEST(test_provision_with_a_null_ssid_is_rejected);
   RUN_TEST(test_identify_and_reset_are_recognised);
   RUN_TEST(test_lengths_count_bytes_not_characters);
   RUN_TEST(test_an_empty_line_and_a_bare_prefix_are_malformed);

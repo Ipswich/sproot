@@ -16,6 +16,12 @@ import { SDBDeviceZone } from "@sproot/database/SDBDeviceZone";
 import { AvailableDevice } from "@sproot/outputs/AvailableDevice";
 import { ReadingType } from "@sproot/sensors/ReadingType";
 import { SystemStatus } from "@sproot/system/SystemStatus";
+import type {
+  IESP32Adoption,
+  IESP32AdoptionRequest,
+  ISubcontrollerConnectionStatus,
+  ISubcontrollerHotspotPassword,
+} from "@sproot/common/system/ISubcontroller";
 import {
   SuccessResponse,
   ErrorResponse,
@@ -1698,7 +1704,7 @@ export async function getBackupCreationStatusAsync(): Promise<{
 
 export async function getSubcontrollerConnectionStatusAsync(
   id: number,
-): Promise<{ online: boolean; version?: string }> {
+): Promise<ISubcontrollerConnectionStatus> {
   const response = await fetch(
     `${SERVER_URL}/api/v2/subcontrollers/${id}/connection-status`,
     {
@@ -1712,6 +1718,69 @@ export async function getSubcontrollerConnectionStatusAsync(
     console.error(`Error fetching subcontrollers: ${response}`);
   }
   return readDataAsync(response);
+}
+
+/** Thrown by requests whose callers show the server's error details to the user. */
+export class ApiError extends Error {
+  readonly statusCode: number;
+
+  constructor(message: string, statusCode: number) {
+    super(message);
+    this.name = "ApiError";
+    this.statusCode = statusCode;
+  }
+}
+
+async function readDataOrThrowAsync<T>(
+  response: Response,
+  fallbackMessage: string,
+): Promise<T> {
+  let body: unknown;
+  try {
+    body = await response.json();
+  } catch {
+    throw new ApiError(
+      `${fallbackMessage} (HTTP ${response.status})`,
+      response.status,
+    );
+  }
+  if (!response.ok) {
+    throw new ApiError(
+      getErrorMessage(body as ErrorResponse, fallbackMessage),
+      response.status,
+    );
+  }
+  return (body as SuccessResponse<T>).content?.data as T;
+}
+
+/** Creates or updates the subcontroller for a device read over USB, and returns the settings to provision it with. */
+export async function adoptESP32Async(
+  device: IESP32AdoptionRequest,
+): Promise<IESP32Adoption> {
+  const response = await fetch(
+    `${SERVER_URL}/api/v2/subcontrollers/esp32/adopt`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(device),
+      mode: "cors",
+    },
+  );
+  return readDataOrThrowAsync(response, "Sproot could not adopt the device.");
+}
+
+export async function getSubcontrollerHotspotPasswordAsync(
+  id: number,
+): Promise<ISubcontrollerHotspotPassword> {
+  const response = await fetch(
+    `${SERVER_URL}/api/v2/subcontrollers/${id}/hotspot-password`,
+    {
+      method: "GET",
+      headers: {},
+      mode: "cors",
+    },
+  );
+  return readDataOrThrowAsync(response, "Could not read the hotspot password.");
 }
 
 export async function addSubcontrollerAsync(device: {

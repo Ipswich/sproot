@@ -1164,6 +1164,98 @@ paths:
                           details:
                             items:
                               example: "Database connection failed."
+  /api/v2/subcontrollers/{deviceId}/hotspot-password:
+    get:
+      tags:
+        - "Subcontrollers"
+      summary: Get the password of a subcontroller's setup hotspot.
+      description: >
+        Returns the WPA2 password of the hotspot an ESP32 opens when it can't join Wi-Fi. It is null before the device
+        is adopted.
+      parameters:
+        - in: path
+          name: deviceId
+          required: true
+          description: "subcontroller Id"
+          schema:
+            type: string
+          example: "1"
+      responses:
+        200:
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            properties:
+                              hotspotPassword:
+                                type: string
+                                nullable: true
+                                example: "pE3x8qkV1sQ2uZ7m"
+        400:
+          description: "Invalid id"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 400
+                      error:
+                        properties:
+                          name:
+                            example: "Bad Request"
+                          url:
+                            example: "/api/v2/subcontrollers/1/hotspot-password"
+                          details:
+                            items:
+                              example: "Invalid 'id' parameter."
+        404:
+          description: "subcontroller not found"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 404
+                      error:
+                        properties:
+                          name:
+                            example: "Not Found"
+                          url:
+                            example: "/api/v2/subcontrollers/1/hotspot-password"
+                          details:
+                            items:
+                              example: "Subcontroller with id 1 not found."
+        503:
+          description: "Service unavailable"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 503
+                      error:
+                        properties:
+                          name:
+                            example: "Service Unavailable"
+                          url:
+                            example: "/api/v2/subcontrollers/1/hotspot-password"
+                          details:
+                            items:
+                              example: "Database connection failed."
   /api/v2/subcontrollers/firmware/esp32/manifest:
     get:
       tags:

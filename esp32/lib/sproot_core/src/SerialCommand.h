@@ -20,6 +20,8 @@ enum class SerialCommandName
 /** The settings `provision` stores. */
 struct ProvisionSettings
 {
+  /** True when the command sent no `ssid` and `pass`, so the device keeps its saved Wi-Fi details. */
+  bool keepWifi = false;
   std::string ssid;
   std::string pass;
   uint8_t key[32] = {};
@@ -49,8 +51,8 @@ std::string formatSerialResult(uint32_t id, const std::string &resultJson);
 /** `@sproot {"v":1,"id":<id or null>,"error":{"code":..,"message":..}}` without a line ending. */
 std::string formatSerialError(bool hasId, uint32_t id, ProtocolErrorCode code, const std::string &message);
 
-/** The `identify` result object. */
-std::string identifyResult(const char *hostName, const char *version);
+/** The `identify` result object. `ssid` is the saved Wi-Fi network name, or empty when none is saved. */
+std::string identifyResult(const char *hostName, const char *version, const char *ssid);
 
 /**
  * Collects serial input into lines. Lines over kSerialMaxLineBytes are still delimited, so the next line starts

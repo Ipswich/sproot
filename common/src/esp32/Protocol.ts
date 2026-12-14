@@ -128,13 +128,17 @@ export type DeviceEvent<E extends EventName = EventName> = {
 export const SERIAL_LINE_PREFIX = "@sproot ";
 
 export interface SerialCommandDefinitions {
+  /** `ssid` is the saved Wi-Fi network name, empty when none is saved. */
   identify: {
     params: NoParams;
-    result: { hostName: string; version: string; protocol: number };
+    result: { hostName: string; version: string; protocol: number; ssid?: string };
   };
-  /** `key` is the device key as 64 hex characters. An empty `pass` joins an open network. */
+  /**
+   * `key` is the device key as 64 hex characters. An empty `pass` joins an open network. Without `ssid` and `pass`,
+   * the device keeps its saved Wi-Fi details.
+   */
   provision: {
-    params: { ssid: string; pass: string; key: string; apPassword: string };
+    params: { ssid?: string; pass?: string; key: string; apPassword: string };
     result: Record<string, never>;
   };
   /** Clears the device's stored settings; the device restarts after replying. */
