@@ -6,6 +6,7 @@ import { AddressInfo } from "node:net";
 
 import { ConnectionStatus } from "@sproot/common/esp32/ConnectionStatus";
 import { DeviceEvent } from "@sproot/common/esp32/Protocol";
+import { FirmwareUpdateStatus } from "@sproot/common/esp32/FirmwareUpdate";
 import {
   ConnectionTiming,
   ESP32Connection,
@@ -24,6 +25,13 @@ const FAST_TIMING: ConnectionTiming = {
   heartbeatIntervalMs: 60000,
   reconnectInitialMs: 20,
   reconnectMaxMs: 100,
+  updateStallTimeoutMs: 60000,
+};
+
+const UPDATE = {
+  url: "http://sproot.local/api/v2/subcontrollers/firmware/esp32/binary",
+  size: 1000,
+  sha256: "ab".repeat(32),
 };
 
 function createLogger() {
@@ -391,5 +399,184 @@ describe("ESP32Connection.ts tests", function () {
     assert.equal((await pending).code, "disconnected");
     await new Promise((resolve) => setTimeout(resolve, 100));
     assert.equal(device.connections, 1);
+  });
+  describe("firmware updates", function () {
+    function acceptUpdates(target: FakeDevice) {
+      target.handle = (request) =>
+        request.op === "update"
+          ? { reply: JSON.stringify({ id: request.id, result: {} }) }
+          : target.defaultReply(request);
+    }
+
+    it("starts idle", async function () {
+      device = await FakeDevice.startAsync(KEY);
+      const { connection } = connect();
+      assert.equal(connection.updateStatus.state, "idle");
+    });
+
+    it("sends the update op, then follows the device's progress to success", async function () {
+      device = await FakeDevice.startAsync(KEY);
+      acceptUpdates(device);
+      const { connection, logger } = connect();
+      const updates: FirmwareUpdateStatus[] = [];
+      connection.on("update", (status: FirmwareUpdateStatus) => updates.push(status));
+      await waitForAsync(() => connection.status.state === "connected");
+
+      await connection.startUpdateAsync(UPDATE, "v0.0.6");
+      assert.deepInclude(device.requests.at(-1), { op: "update", ...UPDATE });
+      assert.deepInclude(connection.updateStatus, {
+        state: "updating",
+        version: "v0.0.6",
+        received: 0,
+        size: 1000,
+      });
+
+      device.sendText(JSON.stringify({ event: "updateProgress", received: 400, size: 1000 }));
+      await waitForAsync(() => connection.updateStatus.received === 400);
+      assert.equal(connection.updateStatus.state, "updating");
+      assert.equal(connection.updateStatus.version, "v0.0.6");
+
+      device.sendText(
+        JSON.stringify({
+          event: "updateFinished",
+          success: true,
+          message: "Update complete, restarting",
+        }),
+      );
+      await waitForAsync(() => connection.updateStatus.state === "succeeded");
+      assert.deepInclude(connection.updateStatus, {
+        version: "v0.0.6",
+        message: "Update complete, restarting",
+      });
+      assert.deepEqual(
+        updates.map((update) => update.state),
+        ["updating", "updating", "succeeded"],
+      );
+      assert.isTrue(logger.info.calledWithMatch(/firmware update succeeded/));
+    });
+
+    it("reports the device's failure message", async function () {
+      device = await FakeDevice.startAsync(KEY);
+      acceptUpdates(device);
+      const { connection, logger } = connect();
+      await waitForAsync(() => connection.status.state === "connected");
+      await connection.startUpdateAsync(UPDATE, "v0.0.6");
+
+      device.sendText(
+        JSON.stringify({
+          event: "updateFinished",
+          success: false,
+          message: "The firmware SHA-256 does not match the update",
+        }),
+      );
+      await waitForAsync(() => connection.updateStatus.state === "failed");
+      assert.equal(
+        connection.updateStatus.message,
+        "The firmware SHA-256 does not match the update",
+      );
+      assert.isTrue(logger.warn.calledWithMatch(/firmware update failed: The firmware SHA-256/));
+    });
+
+    it("passes on a busy reply and leaves the status alone", async function () {
+      device = await FakeDevice.startAsync(KEY);
+      device.handle = (request) =>
+        request.op === "update"
+          ? {
+              reply: JSON.stringify({
+                id: request.id,
+                error: { code: "busy", message: "An update is already in progress" },
+              }),
+            }
+          : device!.defaultReply(request);
+      const { connection } = connect();
+
+      const error = await rejectionOf(connection.startUpdateAsync(UPDATE, "v0.0.6"));
+      assert.equal(error.code, "busy");
+      assert.equal(error.message, "An update is already in progress");
+      assert.equal(connection.updateStatus.state, "idle");
+    });
+
+    it("refuses to start an update without a connection", async function () {
+      device = await FakeDevice.startAsync(OTHER_KEY);
+      const { connection } = connect();
+      await waitForAsync(() => connection.status.state === "handshakeFailed");
+
+      const error = await rejectionOf(connection.startUpdateAsync(UPDATE, "v0.0.6"));
+      assert.equal(error.code, "not_connected");
+      assert.equal(connection.updateStatus.state, "idle");
+    });
+
+    it("marks an update failed when the device stops reporting progress", async function () {
+      device = await FakeDevice.startAsync(KEY);
+      acceptUpdates(device);
+      const { connection } = connect({ timing: { ...FAST_TIMING, updateStallTimeoutMs: 100 } });
+      await waitForAsync(() => connection.status.state === "connected");
+      await connection.startUpdateAsync(UPDATE, "v0.0.6");
+
+      await waitForAsync(() => connection.updateStatus.state === "failed");
+      assert.deepInclude(connection.updateStatus, {
+        version: "v0.0.6",
+        message: "The device sent no update progress for 0.1 s",
+      });
+    });
+
+    it("each progress event restarts the stall timer", async function () {
+      device = await FakeDevice.startAsync(KEY);
+      acceptUpdates(device);
+      const { connection } = connect({ timing: { ...FAST_TIMING, updateStallTimeoutMs: 150 } });
+      await waitForAsync(() => connection.status.state === "connected");
+      await connection.startUpdateAsync(UPDATE, "v0.0.6");
+
+      for (const received of [100, 200, 300]) {
+        await new Promise((resolve) => setTimeout(resolve, 80));
+        device.sendText(JSON.stringify({ event: "updateProgress", received, size: 1000 }));
+      }
+      await waitForAsync(() => connection.updateStatus.received === 300);
+      assert.equal(connection.updateStatus.state, "updating");
+    });
+
+    it("marks an update succeeded when the device reconnects on the new version", async function () {
+      device = await FakeDevice.startAsync(KEY);
+      acceptUpdates(device);
+      const { connection, established } = connect();
+      await waitForAsync(() => connection.status.state === "connected");
+      await connection.startUpdateAsync(UPDATE, "v0.0.6");
+
+      device.version = "v0.0.6";
+      device.drop(1001, "restarting");
+      await waitForAsync(() => established.callCount === 2);
+      assert.deepInclude(connection.updateStatus, {
+        state: "succeeded",
+        version: "v0.0.6",
+        message: "The device restarted on v0.0.6",
+      });
+    });
+
+    it("stays updating when the device reconnects on the old version", async function () {
+      device = await FakeDevice.startAsync(KEY);
+      acceptUpdates(device);
+      const { connection, established } = connect();
+      await waitForAsync(() => connection.status.state === "connected");
+      await connection.startUpdateAsync(UPDATE, "v0.0.6");
+
+      device.drop(1001, "session timed out");
+      await waitForAsync(() => established.callCount === 2);
+      assert.equal(connection.updateStatus.state, "updating");
+    });
+
+    it("stops the stall timer once disposed", async function () {
+      device = await FakeDevice.startAsync(KEY);
+      acceptUpdates(device);
+      const { connection, logger } = connect({
+        timing: { ...FAST_TIMING, updateStallTimeoutMs: 50 },
+      });
+      await waitForAsync(() => connection.status.state === "connected");
+      await connection.startUpdateAsync(UPDATE, "v0.0.6");
+
+      await connection[Symbol.asyncDispose]();
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      assert.equal(connection.updateStatus.state, "updating");
+      assert.isFalse(logger.warn.calledWithMatch(/firmware update failed/));
+    });
   });
 });

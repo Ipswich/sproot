@@ -1,6 +1,7 @@
 #pragma once
 
-#include <Arduino.h>
+#include <cstdint>
+#include <string>
 
 enum class OtaStartResult
 {
@@ -10,13 +11,8 @@ enum class OtaStartResult
 };
 
 /**
- * Starts a background task that fetches the firmware manifest from `host`, checks it, then downloads and flashes
- * the firmware. Returns without waiting for any of it. The device restarts after a successful update; progress and
- * failures are reported by getOTAUpdateResult() and getOTAUpdateResultMessage().
+ * Starts a background task that downloads the firmware at `url`, checks it against `size` and `sha256`, flashes it
+ * and restarts. Returns without waiting. Progress and the result go to Sproot as `updateProgress` and
+ * `updateFinished` events.
  */
-OtaStartResult startOTAUpdate(const String &host);
-
-/** 0: idle, 1: in progress, 2: succeeded (the device is about to restart), -1: failed. */
-int getOTAUpdateResult();
-
-String getOTAUpdateResultMessage();
+OtaStartResult startOTAUpdate(const std::string &url, uint32_t size, const char *sha256);

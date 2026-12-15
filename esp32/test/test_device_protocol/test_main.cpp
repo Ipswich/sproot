@@ -213,6 +213,36 @@ void test_the_prologue_matches_the_fixtures()
   TEST_ASSERT_EQUAL(fixtures["protocolVersion"].as<int>(), kProtocolVersion);
 }
 
+void test_update_events_match_the_fixtures()
+{
+  JsonDocument fixtures;
+  deserializeJson(fixtures, readFixture("protocol-messages.json"));
+  int checked = 0;
+  for (JsonObjectConst testCase : fixtures["events"].as<JsonArrayConst>())
+  {
+    if (!testCase["valid"].as<bool>())
+    {
+      continue;
+    }
+    JsonObjectConst message = testCase["message"];
+    std::string expected;
+    serializeJson(message, expected);
+    std::string name = message["event"].as<std::string>();
+    std::string actual = name == "updateProgress"
+                             ? formatUpdateProgressEvent(message["received"], message["size"])
+                             : formatUpdateFinishedEvent(message["success"], message["message"].as<std::string>());
+    TEST_ASSERT_EQUAL_STRING_MESSAGE(expected.c_str(), actual.c_str(), testCase["name"].as<const char *>());
+    checked++;
+  }
+  TEST_ASSERT_EQUAL(4, checked);
+}
+
+void test_update_finished_escapes_its_message()
+{
+  TEST_ASSERT_EQUAL_STRING("{\"event\":\"updateFinished\",\"success\":false,\"message\":\"a \\\"b\\\"\"}",
+                           formatUpdateFinishedEvent(false, "a \"b\"").c_str());
+}
+
 int main()
 {
   UNITY_BEGIN();
@@ -220,6 +250,8 @@ int main()
   RUN_TEST(test_params_are_parsed);
   RUN_TEST(test_null_gain_is_rejected);
   RUN_TEST(test_update_urls_need_a_host);
+  RUN_TEST(test_update_events_match_the_fixtures);
+  RUN_TEST(test_update_finished_escapes_its_message);
   RUN_TEST(test_a_failed_op_replies_with_its_error);
   RUN_TEST(test_a_deferred_op_sends_nothing_now);
   RUN_TEST(test_an_empty_result_is_an_empty_object);

@@ -6,6 +6,10 @@ import {
 } from "@sproot/automation/IAutomation";
 import { IActiveNotificationsResponse } from "@sproot/automation/IActiveNotificationResponse";
 import { SDBSubcontroller } from "@sproot/database/SDBSubcontroller";
+import type {
+  FirmwareManifest,
+  FirmwareUpdateStatus,
+} from "@sproot/common/esp32/FirmwareUpdate";
 import { SDBSensorCondition } from "@sproot/database/SDBSensorCondition";
 import { SDBOutputCondition } from "@sproot/database/SDBOutputCondition";
 import { SDBTimeCondition } from "@sproot/database/SDBTimeCondition";
@@ -1819,11 +1823,7 @@ export async function updateSubcontrollerAsync(device: {
   }
 }
 
-export async function getFirmwareManifestAsync(): Promise<{
-  version: string;
-  path: string;
-  sha256: string;
-}> {
+export async function getFirmwareManifestAsync(): Promise<FirmwareManifest> {
   const response = await fetch(
     `${SERVER_URL}/api/v2/subcontrollers/firmware/esp32/manifest`,
     {
@@ -1841,9 +1841,10 @@ export async function getFirmwareManifestAsync(): Promise<{
   return readDataAsync(response);
 }
 
+/** Starts a firmware update over the network. Throws an ApiError with the server's explanation when it can't. */
 export async function triggerSubcontrollerFirmwareUpdateAsync(
   id: number,
-): Promise<{ status: number; message: string }> {
+): Promise<FirmwareUpdateStatus> {
   const response = await fetch(
     `${SERVER_URL}/api/v2/subcontrollers/firmware/esp32/ota-update/${id}`,
     {
@@ -1854,22 +1855,38 @@ export async function triggerSubcontrollerFirmwareUpdateAsync(
     },
   );
   if (!response.ok) {
-    console.error(
-      `Error triggering subcontroller firmware update: ${response}`,
+    const body = (await response
+      .json()
+      .catch(() => null)) as ErrorResponse | null;
+    throw new ApiError(
+      body?.error?.details?.[0] ??
+        `The update could not start (HTTP ${response.status}).`,
+      response.status,
     );
-    const deserializedResponse = (await response.json()) as ErrorResponse;
-    return {
-      status: response.status,
-      message: deserializedResponse.error.details[0]!,
-    };
   }
-  const deserializedResponse = (await response.json()) as SuccessResponse<{
+  const data = await readDataAsync<{
     message: string;
-  }>;
-  return {
-    status: response.status,
-    message: deserializedResponse.content?.data?.message ?? "",
-  };
+    update: FirmwareUpdateStatus;
+  }>(response);
+  return data.update;
+}
+
+export async function getSubcontrollerFirmwareUpdateStatusAsync(
+  id: number,
+): Promise<FirmwareUpdateStatus> {
+  const response = await fetch(
+    `${SERVER_URL}/api/v2/subcontrollers/firmware/esp32/ota-update/${id}`,
+    {
+      method: "GET",
+      headers: {},
+      mode: "cors",
+      // credentials: "include",
+    },
+  );
+  if (!response.ok) {
+    console.error(`Error fetching the firmware update status: ${response}`);
+  }
+  return readDataAsync(response);
 }
 
 export async function deleteSubcontrollerAsync(id: number): Promise<void> {

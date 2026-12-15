@@ -16,10 +16,18 @@ import {
   getESP32FirmwareBinaryAsync,
   getESP32ManifestAsync,
   getESP32PartitionsBinaryAsync,
+  getESP32FirmwareUpdateStatusAsync,
   updateESP32FirmwareOTAAsync,
 } from "./handlers/ESP32Handlers";
 
 const router = express.Router();
+
+/** Routes that skip authentication: ESP32s download firmware updates from here without credentials. */
+export const publicFirmwareRouter = express.Router();
+
+publicFirmwareRouter.get("/firmware/esp32/binary", async (req: Request, res: Response) => {
+  await getESP32FirmwareBinaryAsync(req, res);
+});
 
 router.get("/", async (req: Request, res: Response) => {
   const response = await getSubcontrollerHandlerAsync(req, res);
@@ -75,10 +83,6 @@ router.get("/firmware/esp32/manifest", async (req: Request, res: Response) => {
   res.status(response.statusCode).json(response);
 });
 
-router.get("/firmware/esp32/binary", async (req: Request, res: Response) => {
-  await getESP32FirmwareBinaryAsync(req, res);
-});
-
 router.get("/firmware/esp32/bootloader", async (req: Request, res: Response) => {
   await getESP32BootloaderBinaryAsync(req, res);
 });
@@ -93,6 +97,13 @@ router.get("/firmware/esp32/application", async (req: Request, res: Response) =>
 
 router.post("/firmware/esp32/ota-update/:deviceId", async (req: Request, res: Response) => {
   const response = await updateESP32FirmwareOTAAsync(req, res);
+
+  res.status(response.statusCode).json(response);
+  return;
+});
+
+router.get("/firmware/esp32/ota-update/:deviceId", async (req: Request, res: Response) => {
+  const response = await getESP32FirmwareUpdateStatusAsync(req, res);
 
   res.status(response.statusCode).json(response);
   return;

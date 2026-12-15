@@ -5,7 +5,7 @@
  */
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -93,8 +93,16 @@ for (const [name, source] of Object.entries(files)) {
   console.log(`  ${name.padEnd(15)} ${after === before ? "unchanged" : "updated"}`);
 }
 
-const newManifest = { version, path: manifest.path, sha256: sha256(path.join(releaseDir, "firmware.bin")) };
+const firmwarePath = path.join(releaseDir, "firmware.bin");
+const newManifest = {
+  version,
+  path: manifest.path,
+  size: statSync(firmwarePath).size,
+  sha256: sha256(firmwarePath),
+};
 writeFileSync(manifestPath, JSON.stringify(newManifest, null, 2) + "\n");
-console.log(`  manifest.json   ${manifest.version} -> ${version}, sha256 ${newManifest.sha256}`);
+console.log(
+  `  manifest.json   ${manifest.version} -> ${version}, ${newManifest.size} bytes, sha256 ${newManifest.sha256}`,
+);
 
 console.log("\nCommit esp32/src/Version.h and server/static/firmware/esp32/ together.");

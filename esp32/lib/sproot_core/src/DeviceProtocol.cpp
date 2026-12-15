@@ -387,6 +387,23 @@ std::string formatReadReply(uint32_t id, const ReadResult &result)
   return result.ok ? formatResultReply(id, result.text) : formatErrorReply(true, id, result.code, result.text);
 }
 
+std::string formatUpdateProgressEvent(uint32_t received, uint32_t size)
+{
+  return "{\"event\":\"updateProgress\",\"received\":" + std::to_string(received) +
+         ",\"size\":" + std::to_string(size) + "}";
+}
+
+std::string formatUpdateFinishedEvent(bool success, const std::string &message)
+{
+  JsonDocument doc;
+  doc["event"] = "updateFinished";
+  doc["success"] = success;
+  doc["message"] = message;
+  std::string text;
+  serializeJson(doc, text);
+  return text;
+}
+
 ReadResult sensorNotFound(const char *device, uint8_t address)
 {
   char message[64];

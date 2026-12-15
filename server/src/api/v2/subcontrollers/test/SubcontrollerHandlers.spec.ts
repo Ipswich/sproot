@@ -14,7 +14,6 @@ import {
   patchSubcontrollerHandlerAsync,
   postSubcontrollerHandlerAsync,
 } from "../handlers/SubcontrollerHandlers";
-import { updateESP32FirmwareOTAAsync } from "../handlers/ESP32Handlers";
 import { ESP32ConnectionRegistry } from "../../../../esp32/ESP32ConnectionRegistry";
 import { ISubcontrollersRepository } from "../../../../database/repositories/subcontrollers/ISubcontrollersRepository";
 import { MdnsService } from "../../../../system/MdnsService";
@@ -484,36 +483,6 @@ describe("SubcontrollerHandlers.ts tests", function () {
 
       assert.equal(result.statusCode, 500);
       assert.isTrue(esp32Connections.rebuildAsync.notCalled);
-    });
-  });
-
-  describe("updateESP32FirmwareOTAAsync", function () {
-    it("returns 501 for an ESP32 until updates run over the encrypted connection", async function () {
-      const { request, response } = setup();
-
-      const result = (await updateESP32FirmwareOTAAsync(
-        request({ deviceId: "1" }),
-        response,
-      )) as ErrorResponse;
-
-      assert.equal(result.statusCode, 501);
-      assert.include(String(result.error.details), "USB");
-    });
-
-    it("returns 404 for an unknown subcontroller", async function () {
-      const { request, response } = setup();
-
-      const result = await updateESP32FirmwareOTAAsync(request({ deviceId: "99" }), response);
-
-      assert.equal(result.statusCode, 404);
-    });
-
-    it("returns 400 for an invalid id", async function () {
-      const { request, response } = setup();
-
-      const result = await updateESP32FirmwareOTAAsync(request({ deviceId: "x" }), response);
-
-      assert.equal(result.statusCode, 400);
     });
   });
 });

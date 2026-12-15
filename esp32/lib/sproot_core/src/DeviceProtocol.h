@@ -166,6 +166,12 @@ struct ReadResult
 
 std::string formatReadReply(uint32_t id, const ReadResult &result);
 
+/** `{"event":"updateProgress","received":..,"size":..}`. */
+std::string formatUpdateProgressEvent(uint32_t received, uint32_t size);
+
+/** `{"event":"updateFinished","success":..,"message":..}`. */
+std::string formatUpdateFinishedEvent(bool success, const std::string &message);
+
 /** A not_found error naming the device and address, such as "BME280 not found at address 0x76". */
 ReadResult sensorNotFound(const char *device, uint8_t address);
 

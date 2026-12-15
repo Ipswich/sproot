@@ -2,6 +2,13 @@ import { assert } from "chai";
 import request from "supertest";
 import { validateMiddlewareValues } from "../utils";
 import { app, server } from "../setup";
+import sinon from "sinon";
+import { createHash } from "node:crypto";
+import { FakeDevice } from "../../esp32/test/FakeDevice";
+import { ESP32ConnectionRegistry } from "../../esp32/ESP32ConnectionRegistry";
+import { MdnsService } from "../../system/MdnsService";
+import { FirmwareManager } from "../../system/FirmwareManager";
+import { DI_KEYS } from "../../utils/DependencyInjectionConstants";
 
 describe("API Tests", function () {
   this.timeout(5000);
@@ -248,27 +255,251 @@ describe("API Tests", function () {
       });
     });
 
-    describe("POST firmware/esp32/ota-update", async () => {
-      it("should return 404 for a subcontroller that does not exist", async () => {
-        await request(server)
-          .post("/api/v2/subcontrollers/firmware/esp32/ota-update/999999")
-          .expect(404);
+    describe("firmware/esp32/ota-update", async () => {
+      const OTHER_KEY = "5a".repeat(32);
+      let sandbox: sinon.SinonSandbox;
+      let device: FakeDevice | null = null;
+      let deviceId: number | null = null;
+
+      beforeEach(() => {
+        sandbox = sinon.createSandbox();
       });
 
-      it("should return 501 for an ESP32", async () => {
+      afterEach(async () => {
+        sandbox.restore();
+        if (deviceId != null) {
+          await request(server).delete(`/api/v2/subcontrollers/${deviceId}`).expect(200);
+          deviceId = null;
+        }
+        await device?.closeAsync();
+        device = null;
+      });
+
+      /** Adopts an ESP32, points its host name at a fake device holding its key, and waits for the connection. */
+      async function connectFakeDeviceAsync(
+        hostName: string,
+        version: string,
+      ): Promise<FakeDevice> {
+        const adopted = await request(server)
+          .post("/api/v2/subcontrollers/esp32/adopt")
+          .send({ hostName, version, protocol: 1 })
+          .expect(201);
+        const { id, key } = adopted.body["content"].data;
+        deviceId = id;
+        device = await FakeDevice.startAsync(key);
+        device.version = version;
+        const address = device.address;
+        const mdnsService = app.get(DI_KEYS.MdnsService) as MdnsService;
+        sandbox
+          .stub(mdnsService, "getIPAddressByHostName")
+          .callsFake((name) => (name === `${hostName}.local` ? address : null));
+        await (app.get(DI_KEYS.ESP32Connections) as ESP32ConnectionRegistry).rebuildAsync(id);
+        await waitForStateAsync(id, "connected");
+        return device;
+      }
+
+      async function waitForStateAsync(id: number, state: string): Promise<void> {
+        for (let attempt = 0; attempt < 100; attempt++) {
+          const response = await request(server)
+            .get(`/api/v2/subcontrollers/${id}/connection-status`)
+            .expect(200);
+          if (response.body["content"].data.status?.state === state) {
+            return;
+          }
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+        throw new Error(`subcontroller ${id} did not reach ${state}`);
+      }
+
+      async function updateStatusAsync(id: number) {
+        const response = await request(server)
+          .get(`/api/v2/subcontrollers/firmware/esp32/ota-update/${id}`)
+          .expect(200);
+        validateMiddlewareValues(response);
+        return response.body["content"].data;
+      }
+
+      async function waitForUpdateAsync(
+        id: number,
+        check: (status: { state: string; received?: number }) => boolean,
+      ) {
+        for (let attempt = 0; attempt < 100; attempt++) {
+          if (check(await updateStatusAsync(id))) {
+            return;
+          }
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        throw new Error("the update status did not change in time");
+      }
+
+      it("should return 202, send the published firmware's URL, size and SHA-256, and report the device's progress", async function () {
+        this.timeout(15000);
+        const fake = await connectFakeDeviceAsync("sproot-ota-1", "v0.0.1");
+        fake.handle = (message) =>
+          message.op === "update"
+            ? { reply: JSON.stringify({ id: message.id, result: {} }) }
+            : fake.defaultReply(message);
+        const id = deviceId!;
+        assert.equal((await updateStatusAsync(id)).state, "idle");
+
+        const response = await request(server)
+          .post(`/api/v2/subcontrollers/firmware/esp32/ota-update/${id}`)
+          .expect(202);
+        validateMiddlewareValues(response);
+        const manifest = (
+          await request(server).get("/api/v2/subcontrollers/firmware/esp32/manifest").expect(200)
+        ).body["content"].data;
+        assert.equal(response.body["content"].data.update.state, "updating");
+        assert.equal(response.body["content"].data.update.version, manifest.version);
+
+        const sent = fake.requests.find((message) => message.op === "update")!;
+        assert.equal(sent["size"], manifest.size);
+        assert.equal(sent["sha256"], manifest.sha256);
+        const url = new URL(sent["url"] as string);
+        assert.equal(url.pathname, manifest.path);
+
+        const binary = await request(server)
+          .get(url.pathname)
+          .buffer(true)
+          .parse((res, callback) => {
+            const chunks: Buffer[] = [];
+            res.on("data", (chunk: Buffer) => chunks.push(chunk));
+            res.on("end", () => callback(null, Buffer.concat(chunks)));
+          })
+          .expect(200);
+        assert.equal(binary.body.length, sent["size"], "the size matches the binary served");
+        assert.equal(
+          createHash("sha256").update(binary.body).digest("hex"),
+          sent["sha256"],
+          "the SHA-256 matches the binary served",
+        );
+
+        fake.sendText(
+          JSON.stringify({ event: "updateProgress", received: 4096, size: manifest.size }),
+        );
+        await waitForUpdateAsync(id, (status) => status.received === 4096);
+
+        fake.sendText(
+          JSON.stringify({
+            event: "updateFinished",
+            success: false,
+            message: "The firmware SHA-256 does not match the update",
+          }),
+        );
+        await waitForUpdateAsync(id, (status) => status.state === "failed");
+        assert.equal(
+          (await updateStatusAsync(id)).message,
+          "The firmware SHA-256 does not match the update",
+        );
+      });
+
+      it("should return 409 when the device is already updating", async function () {
+        this.timeout(15000);
+        const fake = await connectFakeDeviceAsync("sproot-ota-2", "v0.0.1");
+        fake.handle = (message) =>
+          message.op === "update"
+            ? {
+                reply: JSON.stringify({
+                  id: message.id,
+                  error: { code: "busy", message: "An update is already in progress" },
+                }),
+              }
+            : fake.defaultReply(message);
+
+        const response = await request(server)
+          .post(`/api/v2/subcontrollers/firmware/esp32/ota-update/${deviceId}`)
+          .expect(409);
+        validateMiddlewareValues(response);
+        assert.deepEqual(response.body["error"].details, ["An update is already in progress"]);
+      });
+
+      it("should return 502 when the device answers with an error", async function () {
+        this.timeout(15000);
+        await connectFakeDeviceAsync("sproot-ota-3", "v0.0.1");
+
+        const response = await request(server)
+          .post(`/api/v2/subcontrollers/firmware/esp32/ota-update/${deviceId}`)
+          .expect(502);
+        validateMiddlewareValues(response);
+        assert.match(response.body["error"].details[0], /refused the update: unknown_op/);
+      });
+
+      it("should return 409 when the device already runs the published firmware", async function () {
+        this.timeout(15000);
+        const manifest = (
+          await request(server).get("/api/v2/subcontrollers/firmware/esp32/manifest").expect(200)
+        ).body["content"].data;
+        const fake = await connectFakeDeviceAsync("sproot-ota-4", manifest.version);
+
+        const response = await request(server)
+          .post(`/api/v2/subcontrollers/firmware/esp32/ota-update/${deviceId}`)
+          .expect(409);
+        validateMiddlewareValues(response);
+        assert.isUndefined(fake.requests.find((message) => message.op === "update"));
+      });
+
+      it("should return 502 when the device refuses Sproot's key", async function () {
+        this.timeout(15000);
+        const fake = await connectFakeDeviceAsync("sproot-ota-5", "v0.0.1");
+        fake.key = Buffer.from(OTHER_KEY, "hex");
+        fake.drop();
+        await waitForStateAsync(deviceId!, "handshakeFailed");
+
+        const response = await request(server)
+          .post(`/api/v2/subcontrollers/firmware/esp32/ota-update/${deviceId}`)
+          .expect(502);
+        validateMiddlewareValues(response);
+        assert.equal(response.body["error"].name, "Handshake Failed");
+      });
+
+      it("should return 500 when the firmware manifest is malformed", async function () {
+        this.timeout(15000);
+        const fake = await connectFakeDeviceAsync("sproot-ota-6", "v0.0.1");
+        sandbox
+          .stub(FirmwareManager.ESP32, "getESP32ManifestAsync")
+          .resolves({ version: "v9.0.0", path: "/firmware.bin", size: 10 } as unknown as string);
+
+        const response = await request(server)
+          .post(`/api/v2/subcontrollers/firmware/esp32/ota-update/${deviceId}`)
+          .expect(500);
+        validateMiddlewareValues(response);
+        assert.equal(
+          response.body["error"].details[0],
+          "The firmware manifest is malformed: sha256 must be 64 hex characters.",
+        );
+        assert.isUndefined(fake.requests.find((message) => message.op === "update"));
+      });
+
+      it("should return 409 for an ESP32 that has not been set up", async () => {
         const created = await request(server)
           .post("/api/v2/subcontrollers")
           .send({ name: "OTA Device", hostName: "sproot-ota.local" })
           .expect(201);
-        const { id } = created.body["content"].data;
-        try {
-          const response = await request(server)
-            .post(`/api/v2/subcontrollers/firmware/esp32/ota-update/${id}`)
-            .expect(501);
-          validateMiddlewareValues(response);
-        } finally {
-          await request(server).delete(`/api/v2/subcontrollers/${id}`).expect(200);
-        }
+        deviceId = created.body["content"].data.id;
+        const response = await request(server)
+          .post(`/api/v2/subcontrollers/firmware/esp32/ota-update/${deviceId}`)
+          .expect(409);
+        validateMiddlewareValues(response);
+        assert.match(response.body["error"].details[0], /has not been set up/);
+        assert.equal((await updateStatusAsync(deviceId!)).state, "idle");
+      });
+
+      it("should return 404 for a subcontroller that does not exist", async () => {
+        await request(server)
+          .post("/api/v2/subcontrollers/firmware/esp32/ota-update/999999")
+          .expect(404);
+        await request(server)
+          .get("/api/v2/subcontrollers/firmware/esp32/ota-update/999999")
+          .expect(404);
+      });
+
+      it("should return 400 for an invalid id", async () => {
+        await request(server)
+          .post("/api/v2/subcontrollers/firmware/esp32/ota-update/abc")
+          .expect(400);
+        await request(server)
+          .get("/api/v2/subcontrollers/firmware/esp32/ota-update/abc")
+          .expect(400);
       });
     });
 
@@ -283,7 +514,7 @@ describe("API Tests", function () {
               const data = response.body["content"].data;
               validateMiddlewareValues(response);
 
-              assert.containsAllKeys(data, ["version", "path", "sha256"]);
+              assert.containsAllKeys(data, ["version", "path", "size", "sha256"]);
             });
           });
         });

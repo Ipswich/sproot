@@ -3,11 +3,29 @@
 #include <cctype>
 #include <cstring>
 
-#include "VersionCompare.h"
+#include "DeviceProtocol.h"
 
-FirmwareDownload::FirmwareDownload(Sha256Hasher &hasher, const char *expectedSha256, int32_t contentLength,
+const char *downloadResultMessage(DownloadResult result)
+{
+  switch (result)
+  {
+  case DownloadResult::Complete:
+    return "Update complete, restarting";
+  case DownloadResult::MissingSha256:
+    return "The update has no valid SHA-256";
+  case DownloadResult::SizeMismatch:
+    return "The firmware size does not match the update";
+  case DownloadResult::ShaMismatch:
+    return "The firmware SHA-256 does not match the update";
+  case DownloadResult::Stalled:
+    return "The download stalled";
+  }
+  return "The update failed";
+}
+
+FirmwareDownload::FirmwareDownload(Sha256Hasher &hasher, const char *expectedSha256, uint32_t expectedSize,
                                    uint32_t now, uint32_t stallTimeoutMs)
-    : hasher_(hasher), contentLength_(contentLength), lastDataAt_(now), stallTimeoutMs_(stallTimeoutMs)
+    : hasher_(hasher), expectedSize_(expectedSize), lastDataAt_(now), stallTimeoutMs_(stallTimeoutMs)
 {
   expectedSha256Valid_ = isSha256Hex(expectedSha256);
   expectedSha256_[0] = '\0';
@@ -17,20 +35,42 @@ FirmwareDownload::FirmwareDownload(Sha256Hasher &hasher, const char *expectedSha
   }
 }
 
-void FirmwareDownload::addChunk(const uint8_t *data, size_t length, uint32_t now)
+DownloadResult FirmwareDownload::begin(int32_t contentLength) const
+{
+  if (!expectedSha256Valid_)
+  {
+    return DownloadResult::MissingSha256;
+  }
+  if (expectedSize_ == 0 || expectedSize_ > kMaxFirmwareBytes)
+  {
+    return DownloadResult::SizeMismatch;
+  }
+  if (contentLength > 0 && static_cast<uint32_t>(contentLength) != expectedSize_)
+  {
+    return DownloadResult::SizeMismatch;
+  }
+  return DownloadResult::Complete;
+}
+
+bool FirmwareDownload::addChunk(const uint8_t *data, size_t length, uint32_t now)
 {
   if (length == 0)
   {
-    return;
+    return true;
+  }
+  if (length > expectedSize_ - received_)
+  {
+    return false;
   }
   hasher_.add(data, length);
-  received_ += length;
+  received_ += static_cast<uint32_t>(length);
   lastDataAt_ = now;
+  return true;
 }
 
 bool FirmwareDownload::wantsMoreData() const
 {
-  return contentLength_ <= 0 || received_ < static_cast<size_t>(contentLength_);
+  return received_ < expectedSize_;
 }
 
 bool FirmwareDownload::stalled(uint32_t now) const
@@ -40,21 +80,17 @@ bool FirmwareDownload::stalled(uint32_t now) const
 
 DownloadResult FirmwareDownload::finish()
 {
-  if (contentLength_ > 0 && received_ != static_cast<size_t>(contentLength_))
+  if (!expectedSha256Valid_)
   {
-    return DownloadResult::SizeMismatch;
+    return DownloadResult::MissingSha256;
   }
-  if (contentLength_ <= 0 && received_ == 0)
+  if (received_ != expectedSize_)
   {
     return DownloadResult::SizeMismatch;
   }
 
   char actual[65];
   hasher_.finishHex(actual);
-  if (!expectedSha256Valid_)
-  {
-    return DownloadResult::ShaMismatch;
-  }
   for (size_t i = 0; i < 64; ++i)
   {
     if (std::tolower(static_cast<unsigned char>(actual[i])) !=
@@ -66,26 +102,26 @@ DownloadResult FirmwareDownload::finish()
   return DownloadResult::Complete;
 }
 
-bool isValidUpdateHost(const char *host)
+bool ProgressThrottle::due(uint32_t received, uint32_t size, uint32_t now)
 {
-  if (!host)
+  if (sentEnd_)
   {
     return false;
   }
-  size_t length = std::strlen(host);
-  if (length == 0 || length > 255)
+  if (received >= size)
   {
-    return false;
+    sentEnd_ = true;
+    lastSentAt_ = now;
+    sentAny_ = true;
+    return true;
   }
-  for (size_t i = 0; i < length; ++i)
+  if (!sentAny_ || now - lastSentAt_ >= intervalMs_)
   {
-    unsigned char c = static_cast<unsigned char>(host[i]);
-    if (!std::isalnum(c) && c != '.' && c != '-' && c != '_' && c != ':' && c != '[' && c != ']')
-    {
-      return false;
-    }
+    sentAny_ = true;
+    lastSentAt_ = now;
+    return true;
   }
-  return true;
+  return false;
 }
 
 bool isSha256Hex(const char *text)
@@ -102,50 +138,4 @@ bool isSha256Hex(const char *text)
     }
   }
   return true;
-}
-
-ManifestError checkManifest(const char *version, const char *sha256, const char *path, const char *currentVersion)
-{
-  if (!version || version[0] == '\0')
-  {
-    return ManifestError::MissingVersion;
-  }
-  if (!isSha256Hex(sha256))
-  {
-    return ManifestError::InvalidSha256;
-  }
-  if (!path || path[0] != '/')
-  {
-    return ManifestError::InvalidPath;
-  }
-  for (const char *c = path; *c; ++c)
-  {
-    if (std::isspace(static_cast<unsigned char>(*c)))
-    {
-      return ManifestError::InvalidPath;
-    }
-  }
-  if (!isNewerVersion(version, currentVersion))
-  {
-    return ManifestError::NotNewer;
-  }
-  return ManifestError::None;
-}
-
-const char *manifestErrorMessage(ManifestError error)
-{
-  switch (error)
-  {
-  case ManifestError::None:
-    return "ok";
-  case ManifestError::MissingVersion:
-    return "Manifest has no version";
-  case ManifestError::InvalidSha256:
-    return "Manifest sha256 is not 64 hex characters";
-  case ManifestError::InvalidPath:
-    return "Manifest path must start with / and contain no spaces";
-  case ManifestError::NotNewer:
-    return "Device already has the latest firmware";
-  }
-  return "Invalid manifest";
 }

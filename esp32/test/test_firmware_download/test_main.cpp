@@ -1,33 +1,48 @@
 #include <unity.h>
 
+#include <openssl/evp.h>
+
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <string>
+#include <vector>
 
+#include <DeviceProtocol.h>
 #include <FirmwareDownload.h>
+
+/** SHA-256 through OpenSSL, standing in for the ESP32's SHA2Builder. */
+class OpenSslHasher : public Sha256Hasher
+{
+public:
+  OpenSslHasher() : ctx_(EVP_MD_CTX_new()) { EVP_DigestInit_ex(ctx_, EVP_sha256(), nullptr); }
+  ~OpenSslHasher() override { EVP_MD_CTX_free(ctx_); }
+
+  void add(const uint8_t *data, size_t length) override { EVP_DigestUpdate(ctx_, data, length); }
+
+  void finishHex(char (&hex)[65]) override
+  {
+    unsigned char digest[32];
+    unsigned int length = 0;
+    EVP_DigestFinal_ex(ctx_, digest, &length);
+    for (size_t i = 0; i < 32; ++i)
+    {
+      std::snprintf(hex + i * 2, 3, "%02x", digest[i]);
+    }
+    hex[64] = '\0';
+    finished = true;
+  }
+
+  bool finished = false;
+
+private:
+  EVP_MD_CTX *ctx_;
+};
 
 // SHA-256 of the three bytes "abc", from FIPS 180-2 appendix B.1.
 static const char *kAbcSha256 = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
 static const char *kAbcSha256Upper = "BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD";
 static const char *kOtherSha256 = "0000000000000000000000000000000000000000000000000000000000000000";
-
-/**
- * Stands in for the ESP32's SHA-256. It knows one test vector: when the bytes it was given are exactly "abc"
- * it returns their real digest, and for anything else it returns a digest that matches nothing.
- */
-class TestVectorHasher : public Sha256Hasher
-{
-public:
-  void add(const uint8_t *data, size_t length) override { bytes.append(reinterpret_cast<const char *>(data), length); }
-
-  void finishHex(char (&hex)[65]) override
-  {
-    const char *digest = bytes == "abc" ? kAbcSha256 : "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff";
-    std::memcpy(hex, digest, 65);
-  }
-
-  std::string bytes;
-};
 
 static const uint8_t kA[] = {'a'};
 static const uint8_t kBc[] = {'b', 'c'};
@@ -36,109 +51,127 @@ static const uint32_t kStallMs = 10000;
 void setUp() {}
 void tearDown() {}
 
-// ===== Finishing a download =====
+// ===== Success =====
 
-void test_complete_download_with_known_length()
+void test_a_matching_download_completes()
 {
-  TestVectorHasher hasher;
+  OpenSslHasher hasher;
   FirmwareDownload download(hasher, kAbcSha256, 3, 0, kStallMs);
-  download.addChunk(kA, 1, 10);
+  TEST_ASSERT_TRUE(download.begin(3) == DownloadResult::Complete);
+  TEST_ASSERT_TRUE(download.addChunk(kA, 1, 10));
   TEST_ASSERT_TRUE(download.wantsMoreData());
-  download.addChunk(kBc, 2, 20);
+  TEST_ASSERT_TRUE(download.addChunk(kBc, 2, 20));
   TEST_ASSERT_FALSE(download.wantsMoreData());
-  TEST_ASSERT_EQUAL_UINT(3, download.received());
+  TEST_ASSERT_EQUAL_UINT32(3, download.received());
+  TEST_ASSERT_EQUAL_UINT32(3, download.size());
   TEST_ASSERT_TRUE(download.finish() == DownloadResult::Complete);
-  TEST_ASSERT_EQUAL_STRING("abc", hasher.bytes.c_str());
 }
 
-void test_sha_compare_ignores_case()
+void test_the_sha_compare_ignores_case()
 {
-  TestVectorHasher hasher;
+  OpenSslHasher hasher;
   FirmwareDownload download(hasher, kAbcSha256Upper, 3, 0, kStallMs);
   download.addChunk(kA, 1, 10);
   download.addChunk(kBc, 2, 20);
   TEST_ASSERT_TRUE(download.finish() == DownloadResult::Complete);
 }
 
-void test_sha_mismatch()
+void test_a_download_without_a_content_length_can_begin()
 {
-  TestVectorHasher hasher;
+  OpenSslHasher hasher;
+  FirmwareDownload download(hasher, kAbcSha256, 3, 0, kStallMs);
+  TEST_ASSERT_TRUE(download.begin(-1) == DownloadResult::Complete);
+  TEST_ASSERT_TRUE(download.begin(0) == DownloadResult::Complete);
+}
+
+// ===== Missing hash =====
+
+void test_a_missing_hash_refuses_to_begin_and_to_finish()
+{
+  const char *hashes[] = {nullptr, "", "ba7816bf",
+                          // 64 characters, but the last one is not hex.
+                          "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ag",
+                          // 65 hex characters.
+                          "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad0"};
+  for (const char *hash : hashes)
+  {
+    OpenSslHasher hasher;
+    FirmwareDownload download(hasher, hash, 3, 0, kStallMs);
+    TEST_ASSERT_TRUE(download.begin(3) == DownloadResult::MissingSha256);
+    download.addChunk(kA, 1, 10);
+    download.addChunk(kBc, 2, 20);
+    TEST_ASSERT_TRUE(download.finish() == DownloadResult::MissingSha256);
+  }
+}
+
+// ===== Size mismatch =====
+
+void test_a_content_length_other_than_the_size_refuses_to_begin()
+{
+  OpenSslHasher hasher;
+  FirmwareDownload download(hasher, kAbcSha256, 3, 0, kStallMs);
+  TEST_ASSERT_TRUE(download.begin(2) == DownloadResult::SizeMismatch);
+  TEST_ASSERT_TRUE(download.begin(4) == DownloadResult::SizeMismatch);
+}
+
+void test_a_size_outside_an_app_slot_refuses_to_begin()
+{
+  OpenSslHasher hasher;
+  FirmwareDownload empty(hasher, kAbcSha256, 0, 0, kStallMs);
+  TEST_ASSERT_TRUE(empty.begin(-1) == DownloadResult::SizeMismatch);
+  FirmwareDownload tooLarge(hasher, kAbcSha256, kMaxFirmwareBytes + 1, 0, kStallMs);
+  TEST_ASSERT_TRUE(tooLarge.begin(-1) == DownloadResult::SizeMismatch);
+  FirmwareDownload largest(hasher, kAbcSha256, kMaxFirmwareBytes, 0, kStallMs);
+  TEST_ASSERT_TRUE(largest.begin(static_cast<int32_t>(kMaxFirmwareBytes)) == DownloadResult::Complete);
+}
+
+void test_a_short_download_is_a_size_mismatch()
+{
+  OpenSslHasher hasher;
+  FirmwareDownload download(hasher, kAbcSha256, 4, 0, kStallMs);
+  download.addChunk(kA, 1, 10);
+  download.addChunk(kBc, 2, 20);
+  TEST_ASSERT_TRUE(download.wantsMoreData());
+  TEST_ASSERT_TRUE(download.finish() == DownloadResult::SizeMismatch);
+  TEST_ASSERT_FALSE(hasher.finished);
+}
+
+void test_a_chunk_past_the_size_is_refused()
+{
+  OpenSslHasher hasher;
+  FirmwareDownload download(hasher, kAbcSha256, 2, 0, kStallMs);
+  TEST_ASSERT_TRUE(download.addChunk(kA, 1, 10));
+  TEST_ASSERT_FALSE(download.addChunk(kBc, 2, 20));
+  TEST_ASSERT_EQUAL_UINT32(1, download.received());
+  TEST_ASSERT_TRUE(download.finish() == DownloadResult::SizeMismatch);
+}
+
+// ===== Hash mismatch =====
+
+void test_a_different_hash_is_a_mismatch()
+{
+  OpenSslHasher hasher;
   FirmwareDownload download(hasher, kOtherSha256, 3, 0, kStallMs);
+  TEST_ASSERT_TRUE(download.begin(3) == DownloadResult::Complete);
   download.addChunk(kA, 1, 10);
   download.addChunk(kBc, 2, 20);
   TEST_ASSERT_TRUE(download.finish() == DownloadResult::ShaMismatch);
 }
 
-void test_corrupted_bytes_fail_the_sha_check()
+void test_corrupted_bytes_fail_the_hash_check()
 {
-  TestVectorHasher hasher;
+  OpenSslHasher hasher;
   const uint8_t corrupted[] = {'a', 'b', 'd'};
   FirmwareDownload download(hasher, kAbcSha256, 3, 0, kStallMs);
   download.addChunk(corrupted, 3, 10);
   TEST_ASSERT_TRUE(download.finish() == DownloadResult::ShaMismatch);
 }
 
-void test_malformed_expected_sha_never_matches()
-{
-  TestVectorHasher hasher;
-  FirmwareDownload download(hasher, "ba7816bf", 3, 0, kStallMs);
-  download.addChunk(kA, 1, 10);
-  download.addChunk(kBc, 2, 20);
-  TEST_ASSERT_TRUE(download.finish() == DownloadResult::ShaMismatch);
-}
-
-void test_short_download_is_a_size_mismatch()
-{
-  TestVectorHasher hasher;
-  FirmwareDownload download(hasher, kAbcSha256, 4, 0, kStallMs);
-  download.addChunk(kA, 1, 10);
-  download.addChunk(kBc, 2, 20);
-  TEST_ASSERT_TRUE(download.wantsMoreData());
-  TEST_ASSERT_TRUE(download.finish() == DownloadResult::SizeMismatch);
-}
-
-void test_long_download_is_a_size_mismatch()
-{
-  TestVectorHasher hasher;
-  FirmwareDownload download(hasher, kAbcSha256, 2, 0, kStallMs);
-  download.addChunk(kA, 1, 10);
-  download.addChunk(kBc, 2, 20);
-  TEST_ASSERT_FALSE(download.wantsMoreData());
-  TEST_ASSERT_TRUE(download.finish() == DownloadResult::SizeMismatch);
-}
-
-// ===== Unknown content length =====
-
-void test_unknown_length_keeps_wanting_data_and_checks_only_the_sha()
-{
-  TestVectorHasher hasher;
-  FirmwareDownload download(hasher, kAbcSha256, -1, 0, kStallMs);
-  download.addChunk(kA, 1, 10);
-  download.addChunk(kBc, 2, 20);
-  TEST_ASSERT_TRUE(download.wantsMoreData());
-  TEST_ASSERT_TRUE(download.finish() == DownloadResult::Complete);
-}
-
-void test_unknown_length_with_bad_sha_fails()
-{
-  TestVectorHasher hasher;
-  FirmwareDownload download(hasher, kOtherSha256, 0, 0, kStallMs);
-  download.addChunk(kA, 1, 10);
-  TEST_ASSERT_TRUE(download.finish() == DownloadResult::ShaMismatch);
-}
-
-void test_empty_download_of_unknown_length_is_a_size_mismatch()
-{
-  TestVectorHasher hasher;
-  FirmwareDownload download(hasher, kAbcSha256, -1, 0, kStallMs);
-  TEST_ASSERT_TRUE(download.finish() == DownloadResult::SizeMismatch);
-}
-
 // ===== Stalls =====
 
-void test_stalls_after_the_timeout_with_no_data()
+void test_a_download_stalls_after_the_timeout_with_no_data()
 {
-  TestVectorHasher hasher;
+  OpenSslHasher hasher;
   FirmwareDownload download(hasher, kAbcSha256, 3, 1000, kStallMs);
   TEST_ASSERT_FALSE(download.stalled(11000));
   TEST_ASSERT_TRUE(download.stalled(11001));
@@ -146,145 +179,93 @@ void test_stalls_after_the_timeout_with_no_data()
 
 void test_each_chunk_restarts_the_stall_timer()
 {
-  TestVectorHasher hasher;
+  OpenSslHasher hasher;
   FirmwareDownload download(hasher, kAbcSha256, 3, 0, kStallMs);
   download.addChunk(kA, 1, 9000);
   TEST_ASSERT_FALSE(download.stalled(19000));
   TEST_ASSERT_TRUE(download.stalled(19001));
 }
 
-void test_empty_chunk_does_not_count_as_progress()
+void test_an_empty_chunk_does_not_count_as_progress()
 {
-  TestVectorHasher hasher;
+  OpenSslHasher hasher;
   FirmwareDownload download(hasher, kAbcSha256, 3, 0, kStallMs);
-  download.addChunk(kA, 0, 9000);
+  TEST_ASSERT_TRUE(download.addChunk(kA, 0, 9000));
   TEST_ASSERT_TRUE(download.stalled(10001));
-  TEST_ASSERT_EQUAL_UINT(0, download.received());
+  TEST_ASSERT_EQUAL_UINT32(0, download.received());
 }
 
-void test_stall_timer_survives_millis_wraparound()
+void test_the_stall_timer_survives_millis_wraparound()
 {
-  TestVectorHasher hasher;
+  OpenSslHasher hasher;
   const uint32_t nearWrap = UINT32_MAX - 2000;
   FirmwareDownload download(hasher, kAbcSha256, 3, nearWrap, kStallMs);
   TEST_ASSERT_FALSE(download.stalled(nearWrap + 5000));
   TEST_ASSERT_TRUE(download.stalled(nearWrap + 10001));
 }
 
-// ===== Manifest =====
+// ===== Progress events =====
 
-void test_accepts_a_valid_manifest()
+void test_progress_is_sent_at_the_start_then_once_per_interval()
 {
-  TEST_ASSERT_TRUE(checkManifest("1.2.3", kAbcSha256, "/api/v2/subcontrollers/firmware/esp32/binary", "v1.0.0") ==
-                   ManifestError::None);
-  TEST_ASSERT_TRUE(checkManifest("1.2.3", kAbcSha256Upper, "/firmware.bin", "v1.0.0") == ManifestError::None);
+  ProgressThrottle throttle(500);
+  TEST_ASSERT_TRUE(throttle.due(0, 100, 1000));
+  TEST_ASSERT_FALSE(throttle.due(10, 100, 1200));
+  TEST_ASSERT_FALSE(throttle.due(20, 100, 1499));
+  TEST_ASSERT_TRUE(throttle.due(30, 100, 1500));
+  TEST_ASSERT_FALSE(throttle.due(40, 100, 1600));
 }
 
-void test_rejects_a_missing_version()
+void test_progress_is_always_sent_at_the_end_and_only_once()
 {
-  TEST_ASSERT_TRUE(checkManifest("", kAbcSha256, "/firmware.bin", "v1.0.0") == ManifestError::MissingVersion);
-  TEST_ASSERT_TRUE(checkManifest(nullptr, kAbcSha256, "/firmware.bin", "v1.0.0") == ManifestError::MissingVersion);
+  ProgressThrottle throttle(500);
+  TEST_ASSERT_TRUE(throttle.due(0, 100, 1000));
+  TEST_ASSERT_TRUE(throttle.due(100, 100, 1001));
+  TEST_ASSERT_FALSE(throttle.due(100, 100, 5000));
 }
 
-void test_rejects_a_bad_sha()
+// ===== Messages =====
+
+void test_result_messages()
 {
-  TEST_ASSERT_TRUE(checkManifest("1.2.3", "", "/firmware.bin", "v1.0.0") == ManifestError::InvalidSha256);
-  TEST_ASSERT_TRUE(checkManifest("1.2.3", nullptr, "/firmware.bin", "v1.0.0") == ManifestError::InvalidSha256);
-  TEST_ASSERT_TRUE(checkManifest("1.2.3", "ba7816bf", "/firmware.bin", "v1.0.0") == ManifestError::InvalidSha256);
-  // 64 characters, but the last one is not hex.
-  TEST_ASSERT_TRUE(checkManifest("1.2.3", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ag",
-                                 "/firmware.bin", "v1.0.0") == ManifestError::InvalidSha256);
-  // 65 hex characters.
-  TEST_ASSERT_TRUE(checkManifest("1.2.3", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad0",
-                                 "/firmware.bin", "v1.0.0") == ManifestError::InvalidSha256);
+  TEST_ASSERT_EQUAL_STRING("Update complete, restarting", downloadResultMessage(DownloadResult::Complete));
+  TEST_ASSERT_EQUAL_STRING("The update has no valid SHA-256", downloadResultMessage(DownloadResult::MissingSha256));
+  TEST_ASSERT_EQUAL_STRING("The firmware size does not match the update",
+                           downloadResultMessage(DownloadResult::SizeMismatch));
+  TEST_ASSERT_EQUAL_STRING("The firmware SHA-256 does not match the update",
+                           downloadResultMessage(DownloadResult::ShaMismatch));
+  TEST_ASSERT_EQUAL_STRING("The download stalled", downloadResultMessage(DownloadResult::Stalled));
 }
 
-void test_rejects_a_bad_path()
+void test_is_sha256_hex()
 {
-  TEST_ASSERT_TRUE(checkManifest("1.2.3", kAbcSha256, "", "v1.0.0") == ManifestError::InvalidPath);
-  TEST_ASSERT_TRUE(checkManifest("1.2.3", kAbcSha256, nullptr, "v1.0.0") == ManifestError::InvalidPath);
-  TEST_ASSERT_TRUE(checkManifest("1.2.3", kAbcSha256, "firmware.bin", "v1.0.0") == ManifestError::InvalidPath);
-  TEST_ASSERT_TRUE(checkManifest("1.2.3", kAbcSha256, "http://other/firmware.bin", "v1.0.0") == ManifestError::InvalidPath);
-  TEST_ASSERT_TRUE(checkManifest("1.2.3", kAbcSha256, "/firm ware.bin", "v1.0.0") == ManifestError::InvalidPath);
-}
-
-void test_rejects_a_version_that_is_not_newer()
-{
-  TEST_ASSERT_TRUE(checkManifest("1.0.0", kAbcSha256, "/firmware.bin", "v1.0.0") == ManifestError::NotNewer);
-  TEST_ASSERT_TRUE(checkManifest("0.9.9", kAbcSha256, "/firmware.bin", "v1.0.0") == ManifestError::NotNewer);
-  TEST_ASSERT_TRUE(checkManifest("v1.0.1", kAbcSha256, "/firmware.bin", "v1.0.0") == ManifestError::None);
-}
-
-void test_field_errors_are_reported_before_the_version_comparison()
-{
-  TEST_ASSERT_TRUE(checkManifest("0.1.0", "", "/firmware.bin", "v1.0.0") == ManifestError::InvalidSha256);
-  TEST_ASSERT_TRUE(checkManifest("0.1.0", kAbcSha256, "", "v1.0.0") == ManifestError::InvalidPath);
-}
-
-// ===== Update host =====
-
-void test_accepts_update_hosts_the_server_sends()
-{
-  TEST_ASSERT_TRUE(isValidUpdateHost("sproot.local"));
-  TEST_ASSERT_TRUE(isValidUpdateHost("sproot.local:3000"));
-  TEST_ASSERT_TRUE(isValidUpdateHost("192.168.1.20:80"));
-  TEST_ASSERT_TRUE(isValidUpdateHost("[fe80::1]:80"));
-  TEST_ASSERT_TRUE(isValidUpdateHost("green_house-1"));
-}
-
-void test_rejects_update_hosts_that_would_change_the_url()
-{
-  TEST_ASSERT_FALSE(isValidUpdateHost(""));
-  TEST_ASSERT_FALSE(isValidUpdateHost(nullptr));
-  TEST_ASSERT_FALSE(isValidUpdateHost("sproot.local/evil"));
-  TEST_ASSERT_FALSE(isValidUpdateHost("user@sproot.local"));
-  TEST_ASSERT_FALSE(isValidUpdateHost("sproot local"));
-  TEST_ASSERT_FALSE(isValidUpdateHost("sproot.local?x=1"));
-}
-
-void test_rejects_update_hosts_over_255_characters()
-{
-  std::string longest(255, 'a');
-  TEST_ASSERT_TRUE(isValidUpdateHost(longest.c_str()));
-  TEST_ASSERT_FALSE(isValidUpdateHost((longest + "a").c_str()));
-}
-
-void test_manifest_error_messages()
-{
-  TEST_ASSERT_EQUAL_STRING("Manifest has no version", manifestErrorMessage(ManifestError::MissingVersion));
-  TEST_ASSERT_EQUAL_STRING("Manifest sha256 is not 64 hex characters",
-                           manifestErrorMessage(ManifestError::InvalidSha256));
-  TEST_ASSERT_EQUAL_STRING("Manifest path must start with / and contain no spaces",
-                           manifestErrorMessage(ManifestError::InvalidPath));
-  TEST_ASSERT_EQUAL_STRING("Device already has the latest firmware", manifestErrorMessage(ManifestError::NotNewer));
+  TEST_ASSERT_TRUE(isSha256Hex(kAbcSha256));
+  TEST_ASSERT_TRUE(isSha256Hex(kAbcSha256Upper));
+  TEST_ASSERT_FALSE(isSha256Hex(nullptr));
+  TEST_ASSERT_FALSE(isSha256Hex(""));
+  TEST_ASSERT_FALSE(isSha256Hex("ba7816bf"));
 }
 
 int main(int, char **)
 {
   UNITY_BEGIN();
-  RUN_TEST(test_complete_download_with_known_length);
-  RUN_TEST(test_sha_compare_ignores_case);
-  RUN_TEST(test_sha_mismatch);
-  RUN_TEST(test_corrupted_bytes_fail_the_sha_check);
-  RUN_TEST(test_malformed_expected_sha_never_matches);
-  RUN_TEST(test_short_download_is_a_size_mismatch);
-  RUN_TEST(test_long_download_is_a_size_mismatch);
-  RUN_TEST(test_unknown_length_keeps_wanting_data_and_checks_only_the_sha);
-  RUN_TEST(test_unknown_length_with_bad_sha_fails);
-  RUN_TEST(test_empty_download_of_unknown_length_is_a_size_mismatch);
-  RUN_TEST(test_stalls_after_the_timeout_with_no_data);
+  RUN_TEST(test_a_matching_download_completes);
+  RUN_TEST(test_the_sha_compare_ignores_case);
+  RUN_TEST(test_a_download_without_a_content_length_can_begin);
+  RUN_TEST(test_a_missing_hash_refuses_to_begin_and_to_finish);
+  RUN_TEST(test_a_content_length_other_than_the_size_refuses_to_begin);
+  RUN_TEST(test_a_size_outside_an_app_slot_refuses_to_begin);
+  RUN_TEST(test_a_short_download_is_a_size_mismatch);
+  RUN_TEST(test_a_chunk_past_the_size_is_refused);
+  RUN_TEST(test_a_different_hash_is_a_mismatch);
+  RUN_TEST(test_corrupted_bytes_fail_the_hash_check);
+  RUN_TEST(test_a_download_stalls_after_the_timeout_with_no_data);
   RUN_TEST(test_each_chunk_restarts_the_stall_timer);
-  RUN_TEST(test_empty_chunk_does_not_count_as_progress);
-  RUN_TEST(test_stall_timer_survives_millis_wraparound);
-  RUN_TEST(test_accepts_a_valid_manifest);
-  RUN_TEST(test_rejects_a_missing_version);
-  RUN_TEST(test_rejects_a_bad_sha);
-  RUN_TEST(test_rejects_a_bad_path);
-  RUN_TEST(test_rejects_a_version_that_is_not_newer);
-  RUN_TEST(test_field_errors_are_reported_before_the_version_comparison);
-  RUN_TEST(test_accepts_update_hosts_the_server_sends);
-  RUN_TEST(test_rejects_update_hosts_that_would_change_the_url);
-  RUN_TEST(test_rejects_update_hosts_over_255_characters);
-  RUN_TEST(test_manifest_error_messages);
+  RUN_TEST(test_an_empty_chunk_does_not_count_as_progress);
+  RUN_TEST(test_the_stall_timer_survives_millis_wraparound);
+  RUN_TEST(test_progress_is_sent_at_the_start_then_once_per_interval);
+  RUN_TEST(test_progress_is_always_sent_at_the_end_and_only_once);
+  RUN_TEST(test_result_messages);
+  RUN_TEST(test_is_sha256_hex);
   return UNITY_END();
 }

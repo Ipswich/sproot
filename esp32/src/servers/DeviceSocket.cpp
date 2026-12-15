@@ -12,6 +12,7 @@
 #include "Version.h"
 #include "crypto/PsaCrypto.h"
 #include "device/DeviceSettings.h"
+#include "otaUpdates/otaUpdates.h"
 #include "outputs/Pca9685.h"
 #include "sensors/SensorTask.h"
 #include "utils/DeviceIdentity.h"
@@ -175,7 +176,16 @@ namespace
         return OpOutcome::done();
       }
       case DeviceOp::Update:
-        return OpOutcome::failed(ProtocolErrorCode::DeviceError, "update is not available in this firmware");
+        switch (startOTAUpdate(request.url, request.size, request.sha256))
+        {
+        case OtaStartResult::Started:
+          return OpOutcome::done();
+        case OtaStartResult::AlreadyRunning:
+          return OpOutcome::failed(ProtocolErrorCode::Busy, "An update is already in progress");
+        case OtaStartResult::TaskFailed:
+          break;
+        }
+        return OpOutcome::failed(ProtocolErrorCode::DeviceError, "Could not start the update task");
       default:
         return OpOutcome::failed(ProtocolErrorCode::UnknownOp, "unknown op");
       }
@@ -609,6 +619,27 @@ namespace DeviceSocket
     if (activeGeneration != 0 && events < kMaxQueuedEvents)
     {
       queue(activeGeneration, false, json);
+    }
+  }
+
+  void flushEvents(uint32_t timeoutMs)
+  {
+    uint32_t startedAt = millis();
+    while (millis() - startedAt < timeoutMs)
+    {
+      {
+        std::lock_guard<std::recursive_mutex> guard(lock);
+        bool queued = false;
+        for (const Outbound &item : outbound)
+        {
+          queued = queued || !item.reply;
+        }
+        if (!queued)
+        {
+          return;
+        }
+      }
+      delay(kSenderIntervalMs);
     }
   }
 

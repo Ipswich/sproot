@@ -14,6 +14,7 @@ import {
 } from "@sproot/common/esp32/Protocol";
 import { parseDeviceMessage } from "@sproot/common/esp32/ProtocolValidation";
 import { ConnectionState, ConnectionStatus } from "@sproot/common/esp32/ConnectionStatus";
+import { FirmwareUpdateState, FirmwareUpdateStatus } from "@sproot/common/esp32/FirmwareUpdate";
 import { CipherState, HandshakeState } from "./Noise";
 
 export interface ConnectionTiming {
@@ -26,6 +27,8 @@ export interface ConnectionTiming {
   heartbeatIntervalMs: number;
   reconnectInitialMs: number;
   reconnectMaxMs: number;
+  /** How long an update may go without an `updateProgress` or `updateFinished` event before Sproot marks it failed. */
+  updateStallTimeoutMs: number;
 }
 
 export const DEFAULT_CONNECTION_TIMING: ConnectionTiming = {
@@ -35,6 +38,7 @@ export const DEFAULT_CONNECTION_TIMING: ConnectionTiming = {
   heartbeatIntervalMs: 5000,
   reconnectInitialMs: 1000,
   reconnectMaxMs: 30000,
+  updateStallTimeoutMs: 60000,
 };
 
 /** Why a request failed: an error code from the device, or a failure on Sproot's side. */
@@ -106,7 +110,8 @@ function isKey(value: string | null): value is string {
  * JSON requests matched to replies by id. It sends an encrypted heartbeat, reconnects with backoff, and tries a
  * pending key from adoption before the current key, promoting the pending key once a handshake succeeds with it.
  *
- * Emits `status` (ConnectionStatus), `established` after each new handshake and `hello`, and `event` (DeviceEvent).
+ * Emits `status` (ConnectionStatus), `established` after each new handshake and `hello`, `event` (DeviceEvent), and
+ * `update` (FirmwareUpdateStatus) when a firmware update changes state or reports progress.
  */
 export class ESP32Connection extends EventEmitter {
   readonly id: number;
@@ -126,6 +131,8 @@ export class ESP32Connection extends EventEmitter {
   #reconnectTimer: NodeJS.Timeout | null = null;
   #heartbeatTimer: NodeJS.Timeout | null = null;
   #disposed = false;
+  #update: FirmwareUpdateStatus = { state: "idle", since: new Date().toISOString() };
+  #updateStallTimer: NodeJS.Timeout | null = null;
 
   constructor(options: ESP32ConnectionOptions) {
     super();
@@ -141,6 +148,19 @@ export class ESP32Connection extends EventEmitter {
 
   get status(): ConnectionStatus {
     return { ...this.#status };
+  }
+
+  get updateStatus(): FirmwareUpdateStatus {
+    return { ...this.#update };
+  }
+
+  /**
+   * Sends the `update` op and resolves once the device accepts it; the download runs on the device afterwards and
+   * reports through `updateStatus`. Rejects with an ESP32RequestError, such as `busy` while an update is running.
+   */
+  async startUpdateAsync(params: OpParams<"update">, version: string): Promise<void> {
+    await this.requestAsync("update", params);
+    this.#setUpdate("updating", { version, received: 0, size: params.size });
   }
 
   /** The keys to try, the pending key first. */
@@ -170,6 +190,8 @@ export class ESP32Connection extends EventEmitter {
   async [Symbol.asyncDispose](): Promise<void> {
     this.#disposed = true;
     this.#clearTimers();
+    clearTimeout(this.#updateStallTimer ?? undefined);
+    this.#updateStallTimer = null;
     const attempt = this.#attempt;
     this.#attempt = null;
     this.#session = null;
@@ -365,6 +387,12 @@ export class ESP32Connection extends EventEmitter {
       return;
     }
     this.#setStatus("connected", undefined, version);
+    if (this.#update.state === "updating" && this.#update.version === version) {
+      this.#setUpdate("succeeded", {
+        version,
+        message: `The device restarted on ${version}`,
+      });
+    }
     this.#startHeartbeat(attempt);
     this.emit("established");
   }
@@ -383,6 +411,7 @@ export class ESP32Connection extends EventEmitter {
     const message = parsed.value;
     switch (message.kind) {
       case "event":
+        this.#onUpdateEvent(message.event as DeviceEvent);
         this.emit("event", message.event as DeviceEvent);
         return;
       case "rejection":
@@ -401,6 +430,44 @@ export class ESP32Connection extends EventEmitter {
         return;
       }
     }
+  }
+
+  #onUpdateEvent(event: DeviceEvent): void {
+    const { version } = this.#update;
+    const known = version !== undefined ? { version } : {};
+    if (event.event === "updateProgress") {
+      this.#setUpdate("updating", { ...known, received: event.received, size: event.size });
+    } else if (event.event === "updateFinished") {
+      this.#setUpdate(event.success ? "succeeded" : "failed", {
+        ...known,
+        message: event.message,
+      });
+    }
+  }
+
+  #setUpdate(
+    state: FirmwareUpdateState,
+    fields: Omit<FirmwareUpdateStatus, "state" | "since">,
+  ): void {
+    const since = state === this.#update.state ? this.#update.since : new Date().toISOString();
+    this.#update = { state, ...fields, since };
+    clearTimeout(this.#updateStallTimer ?? undefined);
+    this.#updateStallTimer = null;
+    if (state === "updating") {
+      this.#updateStallTimer = setTimeout(() => {
+        this.#updateStallTimer = null;
+        const { version } = this.#update;
+        this.#setUpdate("failed", {
+          ...(version !== undefined ? { version } : {}),
+          message: `The device sent no update progress for ${this.#timing.updateStallTimeoutMs / 1000} s`,
+        });
+      }, this.#timing.updateStallTimeoutMs);
+    } else if (state === "failed") {
+      this.#logger.warn(`ESP32 ${this.hostName}: firmware update failed: ${fields.message}`);
+    } else if (state === "succeeded") {
+      this.#logger.info(`ESP32 ${this.hostName}: firmware update succeeded: ${fields.message}`);
+    }
+    this.emit("update", this.updateStatus);
   }
 
   #settle(id: number, error: Error | undefined, result?: unknown): void {

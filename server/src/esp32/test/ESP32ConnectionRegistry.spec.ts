@@ -121,6 +121,39 @@ describe("ESP32ConnectionRegistry.ts tests", function () {
     }
   });
 
+  it("starts an update through the subcontroller's connection and reports its status", async function () {
+    const device = await deviceAsync(KEY);
+    device.handle = (request) =>
+      request.op === "update"
+        ? { reply: JSON.stringify({ id: request.id, result: {} }) }
+        : device.defaultReply(request);
+    const { registry } = await setupAsync([row({ id: 4 })], { "sproot-one": device.address });
+    await waitForAsync(() => registry.statusOf(4)?.state === "connected");
+    assert.equal(registry.updateStatusOf(4)!.state, "idle");
+
+    const params = { url: "http://sproot/firmware.bin", size: 10, sha256: "cd".repeat(32) };
+    await registry.startUpdateAsync(4, params, "v0.0.6");
+    assert.deepInclude(device.requests.at(-1), { op: "update", ...params });
+    assert.deepInclude(registry.updateStatusOf(4), { state: "updating", version: "v0.0.6" });
+    assert.isUndefined(registry.updateStatusOf(9));
+  });
+
+  it("refuses an update for a subcontroller without a connection", async function () {
+    const { registry } = await setupAsync([], {});
+
+    try {
+      await registry.startUpdateAsync(
+        9,
+        { url: "http://s/f", size: 1, sha256: "a".repeat(64) },
+        "v1.0.0",
+      );
+      assert.fail("expected a rejection");
+    } catch (error) {
+      assert.instanceOf(error, ESP32RequestError);
+      assert.equal((error as ESP32RequestError).code, "not_connected");
+    }
+  });
+
   it("emits established with the subcontroller id after each handshake", async function () {
     const device = await deviceAsync(KEY);
     const { registry } = await setupAsync([row({ id: 5 })], { "sproot-one": device.address });
