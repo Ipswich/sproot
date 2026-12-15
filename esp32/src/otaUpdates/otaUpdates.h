@@ -1,18 +1,14 @@
 #pragma once
 
 #include <cstdint>
-#include <string>
 
-enum class OtaStartResult
-{
-  Started,
-  AlreadyRunning,
-  TaskFailed
-};
+#include <DeviceProtocol.h>
+
+/** Starts the task that carries out firmware update ops. Call once, before the first session. */
+void startUpdateTask();
 
 /**
- * Starts a background task that downloads the firmware at `url`, checks it against `size` and `sha256`, flashes it
- * and restarts. Returns without waiting. Progress and the result go to Sproot as `updateProgress` and
- * `updateFinished` events.
+ * Hands an `updateBegin`, `updateChunk` or `updateEnd` request from `session` to the update task, which writes to
+ * flash and queues the reply. Returns false when the task's queue is full.
  */
-OtaStartResult startOTAUpdate(const std::string &url, uint32_t size, const char *sha256);
+bool queueUpdateRequest(const DeviceRequest &request, uint32_t session);

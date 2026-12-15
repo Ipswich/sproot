@@ -15,7 +15,9 @@ constexpr char kNoisePrologue[] = "sproot/1";
 constexpr size_t kMaxDeviceMessage = 4096;
 
 constexpr uint32_t kMaxFirmwareBytes = 0x1e0000;
-constexpr size_t kMaxUpdateUrlLength = 512;
+
+/** Matches FIRMWARE_CHUNK_BYTES: the most image bytes one `updateChunk` carries. */
+constexpr size_t kFirmwareChunkBytes = 2048;
 
 enum class ProtocolErrorCode
 {
@@ -40,7 +42,9 @@ enum class DeviceOp
   Bme280Read,
   Ads1115Read,
   Pca9685Write,
-  Update
+  UpdateBegin,
+  UpdateChunk,
+  UpdateEnd
 };
 
 const char *deviceOpName(DeviceOp op);
@@ -70,9 +74,11 @@ struct DeviceRequest
   uint8_t pin = 0;
   Ads1115Gain gain = Ads1115Gain::One;
   uint8_t value = 0;
-  std::string url;
   uint32_t size = 0;
   char sha256[65] = {};
+  uint32_t offset = 0;
+  /** An `updateChunk`'s image bytes, decoded from base64. */
+  std::vector<uint8_t> data;
 };
 
 struct ParsedRequest
@@ -166,11 +172,8 @@ struct ReadResult
 
 std::string formatReadReply(uint32_t id, const ReadResult &result);
 
-/** `{"event":"updateProgress","received":..,"size":..}`. */
-std::string formatUpdateProgressEvent(uint32_t received, uint32_t size);
-
-/** `{"event":"updateFinished","success":..,"message":..}`. */
-std::string formatUpdateFinishedEvent(bool success, const std::string &message);
+/** `{"received":..}`, the result of an `updateChunk`. */
+std::string updateChunkResult(uint32_t received);
 
 /** A not_found error naming the device and address, such as "BME280 not found at address 0x76". */
 ReadResult sensorNotFound(const char *device, uint8_t address);

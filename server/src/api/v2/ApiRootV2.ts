@@ -18,7 +18,7 @@ import automationsRouter from "./automations/AutomationsRouter";
 import outputActionsRouter from "./automations/OutputActionRouter";
 import notificationsRouter from "./automations/NotificationActionRouter";
 import cameraRouter from "./camera/CameraRouter";
-import subcontrollersRouter, { publicFirmwareRouter } from "./subcontrollers/SubcontrollersRouter";
+import subcontrollersRouter from "./subcontrollers/SubcontrollersRouter";
 import deviceZoneRouter from "./devicezones/DeviceZoneRouter";
 import journalRouter from "./journals/JournalRouter";
 import entryRouter from "./journals/EntriesRouter";
@@ -77,7 +77,6 @@ function ApiRootV2(app: Express) {
   app.use("/api/v2/output-actions", authenticateMiddleware, outputActionsRouter);
   app.use("/api/v2/notification-actions", authenticateMiddleware, notificationsRouter);
   app.use("/api/v2/camera", authenticateMiddleware, cameraRouter);
-  app.use("/api/v2/subcontrollers", publicFirmwareRouter);
   app.use("/api/v2/subcontrollers", authenticateMiddleware, subcontrollersRouter);
   app.use("/api/v2/device-zones", authenticateMiddleware, deviceZoneRouter);
   app.use("/api/v2/journals", authenticateMiddleware, journalRouter);

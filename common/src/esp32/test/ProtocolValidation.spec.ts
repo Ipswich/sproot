@@ -177,11 +177,10 @@ describe("ESP32 protocol", () => {
       ),
     );
 
-    it("returns an event as an event", () => {
-      const event = { event: "updateProgress", received: 1, size: 2 } as const;
-      assert.deepEqual(
-        parseDeviceMessage(JSON.stringify(event), () => undefined),
-        { valid: true, value: { kind: "event", event } },
+    it("rejects every event, since this protocol version defines none", () => {
+      assert.deepInclude(
+        parseDeviceMessage(JSON.stringify({ event: "reading", value: 1 }), () => undefined),
+        { valid: false, reason: "unknown_event" },
       );
       assert.deepInclude(validateEvent([]), { valid: false, reason: "malformed" });
     });

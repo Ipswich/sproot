@@ -80,6 +80,10 @@ class ESP32Manager {
     return JSON.parse(content);
   }
 
+  static async readESP32FirmwareAsync(): Promise<Buffer> {
+    return fsPromises.readFile(ESP32_FIRMWARE_PATH);
+  }
+
   static async getESP32FirmwareBinaryAsync(): Promise<{ stream: fs.ReadStream; size: number }> {
     const stats = await fsPromises.stat(ESP32_FIRMWARE_PATH);
     return { stream: fs.createReadStream(ESP32_FIRMWARE_PATH), size: stats.size };

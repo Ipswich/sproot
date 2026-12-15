@@ -1284,10 +1284,7 @@ paths:
         - "Subcontroller Firmware"
       summary: Get the ESP32 firmware binary.
       description: >
-        Streams the ESP32 firmware binary for download. This route needs no authentication, since ESP32s download
-        firmware updates from it without credentials; each device checks the image against the size and SHA-256 that
-        Sproot sends in the `update` op.
-      security: []
+        Streams the ESP32 firmware binary for download.
       responses:
         200:
           description: "Success"
@@ -1467,8 +1464,8 @@ paths:
         - "Subcontroller Firmware"
       summary: Get the state of an ESP32's firmware update over the network.
       description: >
-        Returns the state of the device's latest firmware update, from the device's progress and result events.
-        Poll it after starting an update.
+        Returns the state of the device's latest firmware update, as Sproot sends the image and the device
+        acknowledges each chunk. Poll it after starting an update.
       parameters:
         - in: path
           name: deviceId
@@ -1554,9 +1551,10 @@ paths:
         - "Subcontroller Firmware"
       summary: Start a firmware update over the network on an ESP32 subcontroller.
       description: >
-        Sends the `update` op through the device's encrypted connection with the URL, size and SHA-256 of the
-        firmware Sproot publishes. The device replies at once and downloads the firmware in the background, checking
-        it against that size and SHA-256 before switching to it, then restarts. Follow the update with
+        Sends the firmware Sproot publishes to the device over its encrypted connection. Sproot first checks the
+        image against its manifest, then sends `updateBegin` with the size and SHA-256 and replies once the device
+        accepts it. The image follows in chunks in the background; the device checks it against that size and SHA-256
+        before switching to it, then restarts. Follow the update with
         `GET /api/v2/subcontrollers/firmware/esp32/ota-update/{deviceId}`.
       parameters:
         - in: path
@@ -10457,9 +10455,9 @@ components:
     FirmwareUpdateStatus:
       description: >
         The state of an ESP32's firmware update over the network. `idle`: no update since Sproot connected to the
-        device. `updating`: the device is downloading and flashing the firmware. `succeeded`: the device installed it
-        and is restarting, or has restarted on it. `failed`: the device refused the image, or stopped reporting
-        progress.
+        device. `updating`: Sproot is sending the firmware and the device is writing it. `succeeded`: the device
+        checked and installed it and is restarting, or has restarted on it. `failed`: the device refused the image, or the connection failed
+        while sending it.
       type: object
       required:
         - "state"
@@ -10479,14 +10477,14 @@ components:
           example: "v0.0.6"
         received:
           type: integer
-          description: "Bytes downloaded so far."
+          description: "Bytes the device has acknowledged so far."
           example: 65536
         size:
           type: integer
           example: 1295664
         message:
           type: string
-          description: "The device's result message, or why Sproot gave up on the update."
+          description: "The result, or why the update failed."
           example: "Update complete, restarting"
         since:
           type: string

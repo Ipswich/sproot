@@ -6,6 +6,7 @@ import {
   DEVICE_WEBSOCKET_PATH,
   DeviceEvent,
   ErrorCode,
+  FIRMWARE_CHUNK_BYTES,
   MAX_MESSAGE_ID,
   NOISE_PROLOGUE,
   Op,
@@ -23,22 +24,22 @@ export interface ConnectionTiming {
   /** How long the device may take to answer the handshake; it takes about 300 ms. */
   handshakeTimeoutMs: number;
   requestTimeoutMs: number;
+  /** How long Sproot waits for the device to reconnect after `updateEnd` when its reply was lost. */
+  updateRestartTimeoutMs: number;
   /** The interval of the encrypted `ping` that keeps the device's 20 s session timeout from closing the session. */
   heartbeatIntervalMs: number;
   reconnectInitialMs: number;
   reconnectMaxMs: number;
-  /** How long an update may go without an `updateProgress` or `updateFinished` event before Sproot marks it failed. */
-  updateStallTimeoutMs: number;
 }
 
 export const DEFAULT_CONNECTION_TIMING: ConnectionTiming = {
   connectTimeoutMs: 5000,
   handshakeTimeoutMs: 3000,
   requestTimeoutMs: 5000,
+  updateRestartTimeoutMs: 120000,
   heartbeatIntervalMs: 5000,
   reconnectInitialMs: 1000,
   reconnectMaxMs: 30000,
-  updateStallTimeoutMs: 60000,
 };
 
 /** Why a request failed: an error code from the device, or a failure on Sproot's side. */
@@ -111,8 +112,10 @@ function isKey(value: string | null): value is string {
  * pending key from adoption before the current key, promoting the pending key once a handshake succeeds with it.
  *
  * Emits `status` (ConnectionStatus), `established` after each new handshake and `hello`, `event` (DeviceEvent), and
- * `update` (FirmwareUpdateStatus) when a firmware update changes state or reports progress.
+ * `update` (FirmwareUpdateStatus) when a firmware update changes state or the device acknowledges a chunk.
  */
+const RESTART_FAILURES: readonly RequestFailure[] = ["disconnected", "timeout"];
+
 export class ESP32Connection extends EventEmitter {
   readonly id: number;
   readonly hostName: string;
@@ -132,7 +135,8 @@ export class ESP32Connection extends EventEmitter {
   #heartbeatTimer: NodeJS.Timeout | null = null;
   #disposed = false;
   #update: FirmwareUpdateStatus = { state: "idle", since: new Date().toISOString() };
-  #updateStallTimer: NodeJS.Timeout | null = null;
+  /** Set while waiting for the device to reconnect after `updateEnd` went unanswered. */
+  #awaitingRestart: { timer: NodeJS.Timeout; version: string; size: number } | null = null;
 
   constructor(options: ESP32ConnectionOptions) {
     super();
@@ -155,12 +159,60 @@ export class ESP32Connection extends EventEmitter {
   }
 
   /**
-   * Sends the `update` op and resolves once the device accepts it; the download runs on the device afterwards and
-   * reports through `updateStatus`. Rejects with an ESP32RequestError, such as `busy` while an update is running.
+   * Starts sending `image` to the device and resolves once the device accepts `updateBegin`. The chunks and
+   * `updateEnd` follow in the background, reported through `updateStatus`. Rejects with an ESP32RequestError, such as
+   * `busy` while an update is running. `size` and `sha256` are what the device checks the image against.
    */
-  async startUpdateAsync(params: OpParams<"update">, version: string): Promise<void> {
-    await this.requestAsync("update", params);
-    this.#setUpdate("updating", { version, received: 0, size: params.size });
+  async startUpdateAsync(
+    image: Buffer,
+    expected: { size: number; sha256: string },
+    version: string,
+  ): Promise<void> {
+    if (this.#update.state === "updating") {
+      throw new ESP32RequestError("busy", "An update is already in progress");
+    }
+    await this.requestAsync("updateBegin", expected);
+    this.#setUpdate("updating", { version, received: 0, size: expected.size });
+    void this.#sendImageAsync(image, expected.size, version);
+  }
+
+  async #sendImageAsync(image: Buffer, size: number, version: string): Promise<void> {
+    try {
+      for (let offset = 0; offset < image.length; offset += FIRMWARE_CHUNK_BYTES) {
+        const chunk = image.subarray(offset, offset + FIRMWARE_CHUNK_BYTES);
+        const { received } = await this.requestAsync("updateChunk", {
+          offset,
+          data: chunk.toString("base64"),
+        });
+        if (received !== offset + chunk.length) {
+          throw new Error(`the device reported ${received} bytes after ${offset + chunk.length}`);
+        }
+        this.#setUpdate("updating", { version, received, size });
+      }
+      try {
+        await this.requestAsync("updateEnd", {});
+      } catch (error) {
+        if (error instanceof ESP32RequestError && RESTART_FAILURES.includes(error.code)) {
+          this.#awaitRestart(version, size);
+          return;
+        }
+        throw error;
+      }
+      this.#setUpdate("succeeded", {
+        version,
+        received: image.length,
+        size,
+        message: "Update complete, restarting",
+      });
+    } catch (error) {
+      const { received } = this.#update;
+      this.#setUpdate("failed", {
+        version,
+        ...(received !== undefined ? { received } : {}),
+        size,
+        message: (error as Error).message,
+      });
+    }
   }
 
   /** The keys to try, the pending key first. */
@@ -190,8 +242,8 @@ export class ESP32Connection extends EventEmitter {
   async [Symbol.asyncDispose](): Promise<void> {
     this.#disposed = true;
     this.#clearTimers();
-    clearTimeout(this.#updateStallTimer ?? undefined);
-    this.#updateStallTimer = null;
+    clearTimeout(this.#awaitingRestart?.timer);
+    this.#awaitingRestart = null;
     const attempt = this.#attempt;
     this.#attempt = null;
     this.#session = null;
@@ -387,13 +439,8 @@ export class ESP32Connection extends EventEmitter {
       return;
     }
     this.#setStatus("connected", undefined, version);
-    if (this.#update.state === "updating" && this.#update.version === version) {
-      this.#setUpdate("succeeded", {
-        version,
-        message: `The device restarted on ${version}`,
-      });
-    }
     this.#startHeartbeat(attempt);
+    this.#onReconnectedDuringUpdate(version);
     this.emit("established");
   }
 
@@ -411,7 +458,6 @@ export class ESP32Connection extends EventEmitter {
     const message = parsed.value;
     switch (message.kind) {
       case "event":
-        this.#onUpdateEvent(message.event as DeviceEvent);
         this.emit("event", message.event as DeviceEvent);
         return;
       case "rejection":
@@ -432,15 +478,43 @@ export class ESP32Connection extends EventEmitter {
     }
   }
 
-  #onUpdateEvent(event: DeviceEvent): void {
-    const { version } = this.#update;
-    const known = version !== undefined ? { version } : {};
-    if (event.event === "updateProgress") {
-      this.#setUpdate("updating", { ...known, received: event.received, size: event.size });
-    } else if (event.event === "updateFinished") {
-      this.#setUpdate(event.success ? "succeeded" : "failed", {
+  /**
+   * The device restarts once `updateEnd` passes its checks, which can close the connection before its reply arrives.
+   * The version it reconnects with then decides the result.
+   */
+  #awaitRestart(version: string, size: number): void {
+    this.#setUpdate("updating", {
+      version,
+      received: size,
+      size,
+      message: "Waiting for the device to restart",
+    });
+    const timer = setTimeout(() => {
+      this.#awaitingRestart = null;
+      this.#setUpdate("failed", {
+        version,
+        received: size,
+        size,
+        message: `The device did not reconnect within ${this.#timing.updateRestartTimeoutMs / 1000} s`,
+      });
+    }, this.#timing.updateRestartTimeoutMs);
+    this.#awaitingRestart = { timer, version, size };
+  }
+
+  #onReconnectedDuringUpdate(deviceVersion: string): void {
+    if (!this.#awaitingRestart) {
+      return;
+    }
+    const { timer, version, size } = this.#awaitingRestart;
+    clearTimeout(timer);
+    this.#awaitingRestart = null;
+    const known = { version, received: size, size };
+    if (deviceVersion === version) {
+      this.#setUpdate("succeeded", { ...known, message: `The device restarted on ${version}` });
+    } else {
+      this.#setUpdate("failed", {
         ...known,
-        message: event.message,
+        message: `The device restarted on ${deviceVersion} instead of ${version}`,
       });
     }
   }
@@ -451,18 +525,7 @@ export class ESP32Connection extends EventEmitter {
   ): void {
     const since = state === this.#update.state ? this.#update.since : new Date().toISOString();
     this.#update = { state, ...fields, since };
-    clearTimeout(this.#updateStallTimer ?? undefined);
-    this.#updateStallTimer = null;
-    if (state === "updating") {
-      this.#updateStallTimer = setTimeout(() => {
-        this.#updateStallTimer = null;
-        const { version } = this.#update;
-        this.#setUpdate("failed", {
-          ...(version !== undefined ? { version } : {}),
-          message: `The device sent no update progress for ${this.#timing.updateStallTimeoutMs / 1000} s`,
-        });
-      }, this.#timing.updateStallTimeoutMs);
-    } else if (state === "failed") {
+    if (state === "failed") {
       this.#logger.warn(`ESP32 ${this.hostName}: firmware update failed: ${fields.message}`);
     } else if (state === "succeeded") {
       this.#logger.info(`ESP32 ${this.hostName}: firmware update succeeded: ${fields.message}`);

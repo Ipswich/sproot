@@ -111,12 +111,22 @@ void test_params_are_parsed()
   TEST_ASSERT_EQUAL(15, pca.pin);
   TEST_ASSERT_EQUAL(100, pca.value);
 
-  DeviceRequest update = parseValid(
-      "{\"id\":13,\"op\":\"update\",\"url\":\"http://sproot.local:3000/f.bin\",\"size\":1247365,"
+  DeviceRequest begin = parseValid(
+      "{\"id\":13,\"op\":\"updateBegin\",\"size\":1247365,"
       "\"sha256\":\"9f3b1f9afd7767767b5b9d1069844a6154fdbdcc36dfb3e31c0fffc5c973d530\"}");
-  TEST_ASSERT_EQUAL_STRING("http://sproot.local:3000/f.bin", update.url.c_str());
-  TEST_ASSERT_EQUAL_UINT32(1247365, update.size);
-  TEST_ASSERT_EQUAL_STRING("9f3b1f9afd7767767b5b9d1069844a6154fdbdcc36dfb3e31c0fffc5c973d530", update.sha256);
+  TEST_ASSERT_TRUE(begin.op == DeviceOp::UpdateBegin);
+  TEST_ASSERT_EQUAL_UINT32(1247365, begin.size);
+  TEST_ASSERT_EQUAL_STRING("9f3b1f9afd7767767b5b9d1069844a6154fdbdcc36dfb3e31c0fffc5c973d530", begin.sha256);
+
+  DeviceRequest chunk = parseValid("{\"id\":16,\"op\":\"updateChunk\",\"offset\":2048,\"data\":\"AAEC\"}");
+  TEST_ASSERT_TRUE(chunk.op == DeviceOp::UpdateChunk);
+  TEST_ASSERT_EQUAL_UINT32(2048, chunk.offset);
+  TEST_ASSERT_EQUAL(3, chunk.data.size());
+  TEST_ASSERT_EQUAL_HEX8(0x00, chunk.data[0]);
+  TEST_ASSERT_EQUAL_HEX8(0x01, chunk.data[1]);
+  TEST_ASSERT_EQUAL_HEX8(0x02, chunk.data[2]);
+
+  TEST_ASSERT_TRUE(parseValid("{\"id\":18,\"op\":\"updateEnd\"}").op == DeviceOp::UpdateEnd);
 }
 
 void test_null_gain_is_rejected()
@@ -127,21 +137,23 @@ void test_null_gain_is_rejected()
   TEST_ASSERT_TRUE(parsed.code == ProtocolErrorCode::InvalidParams);
 }
 
-void test_update_urls_need_a_host()
+void test_the_largest_chunk_is_accepted_and_a_larger_one_refused()
 {
-  const char *urls[] = {"http://", "https:///firmware.bin", "http://:80/f.bin", "mailto:x@y"};
-  for (const char *url : urls)
-  {
-    std::string text = std::string("{\"id\":1,\"op\":\"update\",\"url\":\"") + url +
-                       "\",\"size\":10,\"sha256\":\"" + std::string(64, 'a') + "\"}";
-    ParsedRequest parsed = parseDeviceRequest(text.data(), text.size());
-    TEST_ASSERT_FALSE_MESSAGE(parsed.valid, url);
-    TEST_ASSERT_TRUE_MESSAGE(parsed.code == ProtocolErrorCode::InvalidParams, url);
-  }
-  std::string longUrl = "http://h/" + std::string(600, 'x');
-  std::string text = "{\"id\":1,\"op\":\"update\",\"url\":\"" + longUrl + "\",\"size\":10,\"sha256\":\"" +
-                     std::string(64, 'a') + "\"}";
-  TEST_ASSERT_FALSE(parseDeviceRequest(text.data(), text.size()).valid);
+  std::string largest =
+      "{\"id\":1,\"op\":\"updateChunk\",\"offset\":0,\"data\":\"" + std::string(2731, 'A') + "=\"}";
+  ParsedRequest parsed = parseDeviceRequest(largest.data(), largest.size());
+  TEST_ASSERT_TRUE(parsed.valid);
+  TEST_ASSERT_EQUAL(2048, parsed.request.data.size());
+
+  std::string larger = "{\"id\":1,\"op\":\"updateChunk\",\"offset\":0,\"data\":\"" + std::string(2732, 'A') + "\"}";
+  parsed = parseDeviceRequest(larger.data(), larger.size());
+  TEST_ASSERT_FALSE(parsed.valid);
+  TEST_ASSERT_TRUE(parsed.code == ProtocolErrorCode::InvalidParams);
+}
+
+void test_update_chunk_result()
+{
+  TEST_ASSERT_EQUAL_STRING("{\"received\":4096}", updateChunkResult(4096).c_str());
 }
 
 void test_a_failed_op_replies_with_its_error()
@@ -213,45 +225,14 @@ void test_the_prologue_matches_the_fixtures()
   TEST_ASSERT_EQUAL(fixtures["protocolVersion"].as<int>(), kProtocolVersion);
 }
 
-void test_update_events_match_the_fixtures()
-{
-  JsonDocument fixtures;
-  deserializeJson(fixtures, readFixture("protocol-messages.json"));
-  int checked = 0;
-  for (JsonObjectConst testCase : fixtures["events"].as<JsonArrayConst>())
-  {
-    if (!testCase["valid"].as<bool>())
-    {
-      continue;
-    }
-    JsonObjectConst message = testCase["message"];
-    std::string expected;
-    serializeJson(message, expected);
-    std::string name = message["event"].as<std::string>();
-    std::string actual = name == "updateProgress"
-                             ? formatUpdateProgressEvent(message["received"], message["size"])
-                             : formatUpdateFinishedEvent(message["success"], message["message"].as<std::string>());
-    TEST_ASSERT_EQUAL_STRING_MESSAGE(expected.c_str(), actual.c_str(), testCase["name"].as<const char *>());
-    checked++;
-  }
-  TEST_ASSERT_EQUAL(4, checked);
-}
-
-void test_update_finished_escapes_its_message()
-{
-  TEST_ASSERT_EQUAL_STRING("{\"event\":\"updateFinished\",\"success\":false,\"message\":\"a \\\"b\\\"\"}",
-                           formatUpdateFinishedEvent(false, "a \"b\"").c_str());
-}
-
 int main()
 {
   UNITY_BEGIN();
   RUN_TEST(test_every_request_fixture);
   RUN_TEST(test_params_are_parsed);
   RUN_TEST(test_null_gain_is_rejected);
-  RUN_TEST(test_update_urls_need_a_host);
-  RUN_TEST(test_update_events_match_the_fixtures);
-  RUN_TEST(test_update_finished_escapes_its_message);
+  RUN_TEST(test_the_largest_chunk_is_accepted_and_a_larger_one_refused);
+  RUN_TEST(test_update_chunk_result);
   RUN_TEST(test_a_failed_op_replies_with_its_error);
   RUN_TEST(test_a_deferred_op_sends_nothing_now);
   RUN_TEST(test_an_empty_result_is_an_empty_object);

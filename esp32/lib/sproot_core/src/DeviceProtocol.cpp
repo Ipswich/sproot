@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "Base64.h"
 #include "Ds18b20Address.h"
 #include "I2cAddress.h"
 
@@ -24,7 +25,9 @@ namespace
       {"bme280Read", DeviceOp::Bme280Read},
       {"ads1115Read", DeviceOp::Ads1115Read},
       {"pca9685Write", DeviceOp::Pca9685Write},
-      {"update", DeviceOp::Update},
+      {"updateBegin", DeviceOp::UpdateBegin},
+      {"updateChunk", DeviceOp::UpdateChunk},
+      {"updateEnd", DeviceOp::UpdateEnd},
   };
 
   struct GainName
@@ -74,40 +77,6 @@ namespace
       }
     }
     return true;
-  }
-
-  bool startsWithIgnoringCase(const char *text, const char *prefix)
-  {
-    for (; *prefix; ++text, ++prefix)
-    {
-      if (std::tolower(static_cast<unsigned char>(*text)) != *prefix)
-      {
-        return false;
-      }
-    }
-    return true;
-  }
-
-  bool isUpdateUrl(const char *url)
-  {
-    if (std::strlen(url) > kMaxUpdateUrlLength)
-    {
-      return false;
-    }
-    const char *rest = nullptr;
-    if (startsWithIgnoringCase(url, "http://"))
-    {
-      rest = url + 7;
-    }
-    else if (startsWithIgnoringCase(url, "https://"))
-    {
-      rest = url + 8;
-    }
-    else
-    {
-      return false;
-    }
-    return *rest != '\0' && *rest != '/' && *rest != '?' && *rest != '#' && *rest != ':';
   }
 
   bool readI2cAddress(JsonVariantConst value, uint8_t min, uint8_t max, uint8_t &out)
@@ -178,13 +147,7 @@ namespace
       }
       request.value = static_cast<uint8_t>(number);
       return nullptr;
-    case DeviceOp::Update:
-    {
-      if (!m["url"].is<const char *>() || !isUpdateUrl(m["url"].as<const char *>()))
-      {
-        return "url must be an http or https URL";
-      }
-      request.url = m["url"].as<const char *>();
+    case DeviceOp::UpdateBegin:
       if (!readInteger(m["size"], 1, kMaxFirmwareBytes, number))
       {
         return "size must be an integer from 1 to 1966080";
@@ -197,7 +160,24 @@ namespace
       std::strncpy(request.sha256, m["sha256"].as<const char *>(), 64);
       request.sha256[64] = '\0';
       return nullptr;
+    case DeviceOp::UpdateChunk:
+    {
+      if (!readInteger(m["offset"], 0, kMaxFirmwareBytes - 1, number))
+      {
+        return "offset must be an integer from 0 to 1966079";
+      }
+      request.offset = static_cast<uint32_t>(number);
+      JsonVariantConst data = m["data"];
+      if (!data.is<const char *>() ||
+          !decodeBase64(data.as<const char *>(), std::strlen(data.as<const char *>()), request.data) ||
+          request.data.empty() || request.data.size() > kFirmwareChunkBytes)
+      {
+        return "data must be base64 of 1 to 2048 bytes";
+      }
+      return nullptr;
     }
+    case DeviceOp::UpdateEnd:
+      return nullptr;
     }
     return "unknown op";
   }
@@ -387,21 +367,9 @@ std::string formatReadReply(uint32_t id, const ReadResult &result)
   return result.ok ? formatResultReply(id, result.text) : formatErrorReply(true, id, result.code, result.text);
 }
 
-std::string formatUpdateProgressEvent(uint32_t received, uint32_t size)
+std::string updateChunkResult(uint32_t received)
 {
-  return "{\"event\":\"updateProgress\",\"received\":" + std::to_string(received) +
-         ",\"size\":" + std::to_string(size) + "}";
-}
-
-std::string formatUpdateFinishedEvent(bool success, const std::string &message)
-{
-  JsonDocument doc;
-  doc["event"] = "updateFinished";
-  doc["success"] = success;
-  doc["message"] = message;
-  std::string text;
-  serializeJson(doc, text);
-  return text;
+  return "{\"received\":" + std::to_string(received) + "}";
 }
 
 ReadResult sensorNotFound(const char *device, uint8_t address)

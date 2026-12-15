@@ -1,3 +1,4 @@
+import { createHash } from "crypto";
 import { Request, Response } from "express";
 import { FirmwareManager } from "../../../../system/FirmwareManager";
 import { SuccessResponse, ErrorResponse } from "@sproot/api/v2/Responses";
@@ -331,28 +332,9 @@ function notConnectedResponse(
 }
 
 /**
- * The URL the device downloads the firmware from: this server as the request reached it. A request that reached
- * the gateway over HTTPS gets the gateway's plain HTTP port, since the image is checked by its SHA-256.
+ * Starts sending the published firmware over the device's encrypted connection. Replies once the device accepts
+ * `updateBegin`; the chunks follow in the background and the update status reports them.
  */
-export function firmwareDownloadUrl(request: Request, path: string): string | null {
-  const host = request.get("host");
-  if (!host) {
-    return null;
-  }
-  let url: URL;
-  try {
-    url = new URL(`http://${host}`);
-  } catch {
-    return null;
-  }
-  const forwardedProto = request.get("x-forwarded-proto")?.split(",")[0]?.trim();
-  if (forwardedProto === "https") {
-    url.port = "";
-  }
-  return `${url.origin}${path}`;
-}
-
-/** Starts a firmware update over the device's encrypted connection with the published firmware's size and SHA-256. */
 export async function updateESP32FirmwareOTAAsync(
   request: Request,
   response: Response,
@@ -405,21 +387,36 @@ export async function updateESP32FirmwareOTAAsync(
     );
   }
 
-  const url = firmwareDownloadUrl(request, manifest.path);
-  if (!url) {
+  let image: Buffer;
+  try {
+    image = await FirmwareManager.ESP32.readESP32FirmwareAsync();
+  } catch (e) {
     return errorResponse(
       request,
       response,
-      400,
-      "Bad Request",
-      "The request's Host header does not name this server.",
+      500,
+      "Internal Server Error",
+      `Failed to read the firmware: ${(e as Error).message}`,
+    );
+  }
+  if (
+    image.length !== manifest.size ||
+    createHash("sha256").update(image).digest("hex") !== manifest.sha256.toLowerCase()
+  ) {
+    return errorResponse(
+      request,
+      response,
+      500,
+      "Internal Server Error",
+      "The firmware does not match the size and SHA-256 in its manifest.",
     );
   }
 
   try {
     await registry.startUpdateAsync(
       device.id,
-      { url, size: manifest.size, sha256: manifest.sha256 },
+      image,
+      { size: manifest.size, sha256: manifest.sha256 },
       manifest.version,
     );
   } catch (e) {

@@ -1,9 +1,9 @@
+import { createHash } from "node:crypto";
 import { assert } from "chai";
 import sinon from "sinon";
 import { Request, Response } from "express";
 
 import {
-  firmwareDownloadUrl,
   getESP32FirmwareBinaryAsync,
   getESP32FirmwareUpdateStatusAsync,
   getESP32ManifestAsync,
@@ -165,11 +165,12 @@ describe("ESP32Handlers.ts tests", function () {
   });
 
   describe("firmware updates over the network", function () {
-    const SHA256 = "f86d97e3b92b8503922fa3ae000f2395d4aee8369d234f7e4f43139e5377cfcd";
+    const IMAGE = Buffer.from("esp32 firmware image");
+    const SHA256 = createHash("sha256").update(IMAGE).digest("hex");
     const MANIFEST = {
       version: "v0.0.6",
       path: "/api/v2/subcontrollers/firmware/esp32/binary",
-      size: 1092288,
+      size: IMAGE.length,
       sha256: SHA256,
     };
     const ESP32: SDBSubcontroller = {
@@ -190,7 +191,7 @@ describe("ESP32Handlers.ts tests", function () {
       state: "updating",
       version: "v0.0.6",
       received: 0,
-      size: 1092288,
+      size: IMAGE.length,
       since: "2026-12-14T00:00:01.000Z",
     };
 
@@ -204,6 +205,7 @@ describe("ESP32Handlers.ts tests", function () {
       >;
     };
     let manifestStub: sinon.SinonStub;
+    let imageStub: sinon.SinonStub<[], Promise<Buffer>>;
 
     beforeEach(function () {
       getAllAsync = sinon
@@ -219,26 +221,22 @@ describe("ESP32Handlers.ts tests", function () {
       manifestStub = sinon
         .stub(FirmwareManager.ESP32, "getESP32ManifestAsync")
         .resolves(MANIFEST as unknown as string);
+      imageStub = sinon.stub(FirmwareManager.ESP32, "readESP32FirmwareAsync").resolves(IMAGE);
     });
 
     afterEach(function () {
       sinon.restore();
     });
 
-    function makeRequest(deviceId: string, headers: Record<string, string> = {}): Request {
+    function makeRequest(deviceId: string): Request {
       const services: Record<string, unknown> = {
         [DI_KEYS.SprootDB]: { subcontrollers: { getAllAsync } },
         [DI_KEYS.ESP32Connections]: registry,
       };
-      const lowerHeaders: Record<string, string> = { host: "sproot.local:3000" };
-      for (const [name, value] of Object.entries(headers)) {
-        lowerHeaders[name.toLowerCase()] = value;
-      }
       return {
         params: { deviceId },
         originalUrl: `/api/v2/subcontrollers/firmware/esp32/ota-update/${deviceId}`,
         app: { get: (key: string) => services[key] },
-        get: (name: string) => lowerHeaders[name.toLowerCase()],
       } as unknown as Request;
     }
 
@@ -246,8 +244,8 @@ describe("ESP32Handlers.ts tests", function () {
       locals: { defaultProperties: { requestId: "req-1", timestamp: "2026-12-14T00:00:00Z" } },
     } as unknown as Response;
 
-    async function updateAsync(deviceId = "1", headers: Record<string, string> = {}) {
-      return updateESP32FirmwareOTAAsync(makeRequest(deviceId, headers), response);
+    async function updateAsync(deviceId = "1") {
+      return updateESP32FirmwareOTAAsync(makeRequest(deviceId), response);
     }
 
     function details(result: SuccessResponse | ErrorResponse): string {
@@ -255,7 +253,7 @@ describe("ESP32Handlers.ts tests", function () {
     }
 
     describe("updateESP32FirmwareOTAAsync", function () {
-      it("returns 202 and sends the manifest's size and SHA-256 with a URL to this server", async function () {
+      it("returns 202 and sends the image with the manifest's size and SHA-256", async function () {
         const result = (await updateAsync()) as SuccessResponse;
 
         assert.equal(result.statusCode, 202);
@@ -267,11 +265,8 @@ describe("ESP32Handlers.ts tests", function () {
         assert.isTrue(
           registry.startUpdateAsync.calledOnceWith(
             1,
-            {
-              url: "http://sproot.local:3000/api/v2/subcontrollers/firmware/esp32/binary",
-              size: 1092288,
-              sha256: SHA256,
-            },
+            IMAGE,
+            { size: IMAGE.length, sha256: SHA256 },
             "v0.0.6",
           ),
         );
@@ -398,12 +393,30 @@ describe("ESP32Handlers.ts tests", function () {
         assert.isTrue(registry.startUpdateAsync.notCalled);
       });
 
-      it("returns 400 without a usable Host header", async function () {
-        for (const host of ["", "bad host"]) {
-          const result = await updateAsync("1", { host });
-          assert.equal(result.statusCode, 400);
-          assert.equal(details(result), "The request's Host header does not name this server.");
+      it("returns 500 when the firmware cannot be read", async function () {
+        imageStub.rejects(new Error("ENOENT"));
+        const result = await updateAsync();
+        assert.equal(result.statusCode, 500);
+        assert.equal(details(result), "Failed to read the firmware: ENOENT");
+        assert.isTrue(registry.startUpdateAsync.notCalled);
+      });
+
+      it("returns 500 when the firmware does not match its manifest", async function () {
+        for (const image of [Buffer.from("esp32 firmware imagE"), Buffer.from("short")]) {
+          imageStub.resolves(image);
+          const result = await updateAsync();
+          assert.equal(result.statusCode, 500);
+          assert.equal(
+            details(result),
+            "The firmware does not match the size and SHA-256 in its manifest.",
+          );
         }
+        assert.isTrue(registry.startUpdateAsync.notCalled);
+      });
+
+      it("accepts a manifest SHA-256 in upper case", async function () {
+        manifestStub.resolves({ ...MANIFEST, sha256: SHA256.toUpperCase() } as unknown as string);
+        assert.equal((await updateAsync()).statusCode, 202);
       });
 
       it("maps the device's replies and connection failures to API errors", async function () {
@@ -415,22 +428,25 @@ describe("ESP32Handlers.ts tests", function () {
             "An update is already in progress",
           ],
           [
-            new ESP32RequestError("timeout", "update to sproot-a1b2.local timed out after 5000 ms"),
+            new ESP32RequestError(
+              "timeout",
+              "updateBegin to sproot-a1b2.local timed out after 5000 ms",
+            ),
             504,
             "Gateway Timeout",
-            "update to sproot-a1b2.local timed out after 5000 ms",
+            "updateBegin to sproot-a1b2.local timed out after 5000 ms",
           ],
           [
-            new ESP32RequestError("invalid_params", "url must be an http or https URL"),
+            new ESP32RequestError("invalid_params", "sha256 must be 64 hex characters"),
             502,
             "Firmware Update Failed",
-            "sproot-a1b2.local refused the update: invalid_params: url must be an http or https URL",
+            "sproot-a1b2.local refused the update: invalid_params: sha256 must be 64 hex characters",
           ],
           [
-            new ESP32RequestError("device_error", "Could not start the update task"),
+            new ESP32RequestError("device_error", "Not enough space for the update"),
             502,
             "Firmware Update Failed",
-            "sproot-a1b2.local refused the update: device_error: Could not start the update task",
+            "sproot-a1b2.local refused the update: device_error: Not enough space for the update",
           ],
           [
             new Error("something else"),
@@ -503,45 +519,6 @@ describe("ESP32Handlers.ts tests", function () {
           (await getESP32FirmwareUpdateStatusAsync(makeRequest("1"), response)).statusCode,
           503,
         );
-      });
-    });
-
-    describe("firmwareDownloadUrl", function () {
-      it("keeps the host and port the request came in on", function () {
-        assert.equal(
-          firmwareDownloadUrl(makeRequest("1", { host: "192.168.1.10:3000" }), "/f.bin"),
-          "http://192.168.1.10:3000/f.bin",
-        );
-        assert.equal(
-          firmwareDownloadUrl(makeRequest("1", { host: "sproot.local" }), "/f.bin"),
-          "http://sproot.local/f.bin",
-        );
-        assert.equal(
-          firmwareDownloadUrl(makeRequest("1", { host: "[fe80::1]:8080" }), "/f.bin"),
-          "http://[fe80::1]:8080/f.bin",
-        );
-      });
-
-      it("uses the gateway's plain HTTP port for a request that came in over HTTPS", function () {
-        assert.equal(
-          firmwareDownloadUrl(
-            makeRequest("1", { host: "sproot.local:8443", "X-Forwarded-Proto": "https" }),
-            "/f.bin",
-          ),
-          "http://sproot.local/f.bin",
-        );
-        assert.equal(
-          firmwareDownloadUrl(
-            makeRequest("1", { host: "sproot.local", "X-Forwarded-Proto": "https, http" }),
-            "/f.bin",
-          ),
-          "http://sproot.local/f.bin",
-        );
-      });
-
-      it("returns null without a usable host", function () {
-        assert.isNull(firmwareDownloadUrl(makeRequest("1", { host: "" }), "/f.bin"));
-        assert.isNull(firmwareDownloadUrl(makeRequest("1", { host: "a b" }), "/f.bin"));
       });
     });
   });

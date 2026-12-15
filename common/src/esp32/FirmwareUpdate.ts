@@ -4,9 +4,9 @@ import { MAX_FIRMWARE_BYTES } from "./ProtocolValidation";
  * The state of a firmware update over the network.
  *
  * - `idle`: no update has run since Sproot connected to the device
- * - `updating`: the device accepted the `update` op and is downloading and flashing the firmware
- * - `succeeded`: the device installed the firmware and is restarting, or has restarted on it
- * - `failed`: the device refused the image, or stopped reporting progress
+ * - `updating`: the device accepted `updateBegin` and Sproot is sending the image
+ * - `succeeded`: the device checked and installed the firmware and is restarting, or has restarted on it
+ * - `failed`: the device refused the image, or the connection failed while sending it
  */
 export const FIRMWARE_UPDATE_STATES = ["idle", "updating", "succeeded", "failed"] as const;
 export type FirmwareUpdateState = (typeof FIRMWARE_UPDATE_STATES)[number];
@@ -15,10 +15,10 @@ export interface FirmwareUpdateStatus {
   state: FirmwareUpdateState;
   /** The firmware version being installed. */
   version?: string;
-  /** Bytes downloaded so far, from the device's `updateProgress` events. */
+  /** Bytes the device has acknowledged so far. */
   received?: number;
   size?: number;
-  /** The device's `updateFinished` message, or why Sproot gave up on the update. */
+  /** The result, or why the update failed. */
   message?: string;
   /** When the update entered this state, as an ISO 8601 time. */
   since: string;

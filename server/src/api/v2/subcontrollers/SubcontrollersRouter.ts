@@ -22,13 +22,6 @@ import {
 
 const router = express.Router();
 
-/** Routes that skip authentication: ESP32s download firmware updates from here without credentials. */
-export const publicFirmwareRouter = express.Router();
-
-publicFirmwareRouter.get("/firmware/esp32/binary", async (req: Request, res: Response) => {
-  await getESP32FirmwareBinaryAsync(req, res);
-});
-
 router.get("/", async (req: Request, res: Response) => {
   const response = await getSubcontrollerHandlerAsync(req, res);
 
@@ -81,6 +74,10 @@ router.get("/:deviceId/hotspot-password", async (req: Request, res: Response) =>
 router.get("/firmware/esp32/manifest", async (req: Request, res: Response) => {
   const response = await getESP32ManifestAsync(req, res);
   res.status(response.statusCode).json(response);
+});
+
+router.get("/firmware/esp32/binary", async (req: Request, res: Response) => {
+  await getESP32FirmwareBinaryAsync(req, res);
 });
 
 router.get("/firmware/esp32/bootloader", async (req: Request, res: Response) => {

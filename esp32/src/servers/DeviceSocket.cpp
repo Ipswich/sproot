@@ -175,17 +175,14 @@ namespace
         result.set(serialized(pca9685WriteResult(request.address, request.pin, request.value)));
         return OpOutcome::done();
       }
-      case DeviceOp::Update:
-        switch (startOTAUpdate(request.url, request.size, request.sha256))
+      case DeviceOp::UpdateBegin:
+      case DeviceOp::UpdateChunk:
+      case DeviceOp::UpdateEnd:
+        if (!queueUpdateRequest(request, generation))
         {
-        case OtaStartResult::Started:
-          return OpOutcome::done();
-        case OtaStartResult::AlreadyRunning:
-          return OpOutcome::failed(ProtocolErrorCode::Busy, "An update is already in progress");
-        case OtaStartResult::TaskFailed:
-          break;
+          return OpOutcome::failed(ProtocolErrorCode::Busy, "Too many update requests are waiting");
         }
-        return OpOutcome::failed(ProtocolErrorCode::DeviceError, "Could not start the update task");
+        return OpOutcome::deferred();
       default:
         return OpOutcome::failed(ProtocolErrorCode::UnknownOp, "unknown op");
       }
@@ -539,6 +536,7 @@ namespace DeviceSocket
       xTaskCreate(keygenLoop, "noiseKeygen", 6144, nullptr, 1, &keygenTask);
       xTaskCreate(senderLoop, "deviceSender", 6144, nullptr, 2, &senderTask);
       startSensorTask();
+      startUpdateTask();
     }
 
     AsyncWebSocket *socket = new AsyncWebSocket(kPath);
@@ -622,19 +620,20 @@ namespace DeviceSocket
     }
   }
 
-  void flushEvents(uint32_t timeoutMs)
+  void sendReply(uint32_t session, const std::string &json)
+  {
+    std::lock_guard<std::recursive_mutex> guard(lock);
+    queue(session, true, json);
+  }
+
+  void flush(uint32_t timeoutMs)
   {
     uint32_t startedAt = millis();
     while (millis() - startedAt < timeoutMs)
     {
       {
         std::lock_guard<std::recursive_mutex> guard(lock);
-        bool queued = false;
-        for (const Outbound &item : outbound)
-        {
-          queued = queued || !item.reply;
-        }
-        if (!queued)
+        if (outbound.empty())
         {
           return;
         }

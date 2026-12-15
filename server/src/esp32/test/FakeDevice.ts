@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { AddressInfo } from "node:net";
 import { WebSocket, WebSocketServer } from "ws";
 
@@ -18,7 +19,8 @@ const EMPTY = Buffer.alloc(0);
 /**
  * A device side of the encrypted connection for tests: a WebSocket server on 127.0.0.1 that answers the Noise
  * handshake with its key, closing with 1008 on a wrong key as the firmware does, then answers requests through
- * `handle`, which replies to `hello` and `ping` by default.
+ * `handle`. By default it replies to `hello` and `ping`, and receives firmware updates, checking the size and
+ * SHA-256 as the firmware does.
  */
 export class FakeDevice {
   key: Buffer | null;
@@ -27,6 +29,10 @@ export class FakeDevice {
   ignoreHandshake = false;
   handle: (request: DeviceRequest) => RequestBehaviour = (request) => this.defaultReply(request);
   readonly requests: DeviceRequest[] = [];
+  /** The update being received, if any. */
+  update: { size: number; sha256: string; chunks: Buffer[]; received: number } | null = null;
+  /** The last image that passed `updateEnd`. */
+  installed: Buffer | null = null;
   handshakes = 0;
   connections = 0;
   #server: WebSocketServer;
@@ -49,6 +55,53 @@ export class FakeDevice {
     return `127.0.0.1:${(this.#server.address() as AddressInfo).port}`;
   }
 
+  #receiveUpdate(request: DeviceRequest): RequestBehaviour {
+    const result = (value: object) => ({
+      reply: JSON.stringify({ id: request.id, result: value }),
+    });
+    const error = (code: string, message: string) => ({
+      reply: JSON.stringify({ id: request.id, error: { code, message } }),
+    });
+    const update = this.update;
+    if (request.op === "updateBegin") {
+      if (update) {
+        return error("busy", "An update is already in progress");
+      }
+      this.update = {
+        size: request["size"] as number,
+        sha256: request["sha256"] as string,
+        chunks: [],
+        received: 0,
+      };
+      return result({});
+    }
+    if (!update) {
+      return error("device_error", "No update is in progress on this connection");
+    }
+    if (request.op === "updateChunk") {
+      const data = Buffer.from(request["data"] as string, "base64");
+      if (request["offset"] !== update.received) {
+        return error("invalid_params", "The chunk does not continue the update");
+      }
+      if (update.received + data.length > update.size) {
+        return error("invalid_params", "The firmware size does not match the update");
+      }
+      update.chunks.push(data);
+      update.received += data.length;
+      return result({ received: update.received });
+    }
+    this.update = null;
+    const image = Buffer.concat(update.chunks);
+    if (image.length !== update.size) {
+      return error("device_error", "The firmware size does not match the update");
+    }
+    if (createHash("sha256").update(image).digest("hex") !== update.sha256.toLowerCase()) {
+      return error("device_error", "The firmware SHA-256 does not match the update");
+    }
+    this.installed = image;
+    return result({});
+  }
+
   get connected(): boolean {
     return this.#socket != null && this.#send != null;
   }
@@ -64,6 +117,10 @@ export class FakeDevice {
         };
       case "ping":
         return { reply: JSON.stringify({ id: request.id, result: {} }) };
+      case "updateBegin":
+      case "updateChunk":
+      case "updateEnd":
+        return this.#receiveUpdate(request);
       default:
         return {
           reply: JSON.stringify({

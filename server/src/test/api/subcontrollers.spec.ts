@@ -322,8 +322,10 @@ describe("API Tests", function () {
       async function waitForUpdateAsync(
         id: number,
         check: (status: { state: string; received?: number }) => boolean,
+        timeoutMs = 2000,
       ) {
-        for (let attempt = 0; attempt < 100; attempt++) {
+        const start = Date.now();
+        while (Date.now() - start < timeoutMs) {
           if (check(await updateStatusAsync(id))) {
             return;
           }
@@ -332,13 +334,9 @@ describe("API Tests", function () {
         throw new Error("the update status did not change in time");
       }
 
-      it("should return 202, send the published firmware's URL, size and SHA-256, and report the device's progress", async function () {
-        this.timeout(15000);
+      it("should return 202, then send the published firmware over the connection until the device installs it", async function () {
+        this.timeout(30000);
         const fake = await connectFakeDeviceAsync("sproot-ota-1", "v0.0.1");
-        fake.handle = (message) =>
-          message.op === "update"
-            ? { reply: JSON.stringify({ id: message.id, result: {} }) }
-            : fake.defaultReply(message);
         const id = deviceId!;
         assert.equal((await updateStatusAsync(id)).state, "idle");
 
@@ -352,14 +350,21 @@ describe("API Tests", function () {
         assert.equal(response.body["content"].data.update.state, "updating");
         assert.equal(response.body["content"].data.update.version, manifest.version);
 
-        const sent = fake.requests.find((message) => message.op === "update")!;
-        assert.equal(sent["size"], manifest.size);
-        assert.equal(sent["sha256"], manifest.sha256);
-        const url = new URL(sent["url"] as string);
-        assert.equal(url.pathname, manifest.path);
+        const begin = fake.requests.find((message) => message.op === "updateBegin")!;
+        assert.equal(begin["size"], manifest.size);
+        assert.equal(begin["sha256"], manifest.sha256);
 
+        await waitForUpdateAsync(id, (status) => status.state !== "updating", 25000);
+        const status = await updateStatusAsync(id);
+        assert.deepInclude(status, {
+          state: "succeeded",
+          version: manifest.version,
+          received: manifest.size,
+          size: manifest.size,
+          message: "Update complete, restarting",
+        });
         const binary = await request(server)
-          .get(url.pathname)
+          .get("/api/v2/subcontrollers/firmware/esp32/binary")
           .buffer(true)
           .parse((res, callback) => {
             const chunks: Buffer[] = [];
@@ -367,44 +372,57 @@ describe("API Tests", function () {
             res.on("end", () => callback(null, Buffer.concat(chunks)));
           })
           .expect(200);
-        assert.equal(binary.body.length, sent["size"], "the size matches the binary served");
-        assert.equal(
-          createHash("sha256").update(binary.body).digest("hex"),
-          sent["sha256"],
-          "the SHA-256 matches the binary served",
-        );
+        assert.isTrue(fake.installed!.equals(binary.body), "the device got the binary served");
+        assert.equal(createHash("sha256").update(fake.installed!).digest("hex"), manifest.sha256);
+      });
 
-        fake.sendText(
-          JSON.stringify({ event: "updateProgress", received: 4096, size: manifest.size }),
-        );
-        await waitForUpdateAsync(id, (status) => status.received === 4096);
+      it("should report the device refusing the image partway through", async function () {
+        this.timeout(15000);
+        const fake = await connectFakeDeviceAsync("sproot-ota-7", "v0.0.1");
+        fake.handle = (message) =>
+          message.op === "updateChunk" && message["offset"] === 4096
+            ? {
+                reply: JSON.stringify({
+                  id: message.id,
+                  error: { code: "device_error", message: "Writing the update failed" },
+                }),
+              }
+            : fake.defaultReply(message);
 
-        fake.sendText(
-          JSON.stringify({
-            event: "updateFinished",
-            success: false,
-            message: "The firmware SHA-256 does not match the update",
-          }),
-        );
-        await waitForUpdateAsync(id, (status) => status.state === "failed");
+        await request(server)
+          .post(`/api/v2/subcontrollers/firmware/esp32/ota-update/${deviceId}`)
+          .expect(202);
+        await waitForUpdateAsync(deviceId!, (status) => status.state === "failed");
+        assert.deepInclude(await updateStatusAsync(deviceId!), {
+          received: 4096,
+          message: "Writing the update failed",
+        });
+        assert.isNull(fake.installed);
+      });
+
+      it("should return 500 and send nothing when the firmware does not match its manifest", async function () {
+        this.timeout(15000);
+        const fake = await connectFakeDeviceAsync("sproot-ota-8", "v0.0.1");
+        const manifest = (await FirmwareManager.ESP32.getESP32ManifestAsync()) as unknown as object;
+        sandbox
+          .stub(FirmwareManager.ESP32, "getESP32ManifestAsync")
+          .resolves({ ...manifest, sha256: "0".repeat(64) } as unknown as string);
+
+        const response = await request(server)
+          .post(`/api/v2/subcontrollers/firmware/esp32/ota-update/${deviceId}`)
+          .expect(500);
+        validateMiddlewareValues(response);
         assert.equal(
-          (await updateStatusAsync(id)).message,
-          "The firmware SHA-256 does not match the update",
+          response.body["error"].details[0],
+          "The firmware does not match the size and SHA-256 in its manifest.",
         );
+        assert.isFalse(fake.requests.some((message) => message.op.startsWith("update")));
       });
 
       it("should return 409 when the device is already updating", async function () {
         this.timeout(15000);
         const fake = await connectFakeDeviceAsync("sproot-ota-2", "v0.0.1");
-        fake.handle = (message) =>
-          message.op === "update"
-            ? {
-                reply: JSON.stringify({
-                  id: message.id,
-                  error: { code: "busy", message: "An update is already in progress" },
-                }),
-              }
-            : fake.defaultReply(message);
+        fake.update = { size: 1, sha256: "ab".repeat(32), chunks: [], received: 0 };
 
         const response = await request(server)
           .post(`/api/v2/subcontrollers/firmware/esp32/ota-update/${deviceId}`)
@@ -415,7 +433,16 @@ describe("API Tests", function () {
 
       it("should return 502 when the device answers with an error", async function () {
         this.timeout(15000);
-        await connectFakeDeviceAsync("sproot-ota-3", "v0.0.1");
+        const fake = await connectFakeDeviceAsync("sproot-ota-3", "v0.0.1");
+        fake.handle = (message) =>
+          message.op === "updateBegin"
+            ? {
+                reply: JSON.stringify({
+                  id: message.id,
+                  error: { code: "unknown_op", message: "unknown op updateBegin" },
+                }),
+              }
+            : fake.defaultReply(message);
 
         const response = await request(server)
           .post(`/api/v2/subcontrollers/firmware/esp32/ota-update/${deviceId}`)
@@ -435,7 +462,7 @@ describe("API Tests", function () {
           .post(`/api/v2/subcontrollers/firmware/esp32/ota-update/${deviceId}`)
           .expect(409);
         validateMiddlewareValues(response);
-        assert.isUndefined(fake.requests.find((message) => message.op === "update"));
+        assert.isUndefined(fake.requests.find((message) => message.op === "updateBegin"));
       });
 
       it("should return 502 when the device refuses Sproot's key", async function () {
@@ -467,7 +494,7 @@ describe("API Tests", function () {
           response.body["error"].details[0],
           "The firmware manifest is malformed: sha256 must be 64 hex characters.",
         );
-        assert.isUndefined(fake.requests.find((message) => message.op === "update"));
+        assert.isUndefined(fake.requests.find((message) => message.op === "updateBegin"));
       });
 
       it("should return 409 for an ESP32 that has not been set up", async () => {

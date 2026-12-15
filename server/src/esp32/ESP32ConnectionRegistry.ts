@@ -77,13 +77,14 @@ export class ESP32ConnectionRegistry extends EventEmitter implements AsyncDispos
     return this.#connections.get(subcontrollerId)?.updateStatus;
   }
 
-  /** Sends the `update` op through the subcontroller's connection. See ESP32Connection.startUpdateAsync. */
+  /** Starts sending a firmware image through the subcontroller's connection. See ESP32Connection.startUpdateAsync. */
   async startUpdateAsync(
     subcontrollerId: number,
-    params: OpParams<"update">,
+    image: Buffer,
+    expected: { size: number; sha256: string },
     version: string,
   ): Promise<void> {
-    return this.#require(subcontrollerId).startUpdateAsync(params, version);
+    return this.#require(subcontrollerId).startUpdateAsync(image, expected, version);
   }
 
   async requestAsync<O extends Op>(
