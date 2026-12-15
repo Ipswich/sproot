@@ -5,6 +5,7 @@ import { ExpressInstrumentation } from "@opentelemetry/instrumentation-express";
 import { HttpInstrumentation } from "@opentelemetry/instrumentation-http";
 import { PgInstrumentation } from "@opentelemetry/instrumentation-pg";
 import { RuntimeNodeInstrumentation } from "@opentelemetry/instrumentation-runtime-node";
+import { WinstonInstrumentation } from "@opentelemetry/instrumentation-winston";
 import { NodeSDK } from "@opentelemetry/sdk-node";
 import { resourceFromAttributes } from "@opentelemetry/resources";
 import { ATTR_SERVICE_NAME } from "@opentelemetry/semantic-conventions";
@@ -63,6 +64,9 @@ export function createInstrumentations(): Instrumentation[] {
     // those queries would become a trace of its own.
     new PgInstrumentation({ enabled: false, requireParentSpan: true }),
     new RuntimeNodeInstrumentation({ enabled: false }),
+    // Log records carry the active trace context to the logs SDK either way. Correlation would also
+    // copy trace_id and span_id onto each winston record, where the live log stream would show them.
+    new WinstonInstrumentation({ enabled: false, disableLogCorrelation: true }),
   ];
 }
 

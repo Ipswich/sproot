@@ -6,6 +6,7 @@ import { ExpressInstrumentation } from "@opentelemetry/instrumentation-express";
 import { HttpInstrumentation } from "@opentelemetry/instrumentation-http";
 import { PgInstrumentation } from "@opentelemetry/instrumentation-pg";
 import { RuntimeNodeInstrumentation } from "@opentelemetry/instrumentation-runtime-node";
+import { WinstonInstrumentation } from "@opentelemetry/instrumentation-winston";
 import { NodeSDK } from "@opentelemetry/sdk-node";
 import {
   createInstrumentations,
@@ -131,16 +132,24 @@ describe("Telemetry", () => {
   });
 
   describe("createInstrumentations", () => {
-    it("instruments HTTP, skipping untraced requests, Express, PostgreSQL and the runtime", () => {
+    it("instruments HTTP, skipping untraced requests, Express, PostgreSQL, the runtime and winston", () => {
       const instrumentations = createInstrumentations();
 
-      assert.lengthOf(instrumentations, 4);
+      assert.lengthOf(instrumentations, 5);
       const http = instrumentations[0] as HttpInstrumentation;
       assert.instanceOf(http, HttpInstrumentation);
       assert.strictEqual(http.getConfig().ignoreIncomingRequestHook, isUntracedRequest);
       assert.instanceOf(instrumentations[1], ExpressInstrumentation);
       assert.instanceOf(instrumentations[2], PgInstrumentation);
       assert.instanceOf(instrumentations[3], RuntimeNodeInstrumentation);
+      assert.instanceOf(instrumentations[4], WinstonInstrumentation);
+    });
+
+    it("sends winston logs without adding trace fields to the winston records", () => {
+      const winston = createInstrumentations()[4] as WinstonInstrumentation;
+
+      assert.notOk(winston.getConfig().disableLogSending);
+      assert.isTrue(winston.getConfig().disableLogCorrelation);
     });
 
     it("records only queries made inside a span, and never their parameter values", () => {

@@ -9,7 +9,7 @@ The Express 5 API. See the root `AGENTS.md` for commands, build order and reposi
 - `src/database/SprootDB.ts` implements `ISprootDB` (`src/database/ISprootDB.ts`); most data access goes through it.
 - `src/system/CronJobs.ts` creates the scheduled jobs: automations, database updates, backups and the history purge.
 - `src/logger.ts` configures winston.
-- `src/telemetry/Telemetry.ts` starts OpenTelemetry only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set, and never under test. `program.ts` starts it right after dotenv and before every other import, because instrumentation patches modules as they are first required. Traces go to the OTLP endpoint; metrics are served for Prometheus to scrape on port 9464 unless `OTEL_METRICS_EXPORTER` says otherwise.
+- `src/telemetry/Telemetry.ts` starts OpenTelemetry only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set, and never under test. `program.ts` starts it right after dotenv and before every other import, because instrumentation patches modules as they are first required. Traces and winston logs go to the OTLP endpoint, and a log written during a traced request carries its trace context; metrics are served for Prometheus to scrape on port 9464 unless `OTEL_METRICS_EXPORTER` says otherwise.
 
 ## API changes
 
