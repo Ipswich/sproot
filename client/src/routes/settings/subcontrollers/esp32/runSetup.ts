@@ -20,16 +20,18 @@ export const SETUP_STEP_LABELS: Record<SetupStep, string> = {
   flash: "Flash the firmware",
   identify: "Identify the device",
   adopt: "Adopt it in Sproot",
-  provision: "Send the key and Wi-Fi details",
+  provision: "Send the key and Wi-Fi credentials",
   connect: "Wait for the device to connect",
 };
 
 const IDENTIFY_ATTEMPT_MS = 2000;
-/** A device with saved Wi-Fi details reads serial only after it joins or gives up, which takes up to a minute. */
+/**
+ * Opening the port restarts the board, and a device with saved Wi-Fi credentials reads serial only after it joins or
+ * gives up, which takes up to a minute.
+ */
 const IDENTIFY_TOTAL_MS = 75000;
 const IDENTIFY_SLOW_NOTICE_MS = 10000;
 const PROVISION_TIMEOUT_MS = 5000;
-const RESET_TIMEOUT_MS = 5000;
 const CONNECT_POLL_MS = 2000;
 /** Covers the device restarting and joining Wi-Fi, mDNS discovery, and Sproot's reconnect backoff of up to 30 s. */
 const CONNECT_TOTAL_MS = 120000;
@@ -66,7 +68,7 @@ export interface WifiDetails {
   password: string;
 }
 
-/** `keep` uses the device's saved Wi-Fi details, and asks for new ones only when it has none. */
+/** `keep` uses the device's saved Wi-Fi credentials, and asks for new ones only when it has none. */
 export type WifiChoice = { keep: true } | ({ keep: false } & WifiDetails);
 
 export interface SetupOptions {
@@ -74,7 +76,7 @@ export interface SetupOptions {
   flash: boolean;
   eraseAll: boolean;
   wifi: WifiChoice;
-  /** Asks the user for Wi-Fi details when `wifi` keeps the saved ones but the device has none. */
+  /** Asks the user for Wi-Fi credentials when `wifi` keeps the saved ones but the device has none. */
   askForWifi: (identity: DeviceIdentity) => Promise<WifiDetails>;
   /** The name for a device Sproot has not seen before. */
   name?: string;
@@ -132,8 +134,8 @@ export async function runSetupAsync(
     options.onStep("provision");
     options.onLog(
       wifi
-        ? "Sending provision with new Wi-Fi details (the key and passwords are hidden)"
-        : "Sending provision, keeping the saved Wi-Fi details (the key and password are hidden)",
+        ? "Sending provision with new Wi-Fi credentials (the key and passwords are hidden)"
+        : "Sending provision, keeping the saved Wi-Fi credentials (the key and password are hidden)",
     );
     const outcome = await link.sendAsync(
       "provision",
@@ -174,19 +176,33 @@ export async function runSetupAsync(
   }
 }
 
-/** Clears the device's saved Wi-Fi details, key and hotspot password; the device restarts into its open setup hotspot. */
+/** Clears the device's saved Wi-Fi credentials, key and hotspot password; the device restarts into its open setup hotspot. */
 export async function resetDeviceAsync(
   port: WebSerialPort,
   onLog: (line: string) => void,
 ): Promise<void> {
   const link = await openLinkAsync(port, onLog);
   try {
-    onLog("Sending reset");
-    const outcome = await link.sendAsync("reset", {}, RESET_TIMEOUT_MS);
+    onLog("Sending reset to erase the Wi-Fi and key");
+    const started = Date.now();
+    let outcome = await link.sendAsync("reset", {}, IDENTIFY_ATTEMPT_MS);
+    let notified = false;
+    while (
+      outcome.kind === "timeout" &&
+      Date.now() - started < IDENTIFY_TOTAL_MS
+    ) {
+      if (!notified && Date.now() - started > IDENTIFY_SLOW_NOTICE_MS) {
+        onLog(
+          "Still waiting for the device. One with saved Wi-Fi credentials can take up to a minute to start answering.",
+        );
+        notified = true;
+      }
+      outcome = await link.sendAsync("reset", {}, IDENTIFY_ATTEMPT_MS);
+    }
     if (outcome.kind === "timeout") {
       throw new SetupError(
         "port",
-        "The device did not answer the reset command.",
+        "The device did not answer the erase command.",
         link.sawOutput
           ? "The board is running but did not answer, so it probably has older firmware. Flash it with Factory reset ticked instead."
           : "Nothing came from the board. Check that you chose the ESP32's port.",
@@ -195,7 +211,7 @@ export async function resetDeviceAsync(
     if (outcome.kind === "error") {
       throw new SetupError(
         "port",
-        `The device refused the reset: ${outcome.error.message}.`,
+        `The device refused to erase its settings: ${outcome.error.message}.`,
       );
     }
   } finally {
@@ -225,7 +241,7 @@ export function sameHostName(a: string, b: string): boolean {
   return bare(a) === bare(b);
 }
 
-/** The Wi-Fi details to send, or null to keep the device's saved ones. */
+/** The Wi-Fi credentials to send, or null to keep the device's saved ones. */
 async function resolveWifiAsync(
   identity: DeviceIdentity,
   options: SetupOptions,
@@ -254,16 +270,35 @@ async function openLinkAsync(
   }
 }
 
+type IdentifyOptions = Pick<
+  SetupOptions,
+  "flash" | "signal" | "onNotice" | "onLog"
+>;
+
+/** Reads the device's host name, firmware and saved Wi-Fi network over USB without changing anything on it. */
+export async function readDeviceAsync(
+  port: WebSerialPort,
+  options: Omit<IdentifyOptions, "flash">,
+): Promise<DeviceIdentity> {
+  const link = await openLinkAsync(port, options.onLog);
+  try {
+    return await identifyAsync(link, { ...options, flash: false });
+  } finally {
+    options.onNotice(null);
+    await link.closeAsync();
+  }
+}
+
 async function identifyAsync(
   link: SerialLink,
-  options: SetupOptions,
+  options: IdentifyOptions,
 ): Promise<DeviceIdentity> {
   const started = Date.now();
   while (Date.now() - started < IDENTIFY_TOTAL_MS) {
     throwIfAborted(options.signal);
     if (Date.now() - started > IDENTIFY_SLOW_NOTICE_MS) {
       options.onNotice(
-        "Still waiting for the device. One with saved Wi-Fi details can take up to a minute to start answering.",
+        "Still waiting for the device. One with saved Wi-Fi credentials can take up to a minute to start answering.",
       );
     }
     const outcome = await link.sendAsync("identify", {}, IDENTIFY_ATTEMPT_MS);
@@ -279,7 +314,7 @@ async function identifyAsync(
         throw new SetupError(
           "identify",
           `The device's firmware does not match this Sproot: ${outcome.error.message}.`,
-          "Flash the firmware from this Sproot by ticking Flash the firmware first.",
+          "Flash the firmware from this Sproot by ticking Flash firmware.",
         );
       }
       options.onLog(`identify failed (${outcome.error.message}); retrying`);
@@ -297,13 +332,13 @@ async function identifyAsync(
     throw new SetupError(
       "identify",
       "The board is running but never answered.",
-      "It probably has firmware from before encrypted connections. Tick Flash the firmware first and try again.",
+      "It probably has firmware from before encrypted connections. Tick Flash firmware and try again.",
     );
   }
   throw new SetupError(
     "identify",
     "Nothing came from the board.",
-    "Check that you chose the ESP32's port. If the board is new, tick Flash the firmware first.",
+    "Check that you chose the ESP32's port. If the board is new, tick Flash firmware.",
   );
 }
 
@@ -315,7 +350,7 @@ function checkIdentity(
     throw new SetupError(
       "identify",
       `The device speaks protocol ${identity.protocol}, and this Sproot speaks protocol ${PROTOCOL_VERSION}.`,
-      "Flash the firmware from this Sproot by ticking Flash the firmware first.",
+      "Flash the firmware from this Sproot by ticking Flash firmware.",
     );
   }
   if (expectedHostName && !sameHostName(identity.hostName, expectedHostName)) {
@@ -382,7 +417,7 @@ async function waitForConnectionAsync(
         ? ` (last status: ${last.state}${last.detail ? `, ${last.detail}` : ""})`
         : ""
     }.`,
-    "Check the device log below. If it could not join Wi-Fi, set it up again without flashing and enter new Wi-Fi details. Sproot keeps trying, so it may still connect.",
+    "Check the device log below. If it could not join Wi-Fi, set it up again without flashing and enter new Wi-Fi credentials. Sproot keeps trying, so it may still connect.",
   );
 }
 

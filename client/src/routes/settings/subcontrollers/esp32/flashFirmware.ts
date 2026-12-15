@@ -10,7 +10,7 @@ import { WebSerialPort } from "./SerialLink";
 const FLASH_BAUD_RATE = 460800;
 
 export interface FlashFirmwareOptions {
-  /** Erases the whole flash, including the device's saved Wi-Fi details, key and hotspot password. */
+  /** Erases the whole flash, including the device's saved Wi-Fi credentials, key and hotspot password. */
   eraseAll: boolean;
   onProgress: (percent: number) => void;
   onLog: (line: string) => void;

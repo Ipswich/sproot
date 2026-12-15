@@ -20,13 +20,17 @@ import {
   ThemeIcon,
 } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { getFirmwareManifestAsync } from "@sproot/sproot-client/src/requests/requests_v2";
 import { IconCheck, IconCircle, IconCopy, IconX } from "@tabler/icons-react";
 import { ConnectionStatus } from "@sproot/common/esp32/ConnectionStatus";
+import { PROTOCOL_VERSION } from "@sproot/common/esp32/Protocol";
 import { getWebSerial, WebSerialPort } from "./esp32/SerialLink";
 import {
   DeviceIdentity,
+  readDeviceAsync,
   resetDeviceAsync,
+  sameHostName,
   runSetupAsync,
   SETUP_STEP_LABELS,
   SETUP_STEPS,
@@ -38,6 +42,7 @@ import {
   wifiDetailsError,
 } from "./esp32/runSetup";
 import { CONNECTION_STATE_PRESENTATION } from "./esp32/connectionStates";
+import ConfirmDeleteButton from "../../../components/ConfirmDeleteButton";
 
 /** A subcontroller Sproot already knows, when setting it up again. */
 export interface SetupTarget {
@@ -50,7 +55,7 @@ interface SetupESP32ModalProps {
   opened: boolean;
   onClose: () => void;
   target?: SetupTarget | undefined;
-  /** Ticks "Flash the firmware first" when the modal opens. */
+  /** Ticks "Flash firmware" when the modal opens. */
   flashByDefault: boolean;
   onAdopted: () => void;
 }
@@ -61,6 +66,12 @@ type Phase =
   | { kind: "succeeded"; result: SetupResult }
   | { kind: "reset" }
   | { kind: "failed"; action: "setup" | "reset"; error: SetupError };
+
+type DeviceRead =
+  | { kind: "idle" }
+  | { kind: "reading"; notice: string | null }
+  | { kind: "read"; identity: DeviceIdentity }
+  | { kind: "failed"; error: SetupError };
 
 interface LogLine {
   time: string;
@@ -78,6 +89,11 @@ export default function SetupESP32Modal({
 }: SetupESP32ModalProps) {
   const isMobile = useMediaQuery("(max-width: 48em)");
   const queryClient = useQueryClient();
+  const firmwareManifestQuery = useQuery({
+    queryKey: ["firmware-manifest"],
+    queryFn: getFirmwareManifestAsync,
+    enabled: opened,
+  });
   const webSerial = getWebSerial();
 
   const [wifiMode, setWifiMode] = useState<"keep" | "new">("keep");
@@ -87,10 +103,9 @@ export default function SetupESP32Modal({
   const [wifiPromptError, setWifiPromptError] = useState<string | null>(null);
   const wifiAnswerRef = useRef<((details: WifiDetails) => void) | null>(null);
   const [name, setName] = useState("");
-  const [flash, setFlash] = useState(flashByDefault);
+  const [flashChosen, setFlash] = useState(flashByDefault);
   const [eraseAll, setEraseAll] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-  const [confirmReset, setConfirmReset] = useState(false);
 
   const [phase, setPhase] = useState<Phase>({ kind: "form" });
   const [step, setStep] = useState<SetupStep | null>(null);
@@ -103,6 +118,9 @@ export default function SetupESP32Modal({
   >(undefined);
   const [log, setLog] = useState<LogLine[]>([]);
   const abortRef = useRef<AbortController | null>(null);
+  const [deviceRead, setDeviceRead] = useState<DeviceRead>({ kind: "idle" });
+  const portRef = useRef<WebSerialPort | null>(null);
+  const readAbortRef = useRef<AbortController | null>(null);
   const logViewport = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -114,7 +132,10 @@ export default function SetupESP32Modal({
       setStep(null);
       setLog([]);
       setFormError(null);
-      setConfirmReset(false);
+      setDeviceRead({ kind: "idle" });
+      portRef.current = null;
+    } else {
+      readAbortRef.current?.abort();
     }
   }, [opened, flashByDefault]);
 
@@ -140,13 +161,17 @@ export default function SetupESP32Modal({
     setLog([]);
   }
 
-  /** Asks the browser for a port; null when the user closes the port picker. */
+  /** Asks the browser for a port, or reuses the one Select device chose; null when the user closes the port picker. */
   async function choosePortAsync(): Promise<WebSerialPort | null> {
+    if (portRef.current) {
+      return portRef.current;
+    }
     if (!webSerial) {
       return null;
     }
     try {
-      return await webSerial.requestPort();
+      portRef.current = await webSerial.requestPort();
+      return portRef.current;
     } catch (error) {
       if ((error as Error).name === "NotFoundError") {
         return null;
@@ -155,9 +180,78 @@ export default function SetupESP32Modal({
     }
   }
 
-  const entersWifi = wifiMode === "new" || (flash && eraseAll);
+  const readIdentity = deviceRead.kind === "read" ? deviceRead.identity : null;
+  /** An empty SSID means none is saved; firmware that does not report it leaves the SSID undefined. */
+  const hasNoSavedWifi = readIdentity?.ssid === "";
+  const entersWifi = wifiMode === "new" || eraseAll || hasNoSavedWifi;
+  const reading = deviceRead.kind === "reading";
+  /**
+   * A board that opened but never answered can still be flashed; only one that answered can be reset. A board with no
+   * saved Wi-Fi network has nothing to reset, since the device saves its key only alongside a network.
+   */
+  const canFlash =
+    readIdentity !== null ||
+    (deviceRead.kind === "failed" && deviceRead.error.step !== "port");
+  /** Setup needs this Sproot's firmware, so a board that never answered or speaks another protocol must be flashed. */
+  const needsFlash =
+    (deviceRead.kind === "failed" && deviceRead.error.step !== "port") ||
+    (readIdentity !== null && readIdentity.protocol !== PROTOCOL_VERSION);
+  const firmwareVersion = firmwareManifestQuery.data?.version;
+  const firmwareUpToDate =
+    readIdentity !== null &&
+    !needsFlash &&
+    firmwareVersion !== undefined &&
+    readIdentity.version === firmwareVersion;
+  const flash = (flashChosen && !firmwareUpToDate) || eraseAll || needsFlash;
+  const wrongBoard =
+    readIdentity !== null &&
+    target !== undefined &&
+    !sameHostName(readIdentity.hostName, target.hostName);
 
-  /** Pauses setup until the user enters Wi-Fi details for a device that has none saved. */
+  async function readDeviceFromFormAsync() {
+    portRef.current = null;
+    const port = await choosePortAsync();
+    if (!port) {
+      return;
+    }
+    const abort = new AbortController();
+    readAbortRef.current = abort;
+    setDeviceRead({ kind: "reading", notice: null });
+    try {
+      const identity = await readDeviceAsync(port, {
+        signal: abort.signal,
+        onLog: () => {},
+        onNotice: (notice) =>
+          setDeviceRead((current) =>
+            current.kind === "reading" ? { kind: "reading", notice } : current,
+          ),
+      });
+      setDeviceRead({ kind: "read", identity });
+    } catch (error) {
+      if (error instanceof SetupCancelled) {
+        setDeviceRead({ kind: "idle" });
+        return;
+      }
+      const failure =
+        error instanceof SetupError
+          ? error
+          : new SetupError("port", (error as Error).message);
+      if (failure.step === "port") {
+        portRef.current = null;
+      }
+      setDeviceRead({
+        kind: "failed",
+        error:
+          error instanceof SetupError
+            ? error
+            : new SetupError("port", (error as Error).message),
+      });
+    } finally {
+      readAbortRef.current = null;
+    }
+  }
+
+  /** Pauses setup until the user enters Wi-Fi credentials for a device that has none saved. */
   function askForWifiAsync(
     identity: DeviceIdentity,
     signal: AbortSignal,
@@ -202,6 +296,7 @@ export default function SetupESP32Modal({
     }
 
     resetProgress();
+    setDeviceRead({ kind: "idle" });
     setSkippedFlash(!flash);
     const abort = new AbortController();
     abortRef.current = abort;
@@ -230,6 +325,7 @@ export default function SetupESP32Modal({
         setPhase({ kind: "form" });
         return;
       }
+      portRef.current = null;
       setPhase({
         kind: "failed",
         action: "setup",
@@ -253,17 +349,18 @@ export default function SetupESP32Modal({
   }
 
   async function startResetAsync() {
-    setConfirmReset(false);
     const port = await choosePortAsync();
     if (!port) {
       return;
     }
     resetProgress();
+    setDeviceRead({ kind: "idle" });
     setPhase({ kind: "running", action: "reset" });
     try {
       await resetDeviceAsync(port, appendLog);
       setPhase({ kind: "reset" });
     } catch (error) {
+      portRef.current = null;
       setPhase({
         kind: "failed",
         action: "reset",
@@ -316,12 +413,27 @@ export default function SetupESP32Modal({
         {phase.kind === "form" && (
           <Fragment>
             <Text size="sm" c="dimmed">
-              Plug the ESP32 into this computer with a USB cable. Sproot sends
-              it a key, and any new Wi-Fi details, over the cable, so they never
-              cross the network.
+              To initialize the Sproot firmware, connect your ESP32 to this
+              computer with a USB cable, click "Select device", then click
+              "Flash".
             </Text>
             <Paper withBorder radius="md" p="md">
               <Stack gap="sm">
+                <Group justify="space-between" wrap="nowrap" align="flex-start">
+                  <DeviceReadSummary
+                    deviceRead={deviceRead}
+                    expectedHostName={target?.hostName}
+                  />
+                  <Button
+                    variant="light"
+                    size="xs"
+                    disabled={!webSerial || reading}
+                    loading={reading}
+                    onClick={readDeviceFromFormAsync}
+                  >
+                    Select device
+                  </Button>
+                </Group>
                 <Radio.Group
                   label="Wi-Fi"
                   value={entersWifi ? "new" : "keep"}
@@ -330,23 +442,32 @@ export default function SetupESP32Modal({
                   <Stack gap="xs" mt="xs">
                     <Radio
                       value="keep"
-                      label="Keep the device's saved Wi-Fi details"
-                      description="Sproot asks for them only if the device has none saved."
-                      disabled={flash && eraseAll}
+                      label={
+                        readIdentity?.ssid
+                          ? `Keep the device's saved Wi-Fi credentials (${readIdentity.ssid})`
+                          : "Keep the device's saved Wi-Fi credentials"
+                      }
+                      disabled={!canFlash || eraseAll || hasNoSavedWifi}
                     />
-                    <Radio value="new" label="Enter new Wi-Fi details" />
+                    <Radio
+                      value="new"
+                      label="Enter new Wi-Fi credentials"
+                      disabled={!canFlash}
+                    />
                   </Stack>
                 </Radio.Group>
                 {entersWifi && (
                   <WifiFields
                     ssid={ssid}
                     password={password}
+                    disabled={!canFlash}
                     onSsidChange={setSsid}
                     onPasswordChange={setPassword}
                   />
                 )}
                 {!target && (
                   <TextInput
+                    disabled={!canFlash}
                     label="Name"
                     description="Optional. Defaults to the device's host name. Ignored when the device is already in Sproot."
                     maxLength={64}
@@ -359,60 +480,45 @@ export default function SetupESP32Modal({
             <Paper withBorder radius="md" p="md">
               <Stack gap="sm">
                 <Checkbox
-                  label="Flash the firmware first"
-                  description="Needed for a new board, or one running older firmware. Keeps the device's saved settings."
-                  checked={flash}
-                  onChange={(event) => setFlash(event.currentTarget.checked)}
+                  label="Factory reset (erase everything)"
+                  description="Erases the whole flash, including existing firmware and the saved Wi-Fi credentials, then flashes the firmware."
+                  disabled={!canFlash}
+                  checked={eraseAll}
+                  onChange={(event) => setEraseAll(event.currentTarget.checked)}
                 />
                 <Checkbox
-                  label="Factory reset (erase everything)"
-                  description="Erases the whole flash, including the saved Wi-Fi details, before writing the firmware."
-                  disabled={!flash}
-                  checked={flash && eraseAll}
-                  onChange={(event) => setEraseAll(event.currentTarget.checked)}
+                  label="Flash firmware"
+                  description={
+                    firmwareUpToDate
+                      ? `The device already runs this Sproot's firmware, ${firmwareVersion}.`
+                      : "Needed for a new board, or one running older firmware. Keeps the device's saved settings."
+                  }
+                  disabled={
+                    !canFlash || eraseAll || needsFlash || firmwareUpToDate
+                  }
+                  checked={flash}
+                  onChange={(event) => setFlash(event.currentTarget.checked)}
                 />
               </Stack>
             </Paper>
             {formError && <Alert color="red">{formError}</Alert>}
             <Group justify="space-between" wrap="wrap">
-              {confirmReset ? (
-                <Group gap="xs">
-                  <Text size="sm">
-                    Clear the device's Wi-Fi details and key?
-                  </Text>
-                  <Button
-                    size="xs"
-                    color="red"
-                    variant="light"
-                    onClick={startResetAsync}
-                  >
-                    Reset
-                  </Button>
-                  <Button
-                    size="xs"
-                    variant="subtle"
-                    onClick={() => setConfirmReset(false)}
-                  >
-                    Keep
-                  </Button>
-                </Group>
-              ) : (
-                <Button
-                  variant="subtle"
-                  color="red"
-                  disabled={!webSerial}
-                  onClick={() => setConfirmReset(true)}
-                >
-                  Reset device…
-                </Button>
-              )}
               <Button
-                disabled={!webSerial}
+                variant="light"
+                disabled={!webSerial || !canFlash || wrongBoard}
                 onClick={startSetupAsync}
                 fullWidth={isMobile}
               >
-                Choose port and set up
+                {flash ? "Flash" : "Configure"}
               </Button>
+              <ConfirmDeleteButton
+                disabled={!webSerial || readIdentity === null || hasNoSavedWifi}
+                confirmLabel="Confirm erase"
+                buttonProps={{ variant: "light", fullWidth: isMobile }}
+                onConfirm={startResetAsync}
+              >
+                Erase Wi-Fi and key
+              </ConfirmDeleteButton>
             </Group>
           </Fragment>
         )}
@@ -483,11 +589,11 @@ export default function SetupESP32Modal({
         {wifiPrompt && phase.kind === "running" && (
           <Paper withBorder radius="md" p="md">
             <Stack gap="sm">
-              <Text fw={600}>Wi-Fi details needed</Text>
+              <Text fw={600}>Wi-Fi credentials needed</Text>
               <Text size="sm" c="dimmed">
                 {wifiPrompt.ssid === undefined
-                  ? "This device's firmware doesn't report its saved Wi-Fi details, so enter the network it should join."
-                  : "This device has no saved Wi-Fi details. Enter the network it should join."}
+                  ? "This device's firmware doesn't report its saved Wi-Fi credentials, so enter the network it should join."
+                  : "This device has no saved Wi-Fi credentials. Enter the network it should join."}
               </Text>
               <WifiFields
                 ssid={ssid}
@@ -506,14 +612,14 @@ export default function SetupESP32Modal({
         {phase.kind === "running" && phase.action === "reset" && (
           <Group gap="sm">
             <Loader size="sm" />
-            <Text size="sm">Resetting the device…</Text>
+            <Text size="sm">Erasing the Wi-Fi and key…</Text>
           </Group>
         )}
 
         {phase.kind === "failed" && (
           <Alert
             color="red"
-            title={phase.action === "reset" ? "Reset failed" : "Setup stopped"}
+            title={phase.action === "reset" ? "Erase failed" : "Setup stopped"}
           >
             <Stack gap="xs">
               <Text size="sm">{phase.error.message}</Text>
@@ -561,9 +667,9 @@ export default function SetupESP32Modal({
 
         {phase.kind === "reset" && (
           <Alert color="green" title="The device was reset">
-            Its Wi-Fi details, key and hotspot password are cleared, and it has
-            restarted into an open setup hotspot. To remove it from Sproot as
-            well, delete it from the subcontroller list.
+            Its Wi-Fi credentials, key and hotspot password are cleared, and it
+            has restarted into an open setup hotspot. To remove it from Sproot
+            as well, delete it from the subcontroller list.
           </Alert>
         )}
 
@@ -593,7 +699,8 @@ export default function SetupESP32Modal({
         {running && phase.action === "setup" && step !== "flash" && (
           <Group justify="flex-end">
             <Button
-              variant="subtle"
+              variant="light"
+              color="gray"
               onClick={() => abortRef.current?.abort()}
               disabled={step === "adopt" || step === "provision"}
             >
@@ -603,11 +710,9 @@ export default function SetupESP32Modal({
         )}
 
         {(phase.kind === "failed" || phase.kind === "reset") && (
-          <Group justify="flex-end">
-            <Button variant="subtle" onClick={onClose}>
-              Close
-            </Button>
+          <Group justify="space-between">
             <Button
+              variant="light"
               onClick={() => {
                 const flashed =
                   phase.kind === "failed" &&
@@ -617,18 +722,24 @@ export default function SetupESP32Modal({
                   phase.error.step !== "port";
                 if (flashed) {
                   setFlash(false);
+                  setEraseAll(false);
                 }
                 setPhase({ kind: "form" });
               }}
             >
               Back to setup
             </Button>
+            <Button variant="light" color="gray" onClick={onClose}>
+              Close
+            </Button>
           </Group>
         )}
 
         {phase.kind === "succeeded" && (
           <Group justify="flex-end">
-            <Button onClick={onClose}>Done</Button>
+            <Button variant="light" onClick={onClose}>
+              Done
+            </Button>
           </Group>
         )}
       </Stack>
@@ -670,9 +781,11 @@ function WifiFields({
   password,
   onSsidChange,
   onPasswordChange,
+  disabled = false,
 }: {
   ssid: string;
   password: string;
+  disabled?: boolean;
   onSsidChange: (value: string) => void;
   onPasswordChange: (value: string) => void;
 }) {
@@ -683,6 +796,7 @@ function WifiFields({
         description="The network Sproot is on. ESP32s only join 2.4 GHz networks."
         required
         autoComplete="off"
+        disabled={disabled}
         value={ssid}
         onChange={(event) => onSsidChange(event.currentTarget.value)}
       />
@@ -690,9 +804,75 @@ function WifiFields({
         label="Wi-Fi password"
         description="Leave empty for an open network."
         autoComplete="off"
+        disabled={disabled}
         value={password}
         onChange={(event) => onPasswordChange(event.currentTarget.value)}
       />
     </Fragment>
   );
+}
+
+/** Shows what Select device found, so the form can offer only the Wi-Fi choices that apply. */
+function DeviceReadSummary({
+  deviceRead,
+  expectedHostName,
+}: {
+  deviceRead: DeviceRead;
+  expectedHostName: string | undefined;
+}) {
+  switch (deviceRead.kind) {
+    case "idle":
+      return null;
+    case "reading":
+      return (
+        <Text size="sm" c="dimmed">
+          {deviceRead.notice ?? "Reading the device…"}
+        </Text>
+      );
+    case "failed":
+      return (
+        <Stack gap={2}>
+          <Text size="sm" c="red">
+            {deviceRead.error.message}
+          </Text>
+          <Text size="xs" c="dimmed">
+            {deviceRead.error.step === "port"
+              ? (deviceRead.error.hint ?? "Select the device again.")
+              : "It may be new or running older firmware. Flash installs the firmware from this Sproot."}
+          </Text>
+        </Stack>
+      );
+    case "read": {
+      const { identity } = deviceRead;
+      const outdated = identity.protocol !== PROTOCOL_VERSION;
+      const wrongBoard =
+        expectedHostName !== undefined &&
+        !sameHostName(identity.hostName, expectedHostName);
+      return (
+        <Stack gap={2}>
+          <Text size="sm">
+            {identity.hostName.replace(/\.local$/i, "")}, firmware{" "}
+            {identity.version}
+          </Text>
+          <Text size="sm" c="dimmed">
+            {identity.ssid === undefined
+              ? "Its firmware doesn't report saved Wi-Fi credentials."
+              : identity.ssid
+                ? `Saved Wi-Fi network: ${identity.ssid}`
+                : "No saved Wi-Fi credentials."}
+          </Text>
+          {outdated && (
+            <Text size="sm" c="orange">
+              Its firmware doesn't match this Sproot, so it needs flashing.
+            </Text>
+          )}
+          {wrongBoard && (
+            <Text size="sm" c="red">
+              This is not {expectedHostName.replace(/\.local$/i, "")}.
+            </Text>
+          )}
+        </Stack>
+      );
+    }
+  }
 }
