@@ -21,6 +21,7 @@ interface IOutputBase {
   color: string;
   state: IOutputState;
   automationTimeout: number;
+  failsafeValue: number | null;
   actionWarnings: OutputActionWarning[];
   activeConflict: OutputActionConflict | null;
   triggeredBy: OutputActionParticipant[];

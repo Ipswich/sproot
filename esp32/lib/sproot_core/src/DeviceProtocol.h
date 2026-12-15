@@ -42,6 +42,7 @@ enum class DeviceOp
   Bme280Read,
   Ads1115Read,
   Pca9685Write,
+  Pca9685Failsafe,
   UpdateBegin,
   UpdateChunk,
   UpdateEnd
@@ -74,6 +75,8 @@ struct DeviceRequest
   uint8_t pin = 0;
   Ads1115Gain gain = Ads1115Gain::One;
   uint8_t value = 0;
+  /** A `pca9685Failsafe` with a null value, which leaves the channel as it is. */
+  bool hold = false;
   uint32_t size = 0;
   char sha256[65] = {};
   uint32_t offset = 0;
@@ -200,3 +203,9 @@ ReadResult ds18b20Addresses(const std::vector<Ds18b20Rom> &roms);
 
 /** `{"address":"0x40","pin":..,"value":..}`. */
 std::string pca9685WriteResult(uint8_t address, uint8_t pin, uint8_t value);
+
+/** `{"address":"0x40","pin":..,"value":..}`, with a null value for a channel that holds. */
+std::string pca9685FailsafeResult(uint8_t address, uint8_t pin, bool hold, uint8_t value);
+
+/** `{"event":"outputsReset","address":"0x40"}`. */
+std::string outputsResetEvent(uint8_t address);

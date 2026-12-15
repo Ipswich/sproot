@@ -144,6 +144,7 @@ describe("OutputHandlers.ts tests", () => {
         isInvertedPwm: true,
         color: "#FF0000",
         automationTimeout: 60,
+        failsafeValue: 0,
         subcontrollerId: null,
       } as SDBOutput;
 
@@ -173,6 +174,7 @@ describe("OutputHandlers.ts tests", () => {
         isInvertedPwm: true,
         color: "#FF0000",
         automationTimeout: 60,
+        failsafeValue: 0,
         subcontrollerId: null,
         deviceZoneId: null,
         parentOutputId: null,
@@ -218,6 +220,46 @@ describe("OutputHandlers.ts tests", () => {
 
       assert.equal(success.statusCode, 201);
       assert.isNull(outputList.addOutputAsync.firstCall.args[0].deviceZoneId);
+    });
+
+    it("should store a failsafe value of off when none is sent, and keep null or a value", async () => {
+      for (const [sent, stored] of [
+        [undefined, 0],
+        [null, null],
+        [75, 75],
+      ] as const) {
+        const mockRequest = {
+          app: {
+            get: (_dependency: string) => (_dependency === "outputList" ? outputList : undefined),
+          },
+          body: { ...validOutputBody, failsafeValue: sent },
+        } as unknown as Request;
+
+        const success = (await addAsync(mockRequest, mockResponse)) as SuccessResponse;
+
+        assert.equal(success.statusCode, 201);
+        assert.strictEqual(outputList.addOutputAsync.lastCall.args[0].failsafeValue, stored);
+      }
+    });
+
+    it("should return a 400 for a failsafe value that is not null or an integer from 0 to 100", async () => {
+      for (const failsafeValue of [101, -1, 50.5, "hold"]) {
+        const mockRequest = {
+          app: {
+            get: (_dependency: string) => (_dependency === "outputList" ? outputList : undefined),
+          },
+          originalUrl: "/api/v2/outputs",
+          body: { ...validOutputBody, failsafeValue },
+        } as unknown as Request;
+
+        const error = (await addAsync(mockRequest, mockResponse)) as ErrorResponse;
+
+        assert.equal(error.statusCode, 400);
+        assert.deepEqual(error.error["details"], [
+          "Invalid failsafeValue: must be null or an integer from 0 to 100",
+        ]);
+      }
+      assert.isTrue(outputList.addOutputAsync.notCalled);
     });
 
     it("should return a 400 for an empty address or an invalid device zone", async () => {
@@ -349,6 +391,7 @@ describe("OutputHandlers.ts tests", () => {
           isInvertedPwm: true,
           color: "#FF0000",
           automationTimeout: 60,
+          failsafeValue: 0,
         } as SDBOutput,
       };
       sinon.stub(outputList, "outputData").value(updatedOutput);
@@ -380,6 +423,7 @@ describe("OutputHandlers.ts tests", () => {
         isInvertedPwm: true,
         color: "#FF0000",
         automationTimeout: 60,
+        failsafeValue: 0,
         deviceZoneId: 3,
         parentOutputId: 7,
       } as SDBOutput;
@@ -420,6 +464,7 @@ describe("OutputHandlers.ts tests", () => {
       isInvertedPwm: false,
       color: "#FF0000",
       automationTimeout: 60,
+      failsafeValue: 0,
     });
 
     const updateRequest = (body: Record<string, unknown>) =>
@@ -442,6 +487,36 @@ describe("OutputHandlers.ts tests", () => {
 
       assert.equal(success.statusCode, 200);
       assert.strictEqual(outputList.updateOutputAsync.firstCall.args[0].deviceZoneId, 3);
+    });
+
+    it("should keep the failsafe value when it is not sent, and set null or a new value", async () => {
+      sinon
+        .stub(outputList, "outputData")
+        .value({ 1: { ...existingZonedOutput(), failsafeValue: 40 } });
+
+      await updateAsync(updateRequest({ name: "renamed" }), mockResponse);
+      assert.strictEqual(outputList.updateOutputAsync.lastCall.args[0].failsafeValue, 40);
+
+      await updateAsync(updateRequest({ failsafeValue: null }), mockResponse);
+      assert.isNull(outputList.updateOutputAsync.lastCall.args[0].failsafeValue);
+
+      await updateAsync(updateRequest({ failsafeValue: 100 }), mockResponse);
+      assert.strictEqual(outputList.updateOutputAsync.lastCall.args[0].failsafeValue, 100);
+    });
+
+    it("should return a 400 for an invalid failsafe value without updating", async () => {
+      sinon.stub(outputList, "outputData").value({ 1: existingZonedOutput() });
+
+      const error = (await updateAsync(
+        updateRequest({ failsafeValue: 101 }),
+        mockResponse,
+      )) as ErrorResponse;
+
+      assert.equal(error.statusCode, 400);
+      assert.deepEqual(error.error["details"], [
+        "Invalid failsafeValue: must be null or an integer from 0 to 100",
+      ]);
+      assert.isTrue(outputList.updateOutputAsync.notCalled);
     });
 
     it("should clear the device zone when an empty string is sent", async () => {
@@ -514,6 +589,7 @@ describe("OutputHandlers.ts tests", () => {
           isInvertedPwm: true,
           color: "#FF0000",
           automationTimeout: 60,
+          failsafeValue: 0,
         } as SDBOutput,
       };
       sinon.stub(outputList, "outputData").value(updatedOutput);
@@ -582,6 +658,7 @@ describe("OutputHandlers.ts tests", () => {
           isPwm: true,
           isInvertedPwm: true,
           color: "#FF0000",
+          failsafeValue: 0,
         } as SDBOutput,
       };
       sinon.stub(outputList, "outputData").value(updatedOutput);

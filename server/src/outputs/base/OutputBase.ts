@@ -25,6 +25,7 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
   state: OutputState;
   color: string;
   automationTimeout: number;
+  failsafeValue: number | null;
   readonly eventBus: IEventBus;
   readonly outputsRepository: IOutputsRepository;
   readonly outputActionsRepository: IOutputActionsRepository;
@@ -58,6 +59,7 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
     this.state = new OutputState(sdbOutput.id, outputsRepository);
     this.color = sdbOutput.color;
     this.automationTimeout = sdbOutput.automationTimeout;
+    this.failsafeValue = sdbOutput.failsafeValue === undefined ? 0 : sdbOutput.failsafeValue;
     this.eventBus = eventBus;
     this.outputsRepository = outputsRepository;
     this.outputActionsRepository = outputActionsRepository;
@@ -102,6 +104,7 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
       color,
       state,
       automationTimeout,
+      failsafeValue,
     } = this;
 
     return {
@@ -118,6 +121,7 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
       color,
       state,
       automationTimeout,
+      failsafeValue,
       actionWarnings: this.actionWarnings,
       activeConflict: this.activeConflict,
       triggeredBy: this.triggeredBy,
@@ -173,6 +177,10 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
     if (this.#actionManager) {
       this.#actionManager.automationTimeout = timeoutSeconds;
     }
+  }
+
+  updateFailsafeValue(failsafeValue: number | null): void {
+    this.failsafeValue = failsafeValue;
   }
 
   updateParentOutputId(parentOutputId: number | null): void {
@@ -245,37 +253,39 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
     }
   }
 
+  /** Returns false when `executionFnAsync` threw, so the device may not hold the value. */
   protected async executeStateHelperAsync(
     executionFnAsync: (value: number) => Promise<void>,
     forceExecution: boolean,
-  ): Promise<void> {
+  ): Promise<boolean> {
     if (!forceExecution) {
       if (this.#isExecuting) {
         this.logger.verbose(
           `Output { Model: ${this.model}, id: ${this.id} } is already updating. Skipping state execution.`,
         );
-        return;
+        return true;
       }
       if (this.value == this.state.lastValue) {
-        return;
+        return true;
       }
     }
-    const rewindValue = this.state.lastValue;
     try {
       const validatedValue = this.#validateAndFixValue(this.value);
       this.#isExecuting = true;
       if (validatedValue === undefined) {
-        return undefined;
+        return true;
       }
       this.logger.verbose(
         `Executing ${this.controlMode} state for ${this.model.toLowerCase()} id: ${this.id}, pin: ${this.pin}. New value: ${validatedValue}`,
       );
       this.state.updateLastState();
       await executionFnAsync(validatedValue);
+      return true;
     } catch (error) {
-      // Rewind state on error to ensure consistency
-      this.state.updateLastState(rewindValue);
+      // A failed write may or may not have reached the device, so the next execution writes the value again.
+      this.state.updateLastState(null);
       this.logger.error(`Error executing state for output ${this.id} - ${error}`);
+      return false;
     } finally {
       this.#isExecuting = false;
     }

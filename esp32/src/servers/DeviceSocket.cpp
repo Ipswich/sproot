@@ -13,6 +13,7 @@
 #include "crypto/PsaCrypto.h"
 #include "device/DeviceSettings.h"
 #include "otaUpdates/otaUpdates.h"
+#include "outputs/OutputSafety.h"
 #include "outputs/Pca9685.h"
 #include "sensors/SensorTask.h"
 #include "utils/DeviceIdentity.h"
@@ -166,15 +167,24 @@ namespace
         return OpOutcome::done();
       case DeviceOp::Pca9685Write:
       {
-        if (!setPCA9685Pin(request.address, request.pin, request.value))
+        Pca9685Write written = setPCA9685Pin(request.address, request.pin, request.value);
+        if (written == Pca9685Write::NotFound)
         {
           char message[48];
           snprintf(message, sizeof(message), "PCA9685 not found at address 0x%02x", request.address);
           return OpOutcome::failed(ProtocolErrorCode::NotFound, message);
         }
+        if (written == Pca9685Write::WrittenAfterReset)
+        {
+          OutputSafety::chipReset(request.address);
+        }
         result.set(serialized(pca9685WriteResult(request.address, request.pin, request.value)));
         return OpOutcome::done();
       }
+      case DeviceOp::Pca9685Failsafe:
+        OutputSafety::setFailsafe(request.address, request.pin, request.hold, request.value);
+        result.set(serialized(pca9685FailsafeResult(request.address, request.pin, request.hold, request.value)));
+        return OpOutcome::done();
       case DeviceOp::UpdateBegin:
       case DeviceOp::UpdateChunk:
       case DeviceOp::UpdateEnd:
@@ -277,6 +287,10 @@ namespace
                                                    ephemeral, ops, millis(), out);
     noiseSecureZero(key, sizeof(key));
     noiseSecureZero(&ephemeral, sizeof(ephemeral));
+    if (step.action != SessionStep::Action::Close && connection.session->established())
+    {
+      OutputSafety::heardFromSproot();
+    }
 
     switch (step.action)
     {

@@ -102,6 +102,7 @@ export default function NewOutputModal({
       pin: "0",
       isPwm: false,
       isInvertedPwm: false,
+      failsafeValue: 0,
       groupedOutputIds: [],
     } as OutputFormValues,
 
@@ -149,6 +150,10 @@ export default function NewOutputModal({
         value != null && value != undefined && value >= 0 && value <= 999999999
           ? null
           : "Must be between 0 and 999999999",
+      failsafeValue: (value: number | null | undefined) =>
+        value == null || (Number.isInteger(value) && value >= 0 && value <= 100)
+          ? null
+          : "Must be between 0 and 100",
     },
   });
 

@@ -111,6 +111,18 @@ void test_params_are_parsed()
   TEST_ASSERT_EQUAL(15, pca.pin);
   TEST_ASSERT_EQUAL(100, pca.value);
 
+  DeviceRequest failsafe =
+      parseValid("{\"id\":14,\"op\":\"pca9685Failsafe\",\"address\":\"0x41\",\"pin\":3,\"value\":25}");
+  TEST_ASSERT_TRUE(failsafe.op == DeviceOp::Pca9685Failsafe);
+  TEST_ASSERT_EQUAL_HEX8(0x41, failsafe.address);
+  TEST_ASSERT_EQUAL(3, failsafe.pin);
+  TEST_ASSERT_FALSE(failsafe.hold);
+  TEST_ASSERT_EQUAL(25, failsafe.value);
+
+  DeviceRequest hold =
+      parseValid("{\"id\":15,\"op\":\"pca9685Failsafe\",\"address\":\"0x40\",\"pin\":0,\"value\":null}");
+  TEST_ASSERT_TRUE(hold.hold);
+
   DeviceRequest begin = parseValid(
       "{\"id\":13,\"op\":\"updateBegin\",\"size\":1247365,"
       "\"sha256\":\"9f3b1f9afd7767767b5b9d1069844a6154fdbdcc36dfb3e31c0fffc5c973d530\"}");

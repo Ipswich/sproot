@@ -177,12 +177,25 @@ describe("ESP32 protocol", () => {
       ),
     );
 
-    it("rejects every event, since this protocol version defines none", () => {
+    it("rejects unknown events and non-objects", () => {
       assert.deepInclude(
         parseDeviceMessage(JSON.stringify({ event: "reading", value: 1 }), () => undefined),
         { valid: false, reason: "unknown_event" },
       );
       assert.deepInclude(validateEvent([]), { valid: false, reason: "malformed" });
+    });
+
+    it("accepts an outputsReset event as an event message", () => {
+      assert.deepEqual(
+        parseDeviceMessage(
+          JSON.stringify({ event: "outputsReset", address: "0x41" }),
+          () => undefined,
+        ),
+        {
+          valid: true,
+          value: { kind: "event", event: { event: "outputsReset", address: "0x41" } },
+        },
+      );
     });
   });
 

@@ -111,8 +111,8 @@ export class OutputGroup extends OutputBase {
     );
   }
 
-  executeStateAsync(forceExecution: boolean = false): Promise<void> {
-    return this.executeStateHelperAsync(
+  async executeStateAsync(forceExecution: boolean = false): Promise<void> {
+    await this.executeStateHelperAsync(
       (_) =>
         this.#runFunctionOnAllOutputsAsync((output) => {
           // Child outputs control their own automatic execution

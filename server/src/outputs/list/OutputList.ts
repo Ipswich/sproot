@@ -254,6 +254,19 @@ class OutputList implements AsyncDisposable {
             this.#outputs[key]!.isInvertedPwm = output.isInvertedPwm;
           }
 
+          const failsafeValueChanged = this.#outputs[key]!.failsafeValue !== output.failsafeValue;
+          if (failsafeValueChanged) {
+            changeList.push("Failsafe Value");
+          }
+          // The value the device applies depends on whether the output is PWM and inverted.
+          if (
+            failsafeValueChanged ||
+            changeList.includes("Is Pwm") ||
+            changeList.includes("Is Inverted Pwm")
+          ) {
+            this.#outputs[key]!.updateFailsafeValue(output.failsafeValue);
+          }
+
           if (this.#outputs[key]?.color != output.color) {
             changeList.push("Color");
             // Also updates color in cache

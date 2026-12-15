@@ -72,6 +72,14 @@ export interface OpDefinitions {
     params: { address: string; pin: number; value: number };
     result: { address: string; pin: number; value: number };
   };
+  /**
+   * Sets the value a channel goes to when the device has had no message from Sproot for FAILSAFE_TIMEOUT_MS.
+   * A null value leaves the channel as it is. The setting is kept until the device restarts.
+   */
+  pca9685Failsafe: {
+    params: { address: string; pin: number; value: number | null };
+    result: { address: string; pin: number; value: number | null };
+  };
   /** Starts a firmware update of `size` bytes, checked against `sha256` before the device switches to it. */
   updateBegin: {
     params: { size: number; sha256: string };
@@ -105,6 +113,7 @@ export const OPS = [
   "bme280Read",
   "ads1115Read",
   "pca9685Write",
+  "pca9685Failsafe",
   "updateBegin",
   "updateChunk",
   "updateEnd",
@@ -128,12 +137,18 @@ export interface ErrorReply {
 
 export type Reply<O extends Op = Op> = SuccessReply<O> | ErrorReply;
 
-/** Events the device sends on its own. None are defined in this protocol version. */
-export type EventDefinitions = Record<never, never>;
+/** How long the device goes without a message from Sproot before it sets each channel to its failsafe value. */
+export const FAILSAFE_TIMEOUT_MS = 60000;
+
+/** Events the device sends on its own. */
+export interface EventDefinitions {
+  /** The PCA9685 at `address` lost power or reset, so every channel on it is off until Sproot writes it again. */
+  outputsReset: { address: string };
+}
 
 export type EventName = keyof EventDefinitions;
 
-export const EVENTS = [] as const satisfies readonly EventName[];
+export const EVENTS = ["outputsReset"] as const satisfies readonly EventName[];
 
 export type DeviceEvent<E extends EventName = EventName> = {
   [K in E]: { event: K } & EventDefinitions[K];

@@ -337,6 +337,19 @@ describe("ESP32Connection.ts tests", function () {
     await waitForAsync(() => established.callCount >= 2);
   });
 
+  it("emits an outputsReset event from the device", async function () {
+    device = await FakeDevice.startAsync(KEY);
+    const { connection } = connect();
+    await waitForAsync(() => connection.status.state === "connected");
+    const event = sinon.spy();
+    connection.on("event", event);
+
+    device.sendText(JSON.stringify({ event: "outputsReset", address: "0x41" }));
+
+    await waitForAsync(() => event.called);
+    assert.deepEqual(event.firstCall.args, [{ event: "outputsReset", address: "0x41" }]);
+  });
+
   it("ignores events this protocol version does not define and stays connected", async function () {
     device = await FakeDevice.startAsync(KEY);
     const { connection, logger } = connect();

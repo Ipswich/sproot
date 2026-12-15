@@ -25,6 +25,7 @@ namespace
       {"bme280Read", DeviceOp::Bme280Read},
       {"ads1115Read", DeviceOp::Ads1115Read},
       {"pca9685Write", DeviceOp::Pca9685Write},
+      {"pca9685Failsafe", DeviceOp::Pca9685Failsafe},
       {"updateBegin", DeviceOp::UpdateBegin},
       {"updateChunk", DeviceOp::UpdateChunk},
       {"updateEnd", DeviceOp::UpdateEnd},
@@ -144,6 +145,27 @@ namespace
       if (!readInteger(m["value"], 0, 100, number))
       {
         return "value must be an integer from 0 to 100";
+      }
+      request.value = static_cast<uint8_t>(number);
+      return nullptr;
+    case DeviceOp::Pca9685Failsafe:
+      if (!readI2cAddress(m["address"], 0x40, 0x7F, request.address))
+      {
+        return "address must be 0x40 to 0x7F";
+      }
+      if (!readInteger(m["pin"], 0, 15, number))
+      {
+        return "pin must be an integer from 0 to 15";
+      }
+      request.pin = static_cast<uint8_t>(number);
+      if (hasMember(m, "value") && m["value"].isNull())
+      {
+        request.hold = true;
+        return nullptr;
+      }
+      if (!readInteger(m["value"], 0, 100, number))
+      {
+        return "value must be null or an integer from 0 to 100";
       }
       request.value = static_cast<uint8_t>(number);
       return nullptr;
@@ -439,5 +461,24 @@ std::string pca9685WriteResult(uint8_t address, uint8_t pin, uint8_t value)
   char json[64];
   std::snprintf(json, sizeof(json), "{\"address\":\"0x%02x\",\"pin\":%u,\"value\":%u}", address,
                 static_cast<unsigned>(pin), static_cast<unsigned>(value));
+  return json;
+}
+
+std::string pca9685FailsafeResult(uint8_t address, uint8_t pin, bool hold, uint8_t value)
+{
+  if (!hold)
+  {
+    return pca9685WriteResult(address, pin, value);
+  }
+  char json[64];
+  std::snprintf(json, sizeof(json), "{\"address\":\"0x%02x\",\"pin\":%u,\"value\":null}", address,
+                static_cast<unsigned>(pin));
+  return json;
+}
+
+std::string outputsResetEvent(uint8_t address)
+{
+  char json[48];
+  std::snprintf(json, sizeof(json), "{\"event\":\"outputsReset\",\"address\":\"0x%02x\"}", address);
   return json;
 }

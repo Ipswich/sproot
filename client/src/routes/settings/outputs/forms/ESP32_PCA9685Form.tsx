@@ -1,4 +1,11 @@
-import { Select, Stack, Switch } from "@mantine/core";
+import {
+  Input,
+  NumberInput,
+  SegmentedControl,
+  Select,
+  Stack,
+  Switch,
+} from "@mantine/core";
 import { UseFormReturnType } from "@mantine/form";
 import { IOutputBase } from "@sproot/common/outputs/IOutputBase";
 import { Fragment, useEffect, useState, useMemo } from "react";
@@ -19,6 +26,9 @@ export default function ESP32_PCA9685Form({
   form,
 }: ESP32_PCA9685FormProps) {
   const [isPwm, setIsPwm] = useState(selectedOutput?.isPwm ?? false);
+  const failsafeValue = form.values.failsafeValue;
+  const failsafeMode =
+    failsafeValue === null ? "hold" : failsafeValue ? "value" : "off";
   const filterUsed = selectedOutput === undefined;
   const getDevices = useQuery({
     queryKey: [
@@ -139,6 +149,45 @@ export default function ESP32_PCA9685Form({
             disabled={!isPwm}
           />
         </Stack>
+        <Input.Wrapper
+          label="Failsafe"
+          description="When Sproot stops, or the device hears nothing from it for 60 seconds"
+          error={form.errors["failsafeValue"]}
+        >
+          <SegmentedControl
+            fullWidth
+            mt={4}
+            data={[
+              { label: "Off", value: "off" },
+              { label: isPwm ? "Set value" : "On", value: "value" },
+              { label: "Hold", value: "hold" },
+            ]}
+            value={failsafeMode}
+            onChange={(mode) =>
+              form.setFieldValue(
+                "failsafeValue",
+                mode === "hold" ? null : mode === "off" ? 0 : 100,
+              )
+            }
+          />
+        </Input.Wrapper>
+        {isPwm && failsafeMode === "value" && (
+          <NumberInput
+            label="Failsafe value"
+            min={1}
+            max={100}
+            suffix="%"
+            allowDecimal={false}
+            clampBehavior="strict"
+            value={failsafeValue ?? 100}
+            onChange={(value) =>
+              form.setFieldValue(
+                "failsafeValue",
+                typeof value === "number" ? value : 100,
+              )
+            }
+          />
+        )}
       </Fragment>
     </Fragment>
   );
