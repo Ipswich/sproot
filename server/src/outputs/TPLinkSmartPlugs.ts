@@ -1,5 +1,5 @@
 import { Client, Plug } from "tplink-smarthome-api";
-import { OutputBase } from "./base/OutputBase";
+import { OutputBase, outputLogFields } from "./base/OutputBase";
 import { SDBOutput } from "@sproot/common/database/SDBOutput";
 import type { IOutputsRepository } from "../database/repositories/outputs/IOutputsRepository";
 import type { IOutputActionsRepository } from "../database/repositories/automations/actions/IOutputActionsRepository";
@@ -69,10 +69,10 @@ class TPLinkSmartPlugs extends MultiOutputBase<string[]> {
     });
 
     this.#client.on("error", (error: unknown) => {
-      this.logger.error(`TPLink Smart Plug client error: ${error}`);
+      this.logger.error(`TPLink Smart Plug client error: ${error}`, { err: error });
     });
     this.#client.on("discovery-invalid", (error: unknown) => {
-      this.logger.error(`TPLink Smart Plug client error: ${error}`);
+      this.logger.error(`TPLink Smart Plug client error: ${error}`, { err: error });
     });
     this.#client.startDiscovery({ deviceTypes: ["plug"], broadcast: this.#discoveryTarget });
   }
@@ -112,6 +112,7 @@ class TPLinkSmartPlugs extends MultiOutputBase<string[]> {
     if (this.initializingPlugs[output.address]?.includes(output.pin)) {
       this.logger.warn(
         `TPLink Smart Plug ${output.id} is already being initialized. Skipping creation.`,
+        outputLogFields(output),
       );
       return undefined;
     }
@@ -138,6 +139,7 @@ class TPLinkSmartPlugs extends MultiOutputBase<string[]> {
     } catch (error) {
       this.logger.error(
         `Error creating TPLink Smart Plug output {id: ${output.id}, name: ${output.name}}: ${error}`,
+        { ...outputLogFields(output), err: error },
       );
     } finally {
       if (Array.isArray(this.usedPins[output.address])) {
@@ -226,6 +228,7 @@ class TPLinkPlug extends OutputBase {
     if (!this.tplinkPlug) {
       this.logger.error(
         `TPLink Smart Plug ${this.id} is not currently registered. Cannot execute state.`,
+        this.logFields,
       );
       return;
     }
@@ -240,6 +243,7 @@ class TPLinkPlug extends OutputBase {
         } catch (error) {
           this.logger.error(
             `Error setting power state for TPLink Smart Plug ${this.id}: ${error}. Retrying...`,
+            { ...this.logFields, err: error },
           );
         }
       }
@@ -261,7 +265,10 @@ class TPLinkPlug extends OutputBase {
     if (this.controlMode == ControlMode.automatic) {
       // Catch this so it doesn't blow up
       this.tplinkPlug?.setPowerState(false).catch(() => {
-        this.logger.error(`Disposal error turning off TPLink Smart Plug ${this.id}`);
+        this.logger.error(
+          `Disposal error turning off TPLink Smart Plug ${this.id}`,
+          this.logFields,
+        );
       });
     }
   }
@@ -332,6 +339,7 @@ class TPLinkPlug extends OutputBase {
       } catch (error) {
         this.logger.error(
           `Error updating state for TPLink Smart Plug {id: ${this.id}}: ${error}. Retrying (${retryCount}). . .`,
+          { ...this.logFields, err: error },
         );
       }
     }
@@ -339,6 +347,7 @@ class TPLinkPlug extends OutputBase {
     if (retryCount >= 3) {
       this.logger.error(
         `POTENTIAL STATE MISMATCH DETECTED! TPLink Smart Plug {id: ${this.id}} failed to update from power update event after 3 tries!`,
+        this.logFields,
       );
     }
   }

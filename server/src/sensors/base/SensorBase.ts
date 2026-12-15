@@ -7,6 +7,20 @@ import winston from "winston";
 import { SensorCache } from "./SensorCache";
 import { Models } from "@sproot/common/sensors/Models";
 
+/** Fields that identify a sensor in structured logs. */
+export function sensorLogFields(
+  sensor: Pick<SDBSensor, "id" | "model" | "address" | "subcontrollerId">,
+): Record<string, string | number> {
+  return {
+    "sproot.sensor.id": sensor.id,
+    "sproot.sensor.model": sensor.model,
+    ...(sensor.address != null ? { "sproot.sensor.address": sensor.address } : {}),
+    ...(sensor.subcontrollerId != null
+      ? { "sproot.subcontroller.id": sensor.subcontrollerId }
+      : {}),
+  };
+}
+
 export abstract class SensorBase implements ISensorBase, AsyncDisposable {
   readonly id: number;
   readonly model: keyof typeof Models;
@@ -77,13 +91,17 @@ export abstract class SensorBase implements ISensorBase, AsyncDisposable {
         } catch (err) {
           this.logger.error(
             `Error taking reading for sensor {${this.model}, id: ${this.id}, address: ${this.address}}. ${err}`,
+            { ...this.logFields, err },
           );
         } finally {
           this.#isTakingReading = false;
         }
       }, maxSensorReadTime);
     } catch (err) {
-      this.logger.error(`Failed to create ${this.model} sensor ${this.id}. ${err}`);
+      this.logger.error(`Failed to create ${this.model} sensor ${this.id}. ${err}`, {
+        ...this.logFields,
+        err,
+      });
       return null;
     } finally {
       profiler.done({
@@ -92,6 +110,10 @@ export abstract class SensorBase implements ISensorBase, AsyncDisposable {
       });
     }
     return this;
+  }
+
+  get logFields(): Record<string, string | number> {
+    return sensorLogFields(this);
   }
 
   updateName(name: string): void {
@@ -171,7 +193,10 @@ export abstract class SensorBase implements ISensorBase, AsyncDisposable {
     try {
       await this.sensorsRepository.addSensorReadingAsync(this);
     } catch (error) {
-      this.logger.error(`Error adding reading to database for sensor ${this.id}: ${error}`);
+      this.logger.error(`Error adding reading to database for sensor ${this.id}: ${error}`, {
+        ...this.logFields,
+        err: error,
+      });
     }
   };
 

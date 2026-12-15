@@ -84,6 +84,7 @@ export class SystemRepository extends BaseKnexRepository implements ISystemRepos
         } catch (cleanupError) {
           logger.error(
             `Failed to clean up orphaned databases after restore error: ${(cleanupError as Error).message}`,
+            { err: cleanupError },
           );
         }
       }
@@ -103,7 +104,10 @@ export class SystemRepository extends BaseKnexRepository implements ISystemRepos
       await this.dropDatabaseIfExistsAsync(host, port, user, password, oldDbName, logger);
       logger.info(`Deleted old database: ${oldDbName}`);
     } catch (err) {
-      logger.error(`Failed to delete old database ${oldDbName}:`, err);
+      logger.error(`Failed to delete old database ${oldDbName}: ${err}`, {
+        "sproot.database.name": oldDbName,
+        err,
+      });
     }
   }
 
@@ -132,7 +136,10 @@ export class SystemRepository extends BaseKnexRepository implements ISystemRepos
           logger.info(`Refreshed ${result.tableName}: ${result.minStart} to ${result.maxEnd}`);
         }
       } catch (error) {
-        logger.error(`Failed to refresh aggregate table ${aggregateTable.name}:`, error);
+        logger.error(`Failed to refresh aggregate table ${aggregateTable.name}: ${error}`, {
+          "sproot.database.table": aggregateTable.name,
+          err: error,
+        });
       }
     }
 
@@ -197,7 +204,10 @@ export class SystemRepository extends BaseKnexRepository implements ISystemRepos
         refreshed.maxEnd = endStr;
       }
     } catch (error) {
-      logger.error(`Failed to refresh ${tableName} chunk ${startStr} to ${endStr}:`, error);
+      logger.error(`Failed to refresh ${tableName} chunk ${startStr} to ${endStr}: ${error}`, {
+        "sproot.database.table": tableName,
+        err: error,
+      });
     }
   }
 

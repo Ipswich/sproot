@@ -83,7 +83,10 @@ class ESP32_BME280 extends SensorBase {
       this.lastReading[ReadingType.temperature] = undefined;
       this.lastReading[ReadingType.humidity] = undefined;
       this.lastReading[ReadingType.pressure] = undefined;
-      this.logger.error(`Failed to read ESP32_BME280 sensor ${this.id}. ${err}`);
+      this.logger.error(`Failed to read ESP32_BME280 sensor ${this.id}. ${err}`, {
+        ...this.logFields,
+        err: err,
+      });
     }
     profiler.done({
       message: `Reading time for sensor {ESP32_BME280, id: ${this.id}, address: ${this.address}`,

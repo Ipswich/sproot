@@ -1,4 +1,4 @@
-import { OutputBase } from "./base/OutputBase";
+import { OutputBase, outputLogFields } from "./base/OutputBase";
 import { SDBOutput } from "@sproot/common/database/SDBOutput";
 import { SDBSubcontroller } from "@sproot/common/database/SDBSubcontroller";
 import type { IOutputsRepository } from "../database/repositories/outputs/IOutputsRepository";
@@ -47,7 +47,10 @@ class ESP32_PCA9685 extends MultiOutputBase {
 
   async createOutputAsync(output: SDBOutput): Promise<OutputBase | undefined> {
     if (output.subcontrollerId == undefined) {
-      this.logger.error(`ESP32_PCA9685 Output ${output.id} is missing subcontrollerId.`);
+      this.logger.error(
+        `ESP32_PCA9685 Output ${output.id} is missing subcontrollerId.`,
+        outputLogFields(output),
+      );
       return undefined;
     }
     const subcontroller = (await this.subcontrollersRepository.getAllAsync()).find(
@@ -56,6 +59,7 @@ class ESP32_PCA9685 extends MultiOutputBase {
     if (subcontroller == null) {
       this.logger.error(
         `ESP32_PCA9685 Output ${output.id} references non-existent subcontrollerId ${output.subcontrollerId}.`,
+        outputLogFields(output),
       );
       return undefined;
     }
@@ -200,6 +204,7 @@ class ESP32_PCA9685Output extends OutputBase {
     if (ipAddress == null) {
       this.logger.error(
         `Failed to set PCA9685 output ${this.outputData.id} value. Unable to resolve hostname ${this.subcontroller.hostName}.`,
+        this.logFields,
       );
       return;
     }

@@ -10,7 +10,7 @@ import { ISensorBase } from "@sproot/common/sensors/ISensorBase";
 import { SDBSensor } from "@sproot/common/database/SDBSensor";
 import { ISensorsRepository } from "../../database/repositories/sensors/ISensorsRepository";
 import { ISubcontrollersRepository } from "../../database/repositories/subcontrollers/ISubcontrollersRepository";
-import { SensorBase } from "../base/SensorBase";
+import { SensorBase, sensorLogFields } from "../base/SensorBase";
 import winston from "winston";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import { Models } from "@sproot/common/sensors/Models";
@@ -218,6 +218,7 @@ class SensorList {
             this.#createSensorAsync(sensor).catch((err) =>
               this.#logger.error(
                 `Could not build sensor {model: ${sensor.model}, id: ${sensor.id}}. ${err}`,
+                { ...sensorLogFields(sensor), err },
               ),
             ),
           );
@@ -239,6 +240,7 @@ class SensorList {
               `Could not delete sensor {model: ${this.#sensors[key]?.model}, id: ${
                 this.#sensors[key]?.id
               }}. ${err}`,
+              { ...this.#sensors[key]?.logFields, err },
             );
           }
         }
@@ -333,7 +335,7 @@ class SensorList {
     for (const key in this.#sensors) {
       promises.push(
         fn(this.#sensors[key] as SensorBase).catch((err) => {
-          this.#logger.error(err);
+          this.#logger.error(`${err}`, { ...this.#sensors[key]?.logFields, err });
         }),
       );
     }

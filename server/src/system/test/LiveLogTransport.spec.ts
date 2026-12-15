@@ -114,6 +114,7 @@ describe("LiveLogTransport", () => {
       levelLabel: "INFO",
       colorize: true,
       context: "test-context",
+      err: new Error("boom"),
       customKey: "should-appear",
     };
 
@@ -122,6 +123,22 @@ describe("LiveLogTransport", () => {
       assert.deepEqual(event.payload.metadata, {
         customKey: "should-appear",
       });
+      done();
+    });
+  });
+
+  it("leaves structured telemetry fields out of metadata", (done) => {
+    const info = {
+      level: "error",
+      message: "Failed to read ESP32_BME280 sensor 7.",
+      "sproot.sensor.id": 7,
+      "sproot.subcontroller.id": 2,
+      durationMs: 12,
+    };
+
+    transport.log(info, () => {
+      const event = getPublishedEvent();
+      assert.deepEqual(event.payload.metadata, { durationMs: 12 });
       done();
     });
   });

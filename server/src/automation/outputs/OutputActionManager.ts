@@ -101,6 +101,7 @@ export class OutputActionManager implements Disposable {
         .catch((error) => {
           this.#logger.error(
             `Error handling automation event for output ${this.#outputId} - ${error}`,
+            { "sproot.output.id": this.#outputId, err: error },
           );
         });
     };
@@ -179,7 +180,10 @@ export class OutputActionManager implements Disposable {
       this.#actionWarnings = this.#buildActionWarnings(Array.from(this.#actionMap.values()));
       this.#activeConflict = null;
     } catch (error) {
-      this.#logger.error(`Error reloading actions for output ${this.#outputId} - ${error}`);
+      this.#logger.error(`Error reloading actions for output ${this.#outputId} - ${error}`, {
+        "sproot.output.id": this.#outputId,
+        err: error,
+      });
     }
   }
 
@@ -304,6 +308,12 @@ export class OutputActionManager implements Disposable {
               (action) => `${action.payload.automationName}=${action.value} (${action.precedence})`,
             )
             .join(", ")}`,
+        {
+          "sproot.output.id": this.#outputId,
+          "sproot.automation.ids": highestPriorityActions.map(
+            (action) => action.payload.automationId,
+          ),
+        },
       );
       resolvedValue = undefined;
       if (resolvedValue !== this.#lastActionValue) {

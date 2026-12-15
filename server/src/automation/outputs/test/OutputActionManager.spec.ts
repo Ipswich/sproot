@@ -176,7 +176,12 @@ describe("OutputActionManager.ts tests", () => {
         conditions: { allOf: [], anyOf: [], oneOf: [] },
       });
 
-      await publishAutomationEventAsync(eventBus, triggeredAutomations);
+      const warn = sinon.spy(mockLogger, "warn") as unknown as sinon.SinonSpy;
+      try {
+        await publishAutomationEventAsync(eventBus, triggeredAutomations);
+      } finally {
+        warn.restore();
+      }
 
       assert.isUndefined(manager.lastResult);
       assert.deepEqual(manager.activeConflict, {
@@ -186,6 +191,12 @@ describe("OutputActionManager.ts tests", () => {
           { automationId: 2, automationName: "automation2", value: 75 },
         ],
       });
+      assert.isTrue(
+        warn.calledWith(sinon.match(/^Collision detected on output 1: /), {
+          "sproot.output.id": 1,
+          "sproot.automation.ids": [1, 2],
+        }),
+      );
     });
 
     it("should ignore lower-precedence disagreements when higher-precedence actions agree", async () => {

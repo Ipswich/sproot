@@ -206,6 +206,15 @@ describe("ESP32_BME280.ts tests", function () {
     assert.isUndefined(bme280Sensor2!.lastReading[ReadingType.temperature]);
     assert.isUndefined(bme280Sensor2!.lastReading[ReadingType.humidity]);
     assert.isUndefined(bme280Sensor2!.lastReading[ReadingType.pressure]);
+    assert.isTrue(
+      loggerSpy.calledWith(sinon.match("Failed to read ESP32_BME280 sensor 1."), {
+        "sproot.sensor.id": 1,
+        "sproot.sensor.model": "ESP32_BME280",
+        "sproot.sensor.address": "0x76",
+        "sproot.subcontroller.id": 1,
+        err: sinon.match.instanceOf(Error),
+      }),
+    );
 
     scope.done();
   });

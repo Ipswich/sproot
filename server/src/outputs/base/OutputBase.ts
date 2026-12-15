@@ -11,6 +11,21 @@ import { Models } from "@sproot/common/outputs/Models";
 import { toDbDate } from "../../utils/dateUtils";
 import { IEventBus } from "../../eventbus/IEventBus";
 
+/** Fields that identify an output in structured logs. */
+export function outputLogFields(
+  output: Pick<SDBOutput, "id" | "model" | "address" | "pin" | "subcontrollerId">,
+): Record<string, string | number> {
+  return {
+    "sproot.output.id": output.id,
+    "sproot.output.model": output.model,
+    ...(output.address ? { "sproot.output.address": output.address } : {}),
+    ...(output.pin ? { "sproot.output.pin": output.pin } : {}),
+    ...(output.subcontrollerId != null
+      ? { "sproot.subcontroller.id": output.subcontrollerId }
+      : {}),
+  };
+}
+
 export abstract class OutputBase implements IOutputBase, AsyncDisposable {
   readonly id: number;
   readonly model: keyof typeof Models;
@@ -65,6 +80,10 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
     this.#cache = new OutputCache(maxCacheSize, outputsRepository, logger);
     this.#initialCacheLookback = initialCacheLookback;
     this.#cacheBucketMinutes = cacheBucketMinutes;
+  }
+
+  get logFields(): Record<string, string | number> {
+    return outputLogFields(this);
   }
 
   get value(): number {
@@ -214,7 +233,10 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
     try {
       await this.state.addCurrentStateToDatabaseAsync();
     } catch (error) {
-      this.logger.error(`Error adding state to database for output ${this.id}: ${error}`);
+      this.logger.error(`Error adding state to database for output ${this.id}: ${error}`, {
+        ...this.logFields,
+        err: error,
+      });
     }
   }
 
@@ -241,7 +263,10 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
         `Loaded cached states for output {id: ${this.id}}. Cache size - ${this.#cache.get().length}`,
       );
     } catch (err) {
-      this.logger.error(`Failed to load cached states for {id: ${this.id}}. ${err}`);
+      this.logger.error(`Failed to load cached states for {id: ${this.id}}. ${err}`, {
+        ...this.logFields,
+        err,
+      });
     }
   }
 
@@ -275,7 +300,10 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
     } catch (error) {
       // Rewind state on error to ensure consistency
       this.state.updateLastState(rewindValue);
-      this.logger.error(`Error executing state for output ${this.id} - ${error}`);
+      this.logger.error(`Error executing state for output ${this.id} - ${error}`, {
+        ...this.logFields,
+        err: error,
+      });
     } finally {
       this.#isExecuting = false;
     }
@@ -299,7 +327,10 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
 
   #validateAndFixValue(value: number): number | undefined {
     if (!this.isPwm && value != 0 && value != 100) {
-      this.logger.error(`Could not set PWM for Output ${this.id}. Output is not a PWM output`);
+      this.logger.error(
+        `Could not set PWM for Output ${this.id}. Output is not a PWM output`,
+        this.logFields,
+      );
       return;
     }
     return this.isInvertedPwm ? 100 - value : value;

@@ -85,7 +85,10 @@ export class ESP32_ADS1115 extends SensorBase {
       ).toString();
       this.lastReadingTime = new Date();
     } catch (error) {
-      this.logger.error(`Failed to read ESP32_ADS1115 sensor ${this.id}. ${error}`);
+      this.logger.error(`Failed to read ESP32_ADS1115 sensor ${this.id}. ${error}`, {
+        ...this.logFields,
+        err: error,
+      });
     }
   }
 }

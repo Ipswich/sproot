@@ -50,7 +50,9 @@ describe("CronJobs", () => {
 
       assert.equal(purgeAsync.callCount, 1);
       assert.isTrue(
-        logger.warn.calledWith("History purge cron skipped: previous job still running."),
+        logger.warn.calledWith("History purge cron skipped: previous job still running.", {
+          "sproot.cron.job": "history-purge",
+        }),
       );
 
       await job.stop();
@@ -64,7 +66,12 @@ describe("CronJobs", () => {
       await clock.tickAsync(110_000);
 
       assert.equal(purgeAsync.callCount, 2);
-      assert.isTrue(logger.error.calledWith("Exception in history purge loop: Error: DB Error"));
+      assert.isTrue(
+        logger.error.calledWith("Exception in history purge loop: Error: DB Error", {
+          "sproot.cron.job": "history-purge",
+          err: sinon.match.instanceOf(Error).and(sinon.match.has("message", "DB Error")),
+        }),
+      );
 
       await job.stop();
     });

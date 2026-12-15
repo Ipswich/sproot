@@ -14,7 +14,11 @@ const RESERVED_KEYS = new Set([
   "levelLabel",
   "colorize",
   "context",
+  "err",
 ]);
+
+/** Structured fields meant for telemetry, which the live log view leaves out. */
+const TELEMETRY_FIELD_PREFIX = "sproot.";
 
 export class LiveLogTransport extends TransportStream {
   #eventBus: IEventBus;
@@ -37,7 +41,7 @@ export class LiveLogTransport extends TransportStream {
       const metadata: Record<string, unknown> = {};
 
       for (const [key, value] of Object.entries(infoCopy)) {
-        if (RESERVED_KEYS.has(key)) {
+        if (RESERVED_KEYS.has(key) || key.startsWith(TELEMETRY_FIELD_PREFIX)) {
           continue;
         }
         metadata[key] = value;

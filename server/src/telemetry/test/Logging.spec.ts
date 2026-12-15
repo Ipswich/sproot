@@ -86,6 +86,25 @@ describe("Telemetry logging", () => {
     assert.equal(records[0]!.attributes["sensorId"], 3);
   });
 
+  it("sends structured fields as attributes and an err field as the exception", () => {
+    const logger = createLogger(new RecordingTransport());
+    const error = new TypeError("fetch failed");
+
+    logger.error("Failed to read ESP32_BME280 sensor 7. TypeError: fetch failed", {
+      "sproot.sensor.id": 7,
+      "sproot.subcontroller.id": 2,
+      err: error,
+    });
+
+    const attributes = logExporter.getFinishedLogRecords()[0]!.attributes;
+    assert.equal(attributes["sproot.sensor.id"], 7);
+    assert.equal(attributes["sproot.subcontroller.id"], 2);
+    assert.equal(attributes["exception.type"], "TypeError");
+    assert.equal(attributes["exception.message"], "fetch failed");
+    assert.equal(attributes["exception.stacktrace"], error.stack);
+    assert.notProperty(attributes, "err");
+  });
+
   it("links a log written inside a span to that span's trace", () => {
     const logger = createLogger(new RecordingTransport());
 
