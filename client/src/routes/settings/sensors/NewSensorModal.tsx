@@ -143,6 +143,11 @@ export default function NewSensorModal({
     },
   });
 
+  const resetForm = () => {
+    newSensorForm.reset();
+    newSensorForm.setFieldValue("color", randomDefaultColor());
+  };
+
   return (
     <Fragment>
       <Modal
@@ -158,7 +163,7 @@ export default function NewSensorModal({
         opened={modalOpened}
         onClose={() => {
           closeModal();
-          newSensorForm.reset();
+          resetForm();
         }}
         title="Add Sensor"
       >
@@ -166,7 +171,7 @@ export default function NewSensorModal({
           onSubmit={newSensorForm.onSubmit(async (values) => {
             await addSensorMutation.mutateAsync(values as ISensorBase);
             closeModal();
-            newSensorForm.reset();
+            resetForm();
           })}
         >
           <Stack gap="sm">

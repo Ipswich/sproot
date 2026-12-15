@@ -29,6 +29,9 @@ export default function ESP32_PCA9685Form({
   const failsafeValue = form.values.failsafeValue;
   const failsafeMode =
     failsafeValue === null ? "hold" : failsafeValue ? "value" : "off";
+  const [failsafeInput, setFailsafeInput] = useState<string | number>(
+    failsafeValue || 100,
+  );
   const filterUsed = selectedOutput === undefined;
   const getDevices = useQuery({
     queryKey: [
@@ -151,7 +154,7 @@ export default function ESP32_PCA9685Form({
         </Stack>
         <Input.Wrapper
           label="Failsafe"
-          description="When Sproot stops, or the device hears nothing from it for 60 seconds"
+          description="What the output does when the device hears nothing from Sproot for 60 seconds"
           error={form.errors["failsafeValue"]}
         >
           <SegmentedControl
@@ -163,29 +166,33 @@ export default function ESP32_PCA9685Form({
               { label: "Hold", value: "hold" },
             ]}
             value={failsafeMode}
-            onChange={(mode) =>
+            onChange={(mode) => {
               form.setFieldValue(
                 "failsafeValue",
                 mode === "hold" ? null : mode === "off" ? 0 : 100,
-              )
-            }
+              );
+              setFailsafeInput(100);
+            }}
           />
         </Input.Wrapper>
         {isPwm && failsafeMode === "value" && (
           <NumberInput
             label="Failsafe value"
+            maw={160}
             min={1}
             max={100}
             suffix="%"
             allowDecimal={false}
-            clampBehavior="strict"
-            value={failsafeValue ?? 100}
-            onChange={(value) =>
-              form.setFieldValue(
-                "failsafeValue",
-                typeof value === "number" ? value : 100,
-              )
-            }
+            allowNegative={false}
+            clampBehavior="blur"
+            value={failsafeInput}
+            onChange={(value) => {
+              setFailsafeInput(value);
+              if (typeof value === "number" && value >= 1 && value <= 100) {
+                form.setFieldValue("failsafeValue", value);
+              }
+            }}
+            onBlur={() => setFailsafeInput(form.values.failsafeValue ?? 100)}
           />
         )}
       </Fragment>

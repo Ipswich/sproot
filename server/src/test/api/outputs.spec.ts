@@ -289,6 +289,34 @@ describe("API Tests", function () {
             assert.strictEqual(app.get("outputList").outputs[createdOutputId].failsafeValue, 0);
           });
 
+          it("should store a failsafe value of null (hold) on create", async () => {
+            const response = await request(server)
+              .post("/api/v2/outputs")
+              .send({
+                model: "PCA9685",
+                address: "0x40",
+                name: "Hold Failsafe Output",
+                pin: "2",
+                isPwm: true,
+                isInvertedPwm: false,
+                color: "#82c91e",
+                automationTimeout: 1,
+                failsafeValue: null,
+              })
+              .expect(201);
+            const holdOutputId = response.body["content"].data.id;
+            try {
+              const getResponse = await request(server)
+                .get(`/api/v2/outputs/${holdOutputId}`)
+                .expect(200);
+              assert.isNull(getResponse.body["content"].data[0].failsafeValue);
+              const rows = await app.get(DI_KEYS.SprootDB).outputs.getByIdAsync(holdOutputId);
+              assert.isNull(rows[0].failsafeValue);
+            } finally {
+              await request(server).delete(`/api/v2/outputs/${holdOutputId}`).expect(200);
+            }
+          });
+
           it("should return 400 for an invalid failsafe value", async () => {
             const response = await request(server)
               .post("/api/v2/outputs")

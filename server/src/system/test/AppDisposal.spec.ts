@@ -85,6 +85,30 @@ describe("AppDisposal", () => {
     assert.isTrue(knexConnection.destroy.calledOnce);
   });
 
+  it("disposes once when called again before the first disposal finishes", async () => {
+    let finishOutputs: () => void = () => {};
+    const outputList = {
+      [Symbol.asyncDispose]: sinon
+        .stub()
+        .returns(new Promise<void>((resolve) => (finishOutputs = resolve))),
+    };
+    const esp32Connections = createAsyncDisposable();
+    app.set(DI_KEYS.OutputList, outputList);
+    app.set(DI_KEYS.ESP32Connections, esp32Connections);
+    app.set(DI_KEYS.KnexConnection, knexConnection);
+
+    const first = disposeAppAsync(app);
+    const second = disposeAppAsync(app);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.isTrue(esp32Connections[Symbol.asyncDispose].notCalled);
+
+    finishOutputs();
+    await Promise.all([first, second]);
+    assert.isTrue(outputList[Symbol.asyncDispose].calledOnce);
+    assert.isTrue(esp32Connections[Symbol.asyncDispose].calledOnce);
+    assert.isTrue(knexConnection.destroy.calledOnce);
+  });
+
   it("logs a failed disposal and still closes the database", async () => {
     const logger = { error: sinon.stub() };
     const disposalError = new Error("camera failed to stop");

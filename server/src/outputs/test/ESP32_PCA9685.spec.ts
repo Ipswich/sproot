@@ -821,25 +821,29 @@ describe("ESP32_PCA9685.ts tests", function () {
       assert.isNull(output.failsafeValue);
     });
 
-    it("leaves a held output alone on dispose and clears its failsafe", async function () {
-      const { requestStub, output } = await setupAsync({ failsafeValue: null });
+    it("turns an output off on dispose and clears its failsafe, whatever its failsafe value", async function () {
+      for (const failsafeValue of [null, 35]) {
+        const { requestStub, output } = await setupAsync({ failsafeValue });
 
-      await output[Symbol.asyncDispose]();
+        await output[Symbol.asyncDispose]();
 
-      assert.deepEqual(requestStub.args, [
-        [1, "pca9685Failsafe", { address: "0x40", pin: 4, value: null }],
-      ]);
-    });
-
-    it("puts an output in its failsafe state on dispose", async function () {
-      const { requestStub, output } = await setupAsync({ failsafeValue: 35 });
-
-      await output[Symbol.asyncDispose]();
-
-      assert.deepEqual(requestStub.args, [
-        [1, "pca9685Write", { address: "0x40", pin: 4, value: 35 }],
-        [1, "pca9685Failsafe", { address: "0x40", pin: 4, value: null }],
-      ]);
+        assert.deepEqual(requestStub.args, [
+          [1, "pca9685Write", { address: "0x40", pin: 4, value: 0 }],
+          [1, "pca9685Failsafe", { address: "0x40", pin: 4, value: null }],
+        ]);
+        sinon.restore();
+        sinon.stub(mockSubcontrollersRepo, "getAllAsync").resolves([
+          {
+            id: 1,
+            type: "ESP32",
+            hostName: "sproot-device.local",
+            name: "PCA9685 Controller",
+            deviceKey: null,
+            pendingDeviceKey: null,
+            hotspotPassword: null,
+          },
+        ]);
+      }
     });
 
     it("does not resync an output with an invalid pin", async function () {

@@ -157,6 +157,11 @@ export default function NewOutputModal({
     },
   });
 
+  const resetForm = () => {
+    newOutputForm.reset();
+    newOutputForm.setFieldValue("color", randomDefaultColor());
+  };
+
   useEffect(() => {
     if (newOutputForm.values.model === Models.OUTPUT_GROUP) {
       if (newOutputForm.values.automationTimeout !== 0) {
@@ -181,7 +186,7 @@ export default function NewOutputModal({
         opened={modalOpened}
         onClose={() => {
           closeModal();
-          newOutputForm.reset();
+          resetForm();
         }}
         title="Add Output"
       >
@@ -207,7 +212,7 @@ export default function NewOutputModal({
               );
             }
             closeModal();
-            newOutputForm.reset();
+            resetForm();
           })}
         >
           <Stack gap="sm">

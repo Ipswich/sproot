@@ -260,23 +260,18 @@ class ESP32_PCA9685Output extends OutputBase {
     }
   }
 
-  /** Puts the channel in its failsafe state and clears its failsafe on the device, which then holds that state. */
+  /** Turns the channel off, as other outputs do on shutdown or delete, and clears its failsafe on the device. */
   override async [Symbol.asyncDispose](): Promise<void> {
     this.#disposed = true;
     this.#endResyncWait?.();
     this.#esp32Connections.off("established", this.#onEstablished);
     this.#esp32Connections.off("event", this.#onEvent);
     await super[Symbol.asyncDispose]();
-    const failsafeValue = this.#deviceFailsafeValue();
     try {
-      if (failsafeValue !== null) {
-        await this.#setPCA9685ValueAsync(failsafeValue);
-      }
+      await this.#setPCA9685ValueAsync(0);
       await this.#sendFailsafeAsync(null);
     } catch (error) {
-      this.logger.warn(
-        `Failed to put PCA9685 output ${this.outputData.id} in its failsafe state. ${error}`,
-      );
+      this.logger.warn(`Failed to turn off PCA9685 output ${this.outputData.id}. ${error}`);
     }
   }
 
