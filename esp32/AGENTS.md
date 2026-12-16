@@ -53,6 +53,7 @@ These come from the Noise spike on a real board:
 - Sensor reads never run in a request handler: the DS18B20 conversion alone takes 750 ms. Ops answer from `SensorCache`, and the first request for a sensor waits for its first read.
 - The PSA wrapper passes a valid pointer for every empty buffer, since the ESP32's GCM driver rejects a null one even at length 0. A boot self-test in the key generation task runs the Noise test vector and an empty payload on PSA.
 - X25519 takes about 134 ms in software, so the next ephemeral key pair is generated in the background after each handshake.
+- A recorded first handshake message can be replayed to complete a handshake, so a session replaces the others, receives events and counts as hearing from Sproot (which holds off the output failsafe) only once its first message after the handshake decrypts (`DeviceSession::confirmed()`).
 - Every closed session is logged with its reason, and the reason goes in the WebSocket close frame.
 - A device with no key refuses every handshake. Wi-Fi modem sleep stays off.
 

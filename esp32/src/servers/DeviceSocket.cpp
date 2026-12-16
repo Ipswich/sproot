@@ -145,10 +145,24 @@ namespace
     }
   }
 
+  /** Makes `generation` the session that receives events and deferred replies, and drops the old session's waits. */
+  void activate(uint32_t generation)
+  {
+    activeGeneration = generation;
+    sensorCache.clearWaiting();
+  }
+
   class Ops : public DeviceOps
   {
   public:
     uint32_t generation = 0;
+    bool confirmedNow = false;
+
+    void sessionConfirmed() override
+    {
+      confirmedNow = true;
+      activate(generation);
+    }
 
     OpOutcome handle(const DeviceRequest &request, JsonVariant result) override
     {
@@ -236,7 +250,8 @@ namespace
     return true;
   }
 
-  void onEstablished(Connection &connection, uint32_t startedAt, std::vector<PendingClose> &closes)
+  /** Discards the ephemeral key pair a handshake used, and has the key generation task make the next one. */
+  void rotateEphemeral()
   {
     ephemeralReady = false;
     noiseSecureZero(&nextEphemeral, sizeof(nextEphemeral));
@@ -244,10 +259,11 @@ namespace
     {
       xTaskNotifyGive(keygenTask);
     }
+  }
 
-    uint32_t clientId = connection.clientId;
-    activeGeneration = connection.generation;
-    sensorCache.clearWaiting();
+  /** Closes every session but `clientId`'s, once its first message shows it is Sproot. */
+  void replaceOthers(uint32_t clientId, std::vector<PendingClose> &closes)
+  {
     std::vector<uint32_t> others;
     for (const Connection &other : connections)
     {
@@ -260,7 +276,6 @@ namespace
     {
       markClosed(closes, other, SessionCloseReason::Replaced);
     }
-    Serial.printf("session %u established in %u ms\n", (unsigned)clientId, (unsigned)(millis() - startedAt));
   }
 
   /** Runs a complete message through the session. Returns true when `out` holds a frame to send. */
@@ -280,14 +295,27 @@ namespace
 
     uint8_t key[32];
     bool hasKey = DeviceSettings::deviceKey(key);
+    DeviceSession &session = *connection.session;
     ops.generation = connection.generation;
+    ops.confirmedNow = false;
     std::vector<uint8_t> message;
     message.swap(connection.buffer);
-    SessionStep step = connection.session->receive(message.data(), message.size(), hasKey ? key : nullptr,
-                                                   ephemeral, ops, millis(), out);
+    SessionStep step =
+        session.receive(message.data(), message.size(), hasKey ? key : nullptr, ephemeral, ops, millis(), out);
     noiseSecureZero(key, sizeof(key));
     noiseSecureZero(&ephemeral, sizeof(ephemeral));
-    if (step.action != SessionStep::Action::Close && connection.session->established())
+
+    if (step.established)
+    {
+      rotateEphemeral();
+      Serial.printf("session %u handshake done in %u ms\n", (unsigned)clientId, (unsigned)(millis() - startedAt));
+    }
+    if (ops.confirmedNow)
+    {
+      Serial.printf("session %u confirmed\n", (unsigned)clientId);
+      replaceOthers(clientId, closes);
+    }
+    if (step.action != SessionStep::Action::Close && session.confirmed())
     {
       OutputSafety::heardFromSproot();
     }
@@ -301,10 +329,6 @@ namespace
       return false;
     case SessionStep::Action::Send:
       break;
-    }
-    if (step.established)
-    {
-      onEstablished(connection, startedAt, closes);
     }
     return true;
   }

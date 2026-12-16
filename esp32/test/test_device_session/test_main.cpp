@@ -17,7 +17,16 @@ class EchoOps : public DeviceOps
 {
 public:
   int calls = 0;
+  int confirmations = 0;
+  /** The number of requests handled when the session was confirmed, or -1 before then. */
+  int callsAtConfirmation = -1;
   bool defer = false;
+
+  void sessionConfirmed() override
+  {
+    confirmations++;
+    callsAtConfirmation = calls;
+  }
 
   OpOutcome handle(const DeviceRequest &request, JsonVariant result) override
   {
@@ -124,6 +133,8 @@ void test_an_invalid_request_gets_an_error_reply()
   TEST_ASSERT_EQUAL_STRING("{\"id\":8,\"error\":{\"code\":\"unknown_op\",\"message\":\"unknown op\"}}",
                            initiator.decrypt(out).c_str());
   TEST_ASSERT_EQUAL(0, ops.calls);
+  TEST_ASSERT_TRUE_MESSAGE(session.confirmed(), "a request that decrypts confirms the session even when invalid");
+  TEST_ASSERT_EQUAL(1, ops.confirmations);
 }
 
 void test_a_deferred_reply_sends_nothing_then_encrypts_later()
@@ -206,6 +217,85 @@ void test_a_message_that_fails_to_decrypt_closes_the_session()
   TEST_ASSERT_TRUE(step.action == SessionStep::Action::Close);
   TEST_ASSERT_TRUE(step.reason == SessionCloseReason::DecryptFailed);
   TEST_ASSERT_EQUAL(0, ops.calls);
+  TEST_ASSERT_FALSE(session.confirmed());
+  TEST_ASSERT_EQUAL(0, ops.confirmations);
+}
+
+void test_the_handshake_alone_does_not_confirm_the_session()
+{
+  DeviceSession session(crypto, 0);
+  Initiator initiator(kKey);
+  EchoOps ops;
+  establish(session, initiator, ops);
+  TEST_ASSERT_FALSE(session.confirmed());
+  TEST_ASSERT_EQUAL(0, ops.confirmations);
+}
+
+void test_the_first_request_confirms_the_session_before_it_is_handled()
+{
+  DeviceSession session(crypto, 0);
+  Initiator initiator(kKey);
+  EchoOps ops;
+  establish(session, initiator, ops);
+
+  std::vector<uint8_t> request = initiator.encrypt("{\"id\":1,\"op\":\"hello\"}"), out;
+  session.receive(request.data(), request.size(), kKey, ephemeral, ops, 0, out);
+  TEST_ASSERT_TRUE(session.confirmed());
+  TEST_ASSERT_EQUAL(1, ops.confirmations);
+  TEST_ASSERT_EQUAL_MESSAGE(0, ops.callsAtConfirmation, "the session is confirmed before its first request runs");
+  TEST_ASSERT_EQUAL(1, ops.calls);
+
+  request = initiator.encrypt("{\"id\":2,\"op\":\"ping\"}");
+  session.receive(request.data(), request.size(), kKey, ephemeral, ops, 0, out);
+  TEST_ASSERT_EQUAL_MESSAGE(1, ops.confirmations, "a session is confirmed only once");
+  TEST_ASSERT_EQUAL(2, ops.calls);
+}
+
+void test_a_deferred_first_request_still_confirms_the_session()
+{
+  DeviceSession session(crypto, 0);
+  Initiator initiator(kKey);
+  EchoOps ops;
+  establish(session, initiator, ops);
+  ops.defer = true;
+  std::vector<uint8_t> request = initiator.encrypt("{\"id\":1,\"op\":\"ds18b20Addresses\"}"), out;
+  SessionStep step = session.receive(request.data(), request.size(), kKey, ephemeral, ops, 0, out);
+  TEST_ASSERT_TRUE(step.action == SessionStep::Action::Nothing);
+  TEST_ASSERT_TRUE(session.confirmed());
+  TEST_ASSERT_EQUAL(0, ops.callsAtConfirmation);
+}
+
+void test_a_replayed_first_handshake_message_never_confirms()
+{
+  Initiator sproot(kKey);
+  std::vector<uint8_t> first = sproot.first();
+
+  DeviceSession genuine(crypto, 0);
+  EchoOps genuineOps;
+  std::vector<uint8_t> reply;
+  genuine.receive(first.data(), first.size(), kKey, ephemeral, genuineOps, 0, reply);
+  sproot.finish(reply);
+  std::vector<uint8_t> hello = sproot.encrypt("{\"id\":1,\"op\":\"hello\"}"), out;
+  genuine.receive(hello.data(), hello.size(), kKey, ephemeral, genuineOps, 0, out);
+  TEST_ASSERT_TRUE(genuine.confirmed());
+
+  // An eavesdropper replays the recorded first message on a new connection. The device answers with a fresh
+  // ephemeral key, as it does after every handshake.
+  NoiseKeypair nextEphemeral;
+  crypto.generateKeypair(nextEphemeral);
+  DeviceSession replayed(crypto, 0);
+  EchoOps replayedOps;
+  SessionStep step = replayed.receive(first.data(), first.size(), kKey, nextEphemeral, replayedOps, 0, out);
+  TEST_ASSERT_TRUE_MESSAGE(step.established, "NNpsk0's first message carries no freshness, so the replay completes");
+  TEST_ASSERT_FALSE(replayed.confirmed());
+
+  // Without the initiator's ephemeral key it cannot encrypt for this session: replaying a message from the genuine
+  // session, or sending anything else, fails to decrypt and confirms nothing.
+  step = replayed.receive(hello.data(), hello.size(), kKey, nextEphemeral, replayedOps, 0, out);
+  TEST_ASSERT_TRUE(step.reason == SessionCloseReason::DecryptFailed);
+  TEST_ASSERT_FALSE(replayed.confirmed());
+  TEST_ASSERT_EQUAL(0, replayedOps.confirmations);
+  TEST_ASSERT_EQUAL(0, replayedOps.calls);
 }
 
 void test_a_replayed_request_closes_the_session()
@@ -299,6 +389,10 @@ int main()
   RUN_TEST(test_another_protocol_version_fails_the_handshake);
   RUN_TEST(test_a_request_before_the_handshake_fails_it);
   RUN_TEST(test_a_message_that_fails_to_decrypt_closes_the_session);
+  RUN_TEST(test_the_handshake_alone_does_not_confirm_the_session);
+  RUN_TEST(test_the_first_request_confirms_the_session_before_it_is_handled);
+  RUN_TEST(test_a_deferred_first_request_still_confirms_the_session);
+  RUN_TEST(test_a_replayed_first_handshake_message_never_confirms);
   RUN_TEST(test_a_replayed_request_closes_the_session);
   RUN_TEST(test_a_message_over_the_limit_closes_the_session);
   RUN_TEST(test_encrypt_refuses_before_the_handshake_and_over_the_limit);

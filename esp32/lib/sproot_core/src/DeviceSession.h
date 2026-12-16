@@ -46,7 +46,7 @@ struct SessionStep
 
   Action action = Action::Nothing;
   SessionCloseReason reason = SessionCloseReason::Internal;
-  /** True when this message completed the handshake, so other sessions are replaced. */
+  /** True when this message completed the handshake, which used the responder's ephemeral key pair. */
   bool established = false;
 };
 
@@ -73,6 +73,12 @@ public:
   bool encrypt(const std::string &plaintext, std::vector<uint8_t> &out);
 
   bool established() const { return established_; }
+
+  /**
+   * True once a message after the handshake has decrypted. A recorded first handshake message can be replayed to
+   * complete a handshake, but only the initiator that wrote it holds the keys to send the next message.
+   */
+  bool confirmed() const { return confirmed_; }
   bool timedOut(uint32_t now) const { return now - lastReceivedAt_ >= kSessionTimeoutMs; }
 
 private:
@@ -83,5 +89,6 @@ private:
   NoiseCipherState send_;
   NoiseCipherState receive_;
   bool established_ = false;
+  bool confirmed_ = false;
   uint32_t lastReceivedAt_;
 };

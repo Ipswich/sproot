@@ -135,6 +135,8 @@ public:
   virtual ~DeviceOps() {}
   /** Carries out a validated request. On success `result` holds the result; it starts as an empty object. */
   virtual OpOutcome handle(const DeviceRequest &request, JsonVariant result) = 0;
+  /** Called once per session, when its first message after the handshake decrypts, before that message is handled. */
+  virtual void sessionConfirmed() {}
 };
 
 /**

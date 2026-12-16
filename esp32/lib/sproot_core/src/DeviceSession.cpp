@@ -85,6 +85,11 @@ SessionStep DeviceSession::receive(const uint8_t *data, size_t length, const uin
   {
     return closeWith(SessionCloseReason::DecryptFailed);
   }
+  if (!confirmed_)
+  {
+    confirmed_ = true;
+    ops.sessionConfirmed();
+  }
 
   std::string reply;
   if (!dispatchDeviceRequest(reinterpret_cast<const char *>(plain.data()), plainLength, ops, reply))
