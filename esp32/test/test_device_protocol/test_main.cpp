@@ -123,6 +123,11 @@ void test_params_are_parsed()
       parseValid("{\"id\":15,\"op\":\"pca9685Failsafe\",\"address\":\"0x40\",\"pin\":0,\"value\":null}");
   TEST_ASSERT_TRUE(hold.hold);
 
+  DeviceRequest clear = parseValid("{\"id\":17,\"op\":\"pca9685FailsafeClear\"}");
+  TEST_ASSERT_TRUE(clear.op == DeviceOp::Pca9685FailsafeClear);
+  TEST_ASSERT_EQUAL_UINT32(17, clear.id);
+  TEST_ASSERT_EQUAL_STRING("pca9685FailsafeClear", deviceOpName(DeviceOp::Pca9685FailsafeClear));
+
   DeviceRequest begin = parseValid(
       "{\"id\":13,\"op\":\"updateBegin\",\"size\":1247365,"
       "\"sha256\":\"9f3b1f9afd7767767b5b9d1069844a6154fdbdcc36dfb3e31c0fffc5c973d530\"}");

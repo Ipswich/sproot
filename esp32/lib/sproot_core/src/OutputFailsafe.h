@@ -34,6 +34,9 @@ public:
   /** Sets a channel's failsafe value, or with `hold` leaves the channel as it is. Returns true when that changed it. */
   bool set(uint8_t address, uint8_t pin, bool hold, uint8_t value);
 
+  /** Clears every channel's failsafe value, so each holds. Returns true when any value was set. */
+  bool clear();
+
   /** The failsafe values in the form restore() reads, for keeping them across restarts. */
   std::vector<uint8_t> save() const;
 

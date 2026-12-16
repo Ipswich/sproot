@@ -199,6 +199,9 @@ namespace
         OutputSafety::setFailsafe(request.address, request.pin, request.hold, request.value);
         result.set(serialized(pca9685FailsafeResult(request.address, request.pin, request.hold, request.value)));
         return OpOutcome::done();
+      case DeviceOp::Pca9685FailsafeClear:
+        OutputSafety::clearFailsafe();
+        return OpOutcome::done();
       case DeviceOp::UpdateBegin:
       case DeviceOp::UpdateChunk:
       case DeviceOp::UpdateEnd:

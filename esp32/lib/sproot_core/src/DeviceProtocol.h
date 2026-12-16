@@ -43,6 +43,7 @@ enum class DeviceOp
   Ads1115Read,
   Pca9685Write,
   Pca9685Failsafe,
+  Pca9685FailsafeClear,
   UpdateBegin,
   UpdateChunk,
   UpdateEnd

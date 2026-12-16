@@ -222,6 +222,39 @@ void test_unreadable_saved_data_is_rejected_whole()
   TEST_ASSERT_TRUE(contains(failsafe.due(kFailsafeTimeoutMs), 0x40, 0, 20));
 }
 
+void test_clear_removes_every_value()
+{
+  OutputFailsafe failsafe(0);
+  TEST_ASSERT_FALSE_MESSAGE(failsafe.clear(), "clearing with no values changes nothing");
+  failsafe.set(0x40, 0, false, 10);
+  failsafe.set(0x7f, 15, false, 90);
+  TEST_ASSERT_TRUE(failsafe.clear());
+  TEST_ASSERT_EQUAL(0, failsafe.due(kFailsafeTimeoutMs).size());
+  TEST_ASSERT_EQUAL_MESSAGE(1, failsafe.save().size(), "a cleared set saves as empty");
+  TEST_ASSERT_FALSE(failsafe.clear());
+}
+
+void test_clear_then_set_keeps_only_the_values_sent_again()
+{
+  OutputFailsafe failsafe(0);
+  failsafe.set(0x40, 0, false, 10);
+  failsafe.set(0x40, 1, false, 20);
+  failsafe.clear();
+  TEST_ASSERT_TRUE(failsafe.set(0x40, 1, false, 20));
+  std::vector<FailsafeWrite> writes = failsafe.due(kFailsafeTimeoutMs);
+  TEST_ASSERT_EQUAL(1, writes.size());
+  TEST_ASSERT_TRUE(contains(writes, 0x40, 1, 20));
+}
+
+void test_clear_drops_writes_that_were_due()
+{
+  OutputFailsafe failsafe(0);
+  failsafe.set(0x40, 0, false, 10);
+  TEST_ASSERT_EQUAL(1, failsafe.due(kFailsafeTimeoutMs).size());
+  failsafe.clear();
+  TEST_ASSERT_EQUAL(0, failsafe.due(kFailsafeTimeoutMs + 1000).size());
+}
+
 int main(int, char **)
 {
   UNITY_BEGIN();
@@ -241,5 +274,8 @@ int main(int, char **)
   RUN_TEST(test_restoring_while_engaged_makes_every_value_due);
   RUN_TEST(test_an_empty_set_saves_and_restores);
   RUN_TEST(test_unreadable_saved_data_is_rejected_whole);
+  RUN_TEST(test_clear_removes_every_value);
+  RUN_TEST(test_clear_then_set_keeps_only_the_values_sent_again);
+  RUN_TEST(test_clear_drops_writes_that_were_due);
   return UNITY_END();
 }

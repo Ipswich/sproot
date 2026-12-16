@@ -419,11 +419,13 @@ describe("ESP32_PCA9685.ts tests", function () {
 
     esp32Connections.emit("established", 2);
     await new Promise((resolve) => setImmediate(resolve));
-    assert.isTrue(requestStub.notCalled);
+    assert.deepEqual(requestStub.args, [[2, "pca9685FailsafeClear", {}]]);
+    requestStub.resetHistory();
 
     esp32Connections.emit("established", 1);
     await new Promise((resolve) => setImmediate(resolve));
     assert.deepEqual(requestStub.args, [
+      [1, "pca9685FailsafeClear", {}],
       [1, "pca9685Failsafe", { address: "0x40", pin: 4, value: 0 }],
       [1, "pca9685Write", { address: "0x40", pin: 4, value: 100 }],
     ]);
@@ -595,6 +597,7 @@ describe("ESP32_PCA9685.ts tests", function () {
       await flush();
 
       assert.deepEqual(requestStub.args, [
+        [1, "pca9685FailsafeClear", {}],
         [1, "pca9685Failsafe", { address: "0x40", pin: 4, value: 25 }],
         [1, "pca9685Write", { address: "0x40", pin: 4, value: 60 }],
       ]);
@@ -780,7 +783,7 @@ describe("ESP32_PCA9685.ts tests", function () {
         esp32Connections.emit("established", 1);
         await flush();
         assert.deepEqual(
-          requestStub.args[0],
+          requestStub.args[1],
           [1, "pca9685Failsafe", { address: "0x40", pin: 4, value: expected }],
           JSON.stringify(output),
         );
@@ -852,8 +855,113 @@ describe("ESP32_PCA9685.ts tests", function () {
       esp32Connections.emit("established", 1);
       await flush();
 
-      assert.isTrue(requestStub.notCalled);
+      assert.deepEqual(requestStub.args, [[1, "pca9685FailsafeClear", {}]]);
       assert.isTrue(logger.error.calledOnce);
+    });
+
+    describe("clearing failsafe values after a handshake", function () {
+      async function addOutputAsync(
+        pca9685: ESP32_PCA9685,
+        output: Partial<SDBOutput>,
+      ): Promise<void> {
+        await pca9685.createOutputAsync({
+          model: Models.ESP32_PCA9685,
+          address: "0x40",
+          name: "another output",
+          isPwm: true,
+          isInvertedPwm: false,
+          failsafeValue: 0,
+          ...output,
+        } as SDBOutput);
+      }
+
+      it("waits for the clear before any output sends its failsafe value", async function () {
+        const { esp32Connections, requestStub } = await setupAsync({ failsafeValue: 25 });
+        let finishClear!: () => void;
+        requestStub
+          .withArgs(1, "pca9685FailsafeClear")
+          .returns(
+            new Promise<Record<string, never>>((resolve) => (finishClear = () => resolve({}))),
+          );
+
+        esp32Connections.emit("established", 1);
+        await flush();
+        assert.deepEqual(requestStub.args, [[1, "pca9685FailsafeClear", {}]]);
+
+        finishClear();
+        await flush();
+        assert.deepEqual(requestStub.args.slice(1), [
+          [1, "pca9685Failsafe", { address: "0x40", pin: 4, value: 25 }],
+          [1, "pca9685Write", { address: "0x40", pin: 4, value: 60 }],
+        ]);
+      });
+
+      it("resyncs every output on the subcontroller and none on others", async function () {
+        const { esp32Connections, requestStub, pca9685, statusStub } = await setupAsync();
+        statusStub.returns({ state: "unreachable", since: new Date().toISOString() });
+        await addOutputAsync(pca9685, { id: 2, subcontrollerId: 1, pin: "5", failsafeValue: 40 });
+        await addOutputAsync(pca9685, { id: 3, subcontrollerId: 2, pin: "6" });
+        statusStub.returns(connected);
+        requestStub.resetHistory();
+
+        esp32Connections.emit("established", 1);
+        await flush();
+
+        assert.deepEqual(requestStub.args[0], [1, "pca9685FailsafeClear", {}]);
+        const failsafes = requestStub.args.filter((args) => args[1] === "pca9685Failsafe");
+        assert.sameDeepMembers(failsafes, [
+          [1, "pca9685Failsafe", { address: "0x40", pin: 4, value: 0 }],
+          [1, "pca9685Failsafe", { address: "0x40", pin: 5, value: 40 }],
+        ]);
+        assert.isTrue(requestStub.args.every((args) => args[0] === 1));
+      });
+
+      it("resyncs without a warning when the firmware does not know the clear", async function () {
+        const { esp32Connections, requestStub, logger } = await setupAsync();
+        requestStub
+          .withArgs(1, "pca9685FailsafeClear")
+          .rejects(new ESP32RequestError("unknown_op", "unknown op"));
+
+        esp32Connections.emit("established", 1);
+        await flush();
+
+        assert.lengthOf(writes(requestStub), 1);
+        assert.isTrue(logger.warn.notCalled);
+      });
+
+      it("warns and still resyncs when the clear fails", async function () {
+        const { esp32Connections, requestStub, logger } = await setupAsync();
+        requestStub
+          .withArgs(1, "pca9685FailsafeClear")
+          .rejects(new ESP32RequestError("timeout", "pca9685FailsafeClear timed out"));
+
+        esp32Connections.emit("established", 1);
+        await flush();
+
+        assert.isTrue(logger.warn.calledOnce);
+        assert.include(logger.warn.firstCall.args[0], "subcontroller 1");
+        assert.lengthOf(writes(requestStub), 1);
+      });
+
+      it("resyncs nothing when disposed while the clear is waiting", async function () {
+        const { esp32Connections, requestStub, pca9685 } = await setupAsync();
+        let finishClear!: () => void;
+        requestStub
+          .withArgs(1, "pca9685FailsafeClear")
+          .returns(
+            new Promise<Record<string, never>>((resolve) => (finishClear = () => resolve({}))),
+          );
+
+        esp32Connections.emit("established", 1);
+        await flush();
+        await pca9685[Symbol.asyncDispose]();
+        assert.equal(esp32Connections.listenerCount("established"), 0);
+        requestStub.resetHistory();
+
+        finishClear();
+        await flush();
+        assert.isTrue(requestStub.notCalled);
+      });
     });
   });
 });

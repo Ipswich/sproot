@@ -24,6 +24,14 @@ bool OutputFailsafe::set(uint8_t address, uint8_t pin, bool hold, uint8_t value)
   return changed;
 }
 
+bool OutputFailsafe::clear()
+{
+  bool changed = !values_.empty();
+  values_.clear();
+  pending_.clear();
+  return changed;
+}
+
 std::vector<uint8_t> OutputFailsafe::save() const
 {
   std::vector<uint8_t> data;

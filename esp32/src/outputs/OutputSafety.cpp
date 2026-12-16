@@ -83,6 +83,15 @@ namespace OutputSafety
     }
   }
 
+  void clearFailsafe()
+  {
+    std::lock_guard<std::mutex> guard(lock);
+    if (failsafe.clear())
+    {
+      unsaved = true;
+    }
+  }
+
   void chipReset(uint8_t address)
   {
     {

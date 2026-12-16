@@ -157,6 +157,7 @@ function checkOpParams(op: Op, m: JsonObject): void {
     case "hello":
     case "ping":
     case "ds18b20Addresses":
+    case "pca9685FailsafeClear":
       return;
     case "ds18b20Read":
       requireParam(
@@ -268,6 +269,7 @@ function checkResult(op: Op, r: unknown): void {
       require(isNonEmptyString(result["hostName"]), "hostName must be a non-empty string");
       return;
     case "ping":
+    case "pca9685FailsafeClear":
     case "updateBegin":
     case "updateEnd":
       return;
