@@ -24,7 +24,10 @@ namespace DeviceSettings
   /** Stores the Wi-Fi network only, as the setup hotspot's form does. */
   void saveWifi(const String &ssid, const String &password);
 
-  /** Stores everything `provision` sends, keeping the saved Wi-Fi details when it sends none. Returns false when NVS refuses a write. */
+  /**
+   * Stores everything `provision` sends, keeping the saved Wi-Fi details when it sends none. The key and hotspot
+   * password go in one write, so both change or neither does. Returns false when NVS refuses a write.
+   */
   bool saveProvision(const ProvisionSettings &settings);
 
   /** Reads the failsafe values OutputFailsafe::save() wrote. Returns false when none are stored. */

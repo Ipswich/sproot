@@ -320,6 +320,39 @@ describe("SubcontrollerHandlers.ts tests", function () {
       assert.isTrue(outputList.regenerateAsync.calledOnce);
     });
 
+    it("disposes the outputs of a connected device before closing its connection", async function () {
+      const { request, response, esp32Connections, sensorList, outputList } = setup();
+      esp32Connections.statusOf.returns({ state: "connected", since: "2026-12-16T00:00:00Z" });
+      const calls: string[] = [];
+      outputList.regenerateAsync.callsFake(async () => calls.push("outputs"));
+      esp32Connections.removeAsync.callsFake(async () => {
+        calls.push("remove");
+      });
+
+      const result = await deleteSubcontrollerAsync(request({ deviceId: "1" }), response);
+
+      assert.equal(result.statusCode, 200);
+      assert.isTrue(esp32Connections.statusOf.calledWith(1));
+      assert.deepEqual(calls, ["outputs", "remove"]);
+      assert.isTrue(esp32Connections.removeAsync.calledOnceWith(1));
+      assert.isTrue(sensorList.regenerateAsync.calledOnce);
+    });
+
+    it("does not wait for the outputs of a device that is not connected", async function () {
+      const { request, response, esp32Connections, outputList } = setup();
+      esp32Connections.statusOf.returns({ state: "unreachable", since: "2026-12-16T00:00:00Z" });
+      const calls: string[] = [];
+      outputList.regenerateAsync.callsFake(async () => calls.push("outputs"));
+      esp32Connections.removeAsync.callsFake(async () => {
+        calls.push("remove");
+      });
+
+      const result = await deleteSubcontrollerAsync(request({ deviceId: "1" }), response);
+
+      assert.equal(result.statusCode, 200);
+      assert.deepEqual(calls, ["remove", "outputs"]);
+    });
+
     it("returns 404 when nothing was deleted", async function () {
       const { request, response, subcontrollers, esp32Connections } = setup();
       subcontrollers.deleteAsync.resolves(0);

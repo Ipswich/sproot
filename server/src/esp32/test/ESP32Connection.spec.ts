@@ -426,6 +426,31 @@ describe("ESP32Connection.ts tests", function () {
     assert.isTrue(promotePendingKeyAsync.calledOnce, "a promoted key is not promoted again");
   });
 
+  it("says hello before storing a pending key", async function () {
+    device = await FakeDevice.startAsync(OTHER_KEY);
+    const opsAtPromotion: string[][] = [];
+    const { connection } = connect({
+      pendingDeviceKey: OTHER_KEY,
+      promotePendingKeyAsync: async () => {
+        opsAtPromotion.push(device!.requests.map((request) => request.op));
+        return true;
+      },
+    });
+
+    await waitForAsync(() => connection.status.state === "connected");
+    assert.deepEqual(opsAtPromotion, [["hello"]]);
+  });
+
+  it("does not store a pending key when hello fails", async function () {
+    device = await FakeDevice.startAsync(OTHER_KEY);
+    device.handle = (request) =>
+      request.op === "hello" ? { close: true } : device!.defaultReply(request);
+    const { promotePendingKeyAsync } = connect({ pendingDeviceKey: OTHER_KEY });
+
+    await waitForAsync(() => device!.handshakes >= 2);
+    assert.isTrue(promotePendingKeyAsync.notCalled);
+  });
+
   it("falls back to the current key when the device refuses the pending key", async function () {
     device = await FakeDevice.startAsync(KEY);
     const { connection, promotePendingKeyAsync, statuses } = connect({

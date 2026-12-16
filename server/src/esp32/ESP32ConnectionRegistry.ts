@@ -112,8 +112,15 @@ export class ESP32ConnectionRegistry extends EventEmitter implements AsyncDispos
     });
   }
 
+  /**
+   * Closes a subcontroller's connection for good. A connected device first has its failsafe values cleared, since
+   * it keeps them across restarts and would otherwise keep applying them with no Sproot to answer to.
+   */
   async removeAsync(subcontrollerId: number): Promise<void> {
-    return this.#enqueueAsync(subcontrollerId, () => this.#closeAsync(subcontrollerId));
+    return this.#enqueueAsync(subcontrollerId, async () => {
+      await this.#clearFailsafeAsync(subcontrollerId);
+      await this.#closeAsync(subcontrollerId);
+    });
   }
 
   async [Symbol.asyncDispose](): Promise<void> {
@@ -135,6 +142,24 @@ export class ESP32ConnectionRegistry extends EventEmitter implements AsyncDispos
     } finally {
       if (this.#queues.get(subcontrollerId) === tail) {
         this.#queues.delete(subcontrollerId);
+      }
+    }
+  }
+
+  /** Firmware without `pca9685FailsafeClear` answers `unknown_op`; it keeps failsafe values only until it restarts. */
+  async #clearFailsafeAsync(subcontrollerId: number): Promise<void> {
+    const connection = this.#connections.get(subcontrollerId);
+    if (connection?.status.state !== "connected") {
+      return;
+    }
+    try {
+      await connection.requestAsync("pca9685FailsafeClear", {});
+    } catch (error) {
+      if (!(error instanceof ESP32RequestError && error.code === "unknown_op")) {
+        this.#logger.warn(
+          `ESP32 ${connection.hostName}: failed to clear its failsafe values on removal: ` +
+            (error as Error).message,
+        );
       }
     }
   }

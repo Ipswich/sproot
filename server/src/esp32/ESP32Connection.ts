@@ -106,16 +106,16 @@ function isKey(value: string | null): value is string {
   return value != null && new RegExp(`^[0-9a-fA-F]{${DEVICE_KEY_BYTES * 2}}$`).test(value);
 }
 
+const RESTART_FAILURES: readonly RequestFailure[] = ["disconnected", "timeout"];
+
 /**
  * Sproot's connection to one ESP32: a WebSocket to `ws://<device>/api/ws`, a Noise handshake as the initiator, then
  * JSON requests matched to replies by id. It sends an encrypted heartbeat, reconnects with backoff, and tries a
- * pending key from adoption before the current key, promoting the pending key once a handshake succeeds with it.
+ * pending key from adoption before the current key, promoting the pending key once a session with it answers `hello`.
  *
  * Emits `status` (ConnectionStatus), `established` after each new handshake and `hello`, `event` (DeviceEvent), and
  * `update` (FirmwareUpdateStatus) when a firmware update changes state or the device acknowledges a chunk.
  */
-const RESTART_FAILURES: readonly RequestFailure[] = ["disconnected", "timeout"];
-
 export class ESP32Connection extends EventEmitter {
   readonly id: number;
   readonly hostName: string;
@@ -408,6 +408,19 @@ export class ESP32Connection extends EventEmitter {
     this.#session = session;
     this.#reconnects = 0;
 
+    // The device closes a session whose first request has not arrived within 5 s of connecting, so hello goes out
+    // before the database write that promotes a pending key.
+    let version: string;
+    try {
+      version = (await this.#sendRequestAsync(session, "hello", {})).version;
+    } catch (error) {
+      this.#abort(attempt, `hello failed: ${(error as Error).message}`);
+      return;
+    }
+    if (attempt !== this.#attempt) {
+      return;
+    }
+
     if (attempt.key === this.#pendingDeviceKey) {
       const pendingKey = attempt.key;
       try {
@@ -428,16 +441,6 @@ export class ESP32Connection extends EventEmitter {
       }
     }
 
-    let version: string;
-    try {
-      version = (await this.#sendRequestAsync(session, "hello", {})).version;
-    } catch (error) {
-      this.#abort(attempt, `hello failed: ${(error as Error).message}`);
-      return;
-    }
-    if (attempt !== this.#attempt) {
-      return;
-    }
     this.#setStatus("connected", undefined, version);
     this.#startHeartbeat(attempt);
     this.#onReconnectedDuringUpdate(version);

@@ -77,7 +77,7 @@ describe("ESP32ConnectionRegistry.ts tests", function () {
       logger as unknown as winston.Logger,
       { timing: FAST_TIMING, probeOldFirmwareAsync: async () => false },
     ).initializeAsync();
-    return { registry, repository };
+    return { registry, repository, logger };
   }
 
   async function deviceAsync(key: string | null): Promise<FakeDevice> {
@@ -233,6 +233,66 @@ describe("ESP32ConnectionRegistry.ts tests", function () {
 
     assert.isUndefined(registry.get(1));
     await waitForAsync(() => !device.connected);
+  });
+
+  it("clears a connected device's failsafe values before removing it", async function () {
+    const device = await deviceAsync(KEY);
+    device.handle = (request) =>
+      request.op === "pca9685FailsafeClear"
+        ? { reply: JSON.stringify({ id: request.id, result: {} }) }
+        : device.defaultReply(request);
+    const { registry } = await setupAsync([row({})], { "sproot-one": device.address });
+    await waitForAsync(() => registry.statusOf(1)?.state === "connected");
+
+    await registry.removeAsync(1);
+
+    assert.equal(device.requests.at(-1)!.op, "pca9685FailsafeClear");
+    assert.isUndefined(registry.get(1));
+    await waitForAsync(() => !device.connected);
+  });
+
+  it("removes a device whose firmware cannot clear failsafe values without a warning", async function () {
+    const device = await deviceAsync(KEY);
+    const { registry, logger } = await setupAsync([row({})], { "sproot-one": device.address });
+    await waitForAsync(() => registry.statusOf(1)?.state === "connected");
+
+    await registry.removeAsync(1);
+
+    assert.equal(device.requests.at(-1)!.op, "pca9685FailsafeClear");
+    assert.isTrue(logger.warn.notCalled);
+    assert.isUndefined(registry.get(1));
+  });
+
+  it("warns and still removes a device when clearing its failsafe values fails", async function () {
+    const device = await deviceAsync(KEY);
+    device.handle = (request) =>
+      request.op === "pca9685FailsafeClear"
+        ? {
+            reply: JSON.stringify({
+              id: request.id,
+              error: { code: "device_error", message: "flash write failed" },
+            }),
+          }
+        : device.defaultReply(request);
+    const { registry, logger } = await setupAsync([row({})], { "sproot-one": device.address });
+    await waitForAsync(() => registry.statusOf(1)?.state === "connected");
+
+    await registry.removeAsync(1);
+
+    assert.isTrue(logger.warn.calledOnce);
+    assert.include(logger.warn.firstCall.args[0] as string, "flash write failed");
+    assert.isUndefined(registry.get(1));
+  });
+
+  it("does not try to clear failsafe values on a device that is not connected", async function () {
+    const device = await deviceAsync(NEW_KEY);
+    const { registry } = await setupAsync([row({})], { "sproot-one": device.address });
+    await waitForAsync(() => registry.statusOf(1)?.state === "handshakeFailed");
+
+    await registry.removeAsync(1);
+
+    assert.isEmpty(device.requests);
+    assert.isUndefined(registry.get(1));
   });
 
   describe("rebuilding and removing at the same time", function () {

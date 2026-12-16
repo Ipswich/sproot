@@ -340,10 +340,20 @@ export async function deleteSubcontrollerAsync(
         ...response.locals["defaultProperties"],
       };
     }
-    await esp32ConnectionsFrom(request).removeAsync(id);
+    const esp32Connections = esp32ConnectionsFrom(request);
     const sensorList = request.app.get(DI_KEYS.SensorList) as SensorList;
     const outputList = request.app.get(DI_KEYS.OutputList) as OutputList;
-    void Promise.all([sensorList.regenerateAsync(), outputList.regenerateAsync()]);
+    // Disposing the deleted outputs turns their channels off through the connection, so it runs before the
+    // connection closes. Without a connection they cannot reach the device, and the delete does not wait for them.
+    const connected = esp32Connections.statusOf(id)?.state === "connected";
+    if (connected) {
+      await outputList.regenerateAsync();
+    }
+    await esp32Connections.removeAsync(id);
+    void Promise.all([
+      sensorList.regenerateAsync(),
+      ...(connected ? [] : [outputList.regenerateAsync()]),
+    ]);
 
     return {
       statusCode: 200,

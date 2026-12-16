@@ -4,12 +4,18 @@
 
 #include <mutex>
 
+#include <DeviceCredentials.h>
 #include <Noise.h>
 
 namespace
 {
   const char kWifiNamespace[] = "wifi";
   const char kDeviceNamespace[] = "device";
+  const char kCredentials[] = "credentials";
+  // Separate key and hotspot password entries, as earlier builds of this firmware wrote them. load() reads them when
+  // there is no credentials record, and saveProvision() removes them.
+  const char kLegacyKey[] = "key";
+  const char kLegacyHotspotPassword[] = "apPassword";
   const char kFailsafeNamespace[] = "failsafe";
   const char kFailsafeValues[] = "values";
 
@@ -35,10 +41,22 @@ namespace DeviceSettings
     Preferences prefs;
     std::lock_guard<std::mutex> guard(settingsLock);
     prefs.begin(kDeviceNamespace, true);
-    hasStoredKey = prefs.getBytesLength("key") == sizeof(storedKey) &&
-                   prefs.getBytes("key", storedKey, sizeof(storedKey)) == sizeof(storedKey);
-    storedHotspotPassword = prefs.getString("apPassword", "");
+    std::vector<uint8_t> record(prefs.getBytesLength(kCredentials));
+    std::string apPassword;
+    if (!record.empty() && prefs.getBytes(kCredentials, record.data(), record.size()) == record.size() &&
+        decodeDeviceCredentials(record.data(), record.size(), storedKey, apPassword))
+    {
+      hasStoredKey = true;
+      storedHotspotPassword = apPassword.c_str();
+    }
+    else
+    {
+      hasStoredKey = prefs.getBytesLength(kLegacyKey) == sizeof(storedKey) &&
+                     prefs.getBytes(kLegacyKey, storedKey, sizeof(storedKey)) == sizeof(storedKey);
+      storedHotspotPassword = prefs.getString(kLegacyHotspotPassword, "");
+    }
     prefs.end();
+    noiseSecureZero(record.data(), record.size());
   }
 
   bool deviceKey(uint8_t (&key)[32])
@@ -84,10 +102,16 @@ namespace DeviceSettings
     }
 
     std::lock_guard<std::mutex> guard(settingsLock);
+    std::vector<uint8_t> record = encodeDeviceCredentials(settings.key, settings.apPassword);
     prefs.begin(kDeviceNamespace, false);
-    ok = ok && prefs.putBytes("key", settings.key, sizeof(settings.key)) == sizeof(settings.key) &&
-         prefs.putString("apPassword", settings.apPassword.c_str()) == settings.apPassword.size();
+    ok = ok && prefs.putBytes(kCredentials, record.data(), record.size()) == record.size();
+    if (ok)
+    {
+      prefs.remove(kLegacyKey);
+      prefs.remove(kLegacyHotspotPassword);
+    }
     prefs.end();
+    noiseSecureZero(record.data(), record.size());
     if (ok)
     {
       memcpy(storedKey, settings.key, sizeof(storedKey));

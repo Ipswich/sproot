@@ -622,6 +622,67 @@ describe("API Tests", function () {
         assert.isUndefined(fake.requests.find((message) => message.op === "updateBegin"));
       });
 
+      it("should turn off a deleted ESP32's outputs and clear its failsafe values before disconnecting", async function () {
+        this.timeout(10000);
+        const fake = await connectFakeDeviceAsync("sproot-delete-1", "v0.0.1");
+        fake.handle = (message) => {
+          if (message.op === "pca9685FailsafeClear") {
+            return { reply: JSON.stringify({ id: message.id, result: {} }) };
+          }
+          if (message.op === "pca9685Write" || message.op === "pca9685Failsafe") {
+            const { address, pin, value } = message;
+            return { reply: JSON.stringify({ id: message.id, result: { address, pin, value } }) };
+          }
+          return fake.defaultReply(message);
+        };
+        await request(server)
+          .post("/api/v2/outputs")
+          .send({
+            model: "ESP32_PCA9685",
+            subcontrollerId: deviceId,
+            address: "0x40",
+            name: "ESP32 Delete Output",
+            pin: "3",
+            isPwm: true,
+            isInvertedPwm: false,
+            color: "#82c91e",
+            automationTimeout: 1,
+            failsafeValue: 25,
+          })
+          .expect(201);
+        const synced = () =>
+          fake.requests.some(
+            (message) => message.op === "pca9685Failsafe" && message["value"] === 25,
+          ) && fake.requests.some((message) => message.op === "pca9685Write");
+        for (let attempt = 0; attempt < 100 && !synced(); attempt++) {
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        assert.isTrue(synced());
+        const before = fake.requests.length;
+
+        await request(server).delete(`/api/v2/subcontrollers/${deviceId}`).expect(200);
+        deviceId = null;
+
+        const sent = fake.requests.slice(before).map((message) => ({
+          op: message.op,
+          pin: message["pin"],
+          value: message["value"],
+        }));
+        assert.deepEqual(
+          sent.filter((message) => message.op !== "ping"),
+          [
+            { op: "pca9685Write", pin: 3, value: 0 },
+            { op: "pca9685Failsafe", pin: 3, value: null },
+            { op: "pca9685FailsafeClear", pin: undefined, value: undefined },
+          ],
+        );
+        assert.isEmpty(
+          Object.values(app.get("outputList").outputs).filter(
+            (output) => (output as { name: string }).name === "ESP32 Delete Output",
+          ),
+        );
+      });
+
       it("should return 409 for an ESP32 that has not been set up", async () => {
         const created = await request(server)
           .post("/api/v2/subcontrollers")
