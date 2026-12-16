@@ -8,6 +8,7 @@ import {
   patchSubcontrollerHandlerAsync,
   deleteSubcontrollerAsync,
   adoptESP32HandlerAsync,
+  confirmESP32ProvisionedHandlerAsync,
 } from "./handlers/SubcontrollerHandlers";
 
 import {
@@ -38,6 +39,13 @@ router.post("/", async (req: Request, res: Response) => {
 
 router.post("/esp32/adopt", async (req: Request, res: Response) => {
   const response = await adoptESP32HandlerAsync(req, res);
+
+  res.status(response.statusCode).json(response);
+  return;
+});
+
+router.post("/:deviceId/esp32/provisioned", async (req: Request, res: Response) => {
+  const response = await confirmESP32ProvisionedHandlerAsync(req, res);
 
   res.status(response.statusCode).json(response);
   return;

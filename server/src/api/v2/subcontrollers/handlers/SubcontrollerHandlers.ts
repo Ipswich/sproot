@@ -27,6 +27,7 @@ export async function getSubcontrollerHandlerAsync(
           deviceKey: _deviceKey,
           pendingDeviceKey: _pendingDeviceKey,
           hotspotPassword: _hotspotPassword,
+          pendingHotspotPassword: _pendingHotspotPassword,
           ...deviceWithoutSecrets
         } = device;
         return deviceWithoutSecrets;
@@ -198,6 +199,7 @@ export async function postSubcontrollerHandlerAsync(
       deviceKey: null,
       pendingDeviceKey: null,
       hotspotPassword: null,
+      pendingHotspotPassword: null,
     } as SDBSubcontroller;
     const id = await sprootDB.subcontrollers.addAsync(newDevice);
     await esp32ConnectionsFrom(request).rebuildAsync(id);
@@ -283,6 +285,7 @@ export async function patchSubcontrollerHandlerAsync(
       deviceKey: _deviceKey,
       pendingDeviceKey: _pendingDeviceKey,
       hotspotPassword: _hotspotPassword,
+      pendingHotspotPassword: _pendingHotspotPassword,
       ...deviceWithoutSecrets
     } = updatedDevice;
 
@@ -369,7 +372,8 @@ const HOTSPOT_PASSWORD_BYTES = 12;
 /**
  * Creates or updates the subcontroller for a device read over USB and gives it a new pending key and hotspot
  * password for the client to provision onto the device. The pending key becomes the device key after the first
- * handshake that uses it.
+ * handshake that uses it, and the pending hotspot password becomes the hotspot password then or when the client
+ * reports that the device accepted it.
  *
  * The device reports its bare host name; the subcontroller stores the mDNS name ending in `.local`, as discovery does.
  */
@@ -450,7 +454,8 @@ export async function adoptESP32HandlerAsync(
         type: "ESP32",
         deviceKey: null,
         pendingDeviceKey: key,
-        hotspotPassword: apPassword,
+        hotspotPassword: null,
+        pendingHotspotPassword: apPassword,
       } as SDBSubcontroller);
     }
     await esp32ConnectionsFrom(request).rebuildAsync(id);
@@ -473,6 +478,90 @@ export async function adoptESP32HandlerAsync(
       ...response.locals["defaultProperties"],
     };
   }
+}
+
+/**
+ * Records that the device accepted the settings from adoption over USB, so its pending hotspot password becomes the
+ * one shown to the user. `apPassword` must be the pending one, so a report from a superseded setup changes nothing.
+ */
+export async function confirmESP32ProvisionedHandlerAsync(
+  request: Request,
+  response: Response,
+): Promise<SuccessResponse | ErrorResponse> {
+  const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
+  const { deviceId } = request.params as { deviceId: string | undefined };
+  const { apPassword } = (request.body ?? {}) as Record<string, unknown>;
+
+  const errorStrings: string[] = [];
+  const id = Number(deviceId);
+  if (!Number.isInteger(id) || id < 1) {
+    errorStrings.push("Invalid 'deviceId' parameter.");
+  }
+  if (typeof apPassword !== "string" || apPassword.length === 0) {
+    errorStrings.push("Invalid or missing 'apPassword' field.");
+  }
+  if (errorStrings.length > 0) {
+    return {
+      statusCode: 400,
+      error: { name: "Bad Request", url: request.originalUrl, details: errorStrings },
+      ...response.locals["defaultProperties"],
+    };
+  }
+
+  let device: SDBSubcontroller | undefined;
+  try {
+    device = (await sprootDB.subcontrollers.getAllAsync()).find((device) => device.id === id);
+    if (!device) {
+      return {
+        statusCode: 404,
+        error: {
+          name: "Not Found",
+          url: request.originalUrl,
+          details: [`Subcontroller with id ${id} not found.`],
+        },
+        ...response.locals["defaultProperties"],
+      };
+    }
+    if (device.hotspotPassword === apPassword && device.pendingHotspotPassword == null) {
+      return confirmedResponse(response);
+    }
+    const updated = await sprootDB.subcontrollers.confirmPendingHotspotPasswordAsync(
+      id,
+      apPassword as string,
+    );
+    if (updated === 0) {
+      return {
+        statusCode: 409,
+        error: {
+          name: "Conflict",
+          url: request.originalUrl,
+          details: [
+            `The hotspot password is not the one awaiting confirmation for subcontroller ${id}; a newer setup replaced it.`,
+          ],
+        },
+        ...response.locals["defaultProperties"],
+      };
+    }
+  } catch (error) {
+    return {
+      statusCode: 500,
+      error: {
+        name: "Internal Server Error",
+        url: request.originalUrl,
+        details: ["Failed to confirm the hotspot password.", (error as Error).message],
+      },
+      ...response.locals["defaultProperties"],
+    };
+  }
+  return confirmedResponse(response);
+}
+
+function confirmedResponse(response: Response): SuccessResponse {
+  return {
+    statusCode: 200,
+    content: { data: { confirmed: true } },
+    ...response.locals["defaultProperties"],
+  };
 }
 
 function esp32ConnectionsFrom(request: Request): ESP32ConnectionRegistry {

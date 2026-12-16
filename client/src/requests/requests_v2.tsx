@@ -1773,6 +1773,26 @@ export async function adoptESP32Async(
   return readDataOrThrowAsync(response, "Sproot could not adopt the device.");
 }
 
+/** Tells Sproot the device accepted the hotspot password from adoption, so it becomes the one Sproot shows. */
+export async function confirmESP32ProvisionedAsync(
+  id: number,
+  apPassword: string,
+): Promise<void> {
+  const response = await fetch(
+    `${SERVER_URL}/api/v2/subcontrollers/${id}/esp32/provisioned`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ apPassword }),
+      mode: "cors",
+    },
+  );
+  await readDataOrThrowAsync(
+    response,
+    "Sproot could not record the new hotspot password.",
+  );
+}
+
 export async function getSubcontrollerHotspotPasswordAsync(
   id: number,
 ): Promise<ISubcontrollerHotspotPassword> {

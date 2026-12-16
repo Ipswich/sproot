@@ -91,7 +91,7 @@ For `Not adopted`, `Old firmware` and `Handshake failed`, open the device and cl
 
 When a device can't join its Wi-Fi network, it opens its own Wi-Fi network, named something like `Sproot-esp32-6C6F`, so you can give it new Wi-Fi credentials from your phone. Connect to it, and a page opens where you enter the details; the device then tries to join that network.
 
-The hotspot is protected with WPA2 and a password unique to each device, which Sproot creates during setup. Sproot shows it when setup finishes, and you can see it again any time: open the device in `Settings -> Subcontrollers` and click the eye icon next to `Hotspot password`. A device that was reset, or never set up, opens its hotspot without a password.
+The hotspot is protected with WPA2 and a password unique to each device, which Sproot creates during setup. Sproot shows it when setup finishes, and you can see it again any time: open the device in `Settings -> Subcontrollers` and click the eye icon next to `Hotspot password`. If setup stops before the device accepts its new settings, Sproot keeps showing the password the device still uses. A device that was reset, or never set up, opens its hotspot without a password.
 
 ## Firmware Updates
 

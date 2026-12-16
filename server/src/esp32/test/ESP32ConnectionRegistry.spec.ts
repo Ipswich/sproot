@@ -41,6 +41,7 @@ function row(overrides: Partial<SDBSubcontroller>): SDBSubcontroller {
     deviceKey: KEY,
     pendingDeviceKey: null,
     hotspotPassword: null,
+    pendingHotspotPassword: null,
     ...overrides,
   };
 }
@@ -65,6 +66,9 @@ describe("ESP32ConnectionRegistry.ts tests", function () {
       deleteAsync: sinon.stub(),
       setPendingDeviceKeyAsync: sinon.stub(),
       promotePendingDeviceKeyAsync: sinon.stub<[number, string], Promise<number>>().resolves(1),
+      confirmPendingHotspotPasswordAsync: sinon
+        .stub<[number, string], Promise<number>>()
+        .resolves(1),
     };
     const logger = { info: sinon.spy(), warn: sinon.spy(), error: sinon.spy(), debug: sinon.spy() };
     registry = await new ESP32ConnectionRegistry(

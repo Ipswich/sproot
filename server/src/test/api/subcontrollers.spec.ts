@@ -81,7 +81,8 @@ describe("API Tests", function () {
           assert.equal(created.type, "ESP32");
           assert.isNull(created.deviceKey);
           assert.equal(created.pendingDeviceKey, key);
-          assert.equal(created.hotspotPassword, apPassword);
+          assert.isNull(created.hotspotPassword);
+          assert.equal(created.pendingHotspotPassword, apPassword);
 
           const listed = await request(server).get("/api/v2/subcontrollers").expect(200);
           const recognized = listed.body["content"].data.recognized.find(
@@ -90,6 +91,7 @@ describe("API Tests", function () {
           assert.notProperty(recognized, "deviceKey");
           assert.notProperty(recognized, "pendingDeviceKey");
           assert.notProperty(recognized, "hotspotPassword");
+          assert.notProperty(recognized, "pendingHotspotPassword");
         } finally {
           await request(server).delete(`/api/v2/subcontrollers/${id}`).expect(200);
         }
@@ -100,7 +102,7 @@ describe("API Tests", function () {
           .post("/api/v2/subcontrollers/esp32/adopt")
           .send({ hostName: "sproot-adopt-2", version: "1.0.0", protocol: 1 })
           .expect(201);
-        const { id, key } = first.body["content"].data;
+        const { id, key, apPassword } = first.body["content"].data;
 
         try {
           await app.get("sprootDB").subcontrollers.promotePendingDeviceKeyAsync(id, key);
@@ -120,7 +122,12 @@ describe("API Tests", function () {
           assert.equal(devices[0].name, "sproot-adopt-2");
           assert.equal(devices[0].deviceKey, key);
           assert.equal(devices[0].pendingDeviceKey, readopted.key);
-          assert.equal(devices[0].hotspotPassword, readopted.apPassword);
+          assert.equal(
+            devices[0].hotspotPassword,
+            apPassword,
+            "the device keeps its hotspot password until it accepts the new one",
+          );
+          assert.equal(devices[0].pendingHotspotPassword, readopted.apPassword);
         } finally {
           await request(server).delete(`/api/v2/subcontrollers/${id}`).expect(200);
         }
@@ -142,6 +149,107 @@ describe("API Tests", function () {
           validateMiddlewareValues(response);
         }
         assert.lengthOf(await app.get("sprootDB").subcontrollers.getAllAsync(), before);
+      });
+    });
+
+    describe("POST esp32/provisioned", async () => {
+      async function adoptAsync(hostName: string): Promise<{ id: number; apPassword: string }> {
+        const adopted = await request(server)
+          .post("/api/v2/subcontrollers/esp32/adopt")
+          .send({ hostName, version: "1.0.0", protocol: 1 })
+          .expect((response) => assert.oneOf(response.status, [200, 201]));
+        return adopted.body["content"].data;
+      }
+
+      async function hotspotPasswordsAsync(id: number) {
+        const device = (await app.get("sprootDB").subcontrollers.getAllAsync()).find(
+          (device: { id: number }) => device.id === id,
+        );
+        return {
+          hotspotPassword: device.hotspotPassword,
+          pendingHotspotPassword: device.pendingHotspotPassword,
+        };
+      }
+
+      it("should return 200 and confirm the pending hotspot password, then again without a change", async () => {
+        const { id, apPassword } = await adoptAsync("sproot-provisioned-1");
+        try {
+          const response = await request(server)
+            .post(`/api/v2/subcontrollers/${id}/esp32/provisioned`)
+            .send({ apPassword })
+            .expect(200);
+          validateMiddlewareValues(response);
+          assert.deepEqual(response.body["content"].data, { confirmed: true });
+          assert.deepEqual(await hotspotPasswordsAsync(id), {
+            hotspotPassword: apPassword,
+            pendingHotspotPassword: null,
+          });
+
+          await request(server)
+            .post(`/api/v2/subcontrollers/${id}/esp32/provisioned`)
+            .send({ apPassword })
+            .expect(200);
+        } finally {
+          await request(server).delete(`/api/v2/subcontrollers/${id}`).expect(200);
+        }
+      });
+
+      it("should keep the old hotspot password when a setup is never confirmed", async () => {
+        const first = await adoptAsync("sproot-provisioned-2");
+        try {
+          await request(server)
+            .post(`/api/v2/subcontrollers/${first.id}/esp32/provisioned`)
+            .send({ apPassword: first.apPassword })
+            .expect(200);
+          const second = await adoptAsync("sproot-provisioned-2");
+
+          const response = await request(server)
+            .get(`/api/v2/subcontrollers/${first.id}/hotspot-password`)
+            .expect(200);
+          assert.deepEqual(response.body["content"].data, { hotspotPassword: first.apPassword });
+          assert.deepEqual(await hotspotPasswordsAsync(first.id), {
+            hotspotPassword: first.apPassword,
+            pendingHotspotPassword: second.apPassword,
+          });
+        } finally {
+          await request(server).delete(`/api/v2/subcontrollers/${first.id}`).expect(200);
+        }
+      });
+
+      it("should return 409 for a hotspot password a newer setup replaced", async () => {
+        const first = await adoptAsync("sproot-provisioned-3");
+        try {
+          const second = await adoptAsync("sproot-provisioned-3");
+          const response = await request(server)
+            .post(`/api/v2/subcontrollers/${first.id}/esp32/provisioned`)
+            .send({ apPassword: first.apPassword })
+            .expect(409);
+          validateMiddlewareValues(response);
+          assert.deepEqual(await hotspotPasswordsAsync(first.id), {
+            hotspotPassword: null,
+            pendingHotspotPassword: second.apPassword,
+          });
+        } finally {
+          await request(server).delete(`/api/v2/subcontrollers/${first.id}`).expect(200);
+        }
+      });
+
+      it("should return 404 for a subcontroller that does not exist", async () => {
+        const response = await request(server)
+          .post("/api/v2/subcontrollers/999999/esp32/provisioned")
+          .send({ apPassword: "whatever-pass" })
+          .expect(404);
+        validateMiddlewareValues(response);
+      });
+
+      it("should return 400 for an invalid id or a missing password", async () => {
+        for (const [path, body] of [
+          ["/api/v2/subcontrollers/abc/esp32/provisioned", { apPassword: "whatever-pass" }],
+          [`/api/v2/subcontrollers/${createdSubcontrollerId}/esp32/provisioned`, {}],
+        ] as const) {
+          const response = await request(server).post(path).send(body).expect(400);
+          validateMiddlewareValues(response);
+        }
       });
     });
 
@@ -167,7 +275,7 @@ describe("API Tests", function () {
     });
 
     describe("GET hotspot-password", async () => {
-      it("should return 200 and the hotspot password set at adoption", async () => {
+      it("should return 200 and the hotspot password once the device accepts it", async () => {
         const adopted = await request(server)
           .post("/api/v2/subcontrollers/esp32/adopt")
           .send({ hostName: "sproot-hotspot-1", version: "1.0.0", protocol: 1 })
@@ -175,10 +283,19 @@ describe("API Tests", function () {
         const { id, apPassword } = adopted.body["content"].data;
 
         try {
+          const before = await request(server)
+            .get(`/api/v2/subcontrollers/${id}/hotspot-password`)
+            .expect(200);
+          validateMiddlewareValues(before);
+          assert.deepEqual(before.body["content"].data, { hotspotPassword: null });
+
+          await request(server)
+            .post(`/api/v2/subcontrollers/${id}/esp32/provisioned`)
+            .send({ apPassword })
+            .expect(200);
           const response = await request(server)
             .get(`/api/v2/subcontrollers/${id}/hotspot-password`)
             .expect(200);
-          validateMiddlewareValues(response);
           assert.deepEqual(response.body["content"].data, { hotspotPassword: apPassword });
         } finally {
           await request(server).delete(`/api/v2/subcontrollers/${id}`).expect(200);

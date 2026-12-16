@@ -181,6 +181,7 @@ describe("ESP32Handlers.ts tests", function () {
       deviceKey: "11".repeat(32),
       pendingDeviceKey: null,
       hotspotPassword: null,
+      pendingHotspotPassword: null,
     };
     const CONNECTED: ConnectionStatus = {
       state: "connected",
