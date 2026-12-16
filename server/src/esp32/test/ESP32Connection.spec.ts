@@ -150,6 +150,56 @@ describe("ESP32Connection.ts tests", function () {
     assert.deepEqual(await connection.requestAsync("ping", {}), {});
   });
 
+  it("waits for hello to finish before sending a request made after the handshake", async function () {
+    device = await FakeDevice.startAsync(KEY);
+    const fake = device;
+    let helloId: number | null = null;
+    fake.handle = (request) => {
+      if (request.op === "hello") {
+        helloId = request.id;
+        return { silent: true };
+      }
+      return fake.defaultReply(request);
+    };
+    const { connection } = connect();
+    await waitForAsync(() => helloId != null);
+    assert.equal(connection.status.state, "connecting");
+
+    const ping = connection.requestAsync("ping", {});
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.deepEqual(
+      fake.requests.map((request) => request.op),
+      ["hello"],
+      "nothing is sent before hello is answered",
+    );
+    fake.sendText(
+      JSON.stringify({
+        id: helloId,
+        result: { version: "1.0.0", protocol: 1, hostName: "sproot-fake" },
+      }),
+    );
+
+    assert.deepEqual(await ping, {});
+    assert.equal(connection.status.state, "connected");
+  });
+
+  it("refuses a request made during a hello that is never answered", async function () {
+    device = await FakeDevice.startAsync(KEY);
+    const fake = device;
+    fake.handle = (request) =>
+      request.op === "hello" ? { silent: true } : fake.defaultReply(request);
+    const { connection } = connect();
+    await waitForAsync(() => fake.requests.length > 0);
+
+    const error = await rejectionOf(connection.requestAsync("ping", {}));
+
+    assert.equal(error.code, "not_connected");
+    assert.notInclude(
+      fake.requests.map((request) => request.op),
+      "ping",
+    );
+  });
+
   it("reports a wrong key as a failed handshake and refuses requests", async function () {
     device = await FakeDevice.startAsync(OTHER_KEY);
     const { connection } = connect();

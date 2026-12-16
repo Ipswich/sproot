@@ -225,11 +225,11 @@ export class ESP32Connection extends EventEmitter {
   }
 
   /**
-   * Sends a request and resolves with the device's result. While the first connection attempt is still in
-   * progress the request waits for it, up to the request timeout.
+   * Sends a request and resolves with the device's result. While the connection is still being opened, up to the
+   * end of the `hello` exchange, the request waits for it, up to the request timeout.
    */
   async requestAsync<O extends Op>(op: O, params: OpParams<O>): Promise<OpResult<O>> {
-    if (!this.#session && this.#status.state === "connecting" && !this.#disposed) {
+    if (this.#status.state === "connecting" && !this.#disposed) {
       await this.#waitForConnectionAsync();
     }
     const session = this.#session;
