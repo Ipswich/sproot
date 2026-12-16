@@ -8,6 +8,7 @@
 
 #include <DeviceSession.h>
 #include <SensorCache.h>
+#include <SessionAdmission.h>
 
 #include "Version.h"
 #include "crypto/PsaCrypto.h"
@@ -41,6 +42,7 @@ namespace
   struct Connection
   {
     uint32_t clientId;
+    uint32_t remoteIp;
     uint32_t generation;
     std::unique_ptr<DeviceSession> session;
     std::vector<uint8_t> buffer;
@@ -391,20 +393,33 @@ namespace
     case WS_EVT_CONNECT:
     {
       client->setCloseClientOnQueueFull(false);
+      uint32_t remoteIp = static_cast<uint32_t>(client->remoteIP());
       bool accepted = false;
+      std::vector<PendingClose> closes;
       {
         std::lock_guard<std::recursive_mutex> guard(lock);
         if (socket != ws)
         {
           return;
         }
-        if (connections.size() < kMaxConnections)
+        std::vector<OpenConnection> open;
+        for (const Connection &connection : connections)
         {
-          connections.push_back({client->id(), nextGeneration++,
+          open.push_back({connection.clientId, connection.remoteIp, connection.session->confirmed()});
+        }
+        AdmissionPlan plan = planAdmission(open, remoteIp, kMaxConnections);
+        for (uint32_t evicted : plan.close)
+        {
+          markClosed(closes, evicted, SessionCloseReason::Evicted);
+        }
+        if (plan.admit)
+        {
+          connections.push_back({client->id(), remoteIp, nextGeneration++,
                                  std::unique_ptr<DeviceSession>(new DeviceSession(crypto, millis())), {}, millis()});
           accepted = true;
         }
       }
+      sendCloses(socket, closes);
       if (!accepted)
       {
         Serial.printf("session %u refused: too many connections\n", (unsigned)client->id());
@@ -630,17 +645,17 @@ namespace DeviceSocket
         return;
       }
       uint32_t now = millis();
-      std::vector<uint32_t> timedOut;
+      std::vector<PendingClose> timedOut;
       for (const Connection &connection : connections)
       {
         if (connection.session->timedOut(now))
         {
-          timedOut.push_back(connection.clientId);
+          timedOut.push_back({connection.clientId, connection.session->timeoutReason()});
         }
       }
-      for (uint32_t clientId : timedOut)
+      for (const PendingClose &close : timedOut)
       {
-        markClosed(closes, clientId, SessionCloseReason::TimedOut);
+        markClosed(closes, close.clientId, close.reason);
       }
     }
     sendCloses(socket, closes);

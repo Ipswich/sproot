@@ -20,16 +20,27 @@ enum class SessionCloseReason
   TimedOut,
   SendFailed,
   ReplyTooLarge,
+  NotConfirmed,
+  Evicted,
   Internal
 };
 
 const char *sessionCloseReasonText(SessionCloseReason reason);
 
-/** 1008 (policy violation) for key problems, 1009 for size, 1000 when replaced, 1001 on timeout, 1011 otherwise. */
+/**
+ * 1008 (policy violation) for key problems and a session never confirmed, 1009 for size, 1000 when replaced, 1001 on
+ * timeout, 1013 (try again later) when evicted, 1011 otherwise.
+ */
 uint16_t sessionCloseCode(SessionCloseReason reason);
 
-/** The session timeout: a session with no message for this long is closed. */
+/** The session timeout: a confirmed session with no message for this long is closed. */
 constexpr uint32_t kSessionTimeoutMs = 20000;
+
+/**
+ * How long a connection may stay open before its session is confirmed. Sproot finishes the handshake in about 300 ms
+ * and sends its first request straight after, so only a client without the key reaches this.
+ */
+constexpr uint32_t kConfirmTimeoutMs = 5000;
 
 /** What the WebSocket layer does after a message arrives. */
 struct SessionStep
@@ -57,7 +68,7 @@ struct SessionStep
 class DeviceSession
 {
 public:
-  DeviceSession(NoiseCrypto &crypto, uint32_t now) : crypto_(crypto), lastReceivedAt_(now) {}
+  DeviceSession(NoiseCrypto &crypto, uint32_t now) : crypto_(crypto), openedAt_(now), lastReceivedAt_(now) {}
   DeviceSession(const DeviceSession &) = delete;
   DeviceSession &operator=(const DeviceSession &) = delete;
 
@@ -79,7 +90,20 @@ public:
    * complete a handshake, but only the initiator that wrote it holds the keys to send the next message.
    */
   bool confirmed() const { return confirmed_; }
-  bool timedOut(uint32_t now) const { return now - lastReceivedAt_ >= kSessionTimeoutMs; }
+  /**
+   * True when the session should close: kConfirmTimeoutMs after it opened while unconfirmed, whatever it sent, then
+   * kSessionTimeoutMs after its last message.
+   */
+  bool timedOut(uint32_t now) const
+  {
+    return confirmed_ ? now - lastReceivedAt_ >= kSessionTimeoutMs : now - openedAt_ >= kConfirmTimeoutMs;
+  }
+
+  /** The reason to give when timedOut() is true. */
+  SessionCloseReason timeoutReason() const
+  {
+    return confirmed_ ? SessionCloseReason::TimedOut : SessionCloseReason::NotConfirmed;
+  }
 
 private:
   SessionStep handshake(const uint8_t *data, size_t length, const uint8_t *key, const NoiseKeypair &ephemeral,
@@ -90,5 +114,6 @@ private:
   NoiseCipherState receive_;
   bool established_ = false;
   bool confirmed_ = false;
+  uint32_t openedAt_;
   uint32_t lastReceivedAt_;
 };

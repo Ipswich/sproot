@@ -344,19 +344,47 @@ void test_an_empty_event_encrypts()
   TEST_ASSERT_EQUAL_STRING("", initiator.decrypt(out).c_str());
 }
 
-void test_the_session_times_out_after_20_seconds_without_a_message()
+void test_an_unconfirmed_session_times_out_five_seconds_after_it_opens()
 {
   DeviceSession session(crypto, 1000);
-  TEST_ASSERT_FALSE(session.timedOut(1000 + kSessionTimeoutMs - 1));
-  TEST_ASSERT_TRUE(session.timedOut(1000 + kSessionTimeoutMs));
+  TEST_ASSERT_FALSE(session.timedOut(1000 + kConfirmTimeoutMs - 1));
+  TEST_ASSERT_TRUE(session.timedOut(1000 + kConfirmTimeoutMs));
+  TEST_ASSERT_TRUE(session.timeoutReason() == SessionCloseReason::NotConfirmed);
+  TEST_ASSERT_FALSE_MESSAGE(DeviceSession(crypto, 0xFFFFF000u).timedOut(0x100), "millis() wraps around");
+}
 
+void test_completing_the_handshake_does_not_extend_the_confirmation_deadline()
+{
+  DeviceSession session(crypto, 1000);
   Initiator initiator(kKey);
   EchoOps ops;
   std::vector<uint8_t> first = initiator.first(), out;
-  session.receive(first.data(), first.size(), kKey, ephemeral, ops, 15000, out);
+  session.receive(first.data(), first.size(), kKey, ephemeral, ops, 4000, out);
+  TEST_ASSERT_TRUE(session.established());
+  TEST_ASSERT_TRUE_MESSAGE(session.timedOut(1000 + kConfirmTimeoutMs),
+                           "a replayed handshake must not hold a slot any longer than silence does");
+  TEST_ASSERT_TRUE(session.timeoutReason() == SessionCloseReason::NotConfirmed);
+}
+
+void test_a_confirmed_session_times_out_20_seconds_after_its_last_message()
+{
+  DeviceSession session(crypto, 0);
+  Initiator initiator(kKey);
+  EchoOps ops;
+  establish(session, initiator, ops);
+  std::vector<uint8_t> request = initiator.encrypt("{\"id\":1,\"op\":\"hello\"}"), out;
+  session.receive(request.data(), request.size(), kKey, ephemeral, ops, 200, out);
+  TEST_ASSERT_TRUE(session.confirmed());
+
+  TEST_ASSERT_FALSE_MESSAGE(session.timedOut(kConfirmTimeoutMs + 1000), "confirmed sessions outlive the deadline");
+  TEST_ASSERT_FALSE(session.timedOut(200 + kSessionTimeoutMs - 1));
+  TEST_ASSERT_TRUE(session.timedOut(200 + kSessionTimeoutMs));
+  TEST_ASSERT_TRUE(session.timeoutReason() == SessionCloseReason::TimedOut);
+
+  request = initiator.encrypt("{\"id\":2,\"op\":\"ping\"}");
+  session.receive(request.data(), request.size(), kKey, ephemeral, ops, 15000, out);
   TEST_ASSERT_FALSE(session.timedOut(15000 + kSessionTimeoutMs - 1));
   TEST_ASSERT_TRUE(session.timedOut(15000 + kSessionTimeoutMs));
-  TEST_ASSERT_FALSE_MESSAGE(DeviceSession(crypto, 0xFFFFF000u).timedOut(0x1000), "millis() wraps around");
 }
 
 void test_close_reasons_have_text_and_codes()
@@ -365,7 +393,7 @@ void test_close_reasons_have_text_and_codes()
       SessionCloseReason::NoDeviceKey, SessionCloseReason::HandshakeFailed, SessionCloseReason::DecryptFailed,
       SessionCloseReason::MessageTooLarge, SessionCloseReason::UnsupportedFrame, SessionCloseReason::Replaced,
       SessionCloseReason::TimedOut, SessionCloseReason::SendFailed, SessionCloseReason::ReplyTooLarge,
-      SessionCloseReason::Internal};
+      SessionCloseReason::NotConfirmed, SessionCloseReason::Evicted, SessionCloseReason::Internal};
   for (SessionCloseReason reason : reasons)
   {
     const char *text = sessionCloseReasonText(reason);
@@ -376,6 +404,8 @@ void test_close_reasons_have_text_and_codes()
   TEST_ASSERT_EQUAL(1008, sessionCloseCode(SessionCloseReason::HandshakeFailed));
   TEST_ASSERT_EQUAL(1000, sessionCloseCode(SessionCloseReason::Replaced));
   TEST_ASSERT_EQUAL(1001, sessionCloseCode(SessionCloseReason::TimedOut));
+  TEST_ASSERT_EQUAL(1008, sessionCloseCode(SessionCloseReason::NotConfirmed));
+  TEST_ASSERT_EQUAL(1013, sessionCloseCode(SessionCloseReason::Evicted));
 }
 
 int main()
@@ -397,7 +427,9 @@ int main()
   RUN_TEST(test_a_message_over_the_limit_closes_the_session);
   RUN_TEST(test_encrypt_refuses_before_the_handshake_and_over_the_limit);
   RUN_TEST(test_an_empty_event_encrypts);
-  RUN_TEST(test_the_session_times_out_after_20_seconds_without_a_message);
+  RUN_TEST(test_an_unconfirmed_session_times_out_five_seconds_after_it_opens);
+  RUN_TEST(test_completing_the_handshake_does_not_extend_the_confirmation_deadline);
+  RUN_TEST(test_a_confirmed_session_times_out_20_seconds_after_its_last_message);
   RUN_TEST(test_close_reasons_have_text_and_codes);
   return UNITY_END();
 }
