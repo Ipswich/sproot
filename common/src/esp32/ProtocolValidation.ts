@@ -87,6 +87,10 @@ function isInteger(value: unknown, min: number, max: number): value is number {
   return typeof value === "number" && Number.isInteger(value) && value >= min && value <= max;
 }
 
+function isPositiveInteger(value: unknown): value is number {
+  return isInteger(value, 1, Number.MAX_SAFE_INTEGER);
+}
+
 function isFiniteNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
@@ -251,22 +255,18 @@ export function parseRequest(text: string): Validated<Request> {
 }
 
 function checkResult(op: Op, r: unknown): void {
-  const require = (condition: boolean, message: string) => {
+  const ensure = (condition: boolean, message: string) => {
     if (!condition) {
       reject("invalid_result", `${op} result: ${message}`);
     }
   };
-  require(isObject(r), "must be an object");
+  ensure(isObject(r), "must be an object");
   const result = r as JsonObject;
   switch (op) {
     case "hello":
-      require(isNonEmptyString(result["version"]), "version must be a non-empty string");
-      require(isInteger(
-        result["protocol"],
-        1,
-        Number.MAX_SAFE_INTEGER,
-      ), "protocol must be a positive integer");
-      require(isNonEmptyString(result["hostName"]), "hostName must be a non-empty string");
+      ensure(isNonEmptyString(result["version"]), "version must be a non-empty string");
+      ensure(isPositiveInteger(result["protocol"]), "protocol must be a positive integer");
+      ensure(isNonEmptyString(result["hostName"]), "hostName must be a non-empty string");
       return;
     case "ping":
     case "pca9685FailsafeClear":
@@ -274,55 +274,67 @@ function checkResult(op: Op, r: unknown): void {
     case "updateEnd":
       return;
     case "updateChunk":
-      require(isInteger(
-        result["received"],
-        1,
-        MAX_FIRMWARE_BYTES,
-      ), `received must be an integer from 1 to ${MAX_FIRMWARE_BYTES}`);
+      ensure(
+        isInteger(result["received"], 1, MAX_FIRMWARE_BYTES),
+        `received must be an integer from 1 to ${MAX_FIRMWARE_BYTES}`,
+      );
       return;
-    case "ds18b20Addresses": {
-      const addresses = result["addresses"];
-      require(Array.isArray(addresses) &&
-        addresses.every((a) =>
-          isHex(a, 16),
-        ), "addresses must be an array of 16-character hex ROM codes");
+    case "ds18b20Addresses":
+      ensure(
+        isRomCodeList(result["addresses"]),
+        "addresses must be an array of 16-character hex ROM codes",
+      );
       return;
-    }
     case "ds18b20Read":
-      require(isHex(result["address"], 16), "address must be a 16-character hex ROM code");
-      require(isFiniteNumber(result["temperature"]), "temperature must be a number");
+      ensure(isHex(result["address"], 16), "address must be a 16-character hex ROM code");
+      ensure(isFiniteNumber(result["temperature"]), "temperature must be a number");
       return;
-    case "bme280Read": {
-      const readings = result["readings"];
-      require(isObject(readings) &&
-        isFiniteNumber(readings["temperature"]) &&
-        isFiniteNumber(readings["humidity"]) &&
-        isFiniteNumber(
-          readings["pressure"],
-        ), "readings must hold numeric temperature, humidity and pressure");
+    case "bme280Read":
+      ensure(
+        isBme280Readings(result["readings"]),
+        "readings must hold numeric temperature, humidity and pressure",
+      );
       return;
-    }
-    case "ads1115Read": {
-      const readings = result["readings"];
-      require(isObject(readings) &&
-        isInteger(readings["raw"], -32768, 32767) &&
-        isFiniteNumber(
-          readings["voltage"],
-        ), "readings must hold a 16-bit integer raw and a numeric voltage");
+    case "ads1115Read":
+      ensure(
+        isAds1115Readings(result["readings"]),
+        "readings must hold a 16-bit integer raw and a numeric voltage",
+      );
       return;
-    }
     case "pca9685Write":
-      require(isI2cAddress(result["address"], 0x40, 0x7f), "address must be 0x40 to 0x7F");
-      require(isInteger(result["pin"], 0, 15), "pin must be an integer from 0 to 15");
-      require(isInteger(result["value"], 0, 100), "value must be an integer from 0 to 100");
+      ensure(isI2cAddress(result["address"], 0x40, 0x7f), "address must be 0x40 to 0x7F");
+      ensure(isInteger(result["pin"], 0, 15), "pin must be an integer from 0 to 15");
+      ensure(isInteger(result["value"], 0, 100), "value must be an integer from 0 to 100");
       return;
     case "pca9685Failsafe":
-      require(isI2cAddress(result["address"], 0x40, 0x7f), "address must be 0x40 to 0x7F");
-      require(isInteger(result["pin"], 0, 15), "pin must be an integer from 0 to 15");
-      require(result["value"] === null ||
-        isInteger(result["value"], 0, 100), "value must be null or an integer from 0 to 100");
+      ensure(isI2cAddress(result["address"], 0x40, 0x7f), "address must be 0x40 to 0x7F");
+      ensure(isInteger(result["pin"], 0, 15), "pin must be an integer from 0 to 15");
+      ensure(isFailsafeValue(result["value"]), "value must be null or an integer from 0 to 100");
       return;
   }
+}
+
+function isRomCodeList(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((address) => isHex(address, 16));
+}
+
+function isBme280Readings(value: unknown): boolean {
+  return (
+    isObject(value) &&
+    isFiniteNumber(value["temperature"]) &&
+    isFiniteNumber(value["humidity"]) &&
+    isFiniteNumber(value["pressure"])
+  );
+}
+
+function isAds1115Readings(value: unknown): boolean {
+  return (
+    isObject(value) && isInteger(value["raw"], -32768, 32767) && isFiniteNumber(value["voltage"])
+  );
+}
+
+function isFailsafeValue(value: unknown): value is number | null {
+  return value === null || isInteger(value, 0, 100);
 }
 
 function checkError(error: unknown): ProtocolError {
