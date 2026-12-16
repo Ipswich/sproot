@@ -6,20 +6,35 @@
 
 static I2cDeviceRegistry<Adafruit_ADS1115> ads1115Registry(i2cDeviceResponds);
 
-Adafruit_ADS1115 *getADS1115(uint8_t address)
+static adsGain_t toAdafruitGain(Ads1115Gain gain)
 {
-  return ads1115Registry.get(address);
+  switch (gain)
+  {
+  case Ads1115Gain::TwoThirds:
+    return GAIN_TWOTHIRDS;
+  case Ads1115Gain::Two:
+    return GAIN_TWO;
+  case Ads1115Gain::Four:
+    return GAIN_FOUR;
+  case Ads1115Gain::Eight:
+    return GAIN_EIGHT;
+  case Ads1115Gain::Sixteen:
+    return GAIN_SIXTEEN;
+  case Ads1115Gain::One:
+  default:
+    return GAIN_ONE;
+  }
 }
 
-ReadingJson readADS1115(uint8_t address, uint8_t pin, adsGain_t gain)
+ReadResult readADS1115(uint8_t address, uint8_t pin, Ads1115Gain gain)
 {
-  Adafruit_ADS1115 *ads1115 = getADS1115(address);
+  Adafruit_ADS1115 *ads1115 = ads1115Registry.get(address);
   if (ads1115 == nullptr)
   {
-    return sensorNotFoundJson("ADS1115", address);
+    return sensorNotFound("ADS1115", address);
   }
 
-  ads1115->setGain(gain);
+  ads1115->setGain(toAdafruitGain(gain));
   int16_t reading = ads1115->readADC_SingleEnded(pin);
-  return ads1115ReadingJson(reading, ads1115->computeVolts(reading));
+  return ads1115Reading(reading, ads1115->computeVolts(reading));
 }

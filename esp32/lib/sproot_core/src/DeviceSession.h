@@ -1,0 +1,87 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "DeviceProtocol.h"
+#include "Noise.h"
+
+/** Why the device ended a session. Each has a log message and a WebSocket close code. */
+enum class SessionCloseReason
+{
+  NoDeviceKey,
+  HandshakeFailed,
+  DecryptFailed,
+  MessageTooLarge,
+  UnsupportedFrame,
+  Replaced,
+  TimedOut,
+  SendFailed,
+  ReplyTooLarge,
+  Internal
+};
+
+const char *sessionCloseReasonText(SessionCloseReason reason);
+
+/** 1008 (policy violation) for key problems, 1009 for size, 1000 when replaced, 1001 on timeout, 1011 otherwise. */
+uint16_t sessionCloseCode(SessionCloseReason reason);
+
+/** The session timeout: a session with no message for this long is closed. */
+constexpr uint32_t kSessionTimeoutMs = 20000;
+
+/** What the WebSocket layer does after a message arrives. */
+struct SessionStep
+{
+  enum class Action
+  {
+    /** Send `out` as one binary message. */
+    Send,
+    /** Send nothing now; the reply was deferred. */
+    Nothing,
+    /** Close the connection with `reason`. */
+    Close
+  };
+
+  Action action = Action::Nothing;
+  SessionCloseReason reason = SessionCloseReason::Internal;
+  /** True when this message completed the handshake, so other sessions are replaced. */
+  bool established = false;
+};
+
+/**
+ * The device's side of one WebSocket connection: the Noise responder handshake, then encrypted requests and
+ * replies. Not thread-safe; the caller serializes access.
+ */
+class DeviceSession
+{
+public:
+  DeviceSession(NoiseCrypto &crypto, uint32_t now) : crypto_(crypto), lastReceivedAt_(now) {}
+  DeviceSession(const DeviceSession &) = delete;
+  DeviceSession &operator=(const DeviceSession &) = delete;
+
+  /**
+   * Handles one complete binary message. Before the handshake it is the initiator's first handshake message;
+   * `key` is the device key, or null when the device has none, and `ephemeral` the responder's key pair.
+   * Afterwards it is an encrypted request, which `ops` carries out.
+   */
+  SessionStep receive(const uint8_t *data, size_t length, const uint8_t *key, const NoiseKeypair &ephemeral,
+                      DeviceOps &ops, uint32_t now, std::vector<uint8_t> &out);
+
+  /** Encrypts a reply or event into `out`. Fails before the handshake, or for a message over kMaxDeviceMessage. */
+  bool encrypt(const std::string &plaintext, std::vector<uint8_t> &out);
+
+  bool established() const { return established_; }
+  bool timedOut(uint32_t now) const { return now - lastReceivedAt_ >= kSessionTimeoutMs; }
+
+private:
+  SessionStep handshake(const uint8_t *data, size_t length, const uint8_t *key, const NoiseKeypair &ephemeral,
+                        std::vector<uint8_t> &out);
+
+  NoiseCrypto &crypto_;
+  NoiseCipherState send_;
+  NoiseCipherState receive_;
+  bool established_ = false;
+  uint32_t lastReceivedAt_;
+};

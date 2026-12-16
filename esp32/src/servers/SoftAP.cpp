@@ -1,9 +1,9 @@
 #include "DNSServer.h"
 #include <ESPAsyncWebServer.h>
-#include <Preferences.h>
 #include <WiFi.h>
 #include "wifi/WifiState.h"
 #include "utils/DeviceIdentity.h"
+#include "device/DeviceSettings.h"
 
 #include <WifiCredentials.h>
 
@@ -17,7 +17,9 @@ void startSoftAPMode(AsyncWebServer& server, DNSServer& dnsServer)
 
   WiFi.mode(WIFI_AP);
   WiFi.softAPConfig(IPAddress(192,168,1,1), IPAddress(192,168,1,1), IPAddress(255,255,255,0));
-  WiFi.softAP(networkName.c_str(), "");
+  // WPA2 with the password set at provisioning; a device never provisioned keeps an open hotspot.
+  String password = DeviceSettings::hotspotPassword();
+  WiFi.softAP(networkName.c_str(), password.length() >= 8 ? password.c_str() : "");
 
   dnsServer.start(DNS_PORT, "*", IPAddress(192,168,1,1));
 
@@ -217,11 +219,7 @@ void startSoftAPMode(AsyncWebServer& server, DNSServer& dnsServer)
       return;
     }
 
-    Preferences prefs;
-    prefs.begin("wifi", false);
-    prefs.putString("ssid", ssid);
-    prefs.putString("pass", pass);
-    prefs.end();
+    DeviceSettings::saveWifi(ssid, pass);
 
     wifiController.credentialsSaved();
 

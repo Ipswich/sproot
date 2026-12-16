@@ -1,10 +1,6 @@
 #pragma once
 
-#include <map>
-#include <Adafruit_PWMServoDriver.h>
+#include <cstdint>
 
-extern std::map<uint8_t, Adafruit_PWMServoDriver*> pca9685Registry;
-
-Adafruit_PWMServoDriver* getPCA9685(uint8_t address);
-String setPCA9685Pin(uint8_t address, uint8_t channel, uint16_t value);
-String getPCA9685Status(uint8_t address);
+/** Sets a channel's duty cycle, 0-100%. Returns false when no PCA9685 answers at `address`. */
+bool setPCA9685Pin(uint8_t address, uint8_t pin, uint8_t percentage);
