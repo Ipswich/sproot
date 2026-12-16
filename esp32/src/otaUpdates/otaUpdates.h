@@ -1,22 +1,14 @@
 #pragma once
 
-#include <Arduino.h>
+#include <cstdint>
 
-enum class OtaStartResult
-{
-  Started,
-  AlreadyRunning,
-  TaskFailed
-};
+#include <DeviceProtocol.h>
+
+/** Starts the task that carries out firmware update ops. Call once, before the first session. */
+void startUpdateTask();
 
 /**
- * Starts a background task that fetches the firmware manifest from `host`, checks it, then downloads and flashes
- * the firmware. Returns without waiting for any of it. The device restarts after a successful update; progress and
- * failures are reported by getOTAUpdateResult() and getOTAUpdateResultMessage().
+ * Hands an `updateBegin`, `updateChunk` or `updateEnd` request from `session` to the update task, which writes to
+ * flash and queues the reply. Returns false when the task's queue is full.
  */
-OtaStartResult startOTAUpdate(const String &host);
-
-/** 0: idle, 1: in progress, 2: succeeded (the device is about to restart), -1: failed. */
-int getOTAUpdateResult();
-
-String getOTAUpdateResultMessage();
+bool queueUpdateRequest(const DeviceRequest &request, uint32_t session);

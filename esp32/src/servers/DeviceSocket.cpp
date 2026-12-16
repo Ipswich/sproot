@@ -12,6 +12,7 @@
 #include "Version.h"
 #include "crypto/PsaCrypto.h"
 #include "device/DeviceSettings.h"
+#include "otaUpdates/otaUpdates.h"
 #include "outputs/Pca9685.h"
 #include "sensors/SensorTask.h"
 #include "utils/DeviceIdentity.h"
@@ -174,8 +175,14 @@ namespace
         result.set(serialized(pca9685WriteResult(request.address, request.pin, request.value)));
         return OpOutcome::done();
       }
-      case DeviceOp::Update:
-        return OpOutcome::failed(ProtocolErrorCode::DeviceError, "update is not available in this firmware");
+      case DeviceOp::UpdateBegin:
+      case DeviceOp::UpdateChunk:
+      case DeviceOp::UpdateEnd:
+        if (!queueUpdateRequest(request, generation))
+        {
+          return OpOutcome::failed(ProtocolErrorCode::Busy, "Too many update requests are waiting");
+        }
+        return OpOutcome::deferred();
       default:
         return OpOutcome::failed(ProtocolErrorCode::UnknownOp, "unknown op");
       }
@@ -529,6 +536,7 @@ namespace DeviceSocket
       xTaskCreate(keygenLoop, "noiseKeygen", 6144, nullptr, 1, &keygenTask);
       xTaskCreate(senderLoop, "deviceSender", 6144, nullptr, 2, &senderTask);
       startSensorTask();
+      startUpdateTask();
     }
 
     AsyncWebSocket *socket = new AsyncWebSocket(kPath);
@@ -609,6 +617,28 @@ namespace DeviceSocket
     if (activeGeneration != 0 && events < kMaxQueuedEvents)
     {
       queue(activeGeneration, false, json);
+    }
+  }
+
+  void sendReply(uint32_t session, const std::string &json)
+  {
+    std::lock_guard<std::recursive_mutex> guard(lock);
+    queue(session, true, json);
+  }
+
+  void flush(uint32_t timeoutMs)
+  {
+    uint32_t startedAt = millis();
+    while (millis() - startedAt < timeoutMs)
+    {
+      {
+        std::lock_guard<std::recursive_mutex> guard(lock);
+        if (outbound.empty())
+        {
+          return;
+        }
+      }
+      delay(kSenderIntervalMs);
     }
   }
 

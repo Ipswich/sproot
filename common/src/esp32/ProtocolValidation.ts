@@ -3,7 +3,7 @@ import {
   DeviceEvent,
   ERROR_CODES,
   EVENTS,
-  EventName,
+  FIRMWARE_CHUNK_BYTES,
   MAX_MESSAGE_ID,
   Op,
   OPS,
@@ -30,8 +30,7 @@ export type ValidationFailureReason =
   | "unexpected_reply"
   | "invalid_result"
   | "invalid_error"
-  | "unknown_event"
-  | "invalid_event";
+  | "unknown_event";
 
 export type Validated<T> =
   | { valid: true; value: T }
@@ -50,7 +49,6 @@ export type DeviceMessage =
   | { kind: "rejection"; error: ProtocolError };
 
 export const SERIAL_MAX_LINE_BYTES = 512;
-export const MAX_UPDATE_URL_LENGTH = 512;
 /** The size of an app slot in the `min_spiffs.csv` partition table. */
 export const MAX_FIRMWARE_BYTES = 0x1e0000;
 
@@ -181,27 +179,40 @@ function checkOpParams(op: Op, m: JsonObject): void {
       requireParam(isInteger(m["pin"], 0, 15), "pin must be an integer from 0 to 15");
       requireParam(isInteger(m["value"], 0, 100), "value must be an integer from 0 to 100");
       return;
-    case "update":
-      requireParam(isUpdateUrl(m["url"]), "url must be an http or https URL");
+    case "updateBegin":
       requireParam(
         isInteger(m["size"], 1, MAX_FIRMWARE_BYTES),
         `size must be an integer from 1 to ${MAX_FIRMWARE_BYTES}`,
       );
       requireParam(isHex(m["sha256"], 64), "sha256 must be 64 hex characters");
       return;
+    case "updateChunk":
+      requireParam(
+        isInteger(m["offset"], 0, MAX_FIRMWARE_BYTES - 1),
+        `offset must be an integer from 0 to ${MAX_FIRMWARE_BYTES - 1}`,
+      );
+      requireParam(
+        isChunkData(m["data"]),
+        `data must be base64 of 1 to ${FIRMWARE_CHUNK_BYTES} bytes`,
+      );
+      return;
+    case "updateEnd":
+      return;
   }
 }
 
-function isUpdateUrl(value: unknown): value is string {
-  if (typeof value !== "string" || value.length > MAX_UPDATE_URL_LENGTH) {
+/** Padded base64 of 1 to FIRMWARE_CHUNK_BYTES bytes. */
+function isChunkData(value: unknown): value is string {
+  if (
+    typeof value !== "string" ||
+    value.length === 0 ||
+    value.length % 4 !== 0 ||
+    !/^[A-Za-z0-9+/]*={0,2}$/.test(value)
+  ) {
     return false;
   }
-  try {
-    const url = new URL(value);
-    return (url.protocol === "http:" || url.protocol === "https:") && url.hostname.length > 0;
-  } catch {
-    return false;
-  }
+  const padding = value.endsWith("==") ? 2 : value.endsWith("=") ? 1 : 0;
+  return (value.length / 4) * 3 - padding <= FIRMWARE_CHUNK_BYTES;
 }
 
 /** Checks a request from Sproot, as the device does. Unknown extra fields are ignored. */
@@ -248,7 +259,15 @@ function checkResult(op: Op, r: unknown): void {
       require(isNonEmptyString(result["hostName"]), "hostName must be a non-empty string");
       return;
     case "ping":
-    case "update":
+    case "updateBegin":
+    case "updateEnd":
+      return;
+    case "updateChunk":
+      require(isInteger(
+        result["received"],
+        1,
+        MAX_FIRMWARE_BYTES,
+      ), `received must be an integer from 1 to ${MAX_FIRMWARE_BYTES}`);
       return;
     case "ds18b20Addresses": {
       const addresses = result["addresses"];
@@ -338,23 +357,6 @@ function checkEvent(m: JsonObject): DeviceEvent {
   }
   if (!(EVENTS as readonly string[]).includes(name)) {
     reject("unknown_event", `unknown event: ${name}`);
-  }
-  const require = (condition: boolean, message: string) => {
-    if (!condition) {
-      reject("invalid_event", `${name}: ${message}`);
-    }
-  };
-  switch (name as EventName) {
-    case "updateProgress":
-      require(isInteger(m["size"], 1, MAX_FIRMWARE_BYTES), "size must be a positive integer");
-      require(isInteger(m["received"], 0, Number.MAX_SAFE_INTEGER) &&
-        (m["received"] as number) <=
-          (m["size"] as number), "received must be an integer from 0 to size");
-      break;
-    case "updateFinished":
-      require(typeof m["success"] === "boolean", "success must be a boolean");
-      require(typeof m["message"] === "string", "message must be a string");
-      break;
   }
   return m as unknown as DeviceEvent;
 }

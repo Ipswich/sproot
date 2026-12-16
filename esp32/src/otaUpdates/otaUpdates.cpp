@@ -1,241 +1,195 @@
 #include "otaUpdates/otaUpdates.h"
 
-#include <atomic>
-
-#include <ArduinoJson.h>
-#include <HTTPClient.h>
 #include <SHA2Builder.h>
 #include <Update.h>
 
-#include <FirmwareDownload.h>
+#include <FirmwareUpload.h>
 
-#include "Version.h"
+#include "servers/DeviceSocket.h"
 
-static const uint32_t kHttpTimeoutMs = 5000;
-static const uint32_t kDownloadStallTimeoutMs = 15000;
-static const uint32_t kRestartDelayMs = 1000;
-
-static std::atomic<int> otaUpdateResult(0);
-static char otaUpdateResultMessage[96] = "";
-static portMUX_TYPE otaMessageLock = portMUX_INITIALIZER_UNLOCKED;
-
-struct OtaParams
+namespace
 {
-  String host;
-};
+  const uint32_t kStallTimeoutMs = 20000;
+  const uint32_t kRestartReplyTimeoutMs = 2000;
+  // AsyncWebSocket sends a frame from the TCP task some time after DeviceSocket hands it over.
+  const uint32_t kRestartSendGraceMs = 1000;
+  const UBaseType_t kQueueLength = 4;
 
-struct Manifest
-{
-  String version;
-  String sha256;
-  String path;
-};
-
-class Sha2Hasher : public Sha256Hasher
-{
-public:
-  Sha2Hasher() { sha_.begin(); }
-
-  void add(const uint8_t *data, size_t length) override { sha_.add(data, length); }
-
-  void finishHex(char (&hex)[65]) override
+  struct UpdateRequest
   {
-    sha_.calculate();
-    memset(hex, 0, sizeof(hex));
-    strlcpy(hex, sha_.toString().c_str(), sizeof(hex));
-  }
+    DeviceRequest request;
+    uint32_t session;
+  };
 
-private:
-  SHA2Builder sha_{SHA2_256_HASH_SIZE};
-};
-
-static void setOTAUpdateResult(int resultCode, const String &resultMessage)
-{
-  portENTER_CRITICAL(&otaMessageLock);
-  strlcpy(otaUpdateResultMessage, resultMessage.c_str(), sizeof(otaUpdateResultMessage));
-  portEXIT_CRITICAL(&otaMessageLock);
-  otaUpdateResult = resultCode;
-}
-
-int getOTAUpdateResult()
-{
-  return otaUpdateResult;
-}
-
-String getOTAUpdateResultMessage()
-{
-  char message[sizeof(otaUpdateResultMessage)];
-  portENTER_CRITICAL(&otaMessageLock);
-  memcpy(message, otaUpdateResultMessage, sizeof(message));
-  portEXIT_CRITICAL(&otaMessageLock);
-  return String(message);
-}
-
-static bool fetchManifest(const String &manifestUrl, Manifest &manifest)
-{
-  HTTPClient client;
-  client.setConnectTimeout(kHttpTimeoutMs);
-  client.setTimeout(kHttpTimeoutMs);
-  client.begin(manifestUrl);
-  int code = client.GET();
-  if (code != HTTP_CODE_OK)
+  class Sha2Hasher : public Sha256Hasher
   {
-    Serial.printf("Failed to fetch manifest, code: %d\n", code);
-    client.end();
-    return false;
-  }
+  public:
+    void reset() override { sha_.begin(); }
 
-  JsonDocument doc;
-  DeserializationError error = deserializeJson(doc, client.getString());
-  client.end();
-  if (error)
-  {
-    Serial.println("Failed to parse manifest JSON");
-    return false;
-  }
+    void add(const uint8_t *data, size_t length) override { sha_.add(data, length); }
 
-  JsonVariantConst data = doc["content"]["data"];
-  manifest.version = data["version"] | "";
-  manifest.sha256 = data["sha256"] | "";
-  manifest.path = data["path"] | "";
-  return true;
-}
-
-static void failUpdate(HTTPClient &http, bool abortFlash, const String &message)
-{
-  Serial.println("OTA update failed: " + message);
-  if (abortFlash)
-  {
-    Update.abort();
-  }
-  http.end();
-  setOTAUpdateResult(-1, message);
-}
-
-static void runUpdate(const String &firmwareUrl, const String &expectedSha)
-{
-  HTTPClient http;
-  http.setConnectTimeout(kHttpTimeoutMs);
-  http.setTimeout(kHttpTimeoutMs);
-  http.begin(firmwareUrl);
-  int httpCode = http.GET();
-  if (httpCode != HTTP_CODE_OK)
-  {
-    failUpdate(http, false, "Failed to download firmware, HTTP code: " + String(httpCode));
-    return;
-  }
-
-  int contentLength = http.getSize();
-  if (!Update.begin(contentLength > 0 ? (size_t)contentLength : UPDATE_SIZE_UNKNOWN))
-  {
-    failUpdate(http, false, "Not enough space to begin OTA");
-    return;
-  }
-
-  Sha2Hasher hasher;
-  FirmwareDownload download(hasher, expectedSha.c_str(), contentLength, millis(), kDownloadStallTimeoutMs);
-  NetworkClient *stream = http.getStreamPtr();
-  uint8_t buf[512];
-
-  while (download.wantsMoreData())
-  {
-    size_t available = stream->available();
-    if (available == 0)
+    void finishHex(char (&hex)[65]) override
     {
-      if (!http.connected())
+      sha_.calculate();
+      memset(hex, 0, sizeof(hex));
+      strlcpy(hex, sha_.toString().c_str(), sizeof(hex));
+    }
+
+  private:
+    SHA2Builder sha_{SHA2_256_HASH_SIZE};
+  };
+
+  QueueHandle_t queue = nullptr;
+  Sha2Hasher hasher;
+  FirmwareUpload upload(hasher, kStallTimeoutMs);
+
+  std::string failure(uint32_t id, ProtocolErrorCode code, const std::string &message)
+  {
+    Serial.printf("OTA update: %s\n", message.c_str());
+    return formatErrorReply(true, id, code, message);
+  }
+
+  std::string begin(const UpdateRequest &item)
+  {
+    const DeviceRequest &request = item.request;
+    bool replaced = false;
+    UpdateResult result = upload.begin(item.session, request.size, request.sha256, millis(), replaced);
+    if (replaced)
+    {
+      Update.abort();
+      Serial.println("OTA update: replaced an update from a closed session");
+    }
+    switch (result)
+    {
+    case UpdateResult::Ok:
+      break;
+    case UpdateResult::Busy:
+      return formatErrorReply(true, request.id, ProtocolErrorCode::Busy, updateResultMessage(result));
+    default:
+      return failure(request.id, ProtocolErrorCode::InvalidParams, updateResultMessage(result));
+    }
+    if (!Update.begin(request.size))
+    {
+      upload.abort();
+      return failure(request.id, ProtocolErrorCode::DeviceError,
+                     "Not enough space for the update: " + std::string(Update.errorString()));
+    }
+    Serial.printf("OTA update: receiving %u bytes\n", (unsigned)request.size);
+    return formatResultReply(request.id, "{}");
+  }
+
+  std::string chunk(const UpdateRequest &item)
+  {
+    const DeviceRequest &request = item.request;
+    UpdateResult result = upload.checkChunk(item.session, request.offset, request.data.size());
+    switch (result)
+    {
+    case UpdateResult::Ok:
+      break;
+    case UpdateResult::NotStarted:
+      return formatErrorReply(true, request.id, ProtocolErrorCode::DeviceError, updateResultMessage(result));
+    default:
+      return formatErrorReply(true, request.id, ProtocolErrorCode::InvalidParams, updateResultMessage(result));
+    }
+    if (Update.write(const_cast<uint8_t *>(request.data.data()), request.data.size()) != request.data.size())
+    {
+      std::string message = "Writing the update failed: " + std::string(Update.errorString());
+      Update.abort();
+      upload.abort();
+      return failure(request.id, ProtocolErrorCode::DeviceError, message);
+    }
+    upload.addChunk(request.data.data(), request.data.size(), millis());
+    return formatResultReply(request.id, updateChunkResult(upload.received()));
+  }
+
+  /** Returns the reply, and sets `restart` once the new firmware is ready to boot. */
+  std::string end(const UpdateRequest &item, bool &restart)
+  {
+    const DeviceRequest &request = item.request;
+    UpdateResult result = upload.finish(item.session);
+    if (result == UpdateResult::NotStarted)
+    {
+      return formatErrorReply(true, request.id, ProtocolErrorCode::DeviceError, updateResultMessage(result));
+    }
+    if (result != UpdateResult::Ok)
+    {
+      Update.abort();
+      return failure(request.id, ProtocolErrorCode::DeviceError, updateResultMessage(result));
+    }
+    if (!Update.end())
+    {
+      return failure(request.id, ProtocolErrorCode::DeviceError,
+                     "Finishing the update failed: " + std::string(Update.errorString()));
+    }
+    Serial.println("OTA update succeeded; restarting");
+    restart = true;
+    return formatResultReply(request.id, "{}");
+  }
+
+  void updateLoop(void *)
+  {
+    for (;;)
+    {
+      UpdateRequest *item = nullptr;
+      if (xQueueReceive(queue, &item, pdMS_TO_TICKS(1000)) != pdTRUE)
       {
+        if (upload.stalled(millis()))
+        {
+          Update.abort();
+          upload.abort();
+          Serial.println("OTA update: abandoned after no chunk arrived for 20 s");
+        }
+        continue;
+      }
+
+      bool restart = false;
+      std::string reply;
+      switch (item->request.op)
+      {
+      case DeviceOp::UpdateBegin:
+        reply = begin(*item);
+        break;
+      case DeviceOp::UpdateChunk:
+        reply = chunk(*item);
+        break;
+      default:
+        reply = end(*item, restart);
         break;
       }
-      if (download.stalled(millis()))
+      DeviceSocket::sendReply(item->session, reply);
+      delete item;
+
+      if (restart)
       {
-        failUpdate(http, true, "Download stalled: no data for " + String(kDownloadStallTimeoutMs / 1000) + " s");
-        return;
+        DeviceSocket::flush(kRestartReplyTimeoutMs);
+        delay(kRestartSendGraceMs);
+        ESP.restart();
       }
-      delay(1);
-      continue;
     }
-
-    size_t len = stream->readBytes(buf, min(sizeof(buf), available));
-    if (len > 0 && Update.write(buf, len) != len)
-    {
-      failUpdate(http, true, "OTA write failed. Error: " + String(Update.getError()));
-      return;
-    }
-    download.addChunk(buf, len, millis());
   }
-
-  switch (download.finish())
-  {
-  case DownloadResult::SizeMismatch:
-    failUpdate(http, true,
-               "Incomplete download: got " + String((unsigned)download.received()) + " of " + String(contentLength) +
-                   " bytes");
-    return;
-  case DownloadResult::ShaMismatch:
-    failUpdate(http, true, "SHA256 mismatch");
-    return;
-  case DownloadResult::Complete:
-    break;
-  }
-
-  if (!Update.end())
-  {
-    failUpdate(http, false, "OTA update failed. Error: " + String(Update.getError()));
-    return;
-  }
-
-  http.end();
-  Serial.println("OTA update succeeded; restarting");
-  setOTAUpdateResult(2, "OTA successful");
-  delay(kRestartDelayMs);
-  ESP.restart();
 }
 
-static void checkAndRunUpdate(const String &host)
+void startUpdateTask()
 {
-  setOTAUpdateResult(1, "Fetching manifest");
-  Manifest manifest;
-  if (!fetchManifest("http://" + host + "/api/v2/subcontrollers/firmware/esp32/manifest", manifest))
+  if (queue)
   {
-    setOTAUpdateResult(-1, "Failed to fetch manifest");
     return;
   }
-
-  ManifestError manifestError =
-      checkManifest(manifest.version.c_str(), manifest.sha256.c_str(), manifest.path.c_str(), VERSION);
-  if (manifestError != ManifestError::None)
-  {
-    setOTAUpdateResult(-1, manifestErrorMessage(manifestError));
-    return;
-  }
-
-  setOTAUpdateResult(1, "Downloading " + manifest.version);
-  runUpdate("http://" + host + manifest.path, manifest.sha256);
+  queue = xQueueCreate(kQueueLength, sizeof(UpdateRequest *));
+  xTaskCreatePinnedToCore(updateLoop, "OTAUpdate", 8192, nullptr, 1, nullptr, 1);
 }
 
-static void otaTask(void *param)
+bool queueUpdateRequest(const DeviceRequest &request, uint32_t session)
 {
-  OtaParams *params = static_cast<OtaParams *>(param);
-  checkAndRunUpdate(params->host);
-  delete params;
-  vTaskDelete(NULL);
-}
-
-OtaStartResult startOTAUpdate(const String &host)
-{
-  int previous = otaUpdateResult;
-  if (previous == 1 || previous == 2 || !otaUpdateResult.compare_exchange_strong(previous, 1))
+  if (!queue)
   {
-    return OtaStartResult::AlreadyRunning;
+    return false;
   }
-  setOTAUpdateResult(1, "Starting update");
-
-  OtaParams *params = new OtaParams{host};
-  if (xTaskCreatePinnedToCore(otaTask, "OTAUpdate", 8192, params, 1, NULL, 1) != pdPASS)
+  UpdateRequest *item = new UpdateRequest{request, session};
+  if (xQueueSend(queue, &item, 0) != pdTRUE)
   {
-    delete params;
-    setOTAUpdateResult(-1, "Failed to start the OTA update task");
-    return OtaStartResult::TaskFailed;
+    delete item;
+    return false;
   }
-  return OtaStartResult::Started;
+  return true;
 }

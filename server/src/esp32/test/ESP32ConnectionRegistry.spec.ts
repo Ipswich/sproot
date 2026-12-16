@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { assert } from "chai";
 import sinon from "sinon";
 import winston from "winston";
@@ -114,6 +115,45 @@ describe("ESP32ConnectionRegistry.ts tests", function () {
 
     try {
       await registry.requestAsync(9, "ping", {});
+      assert.fail("expected a rejection");
+    } catch (error) {
+      assert.instanceOf(error, ESP32RequestError);
+      assert.equal((error as ESP32RequestError).code, "not_connected");
+    }
+  });
+
+  it("starts an update through the subcontroller's connection and reports its status", async function () {
+    const device = await deviceAsync(KEY);
+    const { registry } = await setupAsync([row({ id: 4 })], { "sproot-one": device.address });
+    await waitForAsync(() => registry.statusOf(4)?.state === "connected");
+    assert.equal(registry.updateStatusOf(4)!.state, "idle");
+
+    const image = Buffer.from("firmware");
+    const expected = {
+      size: image.length,
+      sha256: createHash("sha256").update(image).digest("hex"),
+    };
+    await registry.startUpdateAsync(4, image, expected, "v0.0.6");
+    assert.deepInclude(
+      device.requests.find((r) => r.op === "updateBegin"),
+      expected,
+    );
+    await waitForAsync(() => registry.updateStatusOf(4)?.state === "succeeded");
+    assert.deepEqual(device.installed, image);
+    assert.equal(registry.updateStatusOf(4)!.version, "v0.0.6");
+    assert.isUndefined(registry.updateStatusOf(9));
+  });
+
+  it("refuses an update for a subcontroller without a connection", async function () {
+    const { registry } = await setupAsync([], {});
+
+    try {
+      await registry.startUpdateAsync(
+        9,
+        Buffer.from("x"),
+        { size: 1, sha256: "a".repeat(64) },
+        "v1.0.0",
+      );
       assert.fail("expected a rejection");
     } catch (error) {
       assert.instanceOf(error, ESP32RequestError);

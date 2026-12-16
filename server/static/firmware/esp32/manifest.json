@@ -1,5 +1,6 @@
 {
-  "version": "v0.0.5",
+  "version": "v0.0.6",
   "path": "/api/v2/subcontrollers/firmware/esp32/binary",
-  "sha256": "f86d97e3b92b8503922fa3ae000f2395d4aee8369d234f7e4f43139e5377cfcd"
+  "size": 1193840,
+  "sha256": "9bea64175e259b152260ee782a4f0986d8e10f9be220c8d61e3d2576eeb50843"
 }

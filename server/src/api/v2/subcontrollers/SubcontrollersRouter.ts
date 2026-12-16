@@ -16,6 +16,7 @@ import {
   getESP32FirmwareBinaryAsync,
   getESP32ManifestAsync,
   getESP32PartitionsBinaryAsync,
+  getESP32FirmwareUpdateStatusAsync,
   updateESP32FirmwareOTAAsync,
 } from "./handlers/ESP32Handlers";
 
@@ -93,6 +94,13 @@ router.get("/firmware/esp32/application", async (req: Request, res: Response) =>
 
 router.post("/firmware/esp32/ota-update/:deviceId", async (req: Request, res: Response) => {
   const response = await updateESP32FirmwareOTAAsync(req, res);
+
+  res.status(response.statusCode).json(response);
+  return;
+});
+
+router.get("/firmware/esp32/ota-update/:deviceId", async (req: Request, res: Response) => {
+  const response = await getESP32FirmwareUpdateStatusAsync(req, res);
 
   res.status(response.statusCode).json(response);
   return;

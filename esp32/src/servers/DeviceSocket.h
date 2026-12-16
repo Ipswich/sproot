@@ -25,6 +25,12 @@ namespace DeviceSocket
   /** Queues an event for the current session. Events are dropped when no session can take them. */
   void sendEvent(const std::string &json);
 
+  /** Queues a deferred reply for `session`, dropped if that session has closed. */
+  void sendReply(uint32_t session, const std::string &json);
+
+  /** Waits until every queued reply and event has been sent or dropped, or until `timeoutMs` passes. */
+  void flush(uint32_t timeoutMs);
+
   /** The sensor reads Sproot has asked for recently, for the sensor task. */
   std::vector<DeviceRequest> dueSensorReads();
 

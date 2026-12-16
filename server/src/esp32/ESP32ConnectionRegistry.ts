@@ -3,6 +3,7 @@ import winston from "winston";
 
 import { Op, OpParams, OpResult } from "@sproot/common/esp32/Protocol";
 import { ConnectionStatus } from "@sproot/common/esp32/ConnectionStatus";
+import { FirmwareUpdateStatus } from "@sproot/common/esp32/FirmwareUpdate";
 import { SDBSubcontroller } from "@sproot/common/database/SDBSubcontroller";
 import { ISubcontrollersRepository } from "../database/repositories/subcontrollers/ISubcontrollersRepository";
 import { ConnectionTiming, ESP32Connection, ESP32RequestError } from "./ESP32Connection";
@@ -72,19 +73,26 @@ export class ESP32ConnectionRegistry extends EventEmitter implements AsyncDispos
     return this.#connections.get(subcontrollerId)?.status;
   }
 
+  updateStatusOf(subcontrollerId: number): FirmwareUpdateStatus | undefined {
+    return this.#connections.get(subcontrollerId)?.updateStatus;
+  }
+
+  /** Starts sending a firmware image through the subcontroller's connection. See ESP32Connection.startUpdateAsync. */
+  async startUpdateAsync(
+    subcontrollerId: number,
+    image: Buffer,
+    expected: { size: number; sha256: string },
+    version: string,
+  ): Promise<void> {
+    return this.#require(subcontrollerId).startUpdateAsync(image, expected, version);
+  }
+
   async requestAsync<O extends Op>(
     subcontrollerId: number,
     op: O,
     params: OpParams<O>,
   ): Promise<OpResult<O>> {
-    const connection = this.#connections.get(subcontrollerId);
-    if (!connection) {
-      throw new ESP32RequestError(
-        "not_connected",
-        `subcontroller ${subcontrollerId} has no ESP32 connection`,
-      );
-    }
-    return connection.requestAsync(op, params);
+    return this.#require(subcontrollerId).requestAsync(op, params);
   }
 
   /** Replaces a subcontroller's connection with one built from its current row, or removes it when it is gone. */
@@ -111,6 +119,17 @@ export class ESP32ConnectionRegistry extends EventEmitter implements AsyncDispos
     this.#connections.clear();
     await Promise.all(connections.map((connection) => connection[Symbol.asyncDispose]()));
     this.removeAllListeners();
+  }
+
+  #require(subcontrollerId: number): ESP32Connection {
+    const connection = this.#connections.get(subcontrollerId);
+    if (!connection) {
+      throw new ESP32RequestError(
+        "not_connected",
+        `subcontroller ${subcontrollerId} has no ESP32 connection`,
+      );
+    }
+    return connection;
   }
 
   #create(subcontroller: SDBSubcontroller): void {

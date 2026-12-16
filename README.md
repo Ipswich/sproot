@@ -82,10 +82,10 @@ Then, from `esp32/`, `pio run -e esp32doit-devkit-v1 -t upload` builds and flash
 
 #### Publishing a firmware release
 
-The server hands out whatever firmware is committed in `server/static/firmware/esp32/`: the browser flasher (Settings -> Subcontrollers) writes all four `.bin` files to a fresh board, and devices already on the network update over the air when `manifest.json` lists a newer version than they run. To publish a new build:
+The server hands out whatever firmware is committed in `server/static/firmware/esp32/`: the browser flasher (Settings -> Subcontrollers) writes all four `.bin` files to a fresh board, and devices already on the network can update over the air to the version `manifest.json` lists. To publish a new build:
 
 1. Bump `VERSION` in `esp32/src/Version.h` (for example `v0.0.5` to `v0.0.6`). Devices only update to a higher version, so the script refuses to publish a version that is already there.
-2. Run `npm run release:esp32` from the repository root. It builds the firmware, copies `firmware.bin`, `bootloader.bin`, `partitions.bin` and `boot_app0.bin` into `server/static/firmware/esp32/`, and rewrites `manifest.json` with the new version and the SHA-256 of `firmware.bin`, which devices check before installing.
+2. Run `npm run release:esp32` from the repository root. It builds the firmware, copies `firmware.bin`, `bootloader.bin`, `partitions.bin` and `boot_app0.bin` into `server/static/firmware/esp32/`, and rewrites `manifest.json` with the new version and the size and SHA-256 of `firmware.bin`. Sproot sends the firmware, its size and its SHA-256 to a device over its encrypted connection, and the device checks the image against them before installing it.
 3. Commit `esp32/src/Version.h` and `server/static/firmware/esp32/` together. Once a server running that commit is deployed, its subcontrollers page offers the update.
 
 Usually only `firmware.bin` and `manifest.json` change. The other three come from the pinned ESP32 platform and the partition table set in `esp32/platformio.ini`, and only change when one of those does.

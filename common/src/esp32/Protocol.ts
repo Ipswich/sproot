@@ -72,11 +72,28 @@ export interface OpDefinitions {
     params: { address: string; pin: number; value: number };
     result: { address: string; pin: number; value: number };
   };
-  update: {
-    params: { url: string; size: number; sha256: string };
+  /** Starts a firmware update of `size` bytes, checked against `sha256` before the device switches to it. */
+  updateBegin: {
+    params: { size: number; sha256: string };
+    result: Record<string, never>;
+  };
+  /**
+   * The next part of the image, as base64 of at most FIRMWARE_CHUNK_BYTES bytes. `offset` must equal the bytes
+   * received so far; the result is the new total.
+   */
+  updateChunk: {
+    params: { offset: number; data: string };
+    result: { received: number };
+  };
+  /** Checks the size and SHA-256. On success the device restarts on the new firmware after replying. */
+  updateEnd: {
+    params: NoParams;
     result: Record<string, never>;
   };
 }
+
+/** The most image bytes one `updateChunk` carries. */
+export const FIRMWARE_CHUNK_BYTES = 2048;
 
 export type Op = keyof OpDefinitions;
 
@@ -88,7 +105,9 @@ export const OPS = [
   "bme280Read",
   "ads1115Read",
   "pca9685Write",
-  "update",
+  "updateBegin",
+  "updateChunk",
+  "updateEnd",
 ] as const satisfies readonly Op[];
 
 export type OpParams<O extends Op> = OpDefinitions[O]["params"];
@@ -109,16 +128,12 @@ export interface ErrorReply {
 
 export type Reply<O extends Op = Op> = SuccessReply<O> | ErrorReply;
 
-export interface EventDefinitions {
-  /** Sent while an update downloads. `received` and `size` count bytes. */
-  updateProgress: { received: number; size: number };
-  /** Sent once an update ends. On success the device restarts after sending it. */
-  updateFinished: { success: boolean; message: string };
-}
+/** Events the device sends on its own. None are defined in this protocol version. */
+export type EventDefinitions = Record<never, never>;
 
 export type EventName = keyof EventDefinitions;
 
-export const EVENTS = ["updateProgress", "updateFinished"] as const satisfies readonly EventName[];
+export const EVENTS = [] as const satisfies readonly EventName[];
 
 export type DeviceEvent<E extends EventName = EventName> = {
   [K in E]: { event: K } & EventDefinitions[K];

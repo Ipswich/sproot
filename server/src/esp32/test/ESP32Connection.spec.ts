@@ -1,17 +1,19 @@
 import { assert } from "chai";
 import sinon from "sinon";
 import winston from "winston";
+import { createHash } from "node:crypto";
 import { createServer } from "node:net";
 import { AddressInfo } from "node:net";
 
 import { ConnectionStatus } from "@sproot/common/esp32/ConnectionStatus";
-import { DeviceEvent } from "@sproot/common/esp32/Protocol";
+import { FirmwareUpdateStatus } from "@sproot/common/esp32/FirmwareUpdate";
 import {
   ConnectionTiming,
   ESP32Connection,
   ESP32ConnectionOptions,
   ESP32RequestError,
 } from "../ESP32Connection";
+import { FIRMWARE_CHUNK_BYTES } from "@sproot/common/esp32/Protocol";
 import { FakeDevice } from "./FakeDevice";
 
 const KEY = "11".repeat(32);
@@ -24,7 +26,11 @@ const FAST_TIMING: ConnectionTiming = {
   heartbeatIntervalMs: 60000,
   reconnectInitialMs: 20,
   reconnectMaxMs: 100,
+  updateRestartTimeoutMs: 60000,
 };
+
+const IMAGE = Buffer.from(Array.from({ length: 5000 }, (_, i) => (i * 7) % 256));
+const EXPECTED = { size: IMAGE.length, sha256: createHash("sha256").update(IMAGE).digest("hex") };
 
 function createLogger() {
   return {
@@ -331,17 +337,18 @@ describe("ESP32Connection.ts tests", function () {
     await waitForAsync(() => established.callCount >= 2);
   });
 
-  it("emits events from the device", async function () {
+  it("ignores events this protocol version does not define and stays connected", async function () {
     device = await FakeDevice.startAsync(KEY);
-    const { connection } = connect();
+    const { connection, logger } = connect();
     await waitForAsync(() => connection.status.state === "connected");
-    const events: DeviceEvent[] = [];
-    connection.on("event", (event: DeviceEvent) => events.push(event));
+    const event = sinon.spy();
+    connection.on("event", event);
 
-    device.sendText(JSON.stringify({ event: "updateProgress", received: 10, size: 100 }));
+    device.sendText(JSON.stringify({ event: "reading", value: 21.5 }));
 
-    await waitForAsync(() => events.length === 1);
-    assert.deepEqual(events[0], { event: "updateProgress", received: 10, size: 100 });
+    await waitForAsync(() => logger.warn.calledWithMatch(/ignored a message: unknown event/));
+    assert.isTrue(event.notCalled);
+    assert.equal(connection.status.state, "connected");
   });
 
   it("uses a pending key that the device accepts and promotes it", async function () {
@@ -391,5 +398,254 @@ describe("ESP32Connection.ts tests", function () {
     assert.equal((await pending).code, "disconnected");
     await new Promise((resolve) => setTimeout(resolve, 100));
     assert.equal(device.connections, 1);
+  });
+  describe("firmware updates", function () {
+    it("starts idle", async function () {
+      device = await FakeDevice.startAsync(KEY);
+      const { connection } = connect();
+      assert.equal(connection.updateStatus.state, "idle");
+    });
+
+    it("sends the image in chunks, then ends the update", async function () {
+      device = await FakeDevice.startAsync(KEY);
+      const { connection, logger } = connect();
+      const updates: FirmwareUpdateStatus[] = [];
+      connection.on("update", (status: FirmwareUpdateStatus) => updates.push(status));
+      await waitForAsync(() => connection.status.state === "connected");
+
+      await connection.startUpdateAsync(IMAGE, EXPECTED, "v0.0.6");
+      assert.deepInclude(
+        device.requests.find((r) => r.op === "updateBegin"),
+        EXPECTED,
+      );
+      assert.deepInclude(updates[0], { state: "updating", version: "v0.0.6", received: 0 });
+
+      await waitForAsync(() => connection.updateStatus.state === "succeeded");
+      assert.deepEqual(device.installed, IMAGE);
+      assert.deepInclude(connection.updateStatus, {
+        version: "v0.0.6",
+        received: IMAGE.length,
+        size: IMAGE.length,
+        message: "Update complete, restarting",
+      });
+      const chunks = device.requests.filter((r) => r.op === "updateChunk");
+      assert.deepEqual(
+        chunks.map((r) => r["offset"]),
+        [0, FIRMWARE_CHUNK_BYTES, 2 * FIRMWARE_CHUNK_BYTES],
+      );
+      assert.equal(device.requests.at(-1)?.op, "updateEnd");
+      assert.deepEqual(
+        updates.map((update) => [update.state, update.received]),
+        [
+          ["updating", 0],
+          ["updating", 2048],
+          ["updating", 4096],
+          ["updating", 5000],
+          ["succeeded", 5000],
+        ],
+      );
+      assert.isTrue(logger.info.calledWithMatch(/firmware update succeeded/));
+    });
+
+    it("reports the device refusing the image at the end", async function () {
+      device = await FakeDevice.startAsync(KEY);
+      const { connection, logger } = connect();
+      await waitForAsync(() => connection.status.state === "connected");
+
+      await connection.startUpdateAsync(IMAGE, { ...EXPECTED, sha256: "ab".repeat(32) }, "v0.0.6");
+
+      await waitForAsync(() => connection.updateStatus.state === "failed");
+      assert.deepInclude(connection.updateStatus, {
+        version: "v0.0.6",
+        received: IMAGE.length,
+        message: "The firmware SHA-256 does not match the update",
+      });
+      assert.isNull(device.installed);
+      assert.isTrue(logger.warn.calledWithMatch(/firmware update failed: The firmware SHA-256/));
+    });
+
+    it("stops at the first chunk the device refuses", async function () {
+      device = await FakeDevice.startAsync(KEY);
+      device.handle = (request) =>
+        request.op === "updateChunk" && request["offset"] === FIRMWARE_CHUNK_BYTES
+          ? {
+              reply: JSON.stringify({
+                id: request.id,
+                error: { code: "device_error", message: "Writing the update failed" },
+              }),
+            }
+          : device!.defaultReply(request);
+      const { connection } = connect();
+      await waitForAsync(() => connection.status.state === "connected");
+
+      await connection.startUpdateAsync(IMAGE, EXPECTED, "v0.0.6");
+
+      await waitForAsync(() => connection.updateStatus.state === "failed");
+      assert.deepInclude(connection.updateStatus, {
+        received: FIRMWARE_CHUNK_BYTES,
+        message: "Writing the update failed",
+      });
+      assert.equal(device.requests.filter((r) => r.op === "updateChunk").length, 2);
+      assert.isFalse(device.requests.some((r) => r.op === "updateEnd"));
+    });
+
+    it("fails when the device acknowledges the wrong byte count", async function () {
+      device = await FakeDevice.startAsync(KEY);
+      device.handle = (request) =>
+        request.op === "updateChunk"
+          ? { reply: JSON.stringify({ id: request.id, result: { received: 1 } }) }
+          : device!.defaultReply(request);
+      const { connection } = connect();
+      await waitForAsync(() => connection.status.state === "connected");
+
+      await connection.startUpdateAsync(IMAGE, EXPECTED, "v0.0.6");
+
+      await waitForAsync(() => connection.updateStatus.state === "failed");
+      assert.equal(connection.updateStatus.message, "the device reported 1 bytes after 2048");
+    });
+
+    it("fails when the connection drops during the upload", async function () {
+      device = await FakeDevice.startAsync(KEY);
+      device.handle = (request) =>
+        request.op === "updateChunk" && request["offset"] === FIRMWARE_CHUNK_BYTES
+          ? { close: true }
+          : device!.defaultReply(request);
+      const { connection } = connect();
+      await waitForAsync(() => connection.status.state === "connected");
+
+      await connection.startUpdateAsync(IMAGE, EXPECTED, "v0.0.6");
+
+      await waitForAsync(() => connection.updateStatus.state === "failed");
+      assert.equal(connection.updateStatus.received, FIRMWARE_CHUNK_BYTES);
+    });
+
+    it("refuses a second update while one is running, without asking the device", async function () {
+      device = await FakeDevice.startAsync(KEY);
+      device.handle = (request) =>
+        request.op === "updateChunk" ? { silent: true } : device!.defaultReply(request);
+      const { connection } = connect({ timing: { ...FAST_TIMING, requestTimeoutMs: 2000 } });
+      await waitForAsync(() => connection.status.state === "connected");
+      await connection.startUpdateAsync(IMAGE, EXPECTED, "v0.0.6");
+
+      const error = await rejectionOf(connection.startUpdateAsync(IMAGE, EXPECTED, "v0.0.6"));
+      assert.equal(error.code, "busy");
+      assert.equal(device.requests.filter((r) => r.op === "updateBegin").length, 1);
+    });
+
+    it("passes on a busy reply to updateBegin and leaves the status alone", async function () {
+      device = await FakeDevice.startAsync(KEY);
+      device.update = { size: 1, sha256: "ab".repeat(32), chunks: [], received: 0 };
+      const { connection } = connect();
+
+      const error = await rejectionOf(connection.startUpdateAsync(IMAGE, EXPECTED, "v0.0.6"));
+      assert.equal(error.code, "busy");
+      assert.equal(error.message, "An update is already in progress");
+      assert.equal(connection.updateStatus.state, "idle");
+      assert.isFalse(device.requests.some((r) => r.op === "updateChunk"));
+    });
+
+    it("refuses to start an update without a connection", async function () {
+      device = await FakeDevice.startAsync(OTHER_KEY);
+      const { connection } = connect();
+      await waitForAsync(() => connection.status.state === "handshakeFailed");
+
+      const error = await rejectionOf(connection.startUpdateAsync(IMAGE, EXPECTED, "v0.0.6"));
+      assert.equal(error.code, "not_connected");
+      assert.equal(connection.updateStatus.state, "idle");
+    });
+
+    /** A device that installs the image at `updateEnd` and restarts on `version` without replying. */
+    function restartOnEnd(target: FakeDevice, version: string) {
+      target.handle = (request) => {
+        if (request.op !== "updateEnd") {
+          return target.defaultReply(request);
+        }
+        target.defaultReply(request);
+        target.version = version;
+        return { close: true };
+      };
+    }
+
+    it("marks an update succeeded when the device restarts on the new version before replying to updateEnd", async function () {
+      device = await FakeDevice.startAsync(KEY);
+      restartOnEnd(device, "v0.0.6");
+      const { connection, logger } = connect();
+      await waitForAsync(() => connection.status.state === "connected");
+
+      await connection.startUpdateAsync(IMAGE, EXPECTED, "v0.0.6");
+
+      await waitForAsync(() => connection.updateStatus.state === "succeeded");
+      assert.deepInclude(connection.updateStatus, {
+        version: "v0.0.6",
+        received: IMAGE.length,
+        size: IMAGE.length,
+        message: "The device restarted on v0.0.6",
+      });
+      assert.deepEqual(device.installed, IMAGE);
+      assert.isFalse(logger.warn.calledWithMatch(/firmware update failed/));
+    });
+
+    it("marks an update failed when the device restarts on another version", async function () {
+      device = await FakeDevice.startAsync(KEY);
+      restartOnEnd(device, "v0.0.5");
+      const { connection } = connect();
+      await waitForAsync(() => connection.status.state === "connected");
+
+      await connection.startUpdateAsync(IMAGE, EXPECTED, "v0.0.6");
+
+      await waitForAsync(() => connection.updateStatus.state === "failed");
+      assert.equal(
+        connection.updateStatus.message,
+        "The device restarted on v0.0.5 instead of v0.0.6",
+      );
+    });
+
+    it("waits for the restart, then fails when the device does not come back", async function () {
+      device = await FakeDevice.startAsync(KEY);
+      device.handle = (request) =>
+        request.op === "updateEnd" ? { silent: true } : device!.defaultReply(request);
+      const { connection } = connect({ timing: { ...FAST_TIMING, updateRestartTimeoutMs: 300 } });
+      await waitForAsync(() => connection.status.state === "connected");
+
+      await connection.startUpdateAsync(IMAGE, EXPECTED, "v0.0.6");
+
+      await waitForAsync(
+        () => connection.updateStatus.message === "Waiting for the device to restart",
+      );
+      assert.equal(connection.updateStatus.state, "updating");
+      await waitForAsync(() => connection.updateStatus.state === "failed");
+      assert.equal(connection.updateStatus.message, "The device did not reconnect within 0.3 s");
+    });
+
+    it("stops waiting for the restart once disposed", async function () {
+      device = await FakeDevice.startAsync(KEY);
+      device.handle = (request) =>
+        request.op === "updateEnd" ? { silent: true } : device!.defaultReply(request);
+      const { connection, logger } = connect({
+        timing: { ...FAST_TIMING, updateRestartTimeoutMs: 200 },
+      });
+      await waitForAsync(() => connection.status.state === "connected");
+      await connection.startUpdateAsync(IMAGE, EXPECTED, "v0.0.6");
+      await waitForAsync(
+        () => connection.updateStatus.message === "Waiting for the device to restart",
+      );
+
+      await connection[Symbol.asyncDispose]();
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      assert.equal(connection.updateStatus.state, "updating");
+      assert.isFalse(logger.warn.calledWithMatch(/firmware update failed/));
+    });
+
+    it("can start again after a failed update", async function () {
+      device = await FakeDevice.startAsync(KEY);
+      const { connection } = connect();
+      await waitForAsync(() => connection.status.state === "connected");
+      await connection.startUpdateAsync(IMAGE, { ...EXPECTED, sha256: "ab".repeat(32) }, "v0.0.6");
+      await waitForAsync(() => connection.updateStatus.state === "failed");
+
+      await connection.startUpdateAsync(IMAGE, EXPECTED, "v0.0.6");
+      await waitForAsync(() => connection.updateStatus.state === "succeeded");
+      assert.deepEqual(device.installed, IMAGE);
+    });
   });
 });

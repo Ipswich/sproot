@@ -135,25 +135,51 @@
       }
     },
     {
-      "name": "update",
+      "name": "updateBegin",
       "valid": true,
       "message": {
         "id": 13,
-        "op": "update",
-        "url": "http://sproot.local:3000/firmware/esp32/firmware.bin",
+        "op": "updateBegin",
         "size": 1247365,
         "sha256": "9f3b1f9afd7767767b5b9d1069844a6154fdbdcc36dfb3e31c0fffc5c973d530"
       }
     },
     {
-      "name": "update over https",
+      "name": "updateBegin with an upper case sha256",
       "valid": true,
       "message": {
         "id": 14,
-        "op": "update",
-        "url": "https://192.168.1.10/firmware/esp32/firmware.bin",
+        "op": "updateBegin",
         "size": 1,
         "sha256": "9F3B1F9AFD7767767B5B9D1069844A6154FDBDCC36DFB3E31C0FFFC5C973D530"
+      }
+    },
+    {
+      "name": "updateChunk",
+      "valid": true,
+      "message": {
+        "id": 16,
+        "op": "updateChunk",
+        "offset": 0,
+        "data": "AAEC"
+      }
+    },
+    {
+      "name": "updateChunk with the largest chunk",
+      "valid": true,
+      "message": {
+        "id": 17,
+        "op": "updateChunk",
+        "offset": 2048,
+        "data": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0+P0BBQkNERUZHSElKS0xNTk9QUVJTVFVWV1hZWltcXV5fYGFiY2RlZmdoaWprbG1ub3BxcnN0dXZ3eHl6e3x9fn+AgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYmZqbnJ2en6ChoqOkpaanqKmqq6ytrq+wsbKztLW2t7i5uru8vb6/wMHCw8TFxsfIycrLzM3Oz9DR0tPU1dbX2Nna29zd3t/g4eLj5OXm5+jp6uvs7e7v8PHy8/T19vf4+fr7/P3+/wABAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4fICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj9AQUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVpbXF1eX2BhYmNkZWZnaGlqa2xtbm9wcXJzdHV2d3h5ent8fX5/gIGCg4SFhoeIiYqLjI2Oj5CRkpOUlZaXmJmam5ydnp+goaKjpKWmp6ipqqusra6vsLGys7S1tre4ubq7vL2+v8DBwsPExcbHyMnKy8zNzs/Q0dLT1NXW19jZ2tvc3d7f4OHi4+Tl5ufo6err7O3u7/Dx8vP09fb3+Pn6+/z9/v8AAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4/QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl9gYWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXp7fH1+f4CBgoOEhYaHiImKi4yNjo+QkZKTlJWWl5iZmpucnZ6foKGio6SlpqeoqaqrrK2ur7CxsrO0tba3uLm6u7y9vr/AwcLDxMXGx8jJysvMzc7P0NHS09TV1tfY2drb3N3e3+Dh4uPk5ebn6Onq6+zt7u/w8fLz9PX29/j5+vv8/f7/AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0+P0BBQkNERUZHSElKS0xNTk9QUVJTVFVWV1hZWltcXV5fYGFiY2RlZmdoaWprbG1ub3BxcnN0dXZ3eHl6e3x9fn+AgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYmZqbnJ2en6ChoqOkpaanqKmqq6ytrq+wsbKztLW2t7i5uru8vb6/wMHCw8TFxsfIycrLzM3Oz9DR0tPU1dbX2Nna29zd3t/g4eLj5OXm5+jp6uvs7e7v8PHy8/T19vf4+fr7/P3+/wABAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4fICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj9AQUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVpbXF1eX2BhYmNkZWZnaGlqa2xtbm9wcXJzdHV2d3h5ent8fX5/gIGCg4SFhoeIiYqLjI2Oj5CRkpOUlZaXmJmam5ydnp+goaKjpKWmp6ipqqusra6vsLGys7S1tre4ubq7vL2+v8DBwsPExcbHyMnKy8zNzs/Q0dLT1NXW19jZ2tvc3d7f4OHi4+Tl5ufo6err7O3u7/Dx8vP09fb3+Pn6+/z9/v8AAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4/QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl9gYWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXp7fH1+f4CBgoOEhYaHiImKi4yNjo+QkZKTlJWWl5iZmpucnZ6foKGio6SlpqeoqaqrrK2ur7CxsrO0tba3uLm6u7y9vr/AwcLDxMXGx8jJysvMzc7P0NHS09TV1tfY2drb3N3e3+Dh4uPk5ebn6Onq6+zt7u/w8fLz9PX29/j5+vv8/f7/AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0+P0BBQkNERUZHSElKS0xNTk9QUVJTVFVWV1hZWltcXV5fYGFiY2RlZmdoaWprbG1ub3BxcnN0dXZ3eHl6e3x9fn+AgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYmZqbnJ2en6ChoqOkpaanqKmqq6ytrq+wsbKztLW2t7i5uru8vb6/wMHCw8TFxsfIycrLzM3Oz9DR0tPU1dbX2Nna29zd3t/g4eLj5OXm5+jp6uvs7e7v8PHy8/T19vf4+fr7/P3+/wABAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4fICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj9AQUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVpbXF1eX2BhYmNkZWZnaGlqa2xtbm9wcXJzdHV2d3h5ent8fX5/gIGCg4SFhoeIiYqLjI2Oj5CRkpOUlZaXmJmam5ydnp+goaKjpKWmp6ipqqusra6vsLGys7S1tre4ubq7vL2+v8DBwsPExcbHyMnKy8zNzs/Q0dLT1NXW19jZ2tvc3d7f4OHi4+Tl5ufo6err7O3u7/Dx8vP09fb3+Pn6+/z9/v8="
+      }
+    },
+    {
+      "name": "updateEnd",
+      "valid": true,
+      "message": {
+        "id": 18,
+        "op": "updateEnd"
       }
     },
     {
@@ -518,80 +544,144 @@
       }
     },
     {
-      "name": "update missing sha256",
+      "name": "updateBegin missing sha256",
       "valid": false,
       "reason": "invalid_params",
       "id": 40,
       "message": {
         "id": 40,
-        "op": "update",
-        "url": "http://sproot.local/firmware.bin",
+        "op": "updateBegin",
         "size": 1000
       }
     },
     {
-      "name": "update with a short sha256",
+      "name": "updateBegin with a short sha256",
       "valid": false,
       "reason": "invalid_params",
       "id": 41,
       "message": {
         "id": 41,
-        "op": "update",
-        "url": "http://sproot.local/firmware.bin",
+        "op": "updateBegin",
         "size": 1000,
         "sha256": "9f3b1f9afd7767767b5b9d1069844a6154fdbdcc36dfb3e31c0fffc5c973d53"
       }
     },
     {
-      "name": "update with size 0",
+      "name": "updateBegin with size 0",
       "valid": false,
       "reason": "invalid_params",
       "id": 42,
       "message": {
         "id": 42,
-        "op": "update",
-        "url": "http://sproot.local/firmware.bin",
+        "op": "updateBegin",
         "size": 0,
         "sha256": "9f3b1f9afd7767767b5b9d1069844a6154fdbdcc36dfb3e31c0fffc5c973d530"
       }
     },
     {
-      "name": "update larger than an app slot",
+      "name": "updateBegin larger than an app slot",
       "valid": false,
       "reason": "invalid_params",
       "id": 43,
       "message": {
         "id": 43,
-        "op": "update",
-        "url": "http://sproot.local/firmware.bin",
+        "op": "updateBegin",
         "size": 1966081,
         "sha256": "9f3b1f9afd7767767b5b9d1069844a6154fdbdcc36dfb3e31c0fffc5c973d530"
       }
     },
     {
-      "name": "update with an ftp url",
+      "name": "updateChunk missing data",
       "valid": false,
       "reason": "invalid_params",
       "id": 44,
       "message": {
         "id": 44,
-        "op": "update",
-        "url": "ftp://sproot.local/firmware.bin",
-        "size": 1000,
-        "sha256": "9f3b1f9afd7767767b5b9d1069844a6154fdbdcc36dfb3e31c0fffc5c973d530"
+        "op": "updateChunk",
+        "offset": 0
       }
     },
     {
-      "name": "update with a url that is not a URL",
+      "name": "updateChunk with empty data",
       "valid": false,
       "reason": "invalid_params",
       "id": 45,
       "message": {
         "id": 45,
-        "op": "update",
-        "url": "sproot.local/firmware.bin",
-        "size": 1000,
-        "sha256": "9f3b1f9afd7767767b5b9d1069844a6154fdbdcc36dfb3e31c0fffc5c973d530"
+        "op": "updateChunk",
+        "offset": 0,
+        "data": ""
+      }
+    },
+    {
+      "name": "updateChunk with data that is not base64",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 46,
+      "message": {
+        "id": 46,
+        "op": "updateChunk",
+        "offset": 0,
+        "data": "not base64!"
+      }
+    },
+    {
+      "name": "updateChunk with base64 missing its padding",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 47,
+      "message": {
+        "id": 47,
+        "op": "updateChunk",
+        "offset": 0,
+        "data": "AAE"
+      }
+    },
+    {
+      "name": "updateChunk with data over 2048 bytes",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 48,
+      "message": {
+        "id": 48,
+        "op": "updateChunk",
+        "offset": 0,
+        "data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      }
+    },
+    {
+      "name": "updateChunk missing offset",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 49,
+      "message": {
+        "id": 49,
+        "op": "updateChunk",
+        "data": "AAEC"
+      }
+    },
+    {
+      "name": "updateChunk with a negative offset",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 50,
+      "message": {
+        "id": 50,
+        "op": "updateChunk",
+        "offset": -1,
+        "data": "AAEC"
+      }
+    },
+    {
+      "name": "updateChunk with an offset past an app slot",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 51,
+      "message": {
+        "id": 51,
+        "op": "updateChunk",
+        "offset": 1966080,
+        "data": "AAEC"
       }
     }
   ],
@@ -709,11 +799,31 @@
       }
     },
     {
-      "name": "update started",
+      "name": "updateBegin",
       "valid": true,
-      "op": "update",
+      "op": "updateBegin",
       "message": {
         "id": 13,
+        "result": {}
+      }
+    },
+    {
+      "name": "updateChunk",
+      "valid": true,
+      "op": "updateChunk",
+      "message": {
+        "id": 16,
+        "result": {
+          "received": 3
+        }
+      }
+    },
+    {
+      "name": "updateEnd",
+      "valid": true,
+      "op": "updateEnd",
+      "message": {
+        "id": 18,
         "result": {}
       }
     },
@@ -744,12 +854,24 @@
     {
       "name": "busy error",
       "valid": true,
-      "op": "update",
+      "op": "updateBegin",
       "message": {
         "id": 13,
         "error": {
           "code": "busy",
           "message": "An update is already in progress"
+        }
+      }
+    },
+    {
+      "name": "updateEnd failing the hash check",
+      "valid": true,
+      "op": "updateEnd",
+      "message": {
+        "id": 18,
+        "error": {
+          "code": "device_error",
+          "message": "The firmware SHA-256 does not match the update"
         }
       }
     },
@@ -1016,51 +1138,39 @@
           "value": 101
         }
       }
+    },
+    {
+      "name": "updateChunk result without received",
+      "valid": false,
+      "reason": "invalid_result",
+      "id": 16,
+      "op": "updateChunk",
+      "message": {
+        "id": 16,
+        "result": {}
+      }
+    },
+    {
+      "name": "updateChunk result with received 0",
+      "valid": false,
+      "reason": "invalid_result",
+      "id": 16,
+      "op": "updateChunk",
+      "message": {
+        "id": 16,
+        "result": {
+          "received": 0
+        }
+      }
     }
   ],
   "events": [
-    {
-      "name": "updateProgress",
-      "valid": true,
-      "message": {
-        "event": "updateProgress",
-        "received": 65536,
-        "size": 1247365
-      }
-    },
-    {
-      "name": "updateProgress at the start",
-      "valid": true,
-      "message": {
-        "event": "updateProgress",
-        "received": 0,
-        "size": 1247365
-      }
-    },
-    {
-      "name": "updateFinished with success",
-      "valid": true,
-      "message": {
-        "event": "updateFinished",
-        "success": true,
-        "message": "Update complete, restarting"
-      }
-    },
-    {
-      "name": "updateFinished with a failure",
-      "valid": true,
-      "message": {
-        "event": "updateFinished",
-        "success": false,
-        "message": "SHA-256 mismatch"
-      }
-    },
     {
       "name": "malformed JSON",
       "valid": false,
       "reason": "malformed",
       "id": null,
-      "text": "{\"event\": \"updateProgress\""
+      "text": "{\"event\": \"reading\""
     },
     {
       "name": "event is not a string",
@@ -1079,59 +1189,6 @@
       "message": {
         "event": "reading",
         "value": 21.5
-      }
-    },
-    {
-      "name": "updateProgress missing size",
-      "valid": false,
-      "reason": "invalid_event",
-      "id": null,
-      "message": {
-        "event": "updateProgress",
-        "received": 10
-      }
-    },
-    {
-      "name": "updateProgress past the size",
-      "valid": false,
-      "reason": "invalid_event",
-      "id": null,
-      "message": {
-        "event": "updateProgress",
-        "received": 11,
-        "size": 10
-      }
-    },
-    {
-      "name": "updateProgress with negative received",
-      "valid": false,
-      "reason": "invalid_event",
-      "id": null,
-      "message": {
-        "event": "updateProgress",
-        "received": -1,
-        "size": 10
-      }
-    },
-    {
-      "name": "updateFinished missing success",
-      "valid": false,
-      "reason": "invalid_event",
-      "id": null,
-      "message": {
-        "event": "updateFinished",
-        "message": "done"
-      }
-    },
-    {
-      "name": "updateFinished with a string success",
-      "valid": false,
-      "reason": "invalid_event",
-      "id": null,
-      "message": {
-        "event": "updateFinished",
-        "success": "true",
-        "message": "done"
       }
     }
   ],

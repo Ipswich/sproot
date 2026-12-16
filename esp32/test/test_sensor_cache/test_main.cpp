@@ -147,7 +147,7 @@ void test_cached_ops()
   TEST_ASSERT_FALSE(SensorCache::isCachedOp(DeviceOp::Pca9685Write));
   TEST_ASSERT_FALSE(SensorCache::isCachedOp(DeviceOp::Ping));
   TEST_ASSERT_FALSE(SensorCache::isCachedOp(DeviceOp::Hello));
-  TEST_ASSERT_FALSE(SensorCache::isCachedOp(DeviceOp::Update));
+  TEST_ASSERT_FALSE(SensorCache::isCachedOp(DeviceOp::UpdateChunk));
 }
 
 void test_storing_an_unknown_sensor_does_nothing()
