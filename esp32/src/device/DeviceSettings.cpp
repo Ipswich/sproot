@@ -72,10 +72,14 @@ namespace DeviceSettings
   bool saveProvision(const ProvisionSettings &settings)
   {
     Preferences prefs;
-    prefs.begin(kWifiNamespace, false);
-    bool ok = prefs.putString("ssid", settings.ssid.c_str()) == settings.ssid.size() &&
-              prefs.putString("pass", settings.pass.c_str()) == settings.pass.size();
-    prefs.end();
+    bool ok = true;
+    if (!settings.keepWifi)
+    {
+      prefs.begin(kWifiNamespace, false);
+      ok = prefs.putString("ssid", settings.ssid.c_str()) == settings.ssid.size() &&
+           prefs.putString("pass", settings.pass.c_str()) == settings.pass.size();
+      prefs.end();
+    }
 
     std::lock_guard<std::mutex> guard(settingsLock);
     prefs.begin(kDeviceNamespace, false);

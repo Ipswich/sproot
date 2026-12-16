@@ -44,9 +44,16 @@ namespace
     switch (command.name)
     {
     case SerialCommandName::Identify:
-      reply(formatSerialResult(command.id, identifyResult(getDeviceHostname().c_str(), VERSION)));
+      reply(formatSerialResult(
+          command.id, identifyResult(getDeviceHostname().c_str(), VERSION, DeviceSettings::wifiSsid().c_str())));
       return;
     case SerialCommandName::Provision:
+      if (command.provision.keepWifi && DeviceSettings::wifiSsid().length() == 0)
+      {
+        reply(formatSerialError(true, command.id, ProtocolErrorCode::InvalidParams,
+                                "no Wi-Fi details are saved, so ssid and pass are required"));
+        return;
+      }
       if (!DeviceSettings::saveProvision(command.provision))
       {
         reply(formatSerialError(true, command.id, ProtocolErrorCode::DeviceError, "failed to save the settings"));

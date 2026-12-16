@@ -159,6 +159,48 @@ describe("API Tests", function () {
       });
     });
 
+    describe("GET hotspot-password", async () => {
+      it("should return 200 and the hotspot password set at adoption", async () => {
+        const adopted = await request(server)
+          .post("/api/v2/subcontrollers/esp32/adopt")
+          .send({ hostName: "sproot-hotspot-1", version: "1.0.0", protocol: 1 })
+          .expect(201);
+        const { id, apPassword } = adopted.body["content"].data;
+
+        try {
+          const response = await request(server)
+            .get(`/api/v2/subcontrollers/${id}/hotspot-password`)
+            .expect(200);
+          validateMiddlewareValues(response);
+          assert.deepEqual(response.body["content"].data, { hotspotPassword: apPassword });
+        } finally {
+          await request(server).delete(`/api/v2/subcontrollers/${id}`).expect(200);
+        }
+      });
+
+      it("should return 200 and null for a subcontroller that has not been adopted", async () => {
+        const response = await request(server)
+          .get(`/api/v2/subcontrollers/${createdSubcontrollerId}/hotspot-password`)
+          .expect(200);
+        validateMiddlewareValues(response);
+        assert.deepEqual(response.body["content"].data, { hotspotPassword: null });
+      });
+
+      it("should return 404 for a subcontroller that does not exist", async () => {
+        const response = await request(server)
+          .get("/api/v2/subcontrollers/999999/hotspot-password")
+          .expect(404);
+        validateMiddlewareValues(response);
+      });
+
+      it("should return 400 for an invalid id", async () => {
+        const response = await request(server)
+          .get("/api/v2/subcontrollers/abc/hotspot-password")
+          .expect(400);
+        validateMiddlewareValues(response);
+      });
+    });
+
     describe("PATCH", async () => {
       it("should return a 200 and update a subcontroller in the database", async () => {
         let subcontrollers = await app.get("sprootDB").subcontrollers.getAllAsync();

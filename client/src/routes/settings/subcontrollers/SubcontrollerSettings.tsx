@@ -1,34 +1,31 @@
-import { Suspense, lazy, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { getSubcontrollerAsync } from "@sproot/sproot-client/src/requests/requests_v2";
 import {
   ActionIcon,
   Box,
   Button,
   Group,
-  Loader,
   Menu,
   Paper,
   Stack,
   Text,
 } from "@mantine/core";
-import { useDisclosure } from "@mantine/hooks";
 import EditTable from "@sproot/sproot-client/src/routes/settings/subcontrollers/EditTable";
 import { useQuery } from "@tanstack/react-query";
-import NewSubcontrollerModal from "./NewSubcontrollerModal";
-import { ISubcontroller } from "@sproot/system/ISubcontroller";
+import { ISubcontroller } from "@sproot/common/system/ISubcontroller";
 import {
-  IconPlus,
   IconSortAscending,
   IconSortDescending,
+  IconUsb,
 } from "@tabler/icons-react";
-
-const FlashSubcontroller = lazy(() => import("./FlashSubcontroller"));
+import SetupESP32Modal, { SetupTarget } from "./SetupESP32Modal";
 
 export default function SubcontrollerSettings() {
-  const [
-    newSubcontrollerModalOpened,
-    { open: newSubcontrollerModalOpen, close: newSubcontrollerModalClose },
-  ] = useDisclosure(false);
+  const [setup, setSetup] = useState<{
+    opened: boolean;
+    target?: SetupTarget | undefined;
+    flash: boolean;
+  }>({ opened: false, flash: true });
 
   const [subcontrollers, setSubcontrollers] = useState([] as ISubcontroller[]);
   const [isStale, setIsStale] = useState(false);
@@ -65,30 +62,29 @@ export default function SubcontrollerSettings() {
 
   return (
     <Stack gap="lg">
-      {subcontrollerQuery.isSuccess && (
-        <NewSubcontrollerModal
-          devices={subcontrollerQuery.data?.unrecognized}
-          modalOpened={newSubcontrollerModalOpened}
-          closeModal={newSubcontrollerModalClose}
-          setIsStale={setIsStale}
-        />
-      )}
+      <SetupESP32Modal
+        opened={setup.opened}
+        target={setup.target}
+        flashByDefault={setup.flash}
+        onClose={() => setSetup((current) => ({ ...current, opened: false }))}
+        onAdopted={() => setIsStale(true)}
+      />
       <Paper withBorder shadow="xs" radius="lg" p="lg">
         <Group justify="space-between" align="center" gap="md" wrap="wrap">
           <Box>
             <Text fw={600}>Subcontroller Configuration</Text>
             <Text size="sm" c="dimmed">
-              Connect subcontrollers, rename them, and manage firmware from one
-              place.
+              Set up ESP32 subcontrollers over USB, rename them, and check their
+              connections.
             </Text>
           </Box>
           <Group gap="sm">
             <Button
               variant="light"
-              leftSection={<IconPlus size={18} />}
-              onClick={newSubcontrollerModalOpen}
+              leftSection={<IconUsb size={18} />}
+              onClick={() => setSetup({ opened: true, flash: true })}
             >
-              Connect
+              Set up ESP32
             </Button>
             <Menu withinPortal={false} position="bottom-end">
               <Menu.Target>
@@ -142,13 +138,11 @@ export default function SubcontrollerSettings() {
           setIsStale={setIsStale}
           sortBy={sortBy}
           sortDir={sortDir}
+          onSetUp={(device, options) =>
+            setSetup({ opened: true, target: device, flash: options.flash })
+          }
         />
       </Paper>
-      <Group justify="space-between" align="center" gap="md" wrap="wrap">
-        <Suspense fallback={<Loader color="teal" type="bars" size="sm" />}>
-          <FlashSubcontroller />
-        </Suspense>
-      </Group>
     </Stack>
   );
 }

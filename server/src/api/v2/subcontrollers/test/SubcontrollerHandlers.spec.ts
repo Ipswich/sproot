@@ -9,6 +9,7 @@ import {
   adoptESP32HandlerAsync,
   deleteSubcontrollerAsync,
   getSubcontrollerHandlerAsync,
+  getSubcontrollerHotspotPasswordAsync,
   getSubcontrollerOnlineAsync,
   patchSubcontrollerHandlerAsync,
   postSubcontrollerHandlerAsync,
@@ -158,6 +159,68 @@ describe("SubcontrollerHandlers.ts tests", function () {
       subcontrollers.getAllAsync.rejects(new Error("down"));
 
       const result = await getSubcontrollerOnlineAsync(request({ deviceId: "1" }), response);
+
+      assert.equal(result.statusCode, 503);
+    });
+  });
+
+  describe("getSubcontrollerHotspotPasswordAsync", function () {
+    it("returns the hotspot password of the subcontroller", async function () {
+      const { request, response } = setup();
+
+      const result = (await getSubcontrollerHotspotPasswordAsync(
+        request({ deviceId: "1" }),
+        response,
+      )) as SuccessResponse;
+
+      assert.equal(result.statusCode, 200);
+      assert.deepEqual(result.content!.data, { hotspotPassword: "hotspot-pass" });
+    });
+
+    it("returns null for a subcontroller that has not been adopted", async function () {
+      const { request, response } = setup([esp32Row({ deviceKey: null, hotspotPassword: null })]);
+
+      const result = (await getSubcontrollerHotspotPasswordAsync(
+        request({ deviceId: "1" }),
+        response,
+      )) as SuccessResponse;
+
+      assert.deepEqual(result.content!.data, { hotspotPassword: null });
+    });
+
+    it("returns 404 for an unknown subcontroller", async function () {
+      const { request, response } = setup();
+
+      const result = await getSubcontrollerHotspotPasswordAsync(
+        request({ deviceId: "99" }),
+        response,
+      );
+
+      assert.equal(result.statusCode, 404);
+    });
+
+    for (const deviceId of ["abc", "0", "1.5", ""]) {
+      it(`returns 400 for the id "${deviceId}"`, async function () {
+        const { request, response, subcontrollers } = setup();
+
+        const result = (await getSubcontrollerHotspotPasswordAsync(
+          request({ deviceId }),
+          response,
+        )) as ErrorResponse;
+
+        assert.equal(result.statusCode, 400);
+        assert.isTrue(subcontrollers.getAllAsync.notCalled);
+      });
+    }
+
+    it("returns 503 when the database fails", async function () {
+      const { request, response, subcontrollers } = setup();
+      subcontrollers.getAllAsync.rejects(new Error("down"));
+
+      const result = await getSubcontrollerHotspotPasswordAsync(
+        request({ deviceId: "1" }),
+        response,
+      );
 
       assert.equal(result.statusCode, 503);
     });
