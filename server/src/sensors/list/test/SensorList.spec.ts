@@ -8,7 +8,7 @@ import { SensorList } from "../SensorList";
 import { assert } from "chai";
 import * as sinon from "sinon";
 import winston from "winston";
-import { MdnsService } from "../../../system/MdnsService";
+import { ESP32ConnectionRegistry } from "../../../esp32/ESP32ConnectionRegistry";
 import { ESP32_DS18B20 } from "../../ESP32_DS18B20";
 import { MemoryEventBus } from "../../../eventbus/MemoryEventBus";
 import { Models } from "@sproot/common/sensors/Models";
@@ -32,6 +32,8 @@ const createMockSubcontrollersRepo = (): ISubcontrollersRepository => ({
   addAsync: async () => 0,
   updateAsync: async () => 0,
   deleteAsync: async () => 0,
+  setPendingDeviceKeyAsync: async () => 0,
+  promotePendingDeviceKeyAsync: async () => 0,
 });
 
 const mockSensorsRepo = createMockSensorsRepo();
@@ -43,7 +45,7 @@ describe("SensorList.ts tests", function () {
   });
 
   it("should create, update, and delete sensors without auto-adding DS18B20 devices", async function () {
-    const mockMdnsService = sinon.createStubInstance(MdnsService);
+    const esp32Connections = sinon.createStubInstance(ESP32ConnectionRegistry);
     const getAllAsyncStub = sinon.stub(mockSensorsRepo, "getAllAsync").resolves([
       {
         id: 1,
@@ -80,7 +82,7 @@ describe("SensorList.ts tests", function () {
       eventBus,
       mockSensorsRepo,
       mockSubcontrollersRepo,
-      mockMdnsService,
+      esp32Connections,
       5,
       5,
       5,
@@ -110,7 +112,7 @@ describe("SensorList.ts tests", function () {
   });
 
   it("should return sensor data (no functions included in result)", async function () {
-    const mockMdnsService = sinon.createStubInstance(MdnsService);
+    const esp32Connections = sinon.createStubInstance(ESP32ConnectionRegistry);
     const mockBME280Data = {
       id: 1,
       name: "test sensor 1",
@@ -140,7 +142,7 @@ describe("SensorList.ts tests", function () {
       eventBus,
       mockSensorsRepo,
       mockSubcontrollersRepo,
-      mockMdnsService,
+      esp32Connections,
       5,
       5,
       5,
@@ -159,7 +161,7 @@ describe("SensorList.ts tests", function () {
   });
 
   it("should add a sensor and return its new ID", async function () {
-    const mockMdnsService = sinon.createStubInstance(MdnsService);
+    const esp32Connections = sinon.createStubInstance(ESP32ConnectionRegistry);
     sinon.stub(mockSensorsRepo, "getAllAsync").resolves([]);
     const addAsyncStub = sinon.stub(mockSensorsRepo, "addAsync").resolves(9);
     sinon.stub(winston, "createLogger").callsFake(
@@ -176,7 +178,7 @@ describe("SensorList.ts tests", function () {
       eventBus,
       mockSensorsRepo,
       mockSubcontrollersRepo,
-      mockMdnsService,
+      esp32Connections,
       5,
       5,
       5,
@@ -201,7 +203,7 @@ describe("SensorList.ts tests", function () {
   });
 
   it("should handle errors when building sensors", async function () {
-    const mockMdnsService = sinon.createStubInstance(MdnsService);
+    const esp32Connections = sinon.createStubInstance(ESP32ConnectionRegistry);
     const mockBME280Data = {
       id: 1,
       name: "test sensor 1",
@@ -237,7 +239,7 @@ describe("SensorList.ts tests", function () {
       eventBus,
       mockSensorsRepo,
       mockSubcontrollersRepo,
-      mockMdnsService,
+      esp32Connections,
       5,
       5,
       5,
@@ -256,12 +258,11 @@ describe("SensorList.ts tests", function () {
   });
 
   it("should expose available sensor devices with shared pin filtering", async function () {
-    const mockMdnsService = sinon.createStubInstance(MdnsService);
-    mockMdnsService.getIPAddressByHostName.returns("127.0.0.12");
+    const esp32Connections = sinon.createStubInstance(ESP32ConnectionRegistry);
     const mockESP32DS18B20 = sinon.stub(ESP32_DS18B20, "getAddressesAsync");
-    mockESP32DS18B20.callsFake(async (ipAddress?: string) => {
-      if (ipAddress === "127.0.0.12") {
-        return ["28-10000", "28-10001"];
+    mockESP32DS18B20.callsFake(async (connections, subcontrollerId) => {
+      if (connections === esp32Connections && subcontrollerId === 1) {
+        return ["28ff641e80160001", "28ff641e80160002"];
       }
       return [];
     });
@@ -295,7 +296,7 @@ describe("SensorList.ts tests", function () {
       id: 5,
       name: "test sensor 5",
       model: "ESP32_DS18B20",
-      address: "28-10000",
+      address: "28ff641e80160001",
       subcontrollerId: 1,
     } as SDBSensor;
     const mockSensorData6 = {
@@ -322,7 +323,9 @@ describe("SensorList.ts tests", function () {
         hostName: "sproot-device-7ab3.local",
         type: "ESP32",
         name: "Test ESP32",
-        secureToken: null,
+        deviceKey: null,
+        pendingDeviceKey: null,
+        hotspotPassword: null,
       } as SDBSubcontroller,
     ]);
     sinon
@@ -341,7 +344,7 @@ describe("SensorList.ts tests", function () {
       eventBus,
       mockSensorsRepo,
       mockSubcontrollersRepo,
-      mockMdnsService,
+      esp32Connections,
       5,
       5,
       5,
@@ -396,7 +399,7 @@ describe("SensorList.ts tests", function () {
       [
         {
           alias: "Test ESP32",
-          address: "28-10001",
+          address: "28ff641e80160002",
           pins: null,
           subcontrollerId: 1,
           externalId: null,

@@ -14,7 +14,7 @@ import { SensorBase } from "../base/SensorBase";
 import winston from "winston";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import { Models } from "@sproot/common/sensors/Models";
-import { MdnsService } from "../../system/MdnsService";
+import { ESP32ConnectionRegistry } from "../../esp32/ESP32ConnectionRegistry";
 import { SDBSubcontroller } from "@sproot/common/database/SDBSubcontroller";
 import { IEventBus } from "../../eventbus/IEventBus";
 import { Events } from "../../eventbus/events/Events";
@@ -29,7 +29,7 @@ class SensorList {
   #eventBus: IEventBus;
   #sensorsRepository: ISensorsRepository;
   #subcontrollersRepository: ISubcontrollersRepository;
-  #mdnsService: MdnsService;
+  #esp32Connections: ESP32ConnectionRegistry;
   #sensors: Record<string, SensorBase> = {};
   #logger: winston.Logger;
   #maxCacheSize: number;
@@ -42,7 +42,7 @@ class SensorList {
     eventBus: IEventBus,
     sensorsRepository: ISensorsRepository,
     subcontrollersRepository: ISubcontrollersRepository,
-    mdnsService: MdnsService,
+    esp32Connections: ESP32ConnectionRegistry,
     maxCacheSize: number,
     initialCacheLookback: number,
     cacheBucketMinutes: number,
@@ -52,7 +52,7 @@ class SensorList {
       eventBus,
       sensorsRepository,
       subcontrollersRepository,
-      mdnsService,
+      esp32Connections,
       maxCacheSize,
       initialCacheLookback,
       cacheBucketMinutes,
@@ -65,7 +65,7 @@ class SensorList {
     eventBus: IEventBus,
     sensorsRepository: ISensorsRepository,
     subcontrollersRepository: ISubcontrollersRepository,
-    mdnsService: MdnsService,
+    esp32Connections: ESP32ConnectionRegistry,
     maxCacheSize: number,
     initialCacheLookback: number,
     cacheBucketMinutes: number,
@@ -74,7 +74,7 @@ class SensorList {
     this.#eventBus = eventBus;
     this.#sensorsRepository = sensorsRepository;
     this.#subcontrollersRepository = subcontrollersRepository;
-    this.#mdnsService = mdnsService;
+    this.#esp32Connections = esp32Connections;
     this.#maxCacheSize = maxCacheSize;
     this.#initialCacheLookback = initialCacheLookback;
     this.#cacheBucketMinutes = cacheBucketMinutes;
@@ -378,7 +378,7 @@ class SensorList {
           sensor,
           subcontroller,
           this.#sensorsRepository,
-          this.#mdnsService,
+          this.#esp32Connections,
           this.#maxCacheSize,
           this.#initialCacheLookback,
           this.#cacheBucketMinutes,
@@ -419,7 +419,7 @@ class SensorList {
           sensor,
           subcontroller,
           this.#sensorsRepository,
-          this.#mdnsService,
+          this.#esp32Connections,
           this.#maxCacheSize,
           this.#initialCacheLookback,
           this.#cacheBucketMinutes,
@@ -470,7 +470,7 @@ class SensorList {
           ReadingType.voltage,
           "1",
           this.#sensorsRepository,
-          this.#mdnsService,
+          this.#esp32Connections,
           this.#maxCacheSize,
           this.#initialCacheLookback,
           this.#cacheBucketMinutes,
@@ -519,7 +519,7 @@ class SensorList {
           sensor,
           subcontroller,
           this.#sensorsRepository,
-          this.#mdnsService,
+          this.#esp32Connections,
           this.#maxCacheSize,
           this.#initialCacheLookback,
           this.#cacheBucketMinutes,
@@ -621,12 +621,7 @@ class SensorList {
 
     const devices = await Promise.all(
       relevantSubcontrollers.map(async (device) => {
-        const ipAddress = this.#mdnsService.getIPAddressByHostName(device.hostName);
-        if (!ipAddress) {
-          return [] as AvailableDevice[];
-        }
-
-        const addresses = await ESP32_DS18B20.getAddressesAsync(ipAddress);
+        const addresses = await ESP32_DS18B20.getAddressesAsync(this.#esp32Connections, device.id);
         return addresses
           .filter((candidateAddress) => (address ? candidateAddress === address : true))
           .filter((candidateAddress) => {

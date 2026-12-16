@@ -19,6 +19,7 @@ export async function disposeAppAsync(app: Express): Promise<void> {
     await app.get(DI_KEYS.SensorList)?.[Symbol.asyncDispose]();
     // Disposing the output list turns the outputs off.
     await app.get(DI_KEYS.OutputList)?.[Symbol.asyncDispose]();
+    await app.get(DI_KEYS.ESP32Connections)?.[Symbol.asyncDispose]();
     app.get(DI_KEYS.SystemStatusMonitor)?.[Symbol.dispose]();
     app.get(DI_KEYS.NotificationActionManager)?.[Symbol.dispose]();
     app.get(DI_KEYS.LogHistoryService)?.[Symbol.dispose]();

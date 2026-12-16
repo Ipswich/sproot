@@ -5,10 +5,10 @@ import { SDBSensor } from "@sproot/common/database/SDBSensor";
 import { SDBReading } from "@sproot/common/database/SDBReading";
 
 import { assert } from "chai";
-import nock from "nock";
 import * as sinon from "sinon";
 import winston from "winston";
-import { MdnsService } from "../../system/MdnsService";
+import { ESP32ConnectionRegistry } from "../../esp32/ESP32ConnectionRegistry";
+import { ESP32RequestError } from "../../esp32/ESP32Connection";
 import { SDBSubcontroller } from "@sproot/common/database/SDBSubcontroller";
 import { DeviceDataQueryRow } from "@sproot/common/api/v2/QueryTypes";
 
@@ -34,7 +34,7 @@ describe("ESP32_BME280.ts tests", function () {
     sinon.restore();
   });
   it("should initialize a BME280 sensor", async () => {
-    const mockMdnsService = sinon.createStubInstance(MdnsService);
+    const esp32Connections = sinon.createStubInstance(ESP32ConnectionRegistry);
     const mockSubcontroller = {
       id: 1,
       name: "sproot-device-7ab3",
@@ -99,7 +99,7 @@ describe("ESP32_BME280.ts tests", function () {
       mockBME280Data,
       mockSubcontroller,
       mockSensorsRepo,
-      mockMdnsService,
+      esp32Connections,
       5,
       5,
       5,
@@ -118,14 +118,12 @@ describe("ESP32_BME280.ts tests", function () {
   });
 
   it("should get a reading from a BME280 sensor", async () => {
-    const mockMdnsService = sinon.createStubInstance(MdnsService);
+    const esp32Connections = sinon.createStubInstance(ESP32ConnectionRegistry);
     const mockSubcontroller = {
       id: 1,
       name: "sproot-device-7ab3",
       hostName: "sproot-device-7ab3.local",
     } as SDBSubcontroller;
-    mockMdnsService.getIPAddressByHostName.returns("127.0.0.3");
-    let callCount = 0;
     const mockReading = {
       readings: {
         temperature: 21.2,
@@ -133,12 +131,7 @@ describe("ESP32_BME280.ts tests", function () {
         pressure: 1013.2,
       },
     };
-    const scope = nock("http://127.0.0.3")
-      .get("/api/sensors/bme280/0x76")
-      .reply(200, () => {
-        callCount++;
-        return mockReading;
-      });
+    esp32Connections.requestAsync.resolves(mockReading);
     const mockBME280Data = {
       id: 1,
       name: "test sensor 1",
@@ -161,7 +154,7 @@ describe("ESP32_BME280.ts tests", function () {
       mockBME280Data,
       mockSubcontroller,
       mockSensorsRepo,
-      mockMdnsService,
+      esp32Connections,
       5,
       5,
       5,
@@ -170,7 +163,9 @@ describe("ESP32_BME280.ts tests", function () {
 
     await bme280Sensor!.takeReadingAsync();
 
-    assert.equal(callCount, 1);
+    assert.isTrue(
+      esp32Connections.requestAsync.calledOnceWith(1, "bme280Read", { address: "0x76" }),
+    );
     assert.equal(
       bme280Sensor!.lastReading[ReadingType.temperature],
       String(mockReading.readings.temperature),
@@ -189,24 +184,19 @@ describe("ESP32_BME280.ts tests", function () {
       mockBME280Data,
       mockSubcontroller,
       mockSensorsRepo,
-      mockMdnsService,
+      esp32Connections,
       5,
       5,
       5,
       logger,
     );
 
-    scope.get("/api/sensors/bme280/0x76").reply(500, () => {
-      {
-        return { error: "Internal Server Error" };
-      }
-    });
+    esp32Connections.requestAsync.rejects(new ESP32RequestError("not_found", "no BME280 at 0x76"));
 
     await bme280Sensor2!.takeReadingAsync();
     assert.isUndefined(bme280Sensor2!.lastReading[ReadingType.temperature]);
     assert.isUndefined(bme280Sensor2!.lastReading[ReadingType.humidity]);
     assert.isUndefined(bme280Sensor2!.lastReading[ReadingType.pressure]);
-
-    scope.done();
+    assert.isTrue(loggerSpy.calledOnce);
   });
 });

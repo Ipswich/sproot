@@ -4,7 +4,6 @@ import { SuccessResponse, ErrorResponse } from "@sproot/api/v2/Responses";
 import { ISprootDB } from "../../../../database/ISprootDB";
 import { SDBSubcontroller } from "@sproot/database/SDBSubcontroller";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
-import { MdnsService } from "../../../../system/MdnsService";
 
 export async function getESP32ManifestAsync(
   req: Request,
@@ -223,7 +222,6 @@ export async function updateESP32FirmwareOTAAsync(
   response: Response,
 ): Promise<SuccessResponse | ErrorResponse> {
   const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
-  // const mdnsService = request.app.get("mdnsService") as MdnsService;
   const { deviceId } = request.params as { deviceId: string | undefined };
   if (deviceId != undefined && isNaN(parseInt(deviceId, 10))) {
     return {
@@ -279,60 +277,15 @@ export async function updateESP32FirmwareOTAAsync(
     };
   }
 
-  const mdnsService = request.app.get("mdnsService") as MdnsService;
-  const ipAddress = mdnsService.getIPAddressByHostName(device.hostName);
-  if (!ipAddress) {
-    return {
-      statusCode: 404,
-      error: {
-        name: "Not Found",
-        url: request.originalUrl,
-        details: [`Could not resolve IP address for subcontroller with id ${id}.`],
-      },
-      ...response.locals["defaultProperties"],
-    };
-  }
-
-  try {
-    const result = await fetch(`http://${ipAddress}/api/system/update`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${device.secureToken}`,
-      },
-      body: JSON.stringify({
-        host: request.get("host") || "",
-      }),
-    });
-    if (result.ok) {
-      return {
-        statusCode: 202,
-        content: {
-          data: { message: "Firmware update initiated successfully." },
-        },
-        ...response.locals["defaultProperties"],
-      };
-    } else {
-      const errorJson = (await result.json()) as { status: string };
-      return {
-        statusCode: result.status,
-        error: {
-          name: "Firmware Update Failed",
-          url: request.originalUrl,
-          details: [`Failed to initiate firmware update: ${errorJson.status}`],
-        },
-        ...response.locals["defaultProperties"],
-      };
-    }
-  } catch (e) {
-    return {
-      statusCode: 500,
-      error: {
-        name: "Internal Server Error",
-        url: request.originalUrl,
-        details: [`Failed to initiate firmware update: ${(e as Error).message}`],
-      },
-      ...response.locals["defaultProperties"],
-    };
-  }
+  return {
+    statusCode: 501,
+    error: {
+      name: "Not Implemented",
+      url: request.originalUrl,
+      details: [
+        "Firmware updates over the network are not available with the encrypted device connection yet. Flash the firmware over USB instead.",
+      ],
+    },
+    ...response.locals["defaultProperties"],
+  };
 }

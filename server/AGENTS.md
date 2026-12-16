@@ -27,7 +27,7 @@ Routes are described in `../api_spec/openapi_v2.yaml`, which also serves the doc
 
 ## Hardware
 
-- PCA9685 (relays and PWM over I2C), TP-Link smart plugs (`tplink-smarthome-api`), ESP32 subcontrollers over HTTP.
+- PCA9685 (relays and PWM over I2C), TP-Link smart plugs (`tplink-smarthome-api`), ESP32 subcontrollers over an encrypted WebSocket (`src/esp32/`: a Noise handshake, then JSON requests; one `ESP32Connection` per subcontroller in `ESP32ConnectionRegistry`).
 - Sensors: DS18B20, BME280, and ADS1115 for analog sensors such as capacitive moisture probes.
 - Devices that are absent fail to read and are logged, and the server keeps running.
 

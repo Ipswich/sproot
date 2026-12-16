@@ -10,7 +10,7 @@ import { SDBOutput } from "@sproot/common/database/SDBOutput";
 import { SDBOutputState } from "@sproot/common/database/SDBOutputState";
 import winston from "winston";
 import { Models } from "@sproot/common/outputs/Models";
-import { MdnsService } from "../../system/MdnsService";
+import { ESP32ConnectionRegistry } from "../../esp32/ESP32ConnectionRegistry";
 import { OutputGroup } from "../OutputGroup";
 import { IEventBus } from "../../eventbus/IEventBus";
 import { Events } from "../../eventbus/events/Events";
@@ -37,7 +37,7 @@ class OutputList implements AsyncDisposable {
     outputsRepository: IOutputsRepository,
     outputActionsRepository: IOutputActionsRepository,
     subcontrollersRepository: ISubcontrollersRepository,
-    mdnsService: MdnsService,
+    esp32Connections: ESP32ConnectionRegistry,
     maxCacheSize: number,
     initialCacheLookback: number,
     cacheBucketMinutes: number,
@@ -48,7 +48,7 @@ class OutputList implements AsyncDisposable {
       outputsRepository,
       outputActionsRepository,
       subcontrollersRepository,
-      mdnsService,
+      esp32Connections,
       maxCacheSize,
       initialCacheLookback,
       cacheBucketMinutes,
@@ -62,7 +62,7 @@ class OutputList implements AsyncDisposable {
     outputsRepository: IOutputsRepository,
     outputActionsRepository: IOutputActionsRepository,
     subcontrollersRepository: ISubcontrollersRepository,
-    mdnsService: MdnsService,
+    esp32Connections: ESP32ConnectionRegistry,
     maxCacheSize: number,
     initialCacheLookback: number,
     cacheBucketMinutes: number,
@@ -89,7 +89,7 @@ class OutputList implements AsyncDisposable {
       this.#outputsRepository,
       this.#outputActionsRepository,
       this.#subcontrollersRepository,
-      mdnsService,
+      esp32Connections,
       maxCacheSize,
       initialCacheLookback,
       cacheBucketMinutes,

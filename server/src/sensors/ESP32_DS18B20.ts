@@ -2,21 +2,21 @@ import winston from "winston";
 
 import { SDBSensor } from "@sproot/common/database/SDBSensor";
 import { ISensorsRepository } from "../database/repositories/sensors/ISensorsRepository";
-import { MdnsService } from "../system/MdnsService";
+import { ESP32ConnectionRegistry } from "../esp32/ESP32ConnectionRegistry";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import { SensorBase } from "./base/SensorBase";
 import { SDBSubcontroller } from "@sproot/common/database/SDBSubcontroller";
 
 class ESP32_DS18B20 extends SensorBase {
   static readonly MAX_SENSOR_READ_TIME = 3500;
-  #mdnsService: MdnsService;
+  #esp32Connections: ESP32ConnectionRegistry;
   subcontroller: SDBSubcontroller;
 
   static createInstanceAsync(
     sdbSensor: SDBSensor,
     subcontroller: SDBSubcontroller,
     sensorsRepository: ISensorsRepository,
-    mdnsService: MdnsService,
+    esp32Connections: ESP32ConnectionRegistry,
     maxCacheSize: number,
     initialCacheLookback: number,
     cacheBucketMinutes: number,
@@ -26,7 +26,7 @@ class ESP32_DS18B20 extends SensorBase {
       sdbSensor,
       subcontroller,
       sensorsRepository,
-      mdnsService,
+      esp32Connections,
       maxCacheSize,
       initialCacheLookback,
       cacheBucketMinutes,
@@ -39,7 +39,7 @@ class ESP32_DS18B20 extends SensorBase {
     sdbSensor: SDBSensor,
     subcontroller: SDBSubcontroller,
     sensorsRepository: ISensorsRepository,
-    mdnsService: MdnsService,
+    esp32Connections: ESP32ConnectionRegistry,
     maxCacheSize: number,
     initialCacheLookback: number,
     cacheBucketMinutes: number,
@@ -54,24 +54,23 @@ class ESP32_DS18B20 extends SensorBase {
       [ReadingType.temperature],
       logger,
     );
-    this.#mdnsService = mdnsService;
+    this.#esp32Connections = esp32Connections;
     this.subcontroller = subcontroller;
   }
 
   override async takeReadingAsync(): Promise<void> {
     const profiler = this.logger.startTimer();
     try {
-      const ipAddress = this.#mdnsService.getIPAddressByHostName(this.subcontroller.hostName);
-      if (!ipAddress) {
-        throw new Error(
-          `Could not resolve IP address for host name: ${this.subcontroller.hostName}`,
-        );
-      }
-      const addr = this.address;
-      if (!addr) throw new Error("Missing sensor address");
-      const result = await readTemperatureFromDeviceAsync(ipAddress, addr);
-      if (result === false || isNaN(result)) throw new Error("Invalid reading from sensor.");
-      this.lastReading[ReadingType.temperature] = String(result);
+      const address = this.address;
+      if (!address) throw new Error("Missing sensor address");
+      const result = await this.#esp32Connections.requestAsync(
+        this.subcontroller.id,
+        "ds18b20Read",
+        {
+          address,
+        },
+      );
+      this.lastReading[ReadingType.temperature] = String(result.temperature);
       this.lastReadingTime = new Date();
     } catch (err) {
       this.logger.error(
@@ -84,45 +83,18 @@ class ESP32_DS18B20 extends SensorBase {
     });
   }
 
-  static async getAddressesAsync(hostName: string): Promise<string[]> {
+  /** Lists the DS18B20 sensors on a subcontroller's bus, or an empty list when it cannot be asked. */
+  static async getAddressesAsync(
+    esp32Connections: ESP32ConnectionRegistry,
+    subcontrollerId: number,
+  ): Promise<string[]> {
     try {
-      const data = await fetchJson<ESP32_DS18B20AddressesResponse>(
-        `http://${hostName}/api/sensors/ds18b20/addresses`,
-      );
-      return data?.addresses ?? [];
+      const result = await esp32Connections.requestAsync(subcontrollerId, "ds18b20Addresses", {});
+      return result.addresses;
     } catch {
       return [];
     }
   }
-}
-
-async function readTemperatureFromDeviceAsync(
-  externalAddress: string,
-  address: string,
-): Promise<number | false> {
-  const data = await fetchJson<ESP32_DS18B20ReadingResponse>(
-    `http://${externalAddress}/api/sensors/ds18b20/${address}`,
-  );
-  return data?.temperature ?? false;
-}
-
-async function fetchJson<T>(url: string): Promise<T | null> {
-  try {
-    const res = await fetch(url, { method: "GET" });
-    if (!res.ok) return null;
-    return (await res.json()) as T;
-  } catch {
-    return null;
-  }
-}
-
-interface ESP32_DS18B20ReadingResponse {
-  temperature: number;
-  address: string;
-}
-
-interface ESP32_DS18B20AddressesResponse {
-  addresses: string[];
 }
 
 export { ESP32_DS18B20 };
