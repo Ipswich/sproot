@@ -8,7 +8,7 @@ import { AddressInfo } from "node:net";
 import { SDBSubcontroller } from "@sproot/common/database/SDBSubcontroller";
 import { ISubcontrollersRepository } from "../../database/repositories/subcontrollers/ISubcontrollersRepository";
 import { ESP32ConnectionRegistry, probeOldFirmwareAsync } from "../ESP32ConnectionRegistry";
-import { ConnectionTiming, ESP32RequestError } from "../ESP32Connection";
+import { ConnectionTiming, ESP32Connection, ESP32RequestError } from "../ESP32Connection";
 import { FakeDevice } from "./FakeDevice";
 
 const KEY = "33".repeat(32);
@@ -233,6 +233,106 @@ describe("ESP32ConnectionRegistry.ts tests", function () {
 
     assert.isUndefined(registry.get(1));
     await waitForAsync(() => !device.connected);
+  });
+
+  describe("rebuilding and removing at the same time", function () {
+    function deferred<T>() {
+      let resolve!: (value: T) => void;
+      const promise = new Promise<T>((done) => (resolve = done));
+      return { promise, resolve };
+    }
+
+    function countConnections() {
+      const started = sinon.spy(ESP32Connection.prototype, "start");
+      const disposed = sinon.spy(ESP32Connection.prototype, Symbol.asyncDispose);
+      return { open: () => started.callCount - disposed.callCount, started };
+    }
+
+    async function flushAsync() {
+      for (let i = 0; i < 10; i++) {
+        await Promise.resolve();
+      }
+    }
+
+    it("leaves one connection after concurrent rebuilds whose reads finish out of order", async function () {
+      const connections = countConnections();
+      const { registry, repository } = await setupAsync([row({})], {});
+      const first = deferred<SDBSubcontroller[]>();
+      const second = deferred<SDBSubcontroller[]>();
+      repository.getAllAsync.onSecondCall().returns(first.promise);
+      repository.getAllAsync.onThirdCall().returns(second.promise);
+
+      const rebuilds = Promise.all([registry.rebuildAsync(1), registry.rebuildAsync(1)]);
+      await flushAsync();
+      assert.equal(repository.getAllAsync.callCount, 2, "the second rebuild waits for the first");
+      first.resolve([row({ name: "first" })]);
+      await flushAsync();
+      second.resolve([row({ name: "second", pendingDeviceKey: NEW_KEY })]);
+      await rebuilds;
+
+      assert.equal(connections.open(), 1);
+      assert.equal(connections.started.lastCall.thisValue, registry.get(1));
+      assert.equal(repository.getAllAsync.callCount, 3);
+    });
+
+    it("does not bring back a connection removed while a rebuild reads its row", async function () {
+      const connections = countConnections();
+      const { registry, repository } = await setupAsync([row({})], {});
+      const read = deferred<SDBSubcontroller[]>();
+      repository.getAllAsync.onSecondCall().returns(read.promise);
+
+      const rebuild = registry.rebuildAsync(1);
+      const removal = registry.removeAsync(1);
+      read.resolve([row({})]);
+      await Promise.all([rebuild, removal]);
+
+      assert.isUndefined(registry.get(1));
+      assert.equal(connections.open(), 0);
+    });
+
+    it("runs a rebuild after a failed one", async function () {
+      const { registry, repository } = await setupAsync([row({})], {});
+      repository.getAllAsync.onSecondCall().rejects(new Error("down"));
+
+      const results = await Promise.allSettled([
+        registry.rebuildAsync(1),
+        registry.rebuildAsync(1),
+      ]);
+
+      assert.equal(results[0]!.status, "rejected");
+      assert.equal(results[1]!.status, "fulfilled");
+      assert.isDefined(registry.get(1));
+    });
+
+    it("does not serialize rebuilds of different subcontrollers", async function () {
+      const { registry, repository } = await setupAsync([row({}), row({ id: 2 })], {});
+      const read = deferred<SDBSubcontroller[]>();
+      repository.getAllAsync.onSecondCall().returns(read.promise);
+
+      const slow = registry.rebuildAsync(1);
+      await registry.rebuildAsync(2);
+      assert.isDefined(registry.get(2));
+
+      read.resolve([row({}), row({ id: 2 })]);
+      await slow;
+      assert.isDefined(registry.get(1));
+    });
+
+    it("creates nothing for a rebuild that finishes after the registry is disposed", async function () {
+      const connections = countConnections();
+      const { registry: current, repository } = await setupAsync([row({})], {});
+      registry = null;
+      const read = deferred<SDBSubcontroller[]>();
+      repository.getAllAsync.onSecondCall().returns(read.promise);
+
+      const rebuild = current.rebuildAsync(1);
+      const disposal = current[Symbol.asyncDispose]();
+      read.resolve([row({})]);
+      await Promise.all([rebuild, disposal]);
+
+      assert.isUndefined(current.get(1));
+      assert.equal(connections.open(), 0);
+    });
   });
 
   it("reports a subcontroller without keys as not adopted", async function () {
