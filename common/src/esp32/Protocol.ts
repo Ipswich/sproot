@@ -74,11 +74,20 @@ export interface OpDefinitions {
   };
   /**
    * Sets the value a channel goes to when the device has had no message from Sproot for FAILSAFE_TIMEOUT_MS.
-   * A null value leaves the channel as it is. The setting is kept until the device restarts.
+   * A null value leaves the channel as it is. The device keeps the setting across restarts; `reset` clears it.
    */
   pca9685Failsafe: {
     params: { address: string; pin: number; value: number | null };
     result: { address: string; pin: number; value: number | null };
+  };
+  /**
+   * Clears every channel's failsafe value, so each channel holds its value until Sproot sets a failsafe value for it
+   * again. Sproot sends it before sending its outputs' failsafe values after each handshake, which drops values for
+   * outputs deleted or moved while the device was out of reach.
+   */
+  pca9685FailsafeClear: {
+    params: NoParams;
+    result: Record<string, never>;
   };
   /** Starts a firmware update of `size` bytes, checked against `sha256` before the device switches to it. */
   updateBegin: {
@@ -114,6 +123,7 @@ export const OPS = [
   "ads1115Read",
   "pca9685Write",
   "pca9685Failsafe",
+  "pca9685FailsafeClear",
   "updateBegin",
   "updateChunk",
   "updateEnd",

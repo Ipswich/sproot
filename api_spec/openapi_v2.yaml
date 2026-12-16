@@ -801,7 +801,9 @@ paths:
         Creates the subcontroller for an ESP32, or finds the existing one with the same host name, and gives it a new
         pending device key and hotspot password. The client writes both to the device over USB with the serial
         `provision` command. Sproot keeps using the current key until a handshake with the pending key succeeds, then
-        stores the pending key as the device key. The body is the device's reply to the serial `identify` command.
+        stores the pending key as the device key. It keeps the current hotspot password until the client reports with
+        `POST /api/v2/subcontrollers/{deviceId}/esp32/provisioned` that the device accepted the new one, or until that
+        handshake. The body is the device's reply to the serial `identify` command.
       requestBody:
         required: true
         content:
@@ -1164,14 +1166,129 @@ paths:
                           details:
                             items:
                               example: "Database connection failed."
+  /api/v2/subcontrollers/{deviceId}/esp32/provisioned:
+    post:
+      tags:
+        - "Subcontrollers"
+      summary: Report that an ESP32 accepted the settings from adoption.
+      description: >
+        Called by the client once the device answers the serial `provision` command. The pending hotspot password from
+        adoption becomes the one `GET /api/v2/subcontrollers/{deviceId}/hotspot-password` returns, since the device
+        uses it from then on, whether or not it joins Wi-Fi. Repeating the call with the confirmed password succeeds
+        and changes nothing.
+      parameters:
+        - in: path
+          name: deviceId
+          required: true
+          description: "subcontroller Id"
+          schema:
+            type: string
+          example: "1"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - "apPassword"
+              properties:
+                apPassword:
+                  type: string
+                  minLength: 1
+                  description: "The `apPassword` from the adoption whose settings the device accepted."
+                  example: "pE3x8qkV1sQ2uZ7m"
+      responses:
+        200:
+          description: "The hotspot password is confirmed"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            properties:
+                              confirmed:
+                                type: boolean
+                                example: true
+        400:
+          description: "Invalid id or missing apPassword"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 400
+                      error:
+                        properties:
+                          name:
+                            example: "Bad Request"
+                          url:
+                            example: "/api/v2/subcontrollers/1/esp32/provisioned"
+                          details:
+                            items:
+                              example: "Invalid or missing 'apPassword' field."
+        404:
+          description: "subcontroller not found"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 404
+                      error:
+                        properties:
+                          name:
+                            example: "Not Found"
+                          url:
+                            example: "/api/v2/subcontrollers/1/esp32/provisioned"
+                          details:
+                            items:
+                              example: "Subcontroller with id 1 not found."
+        409:
+          description: "The password is not the one awaiting confirmation; a newer adoption replaced it"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 409
+                      error:
+                        properties:
+                          name:
+                            example: "Conflict"
+                          url:
+                            example: "/api/v2/subcontrollers/1/esp32/provisioned"
+        500:
+          description: "The database failed"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 500
   /api/v2/subcontrollers/{deviceId}/hotspot-password:
     get:
       tags:
         - "Subcontrollers"
       summary: Get the password of a subcontroller's setup hotspot.
       description: >
-        Returns the WPA2 password of the hotspot an ESP32 opens when it can't join Wi-Fi. It is null before the device
-        is adopted.
+        Returns the WPA2 password of the hotspot an ESP32 opens when it can't join Wi-Fi. It is null until the device
+        accepts the password from its first adoption, and a later adoption changes it only once the device accepts
+        the new one.
       parameters:
         - in: path
           name: deviceId
@@ -10104,7 +10221,9 @@ components:
           example: "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
         apPassword:
           type: string
-          description: "The WPA2 password of the device's setup hotspot."
+          description: >
+            The WPA2 password of the device's setup hotspot. Report that the device accepted it with
+            `POST /api/v2/subcontrollers/{deviceId}/esp32/provisioned`.
           example: "pE3x8qkV1sQ2uZ7m"
 
     SupportedModels:

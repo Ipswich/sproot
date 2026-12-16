@@ -3,6 +3,7 @@ import { ConnectionStatus } from "@sproot/common/esp32/ConnectionStatus";
 import {
   adoptESP32Async,
   ApiError,
+  confirmESP32ProvisionedAsync,
   getSubcontrollerConnectionStatusAsync,
 } from "@sproot/sproot-client/src/requests/requests_v2";
 import { SerialLink, WebSerialPort } from "./SerialLink";
@@ -160,6 +161,11 @@ export async function runSetupAsync(
         "Check the Wi-Fi network name and password, then try again without flashing.",
       );
     }
+    await confirmProvisionedAsync(
+      adoption.id,
+      adoption.apPassword,
+      options.onLog,
+    );
 
     options.onStep("connect");
     options.onNotice(
@@ -384,6 +390,24 @@ async function adoptAsync(identity: DeviceIdentity, name: string | undefined) {
       "adopt",
       `Sproot could not be reached: ${(error as Error).message}`,
       "Check your connection to Sproot and try again without flashing.",
+    );
+  }
+}
+
+/**
+ * The device uses the new hotspot password from here on, whether or not it joins Wi-Fi. A failure only logs, since
+ * Sproot also records the password at the device's first handshake.
+ */
+async function confirmProvisionedAsync(
+  id: number,
+  apPassword: string,
+  onLog: (line: string) => void,
+): Promise<void> {
+  try {
+    await confirmESP32ProvisionedAsync(id, apPassword);
+  } catch (error) {
+    onLog(
+      `Sproot could not record the new hotspot password (${(error as Error).message}). It records it once the device connects; until then, use the password shown at the end of setup.`,
     );
   }
 }

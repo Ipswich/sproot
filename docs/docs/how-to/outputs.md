@@ -84,7 +84,7 @@ ESP32 outputs also have a `Failsafe` setting: what the output does when the subc
 - **Set value** (or **On** for outputs that aren't PWM-able) sets the output to a value you choose. Pick this for something that has to keep running, like a circulation fan.
 - **Hold** leaves the output as it was.
 
-The failsafe takes effect after the subcontroller hears nothing from Sproot for 60 seconds: Sproot crashed or lost power, the network is down, or the subcontroller dropped off Wi-Fi. Once Sproot reconnects, it puts every output back to the value it should have.
+The failsafe takes effect after the subcontroller hears nothing from Sproot for 60 seconds: Sproot crashed or lost power, the network is down, or the subcontroller dropped off Wi-Fi. The subcontroller remembers each output's failsafe setting, so the failsafe still takes effect if the subcontroller itself restarts while Sproot is unreachable. Once Sproot reconnects, it puts every output back to the value it should have and sends the failsafe settings again, so an output you deleted or moved while the subcontroller was out of reach no longer has a failsafe on its old channel.
 
 When Sproot shuts down normally, or you delete the output, the output turns off, like every other kind of output.
 

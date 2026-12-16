@@ -32,6 +32,7 @@ describe("Subcontroller keys", function () {
       deviceKey: null,
       pendingDeviceKey: null,
       hotspotPassword: null,
+      pendingHotspotPassword: null,
       ...overrides,
     } as SDBSubcontroller);
     created.push(id);
@@ -47,16 +48,19 @@ describe("Subcontroller keys", function () {
       deviceKey: KEY,
       pendingDeviceKey: NEW_KEY,
       hotspotPassword: "hotspot-pass",
+      pendingHotspotPassword: "pending-pass",
     });
 
     const [stored] = await knex("subcontrollers").where("id", id);
     assert.notInclude(JSON.stringify(stored), KEY);
     assert.notInclude(JSON.stringify(stored), NEW_KEY);
     assert.notInclude(JSON.stringify(stored), "hotspot-pass");
+    assert.notInclude(JSON.stringify(stored), "pending-pass");
     assert.deepInclude(await rowAsync(id), {
       deviceKey: KEY,
       pendingDeviceKey: NEW_KEY,
       hotspotPassword: "hotspot-pass",
+      pendingHotspotPassword: "pending-pass",
     });
   });
 
@@ -77,8 +81,8 @@ describe("Subcontroller keys", function () {
     });
   });
 
-  it("sets a pending key and hotspot password without touching the device key", async function () {
-    const id = await addAsync({ deviceKey: KEY });
+  it("sets a pending key and hotspot password without touching the current ones", async function () {
+    const id = await addAsync({ deviceKey: KEY, hotspotPassword: "old-pass" });
 
     assert.equal(
       await sprootDB.subcontrollers.setPendingDeviceKeyAsync(id, NEW_KEY, "new-pass"),
@@ -88,16 +92,87 @@ describe("Subcontroller keys", function () {
     assert.deepInclude(await rowAsync(id), {
       deviceKey: KEY,
       pendingDeviceKey: NEW_KEY,
-      hotspotPassword: "new-pass",
+      hotspotPassword: "old-pass",
+      pendingHotspotPassword: "new-pass",
     });
   });
 
-  it("promotes the pending key to the device key", async function () {
-    const id = await addAsync({ deviceKey: KEY, pendingDeviceKey: NEW_KEY });
+  it("promotes the pending key and hotspot password together", async function () {
+    const id = await addAsync({
+      deviceKey: KEY,
+      pendingDeviceKey: NEW_KEY,
+      hotspotPassword: "old-pass",
+      pendingHotspotPassword: "new-pass",
+    });
 
     assert.equal(await sprootDB.subcontrollers.promotePendingDeviceKeyAsync(id, NEW_KEY), 1);
 
-    assert.deepInclude(await rowAsync(id), { deviceKey: NEW_KEY, pendingDeviceKey: null });
+    assert.deepInclude(await rowAsync(id), {
+      deviceKey: NEW_KEY,
+      pendingDeviceKey: null,
+      hotspotPassword: "new-pass",
+      pendingHotspotPassword: null,
+    });
+  });
+
+  it("keeps a confirmed hotspot password when promoting a key with none pending", async function () {
+    const id = await addAsync({
+      deviceKey: KEY,
+      pendingDeviceKey: NEW_KEY,
+      hotspotPassword: "confirmed-pass",
+    });
+
+    assert.equal(await sprootDB.subcontrollers.promotePendingDeviceKeyAsync(id, NEW_KEY), 1);
+
+    assert.deepInclude(await rowAsync(id), {
+      deviceKey: NEW_KEY,
+      hotspotPassword: "confirmed-pass",
+      pendingHotspotPassword: null,
+    });
+  });
+
+  it("confirms the pending hotspot password without touching the keys", async function () {
+    const id = await addAsync({
+      deviceKey: KEY,
+      pendingDeviceKey: NEW_KEY,
+      hotspotPassword: "old-pass",
+      pendingHotspotPassword: "new-pass",
+    });
+
+    assert.equal(
+      await sprootDB.subcontrollers.confirmPendingHotspotPasswordAsync(id, "new-pass"),
+      1,
+    );
+
+    assert.deepInclude(await rowAsync(id), {
+      deviceKey: KEY,
+      pendingDeviceKey: NEW_KEY,
+      hotspotPassword: "new-pass",
+      pendingHotspotPassword: null,
+    });
+  });
+
+  it("does not confirm a hotspot password that is not the pending one", async function () {
+    const id = await addAsync({ hotspotPassword: "old-pass", pendingHotspotPassword: "new-pass" });
+
+    assert.equal(
+      await sprootDB.subcontrollers.confirmPendingHotspotPasswordAsync(id, "other-pass"),
+      0,
+    );
+    assert.deepInclude(await rowAsync(id), {
+      hotspotPassword: "old-pass",
+      pendingHotspotPassword: "new-pass",
+    });
+
+    await sprootDB.subcontrollers.confirmPendingHotspotPasswordAsync(id, "new-pass");
+    assert.equal(
+      await sprootDB.subcontrollers.confirmPendingHotspotPasswordAsync(id, "new-pass"),
+      0,
+    );
+    assert.equal(
+      await sprootDB.subcontrollers.confirmPendingHotspotPasswordAsync(999999, "new-pass"),
+      0,
+    );
   });
 
   it("does not promote a key that is no longer the pending key", async function () {

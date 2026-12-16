@@ -35,6 +35,10 @@ const char *sessionCloseReasonText(SessionCloseReason reason)
     return "a send failed";
   case SessionCloseReason::ReplyTooLarge:
     return "a reply was too large to send";
+  case SessionCloseReason::NotConfirmed:
+    return "no valid request within the confirmation timeout";
+  case SessionCloseReason::Evicted:
+    return "closed to make room for a newer connection";
   case SessionCloseReason::Internal:
     return "internal error";
   }
@@ -48,7 +52,10 @@ uint16_t sessionCloseCode(SessionCloseReason reason)
   case SessionCloseReason::NoDeviceKey:
   case SessionCloseReason::HandshakeFailed:
   case SessionCloseReason::DecryptFailed:
+  case SessionCloseReason::NotConfirmed:
     return 1008;
+  case SessionCloseReason::Evicted:
+    return 1013;
   case SessionCloseReason::MessageTooLarge:
     return 1009;
   case SessionCloseReason::UnsupportedFrame:
@@ -84,6 +91,11 @@ SessionStep DeviceSession::receive(const uint8_t *data, size_t length, const uin
   if (!receive_.decrypt(nullptr, 0, data, length, plain.data(), plainLength))
   {
     return closeWith(SessionCloseReason::DecryptFailed);
+  }
+  if (!confirmed_)
+  {
+    confirmed_ = true;
+    ops.sessionConfirmed();
   }
 
   std::string reply;

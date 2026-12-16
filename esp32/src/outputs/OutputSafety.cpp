@@ -9,6 +9,7 @@
 #include <OutputFailsafe.h>
 
 #include "Pca9685.h"
+#include "device/DeviceSettings.h"
 #include "servers/DeviceSocket.h"
 
 namespace
@@ -19,10 +20,50 @@ namespace
   std::mutex lock;
   OutputFailsafe failsafe(0);
   uint32_t lastTickAt = 0;
+  bool unsaved = false;
+
+  // NVS writes take milliseconds, so they happen here in loop() rather than in the WebSocket task that sets values.
+  void saveIfChanged()
+  {
+    std::vector<uint8_t> data;
+    {
+      std::lock_guard<std::mutex> guard(lock);
+      if (!unsaved)
+      {
+        return;
+      }
+      unsaved = false;
+      data = failsafe.save();
+    }
+    if (!DeviceSettings::saveFailsafe(data))
+    {
+      Serial.println("failed to save the failsafe values; retrying");
+      std::lock_guard<std::mutex> guard(lock);
+      unsaved = true;
+    }
+  }
 }
 
 namespace OutputSafety
 {
+  void begin()
+  {
+    std::vector<uint8_t> data;
+    if (!DeviceSettings::loadFailsafe(data))
+    {
+      return;
+    }
+    std::lock_guard<std::mutex> guard(lock);
+    if (failsafe.restore(data.data(), data.size()))
+    {
+      Serial.printf("restored %u failsafe values\n", (unsigned)((data.size() - 1) / 3));
+    }
+    else
+    {
+      Serial.println("ignored unreadable saved failsafe values");
+    }
+  }
+
   void heardFromSproot()
   {
     std::lock_guard<std::mutex> guard(lock);
@@ -36,7 +77,19 @@ namespace OutputSafety
   void setFailsafe(uint8_t address, uint8_t pin, bool hold, uint8_t value)
   {
     std::lock_guard<std::mutex> guard(lock);
-    failsafe.set(address, pin, hold, value);
+    if (failsafe.set(address, pin, hold, value))
+    {
+      unsaved = true;
+    }
+  }
+
+  void clearFailsafe()
+  {
+    std::lock_guard<std::mutex> guard(lock);
+    if (failsafe.clear())
+    {
+      unsaved = true;
+    }
   }
 
   void chipReset(uint8_t address)
@@ -58,6 +111,7 @@ namespace OutputSafety
     }
     lastTickAt = now;
 
+    saveIfChanged();
     for (uint8_t address : setUpResetPCA9685s())
     {
       chipReset(address);

@@ -20,6 +20,10 @@ const PCA9685_PINS = Array.from({ length: 16 }, (_, index) => index.toString());
 
 class ESP32_PCA9685 extends MultiOutputBase {
   #esp32Connections: ESP32ConnectionRegistry;
+  #disposed = false;
+  #onEstablished = (subcontrollerId: number): void => {
+    void this.#resyncSubcontrollerAsync(subcontrollerId);
+  };
 
   constructor(
     eventBus: IEventBus,
@@ -45,6 +49,7 @@ class ESP32_PCA9685 extends MultiOutputBase {
       logger,
     );
     this.#esp32Connections = esp32Connections;
+    esp32Connections.on("established", this.#onEstablished);
   }
 
   async createOutputAsync(output: SDBOutput): Promise<OutputBase | undefined> {
@@ -123,8 +128,34 @@ class ESP32_PCA9685 extends MultiOutputBase {
   }
 
   override async [Symbol.asyncDispose](): Promise<void> {
+    this.#disposed = true;
+    this.#esp32Connections.off("established", this.#onEstablished);
     for (const output of Object.values(this.outputs)) {
       await output[Symbol.asyncDispose]();
+    }
+  }
+
+  /**
+   * Clears every failsafe value on the device, then has each of its outputs send its failsafe value and current
+   * value again, so the device keeps no failsafe value for an output deleted or moved while it was out of reach.
+   */
+  async #resyncSubcontrollerAsync(subcontrollerId: number): Promise<void> {
+    try {
+      await this.#esp32Connections.requestAsync(subcontrollerId, "pca9685FailsafeClear", {});
+    } catch (error) {
+      if (!(error instanceof ESP32RequestError && error.code === "unknown_op")) {
+        this.logger.warn(
+          `Failed to clear the failsafe values on subcontroller ${subcontrollerId}. ${error}`,
+        );
+      }
+    }
+    if (this.#disposed) {
+      return;
+    }
+    for (const output of Object.values(this.outputs)) {
+      if (output instanceof ESP32_PCA9685Output && output.subcontroller.id === subcontrollerId) {
+        void output.resyncAsync();
+      }
     }
   }
 }
@@ -139,11 +170,6 @@ class ESP32_PCA9685Output extends OutputBase {
   #resyncGeneration = 0;
   #endResyncWait: (() => void) | null = null;
   #disposed = false;
-  #onEstablished = (subcontrollerId: number): void => {
-    if (subcontrollerId === this.subcontroller.id) {
-      void this.resyncAsync();
-    }
-  };
   #onEvent = (subcontrollerId: number, event: DeviceEvent): void => {
     if (
       subcontrollerId === this.subcontroller.id &&
@@ -212,7 +238,6 @@ class ESP32_PCA9685Output extends OutputBase {
     );
     this.subcontroller = subcontroller;
     this.#esp32Connections = esp32Connections;
-    esp32Connections.on("established", this.#onEstablished);
     esp32Connections.on("event", this.#onEvent);
   }
 
@@ -264,7 +289,6 @@ class ESP32_PCA9685Output extends OutputBase {
   override async [Symbol.asyncDispose](): Promise<void> {
     this.#disposed = true;
     this.#endResyncWait?.();
-    this.#esp32Connections.off("established", this.#onEstablished);
     this.#esp32Connections.off("event", this.#onEvent);
     await super[Symbol.asyncDispose]();
     try {

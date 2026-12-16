@@ -4,7 +4,12 @@ import { encrypt, decrypt } from "@sproot/common/utility/Crypto";
 import { Knex } from "knex";
 import { BaseKnexRepository } from "../utils/BaseKnexRepository";
 
-const SECRET_COLUMNS = ["deviceKey", "pendingDeviceKey", "hotspotPassword"] as const;
+const SECRET_COLUMNS = [
+  "deviceKey",
+  "pendingDeviceKey",
+  "hotspotPassword",
+  "pendingHotspotPassword",
+] as const;
 
 function secret(): string {
   return process.env["JWT_SECRET"]!;
@@ -46,6 +51,7 @@ export class SubcontrollersRepository
       deviceKey: encryptOrNull(subcontroller.deviceKey),
       pendingDeviceKey: encryptOrNull(subcontroller.pendingDeviceKey),
       hotspotPassword: encryptOrNull(subcontroller.hotspotPassword),
+      pendingHotspotPassword: encryptOrNull(subcontroller.pendingHotspotPassword),
     });
   }
 
@@ -64,20 +70,20 @@ export class SubcontrollersRepository
   async setPendingDeviceKeyAsync(
     id: number,
     pendingDeviceKey: string,
-    hotspotPassword: string,
+    pendingHotspotPassword: string,
   ): Promise<number> {
     return this.connection("subcontrollers")
       .where("id", id)
       .update({
         pendingDeviceKey: encryptOrNull(pendingDeviceKey),
-        hotspotPassword: encryptOrNull(hotspotPassword),
+        pendingHotspotPassword: encryptOrNull(pendingHotspotPassword),
       });
   }
 
   async promotePendingDeviceKeyAsync(id: number, pendingDeviceKey: string): Promise<number> {
     const [row] = await this.connection("subcontrollers")
       .where("id", id)
-      .select("pendingDeviceKey");
+      .select("pendingDeviceKey", "pendingHotspotPassword");
     if (
       row?.pendingDeviceKey == null ||
       decrypt(row.pendingDeviceKey, secret()) !== pendingDeviceKey
@@ -86,6 +92,30 @@ export class SubcontrollersRepository
     }
     return this.connection("subcontrollers")
       .where({ id, pendingDeviceKey: row.pendingDeviceKey })
-      .update({ deviceKey: row.pendingDeviceKey, pendingDeviceKey: null });
+      .update({
+        deviceKey: row.pendingDeviceKey,
+        pendingDeviceKey: null,
+        ...(row.pendingHotspotPassword == null
+          ? {}
+          : { hotspotPassword: row.pendingHotspotPassword, pendingHotspotPassword: null }),
+      });
+  }
+
+  async confirmPendingHotspotPasswordAsync(
+    id: number,
+    pendingHotspotPassword: string,
+  ): Promise<number> {
+    const [row] = await this.connection("subcontrollers")
+      .where("id", id)
+      .select("pendingHotspotPassword");
+    if (
+      row?.pendingHotspotPassword == null ||
+      decrypt(row.pendingHotspotPassword, secret()) !== pendingHotspotPassword
+    ) {
+      return 0;
+    }
+    return this.connection("subcontrollers")
+      .where({ id, pendingHotspotPassword: row.pendingHotspotPassword })
+      .update({ hotspotPassword: row.pendingHotspotPassword, pendingHotspotPassword: null });
   }
 }

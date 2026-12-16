@@ -157,6 +157,23 @@
       }
     },
     {
+      "name": "pca9685FailsafeClear",
+      "valid": true,
+      "message": {
+        "id": 65,
+        "op": "pca9685FailsafeClear"
+      }
+    },
+    {
+      "name": "pca9685FailsafeClear with an extra field",
+      "valid": true,
+      "message": {
+        "id": 66,
+        "op": "pca9685FailsafeClear",
+        "address": "0x40"
+      }
+    },
+    {
       "name": "updateBegin",
       "valid": true,
       "message": {
@@ -1249,6 +1266,26 @@
           "pin": 15,
           "value": null
         }
+      }
+    },
+    {
+      "name": "pca9685FailsafeClear",
+      "valid": true,
+      "op": "pca9685FailsafeClear",
+      "message": {
+        "id": 65,
+        "result": {}
+      }
+    },
+    {
+      "name": "pca9685FailsafeClear with a result that is not an object",
+      "valid": false,
+      "op": "pca9685FailsafeClear",
+      "reason": "invalid_result",
+      "id": 65,
+      "message": {
+        "id": 65,
+        "result": true
       }
     },
     {

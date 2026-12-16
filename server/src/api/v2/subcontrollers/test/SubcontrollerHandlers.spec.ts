@@ -7,6 +7,7 @@ import { SDBSubcontroller } from "@sproot/common/database/SDBSubcontroller";
 import { PROTOCOL_VERSION } from "@sproot/common/esp32/Protocol";
 import {
   adoptESP32HandlerAsync,
+  confirmESP32ProvisionedHandlerAsync,
   deleteSubcontrollerAsync,
   getSubcontrollerHandlerAsync,
   getSubcontrollerHotspotPasswordAsync,
@@ -32,6 +33,7 @@ function esp32Row(overrides: Partial<SDBSubcontroller> = {}): SDBSubcontroller {
     deviceKey: KEY_HEX,
     pendingDeviceKey: null,
     hotspotPassword: "hotspot-pass",
+    pendingHotspotPassword: null,
     ...overrides,
   };
 }
@@ -44,6 +46,7 @@ function setup(rows: SDBSubcontroller[] = [esp32Row()]) {
     deleteAsync: sinon.stub<[number], Promise<number>>().resolves(1),
     setPendingDeviceKeyAsync: sinon.stub<[number, string, string], Promise<number>>().resolves(1),
     promotePendingDeviceKeyAsync: sinon.stub<[number, string], Promise<number>>().resolves(1),
+    confirmPendingHotspotPasswordAsync: sinon.stub<[number, string], Promise<number>>().resolves(1),
   };
   const esp32Connections = sinon.createStubInstance(ESP32ConnectionRegistry);
   const mdnsService = sinon.createStubInstance(MdnsService);
@@ -76,7 +79,9 @@ describe("SubcontrollerHandlers.ts tests", function () {
 
   describe("getSubcontrollerHandlerAsync", function () {
     it("returns subcontrollers without their secrets, and unrecognized devices", async function () {
-      const { request, response } = setup();
+      const { request, response } = setup([
+        esp32Row({ pendingDeviceKey: "b".repeat(64), pendingHotspotPassword: "pending-pass" }),
+      ]);
 
       const result = (await getSubcontrollerHandlerAsync(request(), response)) as SuccessResponse;
 
@@ -254,8 +259,10 @@ describe("SubcontrollerHandlers.ts tests", function () {
   });
 
   describe("patchSubcontrollerHandlerAsync", function () {
-    it("renames a subcontroller, rebuilds its connection and returns it without secrets", async function () {
-      const { request, response, subcontrollers, esp32Connections } = setup();
+    it("renames a subcontroller and returns it without secrets, leaving its connection open", async function () {
+      const { request, response, subcontrollers, esp32Connections } = setup([
+        esp32Row({ pendingDeviceKey: "b".repeat(64), pendingHotspotPassword: "pending-pass" }),
+      ]);
 
       const result = (await patchSubcontrollerHandlerAsync(
         request({ deviceId: "1" }, { name: "Renamed" }),
@@ -270,7 +277,8 @@ describe("SubcontrollerHandlers.ts tests", function () {
         hostName: "sproot-a1b2c3.local",
       });
       assert.equal(subcontrollers.updateAsync.firstCall.args[0].name, "Renamed");
-      assert.isTrue(esp32Connections.rebuildAsync.calledOnceWith(1));
+      assert.isTrue(esp32Connections.rebuildAsync.notCalled);
+      assert.isTrue(esp32Connections.removeAsync.notCalled);
     });
 
     it("returns 404 for an unknown subcontroller", async function () {
@@ -310,6 +318,39 @@ describe("SubcontrollerHandlers.ts tests", function () {
       assert.isTrue(esp32Connections.removeAsync.calledOnceWith(1));
       assert.isTrue(sensorList.regenerateAsync.calledOnce);
       assert.isTrue(outputList.regenerateAsync.calledOnce);
+    });
+
+    it("disposes the outputs of a connected device before closing its connection", async function () {
+      const { request, response, esp32Connections, sensorList, outputList } = setup();
+      esp32Connections.statusOf.returns({ state: "connected", since: "2026-12-16T00:00:00Z" });
+      const calls: string[] = [];
+      outputList.regenerateAsync.callsFake(async () => calls.push("outputs"));
+      esp32Connections.removeAsync.callsFake(async () => {
+        calls.push("remove");
+      });
+
+      const result = await deleteSubcontrollerAsync(request({ deviceId: "1" }), response);
+
+      assert.equal(result.statusCode, 200);
+      assert.isTrue(esp32Connections.statusOf.calledWith(1));
+      assert.deepEqual(calls, ["outputs", "remove"]);
+      assert.isTrue(esp32Connections.removeAsync.calledOnceWith(1));
+      assert.isTrue(sensorList.regenerateAsync.calledOnce);
+    });
+
+    it("does not wait for the outputs of a device that is not connected", async function () {
+      const { request, response, esp32Connections, outputList } = setup();
+      esp32Connections.statusOf.returns({ state: "unreachable", since: "2026-12-16T00:00:00Z" });
+      const calls: string[] = [];
+      outputList.regenerateAsync.callsFake(async () => calls.push("outputs"));
+      esp32Connections.removeAsync.callsFake(async () => {
+        calls.push("remove");
+      });
+
+      const result = await deleteSubcontrollerAsync(request({ deviceId: "1" }), response);
+
+      assert.equal(result.statusCode, 200);
+      assert.deepEqual(calls, ["remove", "outputs"]);
     });
 
     it("returns 404 when nothing was deleted", async function () {
@@ -354,7 +395,8 @@ describe("SubcontrollerHandlers.ts tests", function () {
         type: "ESP32",
         deviceKey: null,
         pendingDeviceKey: data.key,
-        hotspotPassword: data.apPassword,
+        hotspotPassword: null,
+        pendingHotspotPassword: data.apPassword,
       } as SDBSubcontroller);
       assert.isTrue(esp32Connections.rebuildAsync.calledOnceWith(7));
     });
@@ -483,6 +525,96 @@ describe("SubcontrollerHandlers.ts tests", function () {
 
       assert.equal(result.statusCode, 500);
       assert.isTrue(esp32Connections.rebuildAsync.notCalled);
+    });
+  });
+
+  describe("confirmESP32ProvisionedHandlerAsync", function () {
+    const pendingRow = () =>
+      esp32Row({ hotspotPassword: "old-pass", pendingHotspotPassword: "new-pass" });
+
+    it("makes the pending hotspot password the hotspot password", async function () {
+      const { request, response, subcontrollers } = setup([pendingRow()]);
+
+      const result = (await confirmESP32ProvisionedHandlerAsync(
+        request({ deviceId: "1" }, { apPassword: "new-pass" }),
+        response,
+      )) as SuccessResponse;
+
+      assert.equal(result.statusCode, 200);
+      assert.deepEqual(result.content!.data, { confirmed: true });
+      assert.isTrue(
+        subcontrollers.confirmPendingHotspotPasswordAsync.calledOnceWith(1, "new-pass"),
+      );
+    });
+
+    it("returns 200 without a write when the password was already confirmed", async function () {
+      const { request, response, subcontrollers } = setup([
+        esp32Row({ hotspotPassword: "new-pass", pendingHotspotPassword: null }),
+      ]);
+
+      const result = await confirmESP32ProvisionedHandlerAsync(
+        request({ deviceId: "1" }, { apPassword: "new-pass" }),
+        response,
+      );
+
+      assert.equal(result.statusCode, 200);
+      assert.isTrue(subcontrollers.confirmPendingHotspotPasswordAsync.notCalled);
+    });
+
+    it("returns 409 when the password is not the pending one", async function () {
+      const { request, response, subcontrollers } = setup([pendingRow()]);
+      subcontrollers.confirmPendingHotspotPasswordAsync.resolves(0);
+
+      const result = (await confirmESP32ProvisionedHandlerAsync(
+        request({ deviceId: "1" }, { apPassword: "superseded-pass" }),
+        response,
+      )) as ErrorResponse;
+
+      assert.equal(result.statusCode, 409);
+      assert.include(result.error.details[0], "newer setup");
+    });
+
+    it("returns 404 for an unknown subcontroller", async function () {
+      const { request, response, subcontrollers } = setup([pendingRow()]);
+
+      const result = await confirmESP32ProvisionedHandlerAsync(
+        request({ deviceId: "99" }, { apPassword: "new-pass" }),
+        response,
+      );
+
+      assert.equal(result.statusCode, 404);
+      assert.isTrue(subcontrollers.confirmPendingHotspotPasswordAsync.notCalled);
+    });
+
+    it("returns 400 for an invalid id or a missing password", async function () {
+      const { request, response, subcontrollers } = setup([pendingRow()]);
+
+      for (const [params, body] of [
+        [{ deviceId: "x" }, { apPassword: "new-pass" }],
+        [{ deviceId: "0" }, { apPassword: "new-pass" }],
+        [{ deviceId: "1" }, {}],
+        [{ deviceId: "1" }, { apPassword: "" }],
+        [{ deviceId: "1" }, { apPassword: 5 }],
+      ] as const) {
+        const result = await confirmESP32ProvisionedHandlerAsync(
+          request(params as Record<string, string>, body),
+          response,
+        );
+        assert.equal(result.statusCode, 400, JSON.stringify({ params, body }));
+      }
+      assert.isTrue(subcontrollers.confirmPendingHotspotPasswordAsync.notCalled);
+    });
+
+    it("returns 500 when the database fails", async function () {
+      const { request, response, subcontrollers } = setup([pendingRow()]);
+      subcontrollers.confirmPendingHotspotPasswordAsync.rejects(new Error("down"));
+
+      const result = await confirmESP32ProvisionedHandlerAsync(
+        request({ deviceId: "1" }, { apPassword: "new-pass" }),
+        response,
+      );
+
+      assert.equal(result.statusCode, 500);
     });
   });
 });

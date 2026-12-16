@@ -8,6 +8,7 @@
 
 #include <DeviceSession.h>
 #include <SensorCache.h>
+#include <SessionAdmission.h>
 
 #include "Version.h"
 #include "crypto/PsaCrypto.h"
@@ -41,6 +42,7 @@ namespace
   struct Connection
   {
     uint32_t clientId;
+    uint32_t remoteIp;
     uint32_t generation;
     std::unique_ptr<DeviceSession> session;
     std::vector<uint8_t> buffer;
@@ -145,10 +147,24 @@ namespace
     }
   }
 
+  /** Makes `generation` the session that receives events and deferred replies, and drops the old session's waits. */
+  void activate(uint32_t generation)
+  {
+    activeGeneration = generation;
+    sensorCache.clearWaiting();
+  }
+
   class Ops : public DeviceOps
   {
   public:
     uint32_t generation = 0;
+    bool confirmedNow = false;
+
+    void sessionConfirmed() override
+    {
+      confirmedNow = true;
+      activate(generation);
+    }
 
     OpOutcome handle(const DeviceRequest &request, JsonVariant result) override
     {
@@ -184,6 +200,9 @@ namespace
       case DeviceOp::Pca9685Failsafe:
         OutputSafety::setFailsafe(request.address, request.pin, request.hold, request.value);
         result.set(serialized(pca9685FailsafeResult(request.address, request.pin, request.hold, request.value)));
+        return OpOutcome::done();
+      case DeviceOp::Pca9685FailsafeClear:
+        OutputSafety::clearFailsafe();
         return OpOutcome::done();
       case DeviceOp::UpdateBegin:
       case DeviceOp::UpdateChunk:
@@ -236,7 +255,8 @@ namespace
     return true;
   }
 
-  void onEstablished(Connection &connection, uint32_t startedAt, std::vector<PendingClose> &closes)
+  /** Discards the ephemeral key pair a handshake used, and has the key generation task make the next one. */
+  void rotateEphemeral()
   {
     ephemeralReady = false;
     noiseSecureZero(&nextEphemeral, sizeof(nextEphemeral));
@@ -244,10 +264,11 @@ namespace
     {
       xTaskNotifyGive(keygenTask);
     }
+  }
 
-    uint32_t clientId = connection.clientId;
-    activeGeneration = connection.generation;
-    sensorCache.clearWaiting();
+  /** Closes every session but `clientId`'s, once its first message shows it is Sproot. */
+  void replaceOthers(uint32_t clientId, std::vector<PendingClose> &closes)
+  {
     std::vector<uint32_t> others;
     for (const Connection &other : connections)
     {
@@ -260,7 +281,6 @@ namespace
     {
       markClosed(closes, other, SessionCloseReason::Replaced);
     }
-    Serial.printf("session %u established in %u ms\n", (unsigned)clientId, (unsigned)(millis() - startedAt));
   }
 
   /** Runs a complete message through the session. Returns true when `out` holds a frame to send. */
@@ -280,14 +300,27 @@ namespace
 
     uint8_t key[32];
     bool hasKey = DeviceSettings::deviceKey(key);
+    DeviceSession &session = *connection.session;
     ops.generation = connection.generation;
+    ops.confirmedNow = false;
     std::vector<uint8_t> message;
     message.swap(connection.buffer);
-    SessionStep step = connection.session->receive(message.data(), message.size(), hasKey ? key : nullptr,
-                                                   ephemeral, ops, millis(), out);
+    SessionStep step =
+        session.receive(message.data(), message.size(), hasKey ? key : nullptr, ephemeral, ops, millis(), out);
     noiseSecureZero(key, sizeof(key));
     noiseSecureZero(&ephemeral, sizeof(ephemeral));
-    if (step.action != SessionStep::Action::Close && connection.session->established())
+
+    if (step.established)
+    {
+      rotateEphemeral();
+      Serial.printf("session %u handshake done in %u ms\n", (unsigned)clientId, (unsigned)(millis() - startedAt));
+    }
+    if (ops.confirmedNow)
+    {
+      Serial.printf("session %u confirmed\n", (unsigned)clientId);
+      replaceOthers(clientId, closes);
+    }
+    if (step.action != SessionStep::Action::Close && session.confirmed())
     {
       OutputSafety::heardFromSproot();
     }
@@ -301,10 +334,6 @@ namespace
       return false;
     case SessionStep::Action::Send:
       break;
-    }
-    if (step.established)
-    {
-      onEstablished(connection, startedAt, closes);
     }
     return true;
   }
@@ -364,20 +393,33 @@ namespace
     case WS_EVT_CONNECT:
     {
       client->setCloseClientOnQueueFull(false);
+      uint32_t remoteIp = static_cast<uint32_t>(client->remoteIP());
       bool accepted = false;
+      std::vector<PendingClose> closes;
       {
         std::lock_guard<std::recursive_mutex> guard(lock);
         if (socket != ws)
         {
           return;
         }
-        if (connections.size() < kMaxConnections)
+        std::vector<OpenConnection> open;
+        for (const Connection &connection : connections)
         {
-          connections.push_back({client->id(), nextGeneration++,
+          open.push_back({connection.clientId, connection.remoteIp, connection.session->confirmed()});
+        }
+        AdmissionPlan plan = planAdmission(open, remoteIp, kMaxConnections);
+        for (uint32_t evicted : plan.close)
+        {
+          markClosed(closes, evicted, SessionCloseReason::Evicted);
+        }
+        if (plan.admit)
+        {
+          connections.push_back({client->id(), remoteIp, nextGeneration++,
                                  std::unique_ptr<DeviceSession>(new DeviceSession(crypto, millis())), {}, millis()});
           accepted = true;
         }
       }
+      sendCloses(socket, closes);
       if (!accepted)
       {
         Serial.printf("session %u refused: too many connections\n", (unsigned)client->id());
@@ -603,17 +645,17 @@ namespace DeviceSocket
         return;
       }
       uint32_t now = millis();
-      std::vector<uint32_t> timedOut;
+      std::vector<PendingClose> timedOut;
       for (const Connection &connection : connections)
       {
         if (connection.session->timedOut(now))
         {
-          timedOut.push_back(connection.clientId);
+          timedOut.push_back({connection.clientId, connection.session->timeoutReason()});
         }
       }
-      for (uint32_t clientId : timedOut)
+      for (const PendingClose &close : timedOut)
       {
-        markClosed(closes, clientId, SessionCloseReason::TimedOut);
+        markClosed(closes, close.clientId, close.reason);
       }
     }
     sendCloses(socket, closes);

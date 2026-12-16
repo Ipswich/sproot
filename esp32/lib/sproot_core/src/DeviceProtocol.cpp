@@ -26,6 +26,7 @@ namespace
       {"ads1115Read", DeviceOp::Ads1115Read},
       {"pca9685Write", DeviceOp::Pca9685Write},
       {"pca9685Failsafe", DeviceOp::Pca9685Failsafe},
+      {"pca9685FailsafeClear", DeviceOp::Pca9685FailsafeClear},
       {"updateBegin", DeviceOp::UpdateBegin},
       {"updateChunk", DeviceOp::UpdateChunk},
       {"updateEnd", DeviceOp::UpdateEnd},
@@ -99,6 +100,7 @@ namespace
     case DeviceOp::Hello:
     case DeviceOp::Ping:
     case DeviceOp::Ds18b20Addresses:
+    case DeviceOp::Pca9685FailsafeClear:
       return nullptr;
     case DeviceOp::Ds18b20Read:
     {

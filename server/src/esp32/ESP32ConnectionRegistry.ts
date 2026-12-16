@@ -35,6 +35,8 @@ export async function probeOldFirmwareAsync(address: string): Promise<boolean> {
 /**
  * One ESP32Connection per ESP32 subcontroller, keyed by subcontroller id. Re-emits each connection's
  * `established` and `event` events with the subcontroller id first.
+ *
+ * Rebuilds and removals of one subcontroller run one at a time, in the order they were called.
  */
 export class ESP32ConnectionRegistry extends EventEmitter implements AsyncDisposable {
   #repository: ISubcontrollersRepository;
@@ -42,6 +44,8 @@ export class ESP32ConnectionRegistry extends EventEmitter implements AsyncDispos
   #logger: winston.Logger;
   #options: ESP32ConnectionRegistryOptions;
   #connections = new Map<number, ESP32Connection>();
+  #queues = new Map<number, Promise<void>>();
+  #disposed = false;
 
   constructor(
     repository: ISubcontrollersRepository,
@@ -97,28 +101,75 @@ export class ESP32ConnectionRegistry extends EventEmitter implements AsyncDispos
 
   /** Replaces a subcontroller's connection with one built from its current row, or removes it when it is gone. */
   async rebuildAsync(subcontrollerId: number): Promise<void> {
-    await this.removeAsync(subcontrollerId);
-    const subcontroller = (await this.#repository.getAllAsync()).find(
-      (device) => device.id === subcontrollerId,
-    );
-    if (subcontroller) {
-      this.#create(subcontroller);
+    return this.#enqueueAsync(subcontrollerId, async () => {
+      await this.#closeAsync(subcontrollerId);
+      const subcontroller = (await this.#repository.getAllAsync()).find(
+        (device) => device.id === subcontrollerId,
+      );
+      if (subcontroller && !this.#disposed) {
+        this.#create(subcontroller);
+      }
+    });
+  }
+
+  /**
+   * Closes a subcontroller's connection for good. A connected device first has its failsafe values cleared, since
+   * it keeps them across restarts and would otherwise keep applying them with no Sproot to answer to.
+   */
+  async removeAsync(subcontrollerId: number): Promise<void> {
+    return this.#enqueueAsync(subcontrollerId, async () => {
+      await this.#clearFailsafeAsync(subcontrollerId);
+      await this.#closeAsync(subcontrollerId);
+    });
+  }
+
+  async [Symbol.asyncDispose](): Promise<void> {
+    this.#disposed = true;
+    await Promise.allSettled(this.#queues.values());
+    const connections = [...this.#connections.values()];
+    this.#connections.clear();
+    await Promise.all(connections.map((connection) => connection[Symbol.asyncDispose]()));
+    this.removeAllListeners();
+  }
+
+  async #enqueueAsync(subcontrollerId: number, work: () => Promise<void>): Promise<void> {
+    const previous = this.#queues.get(subcontrollerId) ?? Promise.resolve();
+    const next = previous.then(work);
+    const tail = next.catch(() => {});
+    this.#queues.set(subcontrollerId, tail);
+    try {
+      await next;
+    } finally {
+      if (this.#queues.get(subcontrollerId) === tail) {
+        this.#queues.delete(subcontrollerId);
+      }
     }
   }
 
-  async removeAsync(subcontrollerId: number): Promise<void> {
+  /** Firmware without `pca9685FailsafeClear` answers `unknown_op`; it keeps failsafe values only until it restarts. */
+  async #clearFailsafeAsync(subcontrollerId: number): Promise<void> {
+    const connection = this.#connections.get(subcontrollerId);
+    if (connection?.status.state !== "connected") {
+      return;
+    }
+    try {
+      await connection.requestAsync("pca9685FailsafeClear", {});
+    } catch (error) {
+      if (!(error instanceof ESP32RequestError && error.code === "unknown_op")) {
+        this.#logger.warn(
+          `ESP32 ${connection.hostName}: failed to clear its failsafe values on removal: ` +
+            (error as Error).message,
+        );
+      }
+    }
+  }
+
+  async #closeAsync(subcontrollerId: number): Promise<void> {
     const connection = this.#connections.get(subcontrollerId);
     if (connection) {
       this.#connections.delete(subcontrollerId);
       await connection[Symbol.asyncDispose]();
     }
-  }
-
-  async [Symbol.asyncDispose](): Promise<void> {
-    const connections = [...this.#connections.values()];
-    this.#connections.clear();
-    await Promise.all(connections.map((connection) => connection[Symbol.asyncDispose]()));
-    this.removeAllListeners();
   }
 
   #require(subcontrollerId: number): ESP32Connection {
