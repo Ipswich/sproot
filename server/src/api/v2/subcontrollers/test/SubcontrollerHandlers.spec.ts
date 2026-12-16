@@ -259,7 +259,7 @@ describe("SubcontrollerHandlers.ts tests", function () {
   });
 
   describe("patchSubcontrollerHandlerAsync", function () {
-    it("renames a subcontroller, rebuilds its connection and returns it without secrets", async function () {
+    it("renames a subcontroller and returns it without secrets, leaving its connection open", async function () {
       const { request, response, subcontrollers, esp32Connections } = setup([
         esp32Row({ pendingDeviceKey: "b".repeat(64), pendingHotspotPassword: "pending-pass" }),
       ]);
@@ -277,7 +277,8 @@ describe("SubcontrollerHandlers.ts tests", function () {
         hostName: "sproot-a1b2c3.local",
       });
       assert.equal(subcontrollers.updateAsync.firstCall.args[0].name, "Renamed");
-      assert.isTrue(esp32Connections.rebuildAsync.calledOnceWith(1));
+      assert.isTrue(esp32Connections.rebuildAsync.notCalled);
+      assert.isTrue(esp32Connections.removeAsync.notCalled);
     });
 
     it("returns 404 for an unknown subcontroller", async function () {

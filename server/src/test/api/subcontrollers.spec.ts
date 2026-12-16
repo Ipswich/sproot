@@ -330,6 +330,9 @@ describe("API Tests", function () {
         let subcontrollers = await app.get("sprootDB").subcontrollers.getAllAsync();
         assert.lengthOf(subcontrollers, 1);
         assert.equal(subcontrollers[0].name, "Test Device");
+        const connections = app.get(DI_KEYS.ESP32Connections) as ESP32ConnectionRegistry;
+        const connection = connections.get(createdSubcontrollerId);
+        assert.isDefined(connection);
 
         const response = await request(server)
           .patch(`/api/v2/subcontrollers/${createdSubcontrollerId}`)
@@ -344,6 +347,11 @@ describe("API Tests", function () {
         assert.equal(subcontrollers[0].name, "Updated Test Device");
         assert.equal(subcontrollers[0].hostName, "sproot-device-8af4.local");
         assert.equal(subcontrollers[0].type, "ESP32");
+        assert.strictEqual(
+          connections.get(createdSubcontrollerId),
+          connection,
+          "a rename keeps the connection, and any update running over it",
+        );
       });
 
       it("should return 404 for a subcontroller that does not exist", async () => {

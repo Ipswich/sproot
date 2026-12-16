@@ -280,7 +280,6 @@ export async function patchSubcontrollerHandlerAsync(
     updatedDevice.name = name ?? updatedDevice.name;
 
     await sprootDB.subcontrollers.updateAsync(updatedDevice);
-    await esp32ConnectionsFrom(request).rebuildAsync(id);
     const {
       deviceKey: _deviceKey,
       pendingDeviceKey: _pendingDeviceKey,
