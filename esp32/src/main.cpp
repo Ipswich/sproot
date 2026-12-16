@@ -25,10 +25,16 @@ void loadCredentials() {
   prefs.end();
 }
 
+// Modem sleep adds about 100 ms to each request on an idle link, and the devices are mains powered.
+bool enterNormalMode() {
+  WiFi.setSleep(false);
+  return startNormalMode(server);
+}
+
 void switchToNormalMode() {
   stopSoftAPMode(server, dnsServer);
   WiFi.softAPdisconnect(true);
-  wifiController.mdnsResult(millis(), startNormalMode(server));
+  wifiController.mdnsResult(millis(), enterNormalMode());
 }
 
 void switchToCaptivePortal() {
@@ -53,7 +59,7 @@ void setup()
     WiFi.mode(WIFI_STA);
     WiFi.begin(savedSSID.c_str(), savedPASS.c_str());
     if (WiFi.waitForConnectResult() == WL_CONNECTED) {
-      bool mdnsRunning = startNormalMode(server);
+      bool mdnsRunning = enterNormalMode();
       wifiController.start(ServerMode::Normal, hasCredentials);
       wifiController.mdnsResult(millis(), mdnsRunning);
       return;

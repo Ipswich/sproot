@@ -42,6 +42,7 @@ Run `pio test` with `-e native`. Without it PlatformIO also tries the ESP32 envi
 - Logic that depends on time or hardware state takes them as arguments (`now`, `stationConnected`) and returns what to do, rather than calling `millis()` or `WiFi` itself. `WifiController` is the example: `loop()` passes in `millis()` and `WiFi.status()` and carries out the returned action, and `test/test_wifi_controller` drives it with a simulated access point to replay scenarios such as a router power cycle.
 - A new test suite is a new folder `test/test_<name>/` with a `test_main.cpp` that defines `setUp`, `tearDown` and `main`. Each folder builds as its own program.
 - Cover the rejection paths (bad addresses, out-of-range pins, malformed input) as well as the success path.
+- The protocol messages and Noise test vectors shared with the server are in `common/fixtures/esp32/`. Native tests find that folder through the `SPROOT_PROTOCOL_FIXTURES_DIR` define.
 
 ## CI
 
