@@ -30,7 +30,8 @@ export type ValidationFailureReason =
   | "unexpected_reply"
   | "invalid_result"
   | "invalid_error"
-  | "unknown_event";
+  | "unknown_event"
+  | "invalid_event";
 
 export type Validated<T> =
   | { valid: true; value: T }
@@ -179,6 +180,14 @@ function checkOpParams(op: Op, m: JsonObject): void {
       requireParam(isInteger(m["pin"], 0, 15), "pin must be an integer from 0 to 15");
       requireParam(isInteger(m["value"], 0, 100), "value must be an integer from 0 to 100");
       return;
+    case "pca9685Failsafe":
+      requireParam(isI2cAddress(m["address"], 0x40, 0x7f), "address must be 0x40 to 0x7F");
+      requireParam(isInteger(m["pin"], 0, 15), "pin must be an integer from 0 to 15");
+      requireParam(
+        m["value"] === null || isInteger(m["value"], 0, 100),
+        "value must be null or an integer from 0 to 100",
+      );
+      return;
     case "updateBegin":
       requireParam(
         isInteger(m["size"], 1, MAX_FIRMWARE_BYTES),
@@ -305,6 +314,12 @@ function checkResult(op: Op, r: unknown): void {
       require(isInteger(result["pin"], 0, 15), "pin must be an integer from 0 to 15");
       require(isInteger(result["value"], 0, 100), "value must be an integer from 0 to 100");
       return;
+    case "pca9685Failsafe":
+      require(isI2cAddress(result["address"], 0x40, 0x7f), "address must be 0x40 to 0x7F");
+      require(isInteger(result["pin"], 0, 15), "pin must be an integer from 0 to 15");
+      require(result["value"] === null ||
+        isInteger(result["value"], 0, 100), "value must be null or an integer from 0 to 100");
+      return;
   }
 }
 
@@ -357,6 +372,9 @@ function checkEvent(m: JsonObject): DeviceEvent {
   }
   if (!(EVENTS as readonly string[]).includes(name)) {
     reject("unknown_event", `unknown event: ${name}`);
+  }
+  if (name === "outputsReset" && !isI2cAddress(m["address"], 0x40, 0x7f)) {
+    reject("invalid_event", "outputsReset address must be 0x40 to 0x7F");
   }
   return m as unknown as DeviceEvent;
 }

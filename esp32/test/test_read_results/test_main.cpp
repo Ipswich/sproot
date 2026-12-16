@@ -6,6 +6,8 @@
 
 #include <DeviceProtocol.h>
 
+#include "../support/Fixtures.h"
+
 void setUp() {}
 void tearDown() {}
 
@@ -91,6 +93,32 @@ void test_pca9685_write_result()
   TEST_ASSERT_EQUAL_STRING("{\"address\":\"0x7f\",\"pin\":15,\"value\":0}", pca9685WriteResult(0x7f, 15, 0).c_str());
 }
 
+void test_pca9685_failsafe_result()
+{
+  TEST_ASSERT_EQUAL_STRING("{\"address\":\"0x40\",\"pin\":0,\"value\":0}",
+                           pca9685FailsafeResult(0x40, 0, false, 0).c_str());
+  TEST_ASSERT_EQUAL_STRING("{\"address\":\"0x7f\",\"pin\":15,\"value\":null}",
+                           pca9685FailsafeResult(0x7f, 15, true, 42).c_str());
+}
+
+void test_outputs_reset_event_matches_the_fixture()
+{
+  JsonDocument fixtures;
+  deserializeJson(fixtures, readFixture("protocol-messages.json"));
+  bool found = false;
+  for (JsonObjectConst testCase : fixtures["events"].as<JsonArrayConst>())
+  {
+    if (testCase["valid"].as<bool>() && std::string(testCase["message"]["event"] | "") == "outputsReset")
+    {
+      std::string address = testCase["message"]["address"].as<std::string>();
+      TEST_ASSERT_EQUAL_STRING(caseText(testCase).c_str(),
+                               outputsResetEvent(std::stoul(address, nullptr, 16)).c_str());
+      found = true;
+    }
+  }
+  TEST_ASSERT_TRUE_MESSAGE(found, "protocol-messages.json has no valid outputsReset event");
+}
+
 void test_read_replies()
 {
   TEST_ASSERT_EQUAL_STRING("{\"id\":5,\"result\":{\"addresses\":[]}}",
@@ -119,6 +147,8 @@ int main(int, char **)
   RUN_TEST(test_ds18b20_rejects_nan);
   RUN_TEST(test_ds18b20_addresses);
   RUN_TEST(test_pca9685_write_result);
+  RUN_TEST(test_pca9685_failsafe_result);
+  RUN_TEST(test_outputs_reset_event_matches_the_fixture);
   RUN_TEST(test_read_replies);
   RUN_TEST(test_error_replies_escape_their_message);
   return UNITY_END();

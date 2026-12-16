@@ -2,7 +2,7 @@ import type { IOutputsRepository } from "../../database/repositories/outputs/IOu
 import type { IOutputActionsRepository } from "../../database/repositories/automations/actions/IOutputActionsRepository";
 import type { ISubcontrollersRepository } from "../../database/repositories/subcontrollers/ISubcontrollersRepository";
 import { DeviceDataQueryRow } from "@sproot/common/api/v2/QueryTypes";
-import { ESP32_PCA9685 } from "../ESP32_PCA9685";
+import { ESP32_PCA9685, ESP32_PCA9685Output } from "../ESP32_PCA9685";
 import { SDBOutput } from "@sproot/common/database/SDBOutput";
 import { OutputBase } from "../base/OutputBase";
 import { Models } from "@sproot/common/outputs/Models";
@@ -423,16 +423,19 @@ describe("ESP32_PCA9685.ts tests", function () {
 
     esp32Connections.emit("established", 1);
     await new Promise((resolve) => setImmediate(resolve));
-    assert.isTrue(
-      requestStub.calledOnceWith(1, "pca9685Write", { address: "0x40", pin: 4, value: 100 }),
-    );
+    assert.deepEqual(requestStub.args, [
+      [1, "pca9685Failsafe", { address: "0x40", pin: 4, value: 0 }],
+      [1, "pca9685Write", { address: "0x40", pin: 4, value: 100 }],
+    ]);
 
     requestStub.resetHistory();
     await pca9685[Symbol.asyncDispose]();
     assert.equal(esp32Connections.listenerCount("established"), 0);
-    assert.isTrue(
-      requestStub.calledOnceWith(1, "pca9685Write", { address: "0x40", pin: 4, value: 0 }),
-    );
+    assert.equal(esp32Connections.listenerCount("event"), 0);
+    assert.deepEqual(requestStub.args, [
+      [1, "pca9685Write", { address: "0x40", pin: 4, value: 0 }],
+      [1, "pca9685Failsafe", { address: "0x40", pin: 4, value: null }],
+    ]);
   });
 
   it("should log and carry on when turning an output off fails while disposing", async function () {
@@ -527,5 +530,330 @@ describe("ESP32_PCA9685.ts tests", function () {
     } as SDBOutputState);
 
     assert.isTrue(esp32Connections.requestAsync.notCalled);
+  });
+
+  describe("resync and failsafe", function () {
+    const connected = { state: "connected", since: new Date().toISOString() } as const;
+    const unreachable = { state: "unreachable", since: new Date().toISOString() } as const;
+    const flush = () => new Promise((resolve) => setImmediate(resolve));
+
+    async function setupAsync(output: Partial<SDBOutput> = {}) {
+      const logger = {
+        info: sinon.spy(),
+        error: sinon.spy(),
+        warn: sinon.spy(),
+        verbose: sinon.spy(),
+        debug: sinon.spy(),
+      };
+      const esp32Connections = new ESP32ConnectionRegistry(
+        mockSubcontrollersRepo,
+        () => null,
+        logger as unknown as winston.Logger,
+      );
+      const requestStub = sinon.stub(esp32Connections, "requestAsync").resolves({});
+      const statusStub = sinon.stub(esp32Connections, "statusOf").returns(unreachable);
+      const pca9685 = new ESP32_PCA9685(
+        new MemoryEventBus(logger as unknown as winston.Logger),
+        mockOutputsRepo,
+        mockOutputActionsRepo,
+        mockSubcontrollersRepo,
+        esp32Connections,
+        5,
+        5,
+        5,
+        undefined,
+        logger as unknown as winston.Logger,
+      );
+      const created = (await pca9685.createOutputAsync({
+        id: 1,
+        model: Models.ESP32_PCA9685,
+        subcontrollerId: 1,
+        address: "0x40",
+        name: "test output 1",
+        pin: "4",
+        isPwm: true,
+        isInvertedPwm: false,
+        failsafeValue: 0,
+        ...output,
+      } as SDBOutput)) as ESP32_PCA9685Output;
+      await created.setStateAsync({
+        value: 60,
+        controlMode: ControlMode.automatic,
+        logTime: new Date().toISOString(),
+      } as SDBOutputState);
+      statusStub.returns(connected);
+      return { esp32Connections, requestStub, statusStub, pca9685, output: created, logger };
+    }
+
+    const writes = (requestStub: sinon.SinonStub) =>
+      requestStub.args.filter((args) => args[1] === "pca9685Write");
+
+    it("sends the failsafe value and then the current value after a handshake", async function () {
+      const { esp32Connections, requestStub, output } = await setupAsync({ failsafeValue: 25 });
+
+      esp32Connections.emit("established", 1);
+      await flush();
+
+      assert.deepEqual(requestStub.args, [
+        [1, "pca9685Failsafe", { address: "0x40", pin: 4, value: 25 }],
+        [1, "pca9685Write", { address: "0x40", pin: 4, value: 60 }],
+      ]);
+      assert.equal(output.state.lastValue, 60);
+    });
+
+    it("retries a failed resync with backoff until it succeeds", async function () {
+      const { esp32Connections, requestStub, output } = await setupAsync();
+      const clock = sinon.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      const timeout = new ESP32RequestError("timeout", "pca9685Write timed out");
+      requestStub.withArgs(1, "pca9685Write").onCall(0).rejects(timeout);
+      requestStub.withArgs(1, "pca9685Write").onCall(1).rejects(timeout);
+
+      esp32Connections.emit("established", 1);
+      await clock.tickAsync(0);
+      assert.lengthOf(writes(requestStub), 1);
+      assert.isNull(output.state.lastValue);
+
+      await clock.tickAsync(999);
+      assert.lengthOf(writes(requestStub), 1);
+      await clock.tickAsync(1);
+      assert.lengthOf(writes(requestStub), 2);
+
+      await clock.tickAsync(1999);
+      assert.lengthOf(writes(requestStub), 2);
+      await clock.tickAsync(1);
+      assert.lengthOf(writes(requestStub), 3);
+      assert.equal(output.state.lastValue, 60);
+
+      await clock.tickAsync(60000);
+      assert.lengthOf(writes(requestStub), 3);
+    });
+
+    it("retries when sending the failsafe value fails", async function () {
+      const { esp32Connections, requestStub } = await setupAsync();
+      const clock = sinon.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      requestStub
+        .withArgs(1, "pca9685Failsafe")
+        .onCall(0)
+        .rejects(new ESP32RequestError("timeout", "pca9685Failsafe timed out"));
+
+      esp32Connections.emit("established", 1);
+      await clock.tickAsync(0);
+      assert.lengthOf(writes(requestStub), 0);
+
+      await clock.tickAsync(1000);
+      assert.lengthOf(writes(requestStub), 1);
+    });
+
+    it("writes the value again on the next execution after a resync failed", async function () {
+      const { esp32Connections, requestStub, statusStub, output } = await setupAsync();
+      const clock = sinon.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      requestStub
+        .withArgs(1, "pca9685Write")
+        .onCall(0)
+        .rejects(new ESP32RequestError("timeout", "pca9685Write timed out"));
+
+      esp32Connections.emit("established", 1);
+      await clock.tickAsync(0);
+      statusStub.returns(unreachable);
+      await clock.tickAsync(1000);
+      assert.lengthOf(writes(requestStub), 1);
+
+      await output.executeStateAsync();
+      assert.lengthOf(writes(requestStub), 2);
+      assert.equal(output.state.lastValue, 60);
+    });
+
+    it("stops retrying when the session drops", async function () {
+      const { esp32Connections, requestStub, statusStub, output } = await setupAsync();
+      const clock = sinon.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      requestStub
+        .withArgs(1, "pca9685Write")
+        .rejects(new ESP32RequestError("disconnected", "the connection closed"));
+
+      esp32Connections.emit("established", 1);
+      await clock.tickAsync(0);
+      assert.lengthOf(writes(requestStub), 1);
+
+      statusStub.returns(unreachable);
+      await clock.tickAsync(120000);
+      assert.lengthOf(writes(requestStub), 1);
+      assert.isNull(output.state.lastValue);
+    });
+
+    it("lets a newer resync replace one that is waiting to retry", async function () {
+      const { esp32Connections, requestStub } = await setupAsync();
+      const clock = sinon.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      requestStub
+        .withArgs(1, "pca9685Write")
+        .onCall(0)
+        .rejects(new ESP32RequestError("timeout", "pca9685Write timed out"));
+
+      esp32Connections.emit("established", 1);
+      await clock.tickAsync(0);
+      esp32Connections.emit("established", 1);
+      await clock.tickAsync(0);
+      assert.lengthOf(writes(requestStub), 2);
+
+      await clock.tickAsync(60000);
+      assert.lengthOf(writes(requestStub), 2);
+    });
+
+    it("stops retrying once the output is disposed", async function () {
+      const { esp32Connections, requestStub, output } = await setupAsync();
+      const clock = sinon.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      requestStub
+        .withArgs(1, "pca9685Write")
+        .onCall(0)
+        .rejects(new ESP32RequestError("timeout", "pca9685Write timed out"));
+
+      esp32Connections.emit("established", 1);
+      await clock.tickAsync(0);
+      await output[Symbol.asyncDispose]();
+      const writesAfterDispose = writes(requestStub).length;
+
+      await clock.tickAsync(60000);
+      assert.lengthOf(writes(requestStub), writesAfterDispose);
+    });
+
+    it("writes the value even when the firmware does not know pca9685Failsafe", async function () {
+      const { esp32Connections, requestStub, output } = await setupAsync();
+      requestStub
+        .withArgs(1, "pca9685Failsafe")
+        .rejects(new ESP32RequestError("unknown_op", "unknown op"));
+
+      esp32Connections.emit("established", 1);
+      await flush();
+
+      assert.lengthOf(writes(requestStub), 1);
+      assert.equal(output.state.lastValue, 60);
+    });
+
+    it("resyncs on outputsReset for its own chip only", async function () {
+      const { esp32Connections, requestStub } = await setupAsync({ address: "0x4A" });
+
+      esp32Connections.emit("event", 2, { event: "outputsReset", address: "0x4a" });
+      esp32Connections.emit("event", 1, { event: "outputsReset", address: "0x40" });
+      await flush();
+      assert.isTrue(requestStub.notCalled);
+
+      esp32Connections.emit("event", 1, { event: "outputsReset", address: "0x4a" });
+      await flush();
+      assert.deepEqual(writes(requestStub), [
+        [1, "pca9685Write", { address: "0x4A", pin: 4, value: 60 }],
+      ]);
+    });
+
+    it("resyncs when created while the subcontroller is connected", async function () {
+      const { requestStub, pca9685, statusStub } = await setupAsync();
+      requestStub.resetHistory();
+      statusStub.returns(connected);
+
+      await pca9685.createOutputAsync({
+        id: 2,
+        model: Models.ESP32_PCA9685,
+        subcontrollerId: 1,
+        address: "0x40",
+        name: "test output 2",
+        pin: "5",
+        isPwm: true,
+        isInvertedPwm: false,
+        failsafeValue: null,
+      } as SDBOutput);
+      await flush();
+
+      assert.deepEqual(requestStub.args, [
+        [1, "pca9685Failsafe", { address: "0x40", pin: 5, value: null }],
+        [1, "pca9685Write", { address: "0x40", pin: 5, value: 0 }],
+      ]);
+    });
+
+    it("sends the failsafe value as the device writes it", async function () {
+      const cases: Array<[Partial<SDBOutput>, number | null]> = [
+        [{ failsafeValue: 30 }, 30],
+        [{ failsafeValue: 30, isInvertedPwm: true }, 70],
+        [{ failsafeValue: 0, isInvertedPwm: true }, 100],
+        [{ failsafeValue: 30, isPwm: false }, 100],
+        [{ failsafeValue: null, isInvertedPwm: true }, null],
+      ];
+      for (const [output, expected] of cases) {
+        const { esp32Connections, requestStub } = await setupAsync(output);
+        esp32Connections.emit("established", 1);
+        await flush();
+        assert.deepEqual(
+          requestStub.args[0],
+          [1, "pca9685Failsafe", { address: "0x40", pin: 4, value: expected }],
+          JSON.stringify(output),
+        );
+        sinon.restore();
+        sinon.stub(mockSubcontrollersRepo, "getAllAsync").resolves([
+          {
+            id: 1,
+            type: "ESP32",
+            hostName: "sproot-device.local",
+            name: "PCA9685 Controller",
+            deviceKey: null,
+            pendingDeviceKey: null,
+            hotspotPassword: null,
+          },
+        ]);
+      }
+    });
+
+    it("sends a changed failsafe value while connected, and logs a failure", async function () {
+      const { requestStub, statusStub, output, logger } = await setupAsync();
+
+      output.updateFailsafeValue(80);
+      await flush();
+      assert.deepEqual(requestStub.args, [
+        [1, "pca9685Failsafe", { address: "0x40", pin: 4, value: 80 }],
+      ]);
+
+      requestStub.rejects(new ESP32RequestError("timeout", "pca9685Failsafe timed out"));
+      output.updateFailsafeValue(90);
+      await flush();
+      assert.isTrue(logger.error.calledOnce);
+
+      requestStub.resetHistory();
+      statusStub.returns(unreachable);
+      output.updateFailsafeValue(null);
+      await flush();
+      assert.isTrue(requestStub.notCalled);
+      assert.isNull(output.failsafeValue);
+    });
+
+    it("turns an output off on dispose and clears its failsafe, whatever its failsafe value", async function () {
+      for (const failsafeValue of [null, 35]) {
+        const { requestStub, output } = await setupAsync({ failsafeValue });
+
+        await output[Symbol.asyncDispose]();
+
+        assert.deepEqual(requestStub.args, [
+          [1, "pca9685Write", { address: "0x40", pin: 4, value: 0 }],
+          [1, "pca9685Failsafe", { address: "0x40", pin: 4, value: null }],
+        ]);
+        sinon.restore();
+        sinon.stub(mockSubcontrollersRepo, "getAllAsync").resolves([
+          {
+            id: 1,
+            type: "ESP32",
+            hostName: "sproot-device.local",
+            name: "PCA9685 Controller",
+            deviceKey: null,
+            pendingDeviceKey: null,
+            hotspotPassword: null,
+          },
+        ]);
+      }
+    });
+
+    it("does not resync an output with an invalid pin", async function () {
+      const { esp32Connections, requestStub, logger } = await setupAsync({ pin: "16" });
+
+      esp32Connections.emit("established", 1);
+      await flush();
+
+      assert.isTrue(requestStub.notCalled);
+      assert.isTrue(logger.error.calledOnce);
+    });
   });
 });

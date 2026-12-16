@@ -135,6 +135,28 @@
       }
     },
     {
+      "name": "pca9685Failsafe with a value",
+      "valid": true,
+      "message": {
+        "id": 52,
+        "op": "pca9685Failsafe",
+        "address": "0x40",
+        "pin": 0,
+        "value": 0
+      }
+    },
+    {
+      "name": "pca9685Failsafe that holds",
+      "valid": true,
+      "message": {
+        "id": 53,
+        "op": "pca9685Failsafe",
+        "address": "0x7F",
+        "pin": 15,
+        "value": null
+      }
+    },
+    {
       "name": "updateBegin",
       "valid": true,
       "message": {
@@ -541,6 +563,70 @@
         "address": "0x3F",
         "pin": 0,
         "value": 50
+      }
+    },
+    {
+      "name": "pca9685Failsafe missing value",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 60,
+      "message": {
+        "id": 60,
+        "op": "pca9685Failsafe",
+        "address": "0x40",
+        "pin": 0
+      }
+    },
+    {
+      "name": "pca9685Failsafe value 101",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 61,
+      "message": {
+        "id": 61,
+        "op": "pca9685Failsafe",
+        "address": "0x40",
+        "pin": 0,
+        "value": 101
+      }
+    },
+    {
+      "name": "pca9685Failsafe value as a string",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 62,
+      "message": {
+        "id": 62,
+        "op": "pca9685Failsafe",
+        "address": "0x40",
+        "pin": 0,
+        "value": "hold"
+      }
+    },
+    {
+      "name": "pca9685Failsafe pin 16",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 63,
+      "message": {
+        "id": 63,
+        "op": "pca9685Failsafe",
+        "address": "0x40",
+        "pin": 16,
+        "value": 0
+      }
+    },
+    {
+      "name": "pca9685Failsafe at 0x3F",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 64,
+      "message": {
+        "id": 64,
+        "op": "pca9685Failsafe",
+        "address": "0x3F",
+        "pin": 0,
+        "value": 0
       }
     },
     {
@@ -1140,6 +1226,47 @@
       }
     },
     {
+      "name": "pca9685Failsafe",
+      "valid": true,
+      "op": "pca9685Failsafe",
+      "message": {
+        "id": 52,
+        "result": {
+          "address": "0x40",
+          "pin": 0,
+          "value": 0
+        }
+      }
+    },
+    {
+      "name": "pca9685Failsafe that holds",
+      "valid": true,
+      "op": "pca9685Failsafe",
+      "message": {
+        "id": 53,
+        "result": {
+          "address": "0x7f",
+          "pin": 15,
+          "value": null
+        }
+      }
+    },
+    {
+      "name": "pca9685Failsafe with value 101",
+      "valid": false,
+      "op": "pca9685Failsafe",
+      "reason": "invalid_result",
+      "id": 52,
+      "message": {
+        "id": 52,
+        "result": {
+          "address": "0x40",
+          "pin": 0,
+          "value": 101
+        }
+      }
+    },
+    {
       "name": "updateChunk result without received",
       "valid": false,
       "reason": "invalid_result",
@@ -1166,6 +1293,14 @@
   ],
   "events": [
     {
+      "name": "outputsReset",
+      "valid": true,
+      "message": {
+        "event": "outputsReset",
+        "address": "0x40"
+      }
+    },
+    {
       "name": "malformed JSON",
       "valid": false,
       "reason": "malformed",
@@ -1189,6 +1324,25 @@
       "message": {
         "event": "reading",
         "value": 21.5
+      }
+    },
+    {
+      "name": "outputsReset at 0x3f",
+      "valid": false,
+      "reason": "invalid_event",
+      "id": null,
+      "message": {
+        "event": "outputsReset",
+        "address": "0x3f"
+      }
+    },
+    {
+      "name": "outputsReset missing address",
+      "valid": false,
+      "reason": "invalid_event",
+      "id": null,
+      "message": {
+        "event": "outputsReset"
       }
     }
   ],

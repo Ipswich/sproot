@@ -159,8 +159,8 @@ class PCA9685Output extends OutputBase {
     this.pca9685 = pca9685;
   }
 
-  executeStateAsync(forceExecution: boolean = false): Promise<void> {
-    return this.executeStateHelperAsync(
+  async executeStateAsync(forceExecution: boolean = false): Promise<void> {
+    await this.executeStateHelperAsync(
       async (value) =>
         new Promise((resolve, reject) => {
           // setDutyCycle takes a decimal value -> 50% == .5; 33% == .33;

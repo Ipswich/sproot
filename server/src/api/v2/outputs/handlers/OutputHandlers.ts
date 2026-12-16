@@ -6,6 +6,15 @@ import { Request, Response } from "express";
 import { Models } from "@sproot/common/outputs/Models";
 import { parseDeviceZoneId } from "../../shared/parseDeviceZoneId";
 
+const INVALID_FAILSAFE_VALUE = "Invalid failsafeValue: must be null or an integer from 0 to 100";
+
+function isFailsafeValue(value: unknown): value is number | null {
+  return (
+    value === null ||
+    (Number.isInteger(value) && (value as number) >= 0 && (value as number) <= 100)
+  );
+}
+
 /**
  * Possible statusCodes: 200, 404
  * @param request
@@ -75,6 +84,7 @@ export async function addAsync(
     isInvertedPwm: request.body["isInvertedPwm"],
     color: request.body["color"],
     automationTimeout: request.body["automationTimeout"],
+    failsafeValue: request.body["failsafeValue"] === undefined ? 0 : request.body["failsafeValue"],
   };
 
   const missingFields: Array<string> = [];
@@ -104,6 +114,9 @@ export async function addAsync(
   }
   if (!deviceZoneId.valid) {
     missingFields.push(`Invalid deviceZoneId: ${String(request.body["deviceZoneId"])}`);
+  }
+  if (!isFailsafeValue(newOutput.failsafeValue)) {
+    missingFields.push(INVALID_FAILSAFE_VALUE);
   }
 
   if (missingFields.length > 0) {
@@ -200,6 +213,13 @@ export async function updateAsync(
   if (!deviceZoneId.valid) {
     invalidFields.push(`Invalid deviceZoneId: ${String(request.body["deviceZoneId"])}`);
   }
+  const failsafeValue =
+    request.body["failsafeValue"] === undefined
+      ? outputData.failsafeValue
+      : request.body["failsafeValue"];
+  if (!isFailsafeValue(failsafeValue)) {
+    invalidFields.push(INVALID_FAILSAFE_VALUE);
+  }
   if (invalidFields.length > 0) {
     updateOutputResponse = {
       statusCode: 400,
@@ -222,6 +242,7 @@ export async function updateAsync(
   outputData.isInvertedPwm = request.body["isInvertedPwm"] ?? outputData.isInvertedPwm;
   outputData.color = request.body["color"] ?? outputData.color;
   outputData.automationTimeout = request.body["automationTimeout"] ?? outputData.automationTimeout;
+  outputData.failsafeValue = failsafeValue;
   outputData.deviceZoneId = deviceZoneId.valid ? deviceZoneId.value : null;
   outputData.parentOutputId =
     request.body["parentOutputId"] === null

@@ -60,6 +60,8 @@ export default function UpdateFirmwareContainer(props: {
     isNewerFirmwareVersion(latestVersion, currentVersion);
   const update = updateStatusQuery.data;
   const updating = update?.state === "updating";
+  const installed =
+    update?.state === "succeeded" && update.version === currentVersion;
 
   return (
     <Paper px="md" py="md" withBorder radius="md" w={"100%"}>
@@ -99,7 +101,7 @@ export default function UpdateFirmwareContainer(props: {
             {updateMutation.error.message}
           </Alert>
         )}
-        {update && <UpdateProgress update={update} />}
+        {update && !installed && <UpdateProgress update={update} />}
       </Stack>
     </Paper>
   );

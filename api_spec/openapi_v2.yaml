@@ -2001,6 +2001,12 @@ paths:
                 color:
                   type: string
                   example: "#ff0000"
+                failsafeValue:
+                  nullable: true
+                  type: integer
+                  minimum: 0
+                  maximum: 100
+                  example: 0
       responses:
         200:
           description: "Output updated"
@@ -9387,6 +9393,16 @@ components:
         automationTimeout:
           type: number
           example: 60
+        failsafeValue:
+          description: >
+            The value an ESP32_PCA9685 output goes to when its subcontroller hears nothing from Sproot for
+            60 seconds, from 0 to 100, or null to keep its value. Defaults to 0 (off) when not sent. Other
+            models store it but do not use it.
+          nullable: true
+          type: integer
+          minimum: 0
+          maximum: 100
+          example: 0
 
     OutputBase:
       description: >

@@ -143,6 +143,7 @@ export default function EditTable({
       isPwm: selectedOutput.isPwm,
       isInvertedPwm: selectedOutput.isInvertedPwm,
       automationTimeout: selectedOutput.automationTimeout,
+      failsafeValue: selectedOutput.failsafeValue,
       deviceZoneId: selectedOutput.deviceZoneId,
       groupedOutputIds: [],
     } as OutputFormValues,
@@ -194,6 +195,10 @@ export default function EditTable({
           : "Must be between 0 and 99999999",
       deviceZoneId: (value: number | null | undefined) =>
         value == null || value > 0 ? null : "Zone must be a positive integer",
+      failsafeValue: (value: number | null | undefined) =>
+        value == null || (Number.isInteger(value) && value >= 0 && value <= 100)
+          ? null
+          : "Must be between 0 and 100",
     },
   });
 
@@ -217,6 +222,7 @@ export default function EditTable({
       output.automationTimeout,
     );
     updateOutputForm.setFieldValue("deviceZoneId", output.deviceZoneId ?? null);
+    updateOutputForm.setFieldValue("failsafeValue", output.failsafeValue);
     // populate groupedOutputIds for group edits
     if (output.model === Models.OUTPUT_GROUP) {
       const childIds = Object.values(outputs)

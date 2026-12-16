@@ -1,7 +1,7 @@
 import { EventEmitter } from "node:events";
 import winston from "winston";
 
-import { Op, OpParams, OpResult } from "@sproot/common/esp32/Protocol";
+import { DeviceEvent, Op, OpParams, OpResult } from "@sproot/common/esp32/Protocol";
 import { ConnectionStatus } from "@sproot/common/esp32/ConnectionStatus";
 import { FirmwareUpdateStatus } from "@sproot/common/esp32/FirmwareUpdate";
 import { SDBSubcontroller } from "@sproot/common/database/SDBSubcontroller";
@@ -34,7 +34,7 @@ export async function probeOldFirmwareAsync(address: string): Promise<boolean> {
 
 /**
  * One ESP32Connection per ESP32 subcontroller, keyed by subcontroller id. Re-emits each connection's
- * `established` event as `established` with the subcontroller id.
+ * `established` and `event` events with the subcontroller id first.
  */
 export class ESP32ConnectionRegistry extends EventEmitter implements AsyncDisposable {
   #repository: ISubcontrollersRepository;
@@ -50,7 +50,7 @@ export class ESP32ConnectionRegistry extends EventEmitter implements AsyncDispos
     options: ESP32ConnectionRegistryOptions = {},
   ) {
     super();
-    // Every ESP32 output listens for `established`.
+    // Every ESP32 output listens for `established` and `event`.
     this.setMaxListeners(0);
     this.#repository = repository;
     this.#resolveAddress = resolveAddress;
@@ -151,6 +151,7 @@ export class ESP32ConnectionRegistry extends EventEmitter implements AsyncDispos
       ...(this.#options.createWebSocket ? { createWebSocket: this.#options.createWebSocket } : {}),
     });
     connection.on("established", () => this.emit("established", subcontroller.id));
+    connection.on("event", (event: DeviceEvent) => this.emit("event", subcontroller.id, event));
     this.#connections.set(subcontroller.id, connection);
     connection.start();
   }

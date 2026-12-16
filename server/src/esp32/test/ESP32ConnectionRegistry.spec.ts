@@ -173,6 +173,19 @@ describe("ESP32ConnectionRegistry.ts tests", function () {
     assert.deepEqual(established, [5, 5]);
   });
 
+  it("emits device events with the subcontroller id", async function () {
+    const device = await deviceAsync(KEY);
+    const { registry } = await setupAsync([row({ id: 5 })], { "sproot-one": device.address });
+    const events: unknown[][] = [];
+    registry.on("event", (...args: unknown[]) => events.push(args));
+    await waitForAsync(() => registry.statusOf(5)?.state === "connected");
+
+    device.sendText(JSON.stringify({ event: "outputsReset", address: "0x40" }));
+
+    await waitForAsync(() => events.length === 1);
+    assert.deepEqual(events, [[5, { event: "outputsReset", address: "0x40" }]]);
+  });
+
   it("promotes a pending key through the repository", async function () {
     const device = await deviceAsync(NEW_KEY);
     const { registry, repository } = await setupAsync([row({ pendingDeviceKey: NEW_KEY })], {

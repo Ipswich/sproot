@@ -31,6 +31,7 @@ export interface OutputFormValues {
   isPwm: boolean;
   isInvertedPwm: boolean;
   automationTimeout?: number;
+  failsafeValue?: number | null;
   groupedOutputIds?: number[];
 }
 

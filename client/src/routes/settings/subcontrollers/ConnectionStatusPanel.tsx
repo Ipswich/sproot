@@ -101,7 +101,7 @@ export function ConnectionStatusPanel({
               <Text size="sm">
                 {presentation.action === "reflash"
                   ? "Plug the device into this computer with a USB cable to flash the new firmware and adopt it."
-                  : "Plug the device into this computer with a USB cable to give it a key and your Wi-Fi details."}
+                  : "Plug the device into this computer with a USB cable to give it a key and your Wi-Fi credentials."}
               </Text>
               <Group>
                 <Button
@@ -123,17 +123,6 @@ export function ConnectionStatusPanel({
           </Alert>
         )}
         <HotspotPassword id={id} />
-        {!presentation?.action && (
-          <Group>
-            <Button
-              size="xs"
-              variant="light"
-              onClick={() => onSetUp({ flash: false })}
-            >
-              Set up again over USB
-            </Button>
-          </Group>
-        )}
       </Stack>
     </Paper>
   );
@@ -154,8 +143,8 @@ function HotspotPassword({ id }: { id: number }) {
         Hotspot password
       </Text>
       <Text size="xs" c="dimmed">
-        When the device can't join Wi-Fi, it opens a setup hotspot protected by
-        this password.
+        When this device can't join Wi-Fi, it will open a setup hotspot
+        protected by this password. Flashing over USB will regenerate this.
       </Text>
       <Group gap="xs">
         {!revealed ? (

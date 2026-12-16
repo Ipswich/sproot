@@ -7,6 +7,7 @@
 #include "servers/Normal.h"
 #include "servers/SoftAP.h"
 #include "device/DeviceSettings.h"
+#include "outputs/OutputSafety.h"
 #include "serial/SerialCommands.h"
 #include "servers/DeviceSocket.h"
 #include "wifi/WifiState.h"
@@ -77,6 +78,7 @@ void loop() {
   } else {
     DeviceSocket::tick();
   }
+  OutputSafety::tick();
 
   WifiConnectState stateBefore = wifiController.state();
   WifiAction action = wifiController.tick(millis(), WiFi.status() == WL_CONNECTED);

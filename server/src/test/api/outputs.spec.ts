@@ -27,6 +27,7 @@ describe("API Tests", function () {
       "color",
       "state",
       "automationTimeout",
+      "failsafeValue",
       "actionWarnings",
       "activeConflict",
       "triggeredBy",
@@ -285,6 +286,57 @@ describe("API Tests", function () {
             createdOutputId = response.body["content"].data.id;
             assert.lengthOf(Object.keys(app.get("outputList").outputs), 3);
             assert.strictEqual(app.get("outputList").outputs[createdOutputId].deviceZoneId, 1);
+            assert.strictEqual(app.get("outputList").outputs[createdOutputId].failsafeValue, 0);
+          });
+
+          it("should store a failsafe value of null (hold) on create", async () => {
+            const response = await request(server)
+              .post("/api/v2/outputs")
+              .send({
+                model: "PCA9685",
+                address: "0x40",
+                name: "Hold Failsafe Output",
+                pin: "2",
+                isPwm: true,
+                isInvertedPwm: false,
+                color: "#82c91e",
+                automationTimeout: 1,
+                failsafeValue: null,
+              })
+              .expect(201);
+            const holdOutputId = response.body["content"].data.id;
+            try {
+              const getResponse = await request(server)
+                .get(`/api/v2/outputs/${holdOutputId}`)
+                .expect(200);
+              assert.isNull(getResponse.body["content"].data[0].failsafeValue);
+              const rows = await app.get(DI_KEYS.SprootDB).outputs.getByIdAsync(holdOutputId);
+              assert.isNull(rows[0].failsafeValue);
+            } finally {
+              await request(server).delete(`/api/v2/outputs/${holdOutputId}`).expect(200);
+            }
+          });
+
+          it("should return 400 for an invalid failsafe value", async () => {
+            const response = await request(server)
+              .post("/api/v2/outputs")
+              .send({
+                model: "PCA9685",
+                address: "0x40",
+                name: "Bad Failsafe Output",
+                pin: "1",
+                isPwm: true,
+                isInvertedPwm: false,
+                color: "#82c91e",
+                automationTimeout: 1,
+                failsafeValue: 101,
+              })
+              .expect(400);
+            validateMiddlewareValues(response);
+            assert.deepEqual(response.body["error"]["details"], [
+              "Invalid failsafeValue: must be null or an integer from 0 to 100",
+            ]);
+            assert.lengthOf(Object.keys(app.get("outputList").outputs), 3);
           });
         });
 
@@ -317,6 +369,37 @@ describe("API Tests", function () {
               .expect(200);
             validateMiddlewareValues(clearResponse);
             assert.isNull(app.get("outputList").outputs[createdOutputId].deviceZoneId);
+          });
+
+          it("should set the failsafe value to hold and then to a value", async () => {
+            const holdResponse = await request(server)
+              .patch(`/api/v2/outputs/${createdOutputId}`)
+              .send({ failsafeValue: null })
+              .expect(200);
+            validateMiddlewareValues(holdResponse);
+            assert.isNull(holdResponse.body["content"].data.failsafeValue);
+            assert.isNull(app.get("outputList").outputs[createdOutputId].failsafeValue);
+
+            await request(server)
+              .patch(`/api/v2/outputs/${createdOutputId}`)
+              .send({ failsafeValue: 40 })
+              .expect(200);
+            const getResponse = await request(server)
+              .get(`/api/v2/outputs/${createdOutputId}`)
+              .expect(200);
+            assert.strictEqual(getResponse.body["content"].data[0].failsafeValue, 40);
+          });
+
+          it("should return 400 for an invalid failsafe value", async () => {
+            const response = await request(server)
+              .patch(`/api/v2/outputs/${createdOutputId}`)
+              .send({ failsafeValue: "hold" })
+              .expect(400);
+            validateMiddlewareValues(response);
+            assert.deepEqual(response.body["error"]["details"], [
+              "Invalid failsafeValue: must be null or an integer from 0 to 100",
+            ]);
+            assert.strictEqual(app.get("outputList").outputs[createdOutputId].failsafeValue, 40);
           });
 
           it("should return 400 for an empty address", async () => {
