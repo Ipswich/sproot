@@ -53,6 +53,7 @@ void setup()
 {
   Serial.begin(115200);
   DeviceSettings::load();
+  OutputSafety::begin();
   loadCredentials();
   bool hasCredentials = savedSSID.length() > 0;
 

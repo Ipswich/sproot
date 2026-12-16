@@ -10,6 +10,8 @@ namespace
 {
   const char kWifiNamespace[] = "wifi";
   const char kDeviceNamespace[] = "device";
+  const char kFailsafeNamespace[] = "failsafe";
+  const char kFailsafeValues[] = "values";
 
   std::mutex settingsLock;
   uint8_t storedKey[32];
@@ -95,10 +97,34 @@ namespace DeviceSettings
     return ok;
   }
 
+  bool loadFailsafe(std::vector<uint8_t> &data)
+  {
+    Preferences prefs;
+    prefs.begin(kFailsafeNamespace, true);
+    size_t length = prefs.getBytesLength(kFailsafeValues);
+    data.resize(length);
+    bool ok = length > 0 && prefs.getBytes(kFailsafeValues, data.data(), length) == length;
+    prefs.end();
+    return ok;
+  }
+
+  bool saveFailsafe(const std::vector<uint8_t> &data)
+  {
+    Preferences prefs;
+    prefs.begin(kFailsafeNamespace, false);
+    bool ok = prefs.putBytes(kFailsafeValues, data.data(), data.size()) == data.size();
+    prefs.end();
+    return ok;
+  }
+
   void clear()
   {
     Preferences prefs;
     prefs.begin(kWifiNamespace, false);
+    prefs.clear();
+    prefs.end();
+
+    prefs.begin(kFailsafeNamespace, false);
     prefs.clear();
     prefs.end();
 

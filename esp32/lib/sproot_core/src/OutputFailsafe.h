@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <map>
 #include <set>
@@ -30,8 +31,17 @@ class OutputFailsafe
 public:
   explicit OutputFailsafe(uint32_t now) : lastHeardAt_(now) {}
 
-  /** Sets a channel's failsafe value, or with `hold` leaves the channel as it is. */
-  void set(uint8_t address, uint8_t pin, bool hold, uint8_t value);
+  /** Sets a channel's failsafe value, or with `hold` leaves the channel as it is. Returns true when that changed it. */
+  bool set(uint8_t address, uint8_t pin, bool hold, uint8_t value);
+
+  /** The failsafe values in the form restore() reads, for keeping them across restarts. */
+  std::vector<uint8_t> save() const;
+
+  /**
+   * Replaces the failsafe values with ones save() wrote. Rejects data it cannot read, keeping none of it, so a
+   * damaged record never drives a channel.
+   */
+  bool restore(const uint8_t *data, size_t length);
 
   /** Records a message from Sproot, which ends the failsafe. */
   void heard(uint32_t now);

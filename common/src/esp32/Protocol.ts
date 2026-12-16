@@ -74,7 +74,7 @@ export interface OpDefinitions {
   };
   /**
    * Sets the value a channel goes to when the device has had no message from Sproot for FAILSAFE_TIMEOUT_MS.
-   * A null value leaves the channel as it is. The setting is kept until the device restarts.
+   * A null value leaves the channel as it is. The device keeps the setting across restarts; `reset` clears it.
    */
   pca9685Failsafe: {
     params: { address: string; pin: number; value: number | null };
