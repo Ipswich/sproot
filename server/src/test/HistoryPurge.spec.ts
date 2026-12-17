@@ -295,8 +295,10 @@ describe("History purge", function () {
 
   describe("HistoryPurgeService", () => {
     it("purges queued history over several runs and then empties the queue", async () => {
-      const outputCountBefore = await countHistoryAsync("output_data", 1);
-      const sensorCountBefore = await countHistoryAsync("sensor_data", 1);
+      const keptOutputId = await insertOutputAsync();
+      const keptSensorId = await insertSensorAsync();
+      const keptOutputCount = await insertHistoryAsync("output_data", keptOutputId, 3);
+      const keptSensorCount = await insertHistoryAsync("sensor_data", keptSensorId, 3);
       const outputId = await insertOutputAsync();
       const sensorId = await insertSensorAsync();
       await insertHistoryAsync("output_data", outputId, 3);
@@ -315,8 +317,12 @@ describe("History purge", function () {
       assert.isAbove(runs, 1);
       assert.equal(await countHistoryAsync("output_data", outputId), 0);
       assert.equal(await countHistoryAsync("sensor_data", sensorId), 0);
-      assert.equal(await countHistoryAsync("output_data", 1), outputCountBefore);
-      assert.equal(await countHistoryAsync("sensor_data", 1), sensorCountBefore);
+      assert.equal(await countHistoryAsync("output_data", keptOutputId), keptOutputCount);
+      assert.equal(await countHistoryAsync("sensor_data", keptSensorId), keptSensorCount);
+
+      await knex("outputs").where("id", keptOutputId).delete();
+      await knex("sensors").where("id", keptSensorId).delete();
+      await drainQueueAsync(service);
     });
 
     it("finds a reading written after the delete and purges it on the next run", async () => {
