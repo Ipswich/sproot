@@ -9,6 +9,8 @@ import { SDBCameraSettings } from "@sproot/database/SDBCameraSettings";
 import { ICameraRepository } from "../../database/repositories/camera/ICameraRepository";
 import { MemoryEventBus } from "../../eventbus/MemoryEventBus";
 import { TimeExpressionResolver } from "../../automation/conditions/TimeExpressionResolver";
+import { Span, trace } from "@opentelemetry/api";
+import { InMemoryTelemetry } from "../../telemetry/test/InMemoryTelemetry";
 
 describe("CameraManager", () => {
   let sandbox: SinonSandbox;
@@ -90,6 +92,28 @@ describe("CameraManager", () => {
     const manager = (await createManager([cameraSettings])).manager;
 
     assert.deepEqual(manager.cameraSettings, [cameraSettings]);
+  });
+
+  it("schedules timelapse captures outside the trace of the request that changed the settings", async () => {
+    const telemetry = new InMemoryTelemetry();
+    telemetry.register();
+    try {
+      const { manager } = await createManager([cameraSettings]);
+      const activeWhileScheduling: (Span | undefined)[] = [];
+      (ImageCapture.prototype.updateTimelapseSettings as sinon.SinonStub).callsFake(() => {
+        activeWhileScheduling.push(trace.getActiveSpan());
+      });
+
+      await trace
+        .getTracer("test")
+        .startActiveSpan("PATCH /api/v2/camera/:id", (span) =>
+          manager.regenerateAsync().finally(() => span.end()),
+        );
+
+      assert.deepEqual(activeWhileScheduling, [undefined]);
+    } finally {
+      await telemetry.unregisterAsync();
+    }
   });
 
   it("returns an empty list when no camera settings are found", async () => {

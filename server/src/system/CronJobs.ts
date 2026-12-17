@@ -10,6 +10,8 @@ import { SETTINGS } from "../database/settings/SettingsSchema";
 import { AutomationService } from "../automation/AutomationService";
 import { HistoryPurgeService } from "../history/HistoryPurgeService";
 import { Outcome, recordCronRun, recordCronSkip, startDurationTimer } from "../telemetry/Metrics";
+import { cronRunSpanName, withRootSpanAsync } from "../telemetry/Spans";
+import { recordSpanFailure } from "../telemetry/Streams";
 
 export function createAutomationsCronJob(
   automationService: AutomationService,
@@ -72,16 +74,23 @@ export function createDatabaseUpdateCronJob(
       running = true;
       const elapsedSeconds = startDurationTimer();
       let outcome: Outcome = "success";
-      try {
-        await sensorList.updateDataStoresAsync();
-        await outputList.updateDataStoresAsync();
-      } catch (e) {
-        outcome = "failure";
-        logger.error(`Exception in database update loop: ${e}`, { ...logFields, err: e });
-      } finally {
-        recordCronRun(logFields["sproot.cron.job"], elapsedSeconds(), outcome);
-        running = false;
-      }
+      await withRootSpanAsync(
+        cronRunSpanName(logFields["sproot.cron.job"]),
+        { attributes: logFields },
+        async (span) => {
+          try {
+            await sensorList.updateDataStoresAsync();
+            await outputList.updateDataStoresAsync();
+          } catch (e) {
+            outcome = "failure";
+            recordSpanFailure(span, e);
+            logger.error(`Exception in database update loop: ${e}`, { ...logFields, err: e });
+          } finally {
+            recordCronRun(logFields["sproot.cron.job"], elapsedSeconds(), outcome);
+            running = false;
+          }
+        },
+      );
     },
     () => {
       logger.warn("Database update cron stopped.", logFields);
@@ -116,21 +125,32 @@ export function createBackupCronJob(
       const elapsedSeconds = startDurationTimer();
       let outcome: Outcome = "success";
       const profiler = logger.startTimer();
-      try {
-        logger.info("Starting scheduled backup...");
-        await Backups.createAsync(systemRepository, logger);
-        const retentionSetting = await settingsRepository.getAsync(
-          SETTINGS.system.backup_retention,
-        );
-        await Backups.runRetentionPolicyAsync(logger, Constants.BACKUP_DIRECTORY, retentionSetting);
-      } catch (e) {
-        outcome = "failure";
-        logger.error(`Exception in backup loop: ${e}`, { ...logFields, err: e });
-      } finally {
-        profiler.done({ message: "Backup loop time", level: "debug", ...logFields });
-        recordCronRun(logFields["sproot.cron.job"], elapsedSeconds(), outcome);
-        running = false;
-      }
+      await withRootSpanAsync(
+        cronRunSpanName(logFields["sproot.cron.job"]),
+        { attributes: logFields },
+        async (span) => {
+          try {
+            logger.info("Starting scheduled backup...");
+            await Backups.createAsync(systemRepository, logger);
+            const retentionSetting = await settingsRepository.getAsync(
+              SETTINGS.system.backup_retention,
+            );
+            await Backups.runRetentionPolicyAsync(
+              logger,
+              Constants.BACKUP_DIRECTORY,
+              retentionSetting,
+            );
+          } catch (e) {
+            outcome = "failure";
+            recordSpanFailure(span, e);
+            logger.error(`Exception in backup loop: ${e}`, { ...logFields, err: e });
+          } finally {
+            profiler.done({ message: "Backup loop time", level: "debug", ...logFields });
+            recordCronRun(logFields["sproot.cron.job"], elapsedSeconds(), outcome);
+            running = false;
+          }
+        },
+      );
     },
     () => {
       logger.warn("Backup cron stopped.", logFields);
@@ -166,15 +186,22 @@ export function createHistoryPurgeCronJob(
       running = true;
       const elapsedSeconds = startDurationTimer();
       let outcome: Outcome = "success";
-      try {
-        await historyPurgeService.purgeAsync();
-      } catch (e) {
-        outcome = "failure";
-        logger.error(`Exception in history purge loop: ${e}`, { ...logFields, err: e });
-      } finally {
-        recordCronRun(logFields["sproot.cron.job"], elapsedSeconds(), outcome);
-        running = false;
-      }
+      await withRootSpanAsync(
+        cronRunSpanName(logFields["sproot.cron.job"]),
+        { attributes: logFields },
+        async (span) => {
+          try {
+            await historyPurgeService.purgeAsync();
+          } catch (e) {
+            outcome = "failure";
+            recordSpanFailure(span, e);
+            logger.error(`Exception in history purge loop: ${e}`, { ...logFields, err: e });
+          } finally {
+            recordCronRun(logFields["sproot.cron.job"], elapsedSeconds(), outcome);
+            running = false;
+          }
+        },
+      );
     },
     () => {
       logger.warn("History purge cron stopped.", logFields);

@@ -257,9 +257,7 @@ class SensorList {
   }
 
   updateDataStoresAsync = async () => {
-    await this.#touchAllSensorsAsync(async (sensor) => {
-      sensor.updateDataStoresAsync();
-    });
+    await this.#touchAllSensorsAsync((sensor) => sensor.updateDataStoresAsync());
   };
 
   async [Symbol.asyncDispose]() {

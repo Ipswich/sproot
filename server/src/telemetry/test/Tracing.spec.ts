@@ -8,6 +8,8 @@ import {
   TracerProvider,
 } from "@opentelemetry/sdk-trace";
 import type { Express } from "express";
+import type { Server } from "http";
+import type { AddressInfo } from "net";
 import request from "supertest";
 import addDefaultProperties from "../../api/v2/middleware/DefaultResponseProperties";
 import { CAMERA_STREAM_OPEN_SPAN, withCameraStreamOpenSpanAsync } from "../Streams";
@@ -56,6 +58,17 @@ describe("Telemetry tracing", () => {
   afterEach(() => {
     exporter.reset();
   });
+
+  async function withListeningAppAsync(fn: (baseUrl: string) => Promise<void>): Promise<void> {
+    const server: Server = await new Promise((resolve) => {
+      const listening = app.listen(0, () => resolve(listening));
+    });
+    try {
+      await fn(`http://127.0.0.1:${(server.address() as AddressInfo).port}`);
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
+  }
 
   after(async () => {
     for (const instrumentation of instrumentations) {
@@ -131,5 +144,33 @@ describe("Telemetry tracing", () => {
       .filter((span) => span.name === CAMERA_STREAM_OPEN_SPAN);
     assert.lengthOf(spans, 1);
     assert.isUndefined(spans[0]!.parentSpanContext);
+  });
+
+  it("records a fetch made inside a span as a client span under it", async () => {
+    await withListeningAppAsync(async (baseUrl) => {
+      await trace.getTracer("test").startActiveSpan("background work", async (span) => {
+        await fetch(`${baseUrl}/api/v2/ping`);
+        span.end();
+      });
+    });
+
+    await provider.forceFlush();
+    const spans = exporter.getFinishedSpans();
+    const parent = spans.find((span) => span.name === "background work")!;
+    const client = spans.find((span) => span.kind === SpanKind.CLIENT);
+    assert.exists(client);
+    assert.equal(client!.parentSpanContext?.spanId, parent.spanContext().spanId);
+    assert.equal(client!.attributes["url.path"], "/api/v2/ping");
+  });
+
+  it("records no span for a fetch made outside a span", async () => {
+    await withListeningAppAsync(async (baseUrl) => {
+      await fetch(`${baseUrl}/api/v2/ping`);
+    });
+
+    await provider.forceFlush();
+    const spans = exporter.getFinishedSpans();
+    assert.isUndefined(spans.find((span) => span.kind === SpanKind.CLIENT));
+    assert.exists(spans.find((span) => span.kind === SpanKind.SERVER));
   });
 });

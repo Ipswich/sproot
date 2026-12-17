@@ -11,6 +11,7 @@ import { WinstonInstrumentation } from "@opentelemetry/instrumentation-winston";
 import { NodeSDK } from "@opentelemetry/sdk-node";
 import {
   createInstrumentations,
+  FetchInstrumentation,
   createProcessMetrics,
   createPrometheusExporter,
   createTelemetry,
@@ -135,10 +136,10 @@ describe("Telemetry", () => {
   });
 
   describe("createInstrumentations", () => {
-    it("instruments HTTP, skipping untraced requests, Express, PostgreSQL, the runtime and winston", () => {
+    it("instruments HTTP, skipping untraced requests, Express, PostgreSQL, the runtime, winston and fetch", () => {
       const instrumentations = createInstrumentations();
 
-      assert.lengthOf(instrumentations, 5);
+      assert.lengthOf(instrumentations, 6);
       const http = instrumentations[0] as HttpInstrumentation;
       assert.instanceOf(http, HttpInstrumentation);
       assert.strictEqual(http.getConfig().ignoreIncomingRequestHook, isUntracedRequest);
@@ -146,6 +147,7 @@ describe("Telemetry", () => {
       assert.instanceOf(instrumentations[2], PgInstrumentation);
       assert.instanceOf(instrumentations[3], RuntimeNodeInstrumentation);
       assert.instanceOf(instrumentations[4], WinstonInstrumentation);
+      assert.instanceOf(instrumentations[5], FetchInstrumentation);
     });
 
     it("sends winston logs without adding trace fields to the winston records", () => {
@@ -160,6 +162,12 @@ describe("Telemetry", () => {
 
       assert.isTrue(pg.getConfig().requireParentSpan);
       assert.notOk(pg.getConfig().enhancedDatabaseReporting);
+    });
+
+    it("records fetch calls only inside a span", () => {
+      const undici = createInstrumentations()[5] as FetchInstrumentation;
+
+      assert.isTrue(undici.getConfig().requireParentforSpans);
     });
 
     it("creates the instrumentations disabled, so nothing is patched until the SDK starts", () => {

@@ -1,4 +1,5 @@
 import { EventEmitter } from "node:events";
+import { detachFromTrace } from "../telemetry/Spans";
 import winston from "winston";
 
 import { DeviceEvent, Op, OpParams, OpResult } from "@sproot/common/esp32/Protocol";
@@ -211,6 +212,6 @@ export class ESP32ConnectionRegistry extends EventEmitter implements AsyncDispos
     connection.on("established", () => this.emit("established", subcontroller.id));
     connection.on("event", (event: DeviceEvent) => this.emit("event", subcontroller.id, event));
     this.#connections.set(subcontroller.id, connection);
-    connection.start();
+    detachFromTrace(() => connection.start());
   }
 }

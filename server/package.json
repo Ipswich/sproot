@@ -68,6 +68,7 @@
     "@opentelemetry/instrumentation-http": "^0.302.0",
     "@opentelemetry/instrumentation-pg": "^0.79.1",
     "@opentelemetry/instrumentation-runtime-node": "^0.39.1",
+    "@opentelemetry/instrumentation-undici": "^0.36.1",
     "@opentelemetry/instrumentation-winston": "^0.71.1",
     "@opentelemetry/resources": "^3.1.2",
     "@opentelemetry/sdk-node": "^0.302.0",

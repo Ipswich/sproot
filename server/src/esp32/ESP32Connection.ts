@@ -17,6 +17,16 @@ import { parseDeviceMessage } from "@sproot/common/esp32/ProtocolValidation";
 import { ConnectionState, ConnectionStatus } from "@sproot/common/esp32/ConnectionStatus";
 import { FirmwareUpdateState, FirmwareUpdateStatus } from "@sproot/common/esp32/FirmwareUpdate";
 import { CipherState, HandshakeState } from "./Noise";
+import { Span, SpanKind } from "@opentelemetry/api";
+import {
+  detachFromTrace,
+  ESP32_FIRMWARE_UPDATE_SPAN,
+  ESP32_REQUEST_SPAN,
+  linkToActiveSpan,
+  startRootSpan,
+  withChildSpanAsync,
+} from "../telemetry/Spans";
+import { recordSpanFailure } from "../telemetry/Streams";
 
 export interface ConnectionTiming {
   /** How long the WebSocket may take to open. */
@@ -178,10 +188,19 @@ export class ESP32Connection extends EventEmitter {
     }
     await this.requestAsync("updateBegin", expected);
     this.#setUpdate("updating", { version, received: 0, size: expected.size });
-    void this.#sendImageAsync(image, expected.size, version);
+    const span = startRootSpan(ESP32_FIRMWARE_UPDATE_SPAN, {
+      links: linkToActiveSpan(),
+      attributes: {
+        "sproot.subcontroller.id": this.id,
+        "sproot.esp32.firmware.version": version,
+        "sproot.esp32.firmware.size": expected.size,
+      },
+    });
+    void detachFromTrace(() => this.#sendImageAsync(image, expected.size, version, span));
   }
 
-  async #sendImageAsync(image: Buffer, size: number, version: string): Promise<void> {
+  /** Sends the image with no active span, so the chunk requests do not each record one. */
+  async #sendImageAsync(image: Buffer, size: number, version: string, span: Span): Promise<void> {
     try {
       for (let offset = 0; offset < image.length; offset += FIRMWARE_CHUNK_BYTES) {
         const chunk = image.subarray(offset, offset + FIRMWARE_CHUNK_BYTES);
@@ -198,11 +217,13 @@ export class ESP32Connection extends EventEmitter {
         await this.requestAsync("updateEnd", {});
       } catch (error) {
         if (error instanceof ESP32RequestError && RESTART_FAILURES.includes(error.code)) {
+          span.setAttribute("sproot.esp32.firmware.result", "awaiting_restart");
           this.#awaitRestart(version, size);
           return;
         }
         throw error;
       }
+      span.setAttribute("sproot.esp32.firmware.result", "succeeded");
       this.#setUpdate("succeeded", {
         version,
         received: image.length,
@@ -210,6 +231,8 @@ export class ESP32Connection extends EventEmitter {
         message: "Update complete, restarting",
       });
     } catch (error) {
+      span.setAttribute("sproot.esp32.firmware.result", "failed");
+      recordSpanFailure(span, error);
       const { received } = this.#update;
       this.#setUpdate("failed", {
         version,
@@ -217,6 +240,9 @@ export class ESP32Connection extends EventEmitter {
         size,
         message: (error as Error).message,
       });
+    } finally {
+      span.setAttribute("sproot.esp32.firmware.bytes_sent", this.#update.received ?? 0);
+      span.end();
     }
   }
 
@@ -234,14 +260,30 @@ export class ESP32Connection extends EventEmitter {
    * end of the `hello` exchange, the request waits for it, up to the request timeout.
    */
   async requestAsync<O extends Op>(op: O, params: OpParams<O>): Promise<OpResult<O>> {
-    if (this.#status.state === "connecting" && !this.#disposed) {
-      await this.#waitForConnectionAsync();
-    }
-    const session = this.#session;
-    if (!session || this.#status.state !== "connected") {
-      throw new ESP32RequestError("not_connected", this.#describeNotConnected());
-    }
-    return this.#sendRequestAsync(session, op, params);
+    return withChildSpanAsync(
+      ESP32_REQUEST_SPAN,
+      {
+        kind: SpanKind.CLIENT,
+        attributes: { "sproot.subcontroller.id": this.id, "sproot.esp32.op": op },
+      },
+      async (span) => {
+        try {
+          if (this.#status.state === "connecting" && !this.#disposed) {
+            await this.#waitForConnectionAsync();
+          }
+          const session = this.#session;
+          if (!session || this.#status.state !== "connected") {
+            throw new ESP32RequestError("not_connected", this.#describeNotConnected());
+          }
+          return await this.#sendRequestAsync(session, op, params);
+        } catch (error) {
+          if (error instanceof ESP32RequestError) {
+            span?.setAttribute("sproot.esp32.error.code", error.code);
+          }
+          throw error;
+        }
+      },
+    );
   }
 
   async [Symbol.asyncDispose](): Promise<void> {

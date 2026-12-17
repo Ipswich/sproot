@@ -10,7 +10,10 @@ import { OutputActionManager } from "../../automation/outputs/OutputActionManage
 import { Models } from "@sproot/common/outputs/Models";
 import { toDbDate } from "../../utils/dateUtils";
 import { IEventBus } from "../../eventbus/IEventBus";
+import { Attributes } from "@opentelemetry/api";
 import { recordOutputStateChange } from "../../telemetry/Metrics";
+import { OUTPUT_STATE_CHANGE_SPAN, withSpanAsync } from "../../telemetry/Spans";
+import { recordSpanFailure } from "../../telemetry/Streams";
 
 /** Fields that identify an output in structured logs. */
 export function outputLogFields(
@@ -301,25 +304,46 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
       if (validatedValue === undefined) {
         return true;
       }
-      this.logger.verbose(
-        `Executing ${this.controlMode} state for ${this.model.toLowerCase()} id: ${this.id}, pin: ${this.pin}. New value: ${validatedValue}`,
+      return await withSpanAsync(
+        OUTPUT_STATE_CHANGE_SPAN,
+        { attributes: this.#stateChangeSpanAttributes(validatedValue) },
+        async (span) => {
+          try {
+            this.logger.verbose(
+              `Executing ${this.controlMode} state for ${this.model.toLowerCase()} id: ${this.id}, pin: ${this.pin}. New value: ${validatedValue}`,
+            );
+            this.state.updateLastState();
+            await executionFnAsync(validatedValue);
+            recordOutputStateChange(this, this.controlMode, "success");
+            return true;
+          } catch (error) {
+            recordSpanFailure(span, error);
+            recordOutputStateChange(this, this.controlMode, "failure");
+            // A failed write may or may not have reached the device, so the next execution writes the value again.
+            this.state.updateLastState(null);
+            this.logger.error(`Error executing state for output ${this.id} - ${error}`, {
+              ...this.logFields,
+              err: error,
+            });
+            return false;
+          }
+        },
       );
-      this.state.updateLastState();
-      await executionFnAsync(validatedValue);
-      recordOutputStateChange(this, this.controlMode, "success");
-      return true;
-    } catch (error) {
-      recordOutputStateChange(this, this.controlMode, "failure");
-      // A failed write may or may not have reached the device, so the next execution writes the value again.
-      this.state.updateLastState(null);
-      this.logger.error(`Error executing state for output ${this.id} - ${error}`, {
-        ...this.logFields,
-        err: error,
-      });
-      return false;
     } finally {
       this.#isExecuting = false;
     }
+  }
+
+  #stateChangeSpanAttributes(value: number): Attributes {
+    const automationIds = this.triggeredBy.map((participant) => participant.automationId);
+    return {
+      ...this.logFields,
+      "sproot.output.control_mode": this.controlMode,
+      "sproot.output.value": value,
+      ...(this.controlMode === ControlMode.automatic && automationIds.length > 0
+        ? { "sproot.automation.ids": automationIds }
+        : {}),
+    };
   }
 
   async #actionFunctionWrapperAsync(actionValue: number | undefined): Promise<void> {

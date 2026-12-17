@@ -37,9 +37,13 @@ export class InMemoryTelemetry {
     await this.#meterProvider.shutdown();
   }
 
-  async getFinishedSpansAsync(name: string): Promise<ReadableSpan[]> {
+  async getAllFinishedSpansAsync(): Promise<ReadableSpan[]> {
     await this.#tracerProvider.forceFlush();
-    return this.#spanExporter.getFinishedSpans().filter((span) => span.name === name);
+    return this.#spanExporter.getFinishedSpans();
+  }
+
+  async getFinishedSpansAsync(name: string): Promise<ReadableSpan[]> {
+    return (await this.getAllFinishedSpansAsync()).filter((span) => span.name === name);
   }
 
   async getMetricsAsync(): Promise<MetricData[]> {

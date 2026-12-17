@@ -6,6 +6,7 @@ import { ExpressInstrumentation } from "@opentelemetry/instrumentation-express";
 import { HttpInstrumentation } from "@opentelemetry/instrumentation-http";
 import { PgInstrumentation } from "@opentelemetry/instrumentation-pg";
 import { RuntimeNodeInstrumentation } from "@opentelemetry/instrumentation-runtime-node";
+import { UndiciInstrumentation } from "@opentelemetry/instrumentation-undici";
 import { WinstonInstrumentation } from "@opentelemetry/instrumentation-winston";
 import { NodeSDK } from "@opentelemetry/sdk-node";
 import { resourceFromAttributes } from "@opentelemetry/resources";
@@ -56,6 +57,23 @@ export function isUntracedRequest(request: Pick<IncomingMessage, "url">): boolea
   return UNTRACED_PATHS.some((pattern) => pattern.test(path));
 }
 
+/**
+ * Fetch instrumentation that records once the SDK enables it. UndiciInstrumentation checks
+ * `enabled` in its config on each request, and its own `enable()` and `disable()` leave the config
+ * unchanged.
+ */
+export class FetchInstrumentation extends UndiciInstrumentation {
+  override enable(): void {
+    this.setConfig({ ...this.getConfig(), enabled: true });
+    super.enable();
+  }
+
+  override disable(): void {
+    this.setConfig({ ...this.getConfig(), enabled: false });
+    super.disable();
+  }
+}
+
 /** Created disabled; `NodeSDK.start()` enables them, so nothing is patched until telemetry starts. */
 export function createInstrumentations(): Instrumentation[] {
   return [
@@ -68,6 +86,9 @@ export function createInstrumentations(): Instrumentation[] {
     // Log records carry the active trace context to the logs SDK either way. Correlation would also
     // copy trace_id and span_id onto each winston record, where the live log stream would show them.
     new WinstonInstrumentation({ enabled: false, disableLogCorrelation: true }),
+    // Camera image captures and health checks call fetch outside of any request, as often as every
+    // second.
+    new FetchInstrumentation({ enabled: false, requireParentforSpans: true }),
   ];
 }
 

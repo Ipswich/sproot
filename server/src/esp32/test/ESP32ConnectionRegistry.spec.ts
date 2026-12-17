@@ -12,6 +12,7 @@ import { ConnectionTiming, ESP32Connection, ESP32RequestError } from "../ESP32Co
 import { FakeDevice } from "./FakeDevice";
 import { SUBCONTROLLER_CONNECTION_STATE_METRIC } from "../../telemetry/SystemMetrics";
 import { InMemoryTelemetry } from "../../telemetry/test/InMemoryTelemetry";
+import { Span, trace } from "@opentelemetry/api";
 
 const KEY = "33".repeat(32);
 const NEW_KEY = "44".repeat(32);
@@ -60,7 +61,10 @@ describe("ESP32ConnectionRegistry.ts tests", function () {
     sinon.restore();
   });
 
-  async function setupAsync(rows: SDBSubcontroller[], addresses: Record<string, string>) {
+  async function setupAsync(
+    rows: SDBSubcontroller[],
+    addresses: Record<string, string> | ((hostName: string) => string | null),
+  ) {
     const repository: sinon.SinonStubbedInstance<ISubcontrollersRepository> = {
       getAllAsync: sinon.stub<[], Promise<SDBSubcontroller[]>>().resolves(rows),
       addAsync: sinon.stub(),
@@ -75,7 +79,7 @@ describe("ESP32ConnectionRegistry.ts tests", function () {
     const logger = { info: sinon.spy(), warn: sinon.spy(), error: sinon.spy(), debug: sinon.spy() };
     registry = await new ESP32ConnectionRegistry(
       repository,
-      (hostName) => addresses[hostName] ?? null,
+      typeof addresses === "function" ? addresses : (hostName) => addresses[hostName] ?? null,
       logger as unknown as winston.Logger,
       { timing: FAST_TIMING, probeOldFirmwareAsync: async () => false },
     ).initializeAsync();
@@ -245,6 +249,35 @@ describe("ESP32ConnectionRegistry.ts tests", function () {
     await registry.rebuildAsync(1);
 
     await waitForAsync(() => registry.statusOf(1)?.state === "connected");
+  });
+
+  it("connects outside the trace of the request that rebuilt the connection", async function () {
+    const telemetry = new InMemoryTelemetry();
+    telemetry.register();
+    try {
+      const device = await deviceAsync(KEY);
+      const activeWhileResolving: (Span | undefined)[] = [];
+      const { registry, repository } = await setupAsync([], () => {
+        activeWhileResolving.push(trace.getActiveSpan());
+        return device.address;
+      });
+
+      repository.getAllAsync.resolves([row({})]);
+      await trace
+        .getTracer("test")
+        .startActiveSpan("PATCH /api/v2/subcontrollers/:id", (span) =>
+          registry.rebuildAsync(1).finally(() => span.end()),
+        );
+      await waitForAsync(() => registry.statusOf(1)?.state === "connected");
+
+      assert.isNotEmpty(activeWhileResolving);
+      assert.deepEqual(
+        activeWhileResolving,
+        activeWhileResolving.map(() => undefined),
+      );
+    } finally {
+      await telemetry.unregisterAsync();
+    }
   });
 
   it("removes a connection on rebuild when the subcontroller is gone", async function () {

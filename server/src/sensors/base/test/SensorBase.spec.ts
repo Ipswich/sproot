@@ -1,6 +1,7 @@
 import { assert } from "chai";
 import * as sinon from "sinon";
 import winston from "winston";
+import { Span, trace } from "@opentelemetry/api";
 import { SDBSensor } from "@sproot/common/database/SDBSensor";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import { ISensorsRepository } from "../../../database/repositories/sensors/ISensorsRepository";
@@ -164,6 +165,40 @@ describe("SensorBase", () => {
           err: sinon.match.instanceOf(Error),
         }),
       );
+    });
+  });
+
+  describe("reading on an interval started inside a trace", () => {
+    let telemetry: InMemoryTelemetry;
+
+    beforeEach(() => {
+      telemetry = new InMemoryTelemetry();
+      telemetry.register();
+    });
+
+    afterEach(async () => {
+      await telemetry.unregisterAsync();
+    });
+
+    it("takes readings outside that trace", async () => {
+      const sensor = new PollingTestSensor({
+        error: sinon.stub(),
+        startTimer: () => ({ done: () => {} }),
+      } as unknown as winston.Logger);
+      const activeDuringRead = new Promise<Span | undefined>((resolve) => {
+        sensor.readAsync.callsFake(async () => resolve(trace.getActiveSpan()));
+      });
+
+      await trace.getTracer("test").startActiveSpan("POST /api/v2/sensors", async (request) => {
+        await sensor.startPollingAsync(1);
+        request.end();
+      });
+
+      try {
+        assert.isUndefined(await activeDuringRead);
+      } finally {
+        await sensor[Symbol.asyncDispose]();
+      }
     });
   });
 });

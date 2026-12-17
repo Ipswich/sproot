@@ -15,6 +15,9 @@ import {
 } from "../ESP32Connection";
 import { FIRMWARE_CHUNK_BYTES } from "@sproot/common/esp32/Protocol";
 import { FakeDevice } from "./FakeDevice";
+import { SpanKind, SpanStatusCode, trace } from "@opentelemetry/api";
+import { ESP32_FIRMWARE_UPDATE_SPAN, ESP32_REQUEST_SPAN } from "../../telemetry/Spans";
+import { InMemoryTelemetry } from "../../telemetry/test/InMemoryTelemetry";
 
 const KEY = "11".repeat(32);
 const OTHER_KEY = "22".repeat(32);
@@ -743,6 +746,150 @@ describe("ESP32Connection.ts tests", function () {
       await connection.startUpdateAsync(IMAGE, EXPECTED, "v0.0.6");
       await waitForAsync(() => connection.updateStatus.state === "succeeded");
       assert.deepEqual(device.installed, IMAGE);
+    });
+  });
+
+  describe("telemetry", function () {
+    let telemetry: InMemoryTelemetry;
+
+    beforeEach(() => {
+      telemetry = new InMemoryTelemetry();
+      telemetry.register();
+    });
+
+    afterEach(async () => {
+      await telemetry.unregisterAsync();
+    });
+
+    function inRequestSpanAsync<T>(fn: () => Promise<T>): Promise<T> {
+      return trace.getTracer("test").startActiveSpan("request", async (span) => {
+        try {
+          return await fn();
+        } finally {
+          span.end();
+        }
+      });
+    }
+
+    async function getRequestSpanAsync() {
+      return (await telemetry.getFinishedSpansAsync("request"))[0]!;
+    }
+
+    it("records a request made inside a span as a client span under it", async function () {
+      device = await FakeDevice.startAsync(KEY);
+      const { connection } = connect();
+
+      await inRequestSpanAsync(() => connection.requestAsync("ping", {}));
+
+      const [span] = await telemetry.getFinishedSpansAsync(ESP32_REQUEST_SPAN);
+      assert.equal(span!.kind, SpanKind.CLIENT);
+      assert.equal(
+        span!.parentSpanContext?.spanId,
+        (await getRequestSpanAsync()).spanContext().spanId,
+      );
+      assert.deepEqual(span!.attributes, {
+        "sproot.subcontroller.id": 3,
+        "sproot.esp32.op": "ping",
+      });
+      assert.equal(span!.status.code, SpanStatusCode.UNSET);
+    });
+
+    it("records no span for a request made outside a span, or for the heartbeat", async function () {
+      device = await FakeDevice.startAsync(KEY);
+      const { connection } = connect({ timing: { ...FAST_TIMING, heartbeatIntervalMs: 20 } });
+
+      await connection.requestAsync("ping", {});
+      await waitForAsync(() => device!.requests.filter((r) => r.op === "ping").length >= 3);
+
+      assert.isEmpty(await telemetry.getFinishedSpansAsync(ESP32_REQUEST_SPAN));
+    });
+
+    it("marks a failed request's span with the error code", async function () {
+      device = await FakeDevice.startAsync(KEY);
+      device.handle = (request) =>
+        request.op === "bme280Read"
+          ? {
+              reply: JSON.stringify({
+                id: request.id,
+                error: { code: "not_found", message: "no BME280 at 0x77" },
+              }),
+            }
+          : device!.defaultReply(request);
+      const { connection } = connect();
+
+      await rejectionOf(
+        inRequestSpanAsync(() => connection.requestAsync("bme280Read", { address: "0x77" })),
+      );
+
+      const [span] = await telemetry.getFinishedSpansAsync(ESP32_REQUEST_SPAN);
+      assert.equal(span!.status.code, SpanStatusCode.ERROR);
+      assert.equal(span!.status.message, "no BME280 at 0x77");
+      assert.equal(span!.attributes["sproot.esp32.error.code"], "not_found");
+    });
+
+    it("records a firmware update as its own trace, linked to the request that started it", async function () {
+      device = await FakeDevice.startAsync(KEY);
+      const { connection } = connect();
+      await waitForAsync(() => connection.status.state === "connected");
+
+      await inRequestSpanAsync(() => connection.startUpdateAsync(IMAGE, EXPECTED, "v0.0.6"));
+      await waitForAsync(() => connection.updateStatus.state === "succeeded");
+
+      const request = await getRequestSpanAsync();
+      const [update] = await telemetry.getFinishedSpansAsync(ESP32_FIRMWARE_UPDATE_SPAN);
+      assert.isUndefined(update!.parentSpanContext);
+      assert.deepEqual(update!.links[0]!.context, request.spanContext());
+      assert.deepEqual(update!.attributes, {
+        "sproot.subcontroller.id": 3,
+        "sproot.esp32.firmware.version": "v0.0.6",
+        "sproot.esp32.firmware.size": IMAGE.length,
+        "sproot.esp32.firmware.result": "succeeded",
+        "sproot.esp32.firmware.bytes_sent": IMAGE.length,
+      });
+      const requests = await telemetry.getFinishedSpansAsync(ESP32_REQUEST_SPAN);
+      assert.deepEqual(
+        requests.map((span) => span.attributes["sproot.esp32.op"]),
+        ["updateBegin"],
+        "only updateBegin runs inside the request; the chunks record no spans",
+      );
+    });
+
+    it("marks a failed firmware update's span as failed", async function () {
+      device = await FakeDevice.startAsync(KEY);
+      const { connection } = connect();
+      await waitForAsync(() => connection.status.state === "connected");
+
+      await inRequestSpanAsync(() =>
+        connection.startUpdateAsync(IMAGE, { ...EXPECTED, sha256: "ab".repeat(32) }, "v0.0.6"),
+      );
+      await waitForAsync(() => connection.updateStatus.state === "failed");
+
+      const [update] = await telemetry.getFinishedSpansAsync(ESP32_FIRMWARE_UPDATE_SPAN);
+      assert.equal(update!.status.code, SpanStatusCode.ERROR);
+      assert.equal(update!.attributes["sproot.esp32.firmware.result"], "failed");
+    });
+
+    it("ends the firmware update span when the device restarts before replying", async function () {
+      device = await FakeDevice.startAsync(KEY);
+      device.handle = (request) => {
+        if (request.op !== "updateEnd") {
+          return device!.defaultReply(request);
+        }
+        device!.defaultReply(request);
+        return { close: true };
+      };
+      const { connection } = connect();
+      await waitForAsync(() => connection.status.state === "connected");
+
+      await connection.startUpdateAsync(IMAGE, EXPECTED, "v0.0.6");
+
+      await waitForAsync(
+        () => connection.updateStatus.message === "Waiting for the device to restart",
+      );
+      const [update] = await telemetry.getFinishedSpansAsync(ESP32_FIRMWARE_UPDATE_SPAN);
+      assert.equal(update!.attributes["sproot.esp32.firmware.result"], "awaiting_restart");
+      assert.equal(update!.status.code, SpanStatusCode.UNSET);
+      assert.isEmpty(update!.links);
     });
   });
 });

@@ -383,9 +383,7 @@ class OutputList implements AsyncDisposable {
   }
 
   async updateDataStoresAsync(): Promise<void> {
-    await this.#touchAllOutputsAsync(async (output) => {
-      output.updateDataStoresAsync();
-    });
+    await this.#touchAllOutputsAsync((output) => output.updateDataStoresAsync());
   }
 
   async addOutputAsync(output: Omit<SDBOutput, "id">): Promise<number> {
