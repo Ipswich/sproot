@@ -6,6 +6,7 @@ import { ReadingType, Units } from "@sproot/common/sensors/ReadingType";
 import winston from "winston";
 import { SensorCache } from "./SensorCache";
 import { Models } from "@sproot/common/sensors/Models";
+import { Outcome, recordSensorRead, startDurationTimer } from "../../telemetry/Metrics";
 
 /** Fields that identify a sensor in structured logs. */
 export function sensorLogFields(
@@ -86,14 +87,22 @@ export abstract class SensorBase implements ISensorBase, AsyncDisposable {
           return null;
         }
         this.#isTakingReading = true;
+        const previousReadingTime = this.lastReadingTime;
+        const elapsedSeconds = startDurationTimer();
+        let outcome: Outcome = "failure";
         try {
           await this.takeReadingAsync();
+          // Sensors log their own read failures, and set lastReadingTime only after a good read.
+          if (this.lastReadingTime !== previousReadingTime) {
+            outcome = "success";
+          }
         } catch (err) {
           this.logger.error(
             `Error taking reading for sensor {${this.model}, id: ${this.id}, address: ${this.address}}. ${err}`,
             { ...this.logFields, err },
           );
         } finally {
+          recordSensorRead(this, elapsedSeconds(), outcome);
           this.#isTakingReading = false;
         }
       }, maxSensorReadTime);

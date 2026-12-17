@@ -150,6 +150,11 @@ export class ESP32Connection extends EventEmitter {
     this.#status = { state: "connecting", since: new Date().toISOString() };
   }
 
+  /** Fields that identify this subcontroller in structured logs, with any extra fields. */
+  #logFields(extra: Record<string, unknown> = {}): Record<string, unknown> {
+    return { "sproot.subcontroller.id": this.id, ...extra };
+  }
+
   get status(): ConnectionStatus {
     return { ...this.#status };
   }
@@ -271,9 +276,15 @@ export class ESP32Connection extends EventEmitter {
     if (changed) {
       const message = `ESP32 ${this.hostName} (subcontroller ${this.id}): ${state}${detail ? ` - ${detail}` : ""}`;
       if (state === "connected" || state === "connecting") {
-        this.#logger.info(message);
+        this.#logger.info(
+          message,
+          this.#logFields({ "sproot.subcontroller.connection.state": state }),
+        );
       } else {
-        this.#logger.warn(message);
+        this.#logger.warn(
+          message,
+          this.#logFields({ "sproot.subcontroller.connection.state": state }),
+        );
       }
       this.emit("status", this.status);
     }
@@ -338,7 +349,10 @@ export class ESP32Connection extends EventEmitter {
     if (attempt !== this.#attempt) {
       return;
     }
-    this.#logger.debug(`ESP32 ${this.hostName}: closing the connection: ${reason}`);
+    this.#logger.debug(
+      `ESP32 ${this.hostName}: closing the connection: ${reason}`,
+      this.#logFields(),
+    );
     attempt.ws.close(CLOSE_BY_SPROOT, reason.slice(0, 120));
     void this.#onCloseAsync(attempt, CLOSE_BY_SPROOT, reason);
   }
@@ -387,7 +401,7 @@ export class ESP32Connection extends EventEmitter {
       this.#abort(attempt, "a message from the device failed to decrypt");
       return;
     }
-    this.#logger.debug(`ESP32 ${this.hostName} <- ${text}`);
+    this.#logger.debug(`ESP32 ${this.hostName} <- ${text}`, this.#logFields());
     this.#handleDeviceMessage(text);
   }
 
@@ -429,11 +443,15 @@ export class ESP32Connection extends EventEmitter {
           this.#deviceKey = pendingKey;
           this.#pendingDeviceKey = null;
           this.#keyIndex = 0;
-          this.#logger.info(`ESP32 ${this.hostName}: the key from adoption is now the device key`);
+          this.#logger.info(
+            `ESP32 ${this.hostName}: the key from adoption is now the device key`,
+            this.#logFields(),
+          );
         }
       } catch (error) {
         this.#logger.error(
           `ESP32 ${this.hostName}: failed to store the key from adoption: ${(error as Error).message}`,
+          this.#logFields({ err: error }),
         );
       }
       if (attempt !== this.#attempt) {
@@ -454,7 +472,10 @@ export class ESP32Connection extends EventEmitter {
       if (pending && parsed.id != null) {
         this.#settle(parsed.id, new ESP32RequestError("invalid_reply", parsed.message));
       } else {
-        this.#logger.warn(`ESP32 ${this.hostName}: ignored a message: ${parsed.message}`);
+        this.#logger.warn(
+          `ESP32 ${this.hostName}: ignored a message: ${parsed.message}`,
+          this.#logFields(),
+        );
       }
       return;
     }
@@ -466,6 +487,7 @@ export class ESP32Connection extends EventEmitter {
       case "rejection":
         this.#logger.warn(
           `ESP32 ${this.hostName} rejected a message: ${message.error.code}: ${message.error.message}`,
+          this.#logFields({ "sproot.esp32.error.code": message.error.code }),
         );
         return;
       case "reply": {
@@ -529,9 +551,15 @@ export class ESP32Connection extends EventEmitter {
     const since = state === this.#update.state ? this.#update.since : new Date().toISOString();
     this.#update = { state, ...fields, since };
     if (state === "failed") {
-      this.#logger.warn(`ESP32 ${this.hostName}: firmware update failed: ${fields.message}`);
+      this.#logger.warn(
+        `ESP32 ${this.hostName}: firmware update failed: ${fields.message}`,
+        this.#logFields(),
+      );
     } else if (state === "succeeded") {
-      this.#logger.info(`ESP32 ${this.hostName}: firmware update succeeded: ${fields.message}`);
+      this.#logger.info(
+        `ESP32 ${this.hostName}: firmware update succeeded: ${fields.message}`,
+        this.#logFields(),
+      );
     }
     this.emit("update", this.updateStatus);
   }
@@ -569,7 +597,7 @@ export class ESP32Connection extends EventEmitter {
       }, this.#timing.requestTimeoutMs);
       this.#pending.set(id, { op, resolve: resolve as (result: unknown) => void, reject, timer });
       try {
-        this.#logger.debug(`ESP32 ${this.hostName} -> ${text}`);
+        this.#logger.debug(`ESP32 ${this.hostName} -> ${text}`, this.#logFields());
         session.ws.send(session.send.encryptWithAd(Buffer.alloc(0), Buffer.from(text, "utf8")));
       } catch (error) {
         this.#settle(

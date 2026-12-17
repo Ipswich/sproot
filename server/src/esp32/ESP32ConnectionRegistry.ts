@@ -7,6 +7,7 @@ import { FirmwareUpdateStatus } from "@sproot/common/esp32/FirmwareUpdate";
 import { SDBSubcontroller } from "@sproot/common/database/SDBSubcontroller";
 import { ISubcontrollersRepository } from "../database/repositories/subcontrollers/ISubcontrollersRepository";
 import { ConnectionTiming, ESP32Connection, ESP32RequestError } from "./ESP32Connection";
+import { observeSubcontrollerConnections } from "../telemetry/SystemMetrics";
 
 const OLD_FIRMWARE_PROBE_TIMEOUT_MS = 2000;
 
@@ -46,6 +47,7 @@ export class ESP32ConnectionRegistry extends EventEmitter implements AsyncDispos
   #connections = new Map<number, ESP32Connection>();
   #queues = new Map<number, Promise<void>>();
   #disposed = false;
+  #stopObservingMetrics: () => void;
 
   constructor(
     repository: ISubcontrollersRepository,
@@ -56,6 +58,9 @@ export class ESP32ConnectionRegistry extends EventEmitter implements AsyncDispos
     super();
     // Every ESP32 output listens for `established` and `event`.
     this.setMaxListeners(0);
+    this.#stopObservingMetrics = observeSubcontrollerConnections(() =>
+      [...this.#connections].map(([id, connection]) => [id, connection.status.state]),
+    );
     this.#repository = repository;
     this.#resolveAddress = resolveAddress;
     this.#logger = logger;
@@ -125,6 +130,7 @@ export class ESP32ConnectionRegistry extends EventEmitter implements AsyncDispos
 
   async [Symbol.asyncDispose](): Promise<void> {
     this.#disposed = true;
+    this.#stopObservingMetrics();
     await Promise.allSettled(this.#queues.values());
     const connections = [...this.#connections.values()];
     this.#connections.clear();
@@ -159,6 +165,7 @@ export class ESP32ConnectionRegistry extends EventEmitter implements AsyncDispos
         this.#logger.warn(
           `ESP32 ${connection.hostName}: failed to clear its failsafe values on removal: ` +
             (error as Error).message,
+          { "sproot.subcontroller.id": subcontrollerId, err: error },
         );
       }
     }

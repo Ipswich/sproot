@@ -9,6 +9,8 @@ import ImageCapture from "../../camera/ImageCapture";
 import winston from "winston";
 import { MemoryEventBus } from "../../eventbus/MemoryEventBus";
 import { TimeExpressionResolver } from "../../automation/conditions/TimeExpressionResolver";
+import { DATABASE_SIZE_METRIC, DB_CONNECTION_COUNT_METRIC } from "../../telemetry/SystemMetrics";
+import { InMemoryTelemetry } from "../../telemetry/test/InMemoryTelemetry";
 
 describe("ServerStatsManager", () => {
   const eventBus = new MemoryEventBus(
@@ -90,5 +92,32 @@ describe("ServerStatsManager", () => {
     using monitor = new SystemStatusMonitor(manager, systemRepoMock, knexConnectionMock);
     await monitor.getStatusAsync();
     assert.strictEqual(systemRepoMock.getDatabaseSizeAsync.calledOnce, true);
+  });
+
+  it("reports its status as metrics, in bytes, until it is disposed", async () => {
+    const telemetry = new InMemoryTelemetry();
+    telemetry.register();
+    try {
+      const cameraManager = {
+        getTimelapseImageCount: sinon.stub().returns(3),
+        getTimelapseArchiveSizeAsync: sinon.stub().resolves(2),
+        getLastTimelapseGenerationDuration: sinon.stub().returns(null),
+      } as unknown as CameraManager;
+      const monitor = new SystemStatusMonitor(cameraManager, systemRepoMock, knexConnectionMock);
+
+      const [databaseSize] = await telemetry.getDataPointsAsync(DATABASE_SIZE_METRIC);
+      const connections = await telemetry.getSumValuesAsync(
+        DB_CONNECTION_COUNT_METRIC,
+        "db.client.connection.state",
+      );
+      monitor[Symbol.dispose]();
+      await telemetry.getMetricsAsync();
+
+      assert.equal(databaseSize?.value, 12345 * 1024 * 1024);
+      assert.deepEqual(connections, { used: 1, idle: 2 });
+      assert.equal(systemRepoMock.getDatabaseSizeAsync.callCount, 2);
+    } finally {
+      await telemetry.unregisterAsync();
+    }
   });
 });

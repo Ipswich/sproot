@@ -10,6 +10,8 @@ import { ISubcontrollersRepository } from "../../database/repositories/subcontro
 import { ESP32ConnectionRegistry, probeOldFirmwareAsync } from "../ESP32ConnectionRegistry";
 import { ConnectionTiming, ESP32Connection, ESP32RequestError } from "../ESP32Connection";
 import { FakeDevice } from "./FakeDevice";
+import { SUBCONTROLLER_CONNECTION_STATE_METRIC } from "../../telemetry/SystemMetrics";
+import { InMemoryTelemetry } from "../../telemetry/test/InMemoryTelemetry";
 
 const KEY = "33".repeat(32);
 const NEW_KEY = "44".repeat(32);
@@ -112,6 +114,39 @@ describe("ESP32ConnectionRegistry.ts tests", function () {
     await registry.requestAsync(2, "ping", {});
     assert.equal(two.requests.at(-1)!.op, "ping");
     assert.equal(one.requests.at(-1)!.op, "hello");
+  });
+
+  it("reports each connection's state as a metric until it is disposed", async function () {
+    const telemetry = new InMemoryTelemetry();
+    telemetry.register();
+    try {
+      const device = await deviceAsync(KEY);
+      const { registry } = await setupAsync([row({ id: 1 }), row({ id: 2, hostName: "missing" })], {
+        "sproot-one": device.address,
+      });
+      await waitForAsync(
+        () =>
+          registry.statusOf(1)?.state === "connected" &&
+          registry.statusOf(2)?.state === "unreachable",
+      );
+
+      const current = async () =>
+        (await telemetry.getDataPointsAsync(SUBCONTROLLER_CONNECTION_STATE_METRIC))
+          .filter((point) => point.value === 1)
+          .map((point) => point.attributes);
+
+      assert.sameDeepMembers(await current(), [
+        { "sproot.subcontroller.id": 1, "sproot.subcontroller.connection.state": "connected" },
+        { "sproot.subcontroller.id": 2, "sproot.subcontroller.connection.state": "unreachable" },
+      ]);
+
+      const getStatus = sinon.spy(ESP32Connection.prototype, "status", ["get"]);
+      await registry[Symbol.asyncDispose]();
+      await telemetry.getMetricsAsync();
+      assert.isTrue(getStatus.get.notCalled);
+    } finally {
+      await telemetry.unregisterAsync();
+    }
   });
 
   it("refuses requests for a subcontroller without a connection", async function () {
@@ -281,6 +316,7 @@ describe("ESP32ConnectionRegistry.ts tests", function () {
 
     assert.isTrue(logger.warn.calledOnce);
     assert.include(logger.warn.firstCall.args[0] as string, "flash write failed");
+    assert.deepInclude(logger.warn.firstCall.args[1], { "sproot.subcontroller.id": 1 });
     assert.isUndefined(registry.get(1));
   });
 

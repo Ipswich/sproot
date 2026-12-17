@@ -9,6 +9,7 @@ import { ISettingsRepository } from "../database/settings/ISettingsRepository";
 import { SETTINGS } from "../database/settings/SettingsSchema";
 import { AutomationService } from "../automation/AutomationService";
 import { HistoryPurgeService } from "../history/HistoryPurgeService";
+import { Outcome, recordCronRun, recordCronSkip, startDurationTimer } from "../telemetry/Metrics";
 
 export function createAutomationsCronJob(
   automationService: AutomationService,
@@ -21,16 +22,21 @@ export function createAutomationsCronJob(
     async function () {
       if (running) {
         logger.warn("Automation cron skipped: previous job still running.", logFields);
+        recordCronSkip(logFields["sproot.cron.job"]);
         return;
       }
       running = true;
+      const elapsedSeconds = startDurationTimer();
+      let outcome: Outcome = "success";
       const profiler = logger.startTimer();
       try {
         await automationService.evaluateAllAutomationsAsync(new Date());
       } catch (e) {
+        outcome = "failure";
         logger.error(`Exception in automation loop: ${e}`, { ...logFields, err: e });
       } finally {
         profiler.done({ message: "Automation loop time", level: "debug", ...logFields });
+        recordCronRun(logFields["sproot.cron.job"], elapsedSeconds(), outcome);
         running = false;
       }
     },
@@ -60,15 +66,20 @@ export function createDatabaseUpdateCronJob(
     async function () {
       if (running) {
         logger.warn("Database update cron skipped: previous job still running.", logFields);
+        recordCronSkip(logFields["sproot.cron.job"]);
         return;
       }
       running = true;
+      const elapsedSeconds = startDurationTimer();
+      let outcome: Outcome = "success";
       try {
         await sensorList.updateDataStoresAsync();
         await outputList.updateDataStoresAsync();
       } catch (e) {
+        outcome = "failure";
         logger.error(`Exception in database update loop: ${e}`, { ...logFields, err: e });
       } finally {
+        recordCronRun(logFields["sproot.cron.job"], elapsedSeconds(), outcome);
         running = false;
       }
     },
@@ -98,9 +109,12 @@ export function createBackupCronJob(
     async function () {
       if (running) {
         logger.warn("Backup cron skipped: previous job still running.", logFields);
+        recordCronSkip(logFields["sproot.cron.job"]);
         return;
       }
       running = true;
+      const elapsedSeconds = startDurationTimer();
+      let outcome: Outcome = "success";
       const profiler = logger.startTimer();
       try {
         logger.info("Starting scheduled backup...");
@@ -110,9 +124,11 @@ export function createBackupCronJob(
         );
         await Backups.runRetentionPolicyAsync(logger, Constants.BACKUP_DIRECTORY, retentionSetting);
       } catch (e) {
+        outcome = "failure";
         logger.error(`Exception in backup loop: ${e}`, { ...logFields, err: e });
       } finally {
         profiler.done({ message: "Backup loop time", level: "debug", ...logFields });
+        recordCronRun(logFields["sproot.cron.job"], elapsedSeconds(), outcome);
         running = false;
       }
     },
@@ -144,14 +160,19 @@ export function createHistoryPurgeCronJob(
     async function () {
       if (running) {
         logger.warn("History purge cron skipped: previous job still running.", logFields);
+        recordCronSkip(logFields["sproot.cron.job"]);
         return;
       }
       running = true;
+      const elapsedSeconds = startDurationTimer();
+      let outcome: Outcome = "success";
       try {
         await historyPurgeService.purgeAsync();
       } catch (e) {
+        outcome = "failure";
         logger.error(`Exception in history purge loop: ${e}`, { ...logFields, err: e });
       } finally {
+        recordCronRun(logFields["sproot.cron.job"], elapsedSeconds(), outcome);
         running = false;
       }
     },

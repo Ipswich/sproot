@@ -2,6 +2,7 @@ import { assert } from "chai";
 import { AddressInfo, createServer } from "net";
 import * as sinon from "sinon";
 import { PrometheusExporter } from "@opentelemetry/exporter-prometheus";
+import { HostMetrics } from "@opentelemetry/host-metrics";
 import { ExpressInstrumentation } from "@opentelemetry/instrumentation-express";
 import { HttpInstrumentation } from "@opentelemetry/instrumentation-http";
 import { PgInstrumentation } from "@opentelemetry/instrumentation-pg";
@@ -10,6 +11,7 @@ import { WinstonInstrumentation } from "@opentelemetry/instrumentation-winston";
 import { NodeSDK } from "@opentelemetry/sdk-node";
 import {
   createInstrumentations,
+  createProcessMetrics,
   createPrometheusExporter,
   createTelemetry,
   DEFAULT_PROMETHEUS_HOST,
@@ -21,6 +23,7 @@ import {
   startTelemetry,
   Telemetry,
 } from "../Telemetry";
+import { InMemoryTelemetry } from "./InMemoryTelemetry";
 
 const ENDPOINT = "http://collector.invalid:4318";
 
@@ -166,6 +169,23 @@ describe("Telemetry", () => {
     });
   });
 
+  describe("createProcessMetrics", () => {
+    it("collects process CPU and memory, and leaves host metrics to node-exporter", async () => {
+      const telemetry = new InMemoryTelemetry();
+      telemetry.register();
+      try {
+        createProcessMetrics().start();
+
+        const names = (await telemetry.getMetricsAsync()).map((metric) => metric.descriptor.name);
+
+        assert.includeMembers(names, ["process.cpu.time", "process.memory.usage"]);
+        assert.isTrue(names.every((name) => name.startsWith("process.")));
+      } finally {
+        await telemetry.unregisterAsync();
+      }
+    });
+  });
+
   describe("createPrometheusExporter", () => {
     it("serves metrics on the default host and port", async () => {
       const prometheus = createPrometheusExporter({});
@@ -204,19 +224,22 @@ describe("Telemetry", () => {
   });
 
   describe("Telemetry", () => {
-    it("starts the SDK and the metrics server, then reports where metrics are served", async () => {
+    it("starts the SDK, process metrics and the metrics server, then reports where metrics are served", async () => {
       const sdk = createStubSdk();
       const prometheus = createPrometheusExporter({
         OTEL_EXPORTER_PROMETHEUS_HOST: "127.0.0.1",
         OTEL_EXPORTER_PROMETHEUS_PORT: String(await getFreePortAsync()),
       })!;
       const telemetry = new Telemetry(sdk, prometheus);
+      const startProcessMetrics = sinon.stub(HostMetrics.prototype, "start");
 
       telemetry.start();
       const result = await telemetry.getMetricsServerResultAsync();
 
       try {
         assert.isTrue(sdk.start.calledOnce);
+        assert.isTrue(startProcessMetrics.calledOnce);
+        assert.isTrue(startProcessMetrics.calledAfter(sdk.start));
         assert.deepEqual(result, { url: prometheus.url });
         const response = await fetch(prometheus.url.replace("/metrics", "/not-metrics"));
         assert.equal(response.status, 404);

@@ -1,6 +1,6 @@
-import { context, metrics, trace } from "@opentelemetry/api";
+import { Attributes, context, metrics, trace } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
-import { MeterProvider, MetricReader } from "@opentelemetry/sdk-metrics";
+import { Histogram, MeterProvider, MetricData, MetricReader } from "@opentelemetry/sdk-metrics";
 import {
   InMemorySpanExporter,
   ReadableSpan,
@@ -42,17 +42,38 @@ export class InMemoryTelemetry {
     return this.#spanExporter.getFinishedSpans().filter((span) => span.name === name);
   }
 
+  async getMetricsAsync(): Promise<MetricData[]> {
+    const { resourceMetrics, errors } = await this.#metricReader.collect();
+    if (errors.length > 0) {
+      throw errors[0];
+    }
+    return resourceMetrics.scopeMetrics.flatMap((scopeMetrics) => scopeMetrics.metrics);
+  }
+
+  /** The attributes and value of each data point of a metric; a histogram's value is its data. */
+  async getDataPointsAsync<T = number>(
+    metricName: string,
+  ): Promise<{ attributes: Attributes; value: T }[]> {
+    const metric = (await this.getMetricsAsync()).find(
+      (candidate) => candidate.descriptor.name === metricName,
+    );
+    return (metric?.dataPoints ?? []).map((dataPoint) => ({
+      attributes: dataPoint.attributes,
+      value: dataPoint.value as T,
+    }));
+  }
+
+  /** The attributes of each data point of a histogram, with how many values it has recorded. */
+  async getHistogramCountsAsync(metricName: string): Promise<Record<string, unknown>[]> {
+    const points = await this.getDataPointsAsync<Histogram>(metricName);
+    return points.map((point) => ({ ...point.attributes, count: point.value.count }));
+  }
+
   /** The current value of each data point of a sum metric, keyed by the value of `attribute`. */
   async getSumValuesAsync(metricName: string, attribute: string): Promise<Record<string, number>> {
-    const { resourceMetrics } = await this.#metricReader.collect();
     const values: Record<string, number> = {};
-    for (const scopeMetrics of resourceMetrics.scopeMetrics) {
-      for (const metric of scopeMetrics.metrics) {
-        if (metric.descriptor.name !== metricName) continue;
-        for (const dataPoint of metric.dataPoints) {
-          values[String(dataPoint.attributes[attribute])] = dataPoint.value as number;
-        }
-      }
+    for (const dataPoint of await this.getDataPointsAsync(metricName)) {
+      values[String(dataPoint.attributes[attribute])] = dataPoint.value;
     }
     return values;
   }

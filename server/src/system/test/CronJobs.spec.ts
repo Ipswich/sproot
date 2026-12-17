@@ -3,22 +3,28 @@ import sinon from "sinon";
 import winston from "winston";
 import { createHistoryPurgeCronJob } from "../CronJobs";
 import { HistoryPurgeService } from "../../history/HistoryPurgeService";
+import { CRON_RUN_DURATION_METRIC, CRON_SKIPS_METRIC } from "../../telemetry/Metrics";
+import { InMemoryTelemetry } from "../../telemetry/test/InMemoryTelemetry";
 
 describe("CronJobs", () => {
   describe("createHistoryPurgeCronJob", () => {
     let clock: sinon.SinonFakeTimers;
     let logger: { warn: sinon.SinonStub; error: sinon.SinonStub };
     let purgeAsync: sinon.SinonStub;
+    let telemetry: InMemoryTelemetry;
 
     beforeEach(() => {
+      telemetry = new InMemoryTelemetry();
+      telemetry.register();
       clock = sinon.useFakeTimers({ now: new Date("2026-01-01T00:00:30Z") });
       logger = { warn: sinon.stub(), error: sinon.stub() };
       purgeAsync = sinon.stub();
     });
 
-    afterEach(() => {
+    afterEach(async () => {
       clock.restore();
       sinon.restore();
+      await telemetry.unregisterAsync();
     });
 
     function createJob() {
@@ -54,6 +60,9 @@ describe("CronJobs", () => {
           "sproot.cron.job": "history-purge",
         }),
       );
+      assert.deepEqual(await telemetry.getSumValuesAsync(CRON_SKIPS_METRIC, "sproot.cron.job"), {
+        "history-purge": 1,
+      });
 
       await job.stop();
     });
@@ -72,6 +81,10 @@ describe("CronJobs", () => {
           err: sinon.match.instanceOf(Error).and(sinon.match.has("message", "DB Error")),
         }),
       );
+      assert.sameDeepMembers(await telemetry.getHistogramCountsAsync(CRON_RUN_DURATION_METRIC), [
+        { "sproot.cron.job": "history-purge", "sproot.outcome": "failure", count: 1 },
+        { "sproot.cron.job": "history-purge", "sproot.outcome": "success", count: 1 },
+      ]);
 
       await job.stop();
     });

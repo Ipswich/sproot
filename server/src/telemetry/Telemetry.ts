@@ -1,4 +1,5 @@
 import { IncomingMessage } from "http";
+import { HostMetrics } from "@opentelemetry/host-metrics";
 import { PrometheusExporter } from "@opentelemetry/exporter-prometheus";
 import { Instrumentation } from "@opentelemetry/instrumentation";
 import { ExpressInstrumentation } from "@opentelemetry/instrumentation-express";
@@ -70,6 +71,14 @@ export function createInstrumentations(): Instrumentation[] {
   ];
 }
 
+/** Host metrics groups to collect. The `system.*` groups are left to node-exporter. */
+export const PROCESS_METRIC_GROUPS = ["process.cpu", "process.memory"];
+
+/** Process CPU and memory metrics, on the meter provider registered when this is called. */
+export function createProcessMetrics(): HostMetrics {
+  return new HostMetrics({ metricGroups: PROCESS_METRIC_GROUPS });
+}
+
 export type MetricsServerResult = { url: string } | { error: unknown } | undefined;
 
 /** The running SDK, and the Prometheus endpoint that serves its metrics when they are pulled. */
@@ -85,6 +94,7 @@ export class Telemetry {
 
   start(): void {
     this.#sdk.start();
+    createProcessMetrics().start();
     const prometheus = this.#prometheus;
     if (prometheus) {
       this.#metricsServer = prometheus.exporter.startServer().then(

@@ -10,6 +10,7 @@ import { OutputActionManager } from "../../automation/outputs/OutputActionManage
 import { Models } from "@sproot/common/outputs/Models";
 import { toDbDate } from "../../utils/dateUtils";
 import { IEventBus } from "../../eventbus/IEventBus";
+import { recordOutputStateChange } from "../../telemetry/Metrics";
 
 /** Fields that identify an output in structured logs. */
 export function outputLogFields(
@@ -305,8 +306,10 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
       );
       this.state.updateLastState();
       await executionFnAsync(validatedValue);
+      recordOutputStateChange(this, this.controlMode, "success");
       return true;
     } catch (error) {
+      recordOutputStateChange(this, this.controlMode, "failure");
       // A failed write may or may not have reached the device, so the next execution writes the value again.
       this.state.updateLastState(null);
       this.logger.error(`Error executing state for output ${this.id} - ${error}`, {

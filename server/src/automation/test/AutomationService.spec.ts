@@ -10,6 +10,12 @@ import { AutomationsTriggeredEvent } from "../../eventbus/events/automations/Aut
 import { createConditionsRepositoryStub, DeepStubbed } from "../../test/stubs";
 import type { IAutomationsRepository } from "../../database/repositories/automations/IAutomationsRepository";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
+import {
+  AUTOMATION_EVALUATION_DURATION_METRIC,
+  AUTOMATION_TRIGGERS_METRIC,
+  AUTOMATIONS_TRIGGERED_METRIC,
+} from "../../telemetry/Metrics";
+import { InMemoryTelemetry } from "../../telemetry/test/InMemoryTelemetry";
 
 type StubbedAutomationsRepository = DeepStubbed<IAutomationsRepository>;
 
@@ -137,6 +143,65 @@ describe("AutomationService", () => {
       assert.equal(payload!.automationName, "Time Alert");
       assert.equal(payload!.operator, "or");
       assert.isTrue(service.getAutomations()[0]?.isTriggered);
+    });
+
+    it("records each evaluation and counts an automation each time it becomes met", async () => {
+      const telemetry = new InMemoryTelemetry();
+      telemetry.register();
+      try {
+        const automations = createStubAutomationsRepository();
+        automations.conditions.sensor.getAsync.resolves([]);
+        automations.conditions.output.getAsync.resolves([]);
+        automations.conditions.time.getAsync.resolves([
+          {
+            id: 1,
+            automationId: 1,
+            startTime: null,
+            endTime: null,
+            repeatInterval: null,
+            repeatDuration: null,
+            phaseAnchorType: null,
+            phaseAnchorValue: null,
+            groupType: "anyOf",
+          },
+        ]);
+        automations.conditions.weekday.getAsync.resolves([]);
+        automations.conditions.month.getAsync.resolves([]);
+        automations.conditions.dateRange.getAsync.resolves([]);
+        automations.getAllAsync.resolves([
+          { id: 1, name: "Always", operator: "or", enabled: true },
+        ]);
+        const service = await AutomationService.createInstanceAsync(
+          automations,
+          eventBus,
+          sinon.createStubInstance(SensorList),
+          sinon.createStubInstance(OutputList),
+          undefined,
+          mockLogger,
+        );
+
+        await service.evaluateAllAutomationsAsync(new Date());
+        await service.evaluateAllAutomationsAsync(new Date());
+        service.getAutomations()[0]!.setTriggered(false);
+        await service.evaluateAllAutomationsAsync(new Date());
+
+        assert.deepEqual(
+          await telemetry.getHistogramCountsAsync(AUTOMATION_EVALUATION_DURATION_METRIC),
+          [{ count: 3 }],
+        );
+        assert.deepEqual(
+          await telemetry.getSumValuesAsync(AUTOMATION_TRIGGERS_METRIC, "sproot.automation.id"),
+          { "1": 2 },
+        );
+        assert.deepEqual(
+          (await telemetry.getDataPointsAsync(AUTOMATIONS_TRIGGERED_METRIC)).map(
+            (point) => point.value,
+          ),
+          [1],
+        );
+      } finally {
+        await telemetry.unregisterAsync();
+      }
     });
 
     it("should mark automations as not triggered when conditions are not met", async () => {

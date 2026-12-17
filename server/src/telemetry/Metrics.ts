@@ -1,0 +1,115 @@
+import { Histogram, metrics } from "@opentelemetry/api";
+import { SPROOT_SCOPE_NAME } from "./Streams";
+
+export const SENSOR_READ_DURATION_METRIC = "sproot.sensor.read.duration";
+export const OUTPUT_STATE_CHANGES_METRIC = "sproot.output.state.changes";
+export const CRON_RUN_DURATION_METRIC = "sproot.cron.run.duration";
+export const CRON_SKIPS_METRIC = "sproot.cron.skips";
+export const AUTOMATION_EVALUATION_DURATION_METRIC = "sproot.automation.evaluation.duration";
+export const AUTOMATION_TRIGGERS_METRIC = "sproot.automation.triggers";
+export const AUTOMATIONS_TRIGGERED_METRIC = "sproot.automations.triggered";
+
+export const OUTCOME_ATTRIBUTE = "sproot.outcome";
+export type Outcome = "success" | "failure";
+
+/** Histogram bucket boundaries in seconds, from a local sensor read to a backup. */
+export const DURATION_BUCKETS_SECONDS = [
+  0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60, 300,
+];
+
+/**
+ * Instruments are looked up on each call so that they bind to the meter provider registered when
+ * telemetry starts. Looking up an existing instrument returns the same one.
+ */
+function getMeter() {
+  return metrics.getMeter(SPROOT_SCOPE_NAME);
+}
+
+function getDurationHistogram(name: string, description: string): Histogram {
+  return getMeter().createHistogram(name, {
+    description,
+    unit: "s",
+    advice: { explicitBucketBoundaries: DURATION_BUCKETS_SECONDS },
+  });
+}
+
+/** Returns a function that gives the seconds elapsed since this call. */
+export function startDurationTimer(): () => number {
+  const start = performance.now();
+  return () => (performance.now() - start) / 1000;
+}
+
+export function recordSensorRead(
+  sensor: { id: number; model: string },
+  durationSeconds: number,
+  outcome: Outcome,
+): void {
+  getDurationHistogram(SENSOR_READ_DURATION_METRIC, "Time taken to read a sensor.").record(
+    durationSeconds,
+    {
+      "sproot.sensor.id": sensor.id,
+      "sproot.sensor.model": sensor.model,
+      [OUTCOME_ATTRIBUTE]: outcome,
+    },
+  );
+}
+
+export function recordOutputStateChange(
+  output: { id: number; model: string },
+  controlMode: string,
+  outcome: Outcome,
+): void {
+  getMeter()
+    .createCounter(OUTPUT_STATE_CHANGES_METRIC, {
+      description: "State changes sent to outputs.",
+      unit: "{change}",
+    })
+    .add(1, {
+      "sproot.output.id": output.id,
+      "sproot.output.model": output.model,
+      "sproot.output.control_mode": controlMode,
+      [OUTCOME_ATTRIBUTE]: outcome,
+    });
+}
+
+export function recordCronRun(job: string, durationSeconds: number, outcome: Outcome): void {
+  getDurationHistogram(CRON_RUN_DURATION_METRIC, "Time taken by a cron job run.").record(
+    durationSeconds,
+    { "sproot.cron.job": job, [OUTCOME_ATTRIBUTE]: outcome },
+  );
+}
+
+export function recordCronSkip(job: string): void {
+  getMeter()
+    .createCounter(CRON_SKIPS_METRIC, {
+      description: "Cron job runs skipped because the previous run was still going.",
+      unit: "{run}",
+    })
+    .add(1, { "sproot.cron.job": job });
+}
+
+/** Records one pass over all automations, and the automations that became triggered in it. */
+export function recordAutomationEvaluation(
+  durationSeconds: number,
+  triggeredCount: number,
+  newlyTriggeredIds: number[],
+): void {
+  const meter = getMeter();
+  getDurationHistogram(
+    AUTOMATION_EVALUATION_DURATION_METRIC,
+    "Time taken to evaluate the conditions of all automations.",
+  ).record(durationSeconds);
+  meter
+    .createGauge(AUTOMATIONS_TRIGGERED_METRIC, {
+      description: "Automations whose conditions are currently met.",
+      unit: "{automation}",
+    })
+    .record(triggeredCount);
+  const triggers = meter.createCounter(AUTOMATION_TRIGGERS_METRIC, {
+    description: "Times an automation's conditions became met.",
+    unit: "{trigger}",
+  });
+  for (const id of newlyTriggeredIds) {
+    triggers.add(1, { "sproot.automation.id": id });
+  }
+}

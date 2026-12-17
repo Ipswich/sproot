@@ -308,7 +308,11 @@ describe("ESP32Connection.ts tests", function () {
 
     const error = await rejectionOf(connection.requestAsync("ds18b20Addresses", {}));
     assert.equal(error.code, "timeout");
-    assert.isTrue(logger.warn.calledWithMatch(/ignored a message/));
+    assert.isTrue(
+      logger.warn.calledWithMatch(/ignored a message/, {
+        "sproot.subcontroller.id": sinon.match.number,
+      }),
+    );
   });
 
   it("passes on the device's error code", async function () {
@@ -470,7 +474,12 @@ describe("ESP32Connection.ts tests", function () {
     promotePendingKeyAsync.rejects(new Error("database down"));
 
     await waitForAsync(() => connection.status.state === "connected");
-    assert.isTrue(logger.error.calledWithMatch(/database down/));
+    assert.isTrue(
+      logger.error.calledWithMatch(/database down/, {
+        "sproot.subcontroller.id": sinon.match.number,
+        err: sinon.match.instanceOf(Error),
+      }),
+    );
   });
 
   it("fails pending requests and stops reconnecting once disposed", async function () {
