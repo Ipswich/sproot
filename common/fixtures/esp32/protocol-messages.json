@@ -1,0 +1,1661 @@
+{
+  "noiseProtocolName": "Noise_NNpsk0_25519_AESGCM_SHA256",
+  "protocolVersion": 1,
+  "prologue": "sproot/1",
+  "serialLinePrefix": "@sproot ",
+  "requests": [
+    {
+      "name": "hello",
+      "valid": true,
+      "message": {
+        "id": 1,
+        "op": "hello"
+      }
+    },
+    {
+      "name": "ping",
+      "valid": true,
+      "message": {
+        "id": 2,
+        "op": "ping"
+      }
+    },
+    {
+      "name": "ping with the largest id",
+      "valid": true,
+      "message": {
+        "id": 4294967295,
+        "op": "ping"
+      }
+    },
+    {
+      "name": "ping with id 0",
+      "valid": true,
+      "message": {
+        "id": 0,
+        "op": "ping"
+      }
+    },
+    {
+      "name": "ds18b20Addresses",
+      "valid": true,
+      "message": {
+        "id": 3,
+        "op": "ds18b20Addresses"
+      }
+    },
+    {
+      "name": "ds18b20Read",
+      "valid": true,
+      "message": {
+        "id": 4,
+        "op": "ds18b20Read",
+        "address": "28ff641e0f00008a"
+      }
+    },
+    {
+      "name": "ds18b20Read with an upper-case address",
+      "valid": true,
+      "message": {
+        "id": 5,
+        "op": "ds18b20Read",
+        "address": "28FF641E0F00008A"
+      }
+    },
+    {
+      "name": "bme280Read at 0x76",
+      "valid": true,
+      "message": {
+        "id": 6,
+        "op": "bme280Read",
+        "address": "0x76"
+      }
+    },
+    {
+      "name": "bme280Read at 77 without 0x",
+      "valid": true,
+      "message": {
+        "id": 7,
+        "op": "bme280Read",
+        "address": "77"
+      }
+    },
+    {
+      "name": "ads1115Read without gain",
+      "valid": true,
+      "message": {
+        "id": 8,
+        "op": "ads1115Read",
+        "address": "0x48",
+        "pin": 0
+      }
+    },
+    {
+      "name": "ads1115Read with gain 2/3",
+      "valid": true,
+      "message": {
+        "id": 9,
+        "op": "ads1115Read",
+        "address": "0x4B",
+        "pin": 3,
+        "gain": "2/3"
+      }
+    },
+    {
+      "name": "ads1115Read with gain 16",
+      "valid": true,
+      "message": {
+        "id": 10,
+        "op": "ads1115Read",
+        "address": "0x49",
+        "pin": 1,
+        "gain": "16"
+      }
+    },
+    {
+      "name": "pca9685Write at the lowest values",
+      "valid": true,
+      "message": {
+        "id": 11,
+        "op": "pca9685Write",
+        "address": "0x40",
+        "pin": 0,
+        "value": 0
+      }
+    },
+    {
+      "name": "pca9685Write at the highest values",
+      "valid": true,
+      "message": {
+        "id": 12,
+        "op": "pca9685Write",
+        "address": "0x7F",
+        "pin": 15,
+        "value": 100
+      }
+    },
+    {
+      "name": "pca9685Failsafe with a value",
+      "valid": true,
+      "message": {
+        "id": 52,
+        "op": "pca9685Failsafe",
+        "address": "0x40",
+        "pin": 0,
+        "value": 0
+      }
+    },
+    {
+      "name": "pca9685Failsafe that holds",
+      "valid": true,
+      "message": {
+        "id": 53,
+        "op": "pca9685Failsafe",
+        "address": "0x7F",
+        "pin": 15,
+        "value": null
+      }
+    },
+    {
+      "name": "pca9685FailsafeClear",
+      "valid": true,
+      "message": {
+        "id": 65,
+        "op": "pca9685FailsafeClear"
+      }
+    },
+    {
+      "name": "pca9685FailsafeClear with an extra field",
+      "valid": true,
+      "message": {
+        "id": 66,
+        "op": "pca9685FailsafeClear",
+        "address": "0x40"
+      }
+    },
+    {
+      "name": "updateBegin",
+      "valid": true,
+      "message": {
+        "id": 13,
+        "op": "updateBegin",
+        "size": 1247365,
+        "sha256": "9f3b1f9afd7767767b5b9d1069844a6154fdbdcc36dfb3e31c0fffc5c973d530"
+      }
+    },
+    {
+      "name": "updateBegin with an upper case sha256",
+      "valid": true,
+      "message": {
+        "id": 14,
+        "op": "updateBegin",
+        "size": 1,
+        "sha256": "9F3B1F9AFD7767767B5B9D1069844A6154FDBDCC36DFB3E31C0FFFC5C973D530"
+      }
+    },
+    {
+      "name": "updateChunk",
+      "valid": true,
+      "message": {
+        "id": 16,
+        "op": "updateChunk",
+        "offset": 0,
+        "data": "AAEC"
+      }
+    },
+    {
+      "name": "updateChunk with the largest chunk",
+      "valid": true,
+      "message": {
+        "id": 17,
+        "op": "updateChunk",
+        "offset": 2048,
+        "data": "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"
+      }
+    },
+    {
+      "name": "updateEnd",
+      "valid": true,
+      "message": {
+        "id": 18,
+        "op": "updateEnd"
+      }
+    },
+    {
+      "name": "unknown extra fields are ignored",
+      "valid": true,
+      "message": {
+        "id": 15,
+        "op": "ping",
+        "extra": true
+      }
+    },
+    {
+      "name": "malformed JSON",
+      "valid": false,
+      "reason": "malformed",
+      "id": null,
+      "text": "{\"id\": 1, \"op\": \"ping\""
+    },
+    {
+      "name": "empty text",
+      "valid": false,
+      "reason": "malformed",
+      "id": null,
+      "text": ""
+    },
+    {
+      "name": "a JSON array",
+      "valid": false,
+      "reason": "malformed",
+      "id": null,
+      "text": "[1, \"ping\"]"
+    },
+    {
+      "name": "a JSON string",
+      "valid": false,
+      "reason": "malformed",
+      "id": null,
+      "text": "\"ping\""
+    },
+    {
+      "name": "missing id",
+      "valid": false,
+      "reason": "malformed",
+      "id": null,
+      "message": {
+        "op": "ping"
+      }
+    },
+    {
+      "name": "negative id",
+      "valid": false,
+      "reason": "malformed",
+      "id": null,
+      "message": {
+        "id": -1,
+        "op": "ping"
+      }
+    },
+    {
+      "name": "fractional id",
+      "valid": false,
+      "reason": "malformed",
+      "id": null,
+      "message": {
+        "id": 1.5,
+        "op": "ping"
+      }
+    },
+    {
+      "name": "id above 32 bits",
+      "valid": false,
+      "reason": "malformed",
+      "id": null,
+      "message": {
+        "id": 4294967296,
+        "op": "ping"
+      }
+    },
+    {
+      "name": "id as a string",
+      "valid": false,
+      "reason": "malformed",
+      "id": null,
+      "message": {
+        "id": "1",
+        "op": "ping"
+      }
+    },
+    {
+      "name": "missing op",
+      "valid": false,
+      "reason": "malformed",
+      "id": 16,
+      "message": {
+        "id": 16
+      }
+    },
+    {
+      "name": "op is not a string",
+      "valid": false,
+      "reason": "malformed",
+      "id": 17,
+      "message": {
+        "id": 17,
+        "op": 3
+      }
+    },
+    {
+      "name": "unknown op",
+      "valid": false,
+      "reason": "unknown_op",
+      "id": 18,
+      "message": {
+        "id": 18,
+        "op": "reboot"
+      }
+    },
+    {
+      "name": "op differs in case",
+      "valid": false,
+      "reason": "unknown_op",
+      "id": 19,
+      "message": {
+        "id": 19,
+        "op": "Ping"
+      }
+    },
+    {
+      "name": "ds18b20Read missing address",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 20,
+      "message": {
+        "id": 20,
+        "op": "ds18b20Read"
+      }
+    },
+    {
+      "name": "ds18b20Read with a short address",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 21,
+      "message": {
+        "id": 21,
+        "op": "ds18b20Read",
+        "address": "28ff641e0f0000"
+      }
+    },
+    {
+      "name": "ds18b20Read with the wrong family code",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 22,
+      "message": {
+        "id": 22,
+        "op": "ds18b20Read",
+        "address": "10ff641e0f00008a"
+      }
+    },
+    {
+      "name": "ds18b20Read with non-hex characters",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 23,
+      "message": {
+        "id": 23,
+        "op": "ds18b20Read",
+        "address": "28ff641e0f0000zz"
+      }
+    },
+    {
+      "name": "bme280Read missing address",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 24,
+      "message": {
+        "id": 24,
+        "op": "bme280Read"
+      }
+    },
+    {
+      "name": "bme280Read at 0x75",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 25,
+      "message": {
+        "id": 25,
+        "op": "bme280Read",
+        "address": "0x75"
+      }
+    },
+    {
+      "name": "bme280Read with a numeric address",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 26,
+      "message": {
+        "id": 26,
+        "op": "bme280Read",
+        "address": 118
+      }
+    },
+    {
+      "name": "bme280Read with an empty address",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 27,
+      "message": {
+        "id": 27,
+        "op": "bme280Read",
+        "address": "0x"
+      }
+    },
+    {
+      "name": "ads1115Read at 0x4C",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 28,
+      "message": {
+        "id": 28,
+        "op": "ads1115Read",
+        "address": "0x4C",
+        "pin": 0
+      }
+    },
+    {
+      "name": "ads1115Read missing pin",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 29,
+      "message": {
+        "id": 29,
+        "op": "ads1115Read",
+        "address": "0x48"
+      }
+    },
+    {
+      "name": "ads1115Read pin 4",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 30,
+      "message": {
+        "id": 30,
+        "op": "ads1115Read",
+        "address": "0x48",
+        "pin": 4
+      }
+    },
+    {
+      "name": "ads1115Read pin as a string",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 31,
+      "message": {
+        "id": 31,
+        "op": "ads1115Read",
+        "address": "0x48",
+        "pin": "0"
+      }
+    },
+    {
+      "name": "ads1115Read with gain 3",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 32,
+      "message": {
+        "id": 32,
+        "op": "ads1115Read",
+        "address": "0x48",
+        "pin": 0,
+        "gain": "3"
+      }
+    },
+    {
+      "name": "ads1115Read with a numeric gain",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 33,
+      "message": {
+        "id": 33,
+        "op": "ads1115Read",
+        "address": "0x48",
+        "pin": 0,
+        "gain": 1
+      }
+    },
+    {
+      "name": "pca9685Write missing value",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 34,
+      "message": {
+        "id": 34,
+        "op": "pca9685Write",
+        "address": "0x40",
+        "pin": 0
+      }
+    },
+    {
+      "name": "pca9685Write value 101",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 35,
+      "message": {
+        "id": 35,
+        "op": "pca9685Write",
+        "address": "0x40",
+        "pin": 0,
+        "value": 101
+      }
+    },
+    {
+      "name": "pca9685Write value -1",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 36,
+      "message": {
+        "id": 36,
+        "op": "pca9685Write",
+        "address": "0x40",
+        "pin": 0,
+        "value": -1
+      }
+    },
+    {
+      "name": "pca9685Write fractional value",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 37,
+      "message": {
+        "id": 37,
+        "op": "pca9685Write",
+        "address": "0x40",
+        "pin": 0,
+        "value": 50.5
+      }
+    },
+    {
+      "name": "pca9685Write pin 16",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 38,
+      "message": {
+        "id": 38,
+        "op": "pca9685Write",
+        "address": "0x40",
+        "pin": 16,
+        "value": 50
+      }
+    },
+    {
+      "name": "pca9685Write at 0x3F",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 39,
+      "message": {
+        "id": 39,
+        "op": "pca9685Write",
+        "address": "0x3F",
+        "pin": 0,
+        "value": 50
+      }
+    },
+    {
+      "name": "pca9685Failsafe missing value",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 60,
+      "message": {
+        "id": 60,
+        "op": "pca9685Failsafe",
+        "address": "0x40",
+        "pin": 0
+      }
+    },
+    {
+      "name": "pca9685Failsafe value 101",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 61,
+      "message": {
+        "id": 61,
+        "op": "pca9685Failsafe",
+        "address": "0x40",
+        "pin": 0,
+        "value": 101
+      }
+    },
+    {
+      "name": "pca9685Failsafe value as a string",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 62,
+      "message": {
+        "id": 62,
+        "op": "pca9685Failsafe",
+        "address": "0x40",
+        "pin": 0,
+        "value": "hold"
+      }
+    },
+    {
+      "name": "pca9685Failsafe pin 16",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 63,
+      "message": {
+        "id": 63,
+        "op": "pca9685Failsafe",
+        "address": "0x40",
+        "pin": 16,
+        "value": 0
+      }
+    },
+    {
+      "name": "pca9685Failsafe at 0x3F",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 64,
+      "message": {
+        "id": 64,
+        "op": "pca9685Failsafe",
+        "address": "0x3F",
+        "pin": 0,
+        "value": 0
+      }
+    },
+    {
+      "name": "updateBegin missing sha256",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 40,
+      "message": {
+        "id": 40,
+        "op": "updateBegin",
+        "size": 1000
+      }
+    },
+    {
+      "name": "updateBegin with a short sha256",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 41,
+      "message": {
+        "id": 41,
+        "op": "updateBegin",
+        "size": 1000,
+        "sha256": "9f3b1f9afd7767767b5b9d1069844a6154fdbdcc36dfb3e31c0fffc5c973d53"
+      }
+    },
+    {
+      "name": "updateBegin with size 0",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 42,
+      "message": {
+        "id": 42,
+        "op": "updateBegin",
+        "size": 0,
+        "sha256": "9f3b1f9afd7767767b5b9d1069844a6154fdbdcc36dfb3e31c0fffc5c973d530"
+      }
+    },
+    {
+      "name": "updateBegin larger than an app slot",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 43,
+      "message": {
+        "id": 43,
+        "op": "updateBegin",
+        "size": 1966081,
+        "sha256": "9f3b1f9afd7767767b5b9d1069844a6154fdbdcc36dfb3e31c0fffc5c973d530"
+      }
+    },
+    {
+      "name": "updateChunk missing data",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 44,
+      "message": {
+        "id": 44,
+        "op": "updateChunk",
+        "offset": 0
+      }
+    },
+    {
+      "name": "updateChunk with empty data",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 45,
+      "message": {
+        "id": 45,
+        "op": "updateChunk",
+        "offset": 0,
+        "data": ""
+      }
+    },
+    {
+      "name": "updateChunk with data that is not base64",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 46,
+      "message": {
+        "id": 46,
+        "op": "updateChunk",
+        "offset": 0,
+        "data": "not base64!"
+      }
+    },
+    {
+      "name": "updateChunk with base64 missing its padding",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 47,
+      "message": {
+        "id": 47,
+        "op": "updateChunk",
+        "offset": 0,
+        "data": "AAE"
+      }
+    },
+    {
+      "name": "updateChunk with data over 2048 bytes",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 48,
+      "message": {
+        "id": 48,
+        "op": "updateChunk",
+        "offset": 0,
+        "data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      }
+    },
+    {
+      "name": "updateChunk missing offset",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 49,
+      "message": {
+        "id": 49,
+        "op": "updateChunk",
+        "data": "AAEC"
+      }
+    },
+    {
+      "name": "updateChunk with a negative offset",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 50,
+      "message": {
+        "id": 50,
+        "op": "updateChunk",
+        "offset": -1,
+        "data": "AAEC"
+      }
+    },
+    {
+      "name": "updateChunk with an offset past an app slot",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 51,
+      "message": {
+        "id": 51,
+        "op": "updateChunk",
+        "offset": 1966080,
+        "data": "AAEC"
+      }
+    }
+  ],
+  "replies": [
+    {
+      "name": "hello",
+      "valid": true,
+      "op": "hello",
+      "message": {
+        "id": 1,
+        "result": {
+          "version": "1.4.0",
+          "protocol": 1,
+          "hostName": "sproot-device-a1b2c3"
+        }
+      }
+    },
+    {
+      "name": "ping",
+      "valid": true,
+      "op": "ping",
+      "message": {
+        "id": 2,
+        "result": {}
+      }
+    },
+    {
+      "name": "ds18b20Addresses",
+      "valid": true,
+      "op": "ds18b20Addresses",
+      "message": {
+        "id": 3,
+        "result": {
+          "addresses": ["28ff641e0f00008a", "28ff641e0f00009b"]
+        }
+      }
+    },
+    {
+      "name": "ds18b20Addresses with no sensors",
+      "valid": true,
+      "op": "ds18b20Addresses",
+      "message": {
+        "id": 3,
+        "result": {
+          "addresses": []
+        }
+      }
+    },
+    {
+      "name": "ds18b20Read",
+      "valid": true,
+      "op": "ds18b20Read",
+      "message": {
+        "id": 4,
+        "result": {
+          "address": "28ff641e0f00008a",
+          "temperature": 21.5
+        }
+      }
+    },
+    {
+      "name": "bme280Read",
+      "valid": true,
+      "op": "bme280Read",
+      "message": {
+        "id": 6,
+        "result": {
+          "readings": {
+            "temperature": 22.41,
+            "humidity": 55.2,
+            "pressure": 1013.25
+          }
+        }
+      }
+    },
+    {
+      "name": "ads1115Read",
+      "valid": true,
+      "op": "ads1115Read",
+      "message": {
+        "id": 8,
+        "result": {
+          "readings": {
+            "raw": 12345,
+            "voltage": 1.5431
+          }
+        }
+      }
+    },
+    {
+      "name": "ads1115Read with a negative raw value",
+      "valid": true,
+      "op": "ads1115Read",
+      "message": {
+        "id": 8,
+        "result": {
+          "readings": {
+            "raw": -32768,
+            "voltage": -4.096
+          }
+        }
+      }
+    },
+    {
+      "name": "pca9685Write",
+      "valid": true,
+      "op": "pca9685Write",
+      "message": {
+        "id": 11,
+        "result": {
+          "address": "0x40",
+          "pin": 0,
+          "value": 75
+        }
+      }
+    },
+    {
+      "name": "updateBegin",
+      "valid": true,
+      "op": "updateBegin",
+      "message": {
+        "id": 13,
+        "result": {}
+      }
+    },
+    {
+      "name": "updateChunk",
+      "valid": true,
+      "op": "updateChunk",
+      "message": {
+        "id": 16,
+        "result": {
+          "received": 3
+        }
+      }
+    },
+    {
+      "name": "updateEnd",
+      "valid": true,
+      "op": "updateEnd",
+      "message": {
+        "id": 18,
+        "result": {}
+      }
+    },
+    {
+      "name": "not_found error",
+      "valid": true,
+      "op": "bme280Read",
+      "message": {
+        "id": 6,
+        "error": {
+          "code": "not_found",
+          "message": "BME280 not found at address 0x76"
+        }
+      }
+    },
+    {
+      "name": "device_error error",
+      "valid": true,
+      "op": "ds18b20Read",
+      "message": {
+        "id": 4,
+        "error": {
+          "code": "device_error",
+          "message": "DS18B20 returned an invalid reading"
+        }
+      }
+    },
+    {
+      "name": "busy error",
+      "valid": true,
+      "op": "updateBegin",
+      "message": {
+        "id": 13,
+        "error": {
+          "code": "busy",
+          "message": "An update is already in progress"
+        }
+      }
+    },
+    {
+      "name": "updateEnd failing the hash check",
+      "valid": true,
+      "op": "updateEnd",
+      "message": {
+        "id": 18,
+        "error": {
+          "code": "device_error",
+          "message": "The firmware SHA-256 does not match the update"
+        }
+      }
+    },
+    {
+      "name": "invalid_params error",
+      "valid": true,
+      "op": "pca9685Write",
+      "message": {
+        "id": 35,
+        "error": {
+          "code": "invalid_params",
+          "message": "value must be between 0 and 100"
+        }
+      }
+    },
+    {
+      "name": "a rejection of a request whose id could not be read",
+      "valid": true,
+      "op": null,
+      "message": {
+        "id": null,
+        "error": {
+          "code": "malformed",
+          "message": "not valid JSON"
+        }
+      }
+    },
+    {
+      "name": "malformed JSON",
+      "valid": false,
+      "op": "ping",
+      "reason": "malformed",
+      "id": null,
+      "text": "{\"id\": 2, \"result\": {}"
+    },
+    {
+      "name": "a JSON array",
+      "valid": false,
+      "op": "ping",
+      "reason": "malformed",
+      "id": null,
+      "text": "[]"
+    },
+    {
+      "name": "both result and error",
+      "valid": false,
+      "op": "ping",
+      "reason": "malformed",
+      "id": 2,
+      "message": {
+        "id": 2,
+        "result": {},
+        "error": {
+          "code": "busy",
+          "message": ""
+        }
+      }
+    },
+    {
+      "name": "neither result nor error",
+      "valid": false,
+      "op": "ping",
+      "reason": "malformed",
+      "id": 2,
+      "message": {
+        "id": 2
+      }
+    },
+    {
+      "name": "missing id",
+      "valid": false,
+      "op": "ping",
+      "reason": "malformed",
+      "id": null,
+      "message": {
+        "result": {}
+      }
+    },
+    {
+      "name": "a null id on a result",
+      "valid": false,
+      "op": "ping",
+      "reason": "malformed",
+      "id": null,
+      "message": {
+        "id": null,
+        "result": {}
+      }
+    },
+    {
+      "name": "a reply no request is waiting for",
+      "valid": false,
+      "op": null,
+      "reason": "unexpected_reply",
+      "id": 99,
+      "message": {
+        "id": 99,
+        "result": {}
+      }
+    },
+    {
+      "name": "an unknown error code",
+      "valid": false,
+      "op": "ping",
+      "reason": "invalid_error",
+      "id": 2,
+      "message": {
+        "id": 2,
+        "error": {
+          "code": "teapot",
+          "message": "short and stout"
+        }
+      }
+    },
+    {
+      "name": "an error without a message",
+      "valid": false,
+      "op": "ping",
+      "reason": "invalid_error",
+      "id": 2,
+      "message": {
+        "id": 2,
+        "error": {
+          "code": "busy"
+        }
+      }
+    },
+    {
+      "name": "an error that is a string",
+      "valid": false,
+      "op": "ping",
+      "reason": "invalid_error",
+      "id": 2,
+      "message": {
+        "id": 2,
+        "error": "busy"
+      }
+    },
+    {
+      "name": "a result that is not an object",
+      "valid": false,
+      "op": "ping",
+      "reason": "invalid_result",
+      "id": 2,
+      "message": {
+        "id": 2,
+        "result": "pong"
+      }
+    },
+    {
+      "name": "hello without a version",
+      "valid": false,
+      "op": "hello",
+      "reason": "invalid_result",
+      "id": 1,
+      "message": {
+        "id": 1,
+        "result": {
+          "protocol": 1,
+          "hostName": "sproot-device-a1b2c3"
+        }
+      }
+    },
+    {
+      "name": "hello with protocol 0",
+      "valid": false,
+      "op": "hello",
+      "reason": "invalid_result",
+      "id": 1,
+      "message": {
+        "id": 1,
+        "result": {
+          "version": "1.4.0",
+          "protocol": 0,
+          "hostName": "sproot-device-a1b2c3"
+        }
+      }
+    },
+    {
+      "name": "ds18b20Addresses with a short address",
+      "valid": false,
+      "op": "ds18b20Addresses",
+      "reason": "invalid_result",
+      "id": 3,
+      "message": {
+        "id": 3,
+        "result": {
+          "addresses": ["28ff"]
+        }
+      }
+    },
+    {
+      "name": "ds18b20Read with a string temperature",
+      "valid": false,
+      "op": "ds18b20Read",
+      "reason": "invalid_result",
+      "id": 4,
+      "message": {
+        "id": 4,
+        "result": {
+          "address": "28ff641e0f00008a",
+          "temperature": "21.5"
+        }
+      }
+    },
+    {
+      "name": "bme280Read without pressure",
+      "valid": false,
+      "op": "bme280Read",
+      "reason": "invalid_result",
+      "id": 6,
+      "message": {
+        "id": 6,
+        "result": {
+          "readings": {
+            "temperature": 22.41,
+            "humidity": 55.2
+          }
+        }
+      }
+    },
+    {
+      "name": "bme280Read with flat readings",
+      "valid": false,
+      "op": "bme280Read",
+      "reason": "invalid_result",
+      "id": 6,
+      "message": {
+        "id": 6,
+        "result": {
+          "temperature": 22.41,
+          "humidity": 55.2,
+          "pressure": 1013.25
+        }
+      }
+    },
+    {
+      "name": "ads1115Read with raw above 16 bits",
+      "valid": false,
+      "op": "ads1115Read",
+      "reason": "invalid_result",
+      "id": 8,
+      "message": {
+        "id": 8,
+        "result": {
+          "readings": {
+            "raw": 32768,
+            "voltage": 4.096
+          }
+        }
+      }
+    },
+    {
+      "name": "pca9685Write with value 101",
+      "valid": false,
+      "op": "pca9685Write",
+      "reason": "invalid_result",
+      "id": 11,
+      "message": {
+        "id": 11,
+        "result": {
+          "address": "0x40",
+          "pin": 0,
+          "value": 101
+        }
+      }
+    },
+    {
+      "name": "pca9685Failsafe",
+      "valid": true,
+      "op": "pca9685Failsafe",
+      "message": {
+        "id": 52,
+        "result": {
+          "address": "0x40",
+          "pin": 0,
+          "value": 0
+        }
+      }
+    },
+    {
+      "name": "pca9685Failsafe that holds",
+      "valid": true,
+      "op": "pca9685Failsafe",
+      "message": {
+        "id": 53,
+        "result": {
+          "address": "0x7f",
+          "pin": 15,
+          "value": null
+        }
+      }
+    },
+    {
+      "name": "pca9685FailsafeClear",
+      "valid": true,
+      "op": "pca9685FailsafeClear",
+      "message": {
+        "id": 65,
+        "result": {}
+      }
+    },
+    {
+      "name": "pca9685FailsafeClear with a result that is not an object",
+      "valid": false,
+      "op": "pca9685FailsafeClear",
+      "reason": "invalid_result",
+      "id": 65,
+      "message": {
+        "id": 65,
+        "result": true
+      }
+    },
+    {
+      "name": "pca9685Failsafe with value 101",
+      "valid": false,
+      "op": "pca9685Failsafe",
+      "reason": "invalid_result",
+      "id": 52,
+      "message": {
+        "id": 52,
+        "result": {
+          "address": "0x40",
+          "pin": 0,
+          "value": 101
+        }
+      }
+    },
+    {
+      "name": "updateChunk result without received",
+      "valid": false,
+      "reason": "invalid_result",
+      "id": 16,
+      "op": "updateChunk",
+      "message": {
+        "id": 16,
+        "result": {}
+      }
+    },
+    {
+      "name": "updateChunk result with received 0",
+      "valid": false,
+      "reason": "invalid_result",
+      "id": 16,
+      "op": "updateChunk",
+      "message": {
+        "id": 16,
+        "result": {
+          "received": 0
+        }
+      }
+    }
+  ],
+  "events": [
+    {
+      "name": "outputsReset",
+      "valid": true,
+      "message": {
+        "event": "outputsReset",
+        "address": "0x40"
+      }
+    },
+    {
+      "name": "malformed JSON",
+      "valid": false,
+      "reason": "malformed",
+      "id": null,
+      "text": "{\"event\": \"reading\""
+    },
+    {
+      "name": "event is not a string",
+      "valid": false,
+      "reason": "malformed",
+      "id": null,
+      "message": {
+        "event": 1
+      }
+    },
+    {
+      "name": "unknown event",
+      "valid": false,
+      "reason": "unknown_event",
+      "id": null,
+      "message": {
+        "event": "reading",
+        "value": 21.5
+      }
+    },
+    {
+      "name": "outputsReset at 0x3f",
+      "valid": false,
+      "reason": "invalid_event",
+      "id": null,
+      "message": {
+        "event": "outputsReset",
+        "address": "0x3f"
+      }
+    },
+    {
+      "name": "outputsReset missing address",
+      "valid": false,
+      "reason": "invalid_event",
+      "id": null,
+      "message": {
+        "event": "outputsReset"
+      }
+    }
+  ],
+  "serialCommands": [
+    {
+      "name": "identify",
+      "valid": true,
+      "text": "@sproot {\"v\":1,\"id\":1,\"op\":\"identify\"}"
+    },
+    {
+      "name": "provision",
+      "valid": true,
+      "text": "@sproot {\"v\":1,\"id\":2,\"op\":\"provision\",\"ssid\":\"Greenhouse\",\"pass\":\"hunter2hunter2\",\"key\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\",\"apPassword\":\"sproot-setup-1\"}"
+    },
+    {
+      "name": "provision for an open network",
+      "valid": true,
+      "text": "@sproot {\"v\":1,\"id\":3,\"op\":\"provision\",\"ssid\":\"Greenhouse\",\"pass\":\"\",\"key\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\",\"apPassword\":\"sproot-setup-1\"}"
+    },
+    {
+      "name": "provision with an upper-case key and a 32-byte ssid",
+      "valid": true,
+      "text": "@sproot {\"v\":1,\"id\":4,\"op\":\"provision\",\"ssid\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"pass\":\"hunter2hunter2\",\"key\":\"0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF\",\"apPassword\":\"sproot-setup-1\"}"
+    },
+    {
+      "name": "provision with 63-character passwords",
+      "valid": true,
+      "text": "@sproot {\"v\":1,\"id\":5,\"op\":\"provision\",\"ssid\":\"Greenhouse\",\"pass\":\"ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp\",\"key\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\",\"apPassword\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}"
+    },
+    {
+      "name": "provision keeping the saved Wi-Fi details",
+      "valid": true,
+      "text": "@sproot {\"v\":1,\"id\":21,\"op\":\"provision\",\"key\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\",\"apPassword\":\"sproot-setup-1\"}"
+    },
+    {
+      "name": "provision with an ssid and no pass",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 22,
+      "text": "@sproot {\"v\":1,\"id\":22,\"op\":\"provision\",\"ssid\":\"Greenhouse\",\"key\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\",\"apPassword\":\"sproot-setup-1\"}"
+    },
+    {
+      "name": "provision with a pass and no ssid",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 23,
+      "text": "@sproot {\"v\":1,\"id\":23,\"op\":\"provision\",\"pass\":\"hunter2hunter2\",\"key\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\",\"apPassword\":\"sproot-setup-1\"}"
+    },
+    {
+      "name": "reset",
+      "valid": true,
+      "text": "@sproot {\"v\":1,\"id\":6,\"op\":\"reset\"}"
+    },
+    {
+      "name": "a line ending in CRLF",
+      "valid": true,
+      "text": "@sproot {\"v\":1,\"id\":7,\"op\":\"identify\"}\r\n"
+    },
+    {
+      "name": "no prefix",
+      "valid": false,
+      "reason": "malformed",
+      "id": null,
+      "text": "{\"v\":1,\"id\":1,\"op\":\"identify\"}"
+    },
+    {
+      "name": "prefix without a space",
+      "valid": false,
+      "reason": "malformed",
+      "id": null,
+      "text": "@sproot{\"v\":1,\"id\":1,\"op\":\"identify\"}"
+    },
+    {
+      "name": "malformed JSON",
+      "valid": false,
+      "reason": "malformed",
+      "id": null,
+      "text": "@sproot {\"v\":1,\"id\":1,"
+    },
+    {
+      "name": "longer than 512 bytes",
+      "valid": false,
+      "reason": "malformed",
+      "id": null,
+      "text": "@sproot {\"v\":1,\"id\":8,\"op\":\"provision\",\"ssid\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"pass\":\"hunter2hunter2\",\"key\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\",\"apPassword\":\"sproot-setup-1\"}"
+    },
+    {
+      "name": "missing id",
+      "valid": false,
+      "reason": "malformed",
+      "id": null,
+      "text": "@sproot {\"v\":1,\"op\":\"identify\"}"
+    },
+    {
+      "name": "missing v",
+      "valid": false,
+      "reason": "malformed",
+      "id": 9,
+      "text": "@sproot {\"id\":9,\"op\":\"identify\"}"
+    },
+    {
+      "name": "v 2",
+      "valid": false,
+      "reason": "unsupported_version",
+      "id": 10,
+      "text": "@sproot {\"v\":2,\"id\":10,\"op\":\"identify\"}"
+    },
+    {
+      "name": "unknown command",
+      "valid": false,
+      "reason": "unknown_op",
+      "id": 11,
+      "text": "@sproot {\"v\":1,\"id\":11,\"op\":\"format\"}"
+    },
+    {
+      "name": "provision with an empty ssid",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 12,
+      "text": "@sproot {\"v\":1,\"id\":12,\"op\":\"provision\",\"ssid\":\"\",\"pass\":\"hunter2hunter2\",\"key\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\",\"apPassword\":\"sproot-setup-1\"}"
+    },
+    {
+      "name": "provision with a 33-byte ssid",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 13,
+      "text": "@sproot {\"v\":1,\"id\":13,\"op\":\"provision\",\"ssid\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"pass\":\"hunter2hunter2\",\"key\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\",\"apPassword\":\"sproot-setup-1\"}"
+    },
+    {
+      "name": "provision with a 7-character password",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 14,
+      "text": "@sproot {\"v\":1,\"id\":14,\"op\":\"provision\",\"ssid\":\"Greenhouse\",\"pass\":\"ppppppp\",\"key\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\",\"apPassword\":\"sproot-setup-1\"}"
+    },
+    {
+      "name": "provision with a 64-character password",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 15,
+      "text": "@sproot {\"v\":1,\"id\":15,\"op\":\"provision\",\"ssid\":\"Greenhouse\",\"pass\":\"pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp\",\"key\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\",\"apPassword\":\"sproot-setup-1\"}"
+    },
+    {
+      "name": "provision with a 63-character key",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 16,
+      "text": "@sproot {\"v\":1,\"id\":16,\"op\":\"provision\",\"ssid\":\"Greenhouse\",\"pass\":\"hunter2hunter2\",\"key\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcde\",\"apPassword\":\"sproot-setup-1\"}"
+    },
+    {
+      "name": "provision with a non-hex key",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 17,
+      "text": "@sproot {\"v\":1,\"id\":17,\"op\":\"provision\",\"ssid\":\"Greenhouse\",\"pass\":\"hunter2hunter2\",\"key\":\"gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg\",\"apPassword\":\"sproot-setup-1\"}"
+    },
+    {
+      "name": "provision missing the key",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 18,
+      "text": "@sproot {\"v\":1,\"id\":18,\"op\":\"provision\",\"ssid\":\"Greenhouse\",\"pass\":\"hunter2hunter2\",\"apPassword\":\"sproot-setup-1\"}"
+    },
+    {
+      "name": "provision with a 7-character hotspot password",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 19,
+      "text": "@sproot {\"v\":1,\"id\":19,\"op\":\"provision\",\"ssid\":\"Greenhouse\",\"pass\":\"hunter2hunter2\",\"key\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\",\"apPassword\":\"aaaaaaa\"}"
+    },
+    {
+      "name": "provision with no hotspot password",
+      "valid": false,
+      "reason": "invalid_params",
+      "id": 20,
+      "text": "@sproot {\"v\":1,\"id\":20,\"op\":\"provision\",\"ssid\":\"Greenhouse\",\"pass\":\"hunter2hunter2\",\"key\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\",\"apPassword\":\"\"}"
+    }
+  ],
+  "serialReplies": [
+    {
+      "name": "identify",
+      "valid": true,
+      "command": "identify",
+      "text": "@sproot {\"v\":1,\"id\":1,\"result\":{\"hostName\":\"sproot-device-a1b2c3\",\"version\":\"1.4.0\",\"protocol\":1}}"
+    },
+    {
+      "name": "provision",
+      "valid": true,
+      "command": "provision",
+      "text": "@sproot {\"v\":1,\"id\":2,\"result\":{}}"
+    },
+    {
+      "name": "provision rejected",
+      "valid": true,
+      "command": "provision",
+      "text": "@sproot {\"v\":1,\"id\":12,\"error\":{\"code\":\"invalid_params\",\"message\":\"ssid must be 1 to 32 bytes\"}}"
+    },
+    {
+      "name": "reset",
+      "valid": true,
+      "command": "reset",
+      "text": "@sproot {\"v\":1,\"id\":6,\"result\":{}}"
+    },
+    {
+      "name": "a rejection of a command whose id could not be read",
+      "valid": true,
+      "command": "identify",
+      "text": "@sproot {\"v\":1,\"id\":null,\"error\":{\"code\":\"malformed\",\"message\":\"not valid JSON\"}}"
+    },
+    {
+      "name": "log output",
+      "valid": false,
+      "command": "identify",
+      "reason": "malformed",
+      "id": null,
+      "text": "Attempting to connect to Greenhouse..."
+    },
+    {
+      "name": "identify with a saved network",
+      "valid": true,
+      "command": "identify",
+      "text": "@sproot {\"v\":1,\"id\":1,\"result\":{\"hostName\":\"sproot-device-a1b2c3\",\"version\":\"1.4.0\",\"protocol\":1,\"ssid\":\"Greenhouse\"}}"
+    },
+    {
+      "name": "identify with no saved network",
+      "valid": true,
+      "command": "identify",
+      "text": "@sproot {\"v\":1,\"id\":1,\"result\":{\"hostName\":\"sproot-device-a1b2c3\",\"version\":\"1.4.0\",\"protocol\":1,\"ssid\":\"\"}}"
+    },
+    {
+      "name": "identify with a numeric ssid",
+      "valid": false,
+      "command": "identify",
+      "reason": "invalid_result",
+      "id": 1,
+      "text": "@sproot {\"v\":1,\"id\":1,\"result\":{\"hostName\":\"sproot-device-a1b2c3\",\"version\":\"1.4.0\",\"protocol\":1,\"ssid\":5}}"
+    },
+    {
+      "name": "identify with a 33-byte ssid",
+      "valid": false,
+      "command": "identify",
+      "reason": "invalid_result",
+      "id": 1,
+      "text": "@sproot {\"v\":1,\"id\":1,\"result\":{\"hostName\":\"sproot-device-a1b2c3\",\"version\":\"1.4.0\",\"protocol\":1,\"ssid\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}}"
+    },
+    {
+      "name": "identify without a protocol",
+      "valid": false,
+      "command": "identify",
+      "reason": "invalid_result",
+      "id": 1,
+      "text": "@sproot {\"v\":1,\"id\":1,\"result\":{\"hostName\":\"sproot-device-a1b2c3\",\"version\":\"1.4.0\"}}"
+    },
+    {
+      "name": "v 2",
+      "valid": false,
+      "command": "reset",
+      "reason": "unsupported_version",
+      "id": 1,
+      "text": "@sproot {\"v\":2,\"id\":1,\"result\":{}}"
+    },
+    {
+      "name": "both result and error",
+      "valid": false,
+      "command": "provision",
+      "reason": "malformed",
+      "id": 2,
+      "text": "@sproot {\"v\":1,\"id\":2,\"result\":{},\"error\":{\"code\":\"busy\",\"message\":\"\"}}"
+    },
+    {
+      "name": "an unknown error code",
+      "valid": false,
+      "command": "provision",
+      "reason": "invalid_error",
+      "id": 2,
+      "text": "@sproot {\"v\":1,\"id\":2,\"error\":{\"code\":\"nope\",\"message\":\"\"}}"
+    }
+  ]
+}

@@ -10,7 +10,7 @@ import { assert } from "chai";
 import * as sinon from "sinon";
 import winston from "winston";
 import { Models } from "@sproot/common/outputs/Models";
-import { MdnsService } from "../../../system/MdnsService";
+import { ESP32ConnectionRegistry } from "../../../esp32/ESP32ConnectionRegistry";
 import { OutputGroup } from "../../OutputGroup";
 import { MemoryEventBus } from "../../../eventbus/MemoryEventBus";
 
@@ -46,6 +46,9 @@ const createMockSubcontrollersRepo = (): ISubcontrollersRepository => ({
   addAsync: async () => 0,
   updateAsync: async () => 0,
   deleteAsync: async () => 0,
+  setPendingDeviceKeyAsync: async () => 0,
+  promotePendingDeviceKeyAsync: async () => 0,
+  confirmPendingHotspotPasswordAsync: async () => 0,
 });
 
 const mockOutputsRepo = createMockOutputsRepo();
@@ -58,7 +61,7 @@ describe("OutputList.ts tests", function () {
   });
   describe("initializeOrRegnerateAsync", function () {
     it("should create, update, and delete outputs.", async function () {
-      const mockMdnsService = sinon.createStubInstance(MdnsService);
+      const esp32Connections = sinon.createStubInstance(ESP32ConnectionRegistry);
       sinon.createStubInstance(Pca9685Driver);
 
       const getAllAsyncStub = sinon.stub(mockOutputsRepo, "getAllAsync").resolves([
@@ -153,7 +156,7 @@ describe("OutputList.ts tests", function () {
         mockOutputsRepo,
         mockOutputActionsRepo,
         mockSubcontrollersRepo,
-        mockMdnsService,
+        esp32Connections,
         5,
         5,
         5,
@@ -221,9 +224,67 @@ describe("OutputList.ts tests", function () {
     });
   });
 
+  describe("failsafe value", function () {
+    it("updates the failsafe value when it, isPwm or isInvertedPwm changes", async function () {
+      const esp32Connections = sinon.createStubInstance(ESP32ConnectionRegistry);
+      sinon.createStubInstance(Pca9685Driver);
+      const output: SDBOutput = {
+        id: 1,
+        model: Models.PCA9685,
+        subcontrollerId: null,
+        address: "0x40",
+        name: "test output 1",
+        pin: "0",
+        deviceZoneId: null,
+        parentOutputId: null,
+        isPwm: true,
+        isInvertedPwm: false,
+        color: "red",
+        automationTimeout: 30,
+        failsafeValue: 0,
+      };
+      const getAllAsyncStub = sinon.stub(mockOutputsRepo, "getAllAsync").resolves([output]);
+      const logger = {
+        info: () => {},
+        error: () => {},
+        debug: () => {},
+        verbose: () => {},
+        startTimer: () => ({ done: () => {} }) as winston.Profiler,
+      } as unknown as winston.Logger;
+      await using outputList = await OutputList.createInstanceAsync(
+        new MemoryEventBus(logger),
+        mockOutputsRepo,
+        mockOutputActionsRepo,
+        mockSubcontrollersRepo,
+        esp32Connections,
+        5,
+        5,
+        5,
+        logger,
+      );
+      const updateFailsafeValue = sinon.spy(outputList.outputs["1"]!, "updateFailsafeValue");
+
+      await outputList.regenerateAsync();
+      assert.isTrue(updateFailsafeValue.notCalled);
+
+      getAllAsyncStub.resolves([{ ...output, failsafeValue: null }]);
+      await outputList.regenerateAsync();
+      assert.deepEqual(updateFailsafeValue.args, [[null]]);
+      assert.isNull(outputList.outputs["1"]!.failsafeValue);
+
+      getAllAsyncStub.resolves([{ ...output, failsafeValue: null, isInvertedPwm: true }]);
+      await outputList.regenerateAsync();
+      assert.deepEqual(updateFailsafeValue.args, [[null], [null]]);
+
+      getAllAsyncStub.resolves([{ ...output, failsafeValue: null, isPwm: false }]);
+      await outputList.regenerateAsync();
+      assert.equal(updateFailsafeValue.callCount, 3);
+    });
+  });
+
   describe("outputData", function () {
     it("should return output data (no functions)", async function () {
-      const mockMdnsService = sinon.createStubInstance(MdnsService);
+      const esp32Connections = sinon.createStubInstance(ESP32ConnectionRegistry);
       sinon.createStubInstance(Pca9685Driver);
 
       sinon.stub(mockOutputsRepo, "getAllAsync").resolves([
@@ -254,7 +315,7 @@ describe("OutputList.ts tests", function () {
         mockOutputsRepo,
         mockOutputActionsRepo,
         mockSubcontrollersRepo,
-        mockMdnsService,
+        esp32Connections,
         5,
         5,
         5,
@@ -273,7 +334,7 @@ describe("OutputList.ts tests", function () {
 
   describe("dispose", function () {
     it("should dispose of all outputs", async function () {
-      const mockMdnsService = sinon.createStubInstance(MdnsService);
+      const esp32Connections = sinon.createStubInstance(ESP32ConnectionRegistry);
       sinon.createStubInstance(Pca9685Driver);
 
       sinon.stub(Pca9685Driver.prototype, "dispose").callsFake(() => {});
@@ -333,7 +394,7 @@ describe("OutputList.ts tests", function () {
         mockOutputsRepo,
         mockOutputActionsRepo,
         mockSubcontrollersRepo,
-        mockMdnsService,
+        esp32Connections,
         5,
         5,
         5,

@@ -2,6 +2,13 @@ import { assert } from "chai";
 import request from "supertest";
 import { validateMiddlewareValues, validateRequestIdHeader } from "../utils";
 import { app, server } from "../setup";
+import sinon from "sinon";
+import { createHash } from "node:crypto";
+import { FakeDevice } from "../../esp32/test/FakeDevice";
+import { ESP32ConnectionRegistry } from "../../esp32/ESP32ConnectionRegistry";
+import { MdnsService } from "../../system/MdnsService";
+import { FirmwareManager } from "../../system/FirmwareManager";
+import { DI_KEYS } from "../../utils/DependencyInjectionConstants";
 
 describe("API Tests", function () {
   this.timeout(5000);
@@ -39,7 +46,210 @@ describe("API Tests", function () {
         assert.equal(subcontrollers[0].name, "Test Device");
         assert.equal(subcontrollers[0].hostName, "sproot-device-8af4.local");
         assert.equal(subcontrollers[0].type, "ESP32");
-        assert.isString(subcontrollers[0].secureToken);
+        assert.isNull(subcontrollers[0].deviceKey);
+        assert.isNull(subcontrollers[0].pendingDeviceKey);
+        assert.isNull(subcontrollers[0].hotspotPassword);
+      });
+
+      it("should return 400 when fields are missing", async () => {
+        const response = await request(server)
+          .post("/api/v2/subcontrollers")
+          .send({ name: "No Host Name" })
+          .expect(400);
+        validateMiddlewareValues(response);
+      });
+    });
+
+    describe("POST esp32/adopt", async () => {
+      it("should return 201 and create a subcontroller holding a pending key", async () => {
+        const response = await request(server)
+          .post("/api/v2/subcontrollers/esp32/adopt")
+          .send({ hostName: "sproot-adopt-1", version: "1.0.0", protocol: 1, name: "Shed" })
+          .expect(201);
+        validateMiddlewareValues(response);
+        const { id, key, apPassword } = response.body["content"].data;
+        assert.match(key, /^[0-9a-f]{64}$/);
+        assert.isString(apPassword);
+        assert.isAtLeast(apPassword.length, 8);
+
+        try {
+          const created = (await app.get("sprootDB").subcontrollers.getAllAsync()).find(
+            (device: { id: number }) => device.id === id,
+          );
+          assert.equal(created.name, "Shed");
+          assert.equal(created.hostName, "sproot-adopt-1.local");
+          assert.equal(created.type, "ESP32");
+          assert.isNull(created.deviceKey);
+          assert.equal(created.pendingDeviceKey, key);
+          assert.isNull(created.hotspotPassword);
+          assert.equal(created.pendingHotspotPassword, apPassword);
+
+          const listed = await request(server).get("/api/v2/subcontrollers").expect(200);
+          const recognized = listed.body["content"].data.recognized.find(
+            (device: { id: number }) => device.id === id,
+          );
+          assert.notProperty(recognized, "deviceKey");
+          assert.notProperty(recognized, "pendingDeviceKey");
+          assert.notProperty(recognized, "hotspotPassword");
+          assert.notProperty(recognized, "pendingHotspotPassword");
+        } finally {
+          await request(server).delete(`/api/v2/subcontrollers/${id}`).expect(200);
+        }
+      });
+
+      it("should return 200 and give an adopted subcontroller a new pending key", async () => {
+        const first = await request(server)
+          .post("/api/v2/subcontrollers/esp32/adopt")
+          .send({ hostName: "sproot-adopt-2", version: "1.0.0", protocol: 1 })
+          .expect(201);
+        const { id, key, apPassword } = first.body["content"].data;
+
+        try {
+          await app.get("sprootDB").subcontrollers.promotePendingDeviceKeyAsync(id, key);
+          const second = await request(server)
+            .post("/api/v2/subcontrollers/esp32/adopt")
+            .send({ hostName: "sproot-adopt-2.local", version: "1.0.1", protocol: 1 })
+            .expect(200);
+          validateMiddlewareValues(second);
+          const readopted = second.body["content"].data;
+          assert.equal(readopted.id, id);
+          assert.notEqual(readopted.key, key);
+
+          const devices = (await app.get("sprootDB").subcontrollers.getAllAsync()).filter(
+            (device: { hostName: string }) => device.hostName === "sproot-adopt-2.local",
+          );
+          assert.lengthOf(devices, 1);
+          assert.equal(devices[0].name, "sproot-adopt-2");
+          assert.equal(devices[0].deviceKey, key);
+          assert.equal(devices[0].pendingDeviceKey, readopted.key);
+          assert.equal(
+            devices[0].hotspotPassword,
+            apPassword,
+            "the device keeps its hotspot password until it accepts the new one",
+          );
+          assert.equal(devices[0].pendingHotspotPassword, readopted.apPassword);
+        } finally {
+          await request(server).delete(`/api/v2/subcontrollers/${id}`).expect(200);
+        }
+      });
+
+      it("should return 400 for invalid fields without creating a subcontroller", async () => {
+        const before = (await app.get("sprootDB").subcontrollers.getAllAsync()).length;
+        for (const body of [
+          {},
+          { hostName: "", version: "1.0.0", protocol: 1 },
+          { hostName: "sproot-adopt-3", protocol: 1 },
+          { hostName: "sproot-adopt-3", version: "1.0.0", protocol: 2 },
+          { hostName: "sproot-adopt-3", version: "1.0.0", protocol: "1" },
+        ]) {
+          const response = await request(server)
+            .post("/api/v2/subcontrollers/esp32/adopt")
+            .send(body)
+            .expect(400);
+          validateMiddlewareValues(response);
+        }
+        assert.lengthOf(await app.get("sprootDB").subcontrollers.getAllAsync(), before);
+      });
+    });
+
+    describe("POST esp32/provisioned", async () => {
+      async function adoptAsync(hostName: string): Promise<{ id: number; apPassword: string }> {
+        const adopted = await request(server)
+          .post("/api/v2/subcontrollers/esp32/adopt")
+          .send({ hostName, version: "1.0.0", protocol: 1 })
+          .expect((response) => assert.oneOf(response.status, [200, 201]));
+        return adopted.body["content"].data;
+      }
+
+      async function hotspotPasswordsAsync(id: number) {
+        const device = (await app.get("sprootDB").subcontrollers.getAllAsync()).find(
+          (device: { id: number }) => device.id === id,
+        );
+        return {
+          hotspotPassword: device.hotspotPassword,
+          pendingHotspotPassword: device.pendingHotspotPassword,
+        };
+      }
+
+      it("should return 200 and confirm the pending hotspot password, then again without a change", async () => {
+        const { id, apPassword } = await adoptAsync("sproot-provisioned-1");
+        try {
+          const response = await request(server)
+            .post(`/api/v2/subcontrollers/${id}/esp32/provisioned`)
+            .send({ apPassword })
+            .expect(200);
+          validateMiddlewareValues(response);
+          assert.deepEqual(response.body["content"].data, { confirmed: true });
+          assert.deepEqual(await hotspotPasswordsAsync(id), {
+            hotspotPassword: apPassword,
+            pendingHotspotPassword: null,
+          });
+
+          await request(server)
+            .post(`/api/v2/subcontrollers/${id}/esp32/provisioned`)
+            .send({ apPassword })
+            .expect(200);
+        } finally {
+          await request(server).delete(`/api/v2/subcontrollers/${id}`).expect(200);
+        }
+      });
+
+      it("should keep the old hotspot password when a setup is never confirmed", async () => {
+        const first = await adoptAsync("sproot-provisioned-2");
+        try {
+          await request(server)
+            .post(`/api/v2/subcontrollers/${first.id}/esp32/provisioned`)
+            .send({ apPassword: first.apPassword })
+            .expect(200);
+          const second = await adoptAsync("sproot-provisioned-2");
+
+          const response = await request(server)
+            .get(`/api/v2/subcontrollers/${first.id}/hotspot-password`)
+            .expect(200);
+          assert.deepEqual(response.body["content"].data, { hotspotPassword: first.apPassword });
+          assert.deepEqual(await hotspotPasswordsAsync(first.id), {
+            hotspotPassword: first.apPassword,
+            pendingHotspotPassword: second.apPassword,
+          });
+        } finally {
+          await request(server).delete(`/api/v2/subcontrollers/${first.id}`).expect(200);
+        }
+      });
+
+      it("should return 409 for a hotspot password a newer setup replaced", async () => {
+        const first = await adoptAsync("sproot-provisioned-3");
+        try {
+          const second = await adoptAsync("sproot-provisioned-3");
+          const response = await request(server)
+            .post(`/api/v2/subcontrollers/${first.id}/esp32/provisioned`)
+            .send({ apPassword: first.apPassword })
+            .expect(409);
+          validateMiddlewareValues(response);
+          assert.deepEqual(await hotspotPasswordsAsync(first.id), {
+            hotspotPassword: null,
+            pendingHotspotPassword: second.apPassword,
+          });
+        } finally {
+          await request(server).delete(`/api/v2/subcontrollers/${first.id}`).expect(200);
+        }
+      });
+
+      it("should return 404 for a subcontroller that does not exist", async () => {
+        const response = await request(server)
+          .post("/api/v2/subcontrollers/999999/esp32/provisioned")
+          .send({ apPassword: "whatever-pass" })
+          .expect(404);
+        validateMiddlewareValues(response);
+      });
+
+      it("should return 400 for an invalid id or a missing password", async () => {
+        for (const [path, body] of [
+          ["/api/v2/subcontrollers/abc/esp32/provisioned", { apPassword: "whatever-pass" }],
+          [`/api/v2/subcontrollers/${createdSubcontrollerId}/esp32/provisioned`, {}],
+        ] as const) {
+          const response = await request(server).post(path).send(body).expect(400);
+          validateMiddlewareValues(response);
+        }
       });
     });
 
@@ -53,29 +263,102 @@ describe("API Tests", function () {
 
         assert.isFalse(data["online"]);
         assert.isUndefined(data["version"]);
+        assert.equal(data["status"]["state"], "notAdopted");
+      });
+
+      it("should return 404 for a subcontroller that does not exist", async () => {
+        const response = await request(server)
+          .get("/api/v2/subcontrollers/999999/connection-status")
+          .expect(404);
+        validateMiddlewareValues(response);
+      });
+    });
+
+    describe("GET hotspot-password", async () => {
+      it("should return 200 and the hotspot password once the device accepts it", async () => {
+        const adopted = await request(server)
+          .post("/api/v2/subcontrollers/esp32/adopt")
+          .send({ hostName: "sproot-hotspot-1", version: "1.0.0", protocol: 1 })
+          .expect(201);
+        const { id, apPassword } = adopted.body["content"].data;
+
+        try {
+          const before = await request(server)
+            .get(`/api/v2/subcontrollers/${id}/hotspot-password`)
+            .expect(200);
+          validateMiddlewareValues(before);
+          assert.deepEqual(before.body["content"].data, { hotspotPassword: null });
+
+          await request(server)
+            .post(`/api/v2/subcontrollers/${id}/esp32/provisioned`)
+            .send({ apPassword })
+            .expect(200);
+          const response = await request(server)
+            .get(`/api/v2/subcontrollers/${id}/hotspot-password`)
+            .expect(200);
+          assert.deepEqual(response.body["content"].data, { hotspotPassword: apPassword });
+        } finally {
+          await request(server).delete(`/api/v2/subcontrollers/${id}`).expect(200);
+        }
+      });
+
+      it("should return 200 and null for a subcontroller that has not been adopted", async () => {
+        const response = await request(server)
+          .get(`/api/v2/subcontrollers/${createdSubcontrollerId}/hotspot-password`)
+          .expect(200);
+        validateMiddlewareValues(response);
+        assert.deepEqual(response.body["content"].data, { hotspotPassword: null });
+      });
+
+      it("should return 404 for a subcontroller that does not exist", async () => {
+        const response = await request(server)
+          .get("/api/v2/subcontrollers/999999/hotspot-password")
+          .expect(404);
+        validateMiddlewareValues(response);
+      });
+
+      it("should return 400 for an invalid id", async () => {
+        const response = await request(server)
+          .get("/api/v2/subcontrollers/abc/hotspot-password")
+          .expect(400);
+        validateMiddlewareValues(response);
       });
     });
 
     describe("PATCH", async () => {
       it("should return a 200 and update a subcontroller in the database", async () => {
         let subcontrollers = await app.get("sprootDB").subcontrollers.getAllAsync();
-        const secureToken = subcontrollers[0].secureToken;
         assert.lengthOf(subcontrollers, 1);
         assert.equal(subcontrollers[0].name, "Test Device");
+        const connections = app.get(DI_KEYS.ESP32Connections) as ESP32ConnectionRegistry;
+        const connection = connections.get(createdSubcontrollerId);
+        assert.isDefined(connection);
 
-        await request(server)
+        const response = await request(server)
           .patch(`/api/v2/subcontrollers/${createdSubcontrollerId}`)
           .send({
             name: "Updated Test Device",
           })
           .expect(200);
+        assert.notProperty(response.body["content"].data, "deviceKey");
 
         subcontrollers = await app.get("sprootDB").subcontrollers.getAllAsync();
         assert.lengthOf(subcontrollers, 1);
         assert.equal(subcontrollers[0].name, "Updated Test Device");
         assert.equal(subcontrollers[0].hostName, "sproot-device-8af4.local");
         assert.equal(subcontrollers[0].type, "ESP32");
-        assert.equal(subcontrollers[0].secureToken, secureToken);
+        assert.strictEqual(
+          connections.get(createdSubcontrollerId),
+          connection,
+          "a rename keeps the connection, and any update running over it",
+        );
+      });
+
+      it("should return 404 for a subcontroller that does not exist", async () => {
+        await request(server)
+          .patch("/api/v2/subcontrollers/999999")
+          .send({ name: "Missing" })
+          .expect(404);
       });
     });
 
@@ -91,6 +374,346 @@ describe("API Tests", function () {
         subcontrollers = await app.get("sprootDB").subcontrollers.getAllAsync();
         assert.lengthOf(subcontrollers, 0);
       });
+
+      it("should return 404 for a subcontroller that does not exist", async () => {
+        await request(server).delete("/api/v2/subcontrollers/999999").expect(404);
+      });
+    });
+
+    describe("firmware/esp32/ota-update", async () => {
+      const OTHER_KEY = "5a".repeat(32);
+      let sandbox: sinon.SinonSandbox;
+      let device: FakeDevice | null = null;
+      let deviceId: number | null = null;
+
+      beforeEach(() => {
+        sandbox = sinon.createSandbox();
+      });
+
+      afterEach(async () => {
+        sandbox.restore();
+        if (deviceId != null) {
+          await request(server).delete(`/api/v2/subcontrollers/${deviceId}`).expect(200);
+          deviceId = null;
+        }
+        await device?.closeAsync();
+        device = null;
+      });
+
+      /** Adopts an ESP32, points its host name at a fake device holding its key, and waits for the connection. */
+      async function connectFakeDeviceAsync(
+        hostName: string,
+        version: string,
+      ): Promise<FakeDevice> {
+        const adopted = await request(server)
+          .post("/api/v2/subcontrollers/esp32/adopt")
+          .send({ hostName, version, protocol: 1 })
+          .expect(201);
+        const { id, key } = adopted.body["content"].data;
+        deviceId = id;
+        device = await FakeDevice.startAsync(key);
+        device.version = version;
+        const address = device.address;
+        const mdnsService = app.get(DI_KEYS.MdnsService) as MdnsService;
+        sandbox
+          .stub(mdnsService, "getIPAddressByHostName")
+          .callsFake((name) => (name === `${hostName}.local` ? address : null));
+        await (app.get(DI_KEYS.ESP32Connections) as ESP32ConnectionRegistry).rebuildAsync(id);
+        await waitForStateAsync(id, "connected");
+        return device;
+      }
+
+      async function waitForStateAsync(id: number, state: string): Promise<void> {
+        for (let attempt = 0; attempt < 100; attempt++) {
+          const response = await request(server)
+            .get(`/api/v2/subcontrollers/${id}/connection-status`)
+            .expect(200);
+          if (response.body["content"].data.status?.state === state) {
+            return;
+          }
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+        throw new Error(`subcontroller ${id} did not reach ${state}`);
+      }
+
+      async function updateStatusAsync(id: number) {
+        const response = await request(server)
+          .get(`/api/v2/subcontrollers/firmware/esp32/ota-update/${id}`)
+          .expect(200);
+        validateMiddlewareValues(response);
+        return response.body["content"].data;
+      }
+
+      async function waitForUpdateAsync(
+        id: number,
+        check: (status: { state: string; received?: number }) => boolean,
+        timeoutMs = 2000,
+      ) {
+        const start = Date.now();
+        while (Date.now() - start < timeoutMs) {
+          if (check(await updateStatusAsync(id))) {
+            return;
+          }
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        throw new Error("the update status did not change in time");
+      }
+
+      it("should return 202, then send the published firmware over the connection until the device installs it", async function () {
+        this.timeout(30000);
+        const fake = await connectFakeDeviceAsync("sproot-ota-1", "v0.0.1");
+        const id = deviceId!;
+        assert.equal((await updateStatusAsync(id)).state, "idle");
+
+        const response = await request(server)
+          .post(`/api/v2/subcontrollers/firmware/esp32/ota-update/${id}`)
+          .expect(202);
+        validateMiddlewareValues(response);
+        const manifest = (
+          await request(server).get("/api/v2/subcontrollers/firmware/esp32/manifest").expect(200)
+        ).body["content"].data;
+        assert.equal(response.body["content"].data.update.state, "updating");
+        assert.equal(response.body["content"].data.update.version, manifest.version);
+
+        const begin = fake.requests.find((message) => message.op === "updateBegin")!;
+        assert.equal(begin["size"], manifest.size);
+        assert.equal(begin["sha256"], manifest.sha256);
+
+        await waitForUpdateAsync(id, (status) => status.state !== "updating", 25000);
+        const status = await updateStatusAsync(id);
+        assert.deepInclude(status, {
+          state: "succeeded",
+          version: manifest.version,
+          received: manifest.size,
+          size: manifest.size,
+          message: "Update complete, restarting",
+        });
+        const binary = await request(server)
+          .get("/api/v2/subcontrollers/firmware/esp32/binary")
+          .buffer(true)
+          .parse((res, callback) => {
+            const chunks: Buffer[] = [];
+            res.on("data", (chunk: Buffer) => chunks.push(chunk));
+            res.on("end", () => callback(null, Buffer.concat(chunks)));
+          })
+          .expect(200);
+        assert.isTrue(fake.installed!.equals(binary.body), "the device got the binary served");
+        assert.equal(createHash("sha256").update(fake.installed!).digest("hex"), manifest.sha256);
+      });
+
+      it("should report the device refusing the image partway through", async function () {
+        this.timeout(15000);
+        const fake = await connectFakeDeviceAsync("sproot-ota-7", "v0.0.1");
+        fake.handle = (message) =>
+          message.op === "updateChunk" && message["offset"] === 4096
+            ? {
+                reply: JSON.stringify({
+                  id: message.id,
+                  error: { code: "device_error", message: "Writing the update failed" },
+                }),
+              }
+            : fake.defaultReply(message);
+
+        await request(server)
+          .post(`/api/v2/subcontrollers/firmware/esp32/ota-update/${deviceId}`)
+          .expect(202);
+        await waitForUpdateAsync(deviceId!, (status) => status.state === "failed");
+        assert.deepInclude(await updateStatusAsync(deviceId!), {
+          received: 4096,
+          message: "Writing the update failed",
+        });
+        assert.isNull(fake.installed);
+      });
+
+      it("should return 500 and send nothing when the firmware does not match its manifest", async function () {
+        this.timeout(15000);
+        const fake = await connectFakeDeviceAsync("sproot-ota-8", "v0.0.1");
+        const manifest = (await FirmwareManager.ESP32.getESP32ManifestAsync()) as unknown as object;
+        sandbox
+          .stub(FirmwareManager.ESP32, "getESP32ManifestAsync")
+          .resolves({ ...manifest, sha256: "0".repeat(64) } as unknown as string);
+
+        const response = await request(server)
+          .post(`/api/v2/subcontrollers/firmware/esp32/ota-update/${deviceId}`)
+          .expect(500);
+        validateMiddlewareValues(response);
+        assert.equal(
+          response.body["error"].details[0],
+          "The firmware does not match the size and SHA-256 in its manifest.",
+        );
+        assert.isFalse(fake.requests.some((message) => message.op.startsWith("update")));
+      });
+
+      it("should return 409 when the device is already updating", async function () {
+        this.timeout(15000);
+        const fake = await connectFakeDeviceAsync("sproot-ota-2", "v0.0.1");
+        fake.update = { size: 1, sha256: "ab".repeat(32), chunks: [], received: 0 };
+
+        const response = await request(server)
+          .post(`/api/v2/subcontrollers/firmware/esp32/ota-update/${deviceId}`)
+          .expect(409);
+        validateMiddlewareValues(response);
+        assert.deepEqual(response.body["error"].details, ["An update is already in progress"]);
+      });
+
+      it("should return 502 when the device answers with an error", async function () {
+        this.timeout(15000);
+        const fake = await connectFakeDeviceAsync("sproot-ota-3", "v0.0.1");
+        fake.handle = (message) =>
+          message.op === "updateBegin"
+            ? {
+                reply: JSON.stringify({
+                  id: message.id,
+                  error: { code: "unknown_op", message: "unknown op updateBegin" },
+                }),
+              }
+            : fake.defaultReply(message);
+
+        const response = await request(server)
+          .post(`/api/v2/subcontrollers/firmware/esp32/ota-update/${deviceId}`)
+          .expect(502);
+        validateMiddlewareValues(response);
+        assert.match(response.body["error"].details[0], /refused the update: unknown_op/);
+      });
+
+      it("should return 409 when the device already runs the published firmware", async function () {
+        this.timeout(15000);
+        const manifest = (
+          await request(server).get("/api/v2/subcontrollers/firmware/esp32/manifest").expect(200)
+        ).body["content"].data;
+        const fake = await connectFakeDeviceAsync("sproot-ota-4", manifest.version);
+
+        const response = await request(server)
+          .post(`/api/v2/subcontrollers/firmware/esp32/ota-update/${deviceId}`)
+          .expect(409);
+        validateMiddlewareValues(response);
+        assert.isUndefined(fake.requests.find((message) => message.op === "updateBegin"));
+      });
+
+      it("should return 502 when the device refuses Sproot's key", async function () {
+        this.timeout(15000);
+        const fake = await connectFakeDeviceAsync("sproot-ota-5", "v0.0.1");
+        fake.key = Buffer.from(OTHER_KEY, "hex");
+        fake.drop();
+        await waitForStateAsync(deviceId!, "handshakeFailed");
+
+        const response = await request(server)
+          .post(`/api/v2/subcontrollers/firmware/esp32/ota-update/${deviceId}`)
+          .expect(502);
+        validateMiddlewareValues(response);
+        assert.equal(response.body["error"].name, "Handshake Failed");
+      });
+
+      it("should return 500 when the firmware manifest is malformed", async function () {
+        this.timeout(15000);
+        const fake = await connectFakeDeviceAsync("sproot-ota-6", "v0.0.1");
+        sandbox
+          .stub(FirmwareManager.ESP32, "getESP32ManifestAsync")
+          .resolves({ version: "v9.0.0", path: "/firmware.bin", size: 10 } as unknown as string);
+
+        const response = await request(server)
+          .post(`/api/v2/subcontrollers/firmware/esp32/ota-update/${deviceId}`)
+          .expect(500);
+        validateMiddlewareValues(response);
+        assert.equal(
+          response.body["error"].details[0],
+          "The firmware manifest is malformed: sha256 must be 64 hex characters.",
+        );
+        assert.isUndefined(fake.requests.find((message) => message.op === "updateBegin"));
+      });
+
+      it("should turn off a deleted ESP32's outputs and clear its failsafe values before disconnecting", async function () {
+        this.timeout(10000);
+        const fake = await connectFakeDeviceAsync("sproot-delete-1", "v0.0.1");
+        fake.handle = (message) => {
+          if (message.op === "pca9685FailsafeClear") {
+            return { reply: JSON.stringify({ id: message.id, result: {} }) };
+          }
+          if (message.op === "pca9685Write" || message.op === "pca9685Failsafe") {
+            const { address, pin, value } = message;
+            return { reply: JSON.stringify({ id: message.id, result: { address, pin, value } }) };
+          }
+          return fake.defaultReply(message);
+        };
+        await request(server)
+          .post("/api/v2/outputs")
+          .send({
+            model: "ESP32_PCA9685",
+            subcontrollerId: deviceId,
+            address: "0x40",
+            name: "ESP32 Delete Output",
+            pin: "3",
+            isPwm: true,
+            isInvertedPwm: false,
+            color: "#82c91e",
+            automationTimeout: 1,
+            failsafeValue: 25,
+          })
+          .expect(201);
+        const synced = () =>
+          fake.requests.some(
+            (message) => message.op === "pca9685Failsafe" && message["value"] === 25,
+          ) && fake.requests.some((message) => message.op === "pca9685Write");
+        for (let attempt = 0; attempt < 100 && !synced(); attempt++) {
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        assert.isTrue(synced());
+        const before = fake.requests.length;
+
+        await request(server).delete(`/api/v2/subcontrollers/${deviceId}`).expect(200);
+        deviceId = null;
+
+        const sent = fake.requests.slice(before).map((message) => ({
+          op: message.op,
+          pin: message["pin"],
+          value: message["value"],
+        }));
+        assert.deepEqual(
+          sent.filter((message) => message.op !== "ping"),
+          [
+            { op: "pca9685Write", pin: 3, value: 0 },
+            { op: "pca9685Failsafe", pin: 3, value: null },
+            { op: "pca9685FailsafeClear", pin: undefined, value: undefined },
+          ],
+        );
+        assert.isEmpty(
+          Object.values(app.get("outputList").outputs).filter(
+            (output) => (output as { name: string }).name === "ESP32 Delete Output",
+          ),
+        );
+      });
+
+      it("should return 409 for an ESP32 that has not been set up", async () => {
+        const created = await request(server)
+          .post("/api/v2/subcontrollers")
+          .send({ name: "OTA Device", hostName: "sproot-ota.local" })
+          .expect(201);
+        deviceId = created.body["content"].data.id;
+        const response = await request(server)
+          .post(`/api/v2/subcontrollers/firmware/esp32/ota-update/${deviceId}`)
+          .expect(409);
+        validateMiddlewareValues(response);
+        assert.match(response.body["error"].details[0], /has not been set up/);
+        assert.equal((await updateStatusAsync(deviceId!)).state, "idle");
+      });
+
+      it("should return 404 for a subcontroller that does not exist", async () => {
+        await request(server)
+          .post("/api/v2/subcontrollers/firmware/esp32/ota-update/999999")
+          .expect(404);
+        await request(server)
+          .get("/api/v2/subcontrollers/firmware/esp32/ota-update/999999")
+          .expect(404);
+      });
+
+      it("should return 400 for an invalid id", async () => {
+        await request(server)
+          .post("/api/v2/subcontrollers/firmware/esp32/ota-update/abc")
+          .expect(400);
+        await request(server)
+          .get("/api/v2/subcontrollers/firmware/esp32/ota-update/abc")
+          .expect(400);
+      });
     });
 
     describe("Firmware Routes", async () => {
@@ -104,7 +727,7 @@ describe("API Tests", function () {
               const data = response.body["content"].data;
               validateMiddlewareValues(response);
 
-              assert.containsAllKeys(data, ["version", "path", "sha256"]);
+              assert.containsAllKeys(data, ["version", "path", "size", "sha256"]);
             });
           });
         });

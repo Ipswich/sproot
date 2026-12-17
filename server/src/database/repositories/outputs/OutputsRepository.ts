@@ -43,6 +43,7 @@ export class OutputsRepository extends BaseKnexRepository implements IOutputsRep
       isPwm: output.isPwm,
       isInvertedPwm: output.isInvertedPwm,
       automationTimeout: output.automationTimeout,
+      failsafeValue: output.failsafeValue,
     });
   }
 
@@ -65,6 +66,7 @@ export class OutputsRepository extends BaseKnexRepository implements IOutputsRep
         isPwm: output.isPwm,
         isInvertedPwm: output.isInvertedPwm,
         automationTimeout: output.automationTimeout,
+        failsafeValue: output.failsafeValue,
       });
   }
 

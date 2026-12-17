@@ -102,6 +102,7 @@ export default function NewOutputModal({
       pin: "0",
       isPwm: false,
       isInvertedPwm: false,
+      failsafeValue: 0,
       groupedOutputIds: [],
     } as OutputFormValues,
 
@@ -149,8 +150,17 @@ export default function NewOutputModal({
         value != null && value != undefined && value >= 0 && value <= 999999999
           ? null
           : "Must be between 0 and 999999999",
+      failsafeValue: (value: number | null | undefined) =>
+        value == null || (Number.isInteger(value) && value >= 0 && value <= 100)
+          ? null
+          : "Must be between 0 and 100",
     },
   });
+
+  const resetForm = () => {
+    newOutputForm.reset();
+    newOutputForm.setFieldValue("color", randomDefaultColor());
+  };
 
   useEffect(() => {
     if (newOutputForm.values.model === Models.OUTPUT_GROUP) {
@@ -176,7 +186,7 @@ export default function NewOutputModal({
         opened={modalOpened}
         onClose={() => {
           closeModal();
-          newOutputForm.reset();
+          resetForm();
         }}
         title="Add Output"
       >
@@ -202,7 +212,7 @@ export default function NewOutputModal({
               );
             }
             closeModal();
-            newOutputForm.reset();
+            resetForm();
           })}
         >
           <Stack gap="sm">

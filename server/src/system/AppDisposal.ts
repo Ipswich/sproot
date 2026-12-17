@@ -4,12 +4,25 @@ import { Telemetry } from "../telemetry/Telemetry";
 import * as winston from "winston";
 import { DI_KEYS } from "../utils/DependencyInjectionConstants";
 
+const disposals = new WeakMap<Express, Promise<void>>();
+
 /**
  * Stops the cron jobs and disposes every service registered on the app, then closes the database
  * and flushes telemetry.
  * Services that were never registered are skipped, so this also cleans up after a failed setup.
+ *
+ * A second call for the same app returns the first call's promise, since one Ctrl+C can deliver SIGINT twice.
  */
-export async function disposeAppAsync(app: Express): Promise<void> {
+export function disposeAppAsync(app: Express): Promise<void> {
+  let disposal = disposals.get(app);
+  if (!disposal) {
+    disposal = disposeOnceAsync(app);
+    disposals.set(app, disposal);
+  }
+  return disposal;
+}
+
+async function disposeOnceAsync(app: Express): Promise<void> {
   const logger: winston.Logger | undefined = app.get(DI_KEYS.Logger);
   app.get(DI_KEYS.MdnsService)?.[Symbol.dispose]();
   await app.get(DI_KEYS.DatabaseUpdateCronJob)?.stop();
@@ -21,6 +34,7 @@ export async function disposeAppAsync(app: Express): Promise<void> {
     await app.get(DI_KEYS.SensorList)?.[Symbol.asyncDispose]();
     // Disposing the output list turns the outputs off.
     await app.get(DI_KEYS.OutputList)?.[Symbol.asyncDispose]();
+    await app.get(DI_KEYS.ESP32Connections)?.[Symbol.asyncDispose]();
     app.get(DI_KEYS.SystemStatusMonitor)?.[Symbol.dispose]();
     app.get(DI_KEYS.NotificationActionManager)?.[Symbol.dispose]();
     app.get(DI_KEYS.LogHistoryService)?.[Symbol.dispose]();

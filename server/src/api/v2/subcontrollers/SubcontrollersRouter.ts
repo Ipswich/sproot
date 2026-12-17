@@ -3,9 +3,12 @@ import express, { Request, Response } from "express";
 import {
   getSubcontrollerHandlerAsync,
   getSubcontrollerOnlineAsync,
+  getSubcontrollerHotspotPasswordAsync,
   postSubcontrollerHandlerAsync,
   patchSubcontrollerHandlerAsync,
   deleteSubcontrollerAsync,
+  adoptESP32HandlerAsync,
+  confirmESP32ProvisionedHandlerAsync,
 } from "./handlers/SubcontrollerHandlers";
 
 import {
@@ -14,6 +17,7 @@ import {
   getESP32FirmwareBinaryAsync,
   getESP32ManifestAsync,
   getESP32PartitionsBinaryAsync,
+  getESP32FirmwareUpdateStatusAsync,
   updateESP32FirmwareOTAAsync,
 } from "./handlers/ESP32Handlers";
 
@@ -28,6 +32,20 @@ router.get("/", async (req: Request, res: Response) => {
 
 router.post("/", async (req: Request, res: Response) => {
   const response = await postSubcontrollerHandlerAsync(req, res);
+
+  res.status(response.statusCode).json(response);
+  return;
+});
+
+router.post("/esp32/adopt", async (req: Request, res: Response) => {
+  const response = await adoptESP32HandlerAsync(req, res);
+
+  res.status(response.statusCode).json(response);
+  return;
+});
+
+router.post("/:deviceId/esp32/provisioned", async (req: Request, res: Response) => {
+  const response = await confirmESP32ProvisionedHandlerAsync(req, res);
 
   res.status(response.statusCode).json(response);
   return;
@@ -49,6 +67,13 @@ router.delete("/:deviceId", async (req: Request, res: Response) => {
 
 router.get("/:deviceId/connection-status", async (req: Request, res: Response) => {
   const response = await getSubcontrollerOnlineAsync(req, res);
+
+  res.status(response.statusCode).json(response);
+  return;
+});
+
+router.get("/:deviceId/hotspot-password", async (req: Request, res: Response) => {
+  const response = await getSubcontrollerHotspotPasswordAsync(req, res);
 
   res.status(response.statusCode).json(response);
   return;
@@ -77,6 +102,13 @@ router.get("/firmware/esp32/application", async (req: Request, res: Response) =>
 
 router.post("/firmware/esp32/ota-update/:deviceId", async (req: Request, res: Response) => {
   const response = await updateESP32FirmwareOTAAsync(req, res);
+
+  res.status(response.statusCode).json(response);
+  return;
+});
+
+router.get("/firmware/esp32/ota-update/:deviceId", async (req: Request, res: Response) => {
+  const response = await getESP32FirmwareUpdateStatusAsync(req, res);
 
   res.status(response.statusCode).json(response);
   return;

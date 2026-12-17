@@ -13,6 +13,8 @@ type SDBOutput = {
   isInvertedPwm: boolean;
   color: string;
   automationTimeout: number;
+  /** The value an ESP32 output goes to when Sproot is unreachable, or null to hold its value. */
+  failsafeValue: number | null;
 };
 
 export type { SDBOutput };

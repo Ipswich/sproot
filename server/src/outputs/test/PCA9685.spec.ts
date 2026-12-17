@@ -47,6 +47,9 @@ const createMockSubcontrollersRepo = (): ISubcontrollersRepository => ({
   addAsync: async () => 0,
   updateAsync: async () => 0,
   deleteAsync: async () => 0,
+  setPendingDeviceKeyAsync: async () => 0,
+  promotePendingDeviceKeyAsync: async () => 0,
+  confirmPendingHotspotPasswordAsync: async () => 0,
 });
 
 const mockOutputsRepo = createMockOutputsRepo();

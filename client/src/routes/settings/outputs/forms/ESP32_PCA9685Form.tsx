@@ -1,4 +1,11 @@
-import { Select, Stack, Switch } from "@mantine/core";
+import {
+  Input,
+  NumberInput,
+  SegmentedControl,
+  Select,
+  Stack,
+  Switch,
+} from "@mantine/core";
 import { UseFormReturnType } from "@mantine/form";
 import { IOutputBase } from "@sproot/common/outputs/IOutputBase";
 import { Fragment, useEffect, useState, useMemo } from "react";
@@ -19,6 +26,12 @@ export default function ESP32_PCA9685Form({
   form,
 }: ESP32_PCA9685FormProps) {
   const [isPwm, setIsPwm] = useState(selectedOutput?.isPwm ?? false);
+  const failsafeValue = form.values.failsafeValue;
+  const failsafeMode =
+    failsafeValue === null ? "hold" : failsafeValue ? "value" : "off";
+  const [failsafeInput, setFailsafeInput] = useState<string | number>(
+    failsafeValue || 100,
+  );
   const filterUsed = selectedOutput === undefined;
   const getDevices = useQuery({
     queryKey: [
@@ -139,6 +152,49 @@ export default function ESP32_PCA9685Form({
             disabled={!isPwm}
           />
         </Stack>
+        <Input.Wrapper
+          label="Failsafe"
+          description="What the output does when the device hears nothing from Sproot for 60 seconds"
+          error={form.errors["failsafeValue"]}
+        >
+          <SegmentedControl
+            fullWidth
+            mt={4}
+            data={[
+              { label: "Off", value: "off" },
+              { label: isPwm ? "Set value" : "On", value: "value" },
+              { label: "Hold", value: "hold" },
+            ]}
+            value={failsafeMode}
+            onChange={(mode) => {
+              form.setFieldValue(
+                "failsafeValue",
+                mode === "hold" ? null : mode === "off" ? 0 : 100,
+              );
+              setFailsafeInput(100);
+            }}
+          />
+        </Input.Wrapper>
+        {isPwm && failsafeMode === "value" && (
+          <NumberInput
+            label="Failsafe value"
+            maw={160}
+            min={1}
+            max={100}
+            suffix="%"
+            allowDecimal={false}
+            allowNegative={false}
+            clampBehavior="blur"
+            value={failsafeInput}
+            onChange={(value) => {
+              setFailsafeInput(value);
+              if (typeof value === "number" && value >= 1 && value <= 100) {
+                form.setFieldValue("failsafeValue", value);
+              }
+            }}
+            onBlur={() => setFailsafeInput(form.values.failsafeValue ?? 100)}
+          />
+        )}
       </Fragment>
     </Fragment>
   );

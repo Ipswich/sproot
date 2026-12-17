@@ -1,88 +1,95 @@
 #include "Pca9685.h"
 
 #include <map>
+#include <mutex>
+
 #include <Adafruit_PWMServoDriver.h>
-#include "Wire.h"
+#include <OutputFailsafe.h>
+#include <Wire.h>
 
-// ===== Hardware Config =====
-std::map<uint8_t, Adafruit_PWMServoDriver*> pca9685Registry;
+#include "sensors/I2cBus.h"
 
-/// @brief Retrieves or initializes an Adafruit_PWMServoDriver instance for the given I2C address.
-/// @param address The I2C address of the PCA9685 device.
-/// @return A pointer to the Adafruit_PWMServoDriver instance, or nullptr if initialization failed
-Adafruit_PWMServoDriver* getPCA9685(uint8_t address){
-    if (pca9685Registry.count(address)) {
-      Wire.beginTransmission(address);
-      if(Wire.endTransmission() == 0) {
-        return pca9685Registry[address];
-      }
-      delete pca9685Registry[address];
-      pca9685Registry.erase(address);
+static std::map<uint8_t, Adafruit_PWMServoDriver *> pca9685Registry;
+
+static bool readMode1(uint8_t address, uint8_t &mode1)
+{
+  Wire.beginTransmission(address);
+  Wire.write(0x00);
+  if (Wire.endTransmission(false) != 0 || Wire.requestFrom(address, static_cast<uint8_t>(1)) != 1)
+  {
+    return false;
+  }
+  mode1 = Wire.read();
+  return true;
+}
+
+static bool setUp(Adafruit_PWMServoDriver *pca9685)
+{
+  if (!pca9685->begin())
+  {
+    return false;
+  }
+  pca9685->setPWMFreq(800);
+  return true;
+}
+
+/** Returns the driver for `address`, setting the chip up if it is new or has reset, or nullptr when it is missing. */
+static Adafruit_PWMServoDriver *getPCA9685(uint8_t address, bool &wasReset)
+{
+  wasReset = false;
+  auto existing = pca9685Registry.find(address);
+  if (existing != pca9685Registry.end())
+  {
+    uint8_t mode1;
+    if (!readMode1(address, mode1))
+    {
+      return nullptr;
     }
-
-    Adafruit_PWMServoDriver* pca9685 = new Adafruit_PWMServoDriver(address);
-    if (!pca9685->begin()) {
-        delete pca9685;
+    if (pca9685HasReset(mode1))
+    {
+      if (!setUp(existing->second))
+      {
         return nullptr;
+      }
+      wasReset = true;
     }
+    return existing->second;
+  }
 
-    pca9685->setPWMFreq(800);
-    pca9685Registry[address] = pca9685;
-    return pca9685;
+  Adafruit_PWMServoDriver *pca9685 = new Adafruit_PWMServoDriver(address);
+  if (!setUp(pca9685))
+  {
+    delete pca9685;
+    return nullptr;
+  }
+  pca9685Registry[address] = pca9685;
+  return pca9685;
 }
 
-/// @brief Sets the PWM value for a specific pin on the PCA9685 at the given I2C address.
-/// @param address I2C address of the PCA9685 device.
-/// @param pin Pin number (0-15) to set the PWM value for.
-/// @param percentage_on PWM value as a percentage (0-100).
-/// @return JSON string indicating success or failure of the operation.
-String setPCA9685Pin(uint8_t address, uint8_t pin, uint16_t percentage_on){
-    Adafruit_PWMServoDriver* pca9685 = getPCA9685(address);
-
-    if(pin < 0 || pin > 15) {
-        return "{ \"status\":\"error\", \"message\":\"Invalid pin number. Must be between 0 and 15.\" }";
-    }
-    if (percentage_on < 0 || percentage_on > 100) {
-        return "{ \"status\":\"error\", \"message\":\"Invalid percentage_on value. Must be between 0 and 100.\" }";
-    }
-    uint16_t on_value = map(percentage_on, 0, 100, 0, 4095);
-    
-    String response_json = "{ ";
-    if(pca9685 != nullptr) {
-        pca9685->setPin(pin, on_value);
-        response_json += "\"status\":\"ok\", ";
-        response_json += "\"address\":\"0x" + String(address, HEX) + "\", ";
-        response_json += "\"pin\":" + String(pin) + ", ";
-        response_json += "\"percentage_on\":" + String(percentage_on);
-    } else {
-        response_json += "\"status\":\"error\", ";
-        response_json += "\"message\":\"Failed to set PWM on PCA9685 at address 0x" + String(address, HEX) + ", pin " + String(pin) +"\"";
-    }
-
-    response_json += " }";
-    return response_json;
+Pca9685Write setPCA9685Pin(uint8_t address, uint8_t pin, uint8_t percentage)
+{
+  std::lock_guard<std::mutex> guard(i2cBusLock);
+  bool wasReset;
+  Adafruit_PWMServoDriver *pca9685 = getPCA9685(address, wasReset);
+  if (pca9685 == nullptr)
+  {
+    return Pca9685Write::NotFound;
+  }
+  pca9685->setPin(pin, map(percentage, 0, 100, 0, 4095));
+  return wasReset ? Pca9685Write::WrittenAfterReset : Pca9685Write::Written;
 }
 
-String getPCA9685Status(uint8_t address) {
-    Adafruit_PWMServoDriver* pca9685 = getPCA9685(address);
-    String response_json = "{ ";
-    if(pca9685 != nullptr) {
-        response_json += "\"status\":\"ok\", ";
-        response_json += "\"address\":\"0x" + String(address, HEX) + "\", ";
-        response_json += "\"pins\":{ ";
-        for(uint8_t pin = 0; pin < 16; pin++) {
-            uint16_t pwm_value = pca9685->getPWM(pin, true);
-            uint16_t percentage_on = map(pwm_value, 0, 4095, 0, 100);
-            response_json += "\"" + String(pin) + "\":" + String(percentage_on);
-            if(pin < 15) {
-                response_json += ", ";
-            }
-        }
-        response_json += " }";
-    } else {
-        response_json += "\"status\":\"error\", ";
-        response_json += "\"message\":\"Failed to retrieve PCA9685 at address 0x" + String(address, HEX) + "\"";
+std::vector<uint8_t> setUpResetPCA9685s()
+{
+  std::lock_guard<std::mutex> guard(i2cBusLock);
+  std::vector<uint8_t> reset;
+  for (const auto &entry : pca9685Registry)
+  {
+    uint8_t mode1;
+    if (readMode1(entry.first, mode1) && pca9685HasReset(mode1) && setUp(entry.second))
+    {
+      reset.push_back(entry.first);
     }
-    response_json += " }";
-    return response_json;
+  }
+  return reset;
 }

@@ -78,6 +78,18 @@ Additionally, as PCA9685's have 16 pins, you'll also need to note the pin you're
 
 Basically the same as the PCA9685s above, but with the added `Host` field. This corresponds to what subcontroller this PCA9685 is connected to.
 
+ESP32 outputs also have a `Failsafe` setting: what the output does when the subcontroller loses contact with Sproot.
+
+- **Off** (the default) turns the output off.
+- **Set value** (or **On** for outputs that aren't PWM-able) sets the output to a value you choose. Pick this for something that has to keep running, like a circulation fan.
+- **Hold** leaves the output as it was.
+
+The failsafe takes effect after the subcontroller hears nothing from Sproot for 60 seconds: Sproot crashed or lost power, the network is down, or the subcontroller dropped off Wi-Fi. The subcontroller remembers each output's failsafe setting, so the failsafe still takes effect if the subcontroller itself restarts while Sproot is unreachable. Once Sproot reconnects, it puts every output back to the value it should have and sends the failsafe settings again, so an output you deleted or moved while the subcontroller was out of reach no longer has a failsafe on its old channel.
+
+When Sproot shuts down normally, or you delete the output, the output turns off, like every other kind of output.
+
+Sproot also notices when a PCA9685 on a subcontroller loses power or resets on its own, which turns all of its outputs off, and sets them back as soon as the subcontroller reports it. Both of these need subcontroller firmware `v0.0.7` or later.
+
 #### TP-Link Smart Plugs
 
 Sproot will automatically scan the network for TP-Link devices it can connect to. Discovered devices will show up under `Plug ID`, with whatever their name was configured as in the Kasa App as the display name here.

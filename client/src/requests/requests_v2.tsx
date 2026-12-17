@@ -6,6 +6,10 @@ import {
 } from "@sproot/automation/IAutomation";
 import { IActiveNotificationsResponse } from "@sproot/automation/IActiveNotificationResponse";
 import { SDBSubcontroller } from "@sproot/database/SDBSubcontroller";
+import type {
+  FirmwareManifest,
+  FirmwareUpdateStatus,
+} from "@sproot/common/esp32/FirmwareUpdate";
 import { SDBSensorCondition } from "@sproot/database/SDBSensorCondition";
 import { SDBOutputCondition } from "@sproot/database/SDBOutputCondition";
 import { SDBTimeCondition } from "@sproot/database/SDBTimeCondition";
@@ -16,6 +20,12 @@ import { SDBDeviceZone } from "@sproot/database/SDBDeviceZone";
 import { AvailableDevice } from "@sproot/outputs/AvailableDevice";
 import { ReadingType } from "@sproot/sensors/ReadingType";
 import { SystemStatus } from "@sproot/system/SystemStatus";
+import type {
+  IESP32Adoption,
+  IESP32AdoptionRequest,
+  ISubcontrollerConnectionStatus,
+  ISubcontrollerHotspotPassword,
+} from "@sproot/common/system/ISubcontroller";
 import {
   SuccessResponse,
   ErrorResponse,
@@ -1698,7 +1708,7 @@ export async function getBackupCreationStatusAsync(): Promise<{
 
 export async function getSubcontrollerConnectionStatusAsync(
   id: number,
-): Promise<{ online: boolean; version?: string }> {
+): Promise<ISubcontrollerConnectionStatus> {
   const response = await fetch(
     `${SERVER_URL}/api/v2/subcontrollers/${id}/connection-status`,
     {
@@ -1712,6 +1722,89 @@ export async function getSubcontrollerConnectionStatusAsync(
     console.error(`Error fetching subcontrollers: ${response}`);
   }
   return readDataAsync(response);
+}
+
+/** Thrown by requests whose callers show the server's error details to the user. */
+export class ApiError extends Error {
+  readonly statusCode: number;
+
+  constructor(message: string, statusCode: number) {
+    super(message);
+    this.name = "ApiError";
+    this.statusCode = statusCode;
+  }
+}
+
+async function readDataOrThrowAsync<T>(
+  response: Response,
+  fallbackMessage: string,
+): Promise<T> {
+  let body: unknown;
+  try {
+    body = await response.json();
+  } catch {
+    throw new ApiError(
+      `${fallbackMessage} (HTTP ${response.status})`,
+      response.status,
+    );
+  }
+  if (!response.ok) {
+    throw new ApiError(
+      getErrorMessage(body as ErrorResponse, fallbackMessage),
+      response.status,
+    );
+  }
+  return (body as SuccessResponse<T>).content?.data as T;
+}
+
+/** Creates or updates the subcontroller for a device read over USB, and returns the settings to provision it with. */
+export async function adoptESP32Async(
+  device: IESP32AdoptionRequest,
+): Promise<IESP32Adoption> {
+  const response = await fetch(
+    `${SERVER_URL}/api/v2/subcontrollers/esp32/adopt`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(device),
+      mode: "cors",
+    },
+  );
+  return readDataOrThrowAsync(response, "Sproot could not adopt the device.");
+}
+
+/** Tells Sproot the device accepted the hotspot password from adoption, so it becomes the one Sproot shows. */
+export async function confirmESP32ProvisionedAsync(
+  id: number,
+  apPassword: string,
+): Promise<void> {
+  const response = await fetch(
+    `${SERVER_URL}/api/v2/subcontrollers/${id}/esp32/provisioned`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ apPassword }),
+      mode: "cors",
+    },
+  );
+  await readDataOrThrowAsync(
+    response,
+    "Sproot could not record the new hotspot password.",
+  );
+}
+
+export async function getSubcontrollerHotspotPasswordAsync(
+  id: number,
+): Promise<ISubcontrollerHotspotPassword> {
+  const response = await fetch(
+    `${SERVER_URL}/api/v2/subcontrollers/${id}/hotspot-password`,
+    {
+      method: "GET",
+      headers: {},
+      mode: "cors",
+    },
+  );
+  return readDataOrThrowAsync(response, "Could not read the hotspot password.");
 }
 
 export async function addSubcontrollerAsync(device: {
@@ -1750,11 +1843,7 @@ export async function updateSubcontrollerAsync(device: {
   }
 }
 
-export async function getFirmwareManifestAsync(): Promise<{
-  version: string;
-  path: string;
-  sha256: string;
-}> {
+export async function getFirmwareManifestAsync(): Promise<FirmwareManifest> {
   const response = await fetch(
     `${SERVER_URL}/api/v2/subcontrollers/firmware/esp32/manifest`,
     {
@@ -1772,9 +1861,10 @@ export async function getFirmwareManifestAsync(): Promise<{
   return readDataAsync(response);
 }
 
+/** Starts a firmware update over the network. Throws an ApiError with the server's explanation when it can't. */
 export async function triggerSubcontrollerFirmwareUpdateAsync(
   id: number,
-): Promise<{ status: number; message: string }> {
+): Promise<FirmwareUpdateStatus> {
   const response = await fetch(
     `${SERVER_URL}/api/v2/subcontrollers/firmware/esp32/ota-update/${id}`,
     {
@@ -1785,22 +1875,38 @@ export async function triggerSubcontrollerFirmwareUpdateAsync(
     },
   );
   if (!response.ok) {
-    console.error(
-      `Error triggering subcontroller firmware update: ${response}`,
+    const body = (await response
+      .json()
+      .catch(() => null)) as ErrorResponse | null;
+    throw new ApiError(
+      body?.error?.details?.[0] ??
+        `The update could not start (HTTP ${response.status}).`,
+      response.status,
     );
-    const deserializedResponse = (await response.json()) as ErrorResponse;
-    return {
-      status: response.status,
-      message: deserializedResponse.error.details[0]!,
-    };
   }
-  const deserializedResponse = (await response.json()) as SuccessResponse<{
+  const data = await readDataAsync<{
     message: string;
-  }>;
-  return {
-    status: response.status,
-    message: deserializedResponse.content?.data?.message ?? "",
-  };
+    update: FirmwareUpdateStatus;
+  }>(response);
+  return data.update;
+}
+
+export async function getSubcontrollerFirmwareUpdateStatusAsync(
+  id: number,
+): Promise<FirmwareUpdateStatus> {
+  const response = await fetch(
+    `${SERVER_URL}/api/v2/subcontrollers/firmware/esp32/ota-update/${id}`,
+    {
+      method: "GET",
+      headers: {},
+      mode: "cors",
+      // credentials: "include",
+    },
+  );
+  if (!response.ok) {
+    console.error(`Error fetching the firmware update status: ${response}`);
+  }
+  return readDataAsync(response);
 }
 
 export async function deleteSubcontrollerAsync(id: number): Promise<void> {

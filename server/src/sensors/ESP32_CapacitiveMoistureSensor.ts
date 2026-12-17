@@ -1,14 +1,15 @@
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
+import { Ads1115Gain } from "@sproot/common/esp32/Protocol";
 import { ESP32_ADS1115, ESP32_Ads1115Device } from "./ESP32_ADS1115";
 import { ISensorsRepository } from "../database/repositories/sensors/ISensorsRepository";
-import { MdnsService } from "../system/MdnsService";
+import { ESP32ConnectionRegistry } from "../esp32/ESP32ConnectionRegistry";
 import { SDBSensor } from "@sproot/common/database/SDBSensor";
 import { SDBSubcontroller } from "@sproot/common/database/SDBSubcontroller";
 import winston from "winston";
 import { SensorBase } from "./base/SensorBase";
 
 export class ESP32_CapacitiveMoistureSensor extends SensorBase {
-  static readonly GAIN = "1";
+  static readonly GAIN: Ads1115Gain = "1";
   // These values are based on 0 to 32767 - signed 16 bit range
   // Also worth calling out that these values are "inverted" for moisture - lower readings are
   // wetter, higher readings are drier.
@@ -17,14 +18,14 @@ export class ESP32_CapacitiveMoistureSensor extends SensorBase {
   static readonly DEFAULT_LOW_CALIBRATION_VOLTAGE = 14000;
   static readonly DEFAULT_HIGH_CALIBRATION_VOLTAGE = 21000;
 
-  #mdnsService: MdnsService;
+  #esp32Connections: ESP32ConnectionRegistry;
   subcontroller: SDBSubcontroller;
 
   static createInstanceAsync(
     sdbSensor: SDBSensor,
     subcontroller: SDBSubcontroller,
     sensorsRepository: ISensorsRepository,
-    mdnsService: MdnsService,
+    esp32Connections: ESP32ConnectionRegistry,
     maxCacheSize: number,
     initialCacheLookback: number,
     cacheBucketMinutes: number,
@@ -34,7 +35,7 @@ export class ESP32_CapacitiveMoistureSensor extends SensorBase {
       sdbSensor,
       subcontroller,
       sensorsRepository,
-      mdnsService,
+      esp32Connections,
       maxCacheSize,
       initialCacheLookback,
       cacheBucketMinutes,
@@ -47,7 +48,7 @@ export class ESP32_CapacitiveMoistureSensor extends SensorBase {
     sdbSensor: SDBSensor,
     subcontroller: SDBSubcontroller,
     sensorsRepository: ISensorsRepository,
-    mdnsService: MdnsService,
+    esp32Connections: ESP32ConnectionRegistry,
     maxCacheSize: number,
     initialCacheLookback: number,
     cacheBucketMinutes: number,
@@ -63,7 +64,7 @@ export class ESP32_CapacitiveMoistureSensor extends SensorBase {
       logger,
     );
 
-    this.#mdnsService = mdnsService;
+    this.#esp32Connections = esp32Connections;
     this.subcontroller = subcontroller;
     this.lowCalibrationPoint = sdbSensor.lowCalibrationPoint;
     this.highCalibrationPoint = sdbSensor.highCalibrationPoint;
@@ -72,9 +73,10 @@ export class ESP32_CapacitiveMoistureSensor extends SensorBase {
   override async takeReadingAsync(): Promise<void> {
     try {
       const rawReading = await ESP32_Ads1115Device.getReadingFromDeviceAsync(
-        this.pin,
+        this.#esp32Connections,
+        this.subcontroller.id,
         this.address!,
-        this.#mdnsService.getIPAddressByHostName(this.subcontroller.hostName)!,
+        this.pin,
         ESP32_CapacitiveMoistureSensor.GAIN,
       );
       await this.#recalibrateAsync(rawReading);

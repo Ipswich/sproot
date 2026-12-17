@@ -3,7 +3,8 @@ import { SDBOutputState } from "@sproot/common/database/SDBOutputState";
 import { IOutputState, ControlMode } from "@sproot/common/outputs/IOutputBase";
 
 export class OutputState implements IOutputState {
-  lastValue: number;
+  /** The value last sent to the device, or null when it is unknown. */
+  lastValue: number | null;
   manual: SDBOutputState;
   automatic: SDBOutputState;
   controlMode: ControlMode;
@@ -75,7 +76,7 @@ export class OutputState implements IOutputState {
    * to ensure that the lastValue is always in sync with the actual last executed state, even if setNewStateAsync
    * is not used to update the state (such as when automations are running and directly updating the state property).
    */
-  updateLastState(value: number = this.value) {
+  updateLastState(value: number | null = this.value) {
     this.lastValue = value;
   }
 

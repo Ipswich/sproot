@@ -4,13 +4,13 @@ import { ISensorsRepository } from "../../database/repositories/sensors/ISensors
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import { SDBSensor } from "@sproot/common/database/SDBSensor";
 import { SDBReading } from "@sproot/common/database/SDBReading";
-import { ESP32_Ads1115Device, ESP32_ADS1115Response } from "../ESP32_ADS1115";
+import { ESP32_Ads1115Device } from "../ESP32_ADS1115";
 
 import { assert } from "chai";
-import nock from "nock";
 import * as sinon from "sinon";
 import winston from "winston";
-import { MdnsService } from "../../system/MdnsService";
+import { ESP32ConnectionRegistry } from "../../esp32/ESP32ConnectionRegistry";
+import { ESP32RequestError } from "../../esp32/ESP32Connection";
 import { SDBSubcontroller } from "@sproot/common/database/SDBSubcontroller";
 import { DeviceDataQueryRow } from "@sproot/common/api/v2/QueryTypes";
 
@@ -37,7 +37,7 @@ describe("ESP32_CapacitiveMoistureSensor.ts tests", function () {
   });
 
   it("should initialize an ESP32_CapacitiveMoistureSensor", async () => {
-    const mockMdnsService = sinon.createStubInstance(MdnsService);
+    const esp32Connections = sinon.createStubInstance(ESP32ConnectionRegistry);
     const mockSubcontroller = {
       id: 1,
       name: "sproot-device-7ab3",
@@ -81,7 +81,7 @@ describe("ESP32_CapacitiveMoistureSensor.ts tests", function () {
       mockSensorData,
       mockSubcontroller,
       mockSensorsRepo,
-      mockMdnsService,
+      esp32Connections,
       5,
       5,
       5,
@@ -98,13 +98,12 @@ describe("ESP32_CapacitiveMoistureSensor.ts tests", function () {
   });
 
   it("should take a reading from a CapacitiveMoistureSensor", async () => {
-    const mockMdnsService = sinon.createStubInstance(MdnsService);
+    const esp32Connections = sinon.createStubInstance(ESP32ConnectionRegistry);
     const mockSubcontroller = {
       id: 1,
       name: "sproot-device-7ab3",
       hostName: "sproot-device-7ab3.local",
     } as SDBSubcontroller;
-    mockMdnsService.getIPAddressByHostName.returns("127.0.0.9");
     const stubbedMockSensorsRepo: ISensorsRepository = {
       ...mockSensorsRepo,
       getSensorReadingsAsync: sinon.stub().resolves([]),
@@ -112,19 +111,12 @@ describe("ESP32_CapacitiveMoistureSensor.ts tests", function () {
       updateSensorCalibrationAsync: sinon.stub().resolves(undefined),
     };
     const mockReading = 15000;
-    let callCount = 0;
-    const scope = nock("http://127.0.0.9")
-      .get("/api/sensors/ads1115/0x48/0?gain=1")
-      .twice()
-      .reply(200, () => {
-        callCount++;
-        return {
-          readings: {
-            raw: mockReading,
-            voltage: ESP32_Ads1115Device.computeVoltage(mockReading, "1"),
-          },
-        } as ESP32_ADS1115Response;
-      });
+    esp32Connections.requestAsync.resolves({
+      readings: {
+        raw: mockReading,
+        voltage: ESP32_Ads1115Device.computeVoltage(mockReading, "1"),
+      },
+    });
 
     const mockADS1115Data = {
       id: 1,
@@ -149,7 +141,7 @@ describe("ESP32_CapacitiveMoistureSensor.ts tests", function () {
       mockADS1115Data,
       mockSubcontroller,
       stubbedMockSensorsRepo,
-      mockMdnsService,
+      esp32Connections,
       5,
       5,
       5,
@@ -158,7 +150,13 @@ describe("ESP32_CapacitiveMoistureSensor.ts tests", function () {
 
     await capacitiveMoistureSensor!.takeReadingAsync();
 
-    assert.equal(callCount, 1);
+    assert.isTrue(
+      esp32Connections.requestAsync.calledOnceWith(1, "ads1115Read", {
+        address: "0x48",
+        pin: 0,
+        gain: "1",
+      }),
+    );
     assert.equal(
       capacitiveMoistureSensor!.lastReading[ReadingType.moisture],
       String(85.71428571428572), // calibrated value
@@ -192,14 +190,14 @@ describe("ESP32_CapacitiveMoistureSensor.ts tests", function () {
         mockADS1115Data,
         mockSubcontroller,
         stubbedMockSensorsRepo,
-        mockMdnsService,
+        esp32Connections,
         500,
         500,
         5,
         logger,
       );
     await capacitiveMoistureSensor2!.takeReadingAsync();
-    assert.equal(callCount, 2);
+    assert.equal(esp32Connections.requestAsync.callCount, 2);
     assert.equal(
       capacitiveMoistureSensor2!.lastReading[ReadingType.moisture],
       String(24.28571428571429), // calibrated value
@@ -211,17 +209,16 @@ describe("ESP32_CapacitiveMoistureSensor.ts tests", function () {
         mockADS1115Data,
         mockSubcontroller,
         stubbedMockSensorsRepo,
-        mockMdnsService,
+        esp32Connections,
         5,
         5,
         5,
         logger,
       );
 
-    scope.get("/api/sensors/ads1115/0x48/0?gain=1").reply(500, "{ error: 'Device error' }");
+    esp32Connections.requestAsync.rejects(new ESP32RequestError("device_error", "read failed"));
     await capacitiveMoistureSensor3!.takeReadingAsync();
     assert.isUndefined(capacitiveMoistureSensor3!.lastReading[ReadingType.moisture]);
     assert.isTrue(loggerSpy.calledOnce);
-    scope.done();
   });
 });

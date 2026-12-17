@@ -1,4 +1,4 @@
 #pragma once
 
 //Firmware Version string
-static const char VERSION[] = "v0.0.5";
+static const char VERSION[] = "v0.0.7";

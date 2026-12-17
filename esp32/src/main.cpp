@@ -1,16 +1,18 @@
 #include <DNSServer.h>
 #include <ESPAsyncWebServer.h>
-#include <Preferences.h>
 #include <WiFi.h>
 
 #include <WifiController.h>
 
 #include "servers/Normal.h"
 #include "servers/SoftAP.h"
+#include "device/DeviceSettings.h"
+#include "outputs/OutputSafety.h"
+#include "serial/SerialCommands.h"
+#include "servers/DeviceSocket.h"
 #include "wifi/WifiState.h"
 
 AsyncWebServer server(80);
-Preferences prefs;
 DNSServer dnsServer;
 
 WifiController wifiController;
@@ -19,16 +21,20 @@ String savedSSID;
 String savedPASS;
 
 void loadCredentials() {
-  prefs.begin("wifi", true);
-  savedSSID = prefs.getString("ssid", "");
-  savedPASS = prefs.getString("pass", "");
-  prefs.end();
+  savedSSID = DeviceSettings::wifiSsid();
+  savedPASS = DeviceSettings::wifiPassword();
+}
+
+// Modem sleep adds about 100 ms to each request on an idle link, and the devices are mains powered.
+bool enterNormalMode() {
+  WiFi.setSleep(false);
+  return startNormalMode(server);
 }
 
 void switchToNormalMode() {
   stopSoftAPMode(server, dnsServer);
   WiFi.softAPdisconnect(true);
-  wifiController.mdnsResult(millis(), startNormalMode(server));
+  wifiController.mdnsResult(millis(), enterNormalMode());
 }
 
 void switchToCaptivePortal() {
@@ -46,6 +52,8 @@ void beginConnectAttempt() {
 void setup()
 {
   Serial.begin(115200);
+  DeviceSettings::load();
+  OutputSafety::begin();
   loadCredentials();
   bool hasCredentials = savedSSID.length() > 0;
 
@@ -53,7 +61,7 @@ void setup()
     WiFi.mode(WIFI_STA);
     WiFi.begin(savedSSID.c_str(), savedPASS.c_str());
     if (WiFi.waitForConnectResult() == WL_CONNECTED) {
-      bool mdnsRunning = startNormalMode(server);
+      bool mdnsRunning = enterNormalMode();
       wifiController.start(ServerMode::Normal, hasCredentials);
       wifiController.mdnsResult(millis(), mdnsRunning);
       return;
@@ -65,9 +73,13 @@ void setup()
 }
 
 void loop() {
+  handleSerialCommands();
   if (wifiController.mode() == ServerMode::SoftAP) {
     dnsServer.processNextRequest();
+  } else {
+    DeviceSocket::tick();
   }
+  OutputSafety::tick();
 
   WifiConnectState stateBefore = wifiController.state();
   WifiAction action = wifiController.tick(millis(), WiFi.status() == WL_CONNECTED);
