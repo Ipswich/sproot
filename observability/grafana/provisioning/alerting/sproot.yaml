@@ -210,6 +210,39 @@ groups:
         labels:
           severity: warning
         isPaused: false
+      - uid: sproot-event-handler-failing
+        title: Event handler is failing
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 1200
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: |-
+                sum by (sproot_event_type) (increase(sproot_event_bus_handler_duration_seconds_count{job="sproot-server", sproot_outcome="failure"}[15m])) > 0
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        annotations:
+          summary: "A handler of {{ $labels.sproot_event_type }} events failed in the last 15 minutes."
+          description: "A service did not react to the event, so a change such as an automation action or a settings update may not have been applied. Search Loki for \"Error handling event\" to find the error."
+        labels:
+          severity: warning
+        isPaused: false
       - uid: sproot-api-errors
         title: API is returning server errors
         condition: B

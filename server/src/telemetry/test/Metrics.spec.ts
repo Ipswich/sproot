@@ -8,10 +8,14 @@ import {
   CRON_RUN_DURATION_METRIC,
   CRON_SKIPS_METRIC,
   DURATION_BUCKETS_SECONDS,
+  EVENT_BUS_EVENTS_METRIC,
+  EVENT_BUS_HANDLER_DURATION_METRIC,
   OUTPUT_STATE_CHANGES_METRIC,
   recordAutomationEvaluation,
   recordCronRun,
   recordCronSkip,
+  recordEventHandled,
+  recordEventPublished,
   recordOutputStateChange,
   recordSensorRead,
   SENSOR_READ_DURATION_METRIC,
@@ -153,6 +157,39 @@ describe("Metrics", () => {
       recordAutomationEvaluation(0.004, 1, []);
 
       assert.deepEqual(await telemetry.getDataPointsAsync(AUTOMATION_TRIGGERS_METRIC), []);
+    });
+  });
+
+  describe("recordEventPublished", () => {
+    it("counts published events by event type", async () => {
+      recordEventPublished("sensors.modified");
+      recordEventPublished("sensors.modified");
+      recordEventPublished("outputs.modified");
+
+      assert.deepEqual(
+        await telemetry.getSumValuesAsync(EVENT_BUS_EVENTS_METRIC, "sproot.event.type"),
+        { "sensors.modified": 2, "outputs.modified": 1 },
+      );
+    });
+  });
+
+  describe("recordEventHandled", () => {
+    it("records handler time by event type and outcome in second buckets", async () => {
+      recordEventHandled("sensors.modified", 0.002, "success");
+      recordEventHandled("sensors.modified", 0.003, "success");
+      recordEventHandled("outputs.modified", 0.5, "failure");
+
+      assert.sameDeepMembers(
+        await telemetry.getHistogramCountsAsync(EVENT_BUS_HANDLER_DURATION_METRIC),
+        [
+          { "sproot.event.type": "sensors.modified", "sproot.outcome": "success", count: 2 },
+          { "sproot.event.type": "outputs.modified", "sproot.outcome": "failure", count: 1 },
+        ],
+      );
+      const [point] = await telemetry.getDataPointsAsync<Histogram>(
+        EVENT_BUS_HANDLER_DURATION_METRIC,
+      );
+      assert.deepEqual(point!.value.buckets.boundaries, DURATION_BUCKETS_SECONDS);
     });
   });
 });

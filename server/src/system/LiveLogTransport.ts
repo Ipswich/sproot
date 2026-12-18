@@ -3,6 +3,7 @@ import winston from "winston";
 import { IEventBus, SprootEvent } from "../eventbus/IEventBus";
 import { Events } from "../eventbus/events/Events";
 import { LogEvent } from "../eventbus/events/logging/LogEvent";
+import { EVENT_TYPE_ATTRIBUTE } from "../telemetry/Metrics";
 
 const RESERVED_KEYS = new Set([
   "level",
@@ -30,7 +31,15 @@ export class LiveLogTransport extends TransportStream {
     this.#logger = logger;
   }
 
+  /**
+   * Failures of log event handlers are not published, since publishing them would run the failing
+   * handler again and log another failure.
+   */
   override log(info: Record<string, unknown>, callback: () => void): void {
+    if (info[EVENT_TYPE_ATTRIBUTE] === Events.LOG_EVENT) {
+      callback();
+      return;
+    }
     try {
       const infoCopy = { ...info };
 

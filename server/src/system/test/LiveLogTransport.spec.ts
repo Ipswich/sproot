@@ -5,6 +5,7 @@ import { LiveLogTransport } from "../LiveLogTransport";
 import { IEventBus } from "../../eventbus/IEventBus";
 import { Events } from "../../eventbus/events/Events";
 import { LogEvent } from "../../eventbus/events/logging/LogEvent";
+import { MemoryEventBus } from "../../eventbus/MemoryEventBus";
 
 describe("LiveLogTransport", () => {
   let eventBusMock: sinon.SinonStubbedInstance<IEventBus>;
@@ -155,6 +156,46 @@ describe("LiveLogTransport", () => {
       assert.isUndefined(event.payload.metadata);
       done();
     });
+  });
+
+  it("does not publish failures of log event handlers", (done) => {
+    const info = {
+      level: "error",
+      message: `Error handling event ${Events.LOG_EVENT}: boom`,
+      "sproot.event.type": Events.LOG_EVENT,
+    };
+
+    transport.log(info, () => {
+      assert.isTrue(eventBusMock.publishAsync.notCalled);
+      done();
+    });
+  });
+
+  it("publishes failures of handlers of other events", (done) => {
+    const info = {
+      level: "error",
+      message: `Error handling event ${Events.SENSOR_MODIFIED_EVENT}: boom`,
+      "sproot.event.type": Events.SENSOR_MODIFIED_EVENT,
+    };
+
+    transport.log(info, () => {
+      assert.isTrue(eventBusMock.publishAsync.calledOnce);
+      assert.strictEqual(getPublishedEvent().payload.message, info.message);
+      done();
+    });
+  });
+
+  it("runs a failing log event handler once per log line", async () => {
+    const bufferedLogger = winston.createLogger({ transports: [] });
+    const eventBus = new MemoryEventBus(bufferedLogger);
+    bufferedLogger.add(new LiveLogTransport(eventBus, bufferedLogger));
+    const failingHandler = sinon.stub().rejects(new Error("boom"));
+    eventBus.subscribe(Events.LOG_EVENT, failingHandler);
+
+    bufferedLogger.info("hello");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    assert.isTrue(failingHandler.calledOnce);
   });
 
   it("never throws when event bus publish throws", (done) => {

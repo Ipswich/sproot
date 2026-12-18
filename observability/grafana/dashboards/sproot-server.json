@@ -1463,7 +1463,7 @@
       },
       "gridPos": {
         "h": 8,
-        "w": 24,
+        "w": 12,
         "x": 0,
         "y": 56
       },
@@ -1516,6 +1516,64 @@
           "expr": "sum by (sproot_cron_job) (increase(sproot_cron_skips_total{job=~\"$service\"}[$__interval]))",
           "legendFormat": "{{sproot_cron_job}} skipped",
           "refId": "B"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Event handler failures",
+      "description": "Event bus handlers that failed, by event type. A failed handler means a service did not react to a change, such as an automation action or a settings update.",
+      "id": 44,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 56
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 60,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (sproot_event_type) (increase(sproot_event_bus_handler_duration_seconds_count{job=~\"$service\", sproot_outcome=\"failure\"}[$__interval]))",
+          "legendFormat": "{{sproot_event_type}}",
+          "refId": "A"
         }
       ]
     },
