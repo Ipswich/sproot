@@ -225,6 +225,17 @@ export class Conditions {
     };
   }
 
+  /** The value a sensor or output condition last compared; null for other kinds. */
+  observedValueOf(condition: IConditionProperties): number | null {
+    if (condition.kind === "sensor") {
+      return this.#sensorConditions[condition.id]?.lastObservedValue ?? null;
+    }
+    if (condition.kind === "output") {
+      return this.#outputConditions[condition.id]?.lastObservedValue ?? null;
+    }
+    return null;
+  }
+
   conditionToProperties(condition: EnabledConditionTypes): IConditionProperties | null {
     if (condition instanceof SensorCondition) {
       return {

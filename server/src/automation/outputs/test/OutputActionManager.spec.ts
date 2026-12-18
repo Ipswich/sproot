@@ -1,5 +1,5 @@
 import { MockSprootDB } from "../../../test/stubs";
-import { OutputActionManager } from "../OutputActionManager";
+import { OutputActionFunction, OutputActionManager } from "../OutputActionManager";
 import { OutputAction } from "../OutputAction";
 import { assert } from "chai";
 import sinon from "sinon";
@@ -11,6 +11,10 @@ import {
 } from "../../../eventbus/events/automations/AutomationsTriggeredEvent";
 import { IAutomationEventPayload } from "@sproot/automation/IAutomationEventPayload";
 import { OutputActionAddedEvent } from "../../../eventbus/events/actions/OutputActionEvents";
+import { SpanStatusCode, trace } from "@opentelemetry/api";
+import { InMemoryTelemetry } from "../../../telemetry/test/InMemoryTelemetry";
+import { AUTOMATION_OUTPUT_ACTION_SPAN } from "../../../telemetry/Spans";
+import { AUTOMATION_OUTPUT_ACTIONS_METRIC } from "../../../telemetry/Metrics";
 import { IOutputActionsRepository } from "../../../database/repositories/automations/actions/IOutputActionsRepository";
 
 const mockOutputActionsRepo: IOutputActionsRepository = {
@@ -83,7 +87,7 @@ describe("OutputActionManager.ts tests", () => {
 
       using manager = await OutputActionManager.createInstanceAsync(
         1,
-        async () => {},
+        async () => true,
         eventBus,
         sprootDB.automations.actions.output,
         mockLogger,
@@ -118,7 +122,7 @@ describe("OutputActionManager.ts tests", () => {
       ]);
       using manager = await OutputActionManager.createInstanceAsync(
         1,
-        async () => {},
+        async () => true,
         eventBus,
         sprootDB.automations.actions.output,
         mockLogger,
@@ -154,7 +158,7 @@ describe("OutputActionManager.ts tests", () => {
 
       using manager = await OutputActionManager.createInstanceAsync(
         1,
-        async () => {},
+        async () => true,
         eventBus,
         sprootDB.automations.actions.output,
         mockLogger,
@@ -234,7 +238,7 @@ describe("OutputActionManager.ts tests", () => {
       ]);
       using manager = await OutputActionManager.createInstanceAsync(
         1,
-        async () => {},
+        async () => true,
         eventBus,
         sprootDB.automations.actions.output,
         mockLogger,
@@ -294,7 +298,7 @@ describe("OutputActionManager.ts tests", () => {
       ]);
       using manager = await OutputActionManager.createInstanceAsync(
         1,
-        async () => {},
+        async () => true,
         eventBus,
         sprootDB.automations.actions.output,
         mockLogger,
@@ -334,7 +338,7 @@ describe("OutputActionManager.ts tests", () => {
       ]);
       using manager = await OutputActionManager.createInstanceAsync(
         1,
-        async () => {},
+        async () => true,
         eventBus,
         sprootDB.automations.actions.output,
         mockLogger,
@@ -380,7 +384,7 @@ describe("OutputActionManager.ts tests", () => {
       ]);
       using manager = await OutputActionManager.createInstanceAsync(
         1,
-        async () => {},
+        async () => true,
         eventBus,
         sprootDB.automations.actions.output,
         mockLogger,
@@ -435,7 +439,7 @@ describe("OutputActionManager.ts tests", () => {
       ]);
       using manager = await OutputActionManager.createInstanceAsync(
         1,
-        async () => {},
+        async () => true,
         eventBus,
         sprootDB.automations.actions.output,
         mockLogger,
@@ -483,7 +487,7 @@ describe("OutputActionManager.ts tests", () => {
       ]);
       using manager = await OutputActionManager.createInstanceAsync(
         1,
-        async () => {},
+        async () => true,
         eventBus,
         sprootDB.automations.actions.output,
         mockLogger,
@@ -538,6 +542,7 @@ describe("OutputActionManager.ts tests", () => {
         1,
         async () => {
           actionCallCount++;
+          return true;
         },
         eventBus,
         sprootDB.automations.actions.output,
@@ -586,6 +591,7 @@ describe("OutputActionManager.ts tests", () => {
         1,
         async () => {
           actionCallCount++;
+          return true;
         },
         eventBus,
         sprootDB.automations.actions.output,
@@ -625,6 +631,191 @@ describe("OutputActionManager.ts tests", () => {
     });
   });
 
+  describe("telemetry", () => {
+    let telemetry: InMemoryTelemetry;
+
+    beforeEach(() => {
+      telemetry = new InMemoryTelemetry();
+      telemetry.register();
+    });
+
+    afterEach(async () => {
+      await telemetry.unregisterAsync();
+    });
+
+    const triggered = (...automationIds: number[]) =>
+      new Map<number, IAutomationEventPayload>(
+        automationIds.map((automationId) => [
+          automationId,
+          {
+            automationId,
+            automationName: `Automation ${automationId}`,
+            operator: "or",
+            conditions: { allOf: [], anyOf: [], oneOf: [] },
+          },
+        ]),
+      );
+
+    const createManagerAsync = async (
+      actions: { id: number; automationId: number; value: number }[],
+      actionFunction: OutputActionFunction = async () => true,
+    ) => {
+      const sprootDB = createStubSprootDB();
+      const eventBus = new MemoryEventBus(mockLogger);
+      sprootDB.automations.actions.output.getActionsByOutputIdAsync.resolves(
+        actions.map((action) => ({ ...action, outputId: 1, precedence: "Normal" })),
+      );
+      const manager = await OutputActionManager.createInstanceAsync(
+        1,
+        actionFunction,
+        eventBus,
+        sprootDB.automations.actions.output,
+        mockLogger,
+        60,
+      );
+      return { manager, eventBus };
+    };
+
+    const outputActionSpansAsync = async () =>
+      (await telemetry.getFinishedSpansAsync(AUTOMATION_OUTPUT_ACTION_SPAN)).map(
+        (span) => span.attributes,
+      );
+
+    it("records an applied change once, and nothing while the value stays the same", async () => {
+      const { manager, eventBus } = await createManagerAsync([
+        { id: 1, automationId: 1, value: 75 },
+      ]);
+      using _manager = manager;
+
+      await publishAutomationEventAsync(eventBus, triggered(1), new Date("2026-05-10T10:00:00Z"));
+      await publishAutomationEventAsync(eventBus, triggered(1), new Date("2026-05-10T10:00:01Z"));
+
+      assert.deepEqual(await outputActionSpansAsync(), [
+        {
+          "sproot.output.id": 1,
+          "sproot.automation.ids": [1],
+          "sproot.output.value": 75,
+          "sproot.outcome": "applied",
+        },
+      ]);
+      assert.deepEqual(await telemetry.getDataPointsAsync(AUTOMATION_OUTPUT_ACTIONS_METRIC), [
+        { attributes: { "sproot.output.id": 1, "sproot.outcome": "applied" }, value: 1 },
+      ]);
+    });
+
+    it("records a change blocked by the timeout once, then applied when the timeout ends", async () => {
+      const { manager, eventBus } = await createManagerAsync([
+        { id: 1, automationId: 1, value: 75 },
+      ]);
+      using _manager = manager;
+
+      await publishAutomationEventAsync(eventBus, triggered(1), new Date("2026-05-10T10:00:00Z"));
+      await publishAutomationEventAsync(eventBus, triggered(), new Date("2026-05-10T10:00:15Z"));
+      await publishAutomationEventAsync(eventBus, triggered(), new Date("2026-05-10T10:00:30Z"));
+      await publishAutomationEventAsync(eventBus, triggered(), new Date("2026-05-10T10:01:00Z"));
+
+      const spans = await outputActionSpansAsync();
+      assert.deepEqual(
+        spans.map((span) => [
+          span["sproot.outcome"],
+          span["sproot.automation.block_reason"],
+          span["sproot.output.value"],
+        ]),
+        [
+          ["applied", undefined, 75],
+          ["blocked", "timeout", 0],
+          ["applied", undefined, 0],
+        ],
+      );
+      assert.equal(spans[1]!["sproot.output.timeout_remaining_seconds"], 45);
+      assert.deepEqual(await telemetry.getDataPointsAsync(AUTOMATION_OUTPUT_ACTIONS_METRIC), [
+        { attributes: { "sproot.output.id": 1, "sproot.outcome": "applied" }, value: 2 },
+        {
+          attributes: {
+            "sproot.output.id": 1,
+            "sproot.outcome": "blocked",
+            "sproot.automation.block_reason": "timeout",
+          },
+          value: 1,
+        },
+      ]);
+    });
+
+    it("records a conflict between the highest-precedence actions as blocked", async () => {
+      const { manager, eventBus } = await createManagerAsync([
+        { id: 1, automationId: 1, value: 75 },
+        { id: 2, automationId: 2, value: 25 },
+      ]);
+      using _manager = manager;
+
+      await publishAutomationEventAsync(
+        eventBus,
+        triggered(1, 2),
+        new Date("2026-05-10T10:00:00Z"),
+      );
+      await publishAutomationEventAsync(
+        eventBus,
+        triggered(1, 2),
+        new Date("2026-05-10T10:01:00Z"),
+      );
+
+      assert.deepEqual(await outputActionSpansAsync(), [
+        {
+          "sproot.output.id": 1,
+          "sproot.automation.ids": [1, 2],
+          "sproot.outcome": "blocked",
+          "sproot.automation.block_reason": "conflict",
+        },
+      ]);
+    });
+
+    it("records a change the output did not act on as blocked by manual control", async () => {
+      const { manager, eventBus } = await createManagerAsync(
+        [{ id: 1, automationId: 1, value: 75 }],
+        async () => false,
+      );
+      using _manager = manager;
+
+      await publishAutomationEventAsync(eventBus, triggered(1), new Date("2026-05-10T10:00:00Z"));
+
+      const [span] = await outputActionSpansAsync();
+      assert.equal(span!["sproot.outcome"], "blocked");
+      assert.equal(span!["sproot.automation.block_reason"], "manual_control");
+    });
+
+    it("records the change in the trace of the event that caused it", async () => {
+      const { manager, eventBus } = await createManagerAsync([
+        { id: 1, automationId: 1, value: 75 },
+      ]);
+      using _manager = manager;
+
+      await trace.getTracer("test").startActiveSpan("evaluation", async (span) => {
+        await publishAutomationEventAsync(eventBus, triggered(1));
+        span.end();
+      });
+
+      const [evaluation] = await telemetry.getFinishedSpansAsync("evaluation");
+      const [outputAction] = await telemetry.getFinishedSpansAsync(AUTOMATION_OUTPUT_ACTION_SPAN);
+      assert.equal(outputAction!.spanContext().traceId, evaluation!.spanContext().traceId);
+    });
+
+    it("marks the span failed when the output throws", async () => {
+      const { manager, eventBus } = await createManagerAsync(
+        [{ id: 1, automationId: 1, value: 75 }],
+        async () => {
+          throw new Error("device unreachable");
+        },
+      );
+      using _manager = manager;
+
+      await publishAutomationEventAsync(eventBus, triggered(1));
+
+      const [span] = await telemetry.getFinishedSpansAsync(AUTOMATION_OUTPUT_ACTION_SPAN);
+      assert.equal(span!.status.code, SpanStatusCode.ERROR);
+      assert.deepEqual(await telemetry.getDataPointsAsync(AUTOMATION_OUTPUT_ACTIONS_METRIC), []);
+    });
+  });
+
   describe("reloadActionsAsync", () => {
     it("should load actions from database", async () => {
       const sprootDB = createStubSprootDB();
@@ -640,7 +831,7 @@ describe("OutputActionManager.ts tests", () => {
       ]);
       using manager = await OutputActionManager.createInstanceAsync(
         1,
-        async () => {},
+        async () => true,
         eventBus,
         sprootDB.automations.actions.output,
         mockLogger,
@@ -692,7 +883,7 @@ describe("OutputActionManager.ts tests", () => {
 
       using manager = await OutputActionManager.createInstanceAsync(
         1,
-        async () => {},
+        async () => true,
         eventBus,
         sprootDB.automations.actions.output,
         mockLogger,
@@ -748,7 +939,7 @@ describe("OutputActionManager.ts tests", () => {
       ]);
       using manager = await OutputActionManager.createInstanceAsync(
         1,
-        async () => {},
+        async () => true,
         eventBus,
         sprootDB.automations.actions.output,
         mockLogger,
@@ -820,7 +1011,7 @@ describe("OutputActionManager.ts tests", () => {
 
       using manager = await OutputActionManager.createInstanceAsync(
         1,
-        async () => {},
+        async () => true,
         eventBus,
         sprootDB.automations.actions.output,
         mockLogger,

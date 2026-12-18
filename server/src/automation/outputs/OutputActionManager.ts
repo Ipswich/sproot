@@ -6,6 +6,7 @@ import {
 } from "@sproot/common/automation/OutputActionPrecedence";
 import { OutputAction } from "./OutputAction";
 import winston from "winston";
+import { context } from "@opentelemetry/api";
 import { IEventBus } from "../../eventbus/IEventBus";
 import { Events } from "../../eventbus/events/Events";
 import { AutomationsTriggeredEvent } from "../../eventbus/events/automations/AutomationsTriggeredEvent";
@@ -18,6 +19,36 @@ import {
   OutputActionParticipant,
   OutputActionWarning,
 } from "@sproot/outputs/IOutputBase";
+import {
+  BLOCK_REASON_ATTRIBUTE,
+  OUTCOME_ATTRIBUTE,
+  OutputActionBlockReason,
+  OutputActionOutcome,
+  recordOutputAction,
+} from "../../telemetry/Metrics";
+import { AUTOMATION_OUTPUT_ACTION_SPAN, withSpanAsync } from "../../telemetry/Spans";
+
+/** Sends a value to the output; resolves to whether the output acted on it. */
+export type OutputActionFunction = (result: number | undefined) => Promise<boolean>;
+
+const NO_DESIRED_VALUE = Symbol("no desired value");
+
+type OutputActionResolution = {
+  value: number | undefined;
+  triggeredBy: OutputActionParticipant[];
+  conflict: OutputActionConflict | null;
+  automationIds: number[];
+};
+
+type OutputActionChange = {
+  value: number | undefined;
+  automationIds: number[];
+  outcome: OutputActionOutcome;
+  blockReason?: OutputActionBlockReason;
+  timeoutRemainingSeconds?: number;
+};
+
+type OutputActionDecision = { value: number | undefined; change: OutputActionChange | null };
 
 export class OutputActionManager implements Disposable {
   #outputId: number;
@@ -26,18 +57,19 @@ export class OutputActionManager implements Disposable {
   #logger: winston.Logger;
   #lastRunAt: number | null = null;
   #lastActionValue: number | undefined = undefined;
+  #lastDesiredValue: number | undefined | typeof NO_DESIRED_VALUE = NO_DESIRED_VALUE;
   #actionMap: Map<number, OutputAction> = new Map();
   #actionWarnings: OutputActionWarning[] = [];
   #activeConflict: OutputActionConflict | null = null;
   #triggeredBy: OutputActionParticipant[] = [];
   #automationTimeout: number; // Per-output timeout
-  #triggeredActionFunction: (result: number | undefined) => Promise<void>;
+  #triggeredActionFunction: OutputActionFunction;
   #listenerCleanupFunction: () => void;
   #pendingAction: Promise<void> = Promise.resolve();
 
   static async createInstanceAsync(
     outputId: number,
-    actionFunction: (result: number | undefined) => Promise<void>,
+    actionFunction: OutputActionFunction,
     eventBus: IEventBus,
     outputActionsRepository: IOutputActionsRepository,
     logger: winston.Logger,
@@ -57,7 +89,7 @@ export class OutputActionManager implements Disposable {
 
   private constructor(
     outputId: number,
-    actionFunction: (result: number | undefined) => Promise<void>,
+    actionFunction: OutputActionFunction,
     eventBus: IEventBus,
     outputActionsRepository: IOutputActionsRepository,
     logger: winston.Logger,
@@ -90,13 +122,18 @@ export class OutputActionManager implements Disposable {
     };
 
     const automationListener = async (event: AutomationsTriggeredEvent) => {
+      const eventContext = context.active();
       this.#pendingAction = this.#pendingAction
         .then(async () => {
-          const result = await this.#handleAutomationEvent(event);
+          const { value, change } = this.#handleAutomationEvent(event);
           this.#logger.debug(
-            `Received Automation event ${event.eventId} for output ${this.#outputId} - result: ${result}`,
+            `Received Automation event ${event.eventId} for output ${this.#outputId} - result: ${value}`,
           );
-          await this.#triggeredActionFunction(result);
+          if (change == null) {
+            await this.#triggeredActionFunction(value);
+            return;
+          }
+          await context.with(eventContext, () => this.#applyRecordedChangeAsync(value, change));
         })
         .catch((error) => {
           this.#logger.error(
@@ -212,61 +249,85 @@ export class OutputActionManager implements Disposable {
   }
 
   /**
-   * Handle automation events - detects collisions and returns the action value.
-   * @param event The automation event containing triggered automations
-   * @returns The value to set, or undefined if no action should be taken (collision, no action, or timeout)
+   * Decides the value to send for an automation event: undefined while the timeout runs or when
+   * the highest-precedence actions conflict. A change in the value the automations ask for is
+   * returned with whether it was applied, so it can be recorded.
    */
-  async #handleAutomationEvent(
+  #handleAutomationEvent(
     event: AutomationsTriggeredEvent,
     now: Date = event.occurredAt,
-  ): Promise<number | undefined> {
+  ): OutputActionDecision {
     const nowTimestamp = now.getTime();
+    const resolution = this.#resolveActions(event);
+    const isNewDesiredValue =
+      this.#lastDesiredValue === NO_DESIRED_VALUE || resolution.value !== this.#lastDesiredValue;
+    this.#lastDesiredValue = resolution.value;
 
-    // Check timeout - only process if enough time has passed since last run
-    if (
-      this.#lastRunAt !== null &&
-      nowTimestamp < this.#lastRunAt + this.#automationTimeout * 1000
-    ) {
-      return undefined; // Too soon, skip — preserve lastActionValue
+    const timeoutEndsAt =
+      this.#lastRunAt === null ? null : this.#lastRunAt + this.#automationTimeout * 1000;
+    if (timeoutEndsAt !== null && nowTimestamp < timeoutEndsAt) {
+      const isBlockedChange = isNewDesiredValue && resolution.value !== this.#lastActionValue;
+      return {
+        value: undefined,
+        change: isBlockedChange
+          ? {
+              value: resolution.value,
+              automationIds: resolution.automationIds,
+              outcome: "blocked",
+              blockReason: resolution.conflict != null ? "conflict" : "timeout",
+              timeoutRemainingSeconds: (timeoutEndsAt - nowTimestamp) / 1000,
+            }
+          : null,
+      };
     }
-    // Start the timeout clock if this is the first event (ensures collisions are rate-limited too)
+
+    // The first event starts the timeout clock, so conflicts are rate-limited too.
     if (this.#lastRunAt === null) {
       this.#lastRunAt = nowTimestamp;
     }
-    let resolvedValue: number | undefined;
+    this.#triggeredBy = resolution.triggeredBy;
+    this.#activeConflict = resolution.conflict;
+    if (resolution.conflict != null) {
+      this.#logConflict(resolution.conflict);
+    }
 
-    // Find which automations have actions on this output
+    let change: OutputActionChange | null = null;
+    if (
+      resolution.value !== this.#lastActionValue ||
+      (isNewDesiredValue && resolution.conflict != null)
+    ) {
+      change = {
+        value: resolution.value,
+        automationIds: resolution.automationIds,
+        ...(resolution.conflict != null
+          ? { outcome: "blocked", blockReason: "conflict" }
+          : { outcome: "applied" }),
+      };
+    }
+    if (resolution.value !== this.#lastActionValue) {
+      this.#lastRunAt = nowTimestamp;
+    }
+    this.#lastActionValue = resolution.value;
+    return { value: this.#lastActionValue, change };
+  }
+
+  /** Resolves the value the automations triggered in `event` ask this output for. */
+  #resolveActions(event: AutomationsTriggeredEvent): OutputActionResolution {
     const triggeredActions: {
       value: number;
       precedence: OutputActionPrecedence;
       payload: IAutomationEventPayload;
     }[] = [];
 
-    // Loop through all actions and check if their automation was triggered
     for (const action of this.#actionMap.values()) {
-      if (event.payload.has(action.automationId)) {
-        const payload = event.payload.get(action.automationId);
-        if (!payload) {
-          continue;
-        }
-
-        triggeredActions.push({
-          value: action.value,
-          precedence: action.precedence,
-          payload,
-        });
+      const payload = event.payload.get(action.automationId);
+      if (payload) {
+        triggeredActions.push({ value: action.value, precedence: action.precedence, payload });
       }
     }
 
     if (triggeredActions.length === 0) {
-      this.#triggeredBy = [];
-      this.#activeConflict = null;
-      resolvedValue = 0;
-      if (resolvedValue !== this.#lastActionValue) {
-        this.#lastRunAt = nowTimestamp;
-      }
-      this.#lastActionValue = resolvedValue;
-      return this.#lastActionValue;
+      return { value: 0, triggeredBy: [], conflict: null, automationIds: [] };
     }
 
     let highestPriority = -Infinity;
@@ -280,56 +341,75 @@ export class OutputActionManager implements Disposable {
     const highestPriorityActions = triggeredActions.filter(
       (action) => OUTPUT_ACTION_PRECEDENCE_PRIORITY[action.precedence] === highestPriority,
     );
-
-    this.#triggeredBy = triggeredActions.map((action) => ({
+    const triggeredBy = triggeredActions.map((action) => ({
       automationId: action.payload.automationId,
       automationName: action.payload.automationName,
     }));
+    const automationIds = highestPriorityActions.map((action) => action.payload.automationId);
 
-    const valueCounts = new Map<number, number>();
-    for (const { value } of highestPriorityActions) {
-      valueCounts.set(value, (valueCounts.get(value) || 0) + 1);
-    }
-
-    // Collision detected among the highest-priority actions, so do nothing.
-    if (valueCounts.size > 1) {
-      this.#activeConflict = {
-        precedence: highestPriorityActions[0]!.precedence,
-        actions: highestPriorityActions.map((action) => ({
-          automationId: action.payload.automationId,
-          automationName: action.payload.automationName,
-          value: action.value,
-        })),
-      };
-      this.#logger.warn(
-        `Collision detected on output ${this.#outputId}: ` +
-          `${highestPriorityActions
-            .map(
-              (action) => `${action.payload.automationName}=${action.value} (${action.precedence})`,
-            )
-            .join(", ")}`,
-        {
-          "sproot.output.id": this.#outputId,
-          "sproot.automation.ids": highestPriorityActions.map(
-            (action) => action.payload.automationId,
-          ),
+    const distinctValues = new Set(highestPriorityActions.map((action) => action.value));
+    if (distinctValues.size > 1) {
+      return {
+        value: undefined,
+        triggeredBy,
+        automationIds,
+        conflict: {
+          precedence: highestPriorityActions[0]!.precedence,
+          actions: highestPriorityActions.map((action) => ({
+            automationId: action.payload.automationId,
+            automationName: action.payload.automationName,
+            value: action.value,
+          })),
         },
-      );
-      resolvedValue = undefined;
-      if (resolvedValue !== this.#lastActionValue) {
-        this.#lastRunAt = nowTimestamp;
-      }
-      this.#lastActionValue = resolvedValue;
-      return this.#lastActionValue;
+      };
     }
 
-    this.#activeConflict = null;
-    resolvedValue = highestPriorityActions[0]!.value;
-    if (resolvedValue !== this.#lastActionValue) {
-      this.#lastRunAt = nowTimestamp;
-    }
-    this.#lastActionValue = resolvedValue;
-    return this.#lastActionValue;
+    return { value: highestPriorityActions[0]!.value, triggeredBy, conflict: null, automationIds };
+  }
+
+  #logConflict(conflict: OutputActionConflict): void {
+    this.#logger.warn(
+      `Collision detected on output ${this.#outputId}: ` +
+        `${conflict.actions
+          .map((action) => `${action.automationName}=${action.value} (${conflict.precedence})`)
+          .join(", ")}`,
+      {
+        "sproot.output.id": this.#outputId,
+        "sproot.automation.ids": conflict.actions.map((action) => action.automationId),
+      },
+    );
+  }
+
+  /** Sends `value` to the output inside a span that records whether the change was applied. */
+  async #applyRecordedChangeAsync(
+    value: number | undefined,
+    change: OutputActionChange,
+  ): Promise<void> {
+    await withSpanAsync(
+      AUTOMATION_OUTPUT_ACTION_SPAN,
+      {
+        attributes: {
+          "sproot.output.id": this.#outputId,
+          "sproot.automation.ids": change.automationIds,
+          ...(change.value !== undefined ? { "sproot.output.value": change.value } : {}),
+          ...(change.timeoutRemainingSeconds !== undefined
+            ? { "sproot.output.timeout_remaining_seconds": change.timeoutRemainingSeconds }
+            : {}),
+        },
+      },
+      async (span) => {
+        const isActedOn = await this.#triggeredActionFunction(value);
+        const { outcome, blockReason } =
+          change.outcome === "applied" && !isActedOn
+            ? { outcome: "blocked" as const, blockReason: "manual_control" as const }
+            : change;
+        span.setAttributes({
+          [OUTCOME_ATTRIBUTE]: outcome,
+          ...(blockReason !== undefined ? { [BLOCK_REASON_ATTRIBUTE]: blockReason } : {}),
+        });
+        recordOutputAction(this.#outputId, outcome, blockReason);
+      },
+    );
   }
 
   [Symbol.dispose](): void {

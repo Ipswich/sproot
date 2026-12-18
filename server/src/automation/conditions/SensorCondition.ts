@@ -14,6 +14,7 @@ export class SensorCondition implements ISensorCondition {
   comparisonValue: number;
   comparisonLookback: number | null;
   #latestViolationAt: number | null = null;
+  #lastObservedValue: number | null = null;
 
   constructor(
     id: number,
@@ -33,14 +34,20 @@ export class SensorCondition implements ISensorCondition {
     this.comparisonLookback = comparisonLookback;
   }
 
+  /** The value the last evaluation compared, or null when there was none to compare. */
+  get lastObservedValue(): number | null {
+    return this.#lastObservedValue;
+  }
+
   evaluate(sensorList: SensorList, now: Date): boolean {
     const lastSensorValue = sensorList.sensors[this.sensorId]?.lastReading[this.readingType];
-    if (lastSensorValue == null) {
+    this.#lastObservedValue = lastSensorValue == null ? null : parseFloat(lastSensorValue);
+    if (this.#lastObservedValue == null) {
       return false;
     }
 
     const isSatisfied = evaluateNumber(
-      parseFloat(lastSensorValue),
+      this.#lastObservedValue,
       this.operator,
       this.comparisonValue,
     );

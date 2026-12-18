@@ -3,6 +3,7 @@ import * as sinon from "sinon";
 import { Histogram } from "@opentelemetry/sdk-metrics";
 import {
   AUTOMATION_EVALUATION_DURATION_METRIC,
+  AUTOMATION_OUTPUT_ACTIONS_METRIC,
   AUTOMATION_TRIGGERS_METRIC,
   AUTOMATIONS_TRIGGERED_METRIC,
   CRON_RUN_DURATION_METRIC,
@@ -16,6 +17,7 @@ import {
   recordCronSkip,
   recordEventHandled,
   recordEventPublished,
+  recordOutputAction,
   recordOutputStateChange,
   recordSensorRead,
   SENSOR_READ_DURATION_METRIC,
@@ -157,6 +159,26 @@ describe("Metrics", () => {
       recordAutomationEvaluation(0.004, 1, []);
 
       assert.deepEqual(await telemetry.getDataPointsAsync(AUTOMATION_TRIGGERS_METRIC), []);
+    });
+  });
+
+  describe("recordOutputAction", () => {
+    it("counts output actions by output and outcome, with the reason when blocked", async () => {
+      recordOutputAction(2, "applied", undefined);
+      recordOutputAction(2, "applied", undefined);
+      recordOutputAction(2, "blocked", "timeout");
+
+      assert.sameDeepMembers(await telemetry.getDataPointsAsync(AUTOMATION_OUTPUT_ACTIONS_METRIC), [
+        { attributes: { "sproot.output.id": 2, "sproot.outcome": "applied" }, value: 2 },
+        {
+          attributes: {
+            "sproot.output.id": 2,
+            "sproot.outcome": "blocked",
+            "sproot.automation.block_reason": "timeout",
+          },
+          value: 1,
+        },
+      ]);
     });
   });
 

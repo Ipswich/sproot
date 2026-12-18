@@ -694,4 +694,74 @@ describe("Conditions.ts tests", () => {
       assert.equal(conditions.oneOf.length, 1);
     });
   });
+
+  describe("observedValueOf", () => {
+    it("gives the value a sensor or output condition last compared, and null for other kinds", async () => {
+      const conditionsRepo = createStubConditionsRepository();
+      conditionsRepo.sensor.getAsync.resolves([
+        {
+          automationId: 1,
+          id: 1,
+          groupType: "allOf",
+          sensorId: 1,
+          sensorName: "Bench",
+          readingType: ReadingType.temperature,
+          operator: "greater",
+          comparisonValue: 25,
+          comparisonLookback: null,
+        },
+      ] as SDBSensorCondition[]);
+      conditionsRepo.output.getAsync.resolves([
+        {
+          automationId: 1,
+          id: 2,
+          groupType: "allOf",
+          outputId: 1,
+          operator: "equal",
+          comparisonValue: 100,
+          comparisonLookback: null,
+        },
+      ] as SDBOutputCondition[]);
+      const conditions = new Conditions(1, conditionsRepo);
+      await conditions.loadAsync();
+      const sensor = sinon.createStubInstance(SensorBase);
+      sensor.lastReading = {
+        temperature: "30",
+        humidity: "49",
+        pressure: "51",
+        moisture: "0",
+        voltage: "0",
+      };
+      const sensorList = sinon.createStubInstance(SensorList);
+      sinon.stub(sensorList, "sensors").value({ 1: sensor });
+      const output = sinon.createStubInstance(OutputBase);
+      sinon.stub(output, "value").value(0);
+      const outputList = sinon.createStubInstance(OutputList);
+      sinon.stub(outputList, "outputs").value({ 1: output });
+
+      const { conditions: results } = conditions.evaluate(
+        "and",
+        sensorList,
+        outputList,
+        new Date(),
+      );
+
+      assert.deepEqual(
+        results.allOf.map(({ condition }) => conditions.observedValueOf(condition)),
+        [30, 0],
+      );
+      assert.isNull(conditions.observedValueOf({ kind: "weekday", id: 1, weekdays: 127 }));
+      assert.isNull(
+        conditions.observedValueOf({
+          kind: "sensor",
+          id: 99,
+          sensorId: 1,
+          readingType: ReadingType.temperature,
+          operator: "equal",
+          comparisonValue: 1,
+          comparisonLookback: null,
+        }),
+      );
+    });
+  });
 });

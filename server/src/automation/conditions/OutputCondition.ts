@@ -12,6 +12,7 @@ export class OutputCondition implements IOutputCondition {
   comparisonValue: number;
   comparisonLookback: number | null;
   #latestViolationAt: number | null = null;
+  #lastObservedValue: number | null = null;
 
   constructor(
     id: number,
@@ -29,13 +30,22 @@ export class OutputCondition implements IOutputCondition {
     this.comparisonLookback = comparisonLookback;
   }
 
+  /** The value the last evaluation compared, or null when there was none to compare. */
+  get lastObservedValue(): number | null {
+    return this.#lastObservedValue;
+  }
+
   evaluate(outputList: OutputList, now: Date): boolean {
-    const lastOutputValue = outputList.outputs[this.outputId]?.value;
-    if (lastOutputValue == null) {
+    this.#lastObservedValue = outputList.outputs[this.outputId]?.value ?? null;
+    if (this.#lastObservedValue == null) {
       return false;
     }
 
-    const isSatisfied = evaluateNumber(lastOutputValue, this.operator, this.comparisonValue);
+    const isSatisfied = evaluateNumber(
+      this.#lastObservedValue,
+      this.operator,
+      this.comparisonValue,
+    );
     if (this.comparisonLookback == null || this.comparisonLookback <= 0) {
       return isSatisfied;
     }

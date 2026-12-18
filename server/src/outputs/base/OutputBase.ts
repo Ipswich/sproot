@@ -346,9 +346,10 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
     };
   }
 
-  async #actionFunctionWrapperAsync(actionValue: number | undefined): Promise<void> {
+  /** Stores the automatic state, and executes it when the output is under automatic control. */
+  async #actionFunctionWrapperAsync(actionValue: number | undefined): Promise<boolean> {
     if (actionValue === undefined) {
-      return; // No action to take (output in timeout or precedence conflict)
+      return false; // No action to take (output in timeout or precedence conflict)
     }
 
     await this.setStateAsync({
@@ -357,9 +358,11 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
       logTime: toDbDate(),
     } as SDBOutputState);
 
-    if (this.controlMode === ControlMode.automatic) {
-      await this.executeStateAsync();
+    if (this.controlMode !== ControlMode.automatic) {
+      return false;
     }
+    await this.executeStateAsync();
+    return true;
   }
 
   #validateAndFixValue(value: number): number | undefined {

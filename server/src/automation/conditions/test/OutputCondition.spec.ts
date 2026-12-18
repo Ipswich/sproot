@@ -86,4 +86,21 @@ describe("OutputCondition.ts tests", () => {
       );
     });
   });
+
+  describe("lastObservedValue", () => {
+    it("is the output value the last evaluation compared, or null when there was none", () => {
+      const outputCondition = new OutputCondition(1, "allOf", 1, "equal", 100, null);
+      const outputListMock = sinon.createStubInstance(OutputList);
+      const outputMock = sinon.createStubInstance(OutputBase);
+      const outputs = sinon.stub(outputListMock, "outputs").value({ 1: outputMock });
+      sinon.stub(outputMock, "value").value(40);
+
+      outputCondition.evaluate(outputListMock, new Date());
+      assert.equal(outputCondition.lastObservedValue, 40);
+
+      outputs.value({});
+      assert.isFalse(outputCondition.evaluate(outputListMock, new Date()));
+      assert.isNull(outputCondition.lastObservedValue);
+    });
+  });
 });

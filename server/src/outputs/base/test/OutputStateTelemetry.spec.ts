@@ -8,7 +8,8 @@ import type { IOutputsRepository } from "../../../database/repositories/outputs/
 import type { IOutputActionsRepository } from "../../../database/repositories/automations/actions/IOutputActionsRepository";
 import { MemoryEventBus } from "../../../eventbus/MemoryEventBus";
 import { OUTPUT_STATE_CHANGES_METRIC } from "../../../telemetry/Metrics";
-import { OUTPUT_STATE_CHANGE_SPAN } from "../../../telemetry/Spans";
+import { AUTOMATION_OUTPUT_ACTION_SPAN, OUTPUT_STATE_CHANGE_SPAN } from "../../../telemetry/Spans";
+import { AutomationsTriggeredEvent } from "../../../eventbus/events/automations/AutomationsTriggeredEvent";
 import { InMemoryTelemetry } from "../../../telemetry/test/InMemoryTelemetry";
 import { OutputBase } from "../OutputBase";
 
@@ -21,12 +22,18 @@ class TestOutput extends OutputBase {
     return this.participants;
   }
 
-  constructor(logger: winston.Logger) {
+  constructor(
+    logger: winston.Logger,
+    outputsRepository = {
+      updateLastOutputStateAsync: sinon.stub().resolves(),
+    } as unknown as IOutputsRepository,
+    outputActionsRepository = {} as IOutputActionsRepository,
+  ) {
     super(
       { id: 3, model: "PCA9685", address: "0x40", pin: "1", isPwm: true } as SDBOutput,
       new MemoryEventBus(logger),
-      { updateLastOutputStateAsync: sinon.stub().resolves() } as unknown as IOutputsRepository,
-      {} as IOutputActionsRepository,
+      outputsRepository,
+      outputActionsRepository,
       5,
       5,
       5,
@@ -163,5 +170,87 @@ describe("OutputBase state change telemetry", () => {
     await output.executeStateAsync();
 
     assert.lengthOf(await telemetry.getFinishedSpansAsync(OUTPUT_STATE_CHANGE_SPAN), 1);
+  });
+});
+
+/** An output whose automation actions come from the action manager it starts with. */
+class AutomatedTestOutput extends TestOutput {
+  constructor(logger: winston.Logger) {
+    super(
+      logger,
+      {
+        updateLastOutputStateAsync: sinon.stub().resolves(),
+        getLastOutputStateAsync: sinon.stub().resolves([]),
+        getBucketedOutputStatesAsync: sinon.stub().resolves([]),
+        getOutputStatesAsync: sinon.stub().resolves([]),
+      } as unknown as IOutputsRepository,
+      {
+        getActionsByOutputIdAsync: sinon
+          .stub()
+          .resolves([{ id: 1, automationId: 7, outputId: 3, value: 80, precedence: "Normal" }]),
+      } as unknown as IOutputActionsRepository,
+    );
+  }
+
+  startAsync(): Promise<this> {
+    return this.initializeAsync();
+  }
+}
+
+describe("OutputBase automation action telemetry", () => {
+  let telemetry: InMemoryTelemetry;
+  let output: AutomatedTestOutput;
+
+  beforeEach(async () => {
+    telemetry = new InMemoryTelemetry();
+    telemetry.register();
+    const logger = { verbose: sinon.stub(), error: sinon.stub(), debug: sinon.stub() };
+    output = await new AutomatedTestOutput(logger as unknown as winston.Logger).startAsync();
+  });
+
+  afterEach(async () => {
+    await output[Symbol.asyncDispose]();
+    sinon.restore();
+    await telemetry.unregisterAsync();
+  });
+
+  async function triggerAutomationAsync(): Promise<void> {
+    await output.eventBus.publishAsync(
+      new AutomationsTriggeredEvent(
+        new Map([
+          [
+            7,
+            {
+              automationId: 7,
+              automationName: "Vent",
+              operator: "or",
+              conditions: { allOf: [], anyOf: [], oneOf: [] },
+            },
+          ],
+        ]),
+      ),
+    );
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+
+  it("records an action the output executes as applied, with the state change inside it", async () => {
+    await triggerAutomationAsync();
+
+    const [action] = await telemetry.getFinishedSpansAsync(AUTOMATION_OUTPUT_ACTION_SPAN);
+    const [stateChange] = await telemetry.getFinishedSpansAsync(OUTPUT_STATE_CHANGE_SPAN);
+    assert.equal(action!.attributes["sproot.outcome"], "applied");
+    assert.equal(stateChange!.parentSpanContext?.spanId, action!.spanContext().spanId);
+    assert.deepEqual(output.sendAsync.args, [[80]]);
+  });
+
+  it("records an action on an output under manual control as blocked", async () => {
+    output.state.updateControlMode(ControlMode.manual);
+
+    await triggerAutomationAsync();
+
+    const [action] = await telemetry.getFinishedSpansAsync(AUTOMATION_OUTPUT_ACTION_SPAN);
+    assert.equal(action!.attributes["sproot.outcome"], "blocked");
+    assert.equal(action!.attributes["sproot.automation.block_reason"], "manual_control");
+    assert.isTrue(output.sendAsync.notCalled);
   });
 });

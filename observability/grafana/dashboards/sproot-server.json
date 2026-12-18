@@ -28,6 +28,17 @@
         "options": []
       },
       {
+        "name": "traces",
+        "label": "Tempo",
+        "type": "datasource",
+        "query": "tempo",
+        "current": {},
+        "hide": 0,
+        "refresh": 1,
+        "regex": "",
+        "options": []
+      },
+      {
         "name": "service",
         "label": "Service",
         "type": "query",
@@ -1578,6 +1589,101 @@
       ]
     },
     {
+      "type": "timeseries",
+      "title": "Automation output actions",
+      "description": "Changes in the value automations asked an output for, by output and outcome. A blocked change was held back by the output's automation timeout, a conflict between actions of the same precedence, or the output being under manual control.",
+      "id": 45,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 64
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 60,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (sproot_output_id, sproot_outcome, sproot_automation_block_reason) (increase(sproot_automation_output_actions_total{job=~\"$service\"}[$__interval]))",
+          "legendFormat": "output {{sproot_output_id}} {{sproot_outcome}} {{sproot_automation_block_reason}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "type": "table",
+      "title": "Recent automation state changes",
+      "description": "Evaluations in which an automation became met or unmet. Open a trace to see each condition's value and result, and the output actions that followed.",
+      "id": 46,
+      "datasource": {
+        "type": "tempo",
+        "uid": "${traces}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 64
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "tempo",
+            "uid": "${traces}"
+          },
+          "queryType": "traceql",
+          "query": "{ resource.service.name =~ \"$service\" && name = \"automation.state.change\" }",
+          "tableType": "traces",
+          "limit": 20,
+          "refId": "A"
+        }
+      ]
+    },
+    {
       "type": "row",
       "title": "Process, database and storage",
       "id": 27,
@@ -1586,7 +1692,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 64
+        "y": 72
       },
       "panels": []
     },
@@ -1603,7 +1709,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 65
+        "y": 73
       },
       "fieldConfig": {
         "defaults": {
@@ -1662,7 +1768,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 65
+        "y": 73
       },
       "fieldConfig": {
         "defaults": {
@@ -1729,7 +1835,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 73
+        "y": 81
       },
       "fieldConfig": {
         "defaults": {
@@ -1805,7 +1911,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 73
+        "y": 81
       },
       "fieldConfig": {
         "defaults": {
@@ -1863,7 +1969,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 81
+        "y": 89
       },
       "fieldConfig": {
         "defaults": {
@@ -1921,7 +2027,7 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 81
+        "y": 89
       },
       "fieldConfig": {
         "defaults": {
@@ -2005,7 +2111,7 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 81
+        "y": 89
       },
       "fieldConfig": {
         "defaults": {
@@ -2065,7 +2171,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 89
+        "y": 97
       },
       "fieldConfig": {
         "defaults": {
@@ -2124,7 +2230,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 89
+        "y": 97
       },
       "fieldConfig": {
         "defaults": {
@@ -2178,7 +2284,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 97
+        "y": 105
       },
       "panels": []
     },
@@ -2195,7 +2301,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 98
+        "y": 106
       },
       "fieldConfig": {
         "defaults": {
@@ -2262,7 +2368,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 98
+        "y": 106
       },
       "fieldConfig": {
         "defaults": {
@@ -2321,7 +2427,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 106
+        "y": 114
       },
       "fieldConfig": {
         "defaults": {
@@ -2379,7 +2485,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 106
+        "y": 114
       },
       "fieldConfig": {
         "defaults": {
@@ -2433,7 +2539,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 114
+        "y": 122
       },
       "panels": []
     },
@@ -2450,7 +2556,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 115
+        "y": 123
       },
       "fieldConfig": {
         "defaults": {

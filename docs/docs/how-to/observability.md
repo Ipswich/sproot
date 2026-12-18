@@ -72,6 +72,22 @@ The **Sproot server** dashboard, in the Sproot folder, starts with a row of head
 
 To dig into a slow request or a failure, open **Explore** in Grafana, choose the Tempo data source and search for the `sproot-server` or `sproot-client` service. Errors in the browser appear there too, as `browser.exception` spans from `sproot-client`. The server's and camera's logs are in the Loki data source, under `sproot-server` and `sproot-camera`.
 
+### Why an automation did or didn't run
+
+Sproot checks its automations every second, but only records a trace when an automation's conditions become met or stop being met, so the traces stay few. The dashboard's **Recent automation state changes** table lists them; click one to open it. In Explore, the Tempo search `{ name = "automation.state.change" && span.sproot.automation.id = 3 }` finds the changes of automation 3.
+
+Each change shows the automation's name and operator, and an `automation.condition` event for each of its conditions with what it compared and whether it passed. For a sensor or output condition, `sproot.condition.observed_value` is the reading it compared and `sproot.condition.comparison_value` the value it compared against.
+
+The same trace shows what the outputs did about it, as `automation.output_action` spans. Their `sproot.outcome` is `applied` when the output was set, or `blocked` with a `sproot.automation.block_reason`:
+
+| Reason           | Meaning                                                                                                  |
+| ---------------- | -------------------------------------------------------------------------------------------------------- |
+| `timeout`        | The output changed less than its automation timeout ago. The span says how many seconds were left.       |
+| `conflict`       | Automations with actions of the same precedence asked the output for different values, so it held still. |
+| `manual_control` | The output is under manual control, so automations don't change it.                                      |
+
+An output that is set when its timeout runs out records an `applied` span of its own. The **Automation output actions** panel counts these outcomes per output.
+
 ## Alerts
 
 The alert rules, also in the Sproot folder, each watch for something you would notice in the greenhouse:
