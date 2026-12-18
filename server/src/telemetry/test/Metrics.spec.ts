@@ -20,7 +20,11 @@ import {
   recordOutputAction,
   recordOutputStateChange,
   recordSensorRead,
+  recordSubcontrollerMdnsFailure,
+  recordSubcontrollerRequest,
   SENSOR_READ_DURATION_METRIC,
+  SUBCONTROLLER_MDNS_FAILURES_METRIC,
+  SUBCONTROLLER_REQUEST_DURATION_METRIC,
   startDurationTimer,
 } from "../Metrics";
 import { InMemoryTelemetry } from "./InMemoryTelemetry";
@@ -212,6 +216,61 @@ describe("Metrics", () => {
         EVENT_BUS_HANDLER_DURATION_METRIC,
       );
       assert.deepEqual(point!.value.buckets.boundaries, DURATION_BUCKETS_SECONDS);
+    });
+  });
+
+  describe("recordSubcontrollerRequest", () => {
+    it("records request time by subcontroller, op and outcome, with the error code of a failure", async () => {
+      recordSubcontrollerRequest(1, "ping", 0.02);
+      recordSubcontrollerRequest(1, "ping", 0.03);
+      recordSubcontrollerRequest(1, "bme280Read", 0.3, "timeout");
+      recordSubcontrollerRequest(2, "ping", 0.01, "not_connected");
+
+      assert.sameDeepMembers(
+        await telemetry.getHistogramCountsAsync(SUBCONTROLLER_REQUEST_DURATION_METRIC),
+        [
+          {
+            "sproot.subcontroller.id": 1,
+            "sproot.esp32.op": "ping",
+            "sproot.outcome": "success",
+            count: 2,
+          },
+          {
+            "sproot.subcontroller.id": 1,
+            "sproot.esp32.op": "bme280Read",
+            "sproot.outcome": "failure",
+            "sproot.esp32.error.code": "timeout",
+            count: 1,
+          },
+          {
+            "sproot.subcontroller.id": 2,
+            "sproot.esp32.op": "ping",
+            "sproot.outcome": "failure",
+            "sproot.esp32.error.code": "not_connected",
+            count: 1,
+          },
+        ],
+      );
+      const [point] = await telemetry.getDataPointsAsync<Histogram>(
+        SUBCONTROLLER_REQUEST_DURATION_METRIC,
+      );
+      assert.deepEqual(point!.value.buckets.boundaries, DURATION_BUCKETS_SECONDS);
+    });
+  });
+
+  describe("recordSubcontrollerMdnsFailure", () => {
+    it("counts mDNS resolution failures by subcontroller", async () => {
+      recordSubcontrollerMdnsFailure(1);
+      recordSubcontrollerMdnsFailure(1);
+      recordSubcontrollerMdnsFailure(2);
+
+      assert.deepEqual(
+        await telemetry.getSumValuesAsync(
+          SUBCONTROLLER_MDNS_FAILURES_METRIC,
+          "sproot.subcontroller.id",
+        ),
+        { "1": 2, "2": 1 },
+      );
     });
   });
 });

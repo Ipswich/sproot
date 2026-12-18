@@ -10,7 +10,10 @@ import { ISubcontrollersRepository } from "../../database/repositories/subcontro
 import { ESP32ConnectionRegistry, probeOldFirmwareAsync } from "../ESP32ConnectionRegistry";
 import { ConnectionTiming, ESP32Connection, ESP32RequestError } from "../ESP32Connection";
 import { FakeDevice } from "./FakeDevice";
-import { SUBCONTROLLER_CONNECTION_STATE_METRIC } from "../../telemetry/SystemMetrics";
+import {
+  SUBCONTROLLER_CONNECTION_STATE_METRIC,
+  SUBCONTROLLER_FIRMWARE_METRIC,
+} from "../../telemetry/SystemMetrics";
 import { InMemoryTelemetry } from "../../telemetry/test/InMemoryTelemetry";
 import { Span, trace } from "@opentelemetry/api";
 
@@ -120,7 +123,7 @@ describe("ESP32ConnectionRegistry.ts tests", function () {
     assert.equal(one.requests.at(-1)!.op, "hello");
   });
 
-  it("reports each connection's state as a metric until it is disposed", async function () {
+  it("reports each connection's state as a metric until it is removed or disposed", async function () {
     const telemetry = new InMemoryTelemetry();
     telemetry.register();
     try {
@@ -144,10 +147,61 @@ describe("ESP32ConnectionRegistry.ts tests", function () {
         { "sproot.subcontroller.id": 2, "sproot.subcontroller.connection.state": "unreachable" },
       ]);
 
+      await registry.removeAsync(2);
+
+      assert.sameDeepMembers(
+        await current(),
+        [{ "sproot.subcontroller.id": 1, "sproot.subcontroller.connection.state": "connected" }],
+        "a removed subcontroller is not reported as unreachable",
+      );
+
       const getStatus = sinon.spy(ESP32Connection.prototype, "status", ["get"]);
       await registry[Symbol.asyncDispose]();
       await telemetry.getMetricsAsync();
       assert.isTrue(getStatus.get.notCalled);
+    } finally {
+      await telemetry.unregisterAsync();
+    }
+  });
+
+  it("reports each subcontroller's firmware version as a metric, moving to a new version when it changes", async function () {
+    const telemetry = new InMemoryTelemetry();
+    telemetry.register();
+    try {
+      const device = await deviceAsync(KEY);
+      device.version = "1.0.0";
+      const { registry } = await setupAsync([row({ id: 1 })], { "sproot-one": device.address });
+      const established = sinon.spy();
+      registry.on("established", established);
+      await waitForAsync(() => registry.statusOf(1)?.state === "connected");
+
+      const versions = async () =>
+        (await telemetry.getDataPointsAsync(SUBCONTROLLER_FIRMWARE_METRIC)).map(
+          (point): Record<string, unknown> => ({
+            ...point.attributes,
+            value: point.value,
+          }),
+        );
+
+      assert.deepEqual(await versions(), [
+        { "sproot.subcontroller.id": 1, "sproot.esp32.firmware.version": "1.0.0", value: 1 },
+      ]);
+
+      device.version = "1.1.0";
+      device.drop();
+      await waitForAsync(() => established.callCount === 2);
+
+      assert.sameDeepMembers(await versions(), [
+        { "sproot.subcontroller.id": 1, "sproot.esp32.firmware.version": "1.0.0", value: 0 },
+        { "sproot.subcontroller.id": 1, "sproot.esp32.firmware.version": "1.1.0", value: 1 },
+      ]);
+
+      await registry.removeAsync(1);
+
+      assert.sameDeepMembers(await versions(), [
+        { "sproot.subcontroller.id": 1, "sproot.esp32.firmware.version": "1.0.0", value: 0 },
+        { "sproot.subcontroller.id": 1, "sproot.esp32.firmware.version": "1.1.0", value: 0 },
+      ]);
     } finally {
       await telemetry.unregisterAsync();
     }

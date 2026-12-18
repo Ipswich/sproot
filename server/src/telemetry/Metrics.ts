@@ -11,6 +11,8 @@ export const AUTOMATIONS_TRIGGERED_METRIC = "sproot.automations.triggered";
 export const AUTOMATION_OUTPUT_ACTIONS_METRIC = "sproot.automation.output_actions";
 export const EVENT_BUS_EVENTS_METRIC = "sproot.event_bus.events";
 export const EVENT_BUS_HANDLER_DURATION_METRIC = "sproot.event_bus.handler.duration";
+export const SUBCONTROLLER_REQUEST_DURATION_METRIC = "sproot.subcontroller.request.duration";
+export const SUBCONTROLLER_MDNS_FAILURES_METRIC = "sproot.subcontroller.mdns.failures";
 
 export const EVENT_TYPE_ATTRIBUTE = "sproot.event.type";
 
@@ -159,4 +161,32 @@ export function recordEventHandled(
     EVENT_BUS_HANDLER_DURATION_METRIC,
     "Time taken by one event bus handler to handle an event.",
   ).record(durationSeconds, { [EVENT_TYPE_ATTRIBUTE]: eventType, [OUTCOME_ATTRIBUTE]: outcome });
+}
+
+/** Records a request to an ESP32 subcontroller. `errorCode` is the ESP32RequestError code of a failed request. */
+export function recordSubcontrollerRequest(
+  subcontrollerId: number,
+  op: string,
+  durationSeconds: number,
+  errorCode?: string,
+): void {
+  getDurationHistogram(
+    SUBCONTROLLER_REQUEST_DURATION_METRIC,
+    "Time taken by a request to an ESP32 subcontroller, including any wait for its connection.",
+  ).record(durationSeconds, {
+    "sproot.subcontroller.id": subcontrollerId,
+    "sproot.esp32.op": op,
+    [OUTCOME_ATTRIBUTE]: errorCode == null ? "success" : "failure",
+    ...(errorCode != null ? { "sproot.esp32.error.code": errorCode } : {}),
+  });
+}
+
+export function recordSubcontrollerMdnsFailure(subcontrollerId: number): void {
+  getMeter()
+    .createCounter(SUBCONTROLLER_MDNS_FAILURES_METRIC, {
+      description:
+        "Connection attempts to an ESP32 subcontroller whose host name did not resolve over mDNS.",
+      unit: "{failure}",
+    })
+    .add(1, { "sproot.subcontroller.id": subcontrollerId });
 }

@@ -8,8 +8,10 @@ import {
   DB_CONNECTION_PENDING_REQUESTS_METRIC,
   FILESYSTEM_USAGE_METRIC,
   observeSubcontrollerConnections,
+  observeSubcontrollerFirmware,
   observeSystemStatus,
   SUBCONTROLLER_CONNECTION_STATE_METRIC,
+  SUBCONTROLLER_FIRMWARE_METRIC,
   SystemStatusSource,
   TIMELAPSE_ARCHIVE_SIZE_METRIC,
   TIMELAPSE_GENERATION_DURATION_METRIC,
@@ -256,6 +258,30 @@ describe("observeSubcontrollerConnections", () => {
     assert.equal((await getStatesAsync(2))["unreachable"], 1);
   });
 
+  it("reports every state of a subcontroller that is gone as 0", async () => {
+    let states: [number, "connected" | "unreachable"][] = [
+      [1, "connected"],
+      [2, "unreachable"],
+    ];
+    const stop = observeSubcontrollerConnections(() => states);
+    await getStatesAsync(2);
+
+    states = [[1, "connected"]];
+    const gone = await getStatesAsync(2);
+    const remaining = await getStatesAsync(1);
+    stop();
+
+    assert.deepEqual(gone, {
+      connecting: 0,
+      connected: 0,
+      unreachable: 0,
+      handshakeFailed: 0,
+      oldFirmware: 0,
+      notAdopted: 0,
+    });
+    assert.equal(remaining["connected"], 1);
+  });
+
   it("stops reading the states once it stops observing", async () => {
     const getStates = sinon.stub().returns([]);
     const stop = observeSubcontrollerConnections(getStates);
@@ -265,5 +291,88 @@ describe("observeSubcontrollerConnections", () => {
     await telemetry.getMetricsAsync();
 
     assert.equal(getStates.callCount, 1);
+  });
+});
+
+describe("observeSubcontrollerFirmware", () => {
+  let telemetry: InMemoryTelemetry;
+  let stopObserving: (() => void) | undefined;
+
+  beforeEach(() => {
+    telemetry = new InMemoryTelemetry();
+    telemetry.register();
+  });
+
+  afterEach(async () => {
+    stopObserving?.();
+    stopObserving = undefined;
+    await telemetry.unregisterAsync();
+  });
+
+  async function getVersionsAsync() {
+    const points = await telemetry.getDataPointsAsync(SUBCONTROLLER_FIRMWARE_METRIC);
+    return points.map((point) => ({
+      id: point.attributes["sproot.subcontroller.id"],
+      version: point.attributes["sproot.esp32.firmware.version"],
+      value: point.value,
+    }));
+  }
+
+  it("reports each subcontroller's current version as 1, leaving out one never seen", async () => {
+    stopObserving = observeSubcontrollerFirmware(() => [
+      [1, "1.0.0"],
+      [2, "1.1.0"],
+      [3, null],
+    ]);
+
+    assert.sameDeepMembers(await getVersionsAsync(), [
+      { id: 1, version: "1.0.0", value: 1 },
+      { id: 2, version: "1.1.0", value: 1 },
+    ]);
+  });
+
+  it("reports a version the subcontroller has moved on from as 0", async () => {
+    let version = "1.0.0";
+    stopObserving = observeSubcontrollerFirmware(() => [[1, version]]);
+    await getVersionsAsync();
+
+    version = "1.1.0";
+
+    assert.sameDeepMembers(await getVersionsAsync(), [
+      { id: 1, version: "1.0.0", value: 0 },
+      { id: 1, version: "1.1.0", value: 1 },
+    ]);
+    version = "1.0.0";
+    assert.sameDeepMembers(await getVersionsAsync(), [
+      { id: 1, version: "1.0.0", value: 1 },
+      { id: 1, version: "1.1.0", value: 0 },
+    ]);
+  });
+
+  it("reports the versions of a subcontroller that is gone as 0", async () => {
+    let versions: [number, string | null][] = [
+      [1, "1.0.0"],
+      [2, "1.0.0"],
+    ];
+    stopObserving = observeSubcontrollerFirmware(() => versions);
+    await getVersionsAsync();
+
+    versions = [[1, "1.0.0"]];
+
+    assert.sameDeepMembers(await getVersionsAsync(), [
+      { id: 1, version: "1.0.0", value: 1 },
+      { id: 2, version: "1.0.0", value: 0 },
+    ]);
+  });
+
+  it("stops reading the versions once it stops observing", async () => {
+    const getVersions = sinon.stub().returns([]);
+    const stop = observeSubcontrollerFirmware(getVersions);
+
+    await telemetry.getMetricsAsync();
+    stop();
+    await telemetry.getMetricsAsync();
+
+    assert.equal(getVersions.callCount, 1);
   });
 });

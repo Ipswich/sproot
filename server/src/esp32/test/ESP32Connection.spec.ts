@@ -17,6 +17,10 @@ import { FIRMWARE_CHUNK_BYTES } from "@sproot/common/esp32/Protocol";
 import { FakeDevice } from "./FakeDevice";
 import { SpanKind, SpanStatusCode, trace } from "@opentelemetry/api";
 import { ESP32_FIRMWARE_UPDATE_SPAN, ESP32_REQUEST_SPAN } from "../../telemetry/Spans";
+import {
+  SUBCONTROLLER_MDNS_FAILURES_METRIC,
+  SUBCONTROLLER_REQUEST_DURATION_METRIC,
+} from "../../telemetry/Metrics";
 import { InMemoryTelemetry } from "../../telemetry/test/InMemoryTelemetry";
 
 const KEY = "11".repeat(32);
@@ -368,6 +372,27 @@ describe("ESP32Connection.ts tests", function () {
       ),
     );
     assert.deepEqual(await connection.requestAsync("ping", {}), {});
+  });
+
+  it("keeps the firmware version from hello while disconnected, and takes a new one on reconnect", async function () {
+    device = await FakeDevice.startAsync(KEY);
+    let reachable = true;
+    const { connection, established } = connect({
+      resolveAddress: () => (reachable ? device!.address : null),
+    });
+    assert.isNull(connection.firmwareVersion);
+    await waitForAsync(() => connection.status.state === "connected");
+    assert.equal(connection.firmwareVersion, "1.0.0");
+
+    reachable = false;
+    device.drop();
+    await waitForAsync(() => connection.status.state === "unreachable");
+    assert.equal(connection.firmwareVersion, "1.0.0");
+
+    device.version = "1.1.0";
+    reachable = true;
+    await waitForAsync(() => established.callCount === 2);
+    assert.equal(connection.firmwareVersion, "1.1.0");
   });
 
   it("sends an encrypted ping as a heartbeat", async function () {
@@ -825,6 +850,91 @@ describe("ESP32Connection.ts tests", function () {
       assert.equal(span!.status.code, SpanStatusCode.ERROR);
       assert.equal(span!.status.message, "no BME280 at 0x77");
       assert.equal(span!.attributes["sproot.esp32.error.code"], "not_found");
+    });
+
+    it("records the time of each request by op and outcome, with the error code of a failure", async function () {
+      device = await FakeDevice.startAsync(KEY);
+      device.handle = (request) =>
+        request.op === "bme280Read"
+          ? {
+              reply: JSON.stringify({
+                id: request.id,
+                error: { code: "not_found", message: "no BME280 at 0x77" },
+              }),
+            }
+          : device!.defaultReply(request);
+      const { connection } = connect();
+
+      await connection.requestAsync("ping", {});
+      await connection.requestAsync("ping", {});
+      await rejectionOf(connection.requestAsync("bme280Read", { address: "0x77" }));
+
+      assert.sameDeepMembers(
+        await telemetry.getHistogramCountsAsync(SUBCONTROLLER_REQUEST_DURATION_METRIC),
+        [
+          {
+            "sproot.subcontroller.id": 3,
+            "sproot.esp32.op": "ping",
+            "sproot.outcome": "success",
+            count: 2,
+          },
+          {
+            "sproot.subcontroller.id": 3,
+            "sproot.esp32.op": "bme280Read",
+            "sproot.outcome": "failure",
+            "sproot.esp32.error.code": "not_found",
+            count: 1,
+          },
+        ],
+        "hello and the heartbeat are not requests made through requestAsync",
+      );
+    });
+
+    it("records a request refused without a connection as a not_connected failure", async function () {
+      const { connection } = connect({ deviceKey: null });
+      await waitForAsync(() => connection.status.state === "notAdopted");
+
+      await rejectionOf(connection.requestAsync("ping", {}));
+
+      assert.deepEqual(
+        await telemetry.getHistogramCountsAsync(SUBCONTROLLER_REQUEST_DURATION_METRIC),
+        [
+          {
+            "sproot.subcontroller.id": 3,
+            "sproot.esp32.op": "ping",
+            "sproot.outcome": "failure",
+            "sproot.esp32.error.code": "not_connected",
+            count: 1,
+          },
+        ],
+      );
+    });
+
+    it("counts each connection attempt whose host name does not resolve", async function () {
+      let resolves = 0;
+      connect({
+        resolveAddress: () => {
+          resolves++;
+          return null;
+        },
+      });
+      await waitForAsync(() => resolves >= 2);
+      const attempts = resolves;
+
+      const failures = await telemetry.getSumValuesAsync(
+        SUBCONTROLLER_MDNS_FAILURES_METRIC,
+        "sproot.subcontroller.id",
+      );
+
+      assert.isAtLeast(failures["3"]!, attempts);
+    });
+
+    it("counts no mDNS failure when the host name resolves", async function () {
+      device = await FakeDevice.startAsync(KEY);
+      const { connection } = connect();
+      await waitForAsync(() => connection.status.state === "connected");
+
+      assert.isEmpty(await telemetry.getDataPointsAsync(SUBCONTROLLER_MDNS_FAILURES_METRIC));
     });
 
     it("records a firmware update as its own trace, linked to the request that started it", async function () {
