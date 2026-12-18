@@ -1,14 +1,20 @@
 import mainAsync, { gracefulHaltAsync } from "./program";
 import { DI_KEYS } from "./utils/DependencyInjectionConstants";
 import { ISprootDB } from "./database/ISprootDB";
+import { currentTime, StartupTrace } from "./telemetry/Startup";
+import { logServerListening } from "./system/ServerReady";
 
-mainAsync().then((app) => {
+const startup = new StartupTrace();
+mainAsync(startup).then((app) => {
+  const listenStartedAt = currentTime();
   const server = app.listen(3000, async () => {
+    startup.recordStep("listen", listenStartedAt);
+    startup.end();
     app.set("gracefulHaltAsync", async (after: () => Promise<void>) => {
       await gracefulHaltAsync(server, app, after);
     });
     const logger = app.get(DI_KEYS.Logger);
-    logger.info("Sproot server listening on port 3000!");
+    logServerListening(logger, 3000);
 
     const sprootDB = app.get(DI_KEYS.SprootDB) as ISprootDB;
 

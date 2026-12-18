@@ -174,6 +174,64 @@ describe("KnexUtilities", () => {
       );
     });
 
+    describe("with a startup trace", () => {
+      function recordingStartup() {
+        const steps: string[] = [];
+        return {
+          steps,
+          stepAsync<T>(step: string, fn: () => T | Promise<T>): Promise<T> {
+            steps.push(step);
+            return Promise.resolve(fn());
+          },
+        };
+      }
+
+      it("records the extension updates and migrations as startup steps", async () => {
+        stubExtensionUpdates(() => Promise.resolve());
+        const startup = recordingStartup();
+
+        const error = await getKnexConnectionAsync({
+          ensureDatabase: false,
+          runMigrations: true,
+          runSeeds: false,
+          startup,
+        }).catch((e: unknown) => e);
+
+        assert.instanceOf(error, Error);
+        assert.deepEqual(startup.steps, ["extension updates", "migrations"]);
+      });
+
+      it("records the collation refresh and database creation as startup steps", async () => {
+        stubCollationQueries([]);
+        const startup = recordingStartup();
+
+        const error = await getKnexConnectionAsync({
+          ensureDatabase: true,
+          runMigrations: false,
+          runSeeds: false,
+          startup,
+        }).catch((e: unknown) => e);
+
+        // The database check cannot connect.
+        assert.instanceOf(error, Error);
+        assert.deepEqual(startup.steps, ["collation refresh", "database creation"]);
+      });
+
+      it("records no step when there is nothing to run", async () => {
+        const startup = recordingStartup();
+
+        const connection = await getKnexConnectionAsync({
+          ensureDatabase: false,
+          runMigrations: false,
+          runSeeds: false,
+          startup,
+        });
+        await connection.destroy();
+
+        assert.isEmpty(startup.steps);
+      });
+    });
+
     it("rejects an unknown environment", async () => {
       process.env["NODE_ENV"] = "unknown";
 

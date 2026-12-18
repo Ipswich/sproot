@@ -2513,6 +2513,43 @@
       ]
     },
     {
+      "type": "table",
+      "title": "Recent startups",
+      "description": "Each time the server started, and how long it took to start serving. Open a trace to see how long each step took, such as migrations, loading sensors and outputs, or connecting to the camera.",
+      "id": 51,
+      "datasource": {
+        "type": "tempo",
+        "uid": "${traces}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 121
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "tempo",
+            "uid": "${traces}"
+          },
+          "queryType": "traceql",
+          "query": "{ resource.service.name =~ \"$service\" && name = \"server.startup\" }",
+          "tableType": "traces",
+          "limit": 20,
+          "refId": "A"
+        }
+      ]
+    },
+    {
       "type": "row",
       "title": "Node.js runtime",
       "id": 37,
@@ -2521,7 +2558,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 121
+        "y": 129
       },
       "panels": []
     },
@@ -2538,7 +2575,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 122
+        "y": 130
       },
       "fieldConfig": {
         "defaults": {
@@ -2605,7 +2642,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 122
+        "y": 130
       },
       "fieldConfig": {
         "defaults": {
@@ -2664,7 +2701,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 130
+        "y": 138
       },
       "fieldConfig": {
         "defaults": {
@@ -2722,7 +2759,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 130
+        "y": 138
       },
       "fieldConfig": {
         "defaults": {
@@ -2776,7 +2813,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 138
+        "y": 146
       },
       "panels": []
     },
@@ -2793,7 +2830,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 139
+        "y": 147
       },
       "fieldConfig": {
         "defaults": {
