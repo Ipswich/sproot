@@ -77,6 +77,9 @@ services:
       TLS_RENEW_BEFORE_DAYS: "30"
       TLS_KEY_TYPE: "ec"
       TLS_EC_CURVE: "prime256v1"
+      # Tracing is off unless this is set, for example http://<collector-host>:4318. nginx exports
+      # over gRPC to the same host on port 4317.
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
     volumes:
       - ./docker_volumes/sproot/client/logs:/sproot/logs
       - ./docker_volumes/sproot/gateway/certs:/etc/nginx/certs

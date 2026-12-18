@@ -19,7 +19,8 @@ x-base-environment: &base_env
   TZ: "America/Los_Angeles"
   NODE_ENV: "production"
   # Telemetry is off unless this is set, for example http://<collector-host>:4318. The server and
-  # camera both send their traces there.
+  # camera send their traces there; the gateway sends its traces to the same host on port 4317,
+  # unless NGINX_OTEL_EXPORTER_ENDPOINT names another gRPC endpoint.
   OTEL_EXPORTER_OTLP_ENDPOINT: "${OTEL_EXPORTER_OTLP_ENDPOINT:-}"
 
 # Used when locally building the client image. Release builds inject the validated

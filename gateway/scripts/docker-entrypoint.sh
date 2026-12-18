@@ -23,6 +23,8 @@ TLS_EC_CURVE=${TLS_EC_CURVE:-prime256v1}
 
 mkdir -p "$CERT_DIR"
 
+/write-telemetry-config.sh /etc/nginx/otel
+
 log() {
     printf '%s\n' "$*"
 }
@@ -65,7 +67,7 @@ certificate_matches_key() {
 
 find_primary_ipv4() {
     if command -v ip >/dev/null 2>&1; then
-        ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (index = 1; index <= NF; index++) if ($index == "src") { print $(index + 1); exit }}'
+        ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i = 1; i <= NF; i++) if ($i == "src") { print $(i + 1); exit }}'
         return
     fi
 
