@@ -74,6 +74,7 @@
     "@opentelemetry/sdk-node": "^0.302.0",
     "@opentelemetry/semantic-conventions": "^1.45.0",
     "@opentelemetry/winston-transport": "^0.35.0",
+    "@pyroscope/nodejs": "^0.7.2",
     "@sproot/common": "file:../common",
     "bcrypt": "^6.0.0",
     "bme280": "^2.1.1",

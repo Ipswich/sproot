@@ -153,4 +153,31 @@ describe("AppDisposal", () => {
 
     assert.isTrue(telemetry.shutdown.calledOnce);
   });
+
+  it("stops profiling after the database closes and telemetry shuts down", async () => {
+    const telemetry = { shutdown: sinon.stub().resolves() };
+    const profiling = { stopAsync: sinon.stub().resolves() };
+    app.set(DI_KEYS.KnexConnection, knexConnection);
+    app.set(DI_KEYS.Telemetry, telemetry);
+    app.set(DI_KEYS.Profiling, profiling);
+
+    await disposeAppAsync(app);
+
+    assert.isTrue(profiling.stopAsync.calledOnce);
+    assert.isTrue(profiling.stopAsync.calledAfter(knexConnection.destroy));
+    assert.isTrue(profiling.stopAsync.calledAfter(telemetry.shutdown));
+  });
+
+  it("stops profiling after a failed disposal", async () => {
+    const profiling = { stopAsync: sinon.stub().resolves() };
+    app.set(DI_KEYS.Logger, { error: sinon.stub() });
+    app.set(DI_KEYS.CameraManager, {
+      [Symbol.asyncDispose]: sinon.stub().rejects(new Error("camera failed to stop")),
+    });
+    app.set(DI_KEYS.Profiling, profiling);
+
+    await disposeAppAsync(app);
+
+    assert.isTrue(profiling.stopAsync.calledOnce);
+  });
 });

@@ -20,6 +20,7 @@ import { SDBUser } from "@sproot/common/database/SDBUser";
 import { SensorList } from "./sensors/list/SensorList";
 import { OutputList } from "./outputs/list/OutputList";
 import { DI_KEYS } from "./utils/DependencyInjectionConstants";
+import { startProfilingAsync } from "./telemetry/Profiling";
 import setupLogger from "./logger";
 import ApiRootV2 from "./api/v2/ApiRootV2";
 import { REQUEST_ID_HEADER } from "./api/v2/middleware/DefaultResponseProperties";
@@ -63,6 +64,13 @@ export default async function setupAsync(): Promise<Express> {
     } else if (metricsServer) {
       logger.error(`Could not serve metrics: ${metricsServer.error}`);
     }
+  }
+  const profilingResult = await startProfilingAsync();
+  if (profilingResult && "profiling" in profilingResult) {
+    app.set(DI_KEYS.Profiling, profilingResult.profiling);
+    logger.info(`Sending profiles to ${profilingResult.profiling.serverAddress}`);
+  } else if (profilingResult) {
+    logger.error(`Could not start profiling: ${profilingResult.error}`);
   }
   const knexConnection = await getKnexConnectionAsync();
   app.set(DI_KEYS.KnexConnection, knexConnection);

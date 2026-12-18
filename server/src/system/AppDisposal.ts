@@ -1,5 +1,6 @@
 import { Express } from "express";
 import { Knex } from "knex";
+import { Profiling } from "../telemetry/Profiling";
 import { Telemetry } from "../telemetry/Telemetry";
 import * as winston from "winston";
 import { DI_KEYS } from "../utils/DependencyInjectionConstants";
@@ -8,7 +9,7 @@ const disposals = new WeakMap<Express, Promise<void>>();
 
 /**
  * Stops the cron jobs and disposes every service registered on the app, then closes the database
- * and flushes telemetry.
+ * and flushes telemetry and profiles.
  * Services that were never registered are skipped, so this also cleans up after a failed setup.
  *
  * A second call for the same app returns the first call's promise, since one Ctrl+C can deliver SIGINT twice.
@@ -44,5 +45,6 @@ async function disposeOnceAsync(app: Express): Promise<void> {
   } finally {
     await (app.get(DI_KEYS.KnexConnection) as Knex | undefined)?.destroy();
     await (app.get(DI_KEYS.Telemetry) as Telemetry | undefined)?.shutdown();
+    await (app.get(DI_KEYS.Profiling) as Profiling | undefined)?.stopAsync();
   }
 }
