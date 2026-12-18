@@ -2,6 +2,8 @@ import { getKnexConfigForEnvironment } from "../knexfile";
 import knex, { Knex } from "knex";
 
 const ADMIN_DATABASE_NAME = "postgres";
+const UPDATABLE_EXTENSIONS = ["timescaledb", "timescaledb_toolkit"];
+const UNDEFINED_OBJECT_ERROR_CODE = "42704";
 
 export type KnexConnectionOptions = {
   ensureDatabase?: boolean;
@@ -24,6 +26,10 @@ export async function getKnexConnectionAsync(options: KnexConnectionOptions = {}
     await createDatabaseIfNotExistsAsync(config);
   }
 
+  if (mergedOptions.runMigrations) {
+    await updateExtensionsAsync(config);
+  }
+
   const connection = knex(config);
   try {
     if (mergedOptions.runMigrations) {
@@ -40,6 +46,28 @@ export async function getKnexConnectionAsync(options: KnexConnectionOptions = {}
   }
 
   return connection;
+}
+
+/**
+ * Updates each installed TimescaleDB extension to the version the Postgres image provides, and
+ * does nothing for one that is up to date or not installed. TimescaleDB accepts
+ * `ALTER EXTENSION timescaledb UPDATE` only as the first statement of a session, before any other
+ * statement loads the old library, so each update runs on a new connection of its own.
+ */
+export async function updateExtensionsAsync(config: Knex.Config): Promise<void> {
+  for (const extension of UPDATABLE_EXTENSIONS) {
+    // Knex runs `select version()` on each new connection unless the server version is configured.
+    const connection = knex({ ...config, version: "18", pool: { min: 0, max: 1 } });
+    try {
+      await connection.raw(`ALTER EXTENSION ${extension} UPDATE;`);
+    } catch (error) {
+      if ((error as { code?: string }).code !== UNDEFINED_OBJECT_ERROR_CODE) {
+        throw error;
+      }
+    } finally {
+      await connection.destroy();
+    }
+  }
 }
 
 async function createDatabaseIfNotExistsAsync(config: Knex.Config): Promise<boolean> {
