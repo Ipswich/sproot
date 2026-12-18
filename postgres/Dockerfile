@@ -1,8 +1,8 @@
-FROM postgres:18.7-bookworm
+FROM postgres:18.7-trixie
 
-ARG TIMESCALEDB_LOADER_VERSION=2.32.3~debian12-1807
-ARG TIMESCALEDB_VERSION=2.32.3~debian12-1807
-ARG TIMESCALEDB_TOOLKIT_VERSION=1:1.30.0~debian12
+ARG TIMESCALEDB_LOADER_VERSION=2.32.3~debian13-1807
+ARG TIMESCALEDB_VERSION=2.32.3~debian13-1807
+ARG TIMESCALEDB_TOOLKIT_VERSION=1:1.30.0~debian13
 
 RUN set -eux; \
   apt-get update; \
@@ -10,7 +10,7 @@ RUN set -eux; \
   install -d /usr/share/postgresql-common/pgdg; \
   curl -fsSL https://packagecloud.io/timescale/timescaledb/gpgkey \
     | gpg --dearmor -o /usr/share/postgresql-common/pgdg/timescale.gpg; \
-  echo 'deb [signed-by=/usr/share/postgresql-common/pgdg/timescale.gpg] https://packagecloud.io/timescale/timescaledb/debian/ bookworm main' \
+  echo 'deb [signed-by=/usr/share/postgresql-common/pgdg/timescale.gpg] https://packagecloud.io/timescale/timescaledb/debian/ trixie main' \
     > /etc/apt/sources.list.d/timescaledb.list; \
   apt-get update; \
   apt-get install -y --no-install-recommends \

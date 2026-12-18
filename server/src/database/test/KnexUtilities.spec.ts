@@ -2,7 +2,11 @@ import { assert } from "chai";
 import { Knex, knex } from "knex";
 import * as sinon from "sinon";
 import { getKnexConfigForEnvironment } from "../../knexfile";
-import { getKnexConnectionAsync, updateExtensionsAsync } from "../KnexUtilities";
+import {
+  getKnexConnectionAsync,
+  refreshCollationVersionsAsync,
+  updateExtensionsAsync,
+} from "../KnexUtilities";
 
 type RawMethod = (this: Knex.Client, ...args: unknown[]) => unknown;
 
@@ -19,6 +23,44 @@ function stubExtensionUpdates(handler: (sql: string) => Promise<unknown>) {
     }
     return originalRaw.apply(this, args);
   });
+}
+
+type CollationRow = {
+  datname: string;
+  collate: string;
+  recorded_version: string;
+  actual_version: string | null;
+};
+
+/**
+ * Answers the collation version query with `databases`, replaces each `ALTER DATABASE` query with
+ * `alter`, and runs every other query as usual.
+ */
+function stubCollationQueries(
+  databases: CollationRow[],
+  alter: () => Promise<unknown> = () => Promise.resolve(),
+) {
+  const originalRaw = knex.Client.prototype.raw as RawMethod;
+  return sinon.stub(knex.Client.prototype, "raw").callsFake(function (
+    this: Knex.Client,
+    ...args: unknown[]
+  ) {
+    const sql = String(args[0]);
+    if (sql.includes("pg_database_collation_actual_version")) {
+      return Promise.resolve({ rows: databases });
+    }
+    if (sql.startsWith("ALTER DATABASE")) {
+      return alter();
+    }
+    return originalRaw.apply(this, args);
+  });
+}
+
+function refreshedDatabases(rawStub: sinon.SinonStub): unknown[] {
+  return rawStub
+    .getCalls()
+    .filter((call) => String(call.args[0]).startsWith("ALTER DATABASE"))
+    .map((call) => (call.args[1] as unknown[])[0]);
 }
 
 describe("KnexUtilities", () => {
@@ -89,6 +131,49 @@ describe("KnexUtilities", () => {
       await connection.destroy();
     });
 
+    it("refreshes collation versions before creating the database", async () => {
+      const rawStub = stubCollationQueries([
+        {
+          datname: "template1",
+          collate: "en_US.utf8",
+          recorded_version: "2.36",
+          actual_version: "2.41",
+        },
+      ]);
+
+      const error = await getKnexConnectionAsync({
+        ensureDatabase: true,
+        runMigrations: false,
+        runSeeds: false,
+      }).catch((e: unknown) => e);
+
+      assert.deepEqual(refreshedDatabases(rawStub), ["template1"]);
+      // The database check after the refresh cannot connect.
+      assert.instanceOf(error, Error);
+    });
+
+    it("does not refresh collation versions without ensuring the database", async () => {
+      const rawStub = stubCollationQueries([
+        {
+          datname: "template1",
+          collate: "en_US.utf8",
+          recorded_version: "2.36",
+          actual_version: "2.41",
+        },
+      ]);
+
+      const connection = await getKnexConnectionAsync({
+        ensureDatabase: false,
+        runMigrations: false,
+        runSeeds: false,
+      });
+      await connection.destroy();
+
+      assert.isTrue(
+        rawStub.getCalls().every((call) => !String(call.args[0]).includes("pg_database")),
+      );
+    });
+
     it("rejects an unknown environment", async () => {
       process.env["NODE_ENV"] = "unknown";
 
@@ -144,6 +229,101 @@ describe("KnexUtilities", () => {
 
       assert.instanceOf(error, Error);
       assert.equal((error as Error).message, "permission denied");
+      assert.isTrue(destroySpy.calledOnce);
+    });
+  });
+
+  describe("refreshCollationVersionsAsync", () => {
+    const config = getKnexConfigForEnvironment("test")!;
+    let destroySpy: sinon.SinonSpy;
+
+    beforeEach(() => {
+      destroySpy = sinon.spy(knex.Client.prototype, "destroy");
+    });
+
+    afterEach(() => {
+      sinon.restore();
+    });
+
+    it("refreshes each database recorded under a glibc version with the same sort order", async () => {
+      const rawStub = stubCollationQueries([
+        {
+          datname: "template1",
+          collate: "en_US.utf8",
+          recorded_version: "2.36",
+          actual_version: "2.41",
+        },
+        {
+          datname: "sproot",
+          collate: "en_US.utf8",
+          recorded_version: "2.36",
+          actual_version: "2.41",
+        },
+      ]);
+
+      await refreshCollationVersionsAsync(config);
+
+      assert.deepEqual(refreshedDatabases(rawStub), ["template1", "sproot"]);
+      assert.isTrue(destroySpy.calledOnce);
+    });
+
+    it("leaves databases whose sort order may have changed or that are up to date", async () => {
+      const rawStub = stubCollationQueries([
+        {
+          datname: "older",
+          collate: "en_US.utf8",
+          recorded_version: "2.28",
+          actual_version: "2.41",
+        },
+        {
+          datname: "newer",
+          collate: "en_US.utf8",
+          recorded_version: "2.36",
+          actual_version: "2.42",
+        },
+        {
+          datname: "locale",
+          collate: "de_DE.utf8",
+          recorded_version: "2.36",
+          actual_version: "2.41",
+        },
+        {
+          datname: "current",
+          collate: "en_US.utf8",
+          recorded_version: "2.41",
+          actual_version: "2.41",
+        },
+        {
+          datname: "unknown",
+          collate: "en_US.utf8",
+          recorded_version: "2.36",
+          actual_version: null,
+        },
+      ]);
+
+      await refreshCollationVersionsAsync(config);
+
+      assert.deepEqual(refreshedDatabases(rawStub), []);
+      assert.isTrue(destroySpy.calledOnce);
+    });
+
+    it("rethrows a failed refresh and closes the connection", async () => {
+      stubCollationQueries(
+        [
+          {
+            datname: "sproot",
+            collate: "en_US.utf8",
+            recorded_version: "2.36",
+            actual_version: "2.41",
+          },
+        ],
+        () => Promise.reject(new Error("must be owner of database sproot")),
+      );
+
+      const error = await refreshCollationVersionsAsync(config).catch((e: unknown) => e);
+
+      assert.instanceOf(error, Error);
+      assert.equal((error as Error).message, "must be owner of database sproot");
       assert.isTrue(destroySpy.calledOnce);
     });
   });
