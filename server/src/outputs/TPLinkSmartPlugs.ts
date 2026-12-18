@@ -69,10 +69,10 @@ class TPLinkSmartPlugs extends MultiOutputBase<string[]> {
     });
 
     this.#client.on("error", (error: unknown) => {
-      this.logger.error(`TPLink Smart Plug client error: ${error}`, { err: error });
+      this.logger.error("TPLink Smart Plug client error", { err: error });
     });
     this.#client.on("discovery-invalid", (error: unknown) => {
-      this.logger.error(`TPLink Smart Plug client error: ${error}`, { err: error });
+      this.logger.error("TPLink Smart Plug client error", { err: error });
     });
     this.#client.startDiscovery({ deviceTypes: ["plug"], broadcast: this.#discoveryTarget });
   }
@@ -111,7 +111,7 @@ class TPLinkSmartPlugs extends MultiOutputBase<string[]> {
   async createOutputAsync(output: SDBOutput): Promise<OutputBase | undefined> {
     if (this.initializingPlugs[output.address]?.includes(output.pin)) {
       this.logger.warn(
-        `TPLink Smart Plug ${output.id} is already being initialized. Skipping creation.`,
+        "TPLink Smart Plug is already being initialized. Skipping creation.",
         outputLogFields(output),
       );
       return undefined;
@@ -137,10 +137,11 @@ class TPLinkSmartPlugs extends MultiOutputBase<string[]> {
         this.logger,
       );
     } catch (error) {
-      this.logger.error(
-        `Error creating TPLink Smart Plug output {id: ${output.id}, name: ${output.name}}: ${error}`,
-        { ...outputLogFields(output), err: error },
-      );
+      this.logger.error("Error creating TPLink Smart Plug output", {
+        ...outputLogFields(output),
+        "sproot.output.name": output.name,
+        err: error,
+      });
     } finally {
       if (Array.isArray(this.usedPins[output.address])) {
         (this.usedPins[output.address] as string[]).push(output.pin);
@@ -227,7 +228,7 @@ class TPLinkPlug extends OutputBase {
   async executeStateAsync(forceExecution: boolean = false): Promise<void> {
     if (!this.tplinkPlug) {
       this.logger.error(
-        `TPLink Smart Plug ${this.id} is not currently registered. Cannot execute state.`,
+        "TPLink Smart Plug is not currently registered. Cannot execute state.",
         this.logFields,
       );
       return;
@@ -241,10 +242,10 @@ class TPLinkPlug extends OutputBase {
           retryCount++;
           result = await this.tplinkPlug!.setPowerState(targetState, { timeout: 800 });
         } catch (error) {
-          this.logger.error(
-            `Error setting power state for TPLink Smart Plug ${this.id}: ${error}. Retrying...`,
-            { ...this.logFields, err: error },
-          );
+          this.logger.error("Error setting power state for TPLink Smart Plug. Retrying...", {
+            ...this.logFields,
+            err: error,
+          });
         }
       }
       if (!result) {
@@ -265,10 +266,7 @@ class TPLinkPlug extends OutputBase {
     if (this.controlMode == ControlMode.automatic) {
       // Catch this so it doesn't blow up
       this.tplinkPlug?.setPowerState(false).catch(() => {
-        this.logger.error(
-          `Disposal error turning off TPLink Smart Plug ${this.id}`,
-          this.logFields,
-        );
+        this.logger.error("Disposal error turning off TPLink Smart Plug", this.logFields);
       });
     }
   }
@@ -337,16 +335,17 @@ class TPLinkPlug extends OutputBase {
         }
         break;
       } catch (error) {
-        this.logger.error(
-          `Error updating state for TPLink Smart Plug {id: ${this.id}}: ${error}. Retrying (${retryCount}). . .`,
-          { ...this.logFields, err: error },
-        );
+        this.logger.error("Error updating state for TPLink Smart Plug. Retrying...", {
+          ...this.logFields,
+          "sproot.output.retry_count": retryCount,
+          err: error,
+        });
       }
     }
     this.#powerUpdateEventRunning = false;
     if (retryCount >= 3) {
       this.logger.error(
-        `POTENTIAL STATE MISMATCH DETECTED! TPLink Smart Plug {id: ${this.id}} failed to update from power update event after 3 tries!`,
+        "POTENTIAL STATE MISMATCH DETECTED! TPLink Smart Plug failed to update from power update event after 3 tries!",
         this.logFields,
       );
     }

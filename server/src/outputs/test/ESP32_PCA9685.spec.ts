@@ -818,6 +818,10 @@ describe("ESP32_PCA9685.ts tests", function () {
       output.updateFailsafeValue(90);
       await flush();
       assert.isTrue(logger.error.calledOnce);
+      assert.strictEqual(
+        logger.error.firstCall.args[0],
+        "Failed to send the failsafe value of output",
+      );
       assert.deepInclude(logger.error.firstCall.args[1], {
         "sproot.output.id": output.id,
         "sproot.subcontroller.id": 1,
@@ -948,7 +952,12 @@ describe("ESP32_PCA9685.ts tests", function () {
         await flush();
 
         assert.isTrue(logger.warn.calledOnce);
-        assert.include(logger.warn.firstCall.args[0], "subcontroller 1");
+        assert.isTrue(
+          logger.warn.calledWith("Failed to clear the failsafe values on subcontroller", {
+            "sproot.subcontroller.id": 1,
+            err: sinon.match.instanceOf(ESP32RequestError),
+          }),
+        );
         assert.lengthOf(writes(requestStub), 1);
       });
 

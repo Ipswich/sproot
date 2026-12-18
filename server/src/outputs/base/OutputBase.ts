@@ -245,7 +245,7 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
     try {
       await this.state.addCurrentStateToDatabaseAsync();
     } catch (error) {
-      this.logger.error(`Error adding state to database for output ${this.id}: ${error}`, {
+      this.logger.error("Error adding state to database for output", {
         ...this.logFields,
         err: error,
       });
@@ -275,7 +275,7 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
         `Loaded cached states for output {id: ${this.id}}. Cache size - ${this.#cache.get().length}`,
       );
     } catch (err) {
-      this.logger.error(`Failed to load cached states for {id: ${this.id}}. ${err}`, {
+      this.logger.error("Failed to load cached states", {
         ...this.logFields,
         err,
       });
@@ -321,7 +321,7 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
             recordOutputStateChange(this, this.controlMode, "failure");
             // A failed write may or may not have reached the device, so the next execution writes the value again.
             this.state.updateLastState(null);
-            this.logger.error(`Error executing state for output ${this.id} - ${error}`, {
+            this.logger.error("Error executing state for output", {
               ...this.logFields,
               err: error,
             });
@@ -367,10 +367,7 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
 
   #validateAndFixValue(value: number): number | undefined {
     if (!this.isPwm && value != 0 && value != 100) {
-      this.logger.error(
-        `Could not set PWM for Output ${this.id}. Output is not a PWM output`,
-        this.logFields,
-      );
+      this.logger.error("Could not set PWM for output. Output is not a PWM output", this.logFields);
       return;
     }
     return this.isInvertedPwm ? 100 - value : value;

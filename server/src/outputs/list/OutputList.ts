@@ -185,12 +185,7 @@ class OutputList implements AsyncDisposable {
       try {
         await this.#deleteOutputAsync(this.#outputs[key]!);
       } catch (err) {
-        this.#logger.error(
-          `Could not delete output {model: ${this.#outputs[key]?.model}, id: ${
-            this.#outputs[key]?.id
-          }}. ${err}`,
-          { ...this.#outputs[key]?.logFields, err },
-        );
+        this.#logger.error("Could not delete output", { ...this.#outputs[key]?.logFields, err });
       }
     }
     this.#outputs = {};
@@ -311,10 +306,7 @@ class OutputList implements AsyncDisposable {
           this.#logger.info(`Creating output {model: ${output.model}, id: ${output.id}}`);
           promises.push(
             this.#createOutputAsync(output).catch((err) =>
-              this.#logger.error(
-                `Could not build output {model: ${output.model}, id: ${output.id}}. ${err}`,
-                { ...outputLogFields(output), err },
-              ),
+              this.#logger.error("Could not build output", { ...outputLogFields(output), err }),
             ),
           );
           outputListChanges = true;
@@ -340,12 +332,10 @@ class OutputList implements AsyncDisposable {
             delete this.#outputs[key];
             outputListChanges = true;
           } catch (err) {
-            this.#logger.error(
-              `Could not delete output {model: ${this.#outputs[key]?.model}, id: ${
-                this.#outputs[key]?.id
-              }}. ${err}`,
-              { ...this.#outputs[key]?.logFields, err },
-            );
+            this.#logger.error("Could not delete output", {
+              ...this.#outputs[key]?.logFields,
+              err,
+            });
           }
         }
       }
@@ -408,7 +398,7 @@ class OutputList implements AsyncDisposable {
     for (const key in this.#outputs) {
       promises.push(
         fn(this.#outputs[key] as OutputBase).catch((err) => {
-          this.#logger.error(`${err}`, { ...this.#outputs[key]?.logFields, err });
+          this.#logger.error("Output operation failed", { ...this.#outputs[key]?.logFields, err });
         }),
       );
     }
