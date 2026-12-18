@@ -1,0 +1,1 @@
+window.sprootTelemetry = { enabled: false };

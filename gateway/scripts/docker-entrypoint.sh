@@ -23,7 +23,7 @@ TLS_EC_CURVE=${TLS_EC_CURVE:-prime256v1}
 
 mkdir -p "$CERT_DIR"
 
-/write-telemetry-config.sh /etc/nginx/otel
+/write-telemetry-config.sh /etc/nginx/otel /usr/share/nginx/html
 
 log() {
     printf '%s\n' "$*"
