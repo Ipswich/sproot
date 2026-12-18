@@ -216,10 +216,7 @@ class SensorList {
           this.#logger.info(`Creating sensor {model: ${sensor.model}, id: ${sensor.id}}`);
           promises.push(
             this.#createSensorAsync(sensor).catch((err) =>
-              this.#logger.error(
-                `Could not build sensor {model: ${sensor.model}, id: ${sensor.id}}. ${err}`,
-                { ...sensorLogFields(sensor), err },
-              ),
+              this.#logger.error("Could not build sensor", { ...sensorLogFields(sensor), err }),
             ),
           );
         }
@@ -236,12 +233,10 @@ class SensorList {
             );
             this.#disposeSensorAsync(this.#sensors[key]!);
           } catch (err) {
-            this.#logger.error(
-              `Could not delete sensor {model: ${this.#sensors[key]?.model}, id: ${
-                this.#sensors[key]?.id
-              }}. ${err}`,
-              { ...this.#sensors[key]?.logFields, err },
-            );
+            this.#logger.error("Could not delete sensor", {
+              ...this.#sensors[key]?.logFields,
+              err,
+            });
           }
         }
       }
@@ -333,7 +328,7 @@ class SensorList {
     for (const key in this.#sensors) {
       promises.push(
         fn(this.#sensors[key] as SensorBase).catch((err) => {
-          this.#logger.error(`${err}`, { ...this.#sensors[key]?.logFields, err });
+          this.#logger.error("Sensor operation failed", { ...this.#sensors[key]?.logFields, err });
         }),
       );
     }

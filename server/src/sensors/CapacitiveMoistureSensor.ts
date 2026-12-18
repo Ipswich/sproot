@@ -67,17 +67,18 @@ export class CapacitiveMoistureSensor extends SensorBase {
 
       const normalizedReading = this.#normalizeRawReading(rawReading);
       if (isNaN(normalizedReading)) {
-        this.logger.error(
-          `${this.model} { id: ${this.id} } returned an invalid reading: { raw: ${rawReading}, normalized: ${normalizedReading} }`,
-          this.logFields,
-        );
+        this.logger.error("Sensor returned an invalid reading", {
+          ...this.logFields,
+          "sproot.sensor.reading.raw": rawReading,
+          "sproot.sensor.reading.normalized": normalizedReading,
+        });
         return;
       }
 
       this.lastReading[ReadingType.moisture] = String(normalizedReading);
       this.lastReadingTime = new Date();
     } catch (error) {
-      this.logger.error(`Failed to read ${this.model} { id: ${this.id} }. ${error}`, {
+      this.logger.error("Failed to read sensor", {
         ...this.logFields,
         err: error,
       });
@@ -105,9 +106,15 @@ export class CapacitiveMoistureSensor extends SensorBase {
     const filteredSum = relevantReadings.reduce((acc, reading) => acc + reading, 0);
     const averageReading = (filteredSum + rawAsPercentMoisture) / (relevantReadings.length + 1);
     if (isNaN(averageReading)) {
-      this.logger.error(
-        `Average reading is NaN - ${this.model} { id: ${this.id} }, raw: ${rawReading}, percent: ${rawAsPercentMoisture}, historical: ${historicalReadings}, relevant: ${relevantReadings}, filteredSum: ${filteredSum}, average: ${averageReading}`,
-      );
+      this.logger.error("Average reading is NaN", {
+        ...this.logFields,
+        "sproot.sensor.reading.raw": rawReading,
+        "sproot.sensor.reading.percent": rawAsPercentMoisture,
+        "sproot.sensor.reading.historical_count": historicalReadings.moisture?.length ?? 0,
+        "sproot.sensor.reading.relevant": relevantReadings,
+        "sproot.sensor.reading.filtered_sum": filteredSum,
+        "sproot.sensor.reading.average": averageReading,
+      });
     }
     return averageReading;
   }

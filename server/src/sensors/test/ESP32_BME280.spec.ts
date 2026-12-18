@@ -202,7 +202,7 @@ describe("ESP32_BME280.ts tests", function () {
     assert.isUndefined(bme280Sensor2!.lastReading[ReadingType.pressure]);
     assert.isTrue(loggerSpy.calledOnce);
     assert.isTrue(
-      loggerSpy.calledWith(sinon.match("Failed to read ESP32_BME280 sensor 1."), {
+      loggerSpy.calledWith("Failed to read ESP32_BME280 sensor", {
         "sproot.sensor.id": 1,
         "sproot.sensor.model": "ESP32_BME280",
         "sproot.sensor.address": "0x76",
