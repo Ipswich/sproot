@@ -56,8 +56,7 @@ export class MemoryEventBus implements IEventBus {
       await this.#runHandlerAsync(handler, event);
     } catch (err) {
       outcome = "failure";
-      const detail = err instanceof Error ? err.message : String(err);
-      this.#logger.error(`Error handling event ${event.type}: ${detail}`, {
+      this.#logger.error("Error handling event", {
         [EVENT_TYPE_ATTRIBUTE]: event.type,
         err,
       });
