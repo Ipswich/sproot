@@ -2,6 +2,22 @@ import { getKnexConfigForEnvironment } from "../knexfile";
 import knex, { Knex } from "knex";
 
 const ADMIN_DATABASE_NAME = "postgres";
+const UPDATABLE_EXTENSIONS = ["timescaledb", "timescaledb_toolkit"];
+const UNDEFINED_OBJECT_ERROR_CODE = "42704";
+
+type CollationVersionUpgrade = { collate: string; from: string; to: string };
+
+/** Glibc upgrades that leave the sort order of a locale unchanged, so no index needs rebuilding. */
+const UNCHANGED_SORT_ORDER_UPGRADES: CollationVersionUpgrade[] = [
+  { collate: "en_US.utf8", from: "2.36", to: "2.41" },
+];
+
+type DatabaseCollation = {
+  datname: string;
+  collate: string;
+  recorded_version: string;
+  actual_version: string | null;
+};
 
 export type KnexConnectionOptions = {
   ensureDatabase?: boolean;
@@ -21,7 +37,12 @@ export async function getKnexConnectionAsync(options: KnexConnectionOptions = {}
   };
 
   if (mergedOptions.ensureDatabase) {
+    await refreshCollationVersionsAsync(config);
     await createDatabaseIfNotExistsAsync(config);
+  }
+
+  if (mergedOptions.runMigrations) {
+    await updateExtensionsAsync(config);
   }
 
   const connection = knex(config);
@@ -42,22 +63,77 @@ export async function getKnexConnectionAsync(options: KnexConnectionOptions = {}
   return connection;
 }
 
+/**
+ * Updates each installed TimescaleDB extension to the version the Postgres image provides, and
+ * does nothing for one that is up to date or not installed. TimescaleDB accepts
+ * `ALTER EXTENSION timescaledb UPDATE` only as the first statement of a session, before any other
+ * statement loads the old library, so each update runs on a new connection of its own.
+ */
+export async function updateExtensionsAsync(config: Knex.Config): Promise<void> {
+  for (const extension of UPDATABLE_EXTENSIONS) {
+    // Knex runs `select version()` on each new connection unless the server version is configured.
+    const connection = knex({ ...config, version: "18", pool: { min: 0, max: 1 } });
+    try {
+      await connection.raw(`ALTER EXTENSION ${extension} UPDATE;`);
+    } catch (error) {
+      if ((error as { code?: string }).code !== UNDEFINED_OBJECT_ERROR_CODE) {
+        throw error;
+      }
+    } finally {
+      await connection.destroy();
+    }
+  }
+}
+
+/**
+ * Records the operating system's collation version on each database whose recorded version differs
+ * only by a glibc upgrade that leaves the sort order unchanged. Postgres warns on every connection
+ * to a database with a mismatched version, and refuses to copy a template database that has one.
+ */
+export async function refreshCollationVersionsAsync(config: Knex.Config): Promise<void> {
+  const adminConnection = knex(getAdminConfig(config));
+  try {
+    const result = await adminConnection.raw<{ rows: DatabaseCollation[] }>(`
+      SELECT datname, datcollate AS collate, datcollversion AS recorded_version,
+        pg_database_collation_actual_version(oid) AS actual_version
+      FROM pg_database
+      WHERE datlocprovider = 'c' AND datcollversion IS NOT NULL`);
+    for (const database of result.rows) {
+      const sortOrderUnchanged = UNCHANGED_SORT_ORDER_UPGRADES.some(
+        (upgrade) =>
+          upgrade.collate === database.collate &&
+          upgrade.from === database.recorded_version &&
+          upgrade.to === database.actual_version,
+      );
+      if (sortOrderUnchanged) {
+        await adminConnection.raw("ALTER DATABASE ?? REFRESH COLLATION VERSION;", [
+          database.datname,
+        ]);
+      }
+    }
+  } finally {
+    await adminConnection.destroy();
+  }
+}
+
+function getAdminConfig(config: Knex.Config): Knex.Config {
+  return {
+    ...config,
+    connection: {
+      ...(config.connection as Record<string, unknown>),
+      database: ADMIN_DATABASE_NAME,
+    },
+  };
+}
+
 async function createDatabaseIfNotExistsAsync(config: Knex.Config): Promise<boolean> {
-  const connectionConfiguration = { ...(config.connection as Record<string, unknown>) };
-  const databaseName = connectionConfiguration["database"] as string | undefined;
+  const databaseName = (config.connection as Record<string, unknown>)["database"] as
+    string | undefined;
   if (!databaseName) {
     throw new Error("Knex configuration is missing a database name.");
   }
 
-  const adminConfig: Knex.Config = {
-    ...config,
-    connection: {
-      ...connectionConfiguration,
-      database: ADMIN_DATABASE_NAME,
-    },
-  };
-
-  const adminConnection = knex(adminConfig);
+  const adminConnection = knex(getAdminConfig(config));
 
   try {
     const databaseExists =
