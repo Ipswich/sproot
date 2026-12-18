@@ -1,7 +1,5 @@
-import { Attributes, metrics, ROOT_CONTEXT, Span, SpanStatusCode, trace } from "@opentelemetry/api";
-
-/** Instrumentation scope of the spans and metrics Sproot records itself. */
-export const SPROOT_SCOPE_NAME = "sproot-server";
+import { Attributes, metrics, Span } from "@opentelemetry/api";
+import { SPROOT_SCOPE_NAME, withRootSpanAsync } from "./Spans";
 
 export const OPEN_STREAMS_METRIC = "sproot.streams.open";
 export const CAMERA_STREAM_OPEN_SPAN = "camera.stream.open";
@@ -24,15 +22,6 @@ export function trackOpenStream(response: ClosableResponse, type: StreamType): v
   response.once("close", () => openStreams.add(-1, attributes));
 }
 
-/** Marks the span as failed, recording the error as an exception event when it is one. */
-export function recordSpanFailure(span: Span, error: unknown): void {
-  const message = error instanceof Error ? error.message : String(error);
-  if (error instanceof Error) {
-    span.recordException(error);
-  }
-  span.setStatus({ code: SpanStatusCode.ERROR, message });
-}
-
 /**
  * Runs `open` inside a span that covers connecting a client to a camera stream. The span ends when
  * `open` settles, not when the stream closes.
@@ -41,24 +30,13 @@ export function recordSpanFailure(span: Span, error: unknown): void {
  * suppressed in the active context. The span starts from the root context so that it is recorded,
  * as the root of its own trace.
  */
-export async function withCameraStreamOpenSpanAsync(
+export function withCameraStreamOpenSpanAsync(
   cameraId: number,
   open: (span: Span) => Promise<void>,
 ): Promise<void> {
-  const tracer = trace.getTracer(SPROOT_SCOPE_NAME);
-  await tracer.startActiveSpan(
+  return withRootSpanAsync(
     CAMERA_STREAM_OPEN_SPAN,
     { attributes: { "sproot.camera.id": cameraId } },
-    ROOT_CONTEXT,
-    async (span) => {
-      try {
-        await open(span);
-      } catch (error) {
-        recordSpanFailure(span, error);
-        throw error;
-      } finally {
-        span.end();
-      }
-    },
+    open,
   );
 }

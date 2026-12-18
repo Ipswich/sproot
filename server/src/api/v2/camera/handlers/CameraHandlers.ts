@@ -4,11 +4,8 @@ import { CameraManager } from "../../../../camera/CameraManager";
 import winston from "winston";
 import { Readable } from "stream";
 import { Span } from "@opentelemetry/api";
-import {
-  recordSpanFailure,
-  trackOpenStream,
-  withCameraStreamOpenSpanAsync,
-} from "../../../../telemetry/Streams";
+import { recordSpanFailure } from "../../../../telemetry/Spans";
+import { trackOpenStream, withCameraStreamOpenSpanAsync } from "../../../../telemetry/Streams";
 
 type CameraTestUrlQueryKey = "captureUrl" | "streamUrl" | "healthUrl";
 

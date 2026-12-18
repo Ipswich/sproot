@@ -23,10 +23,10 @@ import {
   ESP32_FIRMWARE_UPDATE_SPAN,
   ESP32_REQUEST_SPAN,
   linkToActiveSpan,
+  recordSpanFailure,
   startRootSpan,
   withChildSpanAsync,
 } from "../telemetry/Spans";
-import { recordSpanFailure } from "../telemetry/Streams";
 import {
   recordSubcontrollerMdnsFailure,
   recordSubcontrollerRequest,

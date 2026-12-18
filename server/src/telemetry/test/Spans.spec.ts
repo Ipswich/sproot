@@ -3,7 +3,9 @@ import { SpanKind, SpanStatusCode, trace } from "@opentelemetry/api";
 import {
   cronRunSpanName,
   detachFromTrace,
+  epochMilliseconds,
   linkToActiveSpan,
+  recordSpanFailure,
   startRootSpan,
   withChildSpanAsync,
   withRootSpanAsync,
@@ -42,6 +44,37 @@ describe("Spans", () => {
       setTimeout(() => resolve(trace.getActiveSpan()?.spanContext().traceId), 1),
     );
   }
+
+  describe("epochMilliseconds", () => {
+    it("returns the time since the epoch", () => {
+      assert.approximately(epochMilliseconds(), Date.now(), 50);
+    });
+  });
+
+  describe("recordSpanFailure", () => {
+    it("sets an error status with an exception event for an Error", async () => {
+      await withRootSpanAsync("failed", {}, async (span) => {
+        recordSpanFailure(span, new Error("socket closed"));
+      });
+
+      const [span] = await telemetry.getFinishedSpansAsync("failed");
+      assert.equal(span!.status.code, SpanStatusCode.ERROR);
+      assert.equal(span!.status.message, "socket closed");
+      assert.lengthOf(span!.events, 1);
+      assert.equal(span!.events[0]!.name, "exception");
+    });
+
+    it("sets an error status without an exception event for a value that is not an Error", async () => {
+      await withRootSpanAsync("failed", {}, async (span) => {
+        recordSpanFailure(span, "Upstream responded with status 503");
+      });
+
+      const [span] = await telemetry.getFinishedSpansAsync("failed");
+      assert.equal(span!.status.code, SpanStatusCode.ERROR);
+      assert.equal(span!.status.message, "Upstream responded with status 503");
+      assert.isEmpty(span!.events);
+    });
+  });
 
   describe("cronRunSpanName", () => {
     it("names the span after the job", () => {

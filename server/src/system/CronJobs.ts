@@ -10,8 +10,7 @@ import { SETTINGS } from "../database/settings/SettingsSchema";
 import { AutomationService } from "../automation/AutomationService";
 import { HistoryPurgeService } from "../history/HistoryPurgeService";
 import { Outcome, recordCronRun, recordCronSkip, startDurationTimer } from "../telemetry/Metrics";
-import { cronRunSpanName, withRootSpanAsync } from "../telemetry/Spans";
-import { recordSpanFailure } from "../telemetry/Streams";
+import { cronRunSpanName, recordSpanFailure, withRootSpanAsync } from "../telemetry/Spans";
 
 export function createAutomationsCronJob(
   automationService: AutomationService,

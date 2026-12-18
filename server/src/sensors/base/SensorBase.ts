@@ -84,7 +84,6 @@ export abstract class SensorBase implements ISensorBase, AsyncDisposable {
       await this.initializeCacheAsync();
       this.#updateInterval = detachFromTrace(() =>
         setInterval(async () => {
-          // If we're already taking a reading, skip this interval
           if (this.#isTakingReading) {
             return null;
           }

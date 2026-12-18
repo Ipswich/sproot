@@ -1,7 +1,8 @@
 import { assert } from "chai";
 import { SpanStatusCode, trace } from "@opentelemetry/api";
 import { ReadableSpan } from "@opentelemetry/sdk-trace";
-import { currentTime, SERVER_STARTUP_SPAN, StartupTrace, startupStepSpanName } from "../Startup";
+import { SERVER_STARTUP_SPAN, StartupTrace, startupStepSpanName } from "../Startup";
+import { epochMilliseconds } from "../Spans";
 import { InMemoryTelemetry } from "./InMemoryTelemetry";
 
 function toMilliseconds(time: ReadableSpan["startTime"]): number {
@@ -43,12 +44,6 @@ describe("Startup", () => {
     });
   });
 
-  describe("currentTime", () => {
-    it("returns the time since the epoch", () => {
-      assert.approximately(currentTime(), Date.now(), 50);
-    });
-  });
-
   describe("StartupTrace", () => {
     it("starts the root of a new trace when the process started", async () => {
       await trace.getTracer("test").startActiveSpan("unrelated", async (unrelated) => {
@@ -80,12 +75,12 @@ describe("Startup", () => {
 
     it("records a finished step up to now when no end time is given", async () => {
       const startup = new StartupTrace();
-      const startedAt = currentTime() - 100;
+      const startedAt = epochMilliseconds() - 100;
       startup.recordStep("modules", startedAt);
       startup.end();
 
       const step = await getStepAsync("modules");
-      assert.approximately(toMilliseconds(step.endTime), currentTime(), 50);
+      assert.approximately(toMilliseconds(step.endTime), epochMilliseconds(), 50);
     });
 
     it("runs a step as a child of the startup span and returns its result", async () => {

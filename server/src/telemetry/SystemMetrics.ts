@@ -1,7 +1,8 @@
 import { BatchObservableResult, metrics, ObservableResult } from "@opentelemetry/api";
 import { CONNECTION_STATES, ConnectionState } from "@sproot/common/esp32/ConnectionStatus";
 import type { DatabaseJobRuns } from "../database/repositories/system/ISystemRepository";
-import { SPROOT_SCOPE_NAME } from "./Streams";
+import { OUTCOME_ATTRIBUTE } from "./Metrics";
+import { SPROOT_SCOPE_NAME } from "./Spans";
 
 export const DATABASE_SIZE_METRIC = "sproot.database.size";
 export const DATABASE_JOB_RUNS_METRIC = "sproot.database.job.runs";
@@ -141,11 +142,11 @@ export function observeSystemStatus(source: SystemStatusSource): () => void {
         };
         result.observe(databaseJobRuns, job.successes, {
           ...attributes,
-          "sproot.outcome": "success",
+          [OUTCOME_ATTRIBUTE]: "success",
         });
         result.observe(databaseJobRuns, job.failures, {
           ...attributes,
-          "sproot.outcome": "failure",
+          [OUTCOME_ATTRIBUTE]: "failure",
         });
       }
     }

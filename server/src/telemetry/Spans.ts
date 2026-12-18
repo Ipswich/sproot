@@ -6,9 +6,12 @@ import {
   ROOT_CONTEXT,
   Span,
   SpanKind,
+  SpanStatusCode,
   trace,
 } from "@opentelemetry/api";
-import { recordSpanFailure, SPROOT_SCOPE_NAME } from "./Streams";
+
+/** Instrumentation scope of the spans and metrics Sproot records itself. */
+export const SPROOT_SCOPE_NAME = "sproot-server";
 
 export const OUTPUT_STATE_CHANGE_SPAN = "output.state.change";
 export const ESP32_REQUEST_SPAN = "esp32.request";
@@ -30,6 +33,20 @@ export function cronRunSpanName(job: string): string {
 }
 
 type SpanOptions = { attributes?: Attributes; kind?: SpanKind; links?: Link[] };
+
+/** The current time in milliseconds since the epoch, with the precision of `performance.now()`. */
+export function epochMilliseconds(): number {
+  return performance.timeOrigin + performance.now();
+}
+
+/** Marks the span as failed, recording the error as an exception event when it is one. */
+export function recordSpanFailure(span: Span, error: unknown): void {
+  const message = error instanceof Error ? error.message : String(error);
+  if (error instanceof Error) {
+    span.recordException(error);
+  }
+  span.setStatus({ code: SpanStatusCode.ERROR, message });
+}
 
 /**
  * Runs `fn` with the root context active, so timers, sockets and listeners it creates do not

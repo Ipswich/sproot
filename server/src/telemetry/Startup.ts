@@ -1,16 +1,11 @@
 import { context, ROOT_CONTEXT, Span, TimeInput, trace } from "@opentelemetry/api";
-import { recordSpanFailure, SPROOT_SCOPE_NAME } from "./Streams";
+import { epochMilliseconds, recordSpanFailure, SPROOT_SCOPE_NAME } from "./Spans";
 
 export const SERVER_STARTUP_SPAN = "server.startup";
 
 /** Span name of one step of the server's startup. */
 export function startupStepSpanName(step: string): string {
   return `startup ${step}`;
-}
-
-/** The current time in milliseconds since the epoch, with the precision of `performance.now()`. */
-export function currentTime(): number {
-  return performance.timeOrigin + performance.now();
 }
 
 /**
@@ -33,7 +28,7 @@ export class StartupTrace {
   }
 
   /** Records a step that has already finished. */
-  recordStep(step: string, startTime: TimeInput, endTime: TimeInput = currentTime()): void {
+  recordStep(step: string, startTime: TimeInput, endTime: TimeInput = epochMilliseconds()): void {
     this.#startStepSpan(step, startTime).end(endTime);
   }
 
@@ -42,29 +37,29 @@ export class StartupTrace {
    * span ends, and the error is rethrown.
    */
   async stepAsync<T>(step: string, fn: () => T | Promise<T>): Promise<T> {
-    const span = this.#startStepSpan(step, currentTime());
+    const span = this.#startStepSpan(step, epochMilliseconds());
     let result: T;
     try {
       result = await context.with(ROOT_CONTEXT, fn);
     } catch (error) {
-      const failedAt = currentTime();
+      const failedAt = epochMilliseconds();
       recordSpanFailure(span, error);
       span.end(failedAt);
       this.#endRoot(failedAt, error);
       throw error;
     }
-    span.end(currentTime());
+    span.end(epochMilliseconds());
     return result;
   }
 
   /** Ends the startup span. Later calls do nothing. */
   end(): void {
-    this.#endRoot(currentTime());
+    this.#endRoot(epochMilliseconds());
   }
 
   /** Ends the startup span as a failure. Later calls do nothing. */
   fail(error: unknown): void {
-    this.#endRoot(currentTime(), error);
+    this.#endRoot(epochMilliseconds(), error);
   }
 
   #endRoot(endTime: number, error?: unknown): void {

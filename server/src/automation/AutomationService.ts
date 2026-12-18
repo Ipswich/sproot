@@ -27,11 +27,8 @@ import { OutputActionPrecedence } from "@sproot/common/automation/OutputActionPr
 import { TimeConditionPhaseAnchorType } from "@sproot/common/automation/ITimeCondition";
 import { TimeExpressionResolver } from "./conditions/TimeExpressionResolver";
 import { recordAutomationEvaluation, startDurationTimer } from "../telemetry/Metrics";
-import {
-  AutomationStateChange,
-  epochMilliseconds,
-  withAutomationStateChangesAsync,
-} from "./AutomationTelemetry";
+import { AutomationStateChange, withAutomationStateChangesAsync } from "./AutomationTelemetry";
+import { epochMilliseconds } from "../telemetry/Spans";
 
 /**
  * Central automation evaluator and event emitter.
