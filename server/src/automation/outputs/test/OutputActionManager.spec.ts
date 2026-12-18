@@ -196,9 +196,12 @@ describe("OutputActionManager.ts tests", () => {
         ],
       });
       assert.isTrue(
-        warn.calledWith(sinon.match(/^Collision detected on output 1: /), {
+        warn.calledWith("Collision detected on output", {
           "sproot.output.id": 1,
           "sproot.automation.ids": [1, 2],
+          "sproot.automation.names": ["automation1", "automation2"],
+          "sproot.output.action.values": [50, 75],
+          "sproot.output.action.precedence": "High",
         }),
       );
     });
