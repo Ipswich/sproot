@@ -4,6 +4,7 @@ import { IEventBus, SprootEvent } from "../eventbus/IEventBus";
 import { Events } from "../eventbus/events/Events";
 import { LogEvent } from "../eventbus/events/logging/LogEvent";
 import { EVENT_TYPE_ATTRIBUTE } from "../telemetry/Metrics";
+import { LOG_ERROR_FIELD, LOG_FIELD_PREFIX, formatLogMessage } from "./LogMessage";
 
 const RESERVED_KEYS = new Set([
   "level",
@@ -15,11 +16,8 @@ const RESERVED_KEYS = new Set([
   "levelLabel",
   "colorize",
   "context",
-  "err",
+  LOG_ERROR_FIELD,
 ]);
-
-/** Structured fields meant for telemetry, which the live log view leaves out. */
-const TELEMETRY_FIELD_PREFIX = "sproot.";
 
 export class LiveLogTransport extends TransportStream {
   #eventBus: IEventBus;
@@ -45,12 +43,12 @@ export class LiveLogTransport extends TransportStream {
 
       const timestamp = infoCopy["timestamp"] as string | undefined;
       const level = infoCopy["level"] as string | undefined;
-      const message = infoCopy["message"] as string | undefined;
 
+      // The error and `sproot.*` fields are part of the formatted message rather than metadata.
       const metadata: Record<string, unknown> = {};
 
       for (const [key, value] of Object.entries(infoCopy)) {
-        if (RESERVED_KEYS.has(key) || key.startsWith(TELEMETRY_FIELD_PREFIX)) {
+        if (RESERVED_KEYS.has(key) || key.startsWith(LOG_FIELD_PREFIX)) {
           continue;
         }
         metadata[key] = value;
@@ -59,7 +57,7 @@ export class LiveLogTransport extends TransportStream {
       const payload = {
         timestamp: timestamp ?? new Date().toISOString(),
         level: level ?? "info",
-        message: message ?? "",
+        message: formatLogMessage(infoCopy),
         ...(Object.keys(metadata).length > 0 ? { metadata } : {}),
       };
 
@@ -68,10 +66,10 @@ export class LiveLogTransport extends TransportStream {
       try {
         void this.#eventBus.publishAsync(event as SprootEvent<typeof Events.LOG_EVENT>);
       } catch (err) {
-        this.#logger.error(`LiveLogTransport eventBus publish failed: ${err}`);
+        this.#logger.error("LiveLogTransport eventBus publish failed", { err });
       }
     } catch (err) {
-      this.#logger.error(`LiveLogTransport error: ${err}`);
+      this.#logger.error("LiveLogTransport error", { err });
     } finally {
       callback();
     }
