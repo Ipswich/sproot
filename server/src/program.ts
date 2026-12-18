@@ -64,7 +64,7 @@ export default async function setupAsync(): Promise<Express> {
     app.set(DI_KEYS.Profiling, profilingResult.profiling);
     logger.info(`Sending profiles to ${profilingResult.profiling.serverAddress}`);
   } else if (profilingResult) {
-    logger.error(`Could not start profiling: ${profilingResult.error}`);
+    logger.error("Could not start profiling", { err: profilingResult.error });
   }
   const knexConnection = await getKnexConnectionAsync();
   app.set(DI_KEYS.KnexConnection, knexConnection);

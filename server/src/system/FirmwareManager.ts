@@ -71,7 +71,7 @@ class ESP32Manager {
       await loader.after();
       await transport.disconnect();
     } catch (err) {
-      logger.error(`Error flashing ESP32 firmware: ${(err as Error).message}`);
+      logger.error("Error flashing ESP32 firmware", { err });
     }
   }
 
