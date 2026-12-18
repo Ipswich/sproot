@@ -1,8 +1,11 @@
 import { BatchObservableResult, metrics, ObservableResult } from "@opentelemetry/api";
 import { CONNECTION_STATES, ConnectionState } from "@sproot/common/esp32/ConnectionStatus";
+import type { DatabaseJobRuns } from "../database/repositories/system/ISystemRepository";
 import { SPROOT_SCOPE_NAME } from "./Streams";
 
 export const DATABASE_SIZE_METRIC = "sproot.database.size";
+export const DATABASE_JOB_RUNS_METRIC = "sproot.database.job.runs";
+export const FILESYSTEM_USAGE_METRIC = "system.filesystem.usage";
 export const DB_CONNECTION_COUNT_METRIC = "db.client.connection.count";
 export const DB_CONNECTION_PENDING_REQUESTS_METRIC = "db.client.connection.pending_requests";
 export const DB_CONNECTION_PENDING_CREATES_METRIC = "sproot.db.client.connection.pending_creates";
@@ -13,9 +16,18 @@ export const SUBCONTROLLER_CONNECTION_STATE_METRIC = "sproot.subcontroller.conne
 
 export const DB_CONNECTION_POOL_NAME = "knex";
 
-/** The values behind the System Settings page that are not already runtime or host metrics. */
+export type FilesystemUsage = {
+  mountpoint: string;
+  usedBytes: number;
+  freeBytes: number;
+  reservedBytes: number;
+};
+
+/** System health values that are not already runtime metrics. */
 export type SystemStatusSource = {
   getDatabaseSizeBytesAsync(): Promise<number>;
+  getDatabaseJobRunsAsync(): Promise<DatabaseJobRuns[]>;
+  getFilesystemUsageAsync(): Promise<FilesystemUsage>;
   getConnectionPool(): {
     used: number;
     free: number;
@@ -52,6 +64,14 @@ export function observeSystemStatus(source: SystemStatusSource): () => void {
     description: "Database connections the pool is opening.",
     unit: "{connection}",
   });
+  const databaseJobRuns = meter.createObservableCounter(DATABASE_JOB_RUNS_METRIC, {
+    description: "Runs of each TimescaleDB background job, by outcome.",
+    unit: "{run}",
+  });
+  const filesystemUsage = meter.createObservableUpDownCounter(FILESYSTEM_USAGE_METRIC, {
+    description: "Space on the filesystem Sproot stores its data on, by state.",
+    unit: "By",
+  });
   const timelapseImages = meter.createObservableGauge(TIMELAPSE_IMAGES_METRIC, {
     description: "Images kept for timelapses, across all cameras.",
     unit: "{image}",
@@ -76,6 +96,8 @@ export function observeSystemStatus(source: SystemStatusSource): () => void {
     timelapseImages,
     timelapseArchiveSize,
     timelapseGenerationDuration,
+    databaseJobRuns,
+    filesystemUsage,
   ];
   const callback = async (result: BatchObservableResult) => {
     const pool = { "db.client.connection.pool.name": DB_CONNECTION_POOL_NAME };
@@ -97,15 +119,44 @@ export function observeSystemStatus(source: SystemStatusSource): () => void {
       result.observe(timelapseGenerationDuration, generationSeconds);
     }
 
-    const [databaseBytes, archiveBytes] = await Promise.allSettled([
+    const [databaseBytes, archiveBytes, jobRuns, filesystem] = await Promise.allSettled([
       source.getDatabaseSizeBytesAsync(),
       source.getTimelapseArchiveSizeBytesAsync(),
+      source.getDatabaseJobRunsAsync(),
+      source.getFilesystemUsageAsync(),
     ]);
     if (databaseBytes.status === "fulfilled") {
       result.observe(databaseSize, databaseBytes.value);
     }
     if (archiveBytes.status === "fulfilled") {
       result.observe(timelapseArchiveSize, archiveBytes.value);
+    }
+    if (jobRuns.status === "fulfilled") {
+      for (const job of jobRuns.value) {
+        const attributes = {
+          "sproot.database.job.id": job.id,
+          "sproot.database.job.name": job.name,
+          ...(job.hypertable ? { "sproot.database.job.hypertable": job.hypertable } : {}),
+        };
+        result.observe(databaseJobRuns, job.successes, {
+          ...attributes,
+          "sproot.outcome": "success",
+        });
+        result.observe(databaseJobRuns, job.failures, {
+          ...attributes,
+          "sproot.outcome": "failure",
+        });
+      }
+    }
+    if (filesystem.status === "fulfilled") {
+      const { mountpoint, usedBytes, freeBytes, reservedBytes } = filesystem.value;
+      const states = { used: usedBytes, free: freeBytes, reserved: reservedBytes };
+      for (const [state, bytes] of Object.entries(states)) {
+        result.observe(filesystemUsage, bytes, {
+          "system.filesystem.mountpoint": mountpoint,
+          "system.filesystem.state": state,
+        });
+      }
     }
   };
 

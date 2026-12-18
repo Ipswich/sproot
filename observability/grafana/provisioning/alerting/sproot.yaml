@@ -1,5 +1,7 @@
-# Alert rules for the Sproot server. Each query returns only the series that should alert, so a
-# missing series means healthy. The queries read the Prometheus datasource with the uid below.
+# Alert rules for the Sproot server. Most queries return only the series that should alert, so a
+# missing series means healthy. The disk rule compares in its threshold instead, so that a full disk,
+# with a free ratio of 0, still alerts. The queries read the Prometheus datasource with the uid
+# below.
 apiVersion: 1
 
 groups:
@@ -242,4 +244,71 @@ groups:
           description: "The web app may show errors or stale data. Request traces in Tempo show which routes fail and why."
         labels:
           severity: warning
+        isPaused: false
+      - uid: sproot-database-job-failing
+        title: Database job is failing
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 4200
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: |-
+                sum by (sproot_database_job_id, sproot_database_job_name, sproot_database_job_hypertable) (increase(sproot_database_job_runs_total{job="sproot-server", sproot_outcome="failure"}[1h])) > 0
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        annotations:
+          summary: "TimescaleDB job {{ $labels.sproot_database_job_id }} ({{ $labels.sproot_database_job_name }} {{ $labels.sproot_database_job_hypertable }}) failed in the last hour."
+          description: "Background jobs refresh the history charts and delete old readings. While one fails, charts can fall behind or the database can keep growing. The Postgres log, or timescaledb_information.job_history, has the error."
+        labels:
+          severity: warning
+        isPaused: false
+      - uid: sproot-disk-almost-full
+        title: Disk is almost full
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: |-
+                sum by (system_filesystem_mountpoint) (system_filesystem_usage_bytes{job="sproot-server", system_filesystem_state="free"})
+                  / sum by (system_filesystem_mountpoint) (system_filesystem_usage_bytes{job="sproot-server"})
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: lt
+                    params: [0.1]
+        noDataState: OK
+        execErrState: Error
+        for: 15m
+        annotations:
+          summary: "Less than 10% of the disk Sproot stores its data on is free."
+          description: "Timelapse images, backups and sensor history all need space. When the disk fills, readings stop being saved and backups fail. Old timelapses and backups are the quickest things to remove."
+        labels:
+          severity: critical
         isPaused: false

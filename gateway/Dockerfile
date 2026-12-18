@@ -37,6 +37,10 @@ COPY --from=build ./sproot/gateway/config/default.conf /etc/nginx/conf.d/default
 COPY --chmod=755 --from=build ./sproot/gateway/scripts/docker-entrypoint.sh /docker-entrypoint.sh
 COPY --chmod=755 --from=build ./sproot/gateway/scripts/write-telemetry-config.sh /write-telemetry-config.sh
 
+# Release builds pass the version, which telemetry reports as service.version.
+ARG SPROOT_VERSION=""
+ENV SPROOT_VERSION=${SPROOT_VERSION}
+
 EXPOSE 80
 EXPOSE 443
 

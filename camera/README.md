@@ -25,8 +25,10 @@ All endpoints require the `X-Interservice-Authentication-Token` header.
 
 ## Telemetry
 
-Tracing is off unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set; the other standard `OTEL_*` variables
-also apply. The service is named `sproot-camera` unless `OTEL_SERVICE_NAME` says otherwise.
+Telemetry is off unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set; the other standard `OTEL_*` variables
+also apply. The service is named `sproot-camera` unless `OTEL_SERVICE_NAME` says otherwise, and its
+version comes from `SPROOT_VERSION`, which release images set. Traces and log records go to the
+endpoint; a log record written during a traced request carries its trace context.
 
 By default the service records a request only when it arrives with a sampled W3C `traceparent`
 header, so it joins traces that the Sproot server starts (such as a timelapse capture) and starts

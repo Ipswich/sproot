@@ -6,10 +6,21 @@ import { SystemStatus } from "@sproot/common/system/SystemStatus";
 import { CameraManager } from "../camera/CameraManager";
 import { Knex } from "knex";
 import { Pool as TarnPool } from "tarn";
-import { observeSystemStatus } from "../telemetry/SystemMetrics";
+import { FilesystemUsage, observeSystemStatus } from "../telemetry/SystemMetrics";
 
 const statfsAsync = promisify(statfs);
 const BYTES_PER_MEBIBYTE = 1024 * 1024;
+const DATA_MOUNTPOINT = "/";
+
+async function getFilesystemUsageAsync(mountpoint: string): Promise<FilesystemUsage> {
+  const stats = await statfsAsync(mountpoint);
+  return {
+    mountpoint,
+    usedBytes: (stats.blocks - stats.bfree) * stats.bsize,
+    freeBytes: stats.bavail * stats.bsize,
+    reservedBytes: (stats.bfree - stats.bavail) * stats.bsize,
+  };
+}
 
 export class SystemStatusMonitor implements Disposable {
   #cpuMonitor: CpuMonitor = new CpuMonitor(1000, 5);
@@ -29,6 +40,8 @@ export class SystemStatusMonitor implements Disposable {
     this.#stopObservingMetrics = observeSystemStatus({
       getDatabaseSizeBytesAsync: async () =>
         (await systemRepository.getDatabaseSizeAsync()) * BYTES_PER_MEBIBYTE,
+      getDatabaseJobRunsAsync: () => systemRepository.getDatabaseJobRunsAsync(),
+      getFilesystemUsageAsync: () => getFilesystemUsageAsync(DATA_MOUNTPOINT),
       getConnectionPool: () => {
         const pool = this.#getPool();
         return {
@@ -50,7 +63,7 @@ export class SystemStatusMonitor implements Disposable {
   }
 
   async getStatusAsync(): Promise<SystemStatus> {
-    const fileStats = await statfsAsync("/");
+    const fileStats = await statfsAsync(DATA_MOUNTPOINT);
     const pool = this.#getPool();
     return {
       system: {

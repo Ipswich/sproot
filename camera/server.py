@@ -719,12 +719,12 @@ async def lifespan(app: FastAPI):
             camera_service.stop()
         except Exception:
             logging.exception("Camera shutdown failed")
-        if tracer_provider is not None:
-            tracer_provider.shutdown()
+        if camera_telemetry is not None:
+            camera_telemetry.shutdown()
 
 
 app = FastAPI(title="Sproot Camera Service", lifespan=lifespan)
-tracer_provider = start_telemetry(app)
+camera_telemetry = start_telemetry(app)
 tracer = trace.get_tracer(TRACER_NAME)
 
 
@@ -792,6 +792,9 @@ def main() -> None:
         level=os.environ.get("CAMERA_LOG_LEVEL", "INFO").upper(),
         format="%(asctime)s %(levelname)s %(message)s",
     )
+    # After basicConfig, which adds the console handler only while the root logger has none.
+    if camera_telemetry is not None:
+        logging.getLogger().addHandler(camera_telemetry.create_logging_handler())
     log_config = deepcopy(uvicorn.config.LOGGING_CONFIG)
     log_config["formatters"]["default"]["fmt"] = (
         "%(asctime)s %(levelprefix)s %(message)s"

@@ -1,10 +1,12 @@
 import { assert } from "chai";
 import * as sinon from "sinon";
 import {
+  DATABASE_JOB_RUNS_METRIC,
   DATABASE_SIZE_METRIC,
   DB_CONNECTION_COUNT_METRIC,
   DB_CONNECTION_PENDING_CREATES_METRIC,
   DB_CONNECTION_PENDING_REQUESTS_METRIC,
+  FILESYSTEM_USAGE_METRIC,
   observeSubcontrollerConnections,
   observeSystemStatus,
   SUBCONTROLLER_CONNECTION_STATE_METRIC,
@@ -18,6 +20,25 @@ import { InMemoryTelemetry } from "./InMemoryTelemetry";
 function createSource(overrides: Partial<SystemStatusSource> = {}) {
   return {
     getDatabaseSizeBytesAsync: sinon.stub().resolves(2048),
+    getDatabaseJobRunsAsync: sinon.stub().resolves([
+      {
+        id: 3,
+        name: "policy_job_stat_history_retention",
+        hypertable: null,
+        successes: 0,
+        failures: 2,
+      },
+      {
+        id: 1002,
+        name: "policy_refresh_continuous_aggregate",
+        hypertable: "sensor_data_1h",
+        successes: 7,
+        failures: 1,
+      },
+    ]),
+    getFilesystemUsageAsync: sinon
+      .stub()
+      .resolves({ mountpoint: "/", usedBytes: 600, freeBytes: 300, reservedBytes: 100 }),
     getConnectionPool: sinon
       .stub()
       .returns({ used: 1, free: 4, pendingAcquires: 2, pendingCreates: 3 }),
@@ -76,6 +97,68 @@ describe("observeSystemStatus", () => {
     assert.equal(await getValueAsync(TIMELAPSE_IMAGES_METRIC), 120);
     assert.equal(await getValueAsync(TIMELAPSE_ARCHIVE_SIZE_METRIC), 4096);
     assert.equal(await getValueAsync(TIMELAPSE_GENERATION_DURATION_METRIC), 42);
+  });
+
+  async function getPointsAsync(metricName: string) {
+    return (await telemetry.getDataPointsAsync(metricName)).map(
+      (point): Record<string, unknown> => ({ ...point.attributes, value: point.value }),
+    );
+  }
+
+  it("reports each database job's runs by outcome, naming the hypertable when it has one", async () => {
+    stopObserving = observeSystemStatus(createSource());
+
+    assert.sameDeepMembers(await getPointsAsync(DATABASE_JOB_RUNS_METRIC), [
+      {
+        "sproot.database.job.id": 3,
+        "sproot.database.job.name": "policy_job_stat_history_retention",
+        "sproot.outcome": "success",
+        value: 0,
+      },
+      {
+        "sproot.database.job.id": 3,
+        "sproot.database.job.name": "policy_job_stat_history_retention",
+        "sproot.outcome": "failure",
+        value: 2,
+      },
+      {
+        "sproot.database.job.id": 1002,
+        "sproot.database.job.name": "policy_refresh_continuous_aggregate",
+        "sproot.database.job.hypertable": "sensor_data_1h",
+        "sproot.outcome": "success",
+        value: 7,
+      },
+      {
+        "sproot.database.job.id": 1002,
+        "sproot.database.job.name": "policy_refresh_continuous_aggregate",
+        "sproot.database.job.hypertable": "sensor_data_1h",
+        "sproot.outcome": "failure",
+        value: 1,
+      },
+    ]);
+  });
+
+  it("reports the data filesystem's space by state", async () => {
+    stopObserving = observeSystemStatus(createSource());
+
+    assert.sameDeepMembers(await getPointsAsync(FILESYSTEM_USAGE_METRIC), [
+      { "system.filesystem.mountpoint": "/", "system.filesystem.state": "used", value: 600 },
+      { "system.filesystem.mountpoint": "/", "system.filesystem.state": "free", value: 300 },
+      { "system.filesystem.mountpoint": "/", "system.filesystem.state": "reserved", value: 100 },
+    ]);
+  });
+
+  it("still reports the other values when the job runs and filesystem fail to load", async () => {
+    stopObserving = observeSystemStatus(
+      createSource({
+        getDatabaseJobRunsAsync: sinon.stub().rejects(new Error("relation does not exist")),
+        getFilesystemUsageAsync: sinon.stub().rejects(new Error("ENOENT")),
+      }),
+    );
+
+    assert.deepEqual(await telemetry.getDataPointsAsync(DATABASE_JOB_RUNS_METRIC), []);
+    assert.deepEqual(await telemetry.getDataPointsAsync(FILESYSTEM_USAGE_METRIC), []);
+    assert.equal(await getValueAsync(DATABASE_SIZE_METRIC), 2048);
   });
 
   it("leaves out the generation time before any timelapse has been generated", async () => {

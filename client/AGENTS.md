@@ -23,7 +23,7 @@ React 19, React Router 7 (`createBrowserRouter` data routes, defined in `src/mai
 
 ## Telemetry
 
-`index.html` loads `/telemetry-config.js` before the app. The gateway writes it at startup, with tracing on only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set; the copy in `public/` has it off. When it is on, `src/telemetry/TelemetryConfig.ts` loads `BrowserTelemetry.ts` as a separate chunk before the router starts, which traces the page load, every `fetch` (passing `traceparent` to the API) and Web Vitals, and posts spans to `/otlp/v1/traces` on the page's own origin. Setting `OTEL_EXPORTER_OTLP_ENDPOINT` in `.env.development.local` makes the dev server do the same.
+`index.html` loads `/telemetry-config.js` before the app. The gateway writes it at startup, with tracing on only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set; the copy in `public/` has it off. When it is on, `src/telemetry/TelemetryConfig.ts` loads `BrowserTelemetry.ts` as a separate chunk before the router starts, which traces the page load, every `fetch` (passing `traceparent` to the API), Web Vitals and errors (uncaught ones, unhandled rejections, and those passed to `reportError`, which the router's error page does), and posts spans to `/otlp/v1/traces` on the page's own origin. Setting `OTEL_EXPORTER_OTLP_ENDPOINT` in `.env.development.local` makes the dev server do the same.
 
 ## Testing
 

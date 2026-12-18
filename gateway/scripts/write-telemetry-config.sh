@@ -89,11 +89,13 @@ fi
 service_name=$(trim "${OTEL_SERVICE_NAME:-}")
 service_name=${service_name:-$DEFAULT_SERVICE_NAME}
 environment_name=$(trim "${NODE_ENV:-}")
+version=$(trim "${SPROOT_VERSION:-}")
 endpoint=$(grpc_endpoint)
 traces_url=$(http_traces_url)
 nameserver=$(first_nameserver)
 require_safe "$service_name"
 require_safe "$environment_name"
+require_safe "$version"
 require_safe "$endpoint"
 require_safe "$traces_url"
 require_safe "$nameserver"
@@ -105,6 +107,9 @@ printf 'load_module modules/ngx_otel_module.so;\n' >"$OTEL_CONFIG_DIR/main.conf"
     printf 'otel_service_name "%s";\n' "$service_name"
     if [ -n "$environment_name" ]; then
         printf 'otel_resource_attr deployment.environment.name "%s";\n' "$environment_name"
+    fi
+    if [ -n "$version" ]; then
+        printf 'otel_resource_attr service.version "%s";\n' "$version"
     fi
     # Streams that stay open for as long as a page does; the server does not trace them either.
     cat <<'EOF'

@@ -1,4 +1,9 @@
-import { context, propagation, trace } from "@opentelemetry/api";
+import {
+  context,
+  propagation,
+  SpanStatusCode,
+  trace,
+} from "@opentelemetry/api";
 import { W3CTraceContextPropagator } from "@opentelemetry/core";
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
 import { registerInstrumentations } from "@opentelemetry/instrumentation";
@@ -22,10 +27,15 @@ import {
   createSessionSpanProcessor,
 } from "@opentelemetry/web-common";
 import { Metric, onCLS, onFCP, onINP, onLCP, onTTFB } from "web-vitals";
-import { SprootTelemetryConfig, TRACES_PATH } from "./TelemetryConfig";
+import {
+  setErrorReporter,
+  SprootTelemetryConfig,
+  TRACES_PATH,
+} from "./TelemetryConfig";
 
 export const SERVICE_NAME = "sproot-client";
 export const WEB_VITAL_SPAN = "browser.web_vital";
+export const EXCEPTION_SPAN = "browser.exception";
 
 const SESSION_INACTIVITY_TIMEOUT_SECONDS = 30 * 60;
 const SESSION_MAX_DURATION_SECONDS = 4 * 60 * 60;
@@ -70,6 +80,44 @@ function recordWebVitals(provider: TracerProvider): void {
   onTTFB(record);
 }
 
+function toException(error: unknown): Error {
+  if (error instanceof Error) {
+    return error;
+  }
+  if (typeof error === "string") {
+    return new Error(error);
+  }
+  try {
+    return new Error(JSON.stringify(error));
+  } catch {
+    return new Error(String(error));
+  }
+}
+
+/** Records uncaught errors, rejected promises nobody handled, and errors the app reports, as spans. */
+function recordErrors(provider: TracerProvider): void {
+  const tracer = provider.getTracer(SERVICE_NAME);
+  const record = (error: unknown, source: string) => {
+    const exception = toException(error);
+    const span = tracer.startSpan(EXCEPTION_SPAN, {
+      attributes: {
+        "sproot.error.source": source,
+        [ATTR_URL_PATH]: window.location.pathname,
+      },
+    });
+    span.recordException(exception);
+    span.setStatus({ code: SpanStatusCode.ERROR, message: exception.message });
+    span.end();
+  };
+  window.addEventListener("error", (event) =>
+    record(event.error ?? event.message, "window.error"),
+  );
+  window.addEventListener("unhandledrejection", (event) =>
+    record(event.reason, "unhandledrejection"),
+  );
+  setErrorReporter(record);
+}
+
 /**
  * Traces the page load and every `fetch`, passing trace context to the API so the gateway and
  * server join the same trace, and sends spans to the gateway's OTLP proxy.
@@ -111,4 +159,5 @@ export async function startBrowserTelemetryAsync(
     ],
   });
   recordWebVitals(provider);
+  recordErrors(provider);
 }

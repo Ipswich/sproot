@@ -67,12 +67,13 @@ assert_empty "treats a blank endpoint as off"
 write_with OTEL_EXPORTER_OTLP_ENDPOINT=http://collector:4318 OTEL_SDK_DISABLED=TRUE
 assert_empty "is off when OTEL_SDK_DISABLED is true"
 
-write_with OTEL_EXPORTER_OTLP_ENDPOINT=http://collector.local:4318/ NODE_ENV=production
+write_with OTEL_EXPORTER_OTLP_ENDPOINT=http://collector.local:4318/ NODE_ENV=production SPROOT_VERSION=0.5.0
 assert_contains "loads the module" main.conf "load_module modules/ngx_otel_module.so;"
 assert_contains "exports over gRPC to the endpoint's host" http.conf 'endpoint "collector.local:4317";'
 assert_contains "names the gateway service" http.conf 'otel_service_name "sproot-gateway";'
 assert_contains "sets the environment from NODE_ENV" http.conf \
     'otel_resource_attr deployment.environment.name "production";'
+assert_contains "sets the version from SPROOT_VERSION" http.conf 'otel_resource_attr service.version "0.5.0";'
 assert_contains "skips the log stream" http.conf '~^/api/v2/system/logs/stream/?$ off;'
 assert_contains "skips the camera streams" http.conf '~^/api/v2/camera/[^/]+/stream/?$ off;'
 assert_contains "traces API requests" api.conf 'otel_trace $sproot_otel_trace;'
@@ -90,6 +91,7 @@ assert_nginx_accepts "nginx accepts the config with telemetry on"
 write_with OTEL_EXPORTER_OTLP_ENDPOINT=https://collector:4318/otlp
 assert_contains "keeps https for a TLS endpoint" http.conf 'endpoint "https://collector:4317";'
 assert_lacks "leaves out the environment without NODE_ENV" http.conf deployment.environment.name
+assert_lacks "leaves out the version without SPROOT_VERSION" http.conf service.version
 assert_contains "keeps the endpoint's path for browser spans" server.conf \
     '"https://collector:4318/otlp/v1/traces";'
 assert_client_config "tells the client tracing is on without an environment" '{ "enabled": true }'

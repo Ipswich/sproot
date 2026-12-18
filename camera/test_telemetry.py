@@ -1,10 +1,14 @@
+import logging
 import os
 import unittest
 from unittest import mock
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from opentelemetry.sdk.resources import SERVICE_NAME
+from opentelemetry.sdk.resources import SERVICE_NAME, SERVICE_VERSION
+from opentelemetry.sdk.logs.export import InMemoryLogRecordExporter
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from opentelemetry.trace import SpanKind
 
@@ -46,6 +50,12 @@ class CreateResourceTests(unittest.TestCase):
             attributes = telemetry.create_resource().attributes
         self.assertEqual(attributes[SERVICE_NAME], telemetry.DEFAULT_SERVICE_NAME)
         self.assertNotIn(telemetry.DEPLOYMENT_ENVIRONMENT_NAME, attributes)
+        self.assertNotIn(SERVICE_VERSION, attributes)
+
+    def test_takes_the_version_from_sproot_version(self):
+        with clean_environment(SPROOT_VERSION="0.5.0"):
+            attributes = telemetry.create_resource().attributes
+        self.assertEqual(attributes[SERVICE_VERSION], "0.5.0")
 
     def test_takes_the_environment_name_from_node_env(self):
         with clean_environment(NODE_ENV="production"):
@@ -69,6 +79,45 @@ class StartTelemetryTests(unittest.TestCase):
         with clean_environment():
             self.assertIsNone(telemetry.start_telemetry(app))
         self.assertEqual(app.user_middleware, [])
+
+
+    def test_starts_traces_and_logs_when_enabled(self):
+        app = FastAPI()
+        with clean_environment(OTEL_EXPORTER_OTLP_ENDPOINT="http://collector.invalid:4318"):
+            started = telemetry.start_telemetry(app)
+        self.assertIsNotNone(started)
+        self.addCleanup(started.shutdown)
+        self.assertIsInstance(started.create_logging_handler(), logging.Handler)
+
+
+class LoggingHandlerTests(unittest.TestCase):
+    def test_sends_log_records_with_the_active_trace(self):
+        with clean_environment(SPROOT_VERSION="0.5.0"):
+            log_exporter = InMemoryLogRecordExporter()
+            started = telemetry.Telemetry(
+                TracerProvider(), telemetry.create_logger_provider(log_exporter)
+            )
+        self.addCleanup(started.shutdown)
+        span_exporter = InMemorySpanExporter()
+        started.tracer_provider.add_span_processor(SimpleSpanProcessor(span_exporter))
+        logger = logging.getLogger("camera-test")
+        logger.propagate = False
+        logger.setLevel(logging.INFO)
+        handler = started.create_logging_handler()
+        logger.addHandler(handler)
+        self.addCleanup(logger.removeHandler, handler)
+
+        with started.tracer_provider.get_tracer("test").start_as_current_span("capture") as span:
+            logger.warning("Frame timed out")
+            trace_id = span.get_span_context().trace_id
+        started.logger_provider.force_flush()
+
+        [record] = [log.log_record for log in log_exporter.get_finished_logs()]
+        self.assertEqual(record.body, "Frame timed out")
+        self.assertEqual(record.trace_id, trace_id)
+        resource = log_exporter.get_finished_logs()[0].resource.attributes
+        self.assertEqual(resource[SERVICE_NAME], telemetry.DEFAULT_SERVICE_NAME)
+        self.assertEqual(resource[SERVICE_VERSION], "0.5.0")
 
 
 class InstrumentedAppTests(unittest.TestCase):

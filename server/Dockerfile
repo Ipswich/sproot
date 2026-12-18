@@ -49,6 +49,10 @@ RUN set -eux; \
 # Set this as the project root - api_spec lives a layer below and the server expects to be run from here.
 WORKDIR /sproot/server
 
+# Release builds pass the version, which telemetry reports as service.version.
+ARG SPROOT_VERSION=""
+ENV SPROOT_VERSION=${SPROOT_VERSION}
+
 # Expose app ports
 EXPOSE 3000
 ENTRYPOINT ["node", "./dist/index.js"]

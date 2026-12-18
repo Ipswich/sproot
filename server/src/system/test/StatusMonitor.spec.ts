@@ -9,7 +9,13 @@ import ImageCapture from "../../camera/ImageCapture";
 import winston from "winston";
 import { MemoryEventBus } from "../../eventbus/MemoryEventBus";
 import { TimeExpressionResolver } from "../../automation/conditions/TimeExpressionResolver";
-import { DATABASE_SIZE_METRIC, DB_CONNECTION_COUNT_METRIC } from "../../telemetry/SystemMetrics";
+import { statfsSync } from "fs";
+import {
+  DATABASE_JOB_RUNS_METRIC,
+  DATABASE_SIZE_METRIC,
+  DB_CONNECTION_COUNT_METRIC,
+  FILESYSTEM_USAGE_METRIC,
+} from "../../telemetry/SystemMetrics";
 import { InMemoryTelemetry } from "../../telemetry/test/InMemoryTelemetry";
 
 describe("ServerStatsManager", () => {
@@ -35,6 +41,7 @@ describe("ServerStatsManager", () => {
     } as unknown as MockSprootDB;
     systemRepoMock = {
       getDatabaseSizeAsync: sinon.stub().resolves(12345),
+      getDatabaseJobRunsAsync: sinon.stub().resolves([]),
     } as unknown as DeepStubbed<ISystemRepository>;
     knexConnectionMock = {
       client: {
@@ -103,19 +110,34 @@ describe("ServerStatsManager", () => {
         getTimelapseArchiveSizeAsync: sinon.stub().resolves(2),
         getLastTimelapseGenerationDuration: sinon.stub().returns(null),
       } as unknown as CameraManager;
+      systemRepoMock.getDatabaseJobRunsAsync.resolves([
+        { id: 1, name: "policy_retention", hypertable: "sensor_data", successes: 4, failures: 0 },
+      ]);
       const monitor = new SystemStatusMonitor(cameraManager, systemRepoMock, knexConnectionMock);
 
       const [databaseSize] = await telemetry.getDataPointsAsync(DATABASE_SIZE_METRIC);
+      const jobRuns = await telemetry.getSumValuesAsync(DATABASE_JOB_RUNS_METRIC, "sproot.outcome");
+      const filesystem = await telemetry.getDataPointsAsync(FILESYSTEM_USAGE_METRIC);
       const connections = await telemetry.getSumValuesAsync(
         DB_CONNECTION_COUNT_METRIC,
         "db.client.connection.state",
       );
+      const readsBeforeDispose = systemRepoMock.getDatabaseSizeAsync.callCount;
       monitor[Symbol.dispose]();
       await telemetry.getMetricsAsync();
 
       assert.equal(databaseSize?.value, 12345 * 1024 * 1024);
       assert.deepEqual(connections, { used: 1, idle: 2 });
-      assert.equal(systemRepoMock.getDatabaseSizeAsync.callCount, 2);
+      assert.deepEqual(jobRuns, { success: 4, failure: 0 });
+      const root = statfsSync("/");
+      assert.equal(
+        filesystem.reduce((total, point) => total + point.value, 0),
+        root.blocks * root.bsize,
+      );
+      assert.isTrue(
+        filesystem.every((point) => point.attributes["system.filesystem.mountpoint"] === "/"),
+      );
+      assert.equal(systemRepoMock.getDatabaseSizeAsync.callCount, readsBeforeDispose);
     } finally {
       await telemetry.unregisterAsync();
     }

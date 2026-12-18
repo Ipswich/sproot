@@ -10,8 +10,8 @@ Sproot can send detailed telemetry to an [OpenTelemetry](https://opentelemetry.i
 When it is on, Sproot sends:
 
 - **Metrics**: API request rates and errors, sensor reads, output changes, ESP32 connections, automation and scheduled job timings, database and memory use.
-- **Traces**: what happened during each API request, page load, automation run and timelapse capture, from your browser through the gateway and server to the database and camera.
-- **Logs**: the server's log, linked to the trace of the request that wrote it.
+- **Traces**: what happened during each API request, page load, automation run and timelapse capture, from your browser through the gateway and server to the database and camera, and errors in the browser.
+- **Logs**: the server's and camera's logs, linked to the trace of the request that wrote them.
 - **Profiles** (optional): where the server spends its CPU time and memory.
 
 Everything is sent to the address you configure, and nowhere else.
@@ -68,23 +68,25 @@ Other standard [OpenTelemetry settings](https://opentelemetry.io/docs/specs/otel
 
 ## The dashboard
 
-The **Sproot server** dashboard, in the Sproot folder, starts with a row of headline numbers: whether the server is reporting, the API's request rate, errors and response time, sensor read failures, disconnected ESP32s and how busy the server is. Below that are sections for the API, sensors and outputs, automations and scheduled jobs, the database and storage, and the server's runtime.
+The **Sproot server** dashboard, in the Sproot folder, starts with a row of headline numbers: whether the server is reporting, the API's request rate, errors and response time, sensor read failures, disconnected ESP32s, how busy the server is and how much disk is free. Below that are sections for the API, sensors and outputs, automations and scheduled jobs, the database and storage, and the server's runtime.
 
-To dig into a slow request or a failure, open **Explore** in Grafana, choose the Tempo data source and search for the `sproot-server` or `sproot-client` service. The server's logs are in the Loki data source, under `sproot-server`.
+To dig into a slow request or a failure, open **Explore** in Grafana, choose the Tempo data source and search for the `sproot-server` or `sproot-client` service. Errors in the browser appear there too, as `browser.exception` spans from `sproot-client`. The server's and camera's logs are in the Loki data source, under `sproot-server` and `sproot-camera`.
 
 ## Alerts
 
 The alert rules, also in the Sproot folder, each watch for something you would notice in the greenhouse:
 
-| Alert                               | Fires when                                                                      |
-| ----------------------------------- | ------------------------------------------------------------------------------- |
-| Sproot server is not reporting      | No telemetry has arrived for about 5 minutes.                                   |
-| Sensor is not reading               | A sensor has not produced a reading for 15 minutes.                             |
-| Output is not switching             | An output failed to change state.                                               |
-| ESP32 subcontroller is disconnected | A subcontroller has been disconnected for 5 minutes.                            |
-| Scheduled job is overrunning        | A job, such as the automation check, is taking longer than its schedule allows. |
-| Scheduled job is failing            | A scheduled job failed.                                                         |
-| API is returning server errors      | More than 5% of API requests have failed for 5 minutes.                         |
+| Alert                               | Fires when                                                                                                       |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Sproot server is not reporting      | No telemetry has arrived for about 5 minutes.                                                                    |
+| Sensor is not reading               | A sensor has not produced a reading for 15 minutes.                                                              |
+| Output is not switching             | An output failed to change state.                                                                                |
+| ESP32 subcontroller is disconnected | A subcontroller has been disconnected for 5 minutes.                                                             |
+| Scheduled job is overrunning        | A job, such as the automation check, is taking longer than its schedule allows.                                  |
+| Scheduled job is failing            | A scheduled job failed.                                                                                          |
+| API is returning server errors      | More than 5% of API requests have failed for 5 minutes.                                                          |
+| Database job is failing             | One of the database's background jobs, which keep the history charts up to date and delete old readings, failed. |
+| Disk is almost full                 | Less than 10% of the disk Sproot stores its data on has been free for 15 minutes.                                |
 
 Firing alerts show under **Alerting** in Grafana. To be notified, add a contact point (email, Discord, a phone app and so on) under **Alerting → Contact points** and point the default notification policy at it.
 

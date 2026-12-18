@@ -1,7 +1,17 @@
 import * as winston from "winston";
 
+/** Run counts of a TimescaleDB background job since its stats were last reset. */
+export type DatabaseJobRuns = {
+  id: number;
+  name: string;
+  hypertable: string | null;
+  successes: number;
+  failures: number;
+};
+
 export interface ISystemRepository {
   getDatabaseSizeAsync(): Promise<number>;
+  getDatabaseJobRunsAsync(): Promise<DatabaseJobRuns[]>;
   backupDatabaseAsync(
     host: string,
     port: number,

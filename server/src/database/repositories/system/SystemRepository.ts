@@ -1,5 +1,5 @@
 import { OUTPUT_AGGREGATE_TABLES, SENSOR_AGGREGATE_TABLES } from "@sproot/common/api/v2/QueryTypes";
-import type { ISystemRepository } from "./ISystemRepository";
+import type { DatabaseJobRuns, ISystemRepository } from "./ISystemRepository";
 import { Knex } from "knex";
 import * as winston from "winston";
 import { BaseKnexRepository } from "../utils/BaseKnexRepository";
@@ -21,6 +21,32 @@ export class SystemRepository extends BaseKnexRepository implements ISystemRepos
       "SELECT ROUND(pg_database_size(current_database()) / 1024.0 / 1024.0, 2) AS size",
     );
     return this.parseSizeValue(this.getFirstRawRow(result)?.["size"]);
+  }
+
+  async getDatabaseJobRunsAsync(): Promise<DatabaseJobRuns[]> {
+    const rows: {
+      job_id: number;
+      proc_name: string;
+      hypertable_name: string | null;
+      total_successes: string | null;
+      total_failures: string | null;
+    }[] = await this.connection("timescaledb_information.jobs as jobs")
+      .leftJoin("timescaledb_information.job_stats as stats", "jobs.job_id", "stats.job_id")
+      .select(
+        "jobs.job_id",
+        "jobs.proc_name",
+        "jobs.hypertable_name",
+        "stats.total_successes",
+        "stats.total_failures",
+      )
+      .orderBy("jobs.job_id");
+    return rows.map((row) => ({
+      id: row.job_id,
+      name: row.proc_name,
+      hypertable: row.hypertable_name,
+      successes: Number(row.total_successes ?? 0),
+      failures: Number(row.total_failures ?? 0),
+    }));
   }
 
   async backupDatabaseAsync(

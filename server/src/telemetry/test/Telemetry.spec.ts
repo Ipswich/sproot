@@ -76,6 +76,13 @@ describe("Telemetry", () => {
   });
 
   describe("getBaseResourceAttributes", () => {
+    it("sets the service version from SPROOT_VERSION", () => {
+      assert.deepEqual(getBaseResourceAttributes({ SPROOT_VERSION: " 0.5.0 " }), {
+        "service.name": DEFAULT_SERVICE_NAME,
+        "service.version": "0.5.0",
+      });
+    });
+
     it("names the service and its deployment environment", () => {
       assert.deepEqual(getBaseResourceAttributes({ NODE_ENV: "production" }), {
         "service.name": DEFAULT_SERVICE_NAME,
@@ -85,6 +92,9 @@ describe("Telemetry", () => {
 
     it("leaves out the deployment environment when NODE_ENV is not set", () => {
       assert.deepEqual(getBaseResourceAttributes({}), { "service.name": DEFAULT_SERVICE_NAME });
+      assert.deepEqual(getBaseResourceAttributes({ SPROOT_VERSION: "" }), {
+        "service.name": DEFAULT_SERVICE_NAME,
+      });
       assert.deepEqual(getBaseResourceAttributes({ NODE_ENV: " " }), {
         "service.name": DEFAULT_SERVICE_NAME,
       });

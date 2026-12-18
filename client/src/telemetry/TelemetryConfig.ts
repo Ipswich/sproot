@@ -13,6 +13,20 @@ declare global {
   }
 }
 
+type ErrorReporter = (error: unknown, source: string) => void;
+
+let errorReporter: ErrorReporter | undefined;
+
+/** Set by the tracing code once it has started. */
+export function setErrorReporter(reporter: ErrorReporter): void {
+  errorReporter = reporter;
+}
+
+/** Records an error the app caught itself, such as one shown on the error page. Does nothing while telemetry is off. */
+export function reportError(error: unknown, source: string): void {
+  errorReporter?.(error, source);
+}
+
 export function getTelemetryConfig(): SprootTelemetryConfig {
   return window.sprootTelemetry ?? { enabled: false };
 }

@@ -9,7 +9,7 @@ import { UndiciInstrumentation } from "@opentelemetry/instrumentation-undici";
 import { WinstonInstrumentation } from "@opentelemetry/instrumentation-winston";
 import { NodeSDK } from "@opentelemetry/sdk-node";
 import { resourceFromAttributes } from "@opentelemetry/resources";
-import { ATTR_SERVICE_NAME } from "@opentelemetry/semantic-conventions";
+import { ATTR_SERVICE_NAME, ATTR_SERVICE_VERSION } from "@opentelemetry/semantic-conventions";
 
 export const DEFAULT_SERVICE_NAME = "sproot-server";
 
@@ -28,14 +28,18 @@ export function isTelemetryEnabled(env: NodeJS.ProcessEnv): boolean {
 }
 
 /**
- * Attributes describing this process. The SDK merges `OTEL_SERVICE_NAME` and
- * `OTEL_RESOURCE_ATTRIBUTES` over these, so the environment can override them.
+ * Attributes describing this process. `SPROOT_VERSION` is baked into release images. The SDK merges
+ * `OTEL_SERVICE_NAME` and `OTEL_RESOURCE_ATTRIBUTES` over these, so the environment can override them.
  */
 export function getBaseResourceAttributes(env: NodeJS.ProcessEnv): Record<string, string> {
   const attributes: Record<string, string> = { [ATTR_SERVICE_NAME]: DEFAULT_SERVICE_NAME };
   const environmentName = env["NODE_ENV"]?.trim();
   if (environmentName) {
     attributes[ATTR_DEPLOYMENT_ENVIRONMENT_NAME] = environmentName;
+  }
+  const version = env["SPROOT_VERSION"]?.trim();
+  if (version) {
+    attributes[ATTR_SERVICE_VERSION] = version;
   }
   return attributes;
 }
