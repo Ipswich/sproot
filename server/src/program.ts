@@ -58,12 +58,6 @@ export default async function setupAsync(): Promise<Express> {
   if (telemetry) {
     app.set(DI_KEYS.Telemetry, telemetry);
     logger.info(`Exporting telemetry to ${process.env["OTEL_EXPORTER_OTLP_ENDPOINT"]}`);
-    const metricsServer = await telemetry.getMetricsServerResultAsync();
-    if (metricsServer && "url" in metricsServer) {
-      logger.info(`Serving metrics at ${metricsServer.url}`);
-    } else if (metricsServer) {
-      logger.error(`Could not serve metrics: ${metricsServer.error}`);
-    }
   }
   const profilingResult = await startProfilingAsync();
   if (profilingResult && "profiling" in profilingResult) {

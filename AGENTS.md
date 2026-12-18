@@ -17,6 +17,7 @@ Each workspace, and `esp32/`, has its own `AGENTS.md` with details specific to i
 | `camera/` | Python (FastAPI) camera service, run as its own container |
 | `gateway/` | nginx image that serves the built client and docs and proxies `/api` to the server |
 | `postgres/` | PostgreSQL 18 + TimescaleDB image used by compose and CI |
+| `observability/` | Grafana dashboard and alert rules for Sproot's telemetry, as provisioning files |
 
 ## Commands
 

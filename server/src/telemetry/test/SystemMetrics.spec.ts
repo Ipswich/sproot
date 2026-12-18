@@ -138,6 +138,17 @@ describe("observeSubcontrollerConnections", () => {
     return states;
   }
 
+  it("counts subcontrollers, so Prometheus does not name it as a ratio", async () => {
+    const stop = observeSubcontrollerConnections(() => [[1, "connected"]]);
+
+    const metric = (await telemetry.getMetricsAsync()).find(
+      (candidate) => candidate.descriptor.name === SUBCONTROLLER_CONNECTION_STATE_METRIC,
+    );
+
+    assert.equal(metric?.descriptor.unit, "{subcontroller}");
+    stop();
+  });
+
   it("reports every state for each subcontroller, with 1 for the current one", async () => {
     let state: "connecting" | "connected" = "connecting";
     const stop = observeSubcontrollerConnections(() => [

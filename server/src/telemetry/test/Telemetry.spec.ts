@@ -1,7 +1,5 @@
 import { assert } from "chai";
-import { AddressInfo, createServer } from "net";
 import * as sinon from "sinon";
-import { PrometheusExporter } from "@opentelemetry/exporter-prometheus";
 import { HostMetrics } from "@opentelemetry/host-metrics";
 import { ExpressInstrumentation } from "@opentelemetry/instrumentation-express";
 import { HttpInstrumentation } from "@opentelemetry/instrumentation-http";
@@ -13,10 +11,7 @@ import {
   createInstrumentations,
   FetchInstrumentation,
   createProcessMetrics,
-  createPrometheusExporter,
   createTelemetry,
-  DEFAULT_PROMETHEUS_HOST,
-  DEFAULT_PROMETHEUS_PORT,
   DEFAULT_SERVICE_NAME,
   getBaseResourceAttributes,
   isTelemetryEnabled,
@@ -27,14 +22,6 @@ import {
 import { InMemoryTelemetry } from "./InMemoryTelemetry";
 
 const ENDPOINT = "http://collector.invalid:4318";
-
-async function getFreePortAsync(): Promise<number> {
-  const server = createServer();
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const { port } = server.address() as AddressInfo;
-  await new Promise((resolve) => server.close(resolve));
-  return port;
-}
 
 function createStubSdk() {
   return {
@@ -194,95 +181,16 @@ describe("Telemetry", () => {
     });
   });
 
-  describe("createPrometheusExporter", () => {
-    it("serves metrics on the default host and port", async () => {
-      const prometheus = createPrometheusExporter({});
-
-      assert.instanceOf(prometheus!.exporter, PrometheusExporter);
-      assert.equal(
-        prometheus!.url,
-        `http://${DEFAULT_PROMETHEUS_HOST}:${DEFAULT_PROMETHEUS_PORT}/metrics`,
-      );
-      await prometheus!.exporter.shutdown();
-    });
-
-    it("uses the host and port from the environment", async () => {
-      const prometheus = createPrometheusExporter({
-        OTEL_EXPORTER_PROMETHEUS_HOST: "0.0.0.0",
-        OTEL_EXPORTER_PROMETHEUS_PORT: "9999",
-      });
-
-      assert.equal(prometheus!.url, "http://0.0.0.0:9999/metrics");
-      await prometheus!.exporter.shutdown();
-    });
-
-    it("falls back to the default port when the configured port is not a number", async () => {
-      const prometheus = createPrometheusExporter({ OTEL_EXPORTER_PROMETHEUS_PORT: "metrics" });
-
-      assert.equal(
-        prometheus!.url,
-        `http://${DEFAULT_PROMETHEUS_HOST}:${DEFAULT_PROMETHEUS_PORT}/metrics`,
-      );
-      await prometheus!.exporter.shutdown();
-    });
-
-    it("leaves metrics to the SDK when OTEL_METRICS_EXPORTER is set", () => {
-      assert.isUndefined(createPrometheusExporter({ OTEL_METRICS_EXPORTER: "otlp" }));
-    });
-  });
-
   describe("Telemetry", () => {
-    it("starts the SDK, process metrics and the metrics server, then reports where metrics are served", async () => {
+    it("starts the SDK, then process metrics", () => {
       const sdk = createStubSdk();
-      const prometheus = createPrometheusExporter({
-        OTEL_EXPORTER_PROMETHEUS_HOST: "127.0.0.1",
-        OTEL_EXPORTER_PROMETHEUS_PORT: String(await getFreePortAsync()),
-      })!;
-      const telemetry = new Telemetry(sdk, prometheus);
       const startProcessMetrics = sinon.stub(HostMetrics.prototype, "start");
 
-      telemetry.start();
-      const result = await telemetry.getMetricsServerResultAsync();
+      new Telemetry(sdk).start();
 
-      try {
-        assert.isTrue(sdk.start.calledOnce);
-        assert.isTrue(startProcessMetrics.calledOnce);
-        assert.isTrue(startProcessMetrics.calledAfter(sdk.start));
-        assert.deepEqual(result, { url: prometheus.url });
-        const response = await fetch(prometheus.url.replace("/metrics", "/not-metrics"));
-        assert.equal(response.status, 404);
-      } finally {
-        await prometheus.exporter.shutdown();
-      }
-    });
-
-    it("reports a metrics server that could not listen instead of throwing", async () => {
-      const blocker = createServer();
-      await new Promise<void>((resolve) => blocker.listen(0, "127.0.0.1", resolve));
-      const { port } = blocker.address() as AddressInfo;
-      const prometheus = createPrometheusExporter({
-        OTEL_EXPORTER_PROMETHEUS_HOST: "127.0.0.1",
-        OTEL_EXPORTER_PROMETHEUS_PORT: String(port),
-      })!;
-      const telemetry = new Telemetry(createStubSdk(), prometheus);
-
-      try {
-        telemetry.start();
-        const result = await telemetry.getMetricsServerResultAsync();
-
-        assert.exists(result);
-        assert.property(result, "error");
-      } finally {
-        await new Promise((resolve) => blocker.close(resolve));
-      }
-    });
-
-    it("reports no metrics server when metrics are not pulled", async () => {
-      const telemetry = new Telemetry(createStubSdk());
-
-      telemetry.start();
-
-      assert.isUndefined(await telemetry.getMetricsServerResultAsync());
+      assert.isTrue(sdk.start.calledOnce);
+      assert.isTrue(startProcessMetrics.calledOnce);
+      assert.isTrue(startProcessMetrics.calledAfter(sdk.start));
     });
 
     it("shuts the SDK down", async () => {
@@ -311,19 +219,17 @@ describe("Telemetry", () => {
   });
 
   describe("startTelemetry", () => {
-    it("starts the SDK and the metrics server when telemetry is enabled", async () => {
+    it("starts the SDK when telemetry is enabled", async () => {
       const start = sinon.stub(NodeSDK.prototype, "start");
+      sinon.stub(HostMetrics.prototype, "start");
 
       const telemetry = startTelemetry({
         NODE_ENV: "development",
         OTEL_EXPORTER_OTLP_ENDPOINT: ENDPOINT,
-        OTEL_EXPORTER_PROMETHEUS_HOST: "127.0.0.1",
-        OTEL_EXPORTER_PROMETHEUS_PORT: String(await getFreePortAsync()),
       });
 
       assert.instanceOf(telemetry, Telemetry);
       assert.isTrue(start.calledOnce);
-      assert.property(await telemetry!.getMetricsServerResultAsync(), "url");
       await telemetry!.shutdown();
     });
 

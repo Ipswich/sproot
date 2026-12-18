@@ -124,7 +124,7 @@ export function observeSubcontrollerConnections(
   const meter = metrics.getMeter(SPROOT_SCOPE_NAME);
   const connectionState = meter.createObservableGauge(SUBCONTROLLER_CONNECTION_STATE_METRIC, {
     description: "Whether Sproot's connection to an ESP32 subcontroller is in each state.",
-    unit: "1",
+    unit: "{subcontroller}",
   });
   const callback = (result: ObservableResult) => {
     for (const [subcontrollerId, current] of getStates()) {

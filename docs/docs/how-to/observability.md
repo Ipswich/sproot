@@ -1,0 +1,98 @@
+---
+sidebar_position: 11
+title: Observability (optional)
+---
+
+# Observability (optional)
+
+Sproot can send detailed telemetry to an [OpenTelemetry](https://opentelemetry.io/) backend that you run, such as Grafana. Use it to see how Sproot is doing over time, and to find out why something went wrong. It is off by default, and Sproot works the same without it.
+
+When it is on, Sproot sends:
+
+- **Metrics**: API request rates and errors, sensor reads, output changes, ESP32 connections, automation and scheduled job timings, database and memory use.
+- **Traces**: what happened during each API request, page load, automation run and timelapse capture, from your browser through the gateway and server to the database and camera.
+- **Logs**: the server's log, linked to the trace of the request that wrote it.
+- **Profiles** (optional): where the server spends its CPU time and memory.
+
+Everything is sent to the address you configure, and nowhere else.
+
+## Run a backend
+
+The simplest backend is Grafana's [`grafana/otel-lgtm`](https://github.com/grafana/docker-otel-lgtm) image, which bundles Grafana with storage for every kind of telemetry Sproot sends. It is meant for trying things out and for small setups like a home greenhouse. Run it on another computer on your network, not on the Raspberry Pi, because it needs more memory than the Pi has to spare.
+
+Sproot's dashboard and alert rules are in the [`observability/grafana`](https://github.com/Ipswich/sproot/tree/main/observability/grafana) folder of the repo. From a copy of the repo, this command starts the backend with them loaded:
+
+```bash
+docker run -d --name lgtm --restart unless-stopped \
+  -p 3000:3000 -p 4317:4317 -p 4318:4318 -p 4040:4040 \
+  -v "$PWD/observability/grafana/dashboards:/etc/grafana/dashboards/sproot:ro" \
+  -v "$PWD/observability/grafana/provisioning/dashboards/sproot.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/sproot.yaml:ro" \
+  -v "$PWD/observability/grafana/provisioning/alerting/sproot.yaml:/otel-lgtm/grafana/conf/provisioning/alerting/sproot.yaml:ro" \
+  grafana/otel-lgtm
+```
+
+Grafana is then at `http://<backend-address>:3000`. The image keeps its data inside the container, so removing the container deletes it; see the image's documentation for keeping data and for logging in.
+
+## Turn it on in Sproot
+
+In the folder with your `docker-compose.yaml`, create or edit a file named `.env` and set the backend's address:
+
+```bash
+OTEL_EXPORTER_OTLP_ENDPOINT=http://<backend-address>:4318
+# Optional: send profiles too.
+PYROSCOPE_SERVER_ADDRESS=http://<backend-address>:4040
+```
+
+Then restart Sproot with `docker compose up -d`. Telemetry starts arriving within a minute.
+
+The browser's traces are sent to Sproot itself, which passes them to the backend, so the backend does not need to be reachable from the devices you browse Sproot on.
+
+### Ports
+
+| Port on the backend | Used by                                                         |
+| ------------------- | --------------------------------------------------------------- |
+| 4318                | The server, the camera and the browser (OTLP over HTTP)         |
+| 4317                | The gateway (OTLP over gRPC)                                    |
+| 4040                | Profiles (Pyroscope), only if `PYROSCOPE_SERVER_ADDRESS` is set |
+
+### Settings
+
+| Variable                       | What it does                                                                                          |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| `OTEL_EXPORTER_OTLP_ENDPOINT`  | The backend's OTLP/HTTP address. Telemetry is off when it is empty.                                   |
+| `PYROSCOPE_SERVER_ADDRESS`     | The Pyroscope address for profiles. Profiling is off when it is empty.                                |
+| `NGINX_OTEL_EXPORTER_ENDPOINT` | The gateway's gRPC address, if it is not port 4317 on the same host as `OTEL_EXPORTER_OTLP_ENDPOINT`. |
+| `OTEL_SDK_DISABLED`            | Set to `true` to turn telemetry off without removing the address.                                     |
+
+Other standard [OpenTelemetry settings](https://opentelemetry.io/docs/specs/otel/configuration/sdk-environment-variables/) also work when added to a service's `environment` in `docker-compose.yaml`, such as `OTEL_METRIC_EXPORT_INTERVAL` (in milliseconds) to send metrics more often than once a minute. If you change the server's `OTEL_SERVICE_NAME`, pick the new name from the dashboard's Service menu, and change `sproot-server` in the alert rules to match.
+
+## The dashboard
+
+The **Sproot server** dashboard, in the Sproot folder, starts with a row of headline numbers: whether the server is reporting, the API's request rate, errors and response time, sensor read failures, disconnected ESP32s and how busy the server is. Below that are sections for the API, sensors and outputs, automations and scheduled jobs, the database and storage, and the server's runtime.
+
+To dig into a slow request or a failure, open **Explore** in Grafana, choose the Tempo data source and search for the `sproot-server` or `sproot-client` service. The server's logs are in the Loki data source, under `sproot-server`.
+
+## Alerts
+
+The alert rules, also in the Sproot folder, each watch for something you would notice in the greenhouse:
+
+| Alert                               | Fires when                                                                      |
+| ----------------------------------- | ------------------------------------------------------------------------------- |
+| Sproot server is not reporting      | No telemetry has arrived for about 5 minutes.                                   |
+| Sensor is not reading               | A sensor has not produced a reading for 15 minutes.                             |
+| Output is not switching             | An output failed to change state.                                               |
+| ESP32 subcontroller is disconnected | A subcontroller has been disconnected for 5 minutes.                            |
+| Scheduled job is overrunning        | A job, such as the automation check, is taking longer than its schedule allows. |
+| Scheduled job is failing            | A scheduled job failed.                                                         |
+| API is returning server errors      | More than 5% of API requests have failed for 5 minutes.                         |
+
+Firing alerts show under **Alerting** in Grafana. To be notified, add a contact point (email, Discord, a phone app and so on) under **Alerting → Contact points** and point the default notification policy at it.
+
+## Using your own Grafana
+
+If you already run Grafana, Prometheus, Tempo and Loki, you can use the same files:
+
+- **Dashboard**: import `observability/grafana/dashboards/sproot-server.json` under **Dashboards → New → Import**, or mount the folder and the dashboard provisioning file as in the command above, at your Grafana's provisioning path (usually `/etc/grafana/provisioning`).
+- **Alert rules**: mount `observability/grafana/provisioning/alerting/sproot.yaml` in your provisioning folder's `alerting` folder. The rules read the Prometheus data source whose uid is `prometheus`; if yours has a different uid, change `datasourceUid` in the file.
+
+Sproot sends its metrics over OTLP, so Prometheus needs its OTLP receiver turned on (`--web.enable-otlp-receiver`), or an OpenTelemetry Collector in front of it. The dashboard and alerts use the names Prometheus gives OTLP metrics by default, with units added, such as `http_server_request_duration_seconds`.

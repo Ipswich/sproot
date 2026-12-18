@@ -18,11 +18,12 @@ x-default-user-password: &default_user_password "password"
 x-base-environment: &base_env
   TZ: "America/Los_Angeles"
   NODE_ENV: "production"
-  # Telemetry is off unless this is set, for example http://<collector-host>:4318. The server and
-  # camera send their traces there; the gateway sends its traces to the same host on port 4317,
-  # unless NGINX_OTEL_EXPORTER_ENDPOINT names another gRPC endpoint, and forwards the browser's
-  # spans from /otlp/v1/traces to this endpoint.
+  # Telemetry is off unless this is set, for example http://<collector-host>:4318. The server sends
+  # its traces, metrics and logs there and the camera its traces; the gateway sends its traces to the
+  # same host on port 4317, unless NGINX_OTEL_EXPORTER_ENDPOINT names another gRPC endpoint, and
+  # forwards the browser's spans from /otlp/v1/traces to this endpoint.
   OTEL_EXPORTER_OTLP_ENDPOINT: "${OTEL_EXPORTER_OTLP_ENDPOINT:-}"
+  OTEL_SDK_DISABLED: "${OTEL_SDK_DISABLED:-}"
 
 # Used when locally building the client image. Release builds inject the validated
 # package.json version from CI, while this compose file intentionally defaults to
@@ -45,6 +46,8 @@ x-server-environment: &server_env
   DATABASE_USER: "postgres"
   DATABASE_PASSWORD: *db_password
   INTERSERVICE_AUTHENTICATION_KEY: *interservice_authentication_key
+  # Profiling is off unless this is set, for example http://<collector-host>:4040.
+  PYROSCOPE_SERVER_ADDRESS: "${PYROSCOPE_SERVER_ADDRESS:-}"
 
 x-camera-environment: &camera_env
   <<:
@@ -118,6 +121,7 @@ services:
       args: *client_env
     environment:
       <<: *base_env
+      NGINX_OTEL_EXPORTER_ENDPOINT: "${NGINX_OTEL_EXPORTER_ENDPOINT:-}"
       TLS_AUTO_IP: "true"
       TLS_SANS: ""
       TLS_CERT_DAYS: "825"
