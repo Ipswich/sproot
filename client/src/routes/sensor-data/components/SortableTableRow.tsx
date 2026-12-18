@@ -36,6 +36,8 @@ export default function SortableTableRow({
     transform: CSS.Transform.toString(transform),
     transition,
   };
+  const reading = sensor.lastReading[readingType];
+  const hasReading = reading != null;
 
   return (
     <Table.Tr ref={setNodeRef} style={style} key={sensor.id}>
@@ -92,9 +94,11 @@ export default function SortableTableRow({
           verticalAlign: "middle",
         }}
       >
-        {useAlternateUnits && readingType == ReadingType.temperature
-          ? `${convertCelsiusToFahrenheit(sensor.lastReading[readingType])} °F`
-          : `${sensor.lastReading[readingType]} ${sensor.units[readingType]}`}
+        {hasReading
+          ? useAlternateUnits && readingType == ReadingType.temperature
+            ? `${convertCelsiusToFahrenheit(reading)} °F`
+            : `${reading} ${sensor.units[readingType]}`
+          : "—"}
       </Table.Td>
     </Table.Tr>
   );
