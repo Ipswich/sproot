@@ -4,7 +4,10 @@ import os from "os";
 import winston from "winston";
 import sinon from "sinon";
 import { assert } from "chai";
+import { SpanStatusCode, trace } from "@opentelemetry/api";
 import Timelapse from "../Timelapse";
+import { CAMERA_TIMELAPSE_CAPTURE_SPAN } from "../../telemetry/Spans";
+import { InMemoryTelemetry } from "../../telemetry/test/InMemoryTelemetry";
 import { TimeExpressionResolver } from "../../automation/conditions/TimeExpressionResolver";
 import * as Constants from "@sproot/common/utility/Constants";
 import { SDBCameraSettings } from "@sproot/database/SDBCameraSettings";
@@ -458,6 +461,83 @@ describe("Timelapse.ts tests", function () {
 
     // No files should be created since the add function errors
     assert.equal(countFilesInDir(), 0);
+  });
+
+  describe("capture spans", function () {
+    let telemetry: InMemoryTelemetry;
+    const settings = {
+      name: "testCamera",
+      timelapseEnabled: true,
+      timelapseInterval: 1,
+      timelapseStartTime: null,
+      timelapseEndTime: null,
+    } as SDBCameraSettings;
+
+    beforeEach(function () {
+      telemetry = new InMemoryTelemetry();
+      telemetry.register();
+    });
+
+    afterEach(async function () {
+      await telemetry.unregisterAsync();
+    });
+
+    it("records each capture as the root span of its own trace, with the camera id", async function () {
+      const activeSpanIds: (string | undefined)[] = [];
+      const addImageSpy = sinon.spy(async (fileName: string, directory: string) => {
+        activeSpanIds.push(trace.getActiveSpan()?.spanContext().spanId);
+        await testAddImageFunctionAsync(fileName, directory);
+      });
+      using timelapse = new Timelapse(7, addImageSpy, undefined, logger);
+      timelapse.updateSettings(settings);
+
+      await clock.tickAsync(60 * 1000);
+      await waitForCallCountAsync(addImageSpy, 1);
+      await clock.tickAsync(60 * 1000);
+      await waitForCallCountAsync(addImageSpy, 2);
+
+      const spans = await telemetry.getFinishedSpansAsync(CAMERA_TIMELAPSE_CAPTURE_SPAN);
+      assert.lengthOf(spans, 2);
+      assert.notEqual(spans[0]!.spanContext().traceId, spans[1]!.spanContext().traceId);
+      for (const span of spans) {
+        assert.isUndefined(span.parentSpanContext);
+        assert.equal(span.attributes["sproot.camera.id"], 7);
+      }
+      assert.deepEqual(
+        activeSpanIds,
+        spans.map((span) => span.spanContext().spanId),
+      );
+    });
+
+    it("does not join the trace that was active when it was configured", async function () {
+      const addImageSpy = sinon.spy(testAddImageFunctionAsync);
+      using timelapse = new Timelapse(7, addImageSpy, undefined, logger);
+      const tracer = trace.getTracer("test");
+      tracer.startActiveSpan("request", (requestSpan) => {
+        timelapse.updateSettings(settings);
+        requestSpan.end();
+      });
+
+      await clock.tickAsync(60 * 1000);
+      await waitForCallCountAsync(addImageSpy, 1);
+
+      const [span] = await telemetry.getFinishedSpansAsync(CAMERA_TIMELAPSE_CAPTURE_SPAN);
+      const [requestSpan] = await telemetry.getFinishedSpansAsync("request");
+      assert.isUndefined(span!.parentSpanContext);
+      assert.notEqual(span!.spanContext().traceId, requestSpan!.spanContext().traceId);
+    });
+
+    it("marks the span failed when the capture fails", async function () {
+      const addImageStub = sinon.stub().rejects(new Error("Add failed"));
+      using timelapse = new Timelapse(7, addImageStub, undefined, logger);
+      timelapse.updateSettings(settings);
+
+      await clock.tickAsync(60 * 1000);
+      await waitForCallCountAsync(addImageStub, 1);
+
+      const [span] = await telemetry.getFinishedSpansAsync(CAMERA_TIMELAPSE_CAPTURE_SPAN);
+      assert.equal(span!.status.code, SpanStatusCode.ERROR);
+    });
   });
 
   describe("shouldGenerateTimelapseArchive tests", function () {

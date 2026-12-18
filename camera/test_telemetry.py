@@ -1,0 +1,141 @@
+import os
+import unittest
+from unittest import mock
+
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from opentelemetry.sdk.resources import SERVICE_NAME
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+from opentelemetry.trace import SpanKind
+
+import telemetry
+
+TRACE_ID = "4bf92f3577b34da6a3ce929d0e0e4736"
+PARENT_SPAN_ID = "00f067aa0ba902b7"
+SAMPLED_TRACEPARENT = f"00-{TRACE_ID}-{PARENT_SPAN_ID}-01"
+UNSAMPLED_TRACEPARENT = f"00-{TRACE_ID}-{PARENT_SPAN_ID}-00"
+
+
+def clean_environment(**values: str) -> mock._patch:
+    """Replaces the environment, so variables set where the tests run do not leak in."""
+    return mock.patch.dict(os.environ, values, clear=True)
+
+
+class IsTelemetryEnabledTests(unittest.TestCase):
+    def test_enabled_when_an_endpoint_is_set(self):
+        with clean_environment(OTEL_EXPORTER_OTLP_ENDPOINT="http://collector.invalid:4318"):
+            self.assertTrue(telemetry.is_telemetry_enabled())
+
+    def test_disabled_without_an_endpoint(self):
+        with clean_environment():
+            self.assertFalse(telemetry.is_telemetry_enabled())
+        with clean_environment(OTEL_EXPORTER_OTLP_ENDPOINT="  "):
+            self.assertFalse(telemetry.is_telemetry_enabled())
+
+    def test_disabled_by_otel_sdk_disabled(self):
+        with clean_environment(
+            OTEL_EXPORTER_OTLP_ENDPOINT="http://collector.invalid:4318",
+            OTEL_SDK_DISABLED="TRUE",
+        ):
+            self.assertFalse(telemetry.is_telemetry_enabled())
+
+
+class CreateResourceTests(unittest.TestCase):
+    def test_names_the_camera_service(self):
+        with clean_environment():
+            attributes = telemetry.create_resource().attributes
+        self.assertEqual(attributes[SERVICE_NAME], telemetry.DEFAULT_SERVICE_NAME)
+        self.assertNotIn(telemetry.DEPLOYMENT_ENVIRONMENT_NAME, attributes)
+
+    def test_takes_the_environment_name_from_node_env(self):
+        with clean_environment(NODE_ENV="production"):
+            attributes = telemetry.create_resource().attributes
+        self.assertEqual(attributes[telemetry.DEPLOYMENT_ENVIRONMENT_NAME], "production")
+
+    def test_otel_variables_override_the_defaults(self):
+        with clean_environment(
+            NODE_ENV="production",
+            OTEL_SERVICE_NAME="greenhouse-camera",
+            OTEL_RESOURCE_ATTRIBUTES="deployment.environment.name=staging",
+        ):
+            attributes = telemetry.create_resource().attributes
+        self.assertEqual(attributes[SERVICE_NAME], "greenhouse-camera")
+        self.assertEqual(attributes[telemetry.DEPLOYMENT_ENVIRONMENT_NAME], "staging")
+
+
+class StartTelemetryTests(unittest.TestCase):
+    def test_does_nothing_when_disabled(self):
+        app = FastAPI()
+        with clean_environment():
+            self.assertIsNone(telemetry.start_telemetry(app))
+        self.assertEqual(app.user_middleware, [])
+
+
+class InstrumentedAppTests(unittest.TestCase):
+    def create_client(self, **environment: str) -> TestClient:
+        app = FastAPI()
+
+        @app.get("/capture")
+        async def capture():
+            return {"captured": True}
+
+        @app.get("/stream.mjpg")
+        async def stream():
+            return {"streaming": True}
+
+        self.exporter = InMemorySpanExporter()
+        with clean_environment(**environment):
+            self.provider = telemetry.create_tracer_provider(self.exporter)
+        telemetry.instrument_app(app, self.provider)
+        self.addCleanup(self.provider.shutdown)
+        return TestClient(app)
+
+    def finished_spans(self):
+        self.provider.force_flush()
+        return self.exporter.get_finished_spans()
+
+    def test_joins_the_callers_trace(self):
+        client = self.create_client()
+
+        response = client.get("/capture", headers={"traceparent": SAMPLED_TRACEPARENT})
+
+        self.assertEqual(response.status_code, 200)
+        spans = self.finished_spans()
+        self.assertEqual(len(spans), 1)
+        span = spans[0]
+        self.assertEqual(span.name, "GET /capture")
+        self.assertEqual(span.kind, SpanKind.SERVER)
+        self.assertEqual(format(span.context.trace_id, "032x"), TRACE_ID)
+        self.assertEqual(format(span.parent.span_id, "016x"), PARENT_SPAN_ID)
+
+    def test_starts_no_trace_of_its_own(self):
+        client = self.create_client()
+
+        client.get("/capture")
+
+        self.assertEqual(self.finished_spans(), ())
+
+    def test_does_not_record_a_trace_the_caller_did_not_sample(self):
+        client = self.create_client()
+
+        client.get("/capture", headers={"traceparent": UNSAMPLED_TRACEPARENT})
+
+        self.assertEqual(self.finished_spans(), ())
+
+    def test_otel_traces_sampler_replaces_the_default_sampler(self):
+        client = self.create_client(OTEL_TRACES_SAMPLER="always_on")
+
+        client.get("/capture")
+
+        self.assertEqual([span.name for span in self.finished_spans()], ["GET /capture"])
+
+    def test_does_not_trace_the_livestream(self):
+        client = self.create_client()
+
+        client.get("/stream.mjpg", headers={"traceparent": SAMPLED_TRACEPARENT})
+
+        self.assertEqual(self.finished_spans(), ())
+
+
+if __name__ == "__main__":
+    unittest.main()

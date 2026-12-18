@@ -19,9 +19,12 @@ from typing import Optional
 import uvicorn
 from fastapi import Depends, FastAPI, Header, HTTPException, Response
 from fastapi.responses import StreamingResponse
+from opentelemetry import trace
 from picamera2 import Picamera2
 from picamera2.encoders import MJPEGEncoder
 from picamera2.outputs import FileOutput
+
+from telemetry import TRACER_NAME, start_telemetry
 
 
 DEFAULT_VIDEO_RESOLUTION = "1280x960"
@@ -716,9 +719,13 @@ async def lifespan(app: FastAPI):
             camera_service.stop()
         except Exception:
             logging.exception("Camera shutdown failed")
+        if tracer_provider is not None:
+            tracer_provider.shutdown()
 
 
 app = FastAPI(title="Sproot Camera Service", lifespan=lifespan)
+tracer_provider = start_telemetry(app)
+tracer = trace.get_tracer(TRACER_NAME)
 
 
 async def generate_mjpeg_stream():
@@ -752,7 +759,9 @@ async def generate_mjpeg_stream():
 @app.get("/capture")
 async def capture(_authenticated: bool = Depends(verify_auth)):
     try:
-        image = await asyncio.to_thread(camera_service.capture_jpeg)
+        with tracer.start_as_current_span("camera.capture") as span:
+            image = await asyncio.to_thread(camera_service.capture_jpeg)
+            span.set_attribute("sproot.camera.image.size", len(image))
         return Response(content=image, media_type="image/jpeg")
     except CameraOperationTimeoutError as exc:
         logging.warning("Capture pipeline timed out, attempting recovery")

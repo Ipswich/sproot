@@ -13,6 +13,7 @@ import { recordSpanFailure, SPROOT_SCOPE_NAME } from "./Streams";
 export const OUTPUT_STATE_CHANGE_SPAN = "output.state.change";
 export const ESP32_REQUEST_SPAN = "esp32.request";
 export const ESP32_FIRMWARE_UPDATE_SPAN = "esp32.firmware.update";
+export const CAMERA_TIMELAPSE_CAPTURE_SPAN = "camera.timelapse.capture";
 
 /** Span name of one run of a cron job. */
 export function cronRunSpanName(job: string): string {

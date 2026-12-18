@@ -17,6 +17,8 @@ services:
       CAMERA_STALL_TIMEOUT_SECONDS: 3
       CAMERA_WATCHDOG_INTERVAL_SECONDS: 1
       CAMERA_MAX_RECOVERY_FAILURES: 3
+      # Telemetry is off unless this is set, for example http://<collector-host>:4318.
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
     volumes:
       - /run/udev:/run/udev:ro
       - /sys:/sys

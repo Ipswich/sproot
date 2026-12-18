@@ -18,6 +18,9 @@ x-default-user-password: &default_user_password "password"
 x-base-environment: &base_env
   TZ: "America/Los_Angeles"
   NODE_ENV: "production"
+  # Telemetry is off unless this is set, for example http://<collector-host>:4318. The server and
+  # camera both send their traces there.
+  OTEL_EXPORTER_OTLP_ENDPOINT: "${OTEL_EXPORTER_OTLP_ENDPOINT:-}"
 
 # Used when locally building the client image. Release builds inject the validated
 # package.json version from CI, while this compose file intentionally defaults to
