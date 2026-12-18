@@ -85,9 +85,10 @@ export class RetentionService {
           );
         }
       } catch (err) {
-        this.#logger.warn(
-          `Failed to immediately execute retention policy for ${target.table}: ${(err as Error).message}`,
-        );
+        this.#logger.warn("Failed to immediately execute retention policy", {
+          "sproot.database.table": target.table,
+          err,
+        });
       }
     }
   }
@@ -104,7 +105,10 @@ export class RetentionService {
         );
         await this.runPoliciesAsync(settingKey);
       } catch (err) {
-        this.#logger.error(`Failed to reconcile retention for ${settingKey}: ${err}`);
+        this.#logger.error("Failed to reconcile retention", {
+          "sproot.setting.key": settingKey,
+          err,
+        });
       }
     }
   }

@@ -108,10 +108,9 @@ export class SystemRepository extends BaseKnexRepository implements ISystemRepos
           await this.dropDatabaseIfExistsAsync(host, port, user, password, oldDbName, logger);
           logger.warn("Cleaned up orphaned databases after failed restore");
         } catch (cleanupError) {
-          logger.error(
-            `Failed to clean up orphaned databases after restore error: ${(cleanupError as Error).message}`,
-            { err: cleanupError },
-          );
+          logger.error("Failed to clean up orphaned databases after restore error", {
+            err: cleanupError,
+          });
         }
       }
       throw error;
@@ -130,7 +129,7 @@ export class SystemRepository extends BaseKnexRepository implements ISystemRepos
       await this.dropDatabaseIfExistsAsync(host, port, user, password, oldDbName, logger);
       logger.info(`Deleted old database: ${oldDbName}`);
     } catch (err) {
-      logger.error(`Failed to delete old database ${oldDbName}: ${err}`, {
+      logger.error("Failed to delete old database", {
         "sproot.database.name": oldDbName,
         err,
       });
@@ -162,7 +161,7 @@ export class SystemRepository extends BaseKnexRepository implements ISystemRepos
           logger.info(`Refreshed ${result.tableName}: ${result.minStart} to ${result.maxEnd}`);
         }
       } catch (error) {
-        logger.error(`Failed to refresh aggregate table ${aggregateTable.name}: ${error}`, {
+        logger.error("Failed to refresh aggregate table", {
           "sproot.database.table": aggregateTable.name,
           err: error,
         });
@@ -230,8 +229,10 @@ export class SystemRepository extends BaseKnexRepository implements ISystemRepos
         refreshed.maxEnd = endStr;
       }
     } catch (error) {
-      logger.error(`Failed to refresh ${tableName} chunk ${startStr} to ${endStr}: ${error}`, {
+      logger.error("Failed to refresh aggregate chunk", {
         "sproot.database.table": tableName,
+        "sproot.database.window.start": startStr,
+        "sproot.database.window.end": endStr,
         err: error,
       });
     }

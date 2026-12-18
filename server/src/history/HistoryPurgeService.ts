@@ -78,7 +78,11 @@ export class HistoryPurgeService {
           this.#logger.debug(`Purged ${deletedRows} rows of ${name}.`);
         }
       } catch (err) {
-        this.#logger.error(`Failed to purge ${name}: ${err}`);
+        this.#logger.error("Failed to purge history", {
+          "sproot.database.table": queuedEntry.historyTable,
+          "sproot.history.device.id": queuedEntry.deviceId,
+          err,
+        });
       }
     }
   }

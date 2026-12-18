@@ -106,10 +106,12 @@ describe("SystemRepository", () => {
 
       assert.equal(raw.callCount, AGGREGATE_TABLES.length);
       assert.isTrue(
-        logger.error.calledWith(
-          "Failed to refresh sensor_data_5m chunk 2026-12-05T00:00:00 to 2026-12-12T12:00:00: Error: relation does not exist",
-          { "sproot.database.table": "sensor_data_5m", err: failure },
-        ),
+        logger.error.calledWith("Failed to refresh aggregate chunk", {
+          "sproot.database.table": "sensor_data_5m",
+          "sproot.database.window.start": "2026-12-05T00:00:00",
+          "sproot.database.window.end": "2026-12-12T12:00:00",
+          err: failure,
+        }),
       );
       assert.isFalse(logger.info.calledWithMatch(/^Refreshed sensor_data_5m/));
       assert.isTrue(logger.info.calledWithMatch(/^Refreshed sensor_data_1h/));
