@@ -74,7 +74,7 @@ class CameraManager {
       undefined,
       undefined,
       undefined,
-      (err: unknown) => this.#logger.error(`Latest image cron error: ${err}`),
+      (err: unknown) => this.#logger.error("Latest image cron error", { err }),
     );
     this.#cameraMaintenanceCronJob = new CronJob(
       `*/${CAMERA_MAINTENANCE_INTERVAL_SECONDS} * * * * *`,
@@ -89,7 +89,7 @@ class CameraManager {
       undefined,
       undefined,
       undefined,
-      (err: unknown) => this.#logger.error(`Camera maintenance cron error: ${err}`),
+      (err: unknown) => this.#logger.error("Camera maintenance cron error", { err }),
     );
 
     const cameraSettingsModifiedListener = async (_event: CameraSettingsModifiedEvent) => {

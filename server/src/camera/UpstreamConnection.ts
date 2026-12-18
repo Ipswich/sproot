@@ -125,7 +125,9 @@ export class UpstreamConnection {
 
       if (!upstream.ok || !upstream.body) {
         const errorMsg = `UpstreamConnection: invalid response (status: ${upstream.status})`;
-        this.#logger.error(errorMsg);
+        this.#logger.error("UpstreamConnection: invalid response", {
+          "sproot.camera.upstream.status_code": upstream.status,
+        });
         await upstream.body?.cancel();
         throw new Error(errorMsg);
       }
@@ -143,7 +145,7 @@ export class UpstreamConnection {
         await upstream.body?.cancel();
         this.#controller.abort();
         this.#controller = null;
-        this.#logger.error(`UpstreamConnection: failed to create readable stream`);
+        this.#logger.error("UpstreamConnection: failed to create readable stream", { err: e });
         throw e;
       }
 
@@ -174,16 +176,14 @@ export class UpstreamConnection {
         })
         .on("error", (e) => {
           const errorMsg = `UpstreamConnection: upstream error: ${e instanceof Error ? e.message : String(e)}`;
-          this.#logger.error(errorMsg);
+          this.#logger.error("UpstreamConnection: upstream error", { err: e });
           this.#handleDisconnect(errorMsg);
         });
 
       this.#reconnectAttempt = 0;
       return true;
     } catch (e) {
-      this.#logger.error(
-        `UpstreamConnection: error connecting: ${e instanceof Error ? e.message : String(e)}`,
-      );
+      this.#logger.error("UpstreamConnection: error connecting", { err: e });
       await upstream?.body?.cancel();
       if (timeoutId) {
         clearTimeout(timeoutId);
@@ -214,7 +214,9 @@ export class UpstreamConnection {
 
       const staleForMs = Date.now() - this.#lastDataReceivedAt;
       if (staleForMs >= this.#staleStreamThresholdMs) {
-        this.#logger.warn(`UpstreamConnection: no upstream data for ${staleForMs}ms, reconnecting`);
+        this.#logger.warn("UpstreamConnection: no upstream data, reconnecting", {
+          "sproot.camera.upstream.stale_ms": staleForMs,
+        });
         this.#handleDisconnect(`stream stalled for ${staleForMs}ms`);
         return;
       }
@@ -251,7 +253,7 @@ export class UpstreamConnection {
     this.#reconnectTimeout = setTimeout(() => {
       this.#reconnectTimeout = null;
       this.connectAsync().catch((e) => {
-        this.#logger.error(`UpstreamConnection: reconnection failed: ${e}`);
+        this.#logger.error("UpstreamConnection: reconnection failed", { err: e });
       });
     }, delay);
   }

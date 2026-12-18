@@ -38,7 +38,7 @@ export class FrameBuffer {
         this.#deliverChunk(chunk);
       });
       this.#passThrough.on("error", (err: Error) => {
-        this.#logger.error(`FrameBuffer stream error: ${err.message}`);
+        this.#logger.error("FrameBuffer stream error", { err });
       });
       this.#passThrough.on("end", () => {
         this.#logger.warn("FrameBuffer: upstream stream ended");
@@ -79,9 +79,7 @@ export class FrameBuffer {
     try {
       subscriber?.onDestroy();
     } catch (e) {
-      this.#logger.warn(
-        `Failed to destroy subscriber: ${e instanceof Error ? e.message : String(e)}`,
-      );
+      this.#logger.warn("Failed to destroy subscriber", { err: e });
     }
 
     this.#logger.debug(
@@ -116,9 +114,7 @@ export class FrameBuffer {
         subscriber.onChunk(chunk);
       } catch (e) {
         staleResponses.add(response);
-        this.#logger.warn(
-          `Failed to deliver chunk to subscriber: ${e instanceof Error ? e.message : String(e)}`,
-        );
+        this.#logger.warn("Failed to deliver chunk to subscriber", { err: e });
       }
     }
 
