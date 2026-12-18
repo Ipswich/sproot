@@ -111,7 +111,16 @@ function ApiRootV2(app: Express) {
 
     // Log 500s
     if (err.status === 500) {
-      logger.error(JSON.stringify(errorResponse));
+      logger.error("Internal server error", {
+        "sproot.http.request.method": req.method,
+        "sproot.http.request.url": req.originalUrl,
+        "sproot.http.request.body": req.body,
+        "sproot.http.request.query": req.query,
+        "sproot.http.response.status_code": errorResponse.statusCode,
+        "sproot.http.request.id": defaultProperties.requestId,
+        "sproot.error.name": errorResponse.error.name,
+        "sproot.error.details": errorResponse.error.details,
+      });
     }
 
     res.setHeader(REQUEST_ID_HEADER, defaultProperties.requestId);

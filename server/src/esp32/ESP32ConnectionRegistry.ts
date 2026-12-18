@@ -173,11 +173,11 @@ export class ESP32ConnectionRegistry extends EventEmitter implements AsyncDispos
       await connection.requestAsync("pca9685FailsafeClear", {});
     } catch (error) {
       if (!(error instanceof ESP32RequestError && error.code === "unknown_op")) {
-        this.#logger.warn(
-          `ESP32 ${connection.hostName}: failed to clear its failsafe values on removal: ` +
-            (error as Error).message,
-          { "sproot.subcontroller.id": subcontrollerId, err: error },
-        );
+        this.#logger.warn("ESP32 failed to clear its failsafe values on removal", {
+          "sproot.subcontroller.id": subcontrollerId,
+          "sproot.subcontroller.hostname": connection.hostName,
+          err: error,
+        });
       }
     }
   }

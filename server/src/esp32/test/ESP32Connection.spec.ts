@@ -209,10 +209,18 @@ describe("ESP32Connection.ts tests", function () {
 
   it("reports a wrong key as a failed handshake and refuses requests", async function () {
     device = await FakeDevice.startAsync(OTHER_KEY);
-    const { connection } = connect();
+    const { connection, logger } = connect();
 
     await waitForAsync(() => connection.status.state === "handshakeFailed");
     assert.equal(connection.status.detail, "handshake failed");
+    assert.isTrue(
+      logger.warn.calledWith("ESP32 connection state changed", {
+        "sproot.subcontroller.id": connection.id,
+        "sproot.subcontroller.hostname": "sproot-fake",
+        "sproot.subcontroller.connection.state": "handshakeFailed",
+        "sproot.subcontroller.connection.detail": "handshake failed",
+      }),
+    );
     const error = await rejectionOf(connection.requestAsync("ping", {}));
     assert.equal(error.code, "not_connected");
     assert.include(error.message, "handshakeFailed");
@@ -316,8 +324,10 @@ describe("ESP32Connection.ts tests", function () {
     const error = await rejectionOf(connection.requestAsync("ds18b20Addresses", {}));
     assert.equal(error.code, "timeout");
     assert.isTrue(
-      logger.warn.calledWithMatch(/ignored a message/, {
+      logger.warn.calledWithMatch("ESP32 message ignored", {
         "sproot.subcontroller.id": sinon.match.number,
+        "sproot.subcontroller.hostname": "sproot-fake",
+        "sproot.esp32.message.reason": sinon.match.string,
       }),
     );
   });
@@ -441,7 +451,11 @@ describe("ESP32Connection.ts tests", function () {
 
     device.sendText(JSON.stringify({ event: "reading", value: 21.5 }));
 
-    await waitForAsync(() => logger.warn.calledWithMatch(/ignored a message: unknown event/));
+    await waitForAsync(() =>
+      logger.warn.calledWithMatch("ESP32 message ignored", {
+        "sproot.esp32.message.reason": sinon.match(/^unknown event/),
+      }),
+    );
     assert.isTrue(event.notCalled);
     assert.equal(connection.status.state, "connected");
   });
@@ -503,9 +517,9 @@ describe("ESP32Connection.ts tests", function () {
 
     await waitForAsync(() => connection.status.state === "connected");
     assert.isTrue(
-      logger.error.calledWithMatch(/database down/, {
+      logger.error.calledWithMatch("ESP32 failed to store the key from adoption", {
         "sproot.subcontroller.id": sinon.match.number,
-        err: sinon.match.instanceOf(Error),
+        err: sinon.match.instanceOf(Error).and(sinon.match.has("message", "database down")),
       }),
     );
   });
@@ -569,7 +583,7 @@ describe("ESP32Connection.ts tests", function () {
           ["succeeded", 5000],
         ],
       );
-      assert.isTrue(logger.info.calledWithMatch(/firmware update succeeded/));
+      assert.isTrue(logger.info.calledWithMatch("ESP32 firmware update succeeded"));
     });
 
     it("reports the device refusing the image at the end", async function () {
@@ -586,7 +600,11 @@ describe("ESP32Connection.ts tests", function () {
         message: "The firmware SHA-256 does not match the update",
       });
       assert.isNull(device.installed);
-      assert.isTrue(logger.warn.calledWithMatch(/firmware update failed: The firmware SHA-256/));
+      assert.isTrue(
+        logger.warn.calledWithMatch("ESP32 firmware update failed", {
+          "sproot.esp32.firmware.message": "The firmware SHA-256 does not match the update",
+        }),
+      );
     });
 
     it("stops at the first chunk the device refuses", async function () {
@@ -707,7 +725,7 @@ describe("ESP32Connection.ts tests", function () {
         message: "The device restarted on v0.0.6",
       });
       assert.deepEqual(device.installed, IMAGE);
-      assert.isFalse(logger.warn.calledWithMatch(/firmware update failed/));
+      assert.isFalse(logger.warn.calledWithMatch("ESP32 firmware update failed"));
     });
 
     it("marks an update failed when the device restarts on another version", async function () {
@@ -758,7 +776,7 @@ describe("ESP32Connection.ts tests", function () {
       await connection[Symbol.asyncDispose]();
       await new Promise((resolve) => setTimeout(resolve, 300));
       assert.equal(connection.updateStatus.state, "updating");
-      assert.isFalse(logger.warn.calledWithMatch(/firmware update failed/));
+      assert.isFalse(logger.warn.calledWithMatch("ESP32 firmware update failed"));
     });
 
     it("can start again after a failed update", async function () {
