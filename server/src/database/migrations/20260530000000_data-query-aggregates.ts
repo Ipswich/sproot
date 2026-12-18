@@ -13,8 +13,7 @@
  *   this extension can be created successfully. The current compose configuration
  *   uses the repo's custom PostgreSQL image, which installs PostgreSQL 18,
  *   TimescaleDB 2.32.3, and toolkit 1.30.0 from Timescale's Debian packages.
- *   The toolkit provides
- *   `percentile_agg()`, a hyperloglog-based approximation function used to compute
+ *   The toolkit provides `percentile_agg()`, which builds a UddSketch used to approximate
  *   P1, P5, P10, P25, P50, P75, P90, P95, P99 percentiles in constant space.
  *
  * Safe recreation (idempotent):
