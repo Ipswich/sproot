@@ -1,12 +1,24 @@
-import { Badge, Stack, Text, LoadingOverlay } from "@mantine/core";
+import {
+  ActionIcon,
+  Badge,
+  Group,
+  LoadingOverlay,
+  Paper,
+  Stack,
+  Text,
+} from "@mantine/core";
+import { IconPencil } from "@tabler/icons-react";
 import { SDBNotificationAction } from "@sproot/database/SDBNotificationAction";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Fragment } from "react/jsx-runtime";
+import { Fragment, useState } from "react";
+import ConfirmDeleteButton from "../../../components/ConfirmDeleteButton";
 import {
   deleteNotificationActionAsync,
   getNotificationActionsByAutomationIdAsync,
+  getNotificationDestinationsAsync,
 } from "../../../requests/requests_v2";
-import DeletablesTable from "../../common/DeletablesTable";
+import { SEVERITY_COLORS } from "../../settings/notifications/severity";
+import NotificationActionForm from "./NotificationActionForm";
 
 export interface NotificationActionsTableProps {
   automationId: number;
@@ -18,10 +30,15 @@ export default function NotificationActionsTable({
   readOnly = false,
 }: NotificationActionsTableProps) {
   const queryClient = useQueryClient();
+  const [editingId, setEditingId] = useState<number | null>(null);
 
   const notificationActionsQuery = useQuery({
     queryKey: ["notificationActions", automationId],
     queryFn: () => getNotificationActionsByAutomationIdAsync(automationId),
+  });
+  const destinationsQuery = useQuery({
+    queryKey: ["notificationDestinations"],
+    queryFn: () => getNotificationDestinationsAsync(),
   });
 
   const deleteNotificationActionMutation = useMutation({
@@ -35,52 +52,118 @@ export default function NotificationActionsTable({
     },
   });
 
-  const notificationActionRows =
-    notificationActionsQuery.data?.map((notificationAction) => ({
-      displayLabel: NotificationActionRow(notificationAction),
-      id: notificationAction.id,
-      deleteFn: (id: number) =>
-        deleteNotificationActionMutation.mutateAsync(id),
-    })) ?? [];
+  const destinationNames = new Map(
+    (destinationsQuery.data ?? []).map((destination) => [
+      destination.id,
+      destination.name,
+    ]),
+  );
+  const actions = notificationActionsQuery.data ?? [];
+
+  if (notificationActionsQuery.isLoading) {
+    return (
+      <LoadingOverlay
+        style={{ height: "100%", pointerEvents: "none" }}
+        visible
+        zIndex={90}
+        overlayProps={{
+          backgroundOpacity: 0.92,
+          color: "var(--mantine-color-body)",
+        }}
+        loaderProps={{ color: "teal", type: "bars", size: "lg" }}
+      />
+    );
+  }
+
+  if (actions.length === 0) {
+    return <Text c="dimmed">None</Text>;
+  }
 
   return (
-    <Fragment>
-      {notificationActionsQuery.isLoading ? (
-        <LoadingOverlay
-          style={{ height: "100%", pointerEvents: "none" }}
-          visible={notificationActionsQuery.isLoading}
-          zIndex={90}
-          overlayProps={{
-            backgroundOpacity: 0.92,
-            color: "var(--mantine-color-body)",
-          }}
-          loaderProps={{ color: "teal", type: "bars", size: "lg" }}
-        />
-      ) : (
-        <Fragment>
-          {notificationActionRows.length === 0 ? (
-            <Text c="dimmed">None</Text>
-          ) : (
-            <DeletablesTable
-              deletables={notificationActionRows}
-              readOnly={readOnly}
+    <Stack gap="sm">
+      {actions.map((action) => (
+        <Paper key={action.id} withBorder radius="md" p="sm">
+          {editingId === action.id ? (
+            <NotificationActionForm
+              automationId={automationId}
+              action={action}
+              onSaved={() => setEditingId(null)}
+              onCancel={() => setEditingId(null)}
             />
+          ) : (
+            <Group align="center" justify="space-between" wrap="nowrap">
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <NotificationActionRow
+                  action={action}
+                  destinationNames={destinationNames}
+                />
+              </div>
+              {readOnly ? null : (
+                <Group gap="xs" wrap="nowrap">
+                  <ActionIcon
+                    variant="light"
+                    size="lg"
+                    radius="xl"
+                    aria-label={`Edit ${action.subject}`}
+                    onClick={() => setEditingId(action.id)}
+                  >
+                    <IconPencil size={16} />
+                  </ActionIcon>
+                  <ConfirmDeleteButton
+                    kind="icon"
+                    actionIconProps={{
+                      variant: "light",
+                      size: "lg",
+                      radius: "xl",
+                    }}
+                    onConfirm={() =>
+                      deleteNotificationActionMutation.mutateAsync(action.id)
+                    }
+                  />
+                </Group>
+              )}
+            </Group>
           )}
-        </Fragment>
-      )}
-    </Fragment>
+        </Paper>
+      ))}
+    </Stack>
   );
 }
 
-function NotificationActionRow(notificationAction: SDBNotificationAction) {
+function NotificationActionRow({
+  action,
+  destinationNames,
+}: {
+  action: SDBNotificationAction;
+  destinationNames: Map<number, string>;
+}) {
+  const destinations = action.destinationIds.map(
+    (id) => destinationNames.get(id) ?? `Destination ${id}`,
+  );
   return (
     <Stack gap={2} align="flex-start">
-      <Badge variant="light" color="grape" radius="sm">
-        Notification
-      </Badge>
-      <Text fw={500}>{notificationAction.subject}</Text>
+      <Group gap={6}>
+        <Badge variant="light" color="grape" radius="sm">
+          Notification
+        </Badge>
+        <Badge
+          variant="light"
+          color={SEVERITY_COLORS[action.severity]}
+          radius="sm"
+        >
+          {action.severity}
+        </Badge>
+      </Group>
+      <Text fw={500}>{action.subject}</Text>
       <Text size="sm" c="dimmed" lineClamp={2} ta="left">
-        {notificationAction.content}
+        {action.content}
+      </Text>
+      <Text size="xs" c="dimmed" ta="left">
+        {destinations.length === 0 ? (
+          "In the app only"
+        ) : (
+          <Fragment>In the app and to {destinations.join(", ")}</Fragment>
+        )}
       </Text>
     </Stack>
   );

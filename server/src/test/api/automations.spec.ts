@@ -1276,6 +1276,40 @@ describe("API Tests", function () {
       );
     });
 
+    it("lists the placeholders for an automation's templates", async () => {
+      const automationResponse = await request(server)
+        .post("/api/v2/automations")
+        .send({ name: "Placeholders", operator: "and" })
+        .expect(201);
+      automationId = automationResponse.body.content.data.id as number;
+      await request(server)
+        .post(`/api/v2/automations/${automationId}/conditions/output`)
+        .send({ groupType: "allOf", operator: "greaterOrEqual", comparisonValue: 0, outputId: 1 })
+        .expect(201);
+
+      const response = await request(server)
+        .get(`/api/v2/notification-actions/placeholders?automationId=${automationId}`)
+        .expect(200);
+      validateMiddlewareValues(response);
+
+      const placeholders = response.body.content.data.map(
+        (entry: { placeholder: string }) => entry.placeholder,
+      );
+      assert.include(placeholders, "{{conditions}}");
+      assert.isTrue(
+        placeholders.some((placeholder: string) =>
+          /^\{\{condition:output:\d+\.summary\}\}$/.test(placeholder),
+        ),
+      );
+      assert.isTrue(
+        placeholders.some((placeholder: string) => placeholder.startsWith("{{output:")),
+      );
+
+      await request(server)
+        .get("/api/v2/notification-actions/placeholders?automationId=2000000")
+        .expect(404);
+    });
+
     it("previews a resolve with the default message", async () => {
       const response = await request(server)
         .post("/api/v2/notification-actions/render")

@@ -5227,6 +5227,93 @@ paths:
                                 - "Failed to create notification action."
                                 - "Database connection failed."
 
+  /api/v2/notification-actions/placeholders:
+    get:
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Notification Actions"
+      summary: List the placeholders for one automation's notification templates.
+      description: >
+        Returns the general placeholders, the automation's sensor and output conditions, and every
+        sensor reading and output, each with a label, for template pickers.
+      parameters:
+        - in: query
+          name: automationId
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+          example: 1
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "OK"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            type: array
+                            items:
+                              $ref: "#/components/schemas/NotificationPlaceholder"
+        400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Bad request"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 400
+                      error:
+                        properties:
+                          name:
+                            example: "Bad Request"
+                          details:
+                            items:
+                              example:
+                                - "Invalid or missing automation Id."
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Not found"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Service unavailable"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /api/v2/notification-actions/render:
     post:
       security:
@@ -12518,6 +12605,23 @@ components:
                 type: string
                 format: date-time
                 example: "2026-12-20T07:53:00.000Z"
+
+    NotificationPlaceholder:
+      type: object
+      properties:
+        placeholder:
+          type: string
+          example: "{{sensor:1.temperature}}"
+        label:
+          type: string
+          example: "Bench temperature"
+        group:
+          type: string
+          enum: ["message", "episode", "conditions", "trigger", "sensors", "outputs"]
+          example: "sensors"
+        description:
+          type: string
+          example: "The latest reading, with units."
 
     NotificationDelivery:
       description: "One message to one destination, from the outbox."

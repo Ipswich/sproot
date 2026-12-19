@@ -8,6 +8,7 @@ import {
   getByIdAsync,
   getActiveNotificationsAsync,
   renderAsync,
+  getPlaceholdersAsync,
   updateAsync,
   validateNotificationActionSettings,
 } from "../handlers/NotificationActionHandlers";
@@ -1357,6 +1358,75 @@ describe("NotificationActionHandlers.ts tests", () => {
       )) as ErrorResponse;
       assert.equal(unreachable.statusCode, 503);
       assert.deepEqual(unreachable.error.details, ["Database unreachable"]);
+    });
+  });
+  describe("getPlaceholdersAsync", () => {
+    const mockResponse = { locals: { defaultProperties: {} } } as unknown as Response;
+
+    function requestFor(query: Record<string, unknown>, automationExists = true, dbError?: Error) {
+      const sprootDB = createStubSprootDB();
+      if (dbError) {
+        sprootDB.automations.getByIdAsync.rejects(dbError);
+      } else {
+        sprootDB.automations.getByIdAsync.resolves(
+          automationExists ? [{ id: 1, name: "Bench", operator: "or" } as SDBAutomation] : [],
+        );
+      }
+      (sprootDB as unknown as { settings: object }).settings = {
+        getAsync: sinon.stub().resolves("celsius"),
+      };
+      const services: Record<string, unknown> = {
+        [DI_KEYS.SprootDB]: sprootDB,
+        [DI_KEYS.SensorList]: {
+          sensors: {
+            2: { id: 2, name: "Zeta", units: { humidity: "%rH" } },
+            1: { id: 1, name: "Alpha", units: { temperature: "°C" } },
+          },
+        },
+        [DI_KEYS.OutputList]: { outputs: { 4: { id: 4, name: "Heater" } } },
+      };
+      return {
+        app: { get: (key: string) => services[key] },
+        query,
+        originalUrl: "/api/v2/notification-actions/placeholders",
+      } as unknown as Request;
+    }
+
+    it("lists the placeholders for the automation, with sensors sorted by name", async () => {
+      const response = (await getPlaceholdersAsync(
+        requestFor({ automationId: "1" }),
+        mockResponse,
+      )) as SuccessResponse;
+
+      assert.equal(response.statusCode, 200);
+      const placeholders = (response.content?.data as { placeholder: string }[]).map(
+        (entry) => entry.placeholder,
+      );
+      assert.includeMembers(placeholders, ["{{automation.name}}", "{{output:4}}"]);
+      assert.isBelow(
+        placeholders.indexOf("{{sensor:1.temperature}}"),
+        placeholders.indexOf("{{sensor:2.humidity}}"),
+      );
+    });
+
+    it("returns 400 for a bad id, 404 for a missing automation and 503 on database errors", async () => {
+      for (const automationId of [undefined, "x", "0"]) {
+        const response = (await getPlaceholdersAsync(
+          requestFor({ automationId }),
+          mockResponse,
+        )) as ErrorResponse;
+        assert.equal(response.statusCode, 400);
+      }
+      const missing = (await getPlaceholdersAsync(
+        requestFor({ automationId: "1" }, false),
+        mockResponse,
+      )) as ErrorResponse;
+      assert.equal(missing.statusCode, 404);
+      const failed = (await getPlaceholdersAsync(
+        requestFor({ automationId: "1" }, true, new Error("Database unreachable")),
+        mockResponse,
+      )) as ErrorResponse;
+      assert.equal(failed.statusCode, 503);
     });
   });
 });

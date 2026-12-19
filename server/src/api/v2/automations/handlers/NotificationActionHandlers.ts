@@ -8,6 +8,11 @@ import { isNotificationSeverity } from "@sproot/common/notifications/Notificatio
 import type { NotificationActionSettings } from "../../../../database/repositories/automations/actions/INotificationActionsRepository";
 import type { NotificationMessageRenderer } from "../../../../automation/notifications/NotificationMessageRenderer";
 import type { NotificationEpisodeTracker } from "../../../../automation/notifications/NotificationEpisodeTracker";
+import { buildPlaceholderCatalog } from "../../../../automation/notifications/PlaceholderCatalog";
+import type { SensorList } from "../../../../sensors/list/SensorList";
+import type { OutputList } from "../../../../outputs/list/OutputList";
+import { SETTINGS } from "../../../../database/settings/SettingsSchema";
+import { ReadingType } from "@sproot/common/sensors/ReadingType";
 
 const SUBJECT_MAX_LENGTH = 128;
 const MAX_DELAY_SECONDS = 86_400;
@@ -641,6 +646,80 @@ export async function renderAsync(
     return {
       statusCode: 200,
       content: { data: { title: rendered.title, body: rendered.body } },
+      ...response.locals["defaultProperties"],
+    };
+  } catch (error) {
+    return {
+      statusCode: 503,
+      error: {
+        name: "Service Unreachable",
+        url: request.originalUrl,
+        details: [(error as Error).message],
+      },
+      ...response.locals["defaultProperties"],
+    };
+  }
+}
+
+/**
+ * Lists the placeholders a template for one automation can use: the general ones, its sensor and
+ * output conditions, and every sensor reading and output.
+ *
+ * Possible statusCodes: 200, 400, 401, 404, 503
+ */
+export async function getPlaceholdersAsync(
+  request: Request,
+  response: Response,
+): Promise<SuccessResponse | ErrorResponse> {
+  const automationId = Number(String(request.query["automationId"] ?? ""));
+  if (!Number.isInteger(automationId) || automationId < 1) {
+    return {
+      statusCode: 400,
+      error: {
+        name: "Bad Request",
+        url: request.originalUrl,
+        details: ["Invalid or missing automation Id."],
+      },
+      ...response.locals["defaultProperties"],
+    };
+  }
+
+  const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
+  const sensorList = request.app.get(DI_KEYS.SensorList) as SensorList;
+  const outputList = request.app.get(DI_KEYS.OutputList) as OutputList;
+  try {
+    const [automation] = await sprootDB.automations.getByIdAsync(automationId);
+    if (automation == null) {
+      return {
+        statusCode: 404,
+        error: { name: "Not Found", url: request.originalUrl, details: ["Automation not found."] },
+        ...response.locals["defaultProperties"],
+      };
+    }
+    const [sensorConditions, outputConditions, temperatureUnit] = await Promise.all([
+      sprootDB.automations.conditions.sensor.getAsync(automationId),
+      sprootDB.automations.conditions.output.getAsync(automationId),
+      sprootDB.settings.getAsync(SETTINGS.notifications.temperature_unit),
+    ]);
+    const byName = <T extends { name: string }>(a: T, b: T) => a.name.localeCompare(b.name);
+    const data = buildPlaceholderCatalog({
+      sensors: Object.values(sensorList.sensors)
+        .map((sensor) => ({
+          id: sensor.id,
+          name: sensor.name,
+          readingTypes: Object.keys(sensor.units) as ReadingType[],
+        }))
+        .sort(byName),
+      outputs: Object.values(outputList.outputs)
+        .map((output) => ({ id: output.id, name: output.name }))
+        .sort(byName),
+      sensorConditions,
+      outputConditions,
+      temperatureUnit: temperatureUnit === "fahrenheit" ? "fahrenheit" : "celsius",
+    });
+    return {
+      statusCode: 200,
+      content: { data },
       ...response.locals["defaultProperties"],
     };
   } catch (error) {

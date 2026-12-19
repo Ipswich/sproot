@@ -54,7 +54,7 @@ const STATE_TEXT: Record<NotificationMessageKind, string> = {
   data_restored: "data restored",
 };
 
-const OPERATOR_TEXT: Record<ConditionOperator, string> = {
+export const OPERATOR_TEXT: Record<ConditionOperator, string> = {
   less: "below",
   lessOrEqual: "at most",
   greater: "above",

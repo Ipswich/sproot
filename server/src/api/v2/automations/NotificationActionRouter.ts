@@ -8,6 +8,7 @@ import {
   updateAsync,
   getActiveNotificationsAsync,
   renderAsync,
+  getPlaceholdersAsync,
 } from "./handlers/NotificationActionHandlers";
 
 const router = express.Router();
@@ -21,6 +22,13 @@ router.get("/", async (req: Request, res: Response) => {
 
 router.get("/active", async (req: Request, res: Response) => {
   const response = await getActiveNotificationsAsync(req, res);
+
+  res.status(response.statusCode).json(response);
+  return;
+});
+
+router.get("/placeholders", async (req: Request, res: Response) => {
+  const response = await getPlaceholdersAsync(req, res);
 
   res.status(response.statusCode).json(response);
   return;

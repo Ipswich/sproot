@@ -55,8 +55,9 @@ services:
       DATABASE_USER: postgres
       DATABASE_PASSWORD: root
       INTERSERVICE_AUTHENTICATION_KEY: CHANGE ME #Change this to something long and unique
-      # Outbound notifications are sent through the apprise service below. They are off when this is unset.
-      APPRISE_URL: http://127.0.0.1:3003
+      # Outbound notifications are sent through the Apprise API at this address: the apprise service when unset,
+      # or another machine's Apprise when set. They are off when this is set to an empty string.
+      APPRISE_URL: "${APPRISE_URL-http://127.0.0.1:3003}"
     volumes:
       - /sys:/sys
       - ./docker_volumes/sproot/server/logs:/sproot/server/logs

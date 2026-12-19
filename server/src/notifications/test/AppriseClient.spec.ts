@@ -23,6 +23,7 @@ describe("AppriseClient.ts", function () {
   describe("fromEnvironment", function () {
     it("returns null when APPRISE_URL is unset or blank", function () {
       assert.isNull(AppriseClient.fromEnvironment({}));
+      assert.isNull(AppriseClient.fromEnvironment({ APPRISE_URL: "" }));
       assert.isNull(AppriseClient.fromEnvironment({ APPRISE_URL: "  " }));
     });
 
