@@ -305,6 +305,7 @@ describe("SettingsHandlers", () => {
       for (const key of [
         SETTINGS.notifications.stale_after,
         SETTINGS.notifications.episode_retention,
+        SETTINGS.notifications.max_delivery_age,
       ]) {
         it(`should validate duration for ${key} without checking it against the database`, async () => {
           mockRequest.body = { [key]: "15 minutes" };

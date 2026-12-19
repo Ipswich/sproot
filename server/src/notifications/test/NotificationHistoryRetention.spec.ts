@@ -1,11 +1,15 @@
 import { assert } from "chai";
 import sinon from "sinon";
 import winston from "winston";
-import type { INotificationEpisodesRepository } from "../../../database/repositories/notifications/INotificationEpisodesRepository";
-import type { ISettingsRepository } from "../../../database/settings/ISettingsRepository";
-import { purgeNotificationEpisodesAsync } from "../NotificationEpisodeRetention";
+import type { INotificationEpisodesRepository } from "../../database/repositories/notifications/INotificationEpisodesRepository";
+import type { ISettingsRepository } from "../../database/settings/ISettingsRepository";
+import type { INotificationDeliveriesRepository } from "../../database/repositories/notifications/INotificationDeliveriesRepository";
+import {
+  purgeNotificationDeliveriesAsync,
+  purgeNotificationEpisodesAsync,
+} from "../NotificationHistoryRetention";
 
-describe("NotificationEpisodeRetention.ts tests", () => {
+describe("NotificationHistoryRetention.ts tests", () => {
   const logger = winston.createLogger({ silent: true });
 
   function create(retention: string | null | undefined) {
@@ -37,4 +41,17 @@ describe("NotificationEpisodeRetention.ts tests", () => {
       assert.isTrue(episodes.purgeClosedAsync.notCalled);
     });
   }
+
+  it("purges deliveries older than 30 days", async () => {
+    const deliveries = { purgeAsync: sinon.stub().resolves(4) };
+
+    assert.equal(
+      await purgeNotificationDeliveriesAsync(
+        deliveries as unknown as INotificationDeliveriesRepository,
+        logger,
+      ),
+      4,
+    );
+    assert.isTrue(deliveries.purgeAsync.calledOnceWith("30 days"));
+  });
 });

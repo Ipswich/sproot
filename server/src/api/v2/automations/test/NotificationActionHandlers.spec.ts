@@ -1064,6 +1064,124 @@ describe("NotificationActionHandlers.ts tests", () => {
       assert.deepEqual(error.error.details, ["Database unreachable"]);
     });
   });
+  describe("destinationIds", () => {
+    const mockResponse = { locals: { defaultProperties: {} } } as unknown as Response;
+
+    function withDestinations(sprootDB: MockSprootDB, ids: number[]) {
+      (sprootDB as unknown as { notificationDestinations: object }).notificationDestinations = {
+        getAllAsync: sinon.stub().resolves(ids.map((id) => ({ id }))),
+      };
+    }
+
+    it("accepts a list of destination ids, removing duplicates", () => {
+      const { settings, errors } = validateNotificationActionSettings(
+        { destinationIds: [3, 1, 3] },
+        true,
+      );
+      assert.isEmpty(errors);
+      assert.deepEqual(settings.destinationIds, [1, 3]);
+    });
+
+    it("rejects anything but a list of positive integers", () => {
+      for (const destinationIds of [3, "1", [0], [1.5], ["1"], null, Array(51).fill(1)]) {
+        const { errors } = validateNotificationActionSettings({ destinationIds }, true);
+        assert.deepEqual(errors, ["destinationIds must be a list of at most 50 destination Ids."]);
+      }
+    });
+
+    it("stores the destinations given when the action is created", async () => {
+      const sprootDB = createStubSprootDB();
+      withDestinations(sprootDB, [1, 2]);
+      sprootDB.automations.getByIdAsync.resolves([
+        { id: 1, name: "test", operator: "or" } as SDBAutomation,
+      ]);
+      sprootDB.automations.getAllAsync.resolves([]);
+      const automationService = await createAutomationServiceAsync(sprootDB);
+      sprootDB.automations.actions.notification.addAsync.resolves(4);
+      sprootDB.automations.actions.notification.getNotificationActionByIdAsync.resolves([
+        notificationAction({ id: 4, automationId: 1, destinationIds: [2] }),
+      ]);
+      const mockRequest = {
+        app: { get: (key: string) => (key === "sprootDB" ? sprootDB : automationService) },
+        body: { automationId: 1, subject: "Cold", content: "It is cold", destinationIds: [2] },
+      } as unknown as Request;
+
+      const success = (await addAsync(mockRequest, mockResponse)) as SuccessResponse;
+
+      assert.equal(success.statusCode, 201);
+      assert.deepEqual(sprootDB.automations.actions.notification.addAsync.firstCall.args[1], {
+        subject: "Cold",
+        content: "It is cold",
+        destinationIds: [2],
+      });
+    });
+
+    it("returns 400 for destinations that do not exist, on create and update", async () => {
+      const sprootDB = createStubSprootDB();
+      withDestinations(sprootDB, [1]);
+      sprootDB.automations.getByIdAsync.resolves([
+        { id: 1, name: "test", operator: "or" } as SDBAutomation,
+      ]);
+      sprootDB.automations.getAllAsync.resolves([]);
+      const automationService = await createAutomationServiceAsync(sprootDB);
+      const app = { get: (key: string) => (key === "sprootDB" ? sprootDB : automationService) };
+
+      const created = (await addAsync(
+        {
+          app,
+          body: {
+            automationId: 1,
+            subject: "Cold",
+            content: "It is cold",
+            destinationIds: [1, 8, 9],
+          },
+          originalUrl: "/api/v2/notification-actions",
+        } as unknown as Request,
+        mockResponse,
+      )) as ErrorResponse;
+      const updated = (await updateAsync(
+        {
+          app,
+          params: { notificationActionId: "2" },
+          body: { destinationIds: [9] },
+          originalUrl: "/api/v2/notification-actions/2",
+        } as unknown as Request,
+        mockResponse,
+      )) as ErrorResponse;
+
+      assert.equal(created.statusCode, 400);
+      assert.deepEqual(created.error.details, ["Unknown notification destination Ids: 8, 9."]);
+      assert.equal(updated.statusCode, 400);
+      assert.deepEqual(updated.error.details, ["Unknown notification destination Ids: 9."]);
+      assert.isTrue(sprootDB.automations.actions.notification.addAsync.notCalled);
+      assert.isTrue(sprootDB.automations.actions.notification.updateAsync.notCalled);
+    });
+
+    it("clears the destinations with an empty list, without looking them up", async () => {
+      const sprootDB = createStubSprootDB();
+      sprootDB.automations.getAllAsync.resolves([]);
+      sprootDB.automations.actions.notification.updateAsync.resolves(1);
+      sprootDB.automations.actions.notification.getNotificationActionByIdAsync.resolves([
+        notificationAction({ id: 2, automationId: 1 }),
+      ]);
+      const automationService = await createAutomationServiceAsync(sprootDB);
+
+      const success = (await updateAsync(
+        {
+          app: { get: (key: string) => (key === "sprootDB" ? sprootDB : automationService) },
+          params: { notificationActionId: "2" },
+          body: { destinationIds: [] },
+        } as unknown as Request,
+        mockResponse,
+      )) as SuccessResponse;
+
+      assert.equal(success.statusCode, 200);
+      assert.deepEqual(sprootDB.automations.actions.notification.updateAsync.firstCall.args, [
+        2,
+        { destinationIds: [] },
+      ]);
+    });
+  });
 });
 
 const createMockSprootDB = (): MockSprootDB => {

@@ -27,6 +27,7 @@ async function createResolverAsync(
         "system.longitude": longitude,
         "notifications.stale_after": undefined,
         "notifications.episode_retention": undefined,
+        "notifications.max_delivery_age": undefined,
       }),
       getAllAsync: async () => ({
         "sensors.data_retention": undefined,
@@ -37,6 +38,7 @@ async function createResolverAsync(
         "system.longitude": longitude,
         "notifications.stale_after": undefined,
         "notifications.episode_retention": undefined,
+        "notifications.max_delivery_age": undefined,
       }),
       setAsync: async () => undefined,
       existsAsync: async () => false,

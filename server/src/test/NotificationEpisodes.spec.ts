@@ -69,6 +69,7 @@ describe("Notification episodes", function () {
         resolveDelaySeconds: 60,
         cooldownSeconds: 300,
         renotifySeconds: null,
+        destinationIds: [],
       });
     });
 

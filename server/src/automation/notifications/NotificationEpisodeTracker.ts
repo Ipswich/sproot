@@ -8,7 +8,7 @@ import { IEventBus } from "../../eventbus/IEventBus";
 import { Events } from "../../eventbus/events/Events";
 import { AutomationsTriggeredEvent } from "../../eventbus/events/automations/AutomationsTriggeredEvent";
 import { durationToMilliseconds } from "../../utils/DurationValidation";
-import { INotificationSink, NotificationMessage } from "./NotificationSink";
+import { INotificationSink } from "./NotificationSink";
 import {
   classifyEvaluation,
   INITIAL_TRACKER_STATE,
@@ -51,7 +51,7 @@ function staleAfterMilliseconds(value: string | null | undefined): number | null
 
 /**
  * Tracks each notification action's episodes from automation evaluations, persists them, and
- * passes the messages they call for to a sink. Evaluations and action changes are handled one at
+ * passes the messages they call for to a sink in the same transaction. Evaluations and action changes are handled one at
  * a time, in the order they arrive, and an evaluation older than one already handled is ignored.
  */
 export class NotificationEpisodeTracker implements Disposable {
@@ -190,36 +190,27 @@ export class NotificationEpisodeTracker implements Disposable {
         continue;
       }
 
-      let messages: NotificationMessage[];
       try {
-        messages = await this.#applyAsync(action, state, step, event);
+        await this.#applyAsync(action, state, step, event);
       } catch (err) {
         this.#logger.error(`Could not update notification action ${action.id}.`, { err });
         this.#states.set(action.id, { ...state, current: step.state.current });
         continue;
       }
       this.#states.set(action.id, step.state);
-      for (const message of messages) {
-        try {
-          await this.#sink.sendAsync(message);
-        } catch (err) {
-          this.#logger.error(`Could not send a notification for action ${action.id}.`, { err });
-        }
-      }
     }
   }
 
-  /** Persists a step's effects in one transaction, and returns the messages it calls for. */
+  /** Persists a step's effects and queues its messages in one transaction. */
   async #applyAsync(
     action: SDBNotificationAction,
     previous: NotificationTrackerState,
     step: NotificationStep,
     event: AutomationsTriggeredEvent,
-  ): Promise<NotificationMessage[]> {
+  ): Promise<void> {
     const automation = event.payload.evaluated.get(action.automationId);
-    return this.#db.runInTransactionAsync(async (transaction) => {
+    await this.#db.runInTransactionAsync(async (transaction) => {
       let episodeId = previous.episode?.id ?? null;
-      const messages: NotificationMessage[] = [];
       for (const effect of step.effects) {
         switch (effect.type) {
           case "open_episode":
@@ -249,7 +240,7 @@ export class NotificationEpisodeTracker implements Disposable {
             );
             break;
           case "send":
-            messages.push({
+            await this.#sink.enqueueAsync(transaction, {
               kind: effect.kind,
               action,
               episodeId,
@@ -259,7 +250,6 @@ export class NotificationEpisodeTracker implements Disposable {
             break;
         }
       }
-      return messages;
     });
   }
 

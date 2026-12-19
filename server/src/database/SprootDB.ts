@@ -22,6 +22,8 @@ import { HistoryPurgeRepository } from "./repositories/history-purge/HistoryPurg
 import { JournalsRepository } from "./repositories/journals/JournalsRepository";
 import { NotificationDestinationsRepository } from "./repositories/notifications/NotificationDestinationsRepository";
 import { NotificationEpisodesRepository } from "./repositories/notifications/NotificationEpisodesRepository";
+import { NotificationDeliveriesRepository } from "./repositories/notifications/NotificationDeliveriesRepository";
+import type { INotificationDeliveriesRepository } from "./repositories/notifications/INotificationDeliveriesRepository";
 import { OutputsRepository } from "./repositories/outputs/OutputsRepository";
 import { RetentionRepository } from "./repositories/retention/RetentionRepository";
 import { SensorsRepository } from "./repositories/sensors/SensorsRepository";
@@ -46,6 +48,7 @@ export class SprootDB implements ISprootDB {
   readonly settings: ISettingsRepository;
   readonly notificationDestinations: INotificationDestinationsRepository;
   readonly notificationEpisodes: INotificationEpisodesRepository;
+  readonly notificationDeliveries: INotificationDeliveriesRepository;
 
   #connection: Knex;
 
@@ -65,6 +68,7 @@ export class SprootDB implements ISprootDB {
     this.settings = new SettingsRepository(connection);
     this.notificationDestinations = new NotificationDestinationsRepository(connection);
     this.notificationEpisodes = new NotificationEpisodesRepository(connection);
+    this.notificationDeliveries = new NotificationDeliveriesRepository(connection);
   }
 
   runInTransactionAsync<T>(work: (transaction: ISprootTransaction) => Promise<T>): Promise<T> {
@@ -74,6 +78,8 @@ export class SprootDB implements ISprootDB {
         retention: new RetentionRepository(trx),
         notificationActions: new NotificationActionsRepository(trx),
         notificationEpisodes: new NotificationEpisodesRepository(trx),
+        notificationDestinations: new NotificationDestinationsRepository(trx),
+        notificationDeliveries: new NotificationDeliveriesRepository(trx),
       }),
     );
   }

@@ -3,12 +3,15 @@ import request from "supertest";
 import { Knex } from "knex";
 import { encrypt } from "@sproot/common/utility/Crypto";
 import { app, server } from "../setup";
-import { validateMiddlewareValues } from "../utils";
+import { validateMiddlewareValues, validationDetail } from "../utils";
 import { DI_KEYS } from "../../utils/DependencyInjectionConstants";
 import { ISprootDB } from "../../database/ISprootDB";
 import { AppriseClient } from "../../notifications/AppriseClient";
 import { SlidingWindowRateLimiter } from "../../notifications/SlidingWindowRateLimiter";
 import { FakeAppriseServer } from "../../notifications/test/FakeAppriseServer";
+import winston from "winston";
+import { AutomationService } from "../../automation/AutomationService";
+import { NotificationDeliveryWorker } from "../../notifications/NotificationDeliveryWorker";
 
 const BASE = "/api/v2/notification-destinations";
 const URL = "pover://user@secret-token";
@@ -89,15 +92,23 @@ describe("API Tests", function () {
         );
       });
 
-      it("returns 400 for a missing name and a value holding two URLs", async function () {
+      it("returns 400 for a missing name", async function () {
+        const response = await request(server).post(BASE).send({ appriseUrl: URL }).expect(400);
+        validateMiddlewareValues(response);
+
+        assert.deepEqual(response.body.error.details, [
+          validationDetail("Name is required.", "/body/name must have required property 'name'"),
+        ]);
+      });
+
+      it("returns 400 for a value holding two URLs, without repeating it", async function () {
         const response = await request(server)
           .post(BASE)
-          .send({ appriseUrl: "pover://user@secret;ntfy://topic" })
+          .send({ name: "Phone", appriseUrl: "pover://user@secret;ntfy://topic" })
           .expect(400);
         validateMiddlewareValues(response);
 
         assert.deepEqual(response.body.error.details, [
-          "Name is required.",
           "Apprise URL must contain exactly one URL.",
         ]);
         assert.notInclude(JSON.stringify(response.body.error.details), "secret");
@@ -205,7 +216,10 @@ describe("API Tests", function () {
         validateMiddlewareValues(response);
 
         assert.deepEqual(response.body.error.details, [
-          "Max per hour must be a whole number from 1 to 1000.",
+          validationDetail(
+            "Max per hour must be a whole number from 1 to 1000.",
+            "/body/maxPerHour must be >= 1",
+          ),
         ]);
         assert.equal((await sprootDB.notificationDestinations.getByIdAsync(id))!.name, "Phone");
       });
@@ -314,7 +328,11 @@ describe("API Tests", function () {
         const response = await request(server).get("/api/v2/notification-status").expect(200);
         validateMiddlewareValues(response);
 
-        assert.deepEqual(response.body.content.data, { enabled: true, reachable: true });
+        assert.deepEqual(response.body.content.data, {
+          enabled: true,
+          reachable: true,
+          recentFailures: [],
+        });
       });
 
       it("reports an Apprise server whose status check fails", async function () {
@@ -322,7 +340,11 @@ describe("API Tests", function () {
 
         const response = await request(server).get("/api/v2/notification-status").expect(200);
 
-        assert.deepEqual(response.body.content.data, { enabled: true, reachable: false });
+        assert.deepEqual(response.body.content.data, {
+          enabled: true,
+          reachable: false,
+          recentFailures: [],
+        });
       });
 
       it("reports delivery as disabled when Apprise is not configured", async function () {
@@ -330,7 +352,152 @@ describe("API Tests", function () {
 
         const response = await request(server).get("/api/v2/notification-status").expect(200);
 
-        assert.deepEqual(response.body.content.data, { enabled: false, reachable: null });
+        assert.deepEqual(response.body.content.data, {
+          enabled: false,
+          reachable: null,
+          recentFailures: [],
+        });
+      });
+    });
+
+    describe("Notification deliveries", function () {
+      let automationId: number | undefined;
+
+      afterEach(async function () {
+        if (automationId != null) {
+          await request(server).delete(`/api/v2/automations/${automationId}`).expect(200);
+          automationId = undefined;
+        }
+      });
+
+      async function createActionAsync(destinationIds: number[]): Promise<number> {
+        const automationResponse = await request(server)
+          .post("/api/v2/automations")
+          .send({ name: "Deliveries", operator: "and" })
+          .expect(201);
+        automationId = automationResponse.body.content.data.id as number;
+        const actionResponse = await request(server)
+          .post("/api/v2/notification-actions")
+          .send({
+            automationId,
+            subject: "Cold weather",
+            content: "It is cold.",
+            resolveDelaySeconds: 0,
+            cooldownSeconds: 0,
+            destinationIds,
+          })
+          .expect(201);
+        assert.deepEqual(actionResponse.body.content.data.destinationIds, destinationIds);
+        return actionResponse.body.content.data.id as number;
+      }
+
+      async function deliveriesTo(destinationId: number) {
+        const response = await request(server)
+          .get(`/api/v2/notification-deliveries?notificationDestinationId=${destinationId}`)
+          .expect(200);
+        validateMiddlewareValues(response);
+        return response.body.content.data as { kind: string; status: string; title: string }[];
+      }
+
+      it("queues a message when the automation triggers, sends it, and reports a failed one", async function () {
+        const destinationId = await createAsync();
+        await createActionAsync([destinationId]);
+        const automationService: AutomationService = app.get(DI_KEYS.AutomationService);
+        const worker = new NotificationDeliveryWorker(
+          sprootDB,
+          new AppriseClient(fake.url),
+          winston.createLogger({ silent: true }),
+        );
+
+        await request(server)
+          .post(`/api/v2/automations/${automationId}/conditions/output`)
+          .send({ groupType: "allOf", operator: "greaterOrEqual", comparisonValue: 0, outputId: 1 })
+          .expect(201);
+        await automationService.evaluateAllAutomationsAsync(new Date());
+        assert.deepInclude((await deliveriesTo(destinationId))[0], {
+          kind: "triggered",
+          status: "pending",
+          title: "Cold weather",
+        });
+
+        await worker.runAsync();
+        assert.equal((await deliveriesTo(destinationId))[0]!.status, "sent");
+        const sent = fake.requests.find((request) => request.path === "/notify/");
+        assert.deepInclude(sent?.body as Record<string, unknown>, {
+          urls: URL,
+          title: "Cold weather",
+          body: "It is cold.",
+        });
+
+        fake.notifyStatus = 400;
+        const conditionId = (
+          await sprootDB.automations.conditions.output.getAsync(automationId!)
+        )[0]!.id;
+        await request(server)
+          .delete(`/api/v2/automations/${automationId}/conditions/output/${conditionId}`)
+          .expect(200);
+        await automationService.evaluateAllAutomationsAsync(new Date());
+        await worker.runAsync();
+
+        const [resolved] = await deliveriesTo(destinationId);
+        assert.deepInclude(resolved, {
+          kind: "resolved",
+          status: "failed",
+          title: "Resolved: Cold weather",
+        });
+        const status = await request(server).get("/api/v2/notification-status").expect(200);
+        const [failure] = status.body.content.data.recentFailures;
+        assert.deepInclude(failure, {
+          notificationDestinationId: destinationId,
+          name: "Phone",
+          count: 1,
+        });
+      });
+
+      it("rejects destinations that do not exist", async function () {
+        const automationResponse = await request(server)
+          .post("/api/v2/automations")
+          .send({ name: "Deliveries", operator: "and" })
+          .expect(201);
+        automationId = automationResponse.body.content.data.id as number;
+
+        const response = await request(server)
+          .post("/api/v2/notification-actions")
+          .send({ automationId, subject: "Cold", content: "Cold", destinationIds: [2000000] })
+          .expect(400);
+        validateMiddlewareValues(response);
+        assert.deepEqual(response.body.error.details, [
+          "Unknown notification destination Ids: 2000000.",
+        ]);
+      });
+
+      it("replaces and clears an action's destinations", async function () {
+        const first = await createAsync();
+        const second = await createAsync({ name: "Tablet" });
+        const actionId = await createActionAsync([first]);
+
+        const replaced = await request(server)
+          .patch(`/api/v2/notification-actions/${actionId}`)
+          .send({ destinationIds: [second, first] })
+          .expect(200);
+        assert.deepEqual(
+          replaced.body.content.data.destinationIds,
+          [first, second].sort((a, b) => a - b),
+        );
+
+        const cleared = await request(server)
+          .patch(`/api/v2/notification-actions/${actionId}`)
+          .send({ destinationIds: [] })
+          .expect(200);
+        assert.deepEqual(cleared.body.content.data.destinationIds, []);
+      });
+
+      it("rejects invalid delivery filters", async function () {
+        const response = await request(server)
+          .get("/api/v2/notification-deliveries?status=sending")
+          .expect(400);
+        validateMiddlewareValues(response);
+        assert.lengthOf(response.body.error.details, 1);
       });
     });
   });

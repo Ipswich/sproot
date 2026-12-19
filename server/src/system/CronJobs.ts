@@ -10,7 +10,12 @@ import { SETTINGS } from "../database/settings/SettingsSchema";
 import { AutomationService } from "../automation/AutomationService";
 import { HistoryPurgeService } from "../history/HistoryPurgeService";
 import type { INotificationEpisodesRepository } from "../database/repositories/notifications/INotificationEpisodesRepository";
-import { purgeNotificationEpisodesAsync } from "../automation/notifications/NotificationEpisodeRetention";
+import type { INotificationDeliveriesRepository } from "../database/repositories/notifications/INotificationDeliveriesRepository";
+import {
+  purgeNotificationDeliveriesAsync,
+  purgeNotificationEpisodesAsync,
+} from "../notifications/NotificationHistoryRetention";
+import { NotificationDeliveryWorker } from "../notifications/NotificationDeliveryWorker";
 import { Outcome, recordCronRun, recordCronSkip, startDurationTimer } from "../telemetry/Metrics";
 import { cronRunSpanName, recordSpanFailure, withRootSpanAsync } from "../telemetry/Spans";
 
@@ -219,21 +224,22 @@ export function createHistoryPurgeCronJob(
 }
 
 /** Once an hour, at minute 7 and second 45, away from the other jobs. */
-const NOTIFICATION_EPISODE_PURGE_SCHEDULE = "45 7 * * * *";
+const NOTIFICATION_HISTORY_PURGE_SCHEDULE = "45 7 * * * *";
 
-export function createNotificationEpisodePurgeCronJob(
+export function createNotificationHistoryPurgeCronJob(
   episodes: INotificationEpisodesRepository,
+  deliveries: INotificationDeliveriesRepository,
   settingsRepository: ISettingsRepository,
   logger: winston.Logger,
 ) {
-  const logFields = { "sproot.cron.job": "notification-episode-purge" };
+  const logFields = { "sproot.cron.job": "notification-history-purge" };
   let running = false;
   return new CronJob(
-    NOTIFICATION_EPISODE_PURGE_SCHEDULE,
+    NOTIFICATION_HISTORY_PURGE_SCHEDULE,
     async function () {
       if (running) {
         logger.warn(
-          "Notification episode purge cron skipped: previous job still running.",
+          "Notification history purge cron skipped: previous job still running.",
           logFields,
         );
         recordCronSkip(logFields["sproot.cron.job"]);
@@ -248,10 +254,11 @@ export function createNotificationEpisodePurgeCronJob(
         async (span) => {
           try {
             await purgeNotificationEpisodesAsync(episodes, settingsRepository, logger);
+            await purgeNotificationDeliveriesAsync(deliveries, logger);
           } catch (e) {
             outcome = "failure";
             recordSpanFailure(span, e);
-            logger.error("Exception in notification episode purge", { ...logFields, err: e });
+            logger.error("Exception in notification history purge", { ...logFields, err: e });
           } finally {
             recordCronRun(logFields["sproot.cron.job"], elapsedSeconds(), outcome);
             running = false;
@@ -260,7 +267,7 @@ export function createNotificationEpisodePurgeCronJob(
       );
     },
     () => {
-      logger.warn("Notification episode purge cron stopped.", logFields);
+      logger.warn("Notification history purge cron stopped.", logFields);
     },
     true,
     null,
@@ -269,6 +276,56 @@ export function createNotificationEpisodePurgeCronJob(
     null,
     null,
     null,
-    (err) => logger.error("Notification episode purge cron error", { ...logFields, err }),
+    (err) => logger.error("Notification history purge cron error", { ...logFields, err }),
+  );
+}
+
+/** Every 5 seconds, at seconds 2, 7, 12 and so on, away from the readings write at second 0. */
+const NOTIFICATION_DELIVERY_SCHEDULE = "2/5 * * * * *";
+
+export function createNotificationDeliveryCronJob(
+  worker: NotificationDeliveryWorker,
+  logger: winston.Logger,
+) {
+  const logFields = { "sproot.cron.job": "notification-delivery" };
+  let running = false;
+  return new CronJob(
+    NOTIFICATION_DELIVERY_SCHEDULE,
+    async function () {
+      if (running) {
+        recordCronSkip(logFields["sproot.cron.job"]);
+        return;
+      }
+      running = true;
+      const elapsedSeconds = startDurationTimer();
+      let outcome: Outcome = "success";
+      await withRootSpanAsync(
+        cronRunSpanName(logFields["sproot.cron.job"]),
+        { attributes: logFields },
+        async (span) => {
+          try {
+            await worker.runAsync();
+          } catch (e) {
+            outcome = "failure";
+            recordSpanFailure(span, e);
+            logger.error("Exception in notification delivery", { ...logFields, err: e });
+          } finally {
+            recordCronRun(logFields["sproot.cron.job"], elapsedSeconds(), outcome);
+            running = false;
+          }
+        },
+      );
+    },
+    () => {
+      logger.warn("Notification delivery cron stopped.", logFields);
+    },
+    true,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    (err) => logger.error("Notification delivery cron error", { ...logFields, err }),
   );
 }

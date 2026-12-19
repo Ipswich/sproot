@@ -14,6 +14,8 @@ export interface SettingsSchema {
   "notifications.stale_after": string | null;
   /** How long closed notification episodes are kept; null keeps them. */
   "notifications.episode_retention": string | null;
+  /** How long a notification can wait for delivery before it is dropped as out of date; null never drops one. */
+  "notifications.max_delivery_age": string | null;
 }
 
 /** Extracts a union of all known setting keys. */
@@ -41,6 +43,7 @@ export const SETTINGS = {
   notifications: {
     stale_after: "notifications.stale_after",
     episode_retention: "notifications.episode_retention",
+    max_delivery_age: "notifications.max_delivery_age",
   },
 } as const;
 
@@ -57,7 +60,8 @@ type _AllSettingsValuesAreKeys =
   | (typeof SETTINGS)["system"]["latitude"]
   | (typeof SETTINGS)["system"]["longitude"]
   | (typeof SETTINGS)["notifications"]["stale_after"]
-  | (typeof SETTINGS)["notifications"]["episode_retention"];
+  | (typeof SETTINGS)["notifications"]["episode_retention"]
+  | (typeof SETTINGS)["notifications"]["max_delivery_age"];
 
 // Compile-time: every SETTINGS value must be assignable to SettingsKey
 const _assertSettingsValuesAreKeys: _AllSettingsValuesAreKeys extends SettingsKey ? true : never =

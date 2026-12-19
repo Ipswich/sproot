@@ -41,4 +41,8 @@ export const DEFAULTS: SettingDefault[] = [
     key: "notifications.episode_retention",
     value: "90 days",
   },
+  {
+    key: "notifications.max_delivery_age",
+    value: "1 hour",
+  },
 ];

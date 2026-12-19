@@ -1,6 +1,6 @@
 import { assert } from "chai";
 import request from "supertest";
-import { validateMiddlewareValues } from "../utils";
+import { validateMiddlewareValues, validationDetail } from "../utils";
 import { app, server } from "../setup";
 import { DI_KEYS } from "../../utils/DependencyInjectionConstants";
 import { AutomationService } from "../../automation/AutomationService";
@@ -1135,6 +1135,7 @@ describe("API Tests", function () {
         resolveDelaySeconds: 60,
         cooldownSeconds: 300,
         renotifySeconds: null,
+        destinationIds: [],
       });
     });
 
@@ -1144,7 +1145,10 @@ describe("API Tests", function () {
         .send({ automationId: 1, subject: "Frost", content: "Frost", cooldownSeconds: -5 })
         .expect(400);
       assert.deepEqual(response.body.error.details, [
-        "cooldownSeconds must be an integer from 0 to 86400.",
+        validationDetail(
+          "cooldownSeconds must be an integer from 0 to 86400.",
+          "/body/cooldownSeconds must be >= 0",
+        ),
       ]);
     });
 
@@ -1186,11 +1190,13 @@ describe("API Tests", function () {
 
       const invalidField = await request(server)
         .patch("/api/v2/notification-actions/1")
-        .send({ renotifySeconds: 10, subject: "" })
+        .send({ renotifySeconds: 10 })
         .expect(400);
       assert.deepEqual(invalidField.body.error.details, [
-        "Subject is required.",
-        "renotifySeconds must be null or an integer from 60 to 604800.",
+        validationDetail(
+          "renotifySeconds must be null or an integer from 60 to 604800.",
+          "/body/renotifySeconds must be >= 60",
+        ),
       ]);
     });
 
@@ -1208,12 +1214,11 @@ describe("API Tests", function () {
   describe("Notification Episode Routes", async () => {
     it("rejects invalid filters", async () => {
       const response = await request(server)
-        .get("/api/v2/notification-episodes?open=maybe&limit=0")
+        .get("/api/v2/notification-episodes?limit=0")
         .expect(400);
       validateMiddlewareValues(response);
       assert.deepEqual(response.body.error.details, [
-        "open must be true or false.",
-        "limit must be an integer from 1 to 500.",
+        validationDetail("limit must be an integer from 1 to 500.", "/query/limit must be >= 1"),
       ]);
     });
 

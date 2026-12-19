@@ -87,6 +87,7 @@ export function notificationAction(
     resolveDelaySeconds: 60,
     cooldownSeconds: 300,
     renotifySeconds: null,
+    destinationIds: [],
     ...fields,
   };
 }

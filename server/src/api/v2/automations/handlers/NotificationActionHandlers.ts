@@ -11,6 +11,7 @@ const SUBJECT_MAX_LENGTH = 128;
 const MAX_DELAY_SECONDS = 86_400;
 const MIN_RENOTIFY_SECONDS = 60;
 const MAX_RENOTIFY_SECONDS = 604_800;
+const MAX_DESTINATIONS = 50;
 
 function isIntegerBetween(value: unknown, min: number, max: number): value is number {
   return typeof value === "number" && Number.isInteger(value) && value >= min && value <= max;
@@ -84,7 +85,37 @@ export function validateNotificationActionSettings(
     }
   }
 
+  const destinationIds = body["destinationIds"];
+  if (destinationIds !== undefined) {
+    if (
+      Array.isArray(destinationIds) &&
+      destinationIds.length <= MAX_DESTINATIONS &&
+      destinationIds.every((id) => isIntegerBetween(id, 1, Number.MAX_SAFE_INTEGER))
+    ) {
+      settings.destinationIds = [...new Set(destinationIds as number[])].sort((a, b) => a - b);
+    } else {
+      errors.push(`destinationIds must be a list of at most ${MAX_DESTINATIONS} destination Ids.`);
+    }
+  }
+
   return { settings, errors };
+}
+
+/** Returns an error for destination ids that do not exist, or null when they all do. */
+async function findUnknownDestinationsAsync(
+  sprootDB: ISprootDB,
+  destinationIds: number[] | undefined,
+): Promise<string | null> {
+  if (destinationIds == null || destinationIds.length === 0) {
+    return null;
+  }
+  const known = new Set(
+    (await sprootDB.notificationDestinations.getAllAsync()).map((destination) => destination.id),
+  );
+  const unknown = destinationIds.filter((id) => !known.has(id));
+  return unknown.length === 0
+    ? null
+    : `Unknown notification destination Ids: ${unknown.join(", ")}.`;
 }
 
 /**
@@ -263,6 +294,18 @@ export async function addAsync(
       return automationResponse;
     }
 
+    const unknownDestinations = await findUnknownDestinationsAsync(
+      sprootDB,
+      settings.destinationIds,
+    );
+    if (unknownDestinations != null) {
+      return {
+        statusCode: 400,
+        error: { name: "Bad Request", url: request.originalUrl, details: [unknownDestinations] },
+        ...response.locals["defaultProperties"],
+      };
+    }
+
     const notificationActionId = await automationService.addNotificationActionAsync(automationId, {
       ...settings,
       subject: settings.subject!,
@@ -331,6 +374,17 @@ export async function updateAsync(
 
   try {
     const notificationActionId = parseInt(idParameter, 10);
+    const unknownDestinations = await findUnknownDestinationsAsync(
+      sprootDB,
+      settings.destinationIds,
+    );
+    if (unknownDestinations != null) {
+      return {
+        statusCode: 400,
+        error: { name: "Bad Request", url: request.originalUrl, details: [unknownDestinations] },
+        ...response.locals["defaultProperties"],
+      };
+    }
     if (!(await automationService.updateNotificationActionAsync(notificationActionId, settings))) {
       return {
         statusCode: 404,

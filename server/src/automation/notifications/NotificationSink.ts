@@ -1,6 +1,6 @@
-import winston from "winston";
 import { SDBNotificationAction } from "@sproot/common/database/SDBNotificationAction";
 import { IAutomationEventPayload } from "@sproot/common/automation/IAutomationEventPayload";
+import type { ISprootTransaction } from "../../database/ISprootDB";
 import { NotificationMessageKind } from "./NotificationStateMachine";
 
 export interface NotificationMessage {
@@ -11,28 +11,7 @@ export interface NotificationMessage {
   occurredAt: Date;
 }
 
-/** Receives the messages notification actions decide to send. */
+/** Receives the messages notification actions decide to send, inside the transaction that records the change behind them. */
 export interface INotificationSink {
-  sendAsync(message: NotificationMessage): Promise<void>;
-}
-
-/** Logs each message by its ids and kind. Message text is left out, since it can carry readings. */
-export class LoggingNotificationSink implements INotificationSink {
-  readonly #logger: winston.Logger;
-
-  constructor(logger: winston.Logger) {
-    this.#logger = logger;
-  }
-
-  async sendAsync(message: NotificationMessage): Promise<void> {
-    this.#logger.info(
-      `Notification ${message.kind} for notification action ${message.action.id}.`,
-      {
-        "sproot.notification.kind": message.kind,
-        "sproot.notification.action_id": message.action.id,
-        "sproot.notification.episode_id": message.episodeId,
-        "sproot.automation.id": message.automation.automationId,
-      },
-    );
-  }
+  enqueueAsync(transaction: ISprootTransaction, message: NotificationMessage): Promise<void>;
 }

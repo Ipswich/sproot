@@ -20,6 +20,14 @@ interface INotificationDeliveryStatus {
   enabled: boolean;
   /** Whether the Apprise server answered its status check, or null when none is configured. */
   reachable: boolean | null;
+  /** Destinations with messages that failed or expired in the last 24 hours. */
+  recentFailures: {
+    notificationDestinationId: number;
+    name: string;
+    count: number;
+    /** ISO time of the newest such message. */
+    lastFailedAt: string;
+  }[];
 }
 
 export type {

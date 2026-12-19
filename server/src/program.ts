@@ -38,13 +38,15 @@ import {
   createAutomationsCronJob,
   createBackupCronJob,
   createHistoryPurgeCronJob,
-  createNotificationEpisodePurgeCronJob,
+  createNotificationDeliveryCronJob,
+  createNotificationHistoryPurgeCronJob,
 } from "./system/CronJobs";
 import { MdnsService } from "./system/MdnsService";
 import { ESP32ConnectionRegistry } from "./esp32/ESP32ConnectionRegistry";
 import { NotificationActionManager } from "./automation/notifications/NotificationActionManager";
 import { NotificationEpisodeTracker } from "./automation/notifications/NotificationEpisodeTracker";
-import { LoggingNotificationSink } from "./automation/notifications/NotificationSink";
+import { NotificationDispatcher } from "./notifications/NotificationDispatcher";
+import { NotificationDeliveryWorker } from "./notifications/NotificationDeliveryWorker";
 import { MemoryEventBus } from "./eventbus/MemoryEventBus";
 import { LogHistoryService } from "./system/LogHistoryService";
 import { SettingsService } from "./settings/SettingsService";
@@ -195,7 +197,7 @@ async function initializeServicesAsync(
     const notificationEpisodeTracker = await NotificationEpisodeTracker.createInstanceAsync(
       sprootDB,
       eventBus,
-      new LoggingNotificationSink(logger),
+      new NotificationDispatcher(() => app.get(DI_KEYS.AppriseClient) != null),
       logger,
     );
     app.set(DI_KEYS.NotificationEpisodeTracker, notificationEpisodeTracker);
@@ -235,6 +237,13 @@ async function initializeServicesAsync(
   const appriseClient = AppriseClient.fromEnvironment();
   if (appriseClient != null) {
     app.set(DI_KEYS.AppriseClient, appriseClient);
+    app.set(
+      DI_KEYS.NotificationDeliveryCronJob,
+      createNotificationDeliveryCronJob(
+        new NotificationDeliveryWorker(sprootDB, appriseClient, logger),
+        logger,
+      ),
+    );
   }
   app.set(
     DI_KEYS.NotificationTestSendLimiter,
@@ -251,8 +260,13 @@ async function initializeServicesAsync(
   app.set(DI_KEYS.HistoryPurgeCronJob, historyPurgeCronJob);
 
   app.set(
-    DI_KEYS.NotificationEpisodePurgeCronJob,
-    createNotificationEpisodePurgeCronJob(sprootDB.notificationEpisodes, sprootDB.settings, logger),
+    DI_KEYS.NotificationHistoryPurgeCronJob,
+    createNotificationHistoryPurgeCronJob(
+      sprootDB.notificationEpisodes,
+      sprootDB.notificationDeliveries,
+      sprootDB.settings,
+      logger,
+    ),
   );
 
   app.use(cors({ exposedHeaders: [REQUEST_ID_HEADER] }));

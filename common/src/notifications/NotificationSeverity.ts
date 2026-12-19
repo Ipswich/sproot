@@ -7,5 +7,15 @@ function isNotificationSeverity(value: unknown): value is NotificationSeverity {
   return NOTIFICATION_SEVERITY_VALUES.includes(value as NotificationSeverity);
 }
 
-export { NOTIFICATION_SEVERITY_VALUES, isNotificationSeverity };
+/** Whether a message of `severity` reaches a destination whose minimum is `minimum`, in the order info, success, warning, failure. */
+function meetsMinimumSeverity(
+  severity: NotificationSeverity,
+  minimum: NotificationSeverity,
+): boolean {
+  return (
+    NOTIFICATION_SEVERITY_VALUES.indexOf(severity) >= NOTIFICATION_SEVERITY_VALUES.indexOf(minimum)
+  );
+}
+
+export { NOTIFICATION_SEVERITY_VALUES, isNotificationSeverity, meetsMinimumSeverity };
 export type { NotificationSeverity };

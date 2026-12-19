@@ -13,6 +13,7 @@ export const EVENT_BUS_EVENTS_METRIC = "sproot.event_bus.events";
 export const EVENT_BUS_HANDLER_DURATION_METRIC = "sproot.event_bus.handler.duration";
 export const SUBCONTROLLER_REQUEST_DURATION_METRIC = "sproot.subcontroller.request.duration";
 export const SUBCONTROLLER_MDNS_FAILURES_METRIC = "sproot.subcontroller.mdns.failures";
+export const NOTIFICATION_DELIVERIES_METRIC = "sproot.notification.deliveries";
 
 export const EVENT_TYPE_ATTRIBUTE = "sproot.event.type";
 
@@ -189,4 +190,24 @@ export function recordSubcontrollerMdnsFailure(subcontrollerId: number): void {
       unit: "{failure}",
     })
     .add(1, { "sproot.subcontroller.id": subcontrollerId });
+}
+
+export const NOTIFICATION_OUTCOME_ATTRIBUTE = "sproot.notification.outcome";
+/** sent: Apprise accepted it. retry: an attempt failed and another is scheduled. failed and expired are final. */
+export type NotificationDeliveryOutcome = "sent" | "retry" | "failed" | "expired";
+
+/** Records one delivery attempt, or the expiry of a message that waited too long. */
+export function recordNotificationDelivery(
+  notificationDestinationId: number,
+  outcome: NotificationDeliveryOutcome,
+): void {
+  getMeter()
+    .createCounter(NOTIFICATION_DELIVERIES_METRIC, {
+      description: "Outbound notification delivery attempts and expiries, by outcome.",
+      unit: "{delivery}",
+    })
+    .add(1, {
+      "sproot.notification.destination_id": notificationDestinationId,
+      [NOTIFICATION_OUTCOME_ATTRIBUTE]: outcome,
+    });
 }

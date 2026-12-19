@@ -23,6 +23,7 @@ const RETENTION_DURATION_KEYS = new Set<SettingsKey>([
   "system.backup_retention",
   "notifications.stale_after",
   "notifications.episode_retention",
+  "notifications.max_delivery_age",
 ]);
 
 const DATA_RETENTION_KEYS = new Set<SettingsKey>([

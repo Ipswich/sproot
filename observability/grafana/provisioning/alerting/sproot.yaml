@@ -382,3 +382,36 @@ groups:
         labels:
           severity: critical
         isPaused: false
+      - uid: sproot-notifications-failing
+        title: Notifications are not being delivered
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 1200
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: |-
+                sum by (sproot_notification_destination_id) (increase(sproot_notification_deliveries_total{job="sproot-server", sproot_notification_outcome=~"failed|expired"}[15m])) > 0
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        annotations:
+          summary: "Notifications to destination {{ $labels.sproot_notification_destination_id }} failed or expired in the last 15 minutes."
+          description: "Apprise rejected the destination's URL, or could not deliver before notifications.max_delivery_age passed. The delivery history in Sproot has the error for each message; a test send from the destination's settings shows whether it works now."
+        labels:
+          severity: warning
+        isPaused: false

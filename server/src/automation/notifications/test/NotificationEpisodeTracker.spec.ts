@@ -112,7 +112,10 @@ class RecordingSink implements INotificationSink {
   messages: NotificationMessage[] = [];
   failNext = false;
 
-  async sendAsync(message: NotificationMessage): Promise<void> {
+  async enqueueAsync(
+    _transaction: ISprootTransaction,
+    message: NotificationMessage,
+  ): Promise<void> {
     if (this.failNext) {
       this.failNext = false;
       throw new Error("sink failed");
@@ -250,7 +253,7 @@ describe("NotificationEpisodeTracker.ts tests", () => {
     assert.deepEqual(sink.kinds, ["1:triggered"]);
   });
 
-  it("keeps going when the sink fails", async () => {
+  it("treats a failure to queue a message like a failure to persist, and keeps going", async () => {
     const { db } = createFakeDb([
       notificationAction({ id: 1, automationId: 5 }),
       notificationAction({ id: 2, automationId: 5 }),
@@ -259,9 +262,39 @@ describe("NotificationEpisodeTracker.ts tests", () => {
     using tracker = await createTrackerAsync(db);
 
     await eventBus.publishAsync(evaluation(at(0), { 5: true }));
-
     assert.deepEqual(sink.kinds, ["2:triggered"]);
-    assert.isNotNull(tracker.openEpisodeFor(1));
+    assert.isNull(tracker.openEpisodeFor(1));
+    assert.isNotNull(tracker.openEpisodeFor(2));
+
+    await eventBus.publishAsync(evaluation(at(1), { 5: true }));
+    assert.deepEqual(sink.kinds, ["2:triggered", "1:triggered"]);
+  });
+
+  it("queues messages inside the transaction that records the episode", async () => {
+    const { db } = createFakeDb([notificationAction({ id: 1, automationId: 5 })]);
+    let insideTransaction = false;
+    (db.runInTransactionAsync as sinon.SinonStub).callsFake(
+      async (work: (transaction: ISprootTransaction) => Promise<unknown>) => {
+        insideTransaction = true;
+        try {
+          return await work({
+            notificationEpisodes: db.notificationEpisodes,
+            notificationActions: db.automations.actions.notification,
+          } as unknown as ISprootTransaction);
+        } finally {
+          insideTransaction = false;
+        }
+      },
+    );
+    const seen: boolean[] = [];
+    sink.enqueueAsync = async () => {
+      seen.push(insideTransaction);
+    };
+    using _tracker = await createTrackerAsync(db);
+
+    await eventBus.publishAsync(evaluation(at(0), { 5: true }));
+
+    assert.deepEqual(seen, [true]);
   });
 
   it("starts tracking added actions, applies updated ones and forgets deleted ones", async () => {

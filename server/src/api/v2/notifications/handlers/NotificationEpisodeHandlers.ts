@@ -24,6 +24,7 @@ export function toApiEpisode(episode: SDBNotificationEpisode): INotificationEpis
   };
 }
 
+/** Request validation, when enabled, has already converted the values to numbers and booleans. */
 function parseQuery(query: Request["query"]): {
   query: NotificationEpisodeQuery;
   errors: string[];
@@ -33,8 +34,8 @@ function parseQuery(query: Request["query"]): {
 
   const actionId = query["notificationActionId"];
   if (actionId !== undefined) {
-    if (typeof actionId === "string" && /^\d+$/.test(actionId)) {
-      result.notificationActionId = parseInt(actionId, 10);
+    if (/^\d+$/.test(String(actionId))) {
+      result.notificationActionId = parseInt(String(actionId), 10);
     } else {
       errors.push("notificationActionId must be a positive integer.");
     }
@@ -42,8 +43,8 @@ function parseQuery(query: Request["query"]): {
 
   const open = query["open"];
   if (open !== undefined) {
-    if (open === "true" || open === "false") {
-      result.open = open === "true";
+    if (String(open) === "true" || String(open) === "false") {
+      result.open = String(open) === "true";
     } else {
       errors.push("open must be true or false.");
     }
@@ -51,7 +52,7 @@ function parseQuery(query: Request["query"]): {
 
   const limit = query["limit"];
   if (limit !== undefined) {
-    const parsed = typeof limit === "string" && /^\d+$/.test(limit) ? parseInt(limit, 10) : NaN;
+    const parsed = /^\d+$/.test(String(limit)) ? parseInt(String(limit), 10) : NaN;
     if (parsed >= 1 && parsed <= MAX_LIMIT) {
       result.limit = parsed;
     } else {

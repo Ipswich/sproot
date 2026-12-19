@@ -67,6 +67,18 @@ describe("NotificationEpisodeHandlers.ts", function () {
     assert.deepEqual(stub.firstCall.args[0], { notificationActionId: 2, open: false, limit: 5 });
   });
 
+  it("accepts filters already converted by request validation", async function () {
+    const stub = sinon.stub().resolves([]);
+    const { req, res } = createRequest(
+      { notificationActionId: 2, open: true, limit: 100 } as unknown as Record<string, string>,
+      stub,
+    );
+
+    await getAsync(req, res);
+
+    assert.deepEqual(stub.firstCall.args[0], { notificationActionId: 2, open: true, limit: 100 });
+  });
+
   it("returns 400 for invalid filters", async function () {
     const stub = sinon.stub();
     const { req, res } = createRequest(

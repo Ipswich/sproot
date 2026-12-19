@@ -6,6 +6,7 @@ import type { IHistoryPurgeRepository } from "./repositories/history-purge/IHist
 import type { IJournalRepository } from "./repositories/journals/IJournalRepository";
 import type { INotificationDestinationsRepository } from "./repositories/notifications/INotificationDestinationsRepository";
 import type { INotificationEpisodesRepository } from "./repositories/notifications/INotificationEpisodesRepository";
+import type { INotificationDeliveriesRepository } from "./repositories/notifications/INotificationDeliveriesRepository";
 import type { IOutputsRepository } from "./repositories/outputs/IOutputsRepository";
 import type { IRetentionRepository } from "./repositories/retention/IRetentionRepository";
 import type { ISensorsRepository } from "./repositories/sensors/ISensorsRepository";
@@ -20,6 +21,8 @@ export interface ISprootTransaction {
   retention: IRetentionRepository;
   notificationActions: INotificationActionsRepository;
   notificationEpisodes: INotificationEpisodesRepository;
+  notificationDestinations: INotificationDestinationsRepository;
+  notificationDeliveries: INotificationDeliveriesRepository;
 }
 
 export interface ISprootDB {
@@ -37,6 +40,7 @@ export interface ISprootDB {
   journals: IJournalRepository;
   notificationDestinations: INotificationDestinationsRepository;
   notificationEpisodes: INotificationEpisodesRepository;
+  notificationDeliveries: INotificationDeliveriesRepository;
   /** Runs the work in one transaction, committing when it resolves and rolling back when it rejects. */
   runInTransactionAsync<T>(work: (transaction: ISprootTransaction) => Promise<T>): Promise<T>;
   [Symbol.asyncDispose](): Promise<void>;

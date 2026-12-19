@@ -6524,6 +6524,109 @@ paths:
                           name:
                             example: "Service Unreachable"
 
+  /api/v2/notification-deliveries:
+    get:
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Notification Actions"
+      summary: List notification deliveries.
+      description: >
+        Returns messages from the outbox, newest first: pending ones and those sent, failed or
+        dropped in the last 30 days.
+      parameters:
+        - in: query
+          name: notificationDestinationId
+          required: false
+          description: "Only messages to this destination."
+          schema:
+            type: integer
+          example: 1
+        - in: query
+          name: status
+          required: false
+          schema:
+            type: string
+            enum: ["pending", "sent", "failed", "expired", "superseded", "suppressed"]
+        - in: query
+          name: limit
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+            default: 100
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            type: array
+                            items:
+                              $ref: "#/components/schemas/NotificationDelivery"
+        400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Bad request"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 400
+                      error:
+                        properties:
+                          name:
+                            example: "Bad Request"
+                          url:
+                            example: "/api/v2/notification-deliveries?limit=0"
+                          details:
+                            items:
+                              example:
+                                - "limit must be an integer from 1 to 500."
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Service unavailable"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 503
+                      error:
+                        properties:
+                          name:
+                            example: "Service Unreachable"
+
   /api/v2/notification-status:
     get:
       security:
@@ -11999,6 +12102,14 @@ components:
           minimum: 60
           maximum: 604800
           default: null
+        destinationIds:
+          description: "The destinations the action sends to. Empty for in-app only."
+          type: array
+          maxItems: 50
+          items:
+            type: integer
+            minimum: 1
+          default: []
 
     NotificationActionUpdate:
       description: "The notification action fields to change. Fields left out keep their values."
@@ -12032,6 +12143,13 @@ components:
           nullable: true
           minimum: 60
           maximum: 604800
+        destinationIds:
+          description: "Replaces the action's destinations."
+          type: array
+          maxItems: 50
+          items:
+            type: integer
+            minimum: 1
 
     NotificationEpisode:
       description: >
@@ -12213,6 +12331,82 @@ components:
           nullable: true
           description: "Whether the Apprise server answered its status check, or null when none is configured."
           example: true
+        recentFailures:
+          description: "Destinations with messages that failed or expired in the last 24 hours."
+          type: array
+          items:
+            type: object
+            properties:
+              notificationDestinationId:
+                type: integer
+                example: 1
+              name:
+                type: string
+                example: "Phone (Pushover)"
+              count:
+                type: integer
+                example: 3
+              lastFailedAt:
+                type: string
+                format: date-time
+                example: "2026-12-20T07:53:00.000Z"
+
+    NotificationDelivery:
+      description: "One message to one destination, from the outbox."
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 40
+        notificationDestinationId:
+          type: integer
+          example: 1
+        notificationActionId:
+          type: integer
+          nullable: true
+          description: "Null for messages Sproot sends itself, such as the rate limit notice."
+          example: 2
+        notificationEpisodeId:
+          type: integer
+          nullable: true
+          example: 12
+        kind:
+          type: string
+          enum: ["triggered", "resolved", "renotify", "data_unavailable", "data_restored", "rate_limited"]
+          example: "triggered"
+        title:
+          type: string
+          example: "Cold weather"
+        body:
+          type: string
+          example: "The bench is below 2°C."
+        severity:
+          $ref: "#/components/schemas/NotificationSeverity"
+        status:
+          type: string
+          description: >
+            pending waits to be sent or retried; superseded was replaced by a newer message for the
+            same action and destination before it was sent; suppressed was over the destination's
+            hourly cap; expired waited longer than notifications.max_delivery_age.
+          enum: ["pending", "sent", "failed", "expired", "superseded", "suppressed"]
+          example: "sent"
+        attempts:
+          type: integer
+          example: 1
+        nextAttemptAt:
+          type: string
+          format: date-time
+        lastError:
+          type: string
+          nullable: true
+          example: null
+        createdAt:
+          type: string
+          format: date-time
+        sentAt:
+          type: string
+          format: date-time
+          nullable: true
 
     ActiveNotifications:
       description: >
@@ -13281,6 +13475,12 @@ components:
           nullable: true
           pattern: "^\\d+\\s+[a-zA-Z]+$"
           example: "90 days"
+        notifications.max_delivery_age:
+          description: "How long a notification can wait for delivery before it is dropped as out of date. Null never drops one."
+          type: string
+          nullable: true
+          pattern: "^\\d+\\s+[a-zA-Z]+$"
+          example: "1 hour"
       additionalProperties: false
 
   headers:
