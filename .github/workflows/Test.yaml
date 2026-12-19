@@ -138,7 +138,7 @@ jobs:
       - name: Use Python
         uses: actions/setup-python@v7
         with:
-          python-version: "3.11"
+          python-version: "3.13"
           cache: pip
           cache-dependency-path: camera/requirements*.txt
       - name: Install dependencies
