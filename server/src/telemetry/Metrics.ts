@@ -8,6 +8,10 @@ export const CRON_SKIPS_METRIC = "sproot.cron.skips";
 export const AUTOMATION_EVALUATION_DURATION_METRIC = "sproot.automation.evaluation.duration";
 export const AUTOMATION_TRIGGERS_METRIC = "sproot.automation.triggers";
 export const AUTOMATIONS_TRIGGERED_METRIC = "sproot.automations.triggered";
+export const EVENT_BUS_EVENTS_METRIC = "sproot.event_bus.events";
+export const EVENT_BUS_HANDLER_DURATION_METRIC = "sproot.event_bus.handler.duration";
+
+export const EVENT_TYPE_ATTRIBUTE = "sproot.event.type";
 
 export const OUTCOME_ATTRIBUTE = "sproot.outcome";
 export type Outcome = "success" | "failure";
@@ -112,4 +116,24 @@ export function recordAutomationEvaluation(
   for (const id of newlyTriggeredIds) {
     triggers.add(1, { "sproot.automation.id": id });
   }
+}
+
+export function recordEventPublished(eventType: string): void {
+  getMeter()
+    .createCounter(EVENT_BUS_EVENTS_METRIC, {
+      description: "Events published to the event bus.",
+      unit: "{event}",
+    })
+    .add(1, { [EVENT_TYPE_ATTRIBUTE]: eventType });
+}
+
+export function recordEventHandled(
+  eventType: string,
+  durationSeconds: number,
+  outcome: Outcome,
+): void {
+  getDurationHistogram(
+    EVENT_BUS_HANDLER_DURATION_METRIC,
+    "Time taken by one event bus handler to handle an event.",
+  ).record(durationSeconds, { [EVENT_TYPE_ATTRIBUTE]: eventType, [OUTCOME_ATTRIBUTE]: outcome });
 }

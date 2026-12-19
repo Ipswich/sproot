@@ -84,6 +84,7 @@ The alert rules, also in the Sproot folder, each watch for something you would n
 | ESP32 subcontroller is disconnected | A subcontroller has been disconnected for 5 minutes.                                                             |
 | Scheduled job is overrunning        | A job, such as the automation check, is taking longer than its schedule allows.                                  |
 | Scheduled job is failing            | A scheduled job failed.                                                                                          |
+| Event handler is failing            | A service failed to react to a change inside Sproot, such as an automation action or a settings update.          |
 | API is returning server errors      | More than 5% of API requests have failed for 5 minutes.                                                          |
 | Database job is failing             | One of the database's background jobs, which keep the history charts up to date and delete old readings, failed. |
 | Disk is almost full                 | Less than 10% of the disk Sproot stores its data on has been free for 15 minutes.                                |
