@@ -10,16 +10,12 @@ import { SENSOR_READ_DURATION_METRIC } from "../../../telemetry/Metrics";
 import { InMemoryTelemetry } from "../../../telemetry/test/InMemoryTelemetry";
 
 class TestSensor extends SensorBase {
-  constructor(sdbSensor: Partial<SDBSensor>) {
-    super(
-      sdbSensor as SDBSensor,
-      {} as ISensorsRepository,
-      5,
-      5,
-      5,
-      [ReadingType.temperature],
-      {} as winston.Logger,
-    );
+  constructor(
+    sdbSensor: Partial<SDBSensor>,
+    sensorsRepository = {} as ISensorsRepository,
+    logger = {} as winston.Logger,
+  ) {
+    super(sdbSensor as SDBSensor, sensorsRepository, 5, 5, 5, [ReadingType.temperature], logger);
   }
 
   override async takeReadingAsync(): Promise<void> {}
@@ -99,6 +95,97 @@ describe("SensorBase", () => {
         "sproot.sensor.id": 3,
         "sproot.sensor.model": "CAPACITIVE_MOISTURE_SENSOR",
       });
+    });
+  });
+
+  describe("updateDataStoresAsync", () => {
+    let addSensorReadingAsync: sinon.SinonStub;
+    let logger: { info: sinon.SinonStub; error: sinon.SinonStub };
+    let sensor: TestSensor;
+
+    function createSensor() {
+      return new TestSensor(
+        { id: 1, model: "DS18B20" },
+        { addSensorReadingAsync } as Partial<ISensorsRepository> as ISensorsRepository,
+        logger as unknown as winston.Logger,
+      );
+    }
+
+    beforeEach(() => {
+      addSensorReadingAsync = sinon.stub().resolves();
+      logger = { info: sinon.stub(), error: sinon.stub() };
+      sensor = createSensor();
+    });
+
+    function takeReading(value: string, time: Date) {
+      sensor.lastReading[ReadingType.temperature] = value;
+      sensor.lastReadingTime = time;
+    }
+
+    function cachedTemperatures() {
+      return (sensor.getCachedReadings()[ReadingType.temperature] ?? []).map((r) => r.data);
+    }
+
+    it("stores a new reading in the cache and the database", async () => {
+      takeReading("21.5", new Date("2026-12-18T10:00:00Z"));
+
+      await sensor.updateDataStoresAsync();
+
+      assert.isTrue(addSensorReadingAsync.calledOnceWith(sensor));
+      assert.deepEqual(cachedTemperatures(), ["21.5"]);
+    });
+
+    it("stores nothing before the first reading", async () => {
+      await sensor.updateDataStoresAsync();
+
+      assert.isTrue(addSensorReadingAsync.notCalled);
+      assert.deepEqual(cachedTemperatures(), []);
+    });
+
+    it("does not store the same reading twice", async () => {
+      takeReading("21.5", new Date("2026-12-18T10:00:00Z"));
+      await sensor.updateDataStoresAsync();
+
+      await sensor.updateDataStoresAsync();
+
+      assert.isTrue(addSensorReadingAsync.calledOnce);
+      assert.deepEqual(cachedTemperatures(), ["21.5"]);
+    });
+
+    it("does not store a reading whose time matches the last stored one", async () => {
+      takeReading("21.5", new Date("2026-12-18T10:00:00Z"));
+      await sensor.updateDataStoresAsync();
+      sensor.lastReadingTime = new Date("2026-12-18T10:00:00Z");
+
+      await sensor.updateDataStoresAsync();
+
+      assert.isTrue(addSensorReadingAsync.calledOnce);
+    });
+
+    it("stores the next reading once the sensor reads again", async () => {
+      takeReading("21.5", new Date("2026-12-18T10:00:00Z"));
+      await sensor.updateDataStoresAsync();
+      await sensor.updateDataStoresAsync();
+
+      takeReading("22.0", new Date("2026-12-18T10:02:00Z"));
+      await sensor.updateDataStoresAsync();
+
+      assert.isTrue(addSensorReadingAsync.calledTwice);
+      assert.deepEqual(cachedTemperatures(), ["21.5", "22.0"]);
+    });
+
+    it("logs a failed database write and still caches the reading", async () => {
+      addSensorReadingAsync.rejects(new Error("connection lost"));
+      takeReading("21.5", new Date("2026-12-18T10:00:00Z"));
+
+      await sensor.updateDataStoresAsync();
+
+      assert.isTrue(
+        logger.error.calledWithMatch("Error adding reading to database for sensor", {
+          "sproot.sensor.id": 1,
+        }),
+      );
+      assert.deepEqual(cachedTemperatures(), ["21.5"]);
     });
   });
 
