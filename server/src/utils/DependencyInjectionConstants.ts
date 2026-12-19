@@ -32,5 +32,6 @@ export const DI_KEYS = {
   NotificationHistoryPurgeCronJob: "notificationHistoryPurgeCronJob",
   NotificationDeliveryCronJob: "notificationDeliveryCronJob",
   NotificationMessageRenderer: "notificationMessageRenderer",
+  NotificationHeartbeatCronJob: "notificationHeartbeatCronJob",
   NotificationEpisodeTracker: "notificationEpisodeTracker",
 } as const;

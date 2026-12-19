@@ -34,6 +34,21 @@ const DATA_RETENTION_KEYS = new Set<SettingsKey>([
 
 const BOOLEAN_KEYS = new Set<SettingsKey>([SETTINGS.system.log_debug]);
 
+const MAX_HEARTBEAT_URL_LENGTH = 2048;
+
+function validateHeartbeatUrl(value: string, key: string): string | null {
+  const url = URL.canParse(value) ? new URL(value) : null;
+  if (
+    url == null ||
+    (url.protocol !== "http:" && url.protocol !== "https:") ||
+    /\s/.test(value) ||
+    value.length > MAX_HEARTBEAT_URL_LENGTH
+  ) {
+    return `${key} must be an http or https URL of at most ${MAX_HEARTBEAT_URL_LENGTH} characters, or null`;
+  }
+  return null;
+}
+
 function validateCoordinate(
   value: string,
   key: SettingsKey,
@@ -146,6 +161,13 @@ export async function updateSettingsAsync(
       !(TEMPERATURE_UNITS as readonly unknown[]).includes(value)
     ) {
       errors.push(`${key} must be one of ${TEMPERATURE_UNITS.join(", ")}`);
+    }
+
+    if (key === SETTINGS.notifications.heartbeat_url && typeof value === "string") {
+      const error = validateHeartbeatUrl(value, key);
+      if (error) {
+        errors.push(error);
+      }
     }
 
     if (key === SETTINGS.system.latitude && value !== null) {

@@ -16,6 +16,7 @@ import {
   purgeNotificationEpisodesAsync,
 } from "../notifications/NotificationHistoryRetention";
 import { NotificationDeliveryWorker } from "../notifications/NotificationDeliveryWorker";
+import { HeartbeatSender } from "../notifications/Heartbeat";
 import { Outcome, recordCronRun, recordCronSkip, startDurationTimer } from "../telemetry/Metrics";
 import { cronRunSpanName, recordSpanFailure, withRootSpanAsync } from "../telemetry/Spans";
 
@@ -327,5 +328,48 @@ export function createNotificationDeliveryCronJob(
     null,
     null,
     (err) => logger.error("Notification delivery cron error", { ...logFields, err }),
+  );
+}
+
+/** Every minute, at second 30. */
+const NOTIFICATION_HEARTBEAT_SCHEDULE = "30 * * * * *";
+
+export function createNotificationHeartbeatCronJob(
+  sender: HeartbeatSender,
+  logger: winston.Logger,
+) {
+  const logFields = { "sproot.cron.job": "notification-heartbeat" };
+  let running = false;
+  return new CronJob(
+    NOTIFICATION_HEARTBEAT_SCHEDULE,
+    async function () {
+      if (running) {
+        recordCronSkip(logFields["sproot.cron.job"]);
+        return;
+      }
+      running = true;
+      const elapsedSeconds = startDurationTimer();
+      let outcome: Outcome = "success";
+      try {
+        await sender.runAsync();
+      } catch (e) {
+        outcome = "failure";
+        logger.error("Exception in notification heartbeat", { ...logFields, err: e });
+      } finally {
+        recordCronRun(logFields["sproot.cron.job"], elapsedSeconds(), outcome);
+        running = false;
+      }
+    },
+    () => {
+      logger.warn("Notification heartbeat cron stopped.", logFields);
+    },
+    true,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    (err) => logger.error("Notification heartbeat cron error", { ...logFields, err }),
   );
 }

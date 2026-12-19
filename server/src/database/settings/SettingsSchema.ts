@@ -21,6 +21,8 @@ export interface SettingsSchema {
   "notifications.max_delivery_age": string | null;
   /** The unit temperatures are shown in within notification messages. */
   "notifications.temperature_unit": TemperatureUnit;
+  /** An http or https URL pinged every minute while automations are running, for an outside watchdog; null sends no ping. */
+  "notifications.heartbeat_url": string | null;
 }
 
 /** Extracts a union of all known setting keys. */
@@ -50,6 +52,7 @@ export const SETTINGS = {
     episode_retention: "notifications.episode_retention",
     max_delivery_age: "notifications.max_delivery_age",
     temperature_unit: "notifications.temperature_unit",
+    heartbeat_url: "notifications.heartbeat_url",
   },
 } as const;
 
@@ -68,7 +71,8 @@ type _AllSettingsValuesAreKeys =
   | (typeof SETTINGS)["notifications"]["stale_after"]
   | (typeof SETTINGS)["notifications"]["episode_retention"]
   | (typeof SETTINGS)["notifications"]["max_delivery_age"]
-  | (typeof SETTINGS)["notifications"]["temperature_unit"];
+  | (typeof SETTINGS)["notifications"]["temperature_unit"]
+  | (typeof SETTINGS)["notifications"]["heartbeat_url"];
 
 // Compile-time: every SETTINGS value must be assignable to SettingsKey
 const _assertSettingsValuesAreKeys: _AllSettingsValuesAreKeys extends SettingsKey ? true : never =

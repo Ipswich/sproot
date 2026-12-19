@@ -13654,6 +13654,15 @@ components:
           type: string
           enum: ["celsius", "fahrenheit"]
           example: "celsius"
+        notifications.heartbeat_url:
+          description: >
+            An http or https URL that Sproot sends a GET to every minute while its automations are
+            running, for an outside watchdog such as healthchecks.io or Uptime Kuma to alert when the
+            pings stop. Null sends no ping.
+          type: string
+          nullable: true
+          maxLength: 2048
+          example: "https://hc-ping.com/your-check-uuid"
       additionalProperties: false
 
   headers:

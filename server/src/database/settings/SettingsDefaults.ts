@@ -49,4 +49,8 @@ export const DEFAULTS: SettingDefault[] = [
     key: "notifications.temperature_unit",
     value: "celsius",
   },
+  {
+    key: "notifications.heartbeat_url",
+    value: null,
+  },
 ];

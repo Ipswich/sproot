@@ -372,6 +372,7 @@ describe("AutomationService", () => {
       assert.sameMembers([...event.payload.evaluated.keys()], [1, 3]);
       assert.strictEqual(service.getLastEvaluation(1), event.payload.evaluated.get(1));
       assert.isUndefined(service.getLastEvaluation(2));
+      assert.strictEqual(service.lastEvaluatedAt, now);
     });
 
     it("should emit (empty) event with disabled automation (conditions met)", async () => {

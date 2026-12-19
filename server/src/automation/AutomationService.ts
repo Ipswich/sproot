@@ -39,6 +39,7 @@ import { epochMilliseconds } from "../telemetry/Spans";
 class AutomationService {
   #automations: Map<number, Automation>; // Key: automationId
   #lastEvaluated: ReadonlyMap<number, IAutomationEventPayload> = new Map();
+  #lastEvaluatedAt: Date | null = null;
   #automationsRepository: IAutomationsRepository;
   #eventBus: IEventBus;
   #logger: winston.Logger;
@@ -90,6 +91,11 @@ class AutomationService {
   /** The latest evaluation of an enabled automation, or undefined before its first. */
   getLastEvaluation(automationId: number): IAutomationEventPayload | undefined {
     return this.#lastEvaluated.get(automationId);
+  }
+
+  /** When automations were last evaluated, or null before the first evaluation. */
+  get lastEvaluatedAt(): Date | null {
+    return this.#lastEvaluatedAt;
   }
 
   getAutomations(): Automation[] {
@@ -198,6 +204,7 @@ class AutomationService {
     }
 
     this.#lastEvaluated = evaluated;
+    this.#lastEvaluatedAt = now;
     recordAutomationEvaluation(elapsedSeconds(), evaluatedAutomations.length, newlyTriggeredIds);
 
     const triggeredAutomationsMap = new Map(

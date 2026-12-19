@@ -39,6 +39,7 @@ import {
   createBackupCronJob,
   createHistoryPurgeCronJob,
   createNotificationDeliveryCronJob,
+  createNotificationHeartbeatCronJob,
   createNotificationHistoryPurgeCronJob,
 } from "./system/CronJobs";
 import { MdnsService } from "./system/MdnsService";
@@ -62,6 +63,7 @@ import { DebugLoggingService } from "./system/DebugLoggingService";
 import { disposeAppAsync } from "./system/AppDisposal";
 import { AppriseClient } from "./notifications/AppriseClient";
 import { SETTINGS } from "./database/settings/SettingsSchema";
+import { HeartbeatSender } from "./notifications/Heartbeat";
 import { SlidingWindowRateLimiter } from "./notifications/SlidingWindowRateLimiter";
 
 /** Builds the app, recording each step on `startup`. The caller ends `startup` once it listens. */
@@ -282,6 +284,20 @@ async function initializeServicesAsync(
       sprootDB.notificationEpisodes,
       sprootDB.notificationDeliveries,
       sprootDB.settings,
+      logger,
+    ),
+  );
+
+  app.set(
+    DI_KEYS.NotificationHeartbeatCronJob,
+    createNotificationHeartbeatCronJob(
+      new HeartbeatSender(
+        sprootDB.settings,
+        () =>
+          (app.get(DI_KEYS.AutomationService) as AutomationService | undefined)?.lastEvaluatedAt ??
+          null,
+        logger,
+      ),
       logger,
     ),
   );

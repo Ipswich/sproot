@@ -14,6 +14,7 @@ export const EVENT_BUS_HANDLER_DURATION_METRIC = "sproot.event_bus.handler.durat
 export const SUBCONTROLLER_REQUEST_DURATION_METRIC = "sproot.subcontroller.request.duration";
 export const SUBCONTROLLER_MDNS_FAILURES_METRIC = "sproot.subcontroller.mdns.failures";
 export const NOTIFICATION_DELIVERIES_METRIC = "sproot.notification.deliveries";
+export const NOTIFICATION_HEARTBEATS_METRIC = "sproot.notification.heartbeats";
 
 export const EVENT_TYPE_ATTRIBUTE = "sproot.event.type";
 
@@ -210,4 +211,16 @@ export function recordNotificationDelivery(
       "sproot.notification.destination_id": notificationDestinationId,
       [NOTIFICATION_OUTCOME_ATTRIBUTE]: outcome,
     });
+}
+
+/** sent: the watchdog answered with a 2xx. failed: it did not. stalled: no ping was sent because automations stopped evaluating. */
+export type HeartbeatOutcome = "sent" | "failed" | "stalled";
+
+export function recordHeartbeat(outcome: HeartbeatOutcome): void {
+  getMeter()
+    .createCounter(NOTIFICATION_HEARTBEATS_METRIC, {
+      description: "Heartbeat pings to the outside watchdog, by outcome.",
+      unit: "{ping}",
+    })
+    .add(1, { [NOTIFICATION_OUTCOME_ATTRIBUTE]: outcome });
 }

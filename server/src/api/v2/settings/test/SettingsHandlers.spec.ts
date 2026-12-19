@@ -338,6 +338,35 @@ describe("SettingsHandlers", () => {
         }
       });
 
+      it("should accept an http or https URL, or null, for notifications.heartbeat_url", async () => {
+        for (const value of [
+          "https://hc-ping.com/abc",
+          "http://kuma.local:3001/api/push/x",
+          null,
+        ]) {
+          mockRequest.body = { [SETTINGS.notifications.heartbeat_url]: value };
+          const accepted = (await updateSettingsAsync(
+            mockRequest,
+            mockResponse,
+          )) as SuccessResponse;
+          assert.equal(accepted.statusCode, 200);
+        }
+
+        for (const value of [
+          "hc-ping.com/abc",
+          "ftp://host/x",
+          "https://a b",
+          `https://x/${"a".repeat(2048)}`,
+        ]) {
+          mockRequest.body = { [SETTINGS.notifications.heartbeat_url]: value };
+          const rejected = (await updateSettingsAsync(mockRequest, mockResponse)) as ErrorResponse;
+          assert.equal(rejected.statusCode, 400);
+          assert.deepEqual(rejected.error!.details, [
+            "notifications.heartbeat_url must be an http or https URL of at most 2048 characters, or null",
+          ]);
+        }
+      });
+
       it("should accept boolean values for system.log_debug", async () => {
         mockRequest.body = { [SETTINGS.system.log_debug]: true };
 

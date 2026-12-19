@@ -198,12 +198,12 @@ describe("API Tests", function () {
 
   describe("Settings Routes", async () => {
     describe("GET", async () => {
-      it("should return 200 with all 10 settings", async () => {
+      it("should return 200 with all 11 settings", async () => {
         const response = await request(server).get("/api/v2/settings").expect(200);
         const content = response.body["content"];
         validateMiddlewareValues(response);
         assert.isObject(content.data);
-        assert.equal(Object.keys(content.data).length, 10);
+        assert.equal(Object.keys(content.data).length, 11);
         assert.exists(content.data["sensors.data_retention"]);
         assert.exists(content.data["outputs.data_retention"]);
         assert.exists(content.data["system.backup_retention"]);
@@ -213,6 +213,7 @@ describe("API Tests", function () {
         assert.equal(content.data["notifications.episode_retention"], "90 days");
         assert.equal(content.data["notifications.max_delivery_age"], "1 hour");
         assert.equal(content.data["notifications.temperature_unit"], "celsius");
+        assert.isNull(content.data["notifications.heartbeat_url"]);
       });
     });
 
@@ -278,6 +279,48 @@ describe("API Tests", function () {
 
         validateMiddlewareValues(response);
         assert.strictEqual(response.body.content.data["system.log_debug"], true);
+      });
+
+      it("should set and clear notifications.heartbeat_url, and reject anything but an http URL", async () => {
+        const set = await request(server)
+          .patch("/api/v2/settings")
+          .send({ "notifications.heartbeat_url": "https://hc-ping.com/check" })
+          .expect(200);
+        assert.equal(
+          set.body.content.data["notifications.heartbeat_url"],
+          "https://hc-ping.com/check",
+        );
+
+        const rejected = await request(server)
+          .patch("/api/v2/settings")
+          .send({ "notifications.heartbeat_url": "ftp://hc-ping.com/check" })
+          .expect(400);
+        validateMiddlewareValues(rejected);
+        assert.deepEqual(rejected.body.error.details, [
+          "notifications.heartbeat_url must be an http or https URL of at most 2048 characters, or null",
+        ]);
+
+        const cleared = await request(server)
+          .patch("/api/v2/settings")
+          .send({ "notifications.heartbeat_url": null })
+          .expect(200);
+        assert.isNull(cleared.body.content.data["notifications.heartbeat_url"]);
+      });
+
+      it("should accept only celsius or fahrenheit for notifications.temperature_unit", async () => {
+        await request(server)
+          .patch("/api/v2/settings")
+          .send({ "notifications.temperature_unit": "kelvin" })
+          .expect(400);
+        const set = await request(server)
+          .patch("/api/v2/settings")
+          .send({ "notifications.temperature_unit": "fahrenheit" })
+          .expect(200);
+        assert.equal(set.body.content.data["notifications.temperature_unit"], "fahrenheit");
+        await request(server)
+          .patch("/api/v2/settings")
+          .send({ "notifications.temperature_unit": "celsius" })
+          .expect(200);
       });
 
       it("should return 200 for null value", async () => {

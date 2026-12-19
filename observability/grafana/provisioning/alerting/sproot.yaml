@@ -415,3 +415,36 @@ groups:
         labels:
           severity: warning
         isPaused: false
+      - uid: sproot-heartbeat-failing
+        title: Heartbeat pings are failing
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 900
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: |-
+                sum by (sproot_notification_outcome) (increase(sproot_notification_heartbeats_total{job="sproot-server", sproot_notification_outcome=~"failed|stalled"}[10m])) >= 3
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        annotations:
+          summary: "At least 3 heartbeat pings in the last 10 minutes were {{ $labels.sproot_notification_outcome }}."
+          description: "failed means the watchdog at notifications.heartbeat_url did not answer, so it will report Sproot as down although it is running. stalled means automations stopped evaluating, so Sproot withheld the ping and the watchdog will alert."
+        labels:
+          severity: warning
+        isPaused: false
