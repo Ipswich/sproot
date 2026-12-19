@@ -1,11 +1,12 @@
 import { Attributes, context, Span, TimeInput, trace } from "@opentelemetry/api";
 import { ConditionGroupType } from "@sproot/automation/ConditionTypes";
 import { IConditionProperties } from "@sproot/automation/IConditionProperties";
-import { recordSpanFailure, SPROOT_SCOPE_NAME } from "../telemetry/Streams";
 import {
   AUTOMATION_CONDITION_EVENT,
   AUTOMATION_EVALUATION_SPAN,
   AUTOMATION_STATE_CHANGE_SPAN,
+  recordSpanFailure,
+  SPROOT_SCOPE_NAME,
 } from "../telemetry/Spans";
 import type { Automation } from "./Automation";
 
@@ -24,11 +25,6 @@ export type AutomationStateChange = {
   startTime: TimeInput;
   endTime: TimeInput;
 };
-
-/** The current time in epoch milliseconds, with sub-millisecond precision, for span timestamps. */
-export function epochMilliseconds(): number {
-  return performance.timeOrigin + performance.now();
-}
 
 function namesOfSetBits(bitmask: number, names: string[]): string[] {
   return names.filter((_name, bit) => (bitmask & (1 << bit)) !== 0);

@@ -1,5 +1,5 @@
 import { Histogram, metrics } from "@opentelemetry/api";
-import { SPROOT_SCOPE_NAME } from "./Streams";
+import { SPROOT_SCOPE_NAME } from "./Spans";
 
 export const SENSOR_READ_DURATION_METRIC = "sproot.sensor.read.duration";
 export const OUTPUT_STATE_CHANGES_METRIC = "sproot.output.state.changes";

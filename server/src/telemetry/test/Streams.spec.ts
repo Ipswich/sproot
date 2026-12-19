@@ -4,11 +4,10 @@ import { EventEmitter } from "events";
 import {
   CAMERA_STREAM_OPEN_SPAN,
   OPEN_STREAMS_METRIC,
-  recordSpanFailure,
-  SPROOT_SCOPE_NAME,
   trackOpenStream,
   withCameraStreamOpenSpanAsync,
 } from "../Streams";
+import { SPROOT_SCOPE_NAME } from "../Spans";
 import { InMemoryTelemetry } from "./InMemoryTelemetry";
 
 describe("Streams telemetry", () => {
@@ -87,19 +86,6 @@ describe("Streams telemetry", () => {
       assert.equal(span!.status.message, "socket closed");
       assert.lengthOf(span!.events, 1);
       assert.equal(span!.events[0]!.name, "exception");
-    });
-  });
-
-  describe("recordSpanFailure", () => {
-    it("sets an error status without an exception event for a value that is not an Error", async () => {
-      await withCameraStreamOpenSpanAsync(3, async (span) => {
-        recordSpanFailure(span, "Upstream responded with status 503");
-      });
-
-      const [span] = await telemetry.getFinishedSpansAsync(CAMERA_STREAM_OPEN_SPAN);
-      assert.equal(span!.status.code, SpanStatusCode.ERROR);
-      assert.equal(span!.status.message, "Upstream responded with status 503");
-      assert.isEmpty(span!.events);
     });
   });
 });

@@ -5,8 +5,9 @@ configDotenv({ path: [".env", ".env.development"] });
 import { startTelemetry } from "./telemetry/Telemetry";
 // Starts before the imports below so instrumentation can patch modules as they are first required.
 const telemetry = startTelemetry();
-import { currentTime, StartupTrace } from "./telemetry/Startup";
-const telemetryStartedAt = currentTime();
+import { StartupTrace } from "./telemetry/Startup";
+import { epochMilliseconds } from "./telemetry/Spans";
+const telemetryStartedAt = epochMilliseconds();
 import bcrypt from "bcrypt";
 import cookieParser from "cookie-parser";
 import cors from "cors";

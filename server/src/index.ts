@@ -1,12 +1,13 @@
 import mainAsync, { gracefulHaltAsync } from "./program";
 import { DI_KEYS } from "./utils/DependencyInjectionConstants";
 import { ISprootDB } from "./database/ISprootDB";
-import { currentTime, StartupTrace } from "./telemetry/Startup";
+import { StartupTrace } from "./telemetry/Startup";
+import { epochMilliseconds } from "./telemetry/Spans";
 import { logServerListening } from "./system/ServerReady";
 
 const startup = new StartupTrace();
 mainAsync(startup).then((app) => {
-  const listenStartedAt = currentTime();
+  const listenStartedAt = epochMilliseconds();
   const server = app.listen(3000, async () => {
     startup.recordStep("listen", listenStartedAt);
     startup.end();

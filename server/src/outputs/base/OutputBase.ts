@@ -12,8 +12,7 @@ import { toDbDate } from "../../utils/dateUtils";
 import { IEventBus } from "../../eventbus/IEventBus";
 import { Attributes } from "@opentelemetry/api";
 import { recordOutputStateChange } from "../../telemetry/Metrics";
-import { OUTPUT_STATE_CHANGE_SPAN, withSpanAsync } from "../../telemetry/Spans";
-import { recordSpanFailure } from "../../telemetry/Streams";
+import { OUTPUT_STATE_CHANGE_SPAN, recordSpanFailure, withSpanAsync } from "../../telemetry/Spans";
 
 /** Fields that identify an output in structured logs. */
 export function outputLogFields(
