@@ -940,11 +940,11 @@ describe("NotificationActionHandlers.ts tests", () => {
       assert.deepEqual(errors, [
         "Subject must be at most 128 characters.",
         "Severity must be one of info, success, warning or failure.",
-        "notifyOnResolve must be a boolean.",
-        "triggerDelaySeconds must be an integer from 0 to 86400.",
-        "resolveDelaySeconds must be an integer from 0 to 86400.",
-        "cooldownSeconds must be an integer from 0 to 86400.",
-        "renotifySeconds must be null or an integer from 60 to 604800.",
+        "Notify on resolve must be true or false.",
+        "Trigger delay must be a whole number of seconds from 0 to 86400.",
+        "Resolve delay must be a whole number of seconds from 0 to 86400.",
+        "Cooldown must be a whole number of seconds from 0 to 86400.",
+        "Reminder interval must be null or a whole number of seconds from 60 to 604800.",
       ]);
     });
   });
@@ -1089,7 +1089,7 @@ describe("NotificationActionHandlers.ts tests", () => {
     it("rejects anything but a list of positive integers", () => {
       for (const destinationIds of [3, "1", [0], [1.5], ["1"], null, Array(51).fill(1)]) {
         const { errors } = validateNotificationActionSettings({ destinationIds }, true);
-        assert.deepEqual(errors, ["destinationIds must be a list of at most 50 destination Ids."]);
+        assert.deepEqual(errors, ["Destinations must be a list of at most 50 destination Ids."]);
       }
     });
 
@@ -1198,7 +1198,7 @@ describe("NotificationActionHandlers.ts tests", () => {
       );
       for (const resolveContent of ["", "  ", 4]) {
         assert.deepEqual(validateNotificationActionSettings({ resolveContent }, true).errors, [
-          "resolveContent must be null or text.",
+          "Resolve message must be null or text.",
         ]);
       }
     });
@@ -1245,9 +1245,18 @@ describe("NotificationActionHandlers.ts tests", () => {
           Record<"sensor" | "output" | "time" | "weekday" | "month" | "dateRange", number[]>
         >;
         dbError?: Error;
+        actionAutomationId?: number | null;
       } = {},
     ) {
       const sprootDB = createStubSprootDB();
+      const actionAutomationId =
+        options.actionAutomationId === undefined ? 1 : options.actionAutomationId;
+      sprootDB.automations.actions.notification.getNotificationActionByIdAsync.callsFake(
+        async (id: number) =>
+          actionAutomationId == null
+            ? []
+            : [notificationAction({ id, automationId: actionAutomationId })],
+      );
       const conditionIds = options.conditionIds ?? { output: [5] };
       for (const kind of ["sensor", "output", "time", "weekday", "month", "dateRange"] as const) {
         sprootDB.automations.conditions[kind].getAsync.resolves(
@@ -1340,6 +1349,26 @@ describe("NotificationActionHandlers.ts tests", () => {
         body: "Lasted 2h0m",
         missingPlaceholders: [],
       });
+    });
+
+    it("rejects a notification action that is missing or belongs to another automation", async () => {
+      const body = { automationId: 1, subject: "Frost", content: "Frost", notificationActionId: 2 };
+
+      const missing = (await renderAsync(
+        requestFor(body, { actionAutomationId: null }),
+        mockResponse,
+      )) as ErrorResponse;
+      assert.equal(missing.statusCode, 404);
+      assert.deepEqual(missing.error.details, ["Notification action not found."]);
+
+      const other = (await renderAsync(
+        requestFor(body, { actionAutomationId: 3 }),
+        mockResponse,
+      )) as ErrorResponse;
+      assert.equal(other.statusCode, 400);
+      assert.deepEqual(other.error.details, [
+        "Notification action 2 belongs to a different automation.",
+      ]);
     });
 
     it("previews resolve snapshot placeholders with the current readings", async () => {

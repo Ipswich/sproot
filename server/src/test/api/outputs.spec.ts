@@ -9,7 +9,7 @@ import {
 } from "../utils";
 import { app, server } from "../setup";
 import { DI_KEYS } from "../../utils/DependencyInjectionConstants";
-import { AutomationsTriggeredEvent } from "../../eventbus/events/automations/AutomationsTriggeredEvent";
+import { AutomationsEvaluatedEvent } from "../../eventbus/events/automations/AutomationsEvaluatedEvent";
 import { OutputList } from "../../outputs/list/OutputList";
 import { triggeredPayload } from "../stubs";
 
@@ -145,7 +145,7 @@ describe("API Tests", function () {
             assert.lengthOf(warningOutput.actionWarnings, 1);
 
             await eventBus.publishAsync(
-              new AutomationsTriggeredEvent(
+              new AutomationsEvaluatedEvent(
                 triggeredPayload(
                   new Map([
                     [
@@ -223,7 +223,7 @@ describe("API Tests", function () {
             validateMiddlewareValues(timeoutUpdateResponse);
 
             await eventBus.publishAsync(
-              new AutomationsTriggeredEvent(
+              new AutomationsEvaluatedEvent(
                 triggeredPayload(
                   new Map([
                     [

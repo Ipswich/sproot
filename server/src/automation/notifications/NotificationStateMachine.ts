@@ -82,10 +82,31 @@ function isStale(
   return staleAfterMs != null && now.getTime() - Date.parse(evaluation.observedAt) > staleAfterMs;
 }
 
+/** A condition or group result where stale or missing data leaves it undecided (null). */
+type Tristate = boolean | null;
+
+function allOf(values: Tristate[]): Tristate {
+  if (values.includes(false)) return false;
+  return values.includes(null) ? null : true;
+}
+
+function anyOf(values: Tristate[]): Tristate {
+  if (values.includes(true)) return true;
+  return values.includes(null) ? null : false;
+}
+
+function oneOf(values: Tristate[]): Tristate {
+  const met = values.filter((value) => value === true).length;
+  if (met > 1) return false;
+  if (values.includes(null)) return null;
+  return met === 1;
+}
+
 /**
- * Classifies one evaluation. A triggered automation stays triggered when only conditions that
- * were not met have stale or missing data, since those did not cause the trigger; any other
- * evaluation with stale or missing data is unknown.
+ * Classifies one evaluation. A condition with stale or missing data could be either met or not,
+ * so the evaluation is unknown only when that could change the automation's result; otherwise it
+ * follows `triggered`. Groups and the operator combine as in `Conditions.evaluate`, where an empty
+ * group counts as met for "and" and not met for "or".
  */
 export function classifyEvaluation(
   payload: IAutomationEventPayload,
@@ -93,17 +114,21 @@ export function classifyEvaluation(
   now: Date,
   staleAfterMs: number | null,
 ): NotificationInputState {
-  const { allOf, anyOf, oneOf } = payload.conditions;
-  const stale = [...allOf, ...anyOf, ...oneOf].filter((evaluation) =>
-    isStale(evaluation, now, staleAfterMs),
-  );
-  if (stale.length === 0) {
-    return triggered ? "triggered" : "clear";
+  const toTristate = (evaluation: IConditionEvaluation): Tristate =>
+    isStale(evaluation, now, staleAfterMs) ? null : evaluation.result;
+  const emptyGroup = payload.operator === "and";
+  const group = (evaluations: IConditionEvaluation[], combine: (values: Tristate[]) => Tristate) =>
+    evaluations.length === 0 ? emptyGroup : combine(evaluations.map(toTristate));
+  const groups = [
+    group(payload.conditions.allOf, allOf),
+    group(payload.conditions.anyOf, anyOf),
+    group(payload.conditions.oneOf, oneOf),
+  ];
+  const result = payload.operator === "and" ? allOf(groups) : anyOf(groups);
+  if (result == null) {
+    return "unknown";
   }
-  if (triggered && stale.every((evaluation) => !evaluation.result)) {
-    return "triggered";
-  }
-  return "unknown";
+  return triggered ? "triggered" : "clear";
 }
 
 /**

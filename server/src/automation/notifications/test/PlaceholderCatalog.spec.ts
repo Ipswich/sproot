@@ -8,7 +8,7 @@ describe("PlaceholderCatalog.ts", function () {
     sensors: [
       { id: 12, name: "Bench", readingTypes: [ReadingType.temperature, ReadingType.humidity] },
     ],
-    outputs: [{ id: 4, name: "Heater" }],
+    outputs: [{ id: 4, name: "Heater", isPwm: true }],
     sensorConditions: [
       {
         id: 37,
@@ -111,6 +111,32 @@ describe("PlaceholderCatalog.ts", function () {
         },
       ],
     );
+  });
+
+  it("labels a condition on an on/off output by the state it asks for", function () {
+    const outputCondition = {
+      id: 8,
+      automationId: 1,
+      groupType: "allOf" as const,
+      comparisonLookback: null,
+      outputId: 6,
+      outputName: "Fan",
+    };
+    const labels = buildPlaceholderCatalog({
+      sensors: [],
+      outputs: [{ id: 6, name: "Fan", isPwm: false }],
+      sensorConditions: [],
+      outputConditions: [
+        { ...outputCondition, id: 8, operator: "equal", comparisonValue: 100 },
+        { ...outputCondition, id: 9, operator: "less", comparisonValue: 50 },
+        { ...outputCondition, id: 10, operator: "greaterOrEqual", comparisonValue: 0 },
+      ],
+      temperatureUnit: "celsius",
+    })
+      .filter((entry) => entry.placeholder.endsWith(".summary}}"))
+      .map((entry) => entry.label);
+
+    assert.deepEqual(labels, ["Fan on: summary", "Fan off: summary", "Fan always met: summary"]);
   });
 
   it("lists every sensor reading and output", function () {

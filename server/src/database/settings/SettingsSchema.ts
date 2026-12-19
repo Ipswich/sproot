@@ -1,4 +1,7 @@
 export const TEMPERATURE_UNITS = ["celsius", "fahrenheit"] as const;
+
+/** Settings holding a URL with credentials: stored encrypted with `JWT_SECRET` and masked in API responses. */
+export const SECRET_SETTINGS: ReadonlySet<string> = new Set(["notifications.heartbeat_url"]);
 export type TemperatureUnit = (typeof TEMPERATURE_UNITS)[number];
 
 /**

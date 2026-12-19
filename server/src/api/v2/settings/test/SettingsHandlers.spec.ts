@@ -66,6 +66,20 @@ describe("SettingsHandlers", () => {
       assert.isTrue(mockService.getAllAsync.calledOnce);
     });
 
+    it("masks the heartbeat URL down to its origin", async () => {
+      mockService.getAllAsync.resolves({
+        [SETTINGS.notifications.heartbeat_url]: "https://hc-ping.com/secret-check-id",
+        [SETTINGS.sensors.data_retention]: "30 days",
+      });
+
+      const result = (await getSettingsAsync(mockRequest, mockResponse)) as SuccessResponse;
+
+      assert.deepEqual(result.content!.data, {
+        [SETTINGS.notifications.heartbeat_url]: "https://hc-ping.com/•••",
+        [SETTINGS.sensors.data_retention]: "30 days",
+      });
+    });
+
     it("should return 503 when service throws", async () => {
       mockService.getAllAsync.rejects(new Error("DB error"));
 
@@ -350,6 +364,12 @@ describe("SettingsHandlers", () => {
             mockResponse,
           )) as SuccessResponse;
           assert.equal(accepted.statusCode, 200);
+          assert.equal(
+            (accepted.content!.data as Record<string, unknown>)[
+              SETTINGS.notifications.heartbeat_url
+            ],
+            value == null ? null : `${new URL(value).origin}/•••`,
+          );
         }
 
         for (const value of [

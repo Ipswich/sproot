@@ -16,7 +16,7 @@ import type {
 const TABLE = "notification_deliveries";
 
 /** Statuses of messages that were, or will be, handed to Apprise. */
-const CAP_STATUSES: NotificationDeliveryStatus[] = ["pending", "sent", "failed"];
+const CAP_STATUSES: NotificationDeliveryStatus[] = ["pending", "sending", "sent", "failed"];
 
 type NotificationDeliveryRow = {
   id: number;
@@ -95,16 +95,43 @@ export class NotificationDeliveriesRepository
   async supersedePendingAsync(
     notificationActionId: number,
     notificationDestinationId: number,
+    kinds: NotificationDeliveryKind[],
+    notificationEpisodeId?: number | null,
   ): Promise<SDBNotificationDelivery[]> {
-    const rows = await this.connection(TABLE)
+    const builder = this.connection(TABLE)
       .where({
         notification_action_id: notificationActionId,
         notification_destination_id: notificationDestinationId,
         status: "pending",
       })
-      .update({ status: "superseded" })
-      .returning("*");
+      .whereIn("kind", kinds);
+    if (notificationEpisodeId === null) {
+      builder.whereNull("notification_episode_id");
+    } else if (notificationEpisodeId !== undefined) {
+      builder.where("notification_episode_id", notificationEpisodeId);
+    }
+    const rows = await builder.update({ status: "superseded" }).returning("*");
     return (rows as NotificationDeliveryRow[]).map(toDelivery);
+  }
+
+  async hasPendingAsync(
+    notificationActionId: number,
+    notificationDestinationId: number,
+    kind: NotificationDeliveryKind,
+    notificationEpisodeId: number | null,
+  ): Promise<boolean> {
+    const builder = this.connection(TABLE).where({
+      notification_action_id: notificationActionId,
+      notification_destination_id: notificationDestinationId,
+      status: "pending",
+      kind,
+    });
+    if (notificationEpisodeId === null) {
+      builder.whereNull("notification_episode_id");
+    } else {
+      builder.where("notification_episode_id", notificationEpisodeId);
+    }
+    return (await builder.first("id")) != null;
   }
 
   async countTowardCapAsync(notificationDestinationId: number, since: Date): Promise<number> {
@@ -128,20 +155,32 @@ export class NotificationDeliveriesRepository
     return row != null;
   }
 
-  async getDueAsync(now: Date, limit: number): Promise<SDBNotificationDelivery[]> {
-    const rows = await this.connection<NotificationDeliveryRow>(TABLE)
+  async claimDueAsync(now: Date, limit: number): Promise<SDBNotificationDelivery[]> {
+    const due = this.connection(TABLE)
+      .select("id")
       .where("status", "pending")
       .where("next_attempt_at", "<=", now)
       .orderBy("next_attempt_at", "asc")
       .orderBy("id", "asc")
       .limit(limit)
-      .select("*");
-    return (rows as NotificationDeliveryRow[]).map(toDelivery);
+      .forUpdate()
+      .skipLocked();
+    const rows = (await this.connection(TABLE)
+      .whereIn("id", due)
+      .update({ status: "sending" })
+      .returning("*")) as NotificationDeliveryRow[];
+    return rows
+      .map(toDelivery)
+      .sort((a, b) => a.nextAttemptAt.getTime() - b.nextAttemptAt.getTime() || a.id - b.id);
+  }
+
+  async requeueSendingAsync(): Promise<number> {
+    return this.connection(TABLE).where("status", "sending").update({ status: "pending" });
   }
 
   async markSentAsync(id: number, sentAt: Date, attempts: number): Promise<void> {
     await this.connection(TABLE)
-      .where("id", id)
+      .where({ id, status: "sending" })
       .update({ status: "sent", sent_at: sentAt, attempts, last_error: null });
   }
 
@@ -151,15 +190,24 @@ export class NotificationDeliveriesRepository
     nextAttemptAt: Date,
     error: string,
   ): Promise<void> {
-    await this.connection(TABLE)
-      .where("id", id)
-      .update({ attempts, next_attempt_at: nextAttemptAt, last_error: error });
+    await this.connection(TABLE).where({ id, status: "sending" }).update({
+      status: "pending",
+      attempts,
+      next_attempt_at: nextAttemptAt,
+      last_error: error,
+    });
   }
 
   async markFailedAsync(id: number, attempts: number, error: string): Promise<void> {
     await this.connection(TABLE)
-      .where("id", id)
+      .where({ id, status: "sending" })
       .update({ status: "failed", attempts, last_error: error });
+  }
+
+  async markCancelledAsync(id: number, reason: string): Promise<void> {
+    await this.connection(TABLE)
+      .where({ id, status: "sending" })
+      .update({ status: "cancelled", last_error: reason });
   }
 
   async expirePendingAsync(createdBefore: Date): Promise<SDBNotificationDelivery[]> {
@@ -193,7 +241,7 @@ export class NotificationDeliveriesRepository
 
   async purgeAsync(retention: string): Promise<number> {
     return this.connection(TABLE)
-      .whereNot("status", "pending")
+      .whereNotIn("status", ["pending", "sending"])
       .andWhereRaw("created_at < now() - ?::interval", [retention])
       .delete();
   }

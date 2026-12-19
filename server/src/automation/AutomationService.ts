@@ -13,7 +13,7 @@ import { DateRangeCondition } from "./conditions/DateRangeCondition";
 import { SensorList } from "../sensors/list/SensorList";
 import winston from "winston";
 import { IEventBus } from "../eventbus/IEventBus";
-import { AutomationsTriggeredEvent } from "../eventbus/events/automations/AutomationsTriggeredEvent";
+import { AutomationsEvaluatedEvent } from "../eventbus/events/automations/AutomationsEvaluatedEvent";
 import {
   NotificationActionDeletedEvent,
   NotificationActionAddedEvent,
@@ -164,7 +164,7 @@ class AutomationService {
    * Central evaluation entry point - evaluates all automations and emits events.
    */
   async evaluateAllAutomationsAsync(now: Date): Promise<void> {
-    const evaluatedAutomations: Array<{
+    const triggeredAutomations: Array<{
       automation: Automation;
       payload: IAutomationEventPayload;
     }> = [];
@@ -199,20 +199,20 @@ class AutomationService {
         if (!wasTriggered) {
           newlyTriggeredIds.push(automation.id);
         }
-        evaluatedAutomations.push({ automation, payload });
+        triggeredAutomations.push({ automation, payload });
       }
     }
 
     this.#lastEvaluated = evaluated;
     this.#lastEvaluatedAt = now;
-    recordAutomationEvaluation(elapsedSeconds(), evaluatedAutomations.length, newlyTriggeredIds);
+    recordAutomationEvaluation(elapsedSeconds(), triggeredAutomations.length, newlyTriggeredIds);
 
     const triggeredAutomationsMap = new Map(
-      evaluatedAutomations.map((e) => [e.automation.id, e.payload]),
+      triggeredAutomations.map((e) => [e.automation.id, e.payload]),
     );
     const publishAsync = () =>
       this.#eventBus.publishAsync(
-        new AutomationsTriggeredEvent({ triggered: triggeredAutomationsMap, evaluated }, now),
+        new AutomationsEvaluatedEvent({ triggered: triggeredAutomationsMap, evaluated }, now),
       );
 
     if (stateChanges.length === 0) {

@@ -14,6 +14,7 @@ describe("redactSensitiveFields", () => {
       clientSecret: "s",
       appriseUrl: "pover://user@token",
       apprise_url: "pover://user@token",
+      "notifications.heartbeat_url": "https://hc-ping.com/check",
     };
 
     assert.deepEqual(redactSensitiveFields(body), {
@@ -27,6 +28,7 @@ describe("redactSensitiveFields", () => {
       clientSecret: REDACTED,
       appriseUrl: REDACTED,
       apprise_url: REDACTED,
+      "notifications.heartbeat_url": REDACTED,
     });
   });
 

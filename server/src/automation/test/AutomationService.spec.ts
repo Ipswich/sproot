@@ -6,7 +6,7 @@ import { OutputList } from "../../outputs/list/OutputList";
 import winston from "winston";
 import { MemoryEventBus } from "../../eventbus/MemoryEventBus";
 import { Events } from "../../eventbus/events/Events";
-import { AutomationsTriggeredEvent } from "../../eventbus/events/automations/AutomationsTriggeredEvent";
+import { AutomationsEvaluatedEvent } from "../../eventbus/events/automations/AutomationsEvaluatedEvent";
 import { createConditionsRepositoryStub, DeepStubbed, notificationAction } from "../../test/stubs";
 import type { IAutomationsRepository } from "../../database/repositories/automations/IAutomationsRepository";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
@@ -62,9 +62,9 @@ describe("AutomationService", () => {
 
   const captureNextTriggeredEvent = async (
     action: () => Promise<void>,
-  ): Promise<AutomationsTriggeredEvent> => {
-    const eventPromise = new Promise<AutomationsTriggeredEvent>((resolve) => {
-      const unsubscribe = eventBus.subscribe(Events.AUTOMATIONS_TRIGGERED_EVENT, (event) => {
+  ): Promise<AutomationsEvaluatedEvent> => {
+    const eventPromise = new Promise<AutomationsEvaluatedEvent>((resolve) => {
+      const unsubscribe = eventBus.subscribe(Events.AUTOMATIONS_EVALUATED_EVENT, (event) => {
         unsubscribe();
         resolve(event);
       });
@@ -609,13 +609,13 @@ describe("AutomationService", () => {
 
     it("handles the triggered event inside the evaluation span", async () => {
       const service = await createServiceAsync(createSensorList(() => "30"));
-      eventBus.subscribe(Events.AUTOMATIONS_TRIGGERED_EVENT, () => {});
+      eventBus.subscribe(Events.AUTOMATIONS_EVALUATED_EVENT, () => {});
 
       await service.evaluateAllAutomationsAsync(new Date());
 
       const [evaluation] = await telemetry.getFinishedSpansAsync(AUTOMATION_EVALUATION_SPAN);
       const [handler] = await telemetry.getFinishedSpansAsync(
-        eventHandlerSpanName(Events.AUTOMATIONS_TRIGGERED_EVENT),
+        eventHandlerSpanName(Events.AUTOMATIONS_EVALUATED_EVENT),
       );
       assert.equal(handler!.parentSpanContext?.spanId, evaluation!.spanContext().spanId);
     });

@@ -4,6 +4,7 @@ import { INotificationDeliveryStatus } from "@sproot/common/notifications/INotif
 import { ISprootDB } from "../../../../database/ISprootDB";
 import { AppriseClient } from "../../../../notifications/AppriseClient";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
+import { serviceUnavailable, success } from "./Responses";
 
 const RECENT_FAILURE_WINDOW_MS = 86_400_000;
 
@@ -35,16 +36,8 @@ export async function getAsync(
         lastFailedAt: failure.lastFailedAt.toISOString(),
       })),
     };
-    return { statusCode: 200, content: { data }, ...res.locals["defaultProperties"] };
+    return success(res, 200, data);
   } catch (error) {
-    return {
-      statusCode: 503,
-      error: {
-        name: "Service Unreachable",
-        url: req.originalUrl,
-        details: [(error as Error).message],
-      },
-      ...res.locals["defaultProperties"],
-    };
+    return serviceUnavailable(req, res, "Failed to retrieve notification status", error);
   }
 }

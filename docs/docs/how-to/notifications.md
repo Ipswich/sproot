@@ -138,6 +138,8 @@ Placeholders are filled in for messages sent to destinations. The notification c
 | All condition summaries when triggered | `{{trigger.conditions}}` | as above, from when it triggered           |
 | All condition summaries when resolved  | `{{resolve.conditions}}` | as above, from when it resolved            |
 
+A condition on an on/off output, such as a relay, is summarized by the state it asks for, for example "Fan is off (met when on)". A condition that either state meets reads "always met", and one that neither meets reads "never met".
+
 **Insert value** also lists, for each sensor and output condition of the automation, its summary, its current value, its threshold, and its values when the notification triggered and when it resolved. It lists every sensor reading and every output as well, whether or not the automation uses them.
 
 The "when resolved" values are empty until the notification resolves, so they belong in the resolve message. They hold the readings from the moment the conditions cleared; `{{conditions}}` in a resolve message holds the readings once **Resolved once clear for** has passed.
@@ -157,7 +159,7 @@ Real sensors are noisy. A temperature hovering right at the threshold would othe
 - **Wait before notifying**: the conditions must hold this long before the notification triggers. Use it to ignore a brief dip.
 - **Quiet time between notifications**: after a notification triggers, another trigger within this time waits until it is over, and is then sent only if the conditions still hold.
 - **Notify when it resolves**: send a message when the conditions stop holding. It is only sent if the trigger was sent.
-- **Resolved once clear for**: the conditions must stay clear this long before the notification counts as resolved. A brief recovery doesn't end it.
+- **Resolved once clear for**: the conditions must stay clear this long before the notification counts as resolved. A brief recovery doesn't end it. The resolve time recorded, and shown by `{{resolve.time}}`, is when the conditions stopped holding, not when the message was sent.
 - **Remind while it stays active**: send a "Still active" reminder at this interval for as long as the conditions hold.
 
 For example, a notification with the subject "Frost watch" that waits 5 minutes, resolves after 10 minutes clear, and reminds every 2 hours:
@@ -172,9 +174,11 @@ For example, a notification with the subject "Frost watch" that waits 5 minutes,
 
 A notification is only as good as the readings behind it. If a sensor stops reporting, for example because it lost power or its subcontroller dropped off the network, Sproot can't tell whether the conditions are met.
 
-When readings a notification depends on are older than the **Readings are out of date after** setting, or missing, Sproot sends one **Data unavailable** message to the notification's destinations, and does not trigger or resolve the notification while the data is missing. When readings return, it sends **Data restored** and carries on.
+When readings a notification depends on are older than the **Readings are out of date after** setting, or a sensor has no reading at all, Sproot sends one **Data unavailable** message to the notification's destinations, and does not trigger or resolve the notification while the data is missing. When readings return, it sends **Data restored** and carries on.
 
-A triggered notification stays triggered if only conditions that weren't met lose their data, since those didn't cause it.
+Sproot only treats data as unavailable when it could change the outcome. If the readings it still has settle whether the conditions are met, it goes by those. For example, with "bench below 2°C **and** greenhouse below 5°C", a current bench reading of 10°C means the notification is clear, whatever the greenhouse sensor would say.
+
+"Data unavailable" and "Data restored" are sent as soon as the data changes, without the notification's waiting and quiet times. A sensor that reports only about as often as the **Readings are out of date after** setting can send a pair of them each time it crosses that limit, so set the limit well above how often your slowest sensor reports. If "Data restored" is ready before "Data unavailable" has gone out, neither is sent.
 
 For the first two minutes after Sproot starts, missing data is ignored, so a restart doesn't send a burst of "data unavailable" messages while sensors take their first readings.
 
@@ -185,11 +189,15 @@ For the first two minutes after Sproot starts, missing data is ignored, so a res
 | Status     | Meaning                                                                   |
 | ---------- | ------------------------------------------------------------------------- |
 | pending    | Waiting to be sent, or to be tried again.                                 |
+| sending    | Being handed to Apprise.                                                  |
 | sent       | Apprise accepted it.                                                      |
 | failed     | It could not be delivered.                                                |
 | expired    | It waited too long to be worth sending.                                   |
 | superseded | A newer message for the same notification replaced it before it was sent. |
 | suppressed | The destination's hourly limit was reached.                               |
+| cancelled  | Its destination was turned off or deleted before it was sent.             |
+
+A message replaces only the unsent messages it makes out of date: a resolve replaces its own trigger and reminders, and a reminder replaces an earlier reminder. If a trigger hasn't gone out by the time its resolve is ready, neither is sent. A trigger is never replaced by a "data unavailable" message, and a message already being sent is never replaced.
 
 When a message can't be sent, Sproot tries again after 30 seconds, then waits twice as long each time, up to 15 minutes between tries. A message the service rejects outright, such as one with a wrong address, fails at once. When destinations have failed recently, the top of the Notifications page says so.
 
@@ -199,7 +207,7 @@ Notifications can only tell you about a problem while Sproot is running. If the 
 
 Sproot only sends the heartbeat while its automations are running. If they stop running for two minutes, the heartbeat stops too, even if the server is still up.
 
-Set the address under **Settings → Notifications → Heartbeat URL**. Leave it empty to send no heartbeat. Sproot sends a `GET` request to it.
+Set the address under **Settings → Notifications → Heartbeat URL**. Leave it empty to send no heartbeat. Sproot sends a `GET` request to it. Once saved, the address is stored encrypted and only its start is shown again. To change it, enter a new one; to stop the heartbeat, press **Remove**.
 
 ### Healthchecks.io
 
@@ -222,6 +230,6 @@ Treat the heartbeat URL like a password: anyone who has it can send heartbeats f
 
 - **Heartbeat URL**: see [Heartbeat](#heartbeat).
 - **Temperatures in messages**: °C or °F, for temperatures filled into messages.
-- **Readings are out of date after**: how old a reading can be before a notification treats its data as unavailable. The default is 10 minutes. **Never** turns the check off.
+- **Readings are out of date after**: how old a reading can be before a notification treats its data as unavailable. The default is 10 minutes. **Never** turns off the age check, but a sensor with no reading at all still counts as unavailable.
 - **Drop undelivered messages after**: a message that couldn't be sent for this long is dropped instead of arriving late. The default is 1 hour.
 - **Keep notification history for**: how long Sproot keeps records of when notifications triggered and resolved. The default is 90 days.

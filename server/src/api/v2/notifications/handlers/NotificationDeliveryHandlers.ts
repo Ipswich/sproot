@@ -9,6 +9,7 @@ import {
 import { ISprootDB } from "../../../../database/ISprootDB";
 import type { NotificationDeliveryQuery } from "../../../../database/repositories/notifications/INotificationDeliveriesRepository";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
+import { badRequest, serviceUnavailable, success } from "./Responses";
 
 const DEFAULT_LIMIT = 100;
 const MAX_LIMIT = 500;
@@ -70,30 +71,19 @@ export async function getAsync(
 ): Promise<SuccessResponse | ErrorResponse> {
   const { query, errors } = parseQuery(request.query);
   if (errors.length > 0) {
-    return {
-      statusCode: 400,
-      error: { name: "Bad Request", url: request.originalUrl, details: errors },
-      ...response.locals["defaultProperties"],
-    };
+    return badRequest(request, response, errors);
   }
 
   const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
   try {
     const deliveries = await sprootDB.notificationDeliveries.getAsync(query);
-    return {
-      statusCode: 200,
-      content: { data: deliveries.map(toApiDelivery) },
-      ...response.locals["defaultProperties"],
-    };
+    return success(response, 200, deliveries.map(toApiDelivery));
   } catch (error) {
-    return {
-      statusCode: 503,
-      error: {
-        name: "Service Unreachable",
-        url: request.originalUrl,
-        details: [(error as Error).message],
-      },
-      ...response.locals["defaultProperties"],
-    };
+    return serviceUnavailable(
+      request,
+      response,
+      "Failed to retrieve notification deliveries",
+      error,
+    );
   }
 }

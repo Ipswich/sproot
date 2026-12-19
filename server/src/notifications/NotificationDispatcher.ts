@@ -6,15 +6,42 @@ import {
   NotificationMessage,
 } from "../automation/notifications/NotificationSink";
 import { NotificationMessageRenderer } from "../automation/notifications/NotificationMessageRenderer";
+import { NotificationMessageKind } from "../automation/notifications/NotificationStateMachine";
 import { MAX_TITLE_LENGTH, maxBodyLengthFor, truncate } from "./MessageLength";
 
 const HOUR_MS = 3_600_000;
 
 /**
+ * The kinds of unsent message a new message replaces, whether only those of its own episode, and
+ * the replaced kind that drops the new message along with it. A data notice never replaces a
+ * trigger, reminder or resolve, nor the other way round.
+ */
+const REPLACES: Record<
+  NotificationMessageKind,
+  {
+    kinds: NotificationMessageKind[];
+    sameEpisode: boolean;
+    cancelsWith: NotificationMessageKind | null;
+  }
+> = {
+  triggered: { kinds: [], sameEpisode: true, cancelsWith: null },
+  renotify: { kinds: ["renotify"], sameEpisode: true, cancelsWith: null },
+  resolved: { kinds: ["triggered", "renotify"], sameEpisode: true, cancelsWith: "triggered" },
+  data_unavailable: { kinds: [], sameEpisode: false, cancelsWith: null },
+  data_restored: {
+    kinds: ["data_unavailable"],
+    sameEpisode: false,
+    cancelsWith: "data_unavailable",
+  },
+};
+
+/**
  * Queues a message for each of its action's destinations that is enabled and accepts its
- * severity. A newer message for the same action and destination replaces one still pending; a
- * resolve that replaces its episode's unsent trigger is dropped with it. A destination past its
- * hourly cap records the message as suppressed, and gets one notice that the cap was reached.
+ * severity. A newer message replaces the unsent ones it makes out of date (see `REPLACES`); a
+ * resolve that replaces its episode's unsent trigger is dropped with it, as is a "data restored"
+ * that replaces an unsent "data unavailable", and a reminder is dropped while its episode's trigger
+ * is unsent. A message already being sent is never replaced. A destination past its hourly cap
+ * records the message as suppressed, and gets one notice that the cap was reached.
  */
 export class NotificationDispatcher implements INotificationSink {
   readonly #isDeliveryEnabled: () => boolean;
@@ -51,16 +78,7 @@ export class NotificationDispatcher implements INotificationSink {
       ) {
         continue;
       }
-      const superseded = await transaction.notificationDeliveries.supersedePendingAsync(
-        message.action.id,
-        destination.id,
-      );
-      const replacesUnsentTrigger =
-        message.kind === "resolved" &&
-        superseded.some(
-          (delivery) =>
-            delivery.kind === "triggered" && delivery.notificationEpisodeId === message.episodeId,
-        );
+      const dropped = await this.#replaceUnsentAsync(transaction, message, destination.id);
       const overCap =
         (await transaction.notificationDeliveries.countTowardCapAsync(destination.id, hourAgo)) >=
         destination.maxPerHour;
@@ -76,14 +94,14 @@ export class NotificationDispatcher implements INotificationSink {
           maxBodyLengthFor(destination.scheme, destination.maxBodyLength),
         ),
         severity: rendered.severity,
-        status: replacesUnsentTrigger ? "superseded" : overCap ? "suppressed" : "pending",
+        status: dropped ? "superseded" : overCap ? "suppressed" : "pending",
         nextAttemptAt: now,
         createdAt: now,
       });
 
       if (
         overCap &&
-        !replacesUnsentTrigger &&
+        !dropped &&
         !(await transaction.notificationDeliveries.hasRateLimitNoticeSinceAsync(
           destination.id,
           hourAgo,
@@ -92,6 +110,37 @@ export class NotificationDispatcher implements INotificationSink {
         await this.#enqueueRateLimitNoticeAsync(transaction, destination, now);
       }
     }
+  }
+
+  /** Supersedes the unsent messages `message` replaces, and returns whether `message` is dropped too. */
+  async #replaceUnsentAsync(
+    transaction: ISprootTransaction,
+    message: NotificationMessage,
+    destinationId: number,
+  ): Promise<boolean> {
+    const deliveries = transaction.notificationDeliveries;
+    if (
+      message.kind === "renotify" &&
+      (await deliveries.hasPendingAsync(
+        message.action.id,
+        destinationId,
+        "triggered",
+        message.episodeId,
+      ))
+    ) {
+      return true;
+    }
+    const { kinds, sameEpisode, cancelsWith } = REPLACES[message.kind];
+    if (kinds.length === 0) {
+      return false;
+    }
+    const superseded = await deliveries.supersedePendingAsync(
+      message.action.id,
+      destinationId,
+      kinds,
+      sameEpisode ? message.episodeId : undefined,
+    );
+    return superseded.some((delivery) => delivery.kind === cancelsWith);
   }
 
   async #enqueueRateLimitNoticeAsync(

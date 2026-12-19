@@ -56,6 +56,7 @@ describe("NotificationDeliveryWorker.ts", function () {
   beforeEach(function () {
     apprise.requests.length = 0;
     apprise.notifyStatus = 200;
+    apprise.responseDelayMs = 0;
   });
 
   function setup(
@@ -64,11 +65,13 @@ describe("NotificationDeliveryWorker.ts", function () {
     maxDeliveryAge: string | null = "1 hour",
   ) {
     const deliveries = {
-      getDueAsync: sinon.stub().resolves(due),
+      requeueSendingAsync: sinon.stub().resolves(0),
+      claimDueAsync: sinon.stub().resolves(due),
       expirePendingAsync: sinon.stub().resolves([]),
       markSentAsync: sinon.stub().resolves(),
       markRetryAsync: sinon.stub().resolves(),
       markFailedAsync: sinon.stub().resolves(),
+      markCancelledAsync: sinon.stub().resolves(),
     };
     const db = {
       notificationDeliveries: deliveries,
@@ -127,28 +130,71 @@ describe("NotificationDeliveryWorker.ts", function () {
     assert.notInclude(deliveries.markFailedAsync.firstCall.args[2], "secret");
   });
 
-  it("fails a message whose destination is disabled or must be entered again, without sending", async function () {
+  it("cancels a message whose destination is disabled or deleted, without sending", async function () {
     const { deliveries, worker } = setup(
       [
         delivery({ id: 1, notificationDestinationId: 1 }),
-        delivery({ id: 2, notificationDestinationId: 2 }),
+        delivery({ id: 2, notificationDestinationId: 9 }),
       ],
-      [
-        { ...DESTINATION, enabled: false },
-        { ...DESTINATION, id: 2, appriseUrl: null },
-      ],
+      [{ ...DESTINATION, enabled: false }],
     );
 
     await worker.runAsync(NOW);
 
     assert.isEmpty(apprise.requests);
-    assert.deepEqual(
-      deliveries.markFailedAsync.getCalls().map((call) => call.args),
+    assert.isTrue(deliveries.markFailedAsync.notCalled);
+    assert.sameDeepMembers(
+      deliveries.markCancelledAsync.getCalls().map((call) => call.args),
       [
-        [1, 0, "The destination is disabled."],
-        [2, 0, "The destination's Apprise URL could not be decrypted and must be entered again."],
+        [1, "The destination is disabled."],
+        [2, "The destination was deleted."],
       ],
     );
+  });
+
+  it("fails a message whose destination must be entered again, without sending", async function () {
+    const { deliveries, worker } = setup([delivery()], [{ ...DESTINATION, appriseUrl: null }]);
+
+    await worker.runAsync(NOW);
+
+    assert.isEmpty(apprise.requests);
+    assert.deepEqual(deliveries.markFailedAsync.firstCall.args, [
+      1,
+      0,
+      "The destination's Apprise URL could not be decrypted and must be entered again.",
+    ]);
+  });
+
+  it("requeues messages left sending on its first run only", async function () {
+    const { deliveries, worker } = setup([]);
+
+    await worker.runAsync(NOW);
+    await worker.runAsync(NOW);
+
+    assert.isTrue(deliveries.requeueSendingAsync.calledOnce);
+    assert.isTrue(deliveries.requeueSendingAsync.calledBefore(deliveries.claimDueAsync));
+  });
+
+  it("sends to each destination in parallel, one message at a time per destination", async function () {
+    apprise.responseDelayMs = 100;
+    const { deliveries, worker } = setup(
+      [
+        delivery({ id: 1, notificationDestinationId: 1, title: "a1" }),
+        delivery({ id: 2, notificationDestinationId: 1, title: "a2" }),
+        delivery({ id: 3, notificationDestinationId: 2, title: "b1" }),
+        delivery({ id: 4, notificationDestinationId: 2, title: "b2" }),
+      ],
+      [DESTINATION, { ...DESTINATION, id: 2 }],
+    );
+
+    await worker.runAsync(NOW);
+
+    const titles = apprise.requests.map(
+      (request) => (request.body as Record<string, unknown>)["title"],
+    );
+    assert.sameMembers(titles.slice(0, 2), ["a1", "b1"]);
+    assert.sameMembers(titles.slice(2), ["a2", "b2"]);
+    assert.equal(deliveries.markSentAsync.callCount, 4);
   });
 
   it("expires messages older than the maximum delivery age before sending", async function () {
@@ -159,7 +205,7 @@ describe("NotificationDeliveryWorker.ts", function () {
     assert.deepEqual(deliveries.expirePendingAsync.firstCall.args, [
       new Date(NOW.getTime() - 3_600_000),
     ]);
-    assert.isTrue(deliveries.expirePendingAsync.calledBefore(deliveries.getDueAsync));
+    assert.isTrue(deliveries.expirePendingAsync.calledBefore(deliveries.claimDueAsync));
   });
 
   it("expires nothing when there is no maximum delivery age", async function () {

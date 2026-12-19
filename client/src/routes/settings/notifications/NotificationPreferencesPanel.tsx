@@ -97,9 +97,9 @@ export default function NotificationPreferencesPanel() {
 function PreferencesForm({ saved }: { saved: NotificationSettings }) {
   const queryClient = useQueryClient();
   const [values, setValues] = useState<NotificationSettings>(saved);
-  const [heartbeatInput, setHeartbeatInput] = useState(
-    saved["notifications.heartbeat_url"] ?? "",
-  );
+  const savedHeartbeat = saved["notifications.heartbeat_url"];
+  const [heartbeatInput, setHeartbeatInput] = useState("");
+  const [removeHeartbeat, setRemoveHeartbeat] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(
     null,
   );
@@ -107,7 +107,11 @@ function PreferencesForm({ saved }: { saved: NotificationSettings }) {
   const current: NotificationSettings = {
     ...values,
     "notifications.heartbeat_url":
-      heartbeatInput.trim() === "" ? null : heartbeatInput.trim(),
+      heartbeatInput.trim() !== ""
+        ? heartbeatInput.trim()
+        : removeHeartbeat
+          ? null
+          : savedHeartbeat,
   };
   const changes = Object.fromEntries(
     Object.entries(current).filter(
@@ -145,13 +149,37 @@ function PreferencesForm({ saved }: { saved: NotificationSettings }) {
           <TextInput
             label="Heartbeat URL"
             description="Sproot opens this address every minute while its automations are running. Point it at a service such as healthchecks.io or Uptime Kuma, which alerts you when the pings stop: after a power cut, a network outage or a crash, when Sproot cannot send anything itself."
-            placeholder="https://hc-ping.com/your-check-id"
+            placeholder={
+              savedHeartbeat != null && !removeHeartbeat
+                ? "Enter a new URL to replace the saved one"
+                : "https://hc-ping.com/your-check-id"
+            }
             value={heartbeatInput}
             onChange={(event) => setHeartbeatInput(event.currentTarget.value)}
           />
-          <Text size="xs" c="dimmed">
-            Leave empty to send no heartbeat.
-          </Text>
+          {savedHeartbeat != null && !removeHeartbeat ? (
+            <Group gap="xs">
+              <Text size="xs" c="dimmed">
+                Pinging {savedHeartbeat}. The full address is not shown again
+                after it is saved.
+              </Text>
+              <Button
+                size="compact-xs"
+                variant="subtle"
+                color="red"
+                onClick={() => {
+                  setHeartbeatInput("");
+                  setRemoveHeartbeat(true);
+                }}
+              >
+                Remove
+              </Button>
+            </Group>
+          ) : (
+            <Text size="xs" c="dimmed">
+              Leave empty to send no heartbeat.
+            </Text>
+          )}
         </Stack>
 
         <Stack gap={4}>

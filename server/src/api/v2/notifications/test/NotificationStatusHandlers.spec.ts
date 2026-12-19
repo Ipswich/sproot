@@ -89,6 +89,9 @@ describe("NotificationStatusHandlers.ts", function () {
     const response = (await getAsync(req, res)) as ErrorResponse;
 
     assert.equal(response.statusCode, 503);
-    assert.deepEqual(response.error.details, ["Database down"]);
+    assert.deepEqual(response.error.details, [
+      "Failed to retrieve notification status: Database down",
+    ]);
+    assert.equal(response.error.name, "Service Unavailable");
   });
 });

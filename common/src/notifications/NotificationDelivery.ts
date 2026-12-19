@@ -13,16 +13,20 @@ export type NotificationDeliveryKind = (typeof NOTIFICATION_DELIVERY_KINDS)[numb
 
 export const NOTIFICATION_DELIVERY_STATUSES = [
   "pending",
+  "sending",
   "sent",
   "failed",
   "expired",
   "superseded",
   "suppressed",
+  "cancelled",
 ] as const;
 
 /**
- * pending: waiting to be sent or retried. superseded: a newer message for the same action and
- * destination replaced it before it was sent. suppressed: the destination's hourly cap was reached.
+ * pending: waiting to be sent or retried. sending: being handed to Apprise. superseded: a newer
+ * message for the same action and destination replaced it before it was sent. suppressed: the
+ * destination's hourly cap was reached. cancelled: its destination was disabled or deleted before
+ * it was sent.
  */
 export type NotificationDeliveryStatus = (typeof NOTIFICATION_DELIVERY_STATUSES)[number];
 

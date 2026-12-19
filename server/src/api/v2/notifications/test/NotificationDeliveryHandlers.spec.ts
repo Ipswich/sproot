@@ -71,7 +71,7 @@ describe("NotificationDeliveryHandlers.ts", function () {
   it("returns 400 for invalid filters", async function () {
     const stub = sinon.stub();
     const { req, res } = createRequest(
-      { notificationDestinationId: "one", status: "sending", limit: "0" },
+      { notificationDestinationId: "one", status: "queued", limit: "0" },
       stub,
     );
 
@@ -80,7 +80,7 @@ describe("NotificationDeliveryHandlers.ts", function () {
     assert.equal(response.statusCode, 400);
     assert.deepEqual(response.error.details, [
       "notificationDestinationId must be a positive integer.",
-      "status must be one of pending, sent, failed, expired, superseded, suppressed.",
+      "status must be one of pending, sending, sent, failed, expired, superseded, suppressed, cancelled.",
       "limit must be an integer from 1 to 500.",
     ]);
     assert.isTrue(stub.notCalled);
@@ -92,6 +92,9 @@ describe("NotificationDeliveryHandlers.ts", function () {
     const response = (await getAsync(req, res)) as ErrorResponse;
 
     assert.equal(response.statusCode, 503);
-    assert.deepEqual(response.error.details, ["Database unreachable"]);
+    assert.deepEqual(response.error.details, [
+      "Failed to retrieve notification deliveries: Database unreachable",
+    ]);
+    assert.equal(response.error.name, "Service Unavailable");
   });
 });

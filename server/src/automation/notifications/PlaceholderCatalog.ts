@@ -3,11 +3,11 @@ import { SDBSensorCondition } from "@sproot/common/database/SDBSensorCondition";
 import { INotificationPlaceholder } from "@sproot/common/notifications/NotificationPlaceholder";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import type { TemperatureUnit } from "../../database/settings/SettingsSchema";
-import { formatReading, OPERATOR_TEXT } from "./TemplateRenderer";
+import { describeOnOffCondition, formatReading, OPERATOR_TEXT } from "./TemplateRenderer";
 
 export interface PlaceholderCatalogInput {
   sensors: { id: number; name: string; readingTypes: ReadingType[] }[];
-  outputs: { id: number; name: string }[];
+  outputs: { id: number; name: string; isPwm: boolean }[];
   sensorConditions: SDBSensorCondition[];
   outputConditions: SDBOutputCondition[];
   temperatureUnit: TemperatureUnit;
@@ -75,6 +75,10 @@ const GENERAL: INotificationPlaceholder[] = [
 export function buildPlaceholderCatalog(
   input: PlaceholderCatalogInput,
 ): INotificationPlaceholder[] {
+  const onOffOutputIds = new Set(
+    input.outputs.filter((output) => !output.isPwm).map((output) => output.id),
+  );
+  const isOnOff = (outputId: number) => onOffOutputIds.has(outputId);
   const conditions = [
     ...input.sensorConditions.map((condition) => ({
       reference: `condition:sensor:${condition.id}`,
@@ -82,7 +86,9 @@ export function buildPlaceholderCatalog(
     })),
     ...input.outputConditions.map((condition) => ({
       reference: `condition:output:${condition.id}`,
-      label: `${condition.outputName} ${OPERATOR_TEXT[condition.operator]} ${condition.comparisonValue}%`,
+      label: isOnOff(condition.outputId)
+        ? `${condition.outputName} ${describeOnOffCondition(condition.operator, condition.comparisonValue)}`
+        : `${condition.outputName} ${OPERATOR_TEXT[condition.operator]} ${condition.comparisonValue}%`,
     })),
   ];
 

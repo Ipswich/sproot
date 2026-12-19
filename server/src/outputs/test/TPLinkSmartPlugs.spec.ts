@@ -18,7 +18,7 @@ import winston from "winston";
 import { OutputBase } from "../base/OutputBase";
 import { toDbDate } from "../../utils/dateUtils";
 import { MemoryEventBus } from "../../eventbus/MemoryEventBus";
-import { AutomationsTriggeredEvent } from "../../eventbus/events/automations/AutomationsTriggeredEvent";
+import { AutomationsEvaluatedEvent } from "../../eventbus/events/automations/AutomationsEvaluatedEvent";
 import { triggeredPayload } from "../../test/stubs";
 
 const createMockOutputsRepo = (): IOutputsRepository => ({
@@ -659,7 +659,7 @@ describe("tplinkPlug.ts tests", async function () {
 
     const callCountBeforeTrigger = setStatePowerStub.callCount;
     await eventBus.publishAsync(
-      new AutomationsTriggeredEvent(
+      new AutomationsEvaluatedEvent(
         triggeredPayload(
           new Map([
             [

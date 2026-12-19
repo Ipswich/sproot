@@ -1,5 +1,5 @@
 export const Events = {
-  AUTOMATIONS_TRIGGERED_EVENT: "automations.triggered",
+  AUTOMATIONS_EVALUATED_EVENT: "automations.evaluated",
   OUTPUT_ACTION_ADDED_EVENT: "output.action.added",
   OUTPUT_ACTION_DELETED_EVENT: "output.action.deleted",
   NOTIFICATION_ACTION_ADDED_EVENT: "notification.action.added",

@@ -48,12 +48,16 @@ function weekdayEvaluation(result: boolean): IConditionEvaluation {
   };
 }
 
-function payload(anyOf: IConditionEvaluation[]): IAutomationEventPayload {
+function payload(
+  anyOf: IConditionEvaluation[],
+  groups: Partial<IConditionEvaluations> = {},
+  operator: "and" | "or" = "or",
+): IAutomationEventPayload {
   return {
     automationId: 1,
     automationName: "Cold weather",
-    operator: "or",
-    conditions: { allOf: [], anyOf, oneOf: [] },
+    operator,
+    conditions: { allOf: [], anyOf, oneOf: [], ...groups },
   };
 }
 
@@ -137,10 +141,68 @@ describe("NotificationStateMachine.ts tests", () => {
       );
     });
 
-    it("stays triggered when only conditions that were not met are stale", () => {
-      const evaluation = payload([sensorEvaluation(true, at(590)), sensorEvaluation(false, null)]);
-      assert.equal(classifyEvaluation(evaluation, true, now, 300_000), "triggered");
-      assert.equal(classifyEvaluation(evaluation, false, now, 300_000), "unknown");
+    const fresh = (result: boolean) => sensorEvaluation(result, at(590));
+    const stale = (result: boolean) => sensorEvaluation(result, null);
+
+    it("stays triggered when an anyOf condition that is met is current", () => {
+      assert.equal(
+        classifyEvaluation(payload([fresh(true), stale(false)]), true, now, 300_000),
+        "triggered",
+      );
+      assert.equal(
+        classifyEvaluation(payload([fresh(false), stale(true)]), true, now, 300_000),
+        "unknown",
+      );
+    });
+
+    it("is clear when a current allOf condition that is not met rules out a trigger", () => {
+      const evaluation = payload([], { allOf: [fresh(false), stale(true)] }, "and");
+      assert.equal(classifyEvaluation(evaluation, false, now, 300_000), "clear");
+      assert.equal(
+        classifyEvaluation(
+          payload([], { allOf: [fresh(true), stale(true)] }, "and"),
+          true,
+          now,
+          300_000,
+        ),
+        "unknown",
+      );
+    });
+
+    it("is unknown for oneOf when a stale condition could be the second one met", () => {
+      assert.equal(
+        classifyEvaluation(payload([], { oneOf: [fresh(true), stale(false)] }), true, now, 300_000),
+        "unknown",
+      );
+      assert.equal(
+        classifyEvaluation(
+          payload([], { oneOf: [fresh(true), fresh(true), stale(false)] }),
+          false,
+          now,
+          300_000,
+        ),
+        "clear",
+      );
+      assert.equal(
+        classifyEvaluation(
+          payload([], { oneOf: [fresh(false), stale(false)] }),
+          false,
+          now,
+          300_000,
+        ),
+        "unknown",
+      );
+    });
+
+    it("combines groups with the automation's operator", () => {
+      const andOperator = payload([stale(true)], { allOf: [fresh(false)] }, "and");
+      assert.equal(classifyEvaluation(andOperator, false, now, 300_000), "clear");
+
+      const orOperator = payload([stale(false)], { allOf: [fresh(true)] }, "or");
+      assert.equal(classifyEvaluation(orOperator, true, now, 300_000), "triggered");
+
+      const undecided = payload([stale(false)], { allOf: [fresh(false)] }, "or");
+      assert.equal(classifyEvaluation(undecided, false, now, 300_000), "unknown");
     });
 
     it("ignores conditions that have no observed value, such as weekdays", () => {

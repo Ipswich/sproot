@@ -32,22 +32,45 @@ class FakeOutbox {
     return id;
   }
 
-  async supersedePendingAsync(actionId: number, destinationId: number) {
+  async supersedePendingAsync(
+    actionId: number,
+    destinationId: number,
+    kinds: string[],
+    episodeId?: number | null,
+  ) {
     const pending = this.rows.filter(
       (row) =>
         row.notificationActionId === actionId &&
         row.notificationDestinationId === destinationId &&
-        row.status === "pending",
+        row.status === "pending" &&
+        kinds.includes(row.kind) &&
+        (episodeId === undefined || row.notificationEpisodeId === episodeId),
     );
     pending.forEach((row) => (row.status = "superseded"));
     return pending;
+  }
+
+  async hasPendingAsync(
+    actionId: number,
+    destinationId: number,
+    kind: string,
+    episodeId: number | null,
+  ) {
+    return this.rows.some(
+      (row) =>
+        row.notificationActionId === actionId &&
+        row.notificationDestinationId === destinationId &&
+        row.status === "pending" &&
+        row.kind === kind &&
+        row.notificationEpisodeId === episodeId,
+    );
   }
 
   async countTowardCapAsync(destinationId: number, since: Date) {
     return this.rows.filter(
       (row) =>
         row.notificationDestinationId === destinationId &&
-        ["pending", "sent", "failed"].includes(row.status) &&
+        ["pending", "sending", "sent", "failed"].includes(row.status) &&
         row.kind !== "rate_limited" &&
         row.createdAt >= since,
     ).length;
@@ -160,15 +183,73 @@ describe("NotificationDispatcher.ts", function () {
     assert.deepEqual(outbox.summary(), ["3:triggered:superseded", "3:resolved:superseded"]);
   });
 
-  it("replaces a pending message with a newer one for the same action and destination", async function () {
+  it("drops a data restored message along with the unsent data unavailable one", async function () {
     const { outbox, send } = setup([destination({ id: 1 })]);
 
+    await send(message("data_unavailable", [1]));
+    await send(message("data_restored", [1], { episodeId: null }));
+
+    assert.deepEqual(outbox.summary(), [
+      "1:data_unavailable:superseded",
+      "1:data_restored:superseded",
+    ]);
+  });
+
+  it("sends data restored when data unavailable has already gone out", async function () {
+    const { outbox, send } = setup([destination({ id: 1 })]);
+
+    await send(message("data_unavailable", [1]));
+    outbox.rows[0]!.status = "sent";
+    await send(message("data_restored", [1]));
+
+    assert.deepEqual(outbox.summary(), ["1:data_unavailable:sent", "1:data_restored:pending"]);
+  });
+
+  it("never replaces an unsent trigger with a data notice", async function () {
+    const { outbox, send } = setup([destination({ id: 1 })]);
+
+    await send(message("triggered", [1]));
     await send(message("data_unavailable", [1]));
     await send(message("data_restored", [1]));
 
     assert.deepEqual(outbox.summary(), [
+      "1:triggered:pending",
       "1:data_unavailable:superseded",
-      "1:data_restored:pending",
+      "1:data_restored:superseded",
+    ]);
+  });
+
+  it("replaces an unsent reminder with a newer one, and drops a reminder while the trigger is unsent", async function () {
+    const { outbox, send } = setup([destination({ id: 1 })]);
+
+    await send(message("triggered", [1]));
+    await send(message("renotify", [1]));
+    outbox.rows[0]!.status = "sent";
+    await send(message("renotify", [1]));
+    await send(message("renotify", [1]));
+
+    assert.deepEqual(outbox.summary(), [
+      "1:triggered:sent",
+      "1:renotify:superseded",
+      "1:renotify:superseded",
+      "1:renotify:pending",
+    ]);
+  });
+
+  it("replaces only the unsent messages of the resolve's own episode", async function () {
+    const { outbox, send } = setup([destination({ id: 1 })]);
+
+    await send(message("resolved", [1], { episodeId: 2 }));
+    await send(message("triggered", [1], { episodeId: 3 }));
+    outbox.rows[1]!.status = "sent";
+    await send(message("renotify", [1], { episodeId: 3 }));
+    await send(message("resolved", [1], { episodeId: 3 }));
+
+    assert.deepEqual(outbox.summary(), [
+      "1:resolved:pending",
+      "1:triggered:sent",
+      "1:renotify:superseded",
+      "1:resolved:pending",
     ]);
   });
 
@@ -181,14 +262,16 @@ describe("NotificationDispatcher.ts", function () {
     assert.deepEqual(outbox.summary(), ["1:triggered:superseded", "1:resolved:superseded"]);
   });
 
-  it("sends a resolve when its trigger has already gone out", async function () {
-    const { outbox, send } = setup([destination({ id: 1 })]);
+  it("sends a resolve when its trigger has already gone out or is being sent", async function () {
+    for (const status of ["sent", "sending"] as const) {
+      const { outbox, send } = setup([destination({ id: 1 })]);
 
-    await send(message("triggered", [1]));
-    outbox.rows[0]!.status = "sent";
-    await send(message("resolved", [1]));
+      await send(message("triggered", [1]));
+      outbox.rows[0]!.status = status;
+      await send(message("resolved", [1]));
 
-    assert.deepEqual(outbox.summary(), ["1:triggered:sent", "1:resolved:pending"]);
+      assert.deepEqual(outbox.summary(), [`1:triggered:${status}`, "1:resolved:pending"]);
+    }
   });
 
   it("suppresses messages over the hourly cap and sends one notice that it was reached", async function () {

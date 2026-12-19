@@ -58,7 +58,7 @@ export function validateNotificationActionSettings(
     ) {
       settings.resolveContent = resolveContent;
     } else {
-      errors.push("resolveContent must be null or text.");
+      errors.push("Resolve message must be null or text.");
     }
   }
 
@@ -74,11 +74,16 @@ export function validateNotificationActionSettings(
     if (typeof body["notifyOnResolve"] === "boolean") {
       settings.notifyOnResolve = body["notifyOnResolve"];
     } else {
-      errors.push("notifyOnResolve must be a boolean.");
+      errors.push("Notify on resolve must be true or false.");
     }
   }
 
-  for (const key of ["triggerDelaySeconds", "resolveDelaySeconds", "cooldownSeconds"] as const) {
+  const delayLabels = {
+    triggerDelaySeconds: "Trigger delay",
+    resolveDelaySeconds: "Resolve delay",
+    cooldownSeconds: "Cooldown",
+  } as const;
+  for (const [key, label] of Object.entries(delayLabels) as [keyof typeof delayLabels, string][]) {
     const value = body[key];
     if (value === undefined) {
       continue;
@@ -86,7 +91,7 @@ export function validateNotificationActionSettings(
     if (isIntegerBetween(value, 0, MAX_DELAY_SECONDS)) {
       settings[key] = value;
     } else {
-      errors.push(`${key} must be an integer from 0 to ${MAX_DELAY_SECONDS}.`);
+      errors.push(`${label} must be a whole number of seconds from 0 to ${MAX_DELAY_SECONDS}.`);
     }
   }
 
@@ -99,7 +104,7 @@ export function validateNotificationActionSettings(
       settings.renotifySeconds = renotify;
     } else {
       errors.push(
-        `renotifySeconds must be null or an integer from ${MIN_RENOTIFY_SECONDS} to ${MAX_RENOTIFY_SECONDS}.`,
+        `Reminder interval must be null or a whole number of seconds from ${MIN_RENOTIFY_SECONDS} to ${MAX_RENOTIFY_SECONDS}.`,
       );
     }
   }
@@ -113,7 +118,7 @@ export function validateNotificationActionSettings(
     ) {
       settings.destinationIds = [...new Set(destinationIds as number[])].sort((a, b) => a - b);
     } else {
-      errors.push(`destinationIds must be a list of at most ${MAX_DESTINATIONS} destination Ids.`);
+      errors.push(`Destinations must be a list of at most ${MAX_DESTINATIONS} destination Ids.`);
     }
   }
 
@@ -611,6 +616,34 @@ export async function renderAsync(
         ...response.locals["defaultProperties"],
       };
     }
+    if (actionId !== undefined) {
+      const [action] =
+        await sprootDB.automations.actions.notification.getNotificationActionByIdAsync(
+          actionId as number,
+        );
+      if (action == null) {
+        return {
+          statusCode: 404,
+          error: {
+            name: "Not Found",
+            url: request.originalUrl,
+            details: ["Notification action not found."],
+          },
+          ...response.locals["defaultProperties"],
+        };
+      }
+      if (action.automationId !== automation.id) {
+        return {
+          statusCode: 400,
+          error: {
+            name: "Bad Request",
+            url: request.originalUrl,
+            details: [`Notification action ${action.id} belongs to a different automation.`],
+          },
+          ...response.locals["defaultProperties"],
+        };
+      }
+    }
     const now = new Date();
     const evaluation = automationService.getLastEvaluation(automation.id) ?? {
       automationId: automation.id,
@@ -740,7 +773,7 @@ export async function getPlaceholdersAsync(
         }))
         .sort(byName),
       outputs: Object.values(outputList.outputs)
-        .map((output) => ({ id: output.id, name: output.name }))
+        .map((output) => ({ id: output.id, name: output.name, isPwm: output.isPwm }))
         .sort(byName),
       sensorConditions,
       outputConditions,

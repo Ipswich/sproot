@@ -9,7 +9,7 @@ import type { IOutputActionsRepository } from "../../../database/repositories/au
 import { MemoryEventBus } from "../../../eventbus/MemoryEventBus";
 import { OUTPUT_STATE_CHANGES_METRIC } from "../../../telemetry/Metrics";
 import { AUTOMATION_OUTPUT_ACTION_SPAN, OUTPUT_STATE_CHANGE_SPAN } from "../../../telemetry/Spans";
-import { AutomationsTriggeredEvent } from "../../../eventbus/events/automations/AutomationsTriggeredEvent";
+import { AutomationsEvaluatedEvent } from "../../../eventbus/events/automations/AutomationsEvaluatedEvent";
 import { InMemoryTelemetry } from "../../../telemetry/test/InMemoryTelemetry";
 import { OutputBase } from "../OutputBase";
 import { triggeredPayload } from "../../../test/stubs";
@@ -217,7 +217,7 @@ describe("OutputBase automation action telemetry", () => {
 
   async function triggerAutomationAsync(): Promise<void> {
     await output.eventBus.publishAsync(
-      new AutomationsTriggeredEvent(
+      new AutomationsEvaluatedEvent(
         triggeredPayload(
           new Map([
             [

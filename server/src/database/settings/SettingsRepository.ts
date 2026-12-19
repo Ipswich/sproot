@@ -1,6 +1,7 @@
 import type { ISettingsRepository } from "./ISettingsRepository";
+import { decrypt, encrypt } from "@sproot/common/utility/Crypto";
 import type { SettingsKey, SettingsSchema } from "./SettingsSchema";
-import { SETTINGS } from "./SettingsSchema";
+import { SECRET_SETTINGS, SETTINGS } from "./SettingsSchema";
 import { DEFAULTS } from "./SettingsDefaults";
 import { BaseKnexRepository } from "../repositories/utils/BaseKnexRepository";
 import { Knex } from "knex";
@@ -15,7 +16,22 @@ export class SettingsRepository extends BaseKnexRepository implements ISettingsR
     super(connection);
   }
 
-  private encodeValue(value: unknown): unknown {
+  /** Decrypts a secret setting's stored value, or returns null when it cannot be decrypted. */
+  private decodeValue(key: string, value: unknown): unknown {
+    if (!SECRET_SETTINGS.has(key) || typeof value !== "string") {
+      return value;
+    }
+    try {
+      return decrypt(value, process.env["JWT_SECRET"]!);
+    } catch {
+      return null;
+    }
+  }
+
+  private encodeValue(value: unknown, key?: string): unknown {
+    if (key != null && SECRET_SETTINGS.has(key) && typeof value === "string") {
+      return JSON.stringify(encrypt(value, process.env["JWT_SECRET"]!));
+    }
     if (value !== null) {
       return typeof value === "string" ? JSON.stringify(value) : value;
     }
@@ -35,7 +51,7 @@ export class SettingsRepository extends BaseKnexRepository implements ISettingsR
       return undefined;
     }
 
-    return result.value as SettingsSchema[K];
+    return this.decodeValue(key, result.value) as SettingsSchema[K];
   }
 
   async getManyAsync(
@@ -49,7 +65,7 @@ export class SettingsRepository extends BaseKnexRepository implements ISettingsR
     for (const row of result) {
       const key = row.key as SettingsKey;
       if (key in map) {
-        map[key] = row.value as SettingsSchema[SettingsKey];
+        map[key] = this.decodeValue(key, row.value) as SettingsSchema[SettingsKey];
       }
     }
 
@@ -63,7 +79,7 @@ export class SettingsRepository extends BaseKnexRepository implements ISettingsR
     for (const row of result) {
       const key = row.key as SettingsKey;
       if (key in map) {
-        map[key] = row.value as SettingsSchema[SettingsKey];
+        map[key] = this.decodeValue(key, row.value) as SettingsSchema[SettingsKey];
       }
     }
 
@@ -72,7 +88,7 @@ export class SettingsRepository extends BaseKnexRepository implements ISettingsR
 
   async setAsync<K extends SettingsKey>(key: K, value: SettingsSchema[K]): Promise<void> {
     await this.connection("settings")
-      .insert({ key, value: this.encodeValue(value) })
+      .insert({ key, value: this.encodeValue(value, key) })
       .onConflict("key")
       .merge();
   }
@@ -105,7 +121,7 @@ export class SettingsRepository extends BaseKnexRepository implements ISettingsR
 
     const rows = keysToInsert.map((def) => ({
       key: def.key,
-      value: this.encodeValue(def.value),
+      value: this.encodeValue(def.value, def.key),
     }));
 
     await this.connection("settings").insert(rows).onConflict("key").merge();

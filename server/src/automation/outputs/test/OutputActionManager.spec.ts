@@ -5,7 +5,7 @@ import { assert } from "chai";
 import sinon from "sinon";
 import winston from "winston";
 import { MemoryEventBus } from "../../../eventbus/MemoryEventBus";
-import { AutomationsTriggeredEvent } from "../../../eventbus/events/automations/AutomationsTriggeredEvent";
+import { AutomationsEvaluatedEvent } from "../../../eventbus/events/automations/AutomationsEvaluatedEvent";
 import { IAutomationEventPayload } from "@sproot/automation/IAutomationEventPayload";
 import { OutputActionAddedEvent } from "../../../eventbus/events/actions/OutputActionEvents";
 import { SpanStatusCode, trace } from "@opentelemetry/api";
@@ -46,7 +46,7 @@ describe("OutputActionManager.ts tests", () => {
     occurredAt = new Date(),
   ) => {
     await eventBus.publishAsync(
-      new AutomationsTriggeredEvent(triggeredPayload(triggeredAutomations), occurredAt),
+      new AutomationsEvaluatedEvent(triggeredPayload(triggeredAutomations), occurredAt),
     );
     await new Promise((resolve) => setImmediate(resolve));
   };

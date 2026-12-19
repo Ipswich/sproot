@@ -2,7 +2,10 @@ import { assert } from "chai";
 import { get as httpGet } from "http";
 import request from "supertest";
 import { validateMiddlewareValues, validateRequestIdHeader, validationDetail } from "../utils";
-import { server, baseUrl } from "../setup";
+import { app, server, baseUrl } from "../setup";
+import { DI_KEYS } from "../../utils/DependencyInjectionConstants";
+import type { ISprootDB } from "../../database/ISprootDB";
+import { SETTINGS } from "../../database/settings/SettingsSchema";
 
 describe("API Tests", function () {
   this.timeout(5000);
@@ -288,6 +291,16 @@ describe("API Tests", function () {
           .expect(200);
         assert.equal(
           set.body.content.data["notifications.heartbeat_url"],
+          "https://hc-ping.com/•••",
+        );
+        const read = await request(server).get("/api/v2/settings").expect(200);
+        assert.equal(
+          read.body.content.data["notifications.heartbeat_url"],
+          "https://hc-ping.com/•••",
+        );
+        const sprootDB = app.get(DI_KEYS.SprootDB) as ISprootDB;
+        assert.equal(
+          await sprootDB.settings.getAsync(SETTINGS.notifications.heartbeat_url),
           "https://hc-ping.com/check",
         );
 

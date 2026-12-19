@@ -1147,7 +1147,7 @@ describe("API Tests", function () {
         .expect(400);
       assert.deepEqual(response.body.error.details, [
         validationDetail(
-          "cooldownSeconds must be an integer from 0 to 86400.",
+          "Cooldown must be a whole number of seconds from 0 to 86400.",
           "/body/cooldownSeconds must be >= 0",
         ),
       ]);
@@ -1195,7 +1195,7 @@ describe("API Tests", function () {
         .expect(400);
       assert.deepEqual(invalidField.body.error.details, [
         validationDetail(
-          "renotifySeconds must be null or an integer from 60 to 604800.",
+          "Reminder interval must be null or a whole number of seconds from 60 to 604800.",
           "/body/renotifySeconds must be >= 60",
         ),
       ]);
@@ -1374,6 +1374,53 @@ describe("API Tests", function () {
         .send({ automationId: 2000000, subject: "Frost", content: "Frost" })
         .expect(404);
       assert.deepEqual(missing.body.error.details, ["Automation not found."]);
+    });
+
+    it("rejects a preview for an action that is missing or belongs to another automation", async () => {
+      const automationResponse = await request(server)
+        .post("/api/v2/automations")
+        .send({ name: "Preview owner", operator: "or" })
+        .expect(201);
+      const automationId = automationResponse.body.content.data.id as number;
+      const actionResponse = await request(server)
+        .post("/api/v2/notification-actions")
+        .send({ automationId, subject: "Frost", content: "Frost" })
+        .expect(201);
+      const actionId = actionResponse.body.content.data.id as number;
+
+      try {
+        await request(server)
+          .post("/api/v2/notification-actions/render")
+          .send({
+            automationId,
+            subject: "Frost",
+            content: "Frost",
+            notificationActionId: actionId,
+          })
+          .expect(200);
+
+        const other = await request(server)
+          .post("/api/v2/notification-actions/render")
+          .send({
+            automationId: 1,
+            subject: "Frost",
+            content: "Frost",
+            notificationActionId: actionId,
+          })
+          .expect(400);
+        validateMiddlewareValues(other);
+        assert.deepEqual(other.body.error.details, [
+          `Notification action ${actionId} belongs to a different automation.`,
+        ]);
+
+        const missing = await request(server)
+          .post("/api/v2/notification-actions/render")
+          .send({ automationId, subject: "Frost", content: "Frost", notificationActionId: 2000000 })
+          .expect(404);
+        assert.deepEqual(missing.body.error.details, ["Notification action not found."]);
+      } finally {
+        await request(server).delete(`/api/v2/automations/${automationId}`).expect(200);
+      }
     });
   });
 

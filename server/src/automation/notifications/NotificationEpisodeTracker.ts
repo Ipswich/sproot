@@ -6,7 +6,7 @@ import type { ISprootDB } from "../../database/ISprootDB";
 import { SETTINGS } from "../../database/settings/SettingsSchema";
 import { IEventBus } from "../../eventbus/IEventBus";
 import { Events } from "../../eventbus/events/Events";
-import { AutomationsTriggeredEvent } from "../../eventbus/events/automations/AutomationsTriggeredEvent";
+import { AutomationsEvaluatedEvent } from "../../eventbus/events/automations/AutomationsEvaluatedEvent";
 import { durationToMilliseconds } from "../../utils/DurationValidation";
 import { INotificationSink, NotificationMessage } from "./NotificationSink";
 import {
@@ -66,6 +66,7 @@ export class NotificationEpisodeTracker implements Disposable {
   #states = new Map<number, NotificationTrackerState>();
   #queue: Promise<void> = Promise.resolve();
   #lastEvaluatedAt: number | null = null;
+  #failingActionIds = new Set<number>();
 
   static async createInstanceAsync(
     db: TrackerDB,
@@ -92,7 +93,7 @@ export class NotificationEpisodeTracker implements Disposable {
     this.#startedAt = startedAt;
 
     const unsubscribers = [
-      eventBus.subscribe(Events.AUTOMATIONS_TRIGGERED_EVENT, (event) =>
+      eventBus.subscribe(Events.AUTOMATIONS_EVALUATED_EVENT, (event) =>
         this.#enqueue(() => this.#handleEvaluationAsync(event)),
       ),
       eventBus.subscribe(Events.NOTIFICATION_ACTION_ADDED_EVENT, (event) =>
@@ -159,7 +160,7 @@ export class NotificationEpisodeTracker implements Disposable {
     }
   }
 
-  async #handleEvaluationAsync(event: AutomationsTriggeredEvent): Promise<void> {
+  async #handleEvaluationAsync(event: AutomationsEvaluatedEvent): Promise<void> {
     const now = event.occurredAt;
     if (this.#lastEvaluatedAt != null && now.getTime() <= this.#lastEvaluatedAt) {
       return;
@@ -194,11 +195,39 @@ export class NotificationEpisodeTracker implements Disposable {
       try {
         await this.#applyAsync(action, state, step, event);
       } catch (err) {
-        this.#logger.error(`Could not update notification action ${action.id}.`, { err });
-        this.#states.set(action.id, { ...state, current: step.state.current });
+        if (!this.#failingActionIds.has(action.id)) {
+          this.#failingActionIds.add(action.id);
+          this.#logger.error(`Could not update notification action ${action.id}.`, { err });
+        }
+        this.#states.set(action.id, {
+          ...state,
+          current: step.state.current,
+          episode: await this.#reloadOpenEpisodeAsync(action.id, state.episode),
+        });
         continue;
       }
+      if (this.#failingActionIds.delete(action.id)) {
+        this.#logger.info(`Notification action ${action.id} is being updated again.`);
+      }
       this.#states.set(action.id, step.state);
+    }
+  }
+
+  /**
+   * The action's open episode as stored, so a failure caused by an episode the tracker did not
+   * know about is not repeated. Keeps `fallback` when the database cannot be read.
+   */
+  async #reloadOpenEpisodeAsync(
+    actionId: number,
+    fallback: OpenEpisodeState | null,
+  ): Promise<OpenEpisodeState | null> {
+    try {
+      const open = (await this.#db.notificationEpisodes.getOpenAsync()).find(
+        (episode) => episode.notificationActionId === actionId,
+      );
+      return open == null ? null : toOpenEpisodeState(open);
+    } catch {
+      return fallback;
     }
   }
 
@@ -207,7 +236,7 @@ export class NotificationEpisodeTracker implements Disposable {
     action: SDBNotificationAction,
     previous: NotificationTrackerState,
     step: NotificationStep,
-    event: AutomationsTriggeredEvent,
+    event: AutomationsEvaluatedEvent,
   ): Promise<void> {
     const automation = event.payload.evaluated.get(action.automationId);
     await this.#db.runInTransactionAsync(async (transaction) => {

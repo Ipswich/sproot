@@ -21,13 +21,15 @@ export function retryDelayMs(attempts: number): number {
 /**
  * Sends due messages from the outbox through Apprise. A rejected URL (HTTP 400) fails a message
  * at once; any other failure retries it until it is older than `notifications.max_delivery_age`,
- * when it expires.
+ * when it expires. Messages are claimed before they are sent, so a newer message cannot replace
+ * one already on its way. Destinations are sent to in parallel, each one message at a time.
  */
 export class NotificationDeliveryWorker {
   readonly #db: WorkerDB;
   readonly #client: AppriseClient;
   readonly #logger: winston.Logger;
   readonly #batchSize: number;
+  #requeued = false;
 
   constructor(
     db: WorkerDB,
@@ -42,8 +44,15 @@ export class NotificationDeliveryWorker {
   }
 
   async runAsync(now = new Date()): Promise<void> {
+    if (!this.#requeued) {
+      const requeued = await this.#db.notificationDeliveries.requeueSendingAsync();
+      if (requeued > 0) {
+        this.#logger.info(`Requeued ${requeued} notifications left sending by a restart.`);
+      }
+      this.#requeued = true;
+    }
     await this.#expireAsync(now);
-    const due = await this.#db.notificationDeliveries.getDueAsync(now, this.#batchSize);
+    const due = await this.#db.notificationDeliveries.claimDueAsync(now, this.#batchSize);
     if (due.length === 0) {
       return;
     }
@@ -53,9 +62,19 @@ export class NotificationDeliveryWorker {
         destination,
       ]),
     );
+    const byDestination = new Map<number, SDBNotificationDelivery[]>();
     for (const delivery of due) {
-      await this.#deliverAsync(delivery, destinations.get(delivery.notificationDestinationId), now);
+      const queue = byDestination.get(delivery.notificationDestinationId) ?? [];
+      queue.push(delivery);
+      byDestination.set(delivery.notificationDestinationId, queue);
     }
+    await Promise.all(
+      Array.from(byDestination, async ([destinationId, deliveries]) => {
+        for (const delivery of deliveries) {
+          await this.#deliverAsync(delivery, destinations.get(destinationId), now);
+        }
+      }),
+    );
   }
 
   async #expireAsync(now: Date): Promise<void> {
@@ -86,20 +105,24 @@ export class NotificationDeliveryWorker {
       "sproot.notification.delivery_id": delivery.id,
       "sproot.notification.destination_id": delivery.notificationDestinationId,
     };
-    const unusable =
-      destination == null || !destination.enabled
-        ? "The destination is disabled."
-        : destination.appriseUrl == null
-          ? "The destination's Apprise URL could not be decrypted and must be entered again."
+    const cancelled =
+      destination == null
+        ? "The destination was deleted."
+        : !destination.enabled
+          ? "The destination is disabled."
           : null;
-    if (unusable != null) {
-      await this.#db.notificationDeliveries.markFailedAsync(
-        delivery.id,
-        delivery.attempts,
-        unusable,
-      );
+    if (cancelled != null) {
+      await this.#db.notificationDeliveries.markCancelledAsync(delivery.id, cancelled);
+      recordNotificationDelivery(delivery.notificationDestinationId, "cancelled");
+      this.#logger.info(`Notification ${delivery.id} was not sent: ${cancelled}`, fields);
+      return;
+    }
+    if (destination!.appriseUrl == null) {
+      const reason =
+        "The destination's Apprise URL could not be decrypted and must be entered again.";
+      await this.#db.notificationDeliveries.markFailedAsync(delivery.id, delivery.attempts, reason);
       recordNotificationDelivery(delivery.notificationDestinationId, "failed");
-      this.#logger.warn(`Notification ${delivery.id} was not sent: ${unusable}`, fields);
+      this.#logger.warn(`Notification ${delivery.id} was not sent: ${reason}`, fields);
       return;
     }
 

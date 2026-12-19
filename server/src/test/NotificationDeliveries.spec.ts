@@ -131,9 +131,11 @@ describe("Notification deliveries", function () {
       );
     });
 
-    it("supersedes only the pending messages for one action and destination", async function () {
+    it("supersedes only the pending messages of the given kinds for one action and destination", async function () {
       const pending = await sprootDB.notificationDeliveries.addAsync(delivery());
+      await sprootDB.notificationDeliveries.addAsync(delivery({ kind: "data_unavailable" }));
       await sprootDB.notificationDeliveries.addAsync(delivery({ status: "sent" }));
+      await sprootDB.notificationDeliveries.addAsync(delivery({ status: "sending" }));
       await sprootDB.notificationDeliveries.addAsync(
         delivery({ notificationDestinationId: otherDestinationId }),
       );
@@ -141,6 +143,7 @@ describe("Notification deliveries", function () {
       const superseded = await sprootDB.notificationDeliveries.supersedePendingAsync(
         actionId,
         destinationId,
+        ["triggered", "renotify"],
       );
 
       assert.deepEqual(
@@ -149,8 +152,76 @@ describe("Notification deliveries", function () {
       );
     });
 
-    it("counts pending, sent and failed messages from the last hour toward the cap", async function () {
-      for (const status of ["pending", "sent", "failed", "superseded", "suppressed"] as const) {
+    it("supersedes and finds pending messages of one episode", async function () {
+      const episodeId = await sprootDB.notificationEpisodes.openAsync(
+        actionId,
+        now,
+        { allOf: [], anyOf: [], oneOf: [] },
+        now,
+      );
+      const ofEpisode = await sprootDB.notificationDeliveries.addAsync(
+        delivery({ notificationEpisodeId: episodeId }),
+      );
+      const ofNone = await sprootDB.notificationDeliveries.addAsync(delivery());
+
+      assert.isTrue(
+        await sprootDB.notificationDeliveries.hasPendingAsync(
+          actionId,
+          destinationId,
+          "triggered",
+          episodeId,
+        ),
+      );
+      assert.isFalse(
+        await sprootDB.notificationDeliveries.hasPendingAsync(
+          actionId,
+          destinationId,
+          "renotify",
+          episodeId,
+        ),
+      );
+      assert.deepEqual(
+        (
+          await sprootDB.notificationDeliveries.supersedePendingAsync(
+            actionId,
+            destinationId,
+            ["triggered"],
+            null,
+          )
+        ).map((row) => row.id),
+        [ofNone],
+      );
+      assert.deepEqual(
+        (
+          await sprootDB.notificationDeliveries.supersedePendingAsync(
+            actionId,
+            destinationId,
+            ["triggered"],
+            episodeId,
+          )
+        ).map((row) => row.id),
+        [ofEpisode],
+      );
+      assert.isFalse(
+        await sprootDB.notificationDeliveries.hasPendingAsync(
+          actionId,
+          destinationId,
+          "triggered",
+          episodeId,
+        ),
+      );
+    });
+
+    it("counts pending, sending, sent and failed messages from the last hour toward the cap", async function () {
+      for (const status of [
+        "pending",
+        "sending",
+        "sent",
+        "failed",
+        "superseded",
+        "suppressed",
+        "cancelled",
+      ] as const) {
         await sprootDB.notificationDeliveries.addAsync(delivery({ status, createdAt: ago(10) }));
       }
       await sprootDB.notificationDeliveries.addAsync(
@@ -162,7 +233,7 @@ describe("Notification deliveries", function () {
 
       assert.equal(
         await sprootDB.notificationDeliveries.countTowardCapAsync(destinationId, ago(60)),
-        3,
+        4,
       );
       assert.isTrue(
         await sprootDB.notificationDeliveries.hasRateLimitNoticeSinceAsync(destinationId, ago(60)),
@@ -172,32 +243,45 @@ describe("Notification deliveries", function () {
       );
     });
 
-    it("returns due messages oldest first and records each outcome", async function () {
+    it("claims due messages oldest first and records each outcome", async function () {
+      const longAgo = new Date("2000-01-01T00:00:00Z");
+      const at = (minutes: number) => new Date(longAgo.getTime() + minutes * MINUTE);
       const first = await sprootDB.notificationDeliveries.addAsync(
-        delivery({ nextAttemptAt: ago(2), createdAt: ago(2) }),
+        delivery({ nextAttemptAt: at(0) }),
       );
       const second = await sprootDB.notificationDeliveries.addAsync(
-        delivery({ nextAttemptAt: ago(1), createdAt: ago(1) }),
+        delivery({ nextAttemptAt: at(1) }),
       );
       const third = await sprootDB.notificationDeliveries.addAsync(
-        delivery({ nextAttemptAt: ago(1), createdAt: ago(1) }),
+        delivery({ nextAttemptAt: at(1) }),
       );
-      await sprootDB.notificationDeliveries.addAsync(
-        delivery({ nextAttemptAt: new Date(now.getTime() + MINUTE) }),
+      const fourth = await sprootDB.notificationDeliveries.addAsync(
+        delivery({ nextAttemptAt: at(1) }),
+      );
+      const notDue = await sprootDB.notificationDeliveries.addAsync(
+        delivery({ nextAttemptAt: at(5) }),
       );
 
-      const due = await sprootDB.notificationDeliveries.getDueAsync(now, 10);
-      const dueIds = due.map((row) => row.id).filter((id) => [first, second, third].includes(id));
-      assert.deepEqual(dueIds, [first, second, third]);
+      const due = await sprootDB.notificationDeliveries.claimDueAsync(at(2), 10);
+      assert.deepEqual(
+        due.map((row) => [row.id, row.status]),
+        [
+          [first, "sending"],
+          [second, "sending"],
+          [third, "sending"],
+          [fourth, "sending"],
+        ],
+      );
+      assert.isEmpty(await sprootDB.notificationDeliveries.claimDueAsync(at(2), 10));
 
       await sprootDB.notificationDeliveries.markSentAsync(first, now, 1);
-      await sprootDB.notificationDeliveries.markRetryAsync(
-        second,
-        2,
-        new Date(now.getTime() + MINUTE),
-        "HTTP 424",
-      );
+      await sprootDB.notificationDeliveries.markRetryAsync(second, 2, at(3), "HTTP 424");
       await sprootDB.notificationDeliveries.markFailedAsync(third, 1, "HTTP 400");
+      await sprootDB.notificationDeliveries.markCancelledAsync(
+        fourth,
+        "The destination is disabled.",
+      );
+      await sprootDB.notificationDeliveries.markSentAsync(notDue, now, 1);
 
       const rows = await sprootDB.notificationDeliveries.getAsync({
         notificationDestinationId: destinationId,
@@ -213,20 +297,57 @@ describe("Notification deliveries", function () {
       assert.deepInclude(byId.get(second), {
         status: "pending",
         attempts: 2,
+        nextAttemptAt: at(3),
         lastError: "HTTP 424",
       });
       assert.deepInclude(byId.get(third), { status: "failed", attempts: 1, lastError: "HTTP 400" });
-      assert.notInclude(
-        (await sprootDB.notificationDeliveries.getDueAsync(now, 100)).map((row) => row.id),
-        second,
+      assert.deepInclude(byId.get(fourth), {
+        status: "cancelled",
+        lastError: "The destination is disabled.",
+      });
+      assert.deepInclude(byId.get(notDue), { status: "pending", attempts: 0, sentAt: null });
+      assert.deepEqual(
+        (await sprootDB.notificationDeliveries.claimDueAsync(at(4), 10)).map((row) => row.id),
+        [second],
       );
+    });
+
+    it("leaves a superseded message alone when it is marked after being claimed", async function () {
+      const longAgo = new Date("2000-01-01T00:00:00Z");
+      const id = await sprootDB.notificationDeliveries.addAsync(
+        delivery({ nextAttemptAt: longAgo }),
+      );
+      await sprootDB.notificationDeliveries.supersedePendingAsync(actionId, destinationId, [
+        "triggered",
+      ]);
+
+      assert.isEmpty(await sprootDB.notificationDeliveries.claimDueAsync(longAgo, 10));
+      await sprootDB.notificationDeliveries.markSentAsync(id, now, 1);
+
+      const [row] = await sprootDB.notificationDeliveries.getAsync({
+        notificationDestinationId: destinationId,
+        limit: 1,
+      });
+      assert.deepInclude(row, { id, status: "superseded", sentAt: null });
+    });
+
+    it("requeues messages left sending", async function () {
+      const id = await sprootDB.notificationDeliveries.addAsync(delivery({ status: "sending" }));
+
+      assert.isAtLeast(await sprootDB.notificationDeliveries.requeueSendingAsync(), 1);
+
+      const [row] = await sprootDB.notificationDeliveries.getAsync({
+        notificationDestinationId: destinationId,
+        limit: 1,
+      });
+      assert.deepInclude(row, { id, status: "pending" });
     });
 
     it("expires old pending messages and summarizes failures by destination", async function () {
       const old = await sprootDB.notificationDeliveries.addAsync(delivery({ createdAt: ago(90) }));
       const fresh = await sprootDB.notificationDeliveries.addAsync(delivery({ createdAt: ago(5) }));
       const failed = await sprootDB.notificationDeliveries.addAsync(
-        delivery({ createdAt: ago(3) }),
+        delivery({ status: "sending", createdAt: ago(3) }),
       );
       await sprootDB.notificationDeliveries.markFailedAsync(failed, 1, "HTTP 400");
 
@@ -247,12 +368,15 @@ describe("Notification deliveries", function () {
       assert.deepEqual(summary?.lastFailedAt, ago(3));
     });
 
-    it("purges old messages that are no longer pending", async function () {
+    it("purges old messages that are neither pending nor sending", async function () {
       const oldSent = await sprootDB.notificationDeliveries.addAsync(
         delivery({ status: "sent", createdAt: new Date(now.getTime() - 31 * 86_400_000) }),
       );
       const oldPending = await sprootDB.notificationDeliveries.addAsync(
         delivery({ createdAt: new Date(now.getTime() - 31 * 86_400_000) }),
+      );
+      const oldSending = await sprootDB.notificationDeliveries.addAsync(
+        delivery({ status: "sending", createdAt: new Date(now.getTime() - 31 * 86_400_000) }),
       );
       const recentSent = await sprootDB.notificationDeliveries.addAsync(
         delivery({ status: "sent" }),
@@ -267,7 +391,7 @@ describe("Notification deliveries", function () {
         })
       ).map((row) => row.id);
       assert.notInclude(ids, oldSent);
-      assert.includeMembers(ids, [oldPending, recentSent]);
+      assert.includeMembers(ids, [oldPending, oldSending, recentSent]);
     });
 
     it("keeps a delivery when its action is deleted, and deletes it with its destination", async function () {

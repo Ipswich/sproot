@@ -5,7 +5,7 @@ import {
   NotificationActionUpdatedPayload,
 } from "./actions/NotificationActionEvents";
 import { OutputActionDeletedPayload, OutputActionAddedPayload } from "./actions/OutputActionEvents";
-import { AutomationsTriggeredPayload } from "./automations/AutomationsTriggeredEvent";
+import { AutomationsEvaluatedPayload } from "./automations/AutomationsEvaluatedEvent";
 import { CameraSettingsModifiedPayload } from "./camera/CameraSettingsModifiedEvent";
 import { OutputModifiedPayload } from "./outputs/OutputModifiedEvent";
 import { SensorModifiedPayload } from "./sensors/SensorModifiedEvent";
@@ -14,7 +14,7 @@ import { SettingUpdatedPayload } from "./settings/SettingUpdatedPayload";
 import { SETTINGS } from "../../database/settings/SettingsSchema";
 
 export interface EventMap {
-  [Events.AUTOMATIONS_TRIGGERED_EVENT]: AutomationsTriggeredPayload;
+  [Events.AUTOMATIONS_EVALUATED_EVENT]: AutomationsEvaluatedPayload;
   [Events.OUTPUT_ACTION_ADDED_EVENT]: OutputActionAddedPayload;
   [Events.OUTPUT_ACTION_DELETED_EVENT]: OutputActionDeletedPayload;
   [Events.NOTIFICATION_ACTION_ADDED_EVENT]: NotificationActionAddedPayload;

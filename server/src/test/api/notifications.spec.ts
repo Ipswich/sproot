@@ -425,7 +425,7 @@ describe("API Tests", function () {
         const sent = fake.requests.find((request) => request.path === "/notify/");
         const sentBody = sent?.body as Record<string, string>;
         assert.deepInclude(sentBody, { urls: URL, title: "Cold weather" });
-        assert.match(sentBody["body"]!, /^It is cold\.\n.+ is .+ \(at least 0%\)$/);
+        assert.match(sentBody["body"]!, /^It is cold\.\n.+ is (on|off) \(always met\)$/);
 
         fake.notifyStatus = 400;
         const conditionId = (
@@ -492,7 +492,7 @@ describe("API Tests", function () {
 
       it("rejects invalid delivery filters", async function () {
         const response = await request(server)
-          .get("/api/v2/notification-deliveries?status=sending")
+          .get("/api/v2/notification-deliveries?status=queued")
           .expect(400);
         validateMiddlewareValues(response);
         assert.lengthOf(response.body.error.details, 1);

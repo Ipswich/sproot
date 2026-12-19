@@ -5359,7 +5359,7 @@ paths:
                   minimum: 1
                   example: 1
                 notificationActionId:
-                  description: "An existing action whose open episode supplies the times. Without one, the episode starts now."
+                  description: "An existing action of this automation whose open episode supplies the times. Without one, the episode starts now. An action of another automation is a 400; a missing one is a 404."
                   type: integer
                   minimum: 1
                 subject:
@@ -6774,7 +6774,7 @@ paths:
                       error:
                         properties:
                           name:
-                            example: "Service Unreachable"
+                            example: "Service Unavailable"
 
   /api/v2/notification-deliveries:
     get:
@@ -6800,7 +6800,7 @@ paths:
           required: false
           schema:
             type: string
-            enum: ["pending", "sent", "failed", "expired", "superseded", "suppressed"]
+            enum: ["pending", "sending", "sent", "failed", "expired", "superseded", "suppressed", "cancelled"]
         - in: query
           name: limit
           required: false
@@ -6877,7 +6877,7 @@ paths:
                       error:
                         properties:
                           name:
-                            example: "Service Unreachable"
+                            example: "Service Unavailable"
 
   /api/v2/notification-status:
     get:
@@ -12665,10 +12665,12 @@ components:
         status:
           type: string
           description: >
-            pending waits to be sent or retried; superseded was replaced by a newer message for the
-            same action and destination before it was sent; suppressed was over the destination's
-            hourly cap; expired waited longer than notifications.max_delivery_age.
-          enum: ["pending", "sent", "failed", "expired", "superseded", "suppressed"]
+            pending waits to be sent or retried; sending is being handed to Apprise; superseded was
+            replaced by a newer message for the same action and destination before it was sent;
+            suppressed was over the destination's hourly cap; expired waited longer than
+            notifications.max_delivery_age; cancelled had its destination disabled or deleted before
+            it was sent.
+          enum: ["pending", "sending", "sent", "failed", "expired", "superseded", "suppressed", "cancelled"]
           example: "sent"
         attempts:
           type: integer
@@ -13770,7 +13772,8 @@ components:
           description: >
             An http or https URL that Sproot sends a GET to every minute while its automations are
             running, for an outside watchdog such as healthchecks.io or Uptime Kuma to alert when the
-            pings stop. Null sends no ping.
+            pings stop. Null sends no ping. It is stored encrypted, and responses show only its
+            origin followed by a mask, such as "https://hc-ping.com/•••".
           type: string
           nullable: true
           maxLength: 2048

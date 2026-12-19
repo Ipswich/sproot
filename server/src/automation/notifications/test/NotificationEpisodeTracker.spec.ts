@@ -8,7 +8,7 @@ import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import { NOTIFICATION_STARTUP_GRACE_MS } from "@sproot/common/utility/Constants";
 import type { ISprootDB, ISprootTransaction } from "../../../database/ISprootDB";
 import { MemoryEventBus } from "../../../eventbus/MemoryEventBus";
-import { AutomationsTriggeredEvent } from "../../../eventbus/events/automations/AutomationsTriggeredEvent";
+import { AutomationsEvaluatedEvent } from "../../../eventbus/events/automations/AutomationsEvaluatedEvent";
 import {
   NotificationActionAddedEvent,
   NotificationActionDeletedEvent,
@@ -68,7 +68,7 @@ function evaluation(occurredAt: Date, automations: Record<number, boolean | "mis
       triggered.set(Number(id), payload);
     }
   }
-  return new AutomationsTriggeredEvent({ triggered, evaluated }, occurredAt);
+  return new AutomationsEvaluatedEvent({ triggered, evaluated }, occurredAt);
 }
 
 function createFakeDb(
@@ -265,6 +265,48 @@ describe("NotificationEpisodeTracker.ts tests", () => {
     assert.deepEqual(sink.kinds, ["1:triggered"]);
   });
 
+  it("adopts a stored open episode it did not know about when opening one fails, logging once", async () => {
+    const { db, episodes } = createFakeDb([
+      notificationAction({ id: 1, automationId: 5, resolveDelaySeconds: 0 }),
+    ]);
+    const errorSpy = sinon.spy(logger, "error");
+    try {
+      using tracker = await createTrackerAsync(db);
+      episodes.openAsync.rejects(new Error("duplicate key value"));
+      episodes.getOpenAsync.resolves([]);
+
+      await eventBus.publishAsync(evaluation(at(0), { 5: true }));
+      await eventBus.publishAsync(evaluation(at(1), { 5: true }));
+      assert.isTrue(episodes.openAsync.calledTwice);
+      assert.isTrue(errorSpy.calledOnce);
+
+      episodes.getOpenAsync.resolves([
+        {
+          id: 9,
+          notificationActionId: 1,
+          triggeredAt: at(-60),
+          triggerConditions: automation(5, at(-60), true).conditions,
+          notifiedAt: at(-60),
+          lastNotifiedAt: at(-60),
+          resolvedAt: null,
+          resolveConditions: null,
+          endReason: null,
+          unknownSince: null,
+        },
+      ]);
+      await eventBus.publishAsync(evaluation(at(2), { 5: true }));
+      assert.equal(tracker.openEpisodeFor(1)!.id, 9);
+
+      await eventBus.publishAsync(evaluation(at(3), { 5: true }));
+      assert.equal(episodes.openAsync.callCount, 3);
+      await eventBus.publishAsync(evaluation(at(4), { 5: false }));
+      assert.isTrue(episodes.closeAsync.calledOnceWith(9, at(4)));
+      assert.isTrue(errorSpy.calledOnce);
+    } finally {
+      errorSpy.restore();
+    }
+  });
+
   it("treats a failure to queue a message like a failure to persist, and keeps going", async () => {
     const { db } = createFakeDb([
       notificationAction({ id: 1, automationId: 5 }),
@@ -356,7 +398,7 @@ describe("NotificationEpisodeTracker.ts tests", () => {
     const readingTime = at(0);
     const staleTriggered = (occurredAt: Date) => {
       const payload = automation(5, readingTime, true);
-      return new AutomationsTriggeredEvent(
+      return new AutomationsEvaluatedEvent(
         { triggered: new Map([[5, payload]]), evaluated: new Map([[5, payload]]) },
         occurredAt,
       );

@@ -4,6 +4,7 @@ import { SDBNotificationEpisode } from "@sproot/common/database/SDBNotificationE
 import { INotificationEpisode } from "@sproot/common/notifications/NotificationEpisode";
 import { ISprootDB } from "../../../../database/ISprootDB";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
+import { badRequest, serviceUnavailable, success } from "./Responses";
 import type { NotificationEpisodeQuery } from "../../../../database/repositories/notifications/INotificationEpisodesRepository";
 
 const DEFAULT_LIMIT = 100;
@@ -72,30 +73,14 @@ export async function getAsync(
 ): Promise<SuccessResponse | ErrorResponse> {
   const { query, errors } = parseQuery(request.query);
   if (errors.length > 0) {
-    return {
-      statusCode: 400,
-      error: { name: "Bad Request", url: request.originalUrl, details: errors },
-      ...response.locals["defaultProperties"],
-    };
+    return badRequest(request, response, errors);
   }
 
   const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
   try {
     const episodes = await sprootDB.notificationEpisodes.getAsync(query);
-    return {
-      statusCode: 200,
-      content: { data: episodes.map(toApiEpisode) },
-      ...response.locals["defaultProperties"],
-    };
+    return success(response, 200, episodes.map(toApiEpisode));
   } catch (error) {
-    return {
-      statusCode: 503,
-      error: {
-        name: "Service Unreachable",
-        url: request.originalUrl,
-        details: [(error as Error).message],
-      },
-      ...response.locals["defaultProperties"],
-    };
+    return serviceUnavailable(request, response, "Failed to retrieve notification episodes", error);
   }
 }

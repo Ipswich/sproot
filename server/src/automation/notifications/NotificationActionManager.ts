@@ -4,7 +4,7 @@ import { IActiveNotificationsResponse } from "@sproot/automation/IActiveNotifica
 import { IActiveNotification } from "@sproot/automation/IActiveNotification";
 import { IEventBus } from "../../eventbus/IEventBus";
 import { Events } from "../../eventbus/events/Events";
-import { AutomationsTriggeredEvent } from "../../eventbus/events/automations/AutomationsTriggeredEvent";
+import { AutomationsEvaluatedEvent } from "../../eventbus/events/automations/AutomationsEvaluatedEvent";
 import {
   NotificationActionDeletedEvent,
   NotificationActionAddedEvent,
@@ -57,7 +57,7 @@ export class NotificationActionManager implements Disposable {
       this.#actions = this.#actions.filter((action) => action.id !== event.payload.actionId);
     };
 
-    const automationListener = (event: AutomationsTriggeredEvent) => {
+    const automationListener = (event: AutomationsEvaluatedEvent) => {
       try {
         this.#handleAutomationEvent(event);
       } catch (error) {
@@ -74,7 +74,7 @@ export class NotificationActionManager implements Disposable {
       actionDeletedListener,
     );
     const automationUnsubscribe = this.#eventBus.subscribe(
-      Events.AUTOMATIONS_TRIGGERED_EVENT,
+      Events.AUTOMATIONS_EVALUATED_EVENT,
       automationListener,
     );
 
@@ -127,7 +127,7 @@ export class NotificationActionManager implements Disposable {
    * Handle automation events.
    * @param event The automation event containing triggered automations
    */
-  #handleAutomationEvent(event: AutomationsTriggeredEvent, now: Date = event.occurredAt): void {
+  #handleAutomationEvent(event: AutomationsEvaluatedEvent, now: Date = event.occurredAt): void {
     this.#lastRunAt = now.getTime();
 
     // Find which automations have actions on this output

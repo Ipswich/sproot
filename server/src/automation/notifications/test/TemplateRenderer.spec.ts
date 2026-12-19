@@ -1,3 +1,4 @@
+import { ConditionOperator } from "@sproot/common/automation/ConditionTypes";
 import { assert } from "chai";
 import {
   IConditionEvaluation,
@@ -221,6 +222,38 @@ describe("TemplateRenderer.ts", function () {
     );
   });
 
+  it("treats names inherited by every object as unknown reading types", function () {
+    assert.equal(
+      renderTemplate("{{sensor:12.toString}} {{sensor:12.constructor}}", context()),
+      "{{sensor:12.toString}} {{sensor:12.constructor}}",
+    );
+  });
+
+  it("describes a condition on an on/off output by the state it asks for", function () {
+    const fan = (operator: ConditionOperator, comparisonValue: number): IConditionEvaluation => ({
+      condition: {
+        kind: "output",
+        id: 8,
+        outputId: 6,
+        operator,
+        comparisonValue,
+        comparisonLookback: null,
+      },
+      result: true,
+      observedValue: 100,
+      observedAt: NOW.toISOString(),
+    });
+    const render = (template: string, evaluation: IConditionEvaluation) =>
+      renderTemplate(template, context({ conditions: conditions(evaluation) }));
+
+    assert.equal(render("{{conditions}}", fan("equal", 100)), "Fan is on (met when on)");
+    assert.equal(render("{{conditions}}", fan("lessOrEqual", 0)), "Fan is on (met when off)");
+    assert.equal(render("{{conditions}}", fan("greaterOrEqual", 0)), "Fan is on (always met)");
+    assert.equal(render("{{conditions}}", fan("greater", 100)), "Fan is on (never met)");
+    assert.equal(render("{{condition:output:8.threshold}}", fan("notEqual", 0)), "on");
+    assert.equal(render("{{condition:output:8.value}}", fan("notEqual", 0)), "on");
+  });
+
   it("detects placeholders", function () {
     assert.isTrue(hasPlaceholders("It is {{sensor:1.temperature}}"));
     assert.isFalse(hasPlaceholders("It is cold { really }"));
@@ -271,6 +304,7 @@ describe("TemplateRenderer.ts", function () {
           [
             "{{automation.name}} {{state}} {{conditions}} {{trigger.conditions}} {{duration}}",
             "{{sensor:99.colour}} {{trigger.sensor:99.temperature}} {{resolve.output:99}} {{weather}}",
+            "{{sensor:99.toString}} {{sensor:99.hasOwnProperty}}",
             "{{output:x}} {{resolve.time}} {{resolve.conditions}} {{condition:sensor:3.observed}}",
             "",
           ],

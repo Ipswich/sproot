@@ -24,21 +24,25 @@ import { formatDateForDisplay } from "@sproot/common/utility/DisplayFormats";
 
 const STATUS_COLORS: Record<NotificationDeliveryStatus, string> = {
   pending: "blue",
+  sending: "cyan",
   sent: "teal",
   failed: "red",
   expired: "orange",
   superseded: "gray",
   suppressed: "yellow",
+  cancelled: "gray",
 };
 
 const STATUS_DESCRIPTIONS: Record<NotificationDeliveryStatus, string> = {
   pending: "Waiting to be sent, or to be tried again.",
+  sending: "Being handed to Apprise.",
   sent: "Apprise accepted it.",
   failed: "It could not be delivered.",
   expired: "It waited too long to be worth sending.",
   superseded:
     "A newer message for the same notification replaced it before it was sent.",
   suppressed: "The destination's hourly limit was reached.",
+  cancelled: "Its destination was turned off or deleted before it was sent.",
 };
 
 const KIND_LABELS: Record<string, string> = {

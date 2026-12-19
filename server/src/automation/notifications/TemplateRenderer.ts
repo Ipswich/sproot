@@ -9,6 +9,7 @@ import {
   formatNumberForDisplay,
 } from "@sproot/common/utility/DisplayFormats";
 import type { TemperatureUnit } from "../../database/settings/SettingsSchema";
+import { evaluateNumber } from "../conditions/ConditionUtils";
 import { NotificationMessageKind } from "./NotificationStateMachine";
 
 export interface TemplateSensor {
@@ -71,6 +72,12 @@ const SENSOR_REFERENCE = /^sensor:(\d+)\.([a-zA-Z]+)$/;
 const OUTPUT_REFERENCE = /^output:(\d+)$/;
 const SNAPSHOTS = ["trigger", "resolve"] as const;
 type ConditionField = "value" | "threshold" | "summary";
+
+const READING_TYPES: ReadonlySet<string> = new Set(Object.values(ReadingType));
+
+function isReadingType(value: string): value is ReadingType {
+  return READING_TYPES.has(value);
+}
 
 /** Splits a `trigger.` or `resolve.` prefix, which reads conditions as they were at that moment, from a placeholder name. */
 function splitSnapshot(name: string): {
@@ -142,7 +149,7 @@ function refersToMissing(name: string, existing: ExistingReferences): boolean {
   }
   const sensor = SENSOR_REFERENCE.exec(name);
   if (sensor != null) {
-    return sensor[2]! in ReadingType && existing.lookup.sensor(Number(sensor[1])) == null;
+    return isReadingType(sensor[2]!) && existing.lookup.sensor(Number(sensor[1])) == null;
   }
   const output = OUTPUT_REFERENCE.exec(name);
   return output != null && existing.lookup.output(Number(output[1])) == null;
@@ -202,17 +209,17 @@ function resolvePlaceholder(name: string, context: TemplateContext): string | nu
   const sensor = SENSOR_REFERENCE.exec(name);
   if (sensor != null) {
     const [, id, readingType] = sensor;
-    if (!(readingType! in ReadingType)) {
+    if (!isReadingType(readingType!)) {
       return null;
     }
     const found = context.lookup.sensor(Number(id));
     if (found == null) {
       return `[missing sensor ${id}]`;
     }
-    const reading = found.readings[readingType as ReadingType];
+    const reading = found.readings[readingType];
     return reading == null
       ? "no reading"
-      : formatReading(parseFloat(reading), readingType as ReadingType, context.temperatureUnit);
+      : formatReading(parseFloat(reading), readingType, context.temperatureUnit);
   }
 
   const output = OUTPUT_REFERENCE.exec(name);
@@ -251,6 +258,9 @@ function conditionField(
   }
   if (condition.kind === "output") {
     const isPwm = context.lookup.output(condition.outputId)?.isPwm ?? true;
+    if (field === "threshold" && !isPwm) {
+      return describeOnOffCondition(condition.operator, condition.comparisonValue);
+    }
     const value = field === "value" ? evaluation.observedValue : condition.comparisonValue;
     return value == null ? "no value" : formatOutput(value, isPwm);
   }
@@ -292,7 +302,10 @@ function summarize(evaluation: IConditionEvaluation, context: TemplateContext): 
       evaluation.observedValue == null
         ? "has no value"
         : `is ${formatOutput(evaluation.observedValue, isPwm)}`;
-    return `${name} ${observed} (${OPERATOR_TEXT[condition.operator]} ${formatOutput(condition.comparisonValue, true)})`;
+    const threshold = isPwm
+      ? `${OPERATOR_TEXT[condition.operator]} ${formatOutput(condition.comparisonValue, true)}`
+      : onOffConditionNote(condition.operator, condition.comparisonValue);
+    return `${name} ${observed} (${threshold})`;
   }
   const label = condition.kind === "dateRange" ? "date range" : condition.kind;
   return `${label} condition ${evaluation.result ? "met" : "not met"}`;
@@ -307,6 +320,26 @@ export function formatReading(
     return `${formatNumberForDisplay(convertCelsiusToFahrenheit(value) ?? value)}°F`;
   }
   return `${formatNumberForDisplay(value)}${Units[readingType]}`;
+}
+
+/**
+ * What a condition on an on/off output asks for: "on" or "off", or "always met" or "never met"
+ * when both states or neither satisfy it. On/off outputs hold 100 when on and 0 when off.
+ */
+export function describeOnOffCondition(
+  operator: ConditionOperator,
+  comparisonValue: number,
+): string {
+  const states = (["on", "off"] as const).filter((state) =>
+    evaluateNumber(state === "on" ? 100 : 0, operator, comparisonValue),
+  );
+  if (states.length === 2) return "always met";
+  return states[0] ?? "never met";
+}
+
+function onOffConditionNote(operator: ConditionOperator, comparisonValue: number): string {
+  const wanted = describeOnOffCondition(operator, comparisonValue);
+  return wanted === "on" || wanted === "off" ? `met when ${wanted}` : wanted;
 }
 
 function formatOutput(value: number, isPwm: boolean): string {

@@ -103,6 +103,9 @@ describe("NotificationEpisodeHandlers.ts", function () {
     const response = (await getAsync(req, res)) as ErrorResponse;
 
     assert.equal(response.statusCode, 503);
-    assert.deepEqual(response.error.details, ["Database unreachable"]);
+    assert.deepEqual(response.error.details, [
+      "Failed to retrieve notification episodes: Database unreachable",
+    ]);
+    assert.equal(response.error.name, "Service Unavailable");
   });
 });

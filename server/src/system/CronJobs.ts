@@ -350,15 +350,22 @@ export function createNotificationHeartbeatCronJob(
       running = true;
       const elapsedSeconds = startDurationTimer();
       let outcome: Outcome = "success";
-      try {
-        await sender.runAsync();
-      } catch (e) {
-        outcome = "failure";
-        logger.error("Exception in notification heartbeat", { ...logFields, err: e });
-      } finally {
-        recordCronRun(logFields["sproot.cron.job"], elapsedSeconds(), outcome);
-        running = false;
-      }
+      await withRootSpanAsync(
+        cronRunSpanName(logFields["sproot.cron.job"]),
+        { attributes: logFields },
+        async (span) => {
+          try {
+            await sender.runAsync();
+          } catch (e) {
+            outcome = "failure";
+            recordSpanFailure(span, e);
+            logger.error("Exception in notification heartbeat", { ...logFields, err: e });
+          } finally {
+            recordCronRun(logFields["sproot.cron.job"], elapsedSeconds(), outcome);
+            running = false;
+          }
+        },
+      );
     },
     () => {
       logger.warn("Notification heartbeat cron stopped.", logFields);

@@ -5,6 +5,7 @@ import { ErrorResponse, SuccessResponse } from "@sproot/api/v2/Responses";
 import {
   SettingsKey,
   SettingsSchema,
+  SECRET_SETTINGS,
   SETTINGS,
   TEMPERATURE_UNITS,
 } from "../../../../database/settings/SettingsSchema";
@@ -49,6 +50,20 @@ function validateHeartbeatUrl(value: string, key: string): string | null {
   return null;
 }
 
+/** A secret URL setting as its origin followed by a mask, such as `https://hc-ping.com/•••`. */
+export function maskSecretUrl(value: string): string {
+  return URL.canParse(value) ? `${new URL(value).origin}/•••` : "•••";
+}
+
+function maskSecrets<T extends Record<string, unknown>>(settings: T): T {
+  return Object.fromEntries(
+    Object.entries(settings).map(([key, value]) => [
+      key,
+      SECRET_SETTINGS.has(key) && typeof value === "string" ? maskSecretUrl(value) : value,
+    ]),
+  ) as T;
+}
+
 function validateCoordinate(
   value: string,
   key: SettingsKey,
@@ -88,7 +103,7 @@ export async function getSettingsAsync(
     return {
       statusCode: 200,
       content: {
-        data: allSettings,
+        data: maskSecrets(allSettings),
       },
       ...response.locals["defaultProperties"],
     };
@@ -207,7 +222,7 @@ export async function updateSettingsAsync(
     return {
       statusCode: 200,
       content: {
-        data: updatedData,
+        data: maskSecrets(updatedData),
       },
       ...response.locals["defaultProperties"],
     };

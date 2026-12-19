@@ -13,6 +13,7 @@ import type { NotificationDestinationChanges } from "../../../../database/reposi
 import { AppriseClient } from "../../../../notifications/AppriseClient";
 import { SlidingWindowRateLimiter } from "../../../../notifications/SlidingWindowRateLimiter";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
+import { badRequest, error, notFound, serviceUnavailable, success } from "./Responses";
 
 export const NAME_MAX_LENGTH = 64;
 export const MAX_PER_HOUR_RANGE = { min: 1, max: 1000 } as const;
@@ -43,8 +44,8 @@ export async function getAllAsync(
   try {
     const destinations = await sprootDB.notificationDestinations.getAllAsync();
     return success(res, 200, destinations.map(toApiDestination));
-  } catch (error) {
-    return serviceUnavailable(req, res, "Failed to retrieve notification destinations", error);
+  } catch (err) {
+    return serviceUnavailable(req, res, "Failed to retrieve notification destinations", err);
   }
 }
 
@@ -60,11 +61,11 @@ export async function getByIdAsync(
   try {
     const destination = await sprootDB.notificationDestinations.getByIdAsync(id);
     if (destination == null) {
-      return notFound(req, res, id);
+      return notFound(req, res, `Notification destination with Id ${id} not found.`);
     }
     return success(res, 200, toApiDestination(destination));
-  } catch (error) {
-    return serviceUnavailable(req, res, "Failed to retrieve notification destination", error);
+  } catch (err) {
+    return serviceUnavailable(req, res, "Failed to retrieve notification destination", err);
   }
 }
 
@@ -109,8 +110,8 @@ export async function addAsync(
     };
     const id = await sprootDB.notificationDestinations.addAsync(values);
     return success(res, 201, toApiDestination({ id, ...values }));
-  } catch (error) {
-    return serviceUnavailable(req, res, "Failed to add notification destination", error);
+  } catch (err) {
+    return serviceUnavailable(req, res, "Failed to add notification destination", err);
   }
 }
 
@@ -160,7 +161,7 @@ export async function updateAsync(
   try {
     const existing = await sprootDB.notificationDestinations.getByIdAsync(id);
     if (existing == null) {
-      return notFound(req, res, id);
+      return notFound(req, res, `Notification destination with Id ${id} not found.`);
     }
     if (errors.length > 0) {
       return badRequest(req, res, errors);
@@ -177,8 +178,8 @@ export async function updateAsync(
         appriseUrl: appriseUrl ?? existing.appriseUrl,
       }),
     );
-  } catch (error) {
-    return serviceUnavailable(req, res, "Failed to update notification destination", error);
+  } catch (err) {
+    return serviceUnavailable(req, res, "Failed to update notification destination", err);
   }
 }
 
@@ -194,11 +195,11 @@ export async function deleteAsync(
   try {
     const deleted = await sprootDB.notificationDestinations.deleteAsync(id);
     if (deleted === 0) {
-      return notFound(req, res, id);
+      return notFound(req, res, `Notification destination with Id ${id} not found.`);
     }
     return success(res, 200, `Notification destination with Id ${id} successfully deleted.`);
-  } catch (error) {
-    return serviceUnavailable(req, res, "Failed to delete notification destination", error);
+  } catch (err) {
+    return serviceUnavailable(req, res, "Failed to delete notification destination", err);
   }
 }
 
@@ -228,7 +229,7 @@ export async function testAsync(
     return serviceUnavailable(req, res, "Failed to retrieve notification destination", err);
   }
   if (destination == null) {
-    return notFound(req, res, id);
+    return notFound(req, res, `Notification destination with Id ${id} not found.`);
   }
   if (destination.appriseUrl == null) {
     return error(req, res, 409, "Conflict", [
@@ -324,39 +325,4 @@ function isIntegerInRange(value: unknown, range: { min: number; max: number }): 
   return (
     Number.isInteger(value) && (value as number) >= range.min && (value as number) <= range.max
   );
-}
-
-function success<T>(res: Response, statusCode: number, data: T): SuccessResponse<T> {
-  return { statusCode, content: { data }, ...res.locals["defaultProperties"] };
-}
-
-function error(
-  req: Request,
-  res: Response,
-  statusCode: number,
-  name: string,
-  details: string[],
-): ErrorResponse {
-  return {
-    statusCode,
-    error: { name, url: req.originalUrl, details },
-    ...res.locals["defaultProperties"],
-  };
-}
-
-function badRequest(req: Request, res: Response, details: string[]): ErrorResponse {
-  return error(req, res, 400, "Bad Request", details);
-}
-
-function notFound(req: Request, res: Response, id: number): ErrorResponse {
-  return error(req, res, 404, "Not Found", [`Notification destination with Id ${id} not found.`]);
-}
-
-function serviceUnavailable(
-  req: Request,
-  res: Response,
-  message: string,
-  err: unknown,
-): ErrorResponse {
-  return error(req, res, 503, "Service Unavailable", [`${message}: ${(err as Error).message}`]);
 }

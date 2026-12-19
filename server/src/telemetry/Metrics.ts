@@ -194,10 +194,13 @@ export function recordSubcontrollerMdnsFailure(subcontrollerId: number): void {
 }
 
 export const NOTIFICATION_OUTCOME_ATTRIBUTE = "sproot.notification.outcome";
-/** sent: Apprise accepted it. retry: an attempt failed and another is scheduled. failed and expired are final. */
-export type NotificationDeliveryOutcome = "sent" | "retry" | "failed" | "expired";
+/**
+ * sent: Apprise accepted it. retry: an attempt failed and another is scheduled. failed and expired
+ * are final. cancelled: its destination was disabled or deleted before it was sent.
+ */
+export type NotificationDeliveryOutcome = "sent" | "retry" | "failed" | "expired" | "cancelled";
 
-/** Records one delivery attempt, or the expiry of a message that waited too long. */
+/** Records one delivery attempt, or a message that expired or was cancelled without one. */
 export function recordNotificationDelivery(
   notificationDestinationId: number,
   outcome: NotificationDeliveryOutcome,

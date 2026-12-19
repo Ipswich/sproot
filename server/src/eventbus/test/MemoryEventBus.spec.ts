@@ -4,7 +4,7 @@ import sinon from "sinon";
 import winston from "winston";
 import { MemoryEventBus } from "../MemoryEventBus";
 import { Events } from "../events/Events";
-import { AutomationsTriggeredEvent } from "../events/automations/AutomationsTriggeredEvent";
+import { AutomationsEvaluatedEvent } from "../events/automations/AutomationsEvaluatedEvent";
 import { NotificationActionAddedEvent } from "../events/actions/NotificationActionEvents";
 import { OutputActionAddedEvent } from "../events/actions/OutputActionEvents";
 import { LogEvent } from "../events/logging/LogEvent";
@@ -29,7 +29,7 @@ describe("MemoryEventBus", () => {
   it("publishes to every subscriber for the matching event type", async () => {
     const firstHandler = sinon.stub().resolves();
     const secondHandler = sinon.stub().resolves();
-    const event = new AutomationsTriggeredEvent(
+    const event = new AutomationsEvaluatedEvent(
       triggeredPayload(
         new Map([
           [
@@ -45,8 +45,8 @@ describe("MemoryEventBus", () => {
       ),
     );
 
-    eventBus.subscribe(Events.AUTOMATIONS_TRIGGERED_EVENT, firstHandler);
-    eventBus.subscribe(Events.AUTOMATIONS_TRIGGERED_EVENT, secondHandler);
+    eventBus.subscribe(Events.AUTOMATIONS_EVALUATED_EVENT, firstHandler);
+    eventBus.subscribe(Events.AUTOMATIONS_EVALUATED_EVENT, secondHandler);
 
     await eventBus.publishAsync(event);
 

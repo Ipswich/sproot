@@ -5,7 +5,7 @@ import { assert } from "chai";
 import sinon from "sinon";
 import winston from "winston";
 import { MemoryEventBus } from "../../../eventbus/MemoryEventBus";
-import { AutomationsTriggeredEvent } from "../../../eventbus/events/automations/AutomationsTriggeredEvent";
+import { AutomationsEvaluatedEvent } from "../../../eventbus/events/automations/AutomationsEvaluatedEvent";
 import { NotificationActionAddedEvent } from "../../../eventbus/events/actions/NotificationActionEvents";
 import type { INotificationActionsRepository } from "../../../database/repositories/automations/actions/INotificationActionsRepository";
 import { triggeredPayload, notificationAction } from "../../../test/stubs";
@@ -30,7 +30,7 @@ describe("NotificationActionManager.ts tests", () => {
     occurredAt = new Date(),
   ) => {
     await eventBus.publishAsync(
-      new AutomationsTriggeredEvent(triggeredPayload(triggeredAutomations), occurredAt),
+      new AutomationsEvaluatedEvent(triggeredPayload(triggeredAutomations), occurredAt),
     );
     await new Promise((resolve) => setImmediate(resolve));
   };

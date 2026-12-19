@@ -11,7 +11,7 @@ import winston from "winston";
 import { AutomationService } from "../automation/AutomationService";
 import { MemoryEventBus } from "../eventbus/MemoryEventBus";
 import { Events } from "../eventbus/events/Events";
-import { AutomationsTriggeredPayload } from "../eventbus/events/automations/AutomationsTriggeredEvent";
+import { AutomationsEvaluatedPayload } from "../eventbus/events/automations/AutomationsEvaluatedEvent";
 import { SensorList } from "../sensors/list/SensorList";
 import { OutputList } from "../outputs/list/OutputList";
 
@@ -419,8 +419,8 @@ describe("Automation condition queries", function () {
       const outputList = { outputs: {} } as unknown as OutputList;
       const logger = winston.createLogger({ silent: true });
       const eventBus = new MemoryEventBus(logger);
-      let triggered: AutomationsTriggeredPayload | undefined;
-      eventBus.subscribe(Events.AUTOMATIONS_TRIGGERED_EVENT, (event) => {
+      let triggered: AutomationsEvaluatedPayload | undefined;
+      eventBus.subscribe(Events.AUTOMATIONS_EVALUATED_EVENT, (event) => {
         triggered = event.payload;
       });
       const service = await AutomationService.createInstanceAsync(

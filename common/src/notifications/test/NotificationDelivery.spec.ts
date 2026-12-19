@@ -9,7 +9,7 @@ describe("NotificationDelivery.ts", function () {
     for (const status of NOTIFICATION_DELIVERY_STATUSES) {
       assert.isTrue(isNotificationDeliveryStatus(status));
     }
-    for (const value of ["sending", "", null, 1]) {
+    for (const value of ["queued", "", null, 1]) {
       assert.isFalse(isNotificationDeliveryStatus(value));
     }
   });
