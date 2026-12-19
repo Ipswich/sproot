@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { Express, Request, Response, NextFunction } from "express";
 import { DI_KEYS } from "../../utils/DependencyInjectionConstants";
+import { redactSensitiveFields } from "../../utils/redactSensitiveFields";
 import * as OpenApiValidator from "express-openapi-validator";
 import swaggerUi, { JsonObject } from "swagger-ui-express";
 import { load as loadYaml } from "js-yaml";
@@ -109,13 +110,13 @@ function ApiRootV2(app: Express) {
       ...defaultProperties,
     };
 
-    // Log 500s
-    if (err.status === 500) {
+    if (errorResponse.statusCode >= 500) {
       logger.error("Internal server error", {
+        ...(err instanceof Error ? { err } : {}),
         "sproot.http.request.method": req.method,
         "sproot.http.request.url": req.originalUrl,
-        "sproot.http.request.body": req.body,
-        "sproot.http.request.query": req.query,
+        "sproot.http.request.body": redactSensitiveFields(req.body),
+        "sproot.http.request.query": redactSensitiveFields(req.query),
         "sproot.http.response.status_code": errorResponse.statusCode,
         "sproot.http.request.id": defaultProperties.requestId,
         "sproot.error.name": errorResponse.error.name,
