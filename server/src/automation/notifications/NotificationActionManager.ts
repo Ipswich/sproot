@@ -10,6 +10,7 @@ import {
   NotificationActionAddedEvent,
 } from "../../eventbus/events/actions/NotificationActionEvents";
 import type { INotificationActionsRepository } from "../../database/repositories/automations/actions/INotificationActionsRepository";
+import type { OpenEpisodeState } from "./NotificationStateMachine";
 
 export class NotificationActionManager implements Disposable {
   #notificationActionsRepository: INotificationActionsRepository;
@@ -17,15 +18,22 @@ export class NotificationActionManager implements Disposable {
   #logger: winston.Logger;
   #lastRunAt: number | null = null;
   #actions: NotificationAction[] = [];
-  #activeNotifications: Map<number, IActiveNotification> = new Map();
+  #activeNotifications: Map<number, Omit<IActiveNotification, "episode">> = new Map();
+  #openEpisodeFor: (actionId: number) => OpenEpisodeState | null;
   #listenerCleanupFunction: () => void;
 
   static async createInstanceAsync(
     notificationActionsRepository: INotificationActionsRepository,
     eventBus: IEventBus,
     logger: winston.Logger,
+    openEpisodeFor: (actionId: number) => OpenEpisodeState | null = () => null,
   ): Promise<NotificationActionManager> {
-    const manager = new NotificationActionManager(notificationActionsRepository, eventBus, logger);
+    const manager = new NotificationActionManager(
+      notificationActionsRepository,
+      eventBus,
+      logger,
+      openEpisodeFor,
+    );
     await manager.#reloadActionsAsync();
     return manager;
   }
@@ -34,8 +42,10 @@ export class NotificationActionManager implements Disposable {
     notificationActionsRepository: INotificationActionsRepository,
     eventBus: IEventBus,
     logger: winston.Logger,
+    openEpisodeFor: (actionId: number) => OpenEpisodeState | null,
   ) {
     this.#notificationActionsRepository = notificationActionsRepository;
+    this.#openEpisodeFor = openEpisodeFor;
     this.#eventBus = eventBus;
     this.#logger = logger;
 
@@ -78,7 +88,20 @@ export class NotificationActionManager implements Disposable {
   get activeNotifications(): IActiveNotificationsResponse {
     return {
       lastRunAt: this.#lastRunAt ?? 0,
-      notifications: Array.from(this.#activeNotifications.values()),
+      notifications: Array.from(this.#activeNotifications.values(), (notification) => {
+        const episode = this.#openEpisodeFor(notification.notificationId);
+        return {
+          ...notification,
+          episode:
+            episode == null
+              ? null
+              : {
+                  id: episode.id,
+                  triggeredAt: episode.triggeredAt.toISOString(),
+                  unknownSince: episode.unknownSince?.toISOString() ?? null,
+                },
+        };
+      }),
     };
   }
 
@@ -108,7 +131,7 @@ export class NotificationActionManager implements Disposable {
     this.#lastRunAt = now.getTime();
 
     // Find which automations have actions on this output
-    const triggeredActions: IActiveNotification[] = [];
+    const triggeredActions: Omit<IActiveNotification, "episode">[] = [];
 
     // Loop through all actions and check if their automation was triggered
     for (const action of this.#actions) {
@@ -131,7 +154,7 @@ export class NotificationActionManager implements Disposable {
     this.#activeNotifications = triggeredActions.reduce((map, action) => {
       map.set(action.notificationId, action);
       return map;
-    }, new Map<number, IActiveNotification>());
+    }, new Map<number, Omit<IActiveNotification, "episode">>());
   }
 
   [Symbol.dispose](): void {

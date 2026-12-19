@@ -302,6 +302,26 @@ describe("SettingsHandlers", () => {
         assert.isTrue(mockService.updateAsync.notCalled);
       });
 
+      for (const key of [
+        SETTINGS.notifications.stale_after,
+        SETTINGS.notifications.episode_retention,
+      ]) {
+        it(`should validate duration for ${key} without checking it against the database`, async () => {
+          mockRequest.body = { [key]: "15 minutes" };
+          const accepted = (await updateSettingsAsync(
+            mockRequest,
+            mockResponse,
+          )) as SuccessResponse;
+          assert.equal(accepted.statusCode, 200);
+          assert.isTrue(mockRetentionService.isApplicableDurationAsync.notCalled);
+
+          mockRequest.body = { [key]: "soon" };
+          const rejected = (await updateSettingsAsync(mockRequest, mockResponse)) as ErrorResponse;
+          assert.equal(rejected.statusCode, 400);
+          assert.include(rejected.error!.details[0], "does not match expected format");
+        });
+      }
+
       it("should accept boolean values for system.log_debug", async () => {
         mockRequest.body = { [SETTINGS.system.log_debug]: true };
 

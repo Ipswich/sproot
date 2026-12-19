@@ -21,6 +21,8 @@ const RETENTION_DURATION_KEYS = new Set<SettingsKey>([
   "sensors.data_retention",
   "outputs.data_retention",
   "system.backup_retention",
+  "notifications.stale_after",
+  "notifications.episode_retention",
 ]);
 
 const DATA_RETENTION_KEYS = new Set<SettingsKey>([

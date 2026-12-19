@@ -9,6 +9,8 @@ import { ISettingsRepository } from "../database/settings/ISettingsRepository";
 import { SETTINGS } from "../database/settings/SettingsSchema";
 import { AutomationService } from "../automation/AutomationService";
 import { HistoryPurgeService } from "../history/HistoryPurgeService";
+import type { INotificationEpisodesRepository } from "../database/repositories/notifications/INotificationEpisodesRepository";
+import { purgeNotificationEpisodesAsync } from "../automation/notifications/NotificationEpisodeRetention";
 import { Outcome, recordCronRun, recordCronSkip, startDurationTimer } from "../telemetry/Metrics";
 import { cronRunSpanName, recordSpanFailure, withRootSpanAsync } from "../telemetry/Spans";
 
@@ -213,5 +215,60 @@ export function createHistoryPurgeCronJob(
     null,
     null,
     (err) => logger.error("History purge cron error", { ...logFields, err }),
+  );
+}
+
+/** Once an hour, at minute 7 and second 45, away from the other jobs. */
+const NOTIFICATION_EPISODE_PURGE_SCHEDULE = "45 7 * * * *";
+
+export function createNotificationEpisodePurgeCronJob(
+  episodes: INotificationEpisodesRepository,
+  settingsRepository: ISettingsRepository,
+  logger: winston.Logger,
+) {
+  const logFields = { "sproot.cron.job": "notification-episode-purge" };
+  let running = false;
+  return new CronJob(
+    NOTIFICATION_EPISODE_PURGE_SCHEDULE,
+    async function () {
+      if (running) {
+        logger.warn(
+          "Notification episode purge cron skipped: previous job still running.",
+          logFields,
+        );
+        recordCronSkip(logFields["sproot.cron.job"]);
+        return;
+      }
+      running = true;
+      const elapsedSeconds = startDurationTimer();
+      let outcome: Outcome = "success";
+      await withRootSpanAsync(
+        cronRunSpanName(logFields["sproot.cron.job"]),
+        { attributes: logFields },
+        async (span) => {
+          try {
+            await purgeNotificationEpisodesAsync(episodes, settingsRepository, logger);
+          } catch (e) {
+            outcome = "failure";
+            recordSpanFailure(span, e);
+            logger.error("Exception in notification episode purge", { ...logFields, err: e });
+          } finally {
+            recordCronRun(logFields["sproot.cron.job"], elapsedSeconds(), outcome);
+            running = false;
+          }
+        },
+      );
+    },
+    () => {
+      logger.warn("Notification episode purge cron stopped.", logFields);
+    },
+    true,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    (err) => logger.error("Notification episode purge cron error", { ...logFields, err }),
   );
 }

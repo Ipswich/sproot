@@ -26,6 +26,22 @@ export class NotificationActionDeletedEvent implements SprootEvent<
   ) {}
 }
 
+export class NotificationActionUpdatedEvent implements SprootEvent<
+  typeof Events.NOTIFICATION_ACTION_UPDATED_EVENT
+> {
+  readonly type = Events.NOTIFICATION_ACTION_UPDATED_EVENT;
+
+  constructor(
+    public readonly payload: NotificationActionUpdatedPayload,
+    public readonly eventId = crypto.randomUUID() as string,
+    public readonly occurredAt = new Date(),
+  ) {}
+}
+
+export type NotificationActionUpdatedPayload = {
+  action: SDBNotificationAction;
+};
+
 export type NotificationActionAddedPayload = {
   action: SDBNotificationAction;
 };

@@ -2,6 +2,7 @@ import { Events } from "./Events";
 import {
   NotificationActionDeletedPayload,
   NotificationActionAddedPayload,
+  NotificationActionUpdatedPayload,
 } from "./actions/NotificationActionEvents";
 import { OutputActionDeletedPayload, OutputActionAddedPayload } from "./actions/OutputActionEvents";
 import { AutomationsTriggeredPayload } from "./automations/AutomationsTriggeredEvent";
@@ -18,6 +19,7 @@ export interface EventMap {
   [Events.OUTPUT_ACTION_DELETED_EVENT]: OutputActionDeletedPayload;
   [Events.NOTIFICATION_ACTION_ADDED_EVENT]: NotificationActionAddedPayload;
   [Events.NOTIFICATION_ACTION_DELETED_EVENT]: NotificationActionDeletedPayload;
+  [Events.NOTIFICATION_ACTION_UPDATED_EVENT]: NotificationActionUpdatedPayload;
   [Events.SENSOR_MODIFIED_EVENT]: SensorModifiedPayload;
   [Events.OUTPUT_MODIFIED_EVENT]: OutputModifiedPayload;
   [Events.CAMERA_SETTINGS_MODIFIED_EVENT]: CameraSettingsModifiedPayload;
@@ -26,4 +28,7 @@ export interface EventMap {
   [Events.SYSTEM_LOG_DEBUG_UPDATED]: SettingUpdatedPayload<typeof SETTINGS.system.log_debug>;
   [Events.SYSTEM_LATITUDE_UPDATED]: SettingUpdatedPayload<typeof SETTINGS.system.latitude>;
   [Events.SYSTEM_LONGITUDE_UPDATED]: SettingUpdatedPayload<typeof SETTINGS.system.longitude>;
+  [Events.NOTIFICATIONS_STALE_AFTER_UPDATED]: SettingUpdatedPayload<
+    typeof SETTINGS.notifications.stale_after
+  >;
 }

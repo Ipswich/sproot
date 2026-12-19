@@ -15,7 +15,7 @@ import {
 } from "../../telemetry/Metrics";
 import { eventHandlerSpanName } from "../../telemetry/Spans";
 import { InMemoryTelemetry } from "../../telemetry/test/InMemoryTelemetry";
-import { triggeredPayload } from "../../test/stubs";
+import { triggeredPayload, notificationAction } from "../../test/stubs";
 
 describe("MemoryEventBus", () => {
   let logger: winston.Logger;
@@ -165,7 +165,7 @@ describe("MemoryEventBus", () => {
 
     await eventBus.publishAsync(
       new NotificationActionAddedEvent({
-        action: { id: 1, automationId: 1, subject: "s", content: "c" },
+        action: notificationAction({ id: 1, automationId: 1, subject: "s", content: "c" }),
       }),
     );
 

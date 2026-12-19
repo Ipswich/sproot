@@ -5324,6 +5324,119 @@ paths:
                                 - "Failed to get notification action from database."
                                 - "Database connection failed."
 
+    patch:
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Notification Actions"
+      summary: Update a notification action.
+      description: >
+        Changes the given fields of a notification action. Fields left out keep their values.
+      parameters:
+        - in: path
+          name: notificationActionId
+          required: true
+          description: "Notification Action Id"
+          schema:
+            type: string
+          example: "1"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NotificationActionUpdate"
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            $ref: "#/components/schemas/NotificationAction"
+        400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Bad request"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 400
+                      error:
+                        properties:
+                          name:
+                            example: "Bad Request"
+                          url:
+                            example: "/api/v2/notification-actions/1"
+                          details:
+                            items:
+                              example:
+                                - "cooldownSeconds must be an integer from 0 to 86400."
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Not found"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 404
+                      error:
+                        properties:
+                          name:
+                            example: "Not Found"
+                          url:
+                            example: "/api/v2/notification-actions/99"
+                          details:
+                            items:
+                              example:
+                                - "Notification action with Id 99 not found."
+        503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Service unavailable"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 503
+                      error:
+                        properties:
+                          name:
+                            example: "Service Unreachable"
     delete:
       security:
         - bearerAuth: []
@@ -6300,6 +6413,109 @@ paths:
                             items:
                               example:
                                 - "Outbound notifications are disabled because APPRISE_URL is not set."
+
+  /api/v2/notification-episodes:
+    get:
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Notification Actions"
+      summary: List notification episodes.
+      description: >
+        Returns current and past episodes, newest first. An episode is one stretch of time a
+        notification action was triggered; an open episode has a null resolvedAt.
+      parameters:
+        - in: query
+          name: notificationActionId
+          required: false
+          description: "Only this action's episodes."
+          schema:
+            type: integer
+          example: 1
+        - in: query
+          name: open
+          required: false
+          description: "true for open episodes only, false for closed ones only."
+          schema:
+            type: boolean
+        - in: query
+          name: limit
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+            default: 100
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            type: array
+                            items:
+                              $ref: "#/components/schemas/NotificationEpisode"
+        400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Bad request"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 400
+                      error:
+                        properties:
+                          name:
+                            example: "Bad Request"
+                          url:
+                            example: "/api/v2/notification-episodes?limit=0"
+                          details:
+                            items:
+                              example:
+                                - "limit must be an integer from 1 to 500."
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Service unavailable"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 503
+                      error:
+                        properties:
+                          name:
+                            example: "Service Unreachable"
 
   /api/v2/notification-status:
     get:
@@ -11733,6 +11949,140 @@ components:
         content:
           type: string
           example: "This is a test notification content."
+        severity:
+          $ref: "#/components/schemas/NotificationSeverity"
+        notifyOnResolve:
+          description: "Whether a message is sent when an episode resolves. The resolve is recorded either way."
+          type: boolean
+          default: true
+        triggerDelaySeconds:
+          description: "How long the automation must stay triggered before an episode opens."
+          type: integer
+          minimum: 0
+          maximum: 86400
+          default: 0
+        resolveDelaySeconds:
+          description: "How long the automation must stay clear before an episode resolves."
+          type: integer
+          minimum: 0
+          maximum: 86400
+          default: 60
+        cooldownSeconds:
+          description: "Minimum time between trigger messages. A trigger inside it is sent when it ends, if the episode is still open."
+          type: integer
+          minimum: 0
+          maximum: 86400
+          default: 300
+        renotifySeconds:
+          description: "How often a reminder is sent while an episode stays open, or null for none."
+          type: integer
+          nullable: true
+          minimum: 60
+          maximum: 604800
+          default: null
+
+    NotificationActionUpdate:
+      description: "The notification action fields to change. Fields left out keep their values."
+      type: object
+      properties:
+        subject:
+          type: string
+          maxLength: 128
+          example: "Hard frost"
+        content:
+          type: string
+          example: "It is below freezing."
+        severity:
+          $ref: "#/components/schemas/NotificationSeverity"
+        notifyOnResolve:
+          type: boolean
+        triggerDelaySeconds:
+          type: integer
+          minimum: 0
+          maximum: 86400
+        resolveDelaySeconds:
+          type: integer
+          minimum: 0
+          maximum: 86400
+        cooldownSeconds:
+          type: integer
+          minimum: 0
+          maximum: 86400
+        renotifySeconds:
+          type: integer
+          nullable: true
+          minimum: 60
+          maximum: 604800
+
+    NotificationEpisode:
+      description: >
+        One stretch of time a notification action was triggered. Times are when the conditions
+        started and stopped holding, before the action's trigger and resolve delays.
+      type: object
+      required:
+        - "id"
+        - "notificationActionId"
+        - "triggeredAt"
+        - "triggerConditions"
+        - "notifiedAt"
+        - "lastNotifiedAt"
+        - "resolvedAt"
+        - "resolveConditions"
+        - "endReason"
+        - "unknownSince"
+      properties:
+        id:
+          type: integer
+          example: 12
+        notificationActionId:
+          type: integer
+          example: 1
+        triggeredAt:
+          type: string
+          format: date-time
+          example: "2026-12-19T23:32:00.000Z"
+        triggerConditions:
+          description: "Each condition's result and observed value when the episode began."
+          $ref: "#/components/schemas/ConditionEvaluations"
+        notifiedAt:
+          description: "When the trigger message was sent, or null while it has not been."
+          type: string
+          format: date-time
+          nullable: true
+          example: "2026-12-19T23:37:00.000Z"
+        lastNotifiedAt:
+          description: "When the trigger message or its latest reminder was sent."
+          type: string
+          format: date-time
+          nullable: true
+          example: "2026-12-19T23:37:00.000Z"
+        resolvedAt:
+          description: "Null while the episode is open."
+          type: string
+          format: date-time
+          nullable: true
+          example: "2026-12-20T07:53:00.000Z"
+        resolveConditions:
+          description: "Each condition's result and observed value when the episode resolved; null when it ended for another reason or is open."
+          type: object
+          allOf:
+            - $ref: "#/components/schemas/ConditionEvaluations"
+          nullable: true
+        endReason:
+          description: "resolved when the conditions cleared, automation_disabled when the automation stopped being evaluated."
+          type: string
+          nullable: true
+          enum:
+            - "resolved"
+            - "automation_disabled"
+            - null
+          example: "resolved"
+        unknownSince:
+          description: "When the episode's sensor or output data became stale or missing, or null while it is current."
+          type: string
+          format: date-time
+          nullable: true
+          example: null
 
     NotificationDestination:
       description: >
@@ -11888,6 +12238,27 @@ components:
         payload:
           description: "The automation event payload containing triggered automation details."
           $ref: "#/components/schemas/AutomationEventPayload"
+        episode:
+          description: "The action's open episode, or null while its trigger delay has not passed."
+          type: object
+          nullable: true
+          required:
+            - "id"
+            - "triggeredAt"
+            - "unknownSince"
+          properties:
+            id:
+              type: integer
+              example: 12
+            triggeredAt:
+              type: string
+              format: date-time
+              example: "2026-12-19T23:32:00.000Z"
+            unknownSince:
+              type: string
+              format: date-time
+              nullable: true
+              example: null
 
     AutomationEventPayload:
       description: >
@@ -12846,6 +13217,18 @@ components:
           type: string
           x-nullable: true
           example: "30 days"
+        notifications.stale_after:
+          description: "How old a sensor reading can be before notifications treat it as unavailable. Null never does."
+          type: string
+          nullable: true
+          pattern: "^\\d+\\s+[a-zA-Z]+$"
+          example: "10 minutes"
+        notifications.episode_retention:
+          description: "How long closed notification episodes are kept. Null keeps them."
+          type: string
+          nullable: true
+          pattern: "^\\d+\\s+[a-zA-Z]+$"
+          example: "90 days"
       additionalProperties: false
 
   headers:

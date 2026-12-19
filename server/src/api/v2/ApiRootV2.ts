@@ -28,6 +28,7 @@ import tagRouter from "./tags/TagRouter";
 import settingsRouter from "./settings/SettingsRouter";
 import notificationDestinationRouter from "./notifications/NotificationDestinationRouter";
 import notificationStatusRouter from "./notifications/NotificationStatusRouter";
+import notificationEpisodeRouter from "./notifications/NotificationEpisodeRouter";
 
 const spec_path = "../api_spec/openapi_v2.yaml";
 
@@ -93,6 +94,7 @@ function ApiRootV2(app: Express) {
     notificationDestinationRouter,
   );
   app.use("/api/v2/notification-status", authenticateMiddleware, notificationStatusRouter);
+  app.use("/api/v2/notification-episodes", authenticateMiddleware, notificationEpisodeRouter);
 
   // Error handler - anything unexpected ends up here.
   app.use(function apiErrorHandler(

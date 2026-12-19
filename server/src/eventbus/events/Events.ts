@@ -12,4 +12,6 @@ export const Events = {
   SYSTEM_LOG_DEBUG_UPDATED: "system.log_debug.updated",
   SYSTEM_LATITUDE_UPDATED: "system.latitude.updated",
   SYSTEM_LONGITUDE_UPDATED: "system.longitude.updated",
+  NOTIFICATIONS_STALE_AFTER_UPDATED: "notifications.stale_after.updated",
+  NOTIFICATION_ACTION_UPDATED_EVENT: "notification.action.updated",
 } as const;

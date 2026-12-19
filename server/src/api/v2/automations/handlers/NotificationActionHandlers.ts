@@ -4,6 +4,88 @@ import { Request, Response } from "express";
 import { AutomationService } from "../../../../automation/AutomationService";
 import { NotificationActionManager } from "../../../../automation/notifications/NotificationActionManager";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
+import { isNotificationSeverity } from "@sproot/common/notifications/NotificationSeverity";
+import type { NotificationActionSettings } from "../../../../database/repositories/automations/actions/INotificationActionsRepository";
+
+const SUBJECT_MAX_LENGTH = 128;
+const MAX_DELAY_SECONDS = 86_400;
+const MIN_RENOTIFY_SECONDS = 60;
+const MAX_RENOTIFY_SECONDS = 604_800;
+
+function isIntegerBetween(value: unknown, min: number, max: number): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= min && value <= max;
+}
+
+/**
+ * Validates the notification action fields present in `body`. Subject and content are required
+ * unless `partial` is true; every other field is optional.
+ */
+export function validateNotificationActionSettings(
+  body: Record<string, unknown>,
+  partial: boolean,
+): { settings: Partial<NotificationActionSettings>; errors: string[] } {
+  const settings: Partial<NotificationActionSettings> = {};
+  const errors: string[] = [];
+
+  for (const key of ["subject", "content"] as const) {
+    const value = body[key];
+    if (value === undefined && partial) {
+      continue;
+    }
+    const label = key === "subject" ? "Subject" : "Content";
+    if (typeof value !== "string" || value.trim() === "") {
+      errors.push(`${label} is required.`);
+    } else if (key === "subject" && value.length > SUBJECT_MAX_LENGTH) {
+      errors.push(`Subject must be at most ${SUBJECT_MAX_LENGTH} characters.`);
+    } else {
+      settings[key] = value;
+    }
+  }
+
+  if (body["severity"] !== undefined) {
+    if (isNotificationSeverity(body["severity"])) {
+      settings.severity = body["severity"];
+    } else {
+      errors.push("Severity must be one of info, success, warning or failure.");
+    }
+  }
+
+  if (body["notifyOnResolve"] !== undefined) {
+    if (typeof body["notifyOnResolve"] === "boolean") {
+      settings.notifyOnResolve = body["notifyOnResolve"];
+    } else {
+      errors.push("notifyOnResolve must be a boolean.");
+    }
+  }
+
+  for (const key of ["triggerDelaySeconds", "resolveDelaySeconds", "cooldownSeconds"] as const) {
+    const value = body[key];
+    if (value === undefined) {
+      continue;
+    }
+    if (isIntegerBetween(value, 0, MAX_DELAY_SECONDS)) {
+      settings[key] = value;
+    } else {
+      errors.push(`${key} must be an integer from 0 to ${MAX_DELAY_SECONDS}.`);
+    }
+  }
+
+  const renotify = body["renotifySeconds"];
+  if (renotify !== undefined) {
+    if (
+      renotify === null ||
+      isIntegerBetween(renotify, MIN_RENOTIFY_SECONDS, MAX_RENOTIFY_SECONDS)
+    ) {
+      settings.renotifySeconds = renotify;
+    } else {
+      errors.push(
+        `renotifySeconds must be null or an integer from ${MIN_RENOTIFY_SECONDS} to ${MAX_RENOTIFY_SECONDS}.`,
+      );
+    }
+  }
+
+  return { settings, errors };
+}
 
 /**
  * Possible statusCodes: 200, 400, 401, 404, 503
@@ -144,20 +226,15 @@ export async function addAsync(
   const automationService = request.app.get(DI_KEYS.AutomationService) as AutomationService;
   let automationResponse: SuccessResponse | ErrorResponse;
 
-  const automationId = parseInt(request.body["automationId"] ?? "");
-  const subject = request.body["subject"] ?? "";
-  const content = request.body["content"] ?? "";
+  const body = (request.body ?? {}) as Record<string, unknown>;
+  const automationId = parseInt(String(body["automationId"] ?? ""));
+  const { settings, errors } = validateNotificationActionSettings(body, false);
 
   const invalidFields = [];
   if (isNaN(automationId)) {
     invalidFields.push("Invalid or missing automation Id.");
   }
-  if (subject == null || typeof subject !== "string" || subject.trim() === "") {
-    invalidFields.push("Subject is required.");
-  }
-  if (content == null || typeof content !== "string" || content.trim() === "") {
-    invalidFields.push("Content is required.");
-  }
+  invalidFields.push(...errors);
 
   if (invalidFields.length > 0) {
     automationResponse = {
@@ -186,20 +263,20 @@ export async function addAsync(
       return automationResponse;
     }
 
-    const notificationActionId = await automationService.addNotificationActionAsync(
-      automationId,
-      subject,
-      content,
-    );
+    const notificationActionId = await automationService.addNotificationActionAsync(automationId, {
+      ...settings,
+      subject: settings.subject!,
+      content: settings.content!,
+    });
+    const created = (
+      await sprootDB.automations.actions.notification.getNotificationActionByIdAsync(
+        notificationActionId,
+      )
+    )[0];
     automationResponse = {
       statusCode: 201,
       content: {
-        data: {
-          id: notificationActionId,
-          automationId: automationId,
-          subject: subject,
-          content: content,
-        },
+        data: created,
       },
       ...response.locals["defaultProperties"],
     };
@@ -215,6 +292,77 @@ export async function addAsync(
     };
   }
   return automationResponse;
+}
+
+/**
+ * Possible statusCodes: 200, 400, 401, 404, 503
+ */
+export async function updateAsync(
+  request: Request,
+  response: Response,
+): Promise<SuccessResponse | ErrorResponse> {
+  const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
+  const automationService = request.app.get(DI_KEYS.AutomationService) as AutomationService;
+  const idParameter = request.params["notificationActionId"] as string;
+
+  if (!/^\d+$/.test(idParameter ?? "")) {
+    return {
+      statusCode: 400,
+      error: {
+        name: "Bad Request",
+        url: request.originalUrl,
+        details: ["Invalid or missing notification action Id."],
+      },
+      ...response.locals["defaultProperties"],
+    };
+  }
+
+  const { settings, errors } = validateNotificationActionSettings(
+    (request.body ?? {}) as Record<string, unknown>,
+    true,
+  );
+  if (errors.length > 0) {
+    return {
+      statusCode: 400,
+      error: { name: "Bad Request", url: request.originalUrl, details: errors },
+      ...response.locals["defaultProperties"],
+    };
+  }
+
+  try {
+    const notificationActionId = parseInt(idParameter, 10);
+    if (!(await automationService.updateNotificationActionAsync(notificationActionId, settings))) {
+      return {
+        statusCode: 404,
+        error: {
+          name: "Not Found",
+          url: request.originalUrl,
+          details: [`Notification action with Id ${idParameter} not found.`],
+        },
+        ...response.locals["defaultProperties"],
+      };
+    }
+    const updated = (
+      await sprootDB.automations.actions.notification.getNotificationActionByIdAsync(
+        notificationActionId,
+      )
+    )[0];
+    return {
+      statusCode: 200,
+      content: { data: updated },
+      ...response.locals["defaultProperties"],
+    };
+  } catch (error) {
+    return {
+      statusCode: 503,
+      error: {
+        name: "Service Unreachable",
+        url: request.originalUrl,
+        details: [(error as Error).message],
+      },
+      ...response.locals["defaultProperties"],
+    };
+  }
 }
 
 /**

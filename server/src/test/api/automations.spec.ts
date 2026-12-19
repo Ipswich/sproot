@@ -949,13 +949,15 @@ describe("API Tests", function () {
     });
 
     describe("Create, Delete", async () => {
+      let createdNotificationActionId: number;
+
       describe("POST", async () => {
         it("should return 201", async () => {
           assert.lengthOf(
             await app.get("sprootDB").automations.actions.notification.getAllAsync(),
             3,
           );
-          await request(server)
+          const response = await request(server)
             .post("/api/v2/notification-actions")
             .send({
               automationId: 1,
@@ -963,6 +965,7 @@ describe("API Tests", function () {
               content: "New Test Content",
             })
             .expect(201);
+          createdNotificationActionId = response.body.content.data.id;
           assert.lengthOf(
             await app.get("sprootDB").automations.actions.notification.getAllAsync(),
             4,
@@ -976,7 +979,9 @@ describe("API Tests", function () {
             await app.get("sprootDB").automations.actions.notification.getAllAsync(),
             4,
           );
-          await request(server).delete("/api/v2/notification-actions/4").expect(200);
+          await request(server)
+            .delete(`/api/v2/notification-actions/${createdNotificationActionId}`)
+            .expect(200);
           assert.lengthOf(
             await app.get("sprootDB").automations.actions.notification.getAllAsync(),
             3,
@@ -1028,6 +1033,195 @@ describe("API Tests", function () {
       assert.isNumber(evaluation.observedValue);
       assert.isString(evaluation.observedAt);
       assert.isAtLeast(Date.parse(evaluation.observedAt), evaluatedAt.getTime());
+    });
+
+    it("opens an episode when the automation triggers and resolves it when it clears", async () => {
+      const automationResponse = await request(server)
+        .post("/api/v2/automations")
+        .send({ name: "Episodes", operator: "and" })
+        .expect(201);
+      automationId = automationResponse.body.content.data.id as number;
+      const actionResponse = await request(server)
+        .post("/api/v2/notification-actions")
+        .send({
+          automationId,
+          subject: "Episode",
+          content: "Episode",
+          resolveDelaySeconds: 0,
+          cooldownSeconds: 0,
+        })
+        .expect(201);
+      const actionId = actionResponse.body.content.data.id as number;
+      const beforeTrigger = Date.now();
+      await request(server)
+        .post(`/api/v2/automations/${automationId}/conditions/output`)
+        .send({ groupType: "allOf", operator: "greaterOrEqual", comparisonValue: 0, outputId: 1 })
+        .expect(201);
+      const automationService: AutomationService = app.get(DI_KEYS.AutomationService);
+      await automationService.evaluateAllAutomationsAsync(new Date());
+      const afterTrigger = Date.now();
+
+      const openResponse = await request(server)
+        .get(`/api/v2/notification-episodes?notificationActionId=${actionId}&open=true`)
+        .expect(200);
+      validateMiddlewareValues(openResponse);
+      const [episode] = openResponse.body.content.data;
+      assert.exists(episode);
+      assert.isAtLeast(Date.parse(episode.triggeredAt), beforeTrigger);
+      assert.isAtMost(Date.parse(episode.triggeredAt), afterTrigger);
+      assert.equal(episode.notifiedAt, episode.triggeredAt);
+      assert.equal(episode.triggerConditions.allOf[0].condition.kind, "output");
+      assert.isNull(episode.resolvedAt);
+
+      const activeResponse = await request(server)
+        .get("/api/v2/notification-actions/active")
+        .expect(200);
+      const active = activeResponse.body.content.data.notifications.find(
+        (candidate: { notificationId: number }) => candidate.notificationId === actionId,
+      );
+      assert.deepEqual(active.episode, {
+        id: episode.id,
+        triggeredAt: episode.triggeredAt,
+        unknownSince: null,
+      });
+
+      const conditionId = (
+        await app.get("sprootDB").automations.conditions.output.getAsync(automationId)
+      )[0].id;
+      const beforeResolve = Date.now();
+      await request(server)
+        .delete(`/api/v2/automations/${automationId}/conditions/output/${conditionId}`)
+        .expect(200);
+      await automationService.evaluateAllAutomationsAsync(new Date());
+      const afterResolve = Date.now();
+
+      const closedResponse = await request(server)
+        .get(`/api/v2/notification-episodes?notificationActionId=${actionId}`)
+        .expect(200);
+      assert.lengthOf(closedResponse.body.content.data, 1);
+      const [closed] = closedResponse.body.content.data;
+      assert.equal(closed.id, episode.id);
+      assert.equal(closed.endReason, "resolved");
+      assert.isAtLeast(Date.parse(closed.resolvedAt), beforeResolve);
+      assert.isAtMost(Date.parse(closed.resolvedAt), afterResolve);
+    });
+  });
+
+  describe("Notification Action Settings", async () => {
+    let actionId: number | undefined;
+
+    afterEach(async () => {
+      if (actionId != null) {
+        await request(server).delete(`/api/v2/notification-actions/${actionId}`).expect(200);
+        actionId = undefined;
+      }
+    });
+
+    it("creates an action with defaults for the settings it leaves out", async () => {
+      const response = await request(server)
+        .post("/api/v2/notification-actions")
+        .send({ automationId: 1, subject: "Frost", content: "Frost", severity: "failure" })
+        .expect(201);
+      validateMiddlewareValues(response);
+      actionId = response.body.content.data.id;
+      assert.deepEqual(response.body.content.data, {
+        id: actionId,
+        automationId: 1,
+        subject: "Frost",
+        content: "Frost",
+        severity: "failure",
+        notifyOnResolve: true,
+        triggerDelaySeconds: 0,
+        resolveDelaySeconds: 60,
+        cooldownSeconds: 300,
+        renotifySeconds: null,
+      });
+    });
+
+    it("rejects invalid settings on create", async () => {
+      const response = await request(server)
+        .post("/api/v2/notification-actions")
+        .send({ automationId: 1, subject: "Frost", content: "Frost", cooldownSeconds: -5 })
+        .expect(400);
+      assert.deepEqual(response.body.error.details, [
+        "cooldownSeconds must be an integer from 0 to 86400.",
+      ]);
+    });
+
+    it("updates the settings given and keeps the rest", async () => {
+      const created = await request(server)
+        .post("/api/v2/notification-actions")
+        .send({ automationId: 1, subject: "Frost", content: "Frost" })
+        .expect(201);
+      actionId = created.body.content.data.id;
+
+      const response = await request(server)
+        .patch(`/api/v2/notification-actions/${actionId}`)
+        .send({ subject: "Hard frost", renotifySeconds: 3600, notifyOnResolve: false })
+        .expect(200);
+      validateMiddlewareValues(response);
+      assert.deepInclude(response.body.content.data, {
+        id: actionId,
+        subject: "Hard frost",
+        content: "Frost",
+        renotifySeconds: 3600,
+        notifyOnResolve: false,
+        cooldownSeconds: 300,
+      });
+
+      const fetched = await request(server)
+        .get(`/api/v2/notification-actions/${actionId}`)
+        .expect(200);
+      assert.deepEqual(fetched.body.content.data, response.body.content.data);
+    });
+
+    it("rejects invalid updates", async () => {
+      const invalidId = await request(server)
+        .patch("/api/v2/notification-actions/abc")
+        .send({ subject: "x" })
+        .expect(400);
+      assert.deepEqual(invalidId.body.error.details, [
+        "Invalid or missing notification action Id.",
+      ]);
+
+      const invalidField = await request(server)
+        .patch("/api/v2/notification-actions/1")
+        .send({ renotifySeconds: 10, subject: "" })
+        .expect(400);
+      assert.deepEqual(invalidField.body.error.details, [
+        "Subject is required.",
+        "renotifySeconds must be null or an integer from 60 to 604800.",
+      ]);
+    });
+
+    it("returns 404 when updating a missing action", async () => {
+      const response = await request(server)
+        .patch("/api/v2/notification-actions/2000000")
+        .send({ subject: "x" })
+        .expect(404);
+      assert.deepEqual(response.body.error.details, [
+        "Notification action with Id 2000000 not found.",
+      ]);
+    });
+  });
+
+  describe("Notification Episode Routes", async () => {
+    it("rejects invalid filters", async () => {
+      const response = await request(server)
+        .get("/api/v2/notification-episodes?open=maybe&limit=0")
+        .expect(400);
+      validateMiddlewareValues(response);
+      assert.deepEqual(response.body.error.details, [
+        "open must be true or false.",
+        "limit must be an integer from 1 to 500.",
+      ]);
+    });
+
+    it("returns an empty list for an action with no episodes", async () => {
+      const response = await request(server)
+        .get("/api/v2/notification-episodes?notificationActionId=2000000")
+        .expect(200);
+      assert.deepEqual(response.body.content.data, []);
     });
   });
 });

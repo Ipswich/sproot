@@ -10,6 +10,10 @@ export interface SettingsSchema {
   "system.log_debug": boolean;
   "system.latitude": string | null;
   "system.longitude": string | null;
+  /** How old a reading can be before a notification treats it as unavailable; null never does. */
+  "notifications.stale_after": string | null;
+  /** How long closed notification episodes are kept; null keeps them. */
+  "notifications.episode_retention": string | null;
 }
 
 /** Extracts a union of all known setting keys. */
@@ -34,6 +38,10 @@ export const SETTINGS = {
     latitude: "system.latitude",
     longitude: "system.longitude",
   },
+  notifications: {
+    stale_after: "notifications.stale_after",
+    episode_retention: "notifications.episode_retention",
+  },
 } as const;
 
 /**
@@ -47,7 +55,9 @@ type _AllSettingsValuesAreKeys =
   | (typeof SETTINGS)["system"]["backup_retention"]
   | (typeof SETTINGS)["system"]["log_debug"]
   | (typeof SETTINGS)["system"]["latitude"]
-  | (typeof SETTINGS)["system"]["longitude"];
+  | (typeof SETTINGS)["system"]["longitude"]
+  | (typeof SETTINGS)["notifications"]["stale_after"]
+  | (typeof SETTINGS)["notifications"]["episode_retention"];
 
 // Compile-time: every SETTINGS value must be assignable to SettingsKey
 const _assertSettingsValuesAreKeys: _AllSettingsValuesAreKeys extends SettingsKey ? true : never =

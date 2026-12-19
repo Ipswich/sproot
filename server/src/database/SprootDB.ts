@@ -4,6 +4,7 @@ import type { IDeviceZonesRepository } from "./repositories/device-zones/IDevice
 import type { IHistoryPurgeRepository } from "./repositories/history-purge/IHistoryPurgeRepository";
 import type { IJournalRepository } from "./repositories/journals/IJournalRepository";
 import type { INotificationDestinationsRepository } from "./repositories/notifications/INotificationDestinationsRepository";
+import type { INotificationEpisodesRepository } from "./repositories/notifications/INotificationEpisodesRepository";
 import type { IOutputsRepository } from "./repositories/outputs/IOutputsRepository";
 import type { IRetentionRepository } from "./repositories/retention/IRetentionRepository";
 import type { ISensorsRepository } from "./repositories/sensors/ISensorsRepository";
@@ -20,12 +21,14 @@ import { InvalidCursorError } from "./repositories/utils/BaseKnexRepository";
 import { HistoryPurgeRepository } from "./repositories/history-purge/HistoryPurgeRepository";
 import { JournalsRepository } from "./repositories/journals/JournalsRepository";
 import { NotificationDestinationsRepository } from "./repositories/notifications/NotificationDestinationsRepository";
+import { NotificationEpisodesRepository } from "./repositories/notifications/NotificationEpisodesRepository";
 import { OutputsRepository } from "./repositories/outputs/OutputsRepository";
 import { RetentionRepository } from "./repositories/retention/RetentionRepository";
 import { SensorsRepository } from "./repositories/sensors/SensorsRepository";
 import { SubcontrollersRepository } from "./repositories/subcontrollers/SubcontrollersRepository";
 import { SystemRepository } from "./repositories/system/SystemRepository";
 import { SettingsRepository } from "./settings/SettingsRepository";
+import { NotificationActionsRepository } from "./repositories/automations/actions/NotificationActionsRepository";
 import { UsersRepository } from "./repositories/users/UsersRepository";
 
 export class SprootDB implements ISprootDB {
@@ -42,6 +45,7 @@ export class SprootDB implements ISprootDB {
   readonly system: ISystemRepository;
   readonly settings: ISettingsRepository;
   readonly notificationDestinations: INotificationDestinationsRepository;
+  readonly notificationEpisodes: INotificationEpisodesRepository;
 
   #connection: Knex;
 
@@ -60,11 +64,17 @@ export class SprootDB implements ISprootDB {
     this.system = new SystemRepository(connection);
     this.settings = new SettingsRepository(connection);
     this.notificationDestinations = new NotificationDestinationsRepository(connection);
+    this.notificationEpisodes = new NotificationEpisodesRepository(connection);
   }
 
   runInTransactionAsync<T>(work: (transaction: ISprootTransaction) => Promise<T>): Promise<T> {
     return this.#connection.transaction((trx) =>
-      work({ settings: new SettingsRepository(trx), retention: new RetentionRepository(trx) }),
+      work({
+        settings: new SettingsRepository(trx),
+        retention: new RetentionRepository(trx),
+        notificationActions: new NotificationActionsRepository(trx),
+        notificationEpisodes: new NotificationEpisodesRepository(trx),
+      }),
     );
   }
 

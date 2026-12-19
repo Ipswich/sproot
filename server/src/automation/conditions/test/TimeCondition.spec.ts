@@ -25,6 +25,8 @@ async function createResolverAsync(
         "system.log_debug": false,
         "system.latitude": latitude,
         "system.longitude": longitude,
+        "notifications.stale_after": undefined,
+        "notifications.episode_retention": undefined,
       }),
       getAllAsync: async () => ({
         "sensors.data_retention": undefined,
@@ -33,6 +35,8 @@ async function createResolverAsync(
         "system.log_debug": false,
         "system.latitude": latitude,
         "system.longitude": longitude,
+        "notifications.stale_after": undefined,
+        "notifications.episode_retention": undefined,
       }),
       setAsync: async () => undefined,
       existsAsync: async () => false,

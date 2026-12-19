@@ -1,0 +1,269 @@
+import winston from "winston";
+import { SDBNotificationAction } from "@sproot/common/database/SDBNotificationAction";
+import { SDBNotificationEpisode } from "@sproot/common/database/SDBNotificationEpisode";
+import { NOTIFICATION_STARTUP_GRACE_MS } from "@sproot/common/utility/Constants";
+import type { ISprootDB } from "../../database/ISprootDB";
+import { SETTINGS } from "../../database/settings/SettingsSchema";
+import { IEventBus } from "../../eventbus/IEventBus";
+import { Events } from "../../eventbus/events/Events";
+import { AutomationsTriggeredEvent } from "../../eventbus/events/automations/AutomationsTriggeredEvent";
+import { durationToMilliseconds } from "../../utils/DurationValidation";
+import { INotificationSink, NotificationMessage } from "./NotificationSink";
+import {
+  classifyEvaluation,
+  INITIAL_TRACKER_STATE,
+  NotificationStep,
+  NotificationTiming,
+  NotificationTrackerState,
+  OpenEpisodeState,
+  stepNotification,
+  stopNotification,
+} from "./NotificationStateMachine";
+
+type TrackerDB = Pick<
+  ISprootDB,
+  "automations" | "notificationEpisodes" | "settings" | "runInTransactionAsync"
+>;
+
+function toOpenEpisodeState(episode: SDBNotificationEpisode): OpenEpisodeState {
+  return {
+    id: episode.id,
+    triggeredAt: episode.triggeredAt,
+    notifiedAt: episode.notifiedAt,
+    lastNotifiedAt: episode.lastNotifiedAt,
+    unknownSince: episode.unknownSince,
+  };
+}
+
+function toTiming(action: SDBNotificationAction): NotificationTiming {
+  return {
+    triggerDelayMs: action.triggerDelaySeconds * 1000,
+    resolveDelayMs: action.resolveDelaySeconds * 1000,
+    cooldownMs: action.cooldownSeconds * 1000,
+    renotifyMs: action.renotifySeconds == null ? null : action.renotifySeconds * 1000,
+    notifyOnResolve: action.notifyOnResolve,
+  };
+}
+
+function staleAfterMilliseconds(value: string | null | undefined): number | null {
+  return value == null ? null : durationToMilliseconds(value);
+}
+
+/**
+ * Tracks each notification action's episodes from automation evaluations, persists them, and
+ * passes the messages they call for to a sink. Evaluations and action changes are handled one at
+ * a time, in the order they arrive, and an evaluation older than one already handled is ignored.
+ */
+export class NotificationEpisodeTracker implements Disposable {
+  readonly #db: TrackerDB;
+  readonly #sink: INotificationSink;
+  readonly #logger: winston.Logger;
+  readonly #startedAt: Date;
+  readonly #unsubscribe: () => void;
+  #staleAfterMs: number | null = null;
+  #actions = new Map<number, SDBNotificationAction>();
+  #states = new Map<number, NotificationTrackerState>();
+  #queue: Promise<void> = Promise.resolve();
+  #lastEvaluatedAt: number | null = null;
+
+  static async createInstanceAsync(
+    db: TrackerDB,
+    eventBus: IEventBus,
+    sink: INotificationSink,
+    logger: winston.Logger,
+    startedAt = new Date(),
+  ): Promise<NotificationEpisodeTracker> {
+    const tracker = new NotificationEpisodeTracker(db, eventBus, sink, logger, startedAt);
+    await tracker.#loadAsync();
+    return tracker;
+  }
+
+  private constructor(
+    db: TrackerDB,
+    eventBus: IEventBus,
+    sink: INotificationSink,
+    logger: winston.Logger,
+    startedAt: Date,
+  ) {
+    this.#db = db;
+    this.#sink = sink;
+    this.#logger = logger;
+    this.#startedAt = startedAt;
+
+    const unsubscribers = [
+      eventBus.subscribe(Events.AUTOMATIONS_TRIGGERED_EVENT, (event) =>
+        this.#enqueue(() => this.#handleEvaluationAsync(event)),
+      ),
+      eventBus.subscribe(Events.NOTIFICATION_ACTION_ADDED_EVENT, (event) =>
+        this.#enqueue(async () => this.#setAction(event.payload.action)),
+      ),
+      eventBus.subscribe(Events.NOTIFICATION_ACTION_UPDATED_EVENT, (event) =>
+        this.#enqueue(async () => this.#setAction(event.payload.action)),
+      ),
+      eventBus.subscribe(Events.NOTIFICATION_ACTION_DELETED_EVENT, (event) =>
+        this.#enqueue(async () => {
+          this.#actions.delete(event.payload.actionId);
+          this.#states.delete(event.payload.actionId);
+        }),
+      ),
+      eventBus.subscribe(Events.NOTIFICATIONS_STALE_AFTER_UPDATED, (event) => {
+        this.#staleAfterMs = staleAfterMilliseconds(event.payload.value);
+      }),
+    ];
+    this.#unsubscribe = () => unsubscribers.forEach((unsubscribe) => unsubscribe());
+  }
+
+  /** The action's open episode, or null when it has none. */
+  openEpisodeFor(actionId: number): OpenEpisodeState | null {
+    return this.#states.get(actionId)?.episode ?? null;
+  }
+
+  async #loadAsync(): Promise<void> {
+    const [actions, openEpisodes, lastNotifiedAt, dataUnavailableNotifiedAt, staleAfter] =
+      await Promise.all([
+        this.#db.automations.actions.notification.getAllAsync(),
+        this.#db.notificationEpisodes.getOpenAsync(),
+        this.#db.notificationEpisodes.getLastNotifiedAtAsync(),
+        this.#db.automations.actions.notification.getDataUnavailableNotifiedAtAsync(),
+        this.#db.settings.getAsync(SETTINGS.notifications.stale_after),
+      ]);
+    this.#staleAfterMs = staleAfterMilliseconds(staleAfter);
+    const openByAction = new Map(
+      openEpisodes.map((episode) => [episode.notificationActionId, episode]),
+    );
+    for (const action of actions) {
+      const openEpisode = openByAction.get(action.id);
+      this.#actions.set(action.id, action);
+      this.#states.set(action.id, {
+        current: null,
+        episode: openEpisode == null ? null : toOpenEpisodeState(openEpisode),
+        lastTriggerNotifiedAt: lastNotifiedAt.get(action.id) ?? null,
+        dataUnavailableNotifiedAt: dataUnavailableNotifiedAt.get(action.id) ?? null,
+      });
+    }
+  }
+
+  #enqueue(work: () => Promise<void>): Promise<void> {
+    const next = this.#queue.then(work).catch((err) => {
+      this.#logger.error("Error tracking notification episodes", { err });
+    });
+    this.#queue = next;
+    return next;
+  }
+
+  #setAction(action: SDBNotificationAction): void {
+    this.#actions.set(action.id, action);
+    if (!this.#states.has(action.id)) {
+      this.#states.set(action.id, INITIAL_TRACKER_STATE);
+    }
+  }
+
+  async #handleEvaluationAsync(event: AutomationsTriggeredEvent): Promise<void> {
+    const now = event.occurredAt;
+    if (this.#lastEvaluatedAt != null && now.getTime() <= this.#lastEvaluatedAt) {
+      return;
+    }
+    this.#lastEvaluatedAt = now.getTime();
+    const ignoreUnknown = now.getTime() - this.#startedAt.getTime() < NOTIFICATION_STARTUP_GRACE_MS;
+
+    for (const action of this.#actions.values()) {
+      const state = this.#states.get(action.id) ?? INITIAL_TRACKER_STATE;
+      const automation = event.payload.evaluated.get(action.automationId);
+      const step =
+        automation == null
+          ? stopNotification(state, now)
+          : stepNotification(
+              state,
+              classifyEvaluation(
+                automation,
+                event.payload.triggered.has(action.automationId),
+                now,
+                this.#staleAfterMs,
+              ),
+              automation.conditions,
+              now,
+              toTiming(action),
+              ignoreUnknown,
+            );
+      if (step.effects.length === 0) {
+        this.#states.set(action.id, step.state);
+        continue;
+      }
+
+      let messages: NotificationMessage[];
+      try {
+        messages = await this.#applyAsync(action, state, step, event);
+      } catch (err) {
+        this.#logger.error(`Could not update notification action ${action.id}.`, { err });
+        this.#states.set(action.id, { ...state, current: step.state.current });
+        continue;
+      }
+      this.#states.set(action.id, step.state);
+      for (const message of messages) {
+        try {
+          await this.#sink.sendAsync(message);
+        } catch (err) {
+          this.#logger.error(`Could not send a notification for action ${action.id}.`, { err });
+        }
+      }
+    }
+  }
+
+  /** Persists a step's effects in one transaction, and returns the messages it calls for. */
+  async #applyAsync(
+    action: SDBNotificationAction,
+    previous: NotificationTrackerState,
+    step: NotificationStep,
+    event: AutomationsTriggeredEvent,
+  ): Promise<NotificationMessage[]> {
+    const automation = event.payload.evaluated.get(action.automationId);
+    return this.#db.runInTransactionAsync(async (transaction) => {
+      let episodeId = previous.episode?.id ?? null;
+      const messages: NotificationMessage[] = [];
+      for (const effect of step.effects) {
+        switch (effect.type) {
+          case "open_episode":
+            episodeId = await transaction.notificationEpisodes.openAsync(
+              action.id,
+              effect.triggeredAt,
+              effect.conditions,
+              effect.notifiedAt,
+            );
+            step.state.episode!.id = episodeId;
+            break;
+          case "update_episode":
+            await transaction.notificationEpisodes.updateAsync(episodeId!, effect.changes);
+            break;
+          case "close_episode":
+            await transaction.notificationEpisodes.closeAsync(
+              episodeId!,
+              effect.resolvedAt,
+              effect.conditions,
+              effect.endReason,
+            );
+            break;
+          case "set_data_unavailable_notified_at":
+            await transaction.notificationActions.setDataUnavailableNotifiedAtAsync(
+              action.id,
+              effect.notifiedAt,
+            );
+            break;
+          case "send":
+            messages.push({
+              kind: effect.kind,
+              action,
+              episodeId,
+              automation: automation!,
+              occurredAt: event.occurredAt,
+            });
+            break;
+        }
+      }
+      return messages;
+    });
+  }
+
+  [Symbol.dispose](): void {
+    this.#unsubscribe();
+  }
+}

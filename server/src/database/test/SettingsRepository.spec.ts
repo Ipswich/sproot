@@ -150,8 +150,10 @@ describe("SettingsRepository", () => {
       assert.equal(result[SETTINGS.sensors.data_retention], "30 days");
       // Verify the result has exactly the expected known keys, not unknown ones.
       const keys = Object.keys(result) as SettingsKey[];
-      assert.equal(keys.length, 6);
+      assert.equal(keys.length, 8);
       assert.deepEqual(keys.sort(), [
+        SETTINGS.notifications.episode_retention,
+        SETTINGS.notifications.stale_after,
         SETTINGS.outputs.data_retention,
         SETTINGS.sensors.data_retention,
         SETTINGS.system.backup_retention,
@@ -177,12 +179,15 @@ describe("SettingsRepository", () => {
       for (const key of Object.values(SETTINGS.system) as SettingsKey[]) {
         assert.isUndefined(result[key]);
       }
+      for (const key of Object.values(SETTINGS.notifications) as SettingsKey[]) {
+        assert.isUndefined(result[key]);
+      }
       // Guard: ensures emptySettingsMap covers all SettingsSchema keys.
       // If a new key is added to SettingsSchema but SETTINGS isn't updated,
       // this assertion fails, surfacing the mismatch early.
       assert.equal(
         Object.keys(result).length,
-        6,
+        8,
         "getAll must return exactly all known setting keys",
       );
     });

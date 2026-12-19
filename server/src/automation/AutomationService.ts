@@ -17,7 +17,9 @@ import { AutomationsTriggeredEvent } from "../eventbus/events/automations/Automa
 import {
   NotificationActionDeletedEvent,
   NotificationActionAddedEvent,
+  NotificationActionUpdatedEvent,
 } from "../eventbus/events/actions/NotificationActionEvents";
+import type { NotificationActionSettings } from "../database/repositories/automations/actions/INotificationActionsRepository";
 import {
   OutputActionDeletedEvent,
   OutputActionAddedEvent,
@@ -159,14 +161,13 @@ class AutomationService {
     const elapsedSeconds = startDurationTimer();
     const newlyTriggeredIds: number[] = [];
     const stateChanges: AutomationStateChange[] = [];
-    const evaluatedAutomationIds = new Set<number>();
+    const evaluated = new Map<number, IAutomationEventPayload>();
     for (const [_automationId, automation] of this.#automations.entries()) {
       if (!automation.enabled) continue;
 
       const wasTriggered = automation.isTriggered;
       const automationStartTime = epochMilliseconds();
       const result = await automation.evaluate(this.#sensorList, this.#outputList, now);
-      evaluatedAutomationIds.add(automation.id);
       if (result.result !== wasTriggered) {
         stateChanges.push({
           automation,
@@ -175,19 +176,18 @@ class AutomationService {
           endTime: epochMilliseconds(),
         });
       }
+      const payload: IAutomationEventPayload = {
+        automationId: automation.id,
+        automationName: automation.name,
+        operator: automation.operator,
+        conditions: result.conditions,
+      };
+      evaluated.set(automation.id, payload);
       if (result.result) {
         if (!wasTriggered) {
           newlyTriggeredIds.push(automation.id);
         }
-        evaluatedAutomations.push({
-          automation,
-          payload: {
-            automationId: automation.id,
-            automationName: automation.name,
-            operator: automation.operator,
-            conditions: result.conditions,
-          },
-        });
+        evaluatedAutomations.push({ automation, payload });
       }
     }
 
@@ -198,22 +198,14 @@ class AutomationService {
     );
     const publishAsync = () =>
       this.#eventBus.publishAsync(
-        new AutomationsTriggeredEvent(
-          { triggered: triggeredAutomationsMap, evaluatedAutomationIds },
-          now,
-        ),
+        new AutomationsTriggeredEvent({ triggered: triggeredAutomationsMap, evaluated }, now),
       );
 
     if (stateChanges.length === 0) {
       await publishAsync();
       return;
     }
-    await withAutomationStateChangesAsync(
-      startTime,
-      evaluatedAutomationIds.size,
-      stateChanges,
-      publishAsync,
-    );
+    await withAutomationStateChangesAsync(startTime, evaluated.size, stateChanges, publishAsync);
   }
 
   // CRUD methods
@@ -417,13 +409,12 @@ class AutomationService {
   // Notification actions
   async addNotificationActionAsync(
     automationId: number,
-    subject: string,
-    content: string,
+    settings: Pick<NotificationActionSettings, "subject" | "content"> &
+      Partial<NotificationActionSettings>,
   ): Promise<number> {
     const result = await this.#automationsRepository.actions.notification.addAsync(
       automationId,
-      subject,
-      content,
+      settings,
     );
     const action = (
       await this.#automationsRepository.actions.notification.getNotificationActionByIdAsync(result)
@@ -432,6 +423,29 @@ class AutomationService {
       await this.#eventBus.publishAsync(new NotificationActionAddedEvent({ action }));
     }
     return result;
+  }
+
+  /** Returns false when the action does not exist. */
+  async updateNotificationActionAsync(
+    notificationActionId: number,
+    changes: Partial<NotificationActionSettings>,
+  ): Promise<boolean> {
+    const changed = await this.#automationsRepository.actions.notification.updateAsync(
+      notificationActionId,
+      changes,
+    );
+    if (changed === 0) {
+      return false;
+    }
+    const action = (
+      await this.#automationsRepository.actions.notification.getNotificationActionByIdAsync(
+        notificationActionId,
+      )
+    )[0];
+    if (action != null) {
+      await this.#eventBus.publishAsync(new NotificationActionUpdatedEvent({ action }));
+    }
+    return true;
   }
 
   async deleteNotificationActionAsync(notificationActionId: number) {

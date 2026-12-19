@@ -1,9 +1,11 @@
 import type { IAutomationsRepository } from "./repositories/automations/IAutomationsRepository";
+import type { INotificationActionsRepository } from "./repositories/automations/actions/INotificationActionsRepository";
 import type { ICameraRepository } from "./repositories/camera/ICameraRepository";
 import type { IDeviceZonesRepository } from "./repositories/device-zones/IDeviceZonesRepository";
 import type { IHistoryPurgeRepository } from "./repositories/history-purge/IHistoryPurgeRepository";
 import type { IJournalRepository } from "./repositories/journals/IJournalRepository";
 import type { INotificationDestinationsRepository } from "./repositories/notifications/INotificationDestinationsRepository";
+import type { INotificationEpisodesRepository } from "./repositories/notifications/INotificationEpisodesRepository";
 import type { IOutputsRepository } from "./repositories/outputs/IOutputsRepository";
 import type { IRetentionRepository } from "./repositories/retention/IRetentionRepository";
 import type { ISensorsRepository } from "./repositories/sensors/ISensorsRepository";
@@ -16,6 +18,8 @@ import type { ISettingsRepository } from "./settings/ISettingsRepository";
 export interface ISprootTransaction {
   settings: ISettingsRepository;
   retention: IRetentionRepository;
+  notificationActions: INotificationActionsRepository;
+  notificationEpisodes: INotificationEpisodesRepository;
 }
 
 export interface ISprootDB {
@@ -32,6 +36,7 @@ export interface ISprootDB {
   settings: ISettingsRepository;
   journals: IJournalRepository;
   notificationDestinations: INotificationDestinationsRepository;
+  notificationEpisodes: INotificationEpisodesRepository;
   /** Runs the work in one transaction, committing when it resolves and rolling back when it rejects. */
   runInTransactionAsync<T>(work: (transaction: ISprootTransaction) => Promise<T>): Promise<T>;
   [Symbol.asyncDispose](): Promise<void>;

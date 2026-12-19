@@ -5,6 +5,7 @@ import {
   getByIdAsync,
   addAsync,
   deleteAsync,
+  updateAsync,
   getActiveNotificationsAsync,
 } from "./handlers/NotificationActionHandlers";
 
@@ -33,6 +34,13 @@ router.get("/:notificationActionId", async (req: Request, res: Response) => {
 
 router.post("/", async (req: Request, res: Response) => {
   const response = await addAsync(req, res);
+
+  res.status(response.statusCode).json(response);
+  return;
+});
+
+router.patch("/:notificationActionId", async (req: Request, res: Response) => {
+  const response = await updateAsync(req, res);
 
   res.status(response.statusCode).json(response);
   return;

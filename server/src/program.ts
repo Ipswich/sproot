@@ -38,10 +38,13 @@ import {
   createAutomationsCronJob,
   createBackupCronJob,
   createHistoryPurgeCronJob,
+  createNotificationEpisodePurgeCronJob,
 } from "./system/CronJobs";
 import { MdnsService } from "./system/MdnsService";
 import { ESP32ConnectionRegistry } from "./esp32/ESP32ConnectionRegistry";
 import { NotificationActionManager } from "./automation/notifications/NotificationActionManager";
+import { NotificationEpisodeTracker } from "./automation/notifications/NotificationEpisodeTracker";
+import { LoggingNotificationSink } from "./automation/notifications/NotificationSink";
 import { MemoryEventBus } from "./eventbus/MemoryEventBus";
 import { LogHistoryService } from "./system/LogHistoryService";
 import { SettingsService } from "./settings/SettingsService";
@@ -189,10 +192,19 @@ async function initializeServicesAsync(
     );
     app.set(DI_KEYS.AutomationService, service);
 
+    const notificationEpisodeTracker = await NotificationEpisodeTracker.createInstanceAsync(
+      sprootDB,
+      eventBus,
+      new LoggingNotificationSink(logger),
+      logger,
+    );
+    app.set(DI_KEYS.NotificationEpisodeTracker, notificationEpisodeTracker);
+
     const notificationActionManager = await NotificationActionManager.createInstanceAsync(
       sprootDB.automations.actions.notification,
       eventBus,
       logger,
+      (actionId) => notificationEpisodeTracker.openEpisodeFor(actionId),
     );
     app.set(DI_KEYS.NotificationActionManager, notificationActionManager);
     return service;
@@ -237,6 +249,11 @@ async function initializeServicesAsync(
     logger,
   );
   app.set(DI_KEYS.HistoryPurgeCronJob, historyPurgeCronJob);
+
+  app.set(
+    DI_KEYS.NotificationEpisodePurgeCronJob,
+    createNotificationEpisodePurgeCronJob(sprootDB.notificationEpisodes, sprootDB.settings, logger),
+  );
 
   app.use(cors({ exposedHeaders: [REQUEST_ID_HEADER] }));
   app.use(cookieParser());

@@ -8,7 +8,7 @@ import { MemoryEventBus } from "../../../eventbus/MemoryEventBus";
 import { AutomationsTriggeredEvent } from "../../../eventbus/events/automations/AutomationsTriggeredEvent";
 import { NotificationActionAddedEvent } from "../../../eventbus/events/actions/NotificationActionEvents";
 import type { INotificationActionsRepository } from "../../../database/repositories/automations/actions/INotificationActionsRepository";
-import { triggeredPayload } from "../../../test/stubs";
+import { triggeredPayload, notificationAction } from "../../../test/stubs";
 
 const createStubNotificationActionsRepository =
   (): sinon.SinonStubbedInstance<INotificationActionsRepository> =>
@@ -59,12 +59,12 @@ describe("NotificationActionManager.ts tests", () => {
       const notificationActions = createStubNotificationActionsRepository();
       const eventBus = new MemoryEventBus(mockLogger);
       notificationActions.getAllAsync.resolves([
-        {
+        notificationAction({
           id: 1,
           automationId: 1,
           subject: "Test Subject",
           content: "Test Content",
-        },
+        }),
       ]);
 
       using manager = await NotificationActionManager.createInstanceAsync(
@@ -91,18 +91,68 @@ describe("NotificationActionManager.ts tests", () => {
       assert.equal(result.notifications[0]!.subject, "Test Subject");
       assert.equal(result.notifications[0]!.content, "Test Content");
       assert.equal(result.notifications[0]!.payload.automationId, 1);
+      assert.isNull(result.notifications[0]!.episode);
+    });
+
+    it("includes each notification's open episode", async () => {
+      const notificationActions = createStubNotificationActionsRepository();
+      const eventBus = new MemoryEventBus(mockLogger);
+      notificationActions.getAllAsync.resolves([
+        notificationAction({ id: 1, automationId: 1 }),
+        notificationAction({ id: 2, automationId: 1 }),
+      ]);
+      const triggeredAt = new Date("2026-12-19T23:32:00Z");
+      const unknownSince = new Date("2026-12-20T01:00:00Z");
+      using manager = await NotificationActionManager.createInstanceAsync(
+        notificationActions,
+        eventBus,
+        mockLogger,
+        (actionId) =>
+          actionId === 1
+            ? {
+                id: 9,
+                triggeredAt,
+                notifiedAt: triggeredAt,
+                lastNotifiedAt: triggeredAt,
+                unknownSince,
+              }
+            : null,
+      );
+
+      await publishAutomationEventAsync(
+        eventBus,
+        new Map([
+          [
+            1,
+            {
+              automationId: 1,
+              automationName: "testAutomation",
+              operator: "or",
+              conditions: { allOf: [], anyOf: [], oneOf: [] },
+            },
+          ],
+        ]),
+      );
+
+      const [first, second] = manager.activeNotifications.notifications;
+      assert.deepEqual(first!.episode, {
+        id: 9,
+        triggeredAt: triggeredAt.toISOString(),
+        unknownSince: unknownSince.toISOString(),
+      });
+      assert.isNull(second!.episode);
     });
 
     it("should return empty notifications when no automations trigger", async () => {
       const notificationActions = createStubNotificationActionsRepository();
       const eventBus = new MemoryEventBus(mockLogger);
       notificationActions.getAllAsync.resolves([
-        {
+        notificationAction({
           id: 1,
           automationId: 1,
           subject: "Test Subject",
           content: "Test Content",
-        },
+        }),
       ]);
 
       using manager = await NotificationActionManager.createInstanceAsync(
@@ -123,18 +173,8 @@ describe("NotificationActionManager.ts tests", () => {
       const notificationActions = createStubNotificationActionsRepository();
       const eventBus = new MemoryEventBus(mockLogger);
       notificationActions.getAllAsync.resolves([
-        {
-          id: 1,
-          automationId: 1,
-          subject: "Subject 1",
-          content: "Content 1",
-        },
-        {
-          id: 2,
-          automationId: 2,
-          subject: "Subject 2",
-          content: "Content 2",
-        },
+        notificationAction({ id: 1, automationId: 1, subject: "Subject 1", content: "Content 1" }),
+        notificationAction({ id: 2, automationId: 2, subject: "Subject 2", content: "Content 2" }),
       ]);
 
       using manager = await NotificationActionManager.createInstanceAsync(
@@ -172,18 +212,8 @@ describe("NotificationActionManager.ts tests", () => {
       const notificationActions = createStubNotificationActionsRepository();
       const eventBus = new MemoryEventBus(mockLogger);
       notificationActions.getAllAsync.resolves([
-        {
-          id: 1,
-          automationId: 1,
-          subject: "Subject 1",
-          content: "Content 1",
-        },
-        {
-          id: 2,
-          automationId: 1,
-          subject: "Subject 2",
-          content: "Content 2",
-        },
+        notificationAction({ id: 1, automationId: 1, subject: "Subject 1", content: "Content 1" }),
+        notificationAction({ id: 2, automationId: 1, subject: "Subject 2", content: "Content 2" }),
       ]);
 
       using manager = await NotificationActionManager.createInstanceAsync(
@@ -216,12 +246,7 @@ describe("NotificationActionManager.ts tests", () => {
       const notificationActions = createStubNotificationActionsRepository();
       const eventBus = new MemoryEventBus(mockLogger);
       notificationActions.getAllAsync.resolves([
-        {
-          id: 1,
-          automationId: 1,
-          subject: "Test",
-          content: "Content",
-        },
+        notificationAction({ id: 1, automationId: 1, subject: "Test", content: "Content" }),
       ]);
 
       using manager = await NotificationActionManager.createInstanceAsync(
@@ -255,12 +280,12 @@ describe("NotificationActionManager.ts tests", () => {
       const notificationActions = createStubNotificationActionsRepository();
       const eventBus = new MemoryEventBus(mockLogger);
       notificationActions.getAllAsync.resolves([
-        {
+        notificationAction({
           id: 1,
           automationId: 1,
           subject: "Initial Subject",
           content: "Initial Content",
-        },
+        }),
       ]);
       using manager = await NotificationActionManager.createInstanceAsync(
         notificationActions,
@@ -288,12 +313,12 @@ describe("NotificationActionManager.ts tests", () => {
       const notificationActions = createStubNotificationActionsRepository();
       const eventBus = new MemoryEventBus(mockLogger);
       notificationActions.getAllAsync.resolves([
-        {
+        notificationAction({
           id: 1,
           automationId: 1,
           subject: "Original Subject",
           content: "Original Content",
-        },
+        }),
       ]);
       using manager = await NotificationActionManager.createInstanceAsync(
         notificationActions,
@@ -315,12 +340,12 @@ describe("NotificationActionManager.ts tests", () => {
 
       await eventBus.publishAsync(
         new NotificationActionAddedEvent({
-          action: {
+          action: notificationAction({
             id: 1,
             automationId: 1,
             subject: "Updated Subject",
             content: "Updated Content",
-          },
+          }),
         }),
       );
       await new Promise((resolve) => setImmediate(resolve));
@@ -338,12 +363,7 @@ describe("NotificationActionManager.ts tests", () => {
       const notificationActions = createStubNotificationActionsRepository();
       const eventBus = new MemoryEventBus(mockLogger);
       notificationActions.getAllAsync.resolves([
-        {
-          id: 1,
-          automationId: 1,
-          subject: "Subject",
-          content: "Content",
-        },
+        notificationAction({ id: 1, automationId: 1, subject: "Subject", content: "Content" }),
       ]);
 
       using manager = await NotificationActionManager.createInstanceAsync(
@@ -375,12 +395,14 @@ describe("NotificationActionManager.ts tests", () => {
 
   describe("NotificationAction", () => {
     it("should create action with correct properties", () => {
-      const action = new NotificationAction({
-        id: 1,
-        automationId: 2,
-        subject: "Test Subject",
-        content: "Test Content",
-      });
+      const action = new NotificationAction(
+        notificationAction({
+          id: 1,
+          automationId: 2,
+          subject: "Test Subject",
+          content: "Test Content",
+        }),
+      );
 
       assert.equal(action.id, 1);
       assert.equal(action.automationId, 2);
@@ -389,12 +411,14 @@ describe("NotificationActionManager.ts tests", () => {
     });
 
     it("should handle complex subject and content strings", () => {
-      const action = new NotificationAction({
-        id: 100,
-        automationId: 5,
-        subject: "Greenhouse Alert: Temperature Critical",
-        content: "Temperature has exceeded 30C in Zone A. Current: 32.5C",
-      });
+      const action = new NotificationAction(
+        notificationAction({
+          id: 100,
+          automationId: 5,
+          subject: "Greenhouse Alert: Temperature Critical",
+          content: "Temperature has exceeded 30C in Zone A. Current: 32.5C",
+        }),
+      );
 
       assert.equal(action.id, 100);
       assert.equal(action.automationId, 5);

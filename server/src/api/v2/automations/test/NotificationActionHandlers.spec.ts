@@ -1,4 +1,4 @@
-import { MockSprootDB } from "../../../../test/stubs";
+import { MockSprootDB, notificationAction } from "../../../../test/stubs";
 import { ErrorResponse, SuccessResponse } from "@sproot/api/v2/Responses";
 import { Request, Response } from "express";
 import {
@@ -7,6 +7,8 @@ import {
   getAsync,
   getByIdAsync,
   getActiveNotificationsAsync,
+  updateAsync,
+  validateNotificationActionSettings,
 } from "../handlers/NotificationActionHandlers";
 import { SDBNotificationAction } from "@sproot/common/database/SDBNotificationAction";
 import { SDBAutomation } from "@sproot/database/SDBAutomation";
@@ -82,6 +84,7 @@ const createStubSprootDB = () => {
         getAsync: sinon.stub(),
         getNotificationActionByIdAsync: sinon.stub().resolves([]),
         addAsync: sinon.stub(),
+        updateAsync: sinon.stub(),
         deleteAsync: sinon.stub(),
       },
     },
@@ -882,6 +885,183 @@ describe("NotificationActionHandlers.ts tests", () => {
       assert.equal(error.error?.name, "Service Unreachable");
       assert.deepEqual(error.error?.details, ["Manager error"]);
       assert.equal(error.error?.url, mockRequest.originalUrl);
+    });
+  });
+  describe("validateNotificationActionSettings", () => {
+    it("accepts every field within its range", () => {
+      const body = {
+        subject: "Cold",
+        content: "It is cold",
+        severity: "failure",
+        notifyOnResolve: false,
+        triggerDelaySeconds: 0,
+        resolveDelaySeconds: 86_400,
+        cooldownSeconds: 300,
+        renotifySeconds: 3600,
+      };
+      assert.deepEqual(validateNotificationActionSettings(body, false), {
+        settings: body as Partial<SDBNotificationAction>,
+        errors: [],
+      });
+      assert.deepEqual(
+        validateNotificationActionSettings({ renotifySeconds: null }, true).settings,
+        { renotifySeconds: null },
+      );
+    });
+
+    it("requires a subject and content unless the change is partial", () => {
+      assert.deepEqual(validateNotificationActionSettings({}, false).errors, [
+        "Subject is required.",
+        "Content is required.",
+      ]);
+      assert.deepEqual(validateNotificationActionSettings({}, true), { settings: {}, errors: [] });
+      assert.deepEqual(validateNotificationActionSettings({ subject: " " }, true).errors, [
+        "Subject is required.",
+      ]);
+    });
+
+    it("rejects each field outside its range", () => {
+      const { errors } = validateNotificationActionSettings(
+        {
+          subject: "x".repeat(129),
+          severity: "critical",
+          notifyOnResolve: "yes",
+          triggerDelaySeconds: -1,
+          resolveDelaySeconds: 1.5,
+          cooldownSeconds: 86_401,
+          renotifySeconds: 59,
+        },
+        true,
+      );
+      assert.deepEqual(errors, [
+        "Subject must be at most 128 characters.",
+        "Severity must be one of info, success, warning or failure.",
+        "notifyOnResolve must be a boolean.",
+        "triggerDelaySeconds must be an integer from 0 to 86400.",
+        "resolveDelaySeconds must be an integer from 0 to 86400.",
+        "cooldownSeconds must be an integer from 0 to 86400.",
+        "renotifySeconds must be null or an integer from 60 to 604800.",
+      ]);
+    });
+  });
+
+  describe("addAsync with notification settings", () => {
+    it("stores the settings given and returns the stored action", async () => {
+      const mockResponse = { locals: { defaultProperties: {} } } as unknown as Response;
+      const sprootDB = createStubSprootDB();
+      sprootDB.automations.getByIdAsync.resolves([
+        { id: 1, name: "test", operator: "or" } as SDBAutomation,
+      ]);
+      sprootDB.automations.getAllAsync.resolves([]);
+      const automationService = await createAutomationServiceAsync(sprootDB);
+      sprootDB.automations.actions.notification.addAsync.resolves(4);
+      const stored = notificationAction({ id: 4, automationId: 1, severity: "failure" });
+      sprootDB.automations.actions.notification.getNotificationActionByIdAsync.resolves([stored]);
+      const mockRequest = {
+        app: {
+          get: (key: string) => (key === "sprootDB" ? sprootDB : automationService),
+        },
+        body: { automationId: 1, subject: "Cold", content: "It is cold", severity: "failure" },
+      } as unknown as Request;
+
+      const success = (await addAsync(mockRequest, mockResponse)) as SuccessResponse;
+
+      assert.equal(success.statusCode, 201);
+      assert.deepEqual(success.content?.data, stored);
+      assert.deepEqual(sprootDB.automations.actions.notification.addAsync.firstCall.args, [
+        1,
+        { subject: "Cold", content: "It is cold", severity: "failure" },
+      ]);
+    });
+  });
+
+  describe("updateAsync", () => {
+    const mockResponse = { locals: { defaultProperties: {} } } as unknown as Response;
+
+    async function requestFor(
+      sprootDB: MockSprootDB,
+      notificationActionId: string,
+      body: Record<string, unknown>,
+    ) {
+      const automationService = await createAutomationServiceAsync(sprootDB);
+      return {
+        app: { get: (key: string) => (key === "sprootDB" ? sprootDB : automationService) },
+        params: { notificationActionId },
+        body,
+        originalUrl: `/api/v2/notification-actions/${notificationActionId}`,
+      } as unknown as Request;
+    }
+
+    it("should return a 200 and the updated notification action", async () => {
+      const sprootDB = createStubSprootDB();
+      sprootDB.automations.getAllAsync.resolves([]);
+      sprootDB.automations.actions.notification.updateAsync.resolves(1);
+      const updated = notificationAction({ id: 2, automationId: 1, cooldownSeconds: 0 });
+      sprootDB.automations.actions.notification.getNotificationActionByIdAsync.resolves([updated]);
+
+      const success = (await updateAsync(
+        await requestFor(sprootDB, "2", { cooldownSeconds: 0 }),
+        mockResponse,
+      )) as SuccessResponse;
+
+      assert.equal(success.statusCode, 200);
+      assert.deepEqual(success.content?.data, updated);
+      assert.deepEqual(sprootDB.automations.actions.notification.updateAsync.firstCall.args, [
+        2,
+        { cooldownSeconds: 0 },
+      ]);
+    });
+
+    it("should return a 400 for an invalid id or invalid fields", async () => {
+      const sprootDB = createStubSprootDB();
+      sprootDB.automations.getAllAsync.resolves([]);
+
+      const badId = (await updateAsync(
+        await requestFor(sprootDB, "abc", {}),
+        mockResponse,
+      )) as ErrorResponse;
+      assert.equal(badId.statusCode, 400);
+      assert.deepEqual(badId.error.details, ["Invalid or missing notification action Id."]);
+
+      const badFields = (await updateAsync(
+        await requestFor(sprootDB, "2", { severity: "loud" }),
+        mockResponse,
+      )) as ErrorResponse;
+      assert.equal(badFields.statusCode, 400);
+      assert.deepEqual(badFields.error.details, [
+        "Severity must be one of info, success, warning or failure.",
+      ]);
+      assert.isTrue(sprootDB.automations.actions.notification.updateAsync.notCalled);
+    });
+
+    it("should return a 404 if the notification action does not exist", async () => {
+      const sprootDB = createStubSprootDB();
+      sprootDB.automations.getAllAsync.resolves([]);
+      sprootDB.automations.actions.notification.updateAsync.resolves(0);
+
+      const error = (await updateAsync(
+        await requestFor(sprootDB, "99", { subject: "New" }),
+        mockResponse,
+      )) as ErrorResponse;
+
+      assert.equal(error.statusCode, 404);
+      assert.deepEqual(error.error.details, ["Notification action with Id 99 not found."]);
+    });
+
+    it("should return a 503 if the database is unreachable", async () => {
+      const sprootDB = createStubSprootDB();
+      sprootDB.automations.getAllAsync.resolves([]);
+      sprootDB.automations.actions.notification.updateAsync.rejects(
+        new Error("Database unreachable"),
+      );
+
+      const error = (await updateAsync(
+        await requestFor(sprootDB, "2", { subject: "New" }),
+        mockResponse,
+      )) as ErrorResponse;
+
+      assert.equal(error.statusCode, 503);
+      assert.deepEqual(error.error.details, ["Database unreachable"]);
     });
   });
 });

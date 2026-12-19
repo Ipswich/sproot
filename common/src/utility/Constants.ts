@@ -58,3 +58,5 @@ export const DefaultColors = [
   "#868e96",
   "#2e2e2e",
 ] as const;
+/** How long after startup notifications wait for sensors to report before treating their data as unavailable. */
+export const NOTIFICATION_STARTUP_GRACE_MS = 120_000;

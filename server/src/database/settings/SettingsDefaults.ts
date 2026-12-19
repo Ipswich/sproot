@@ -33,4 +33,12 @@ export const DEFAULTS: SettingDefault[] = [
     key: "system.longitude",
     value: null,
   },
+  {
+    key: "notifications.stale_after",
+    value: "10 minutes",
+  },
+  {
+    key: "notifications.episode_retention",
+    value: "90 days",
+  },
 ];
