@@ -6,6 +6,8 @@ import { NotificationActionManager } from "../../../../automation/notifications/
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
 import { isNotificationSeverity } from "@sproot/common/notifications/NotificationSeverity";
 import type { NotificationActionSettings } from "../../../../database/repositories/automations/actions/INotificationActionsRepository";
+import type { NotificationMessageRenderer } from "../../../../automation/notifications/NotificationMessageRenderer";
+import type { NotificationEpisodeTracker } from "../../../../automation/notifications/NotificationEpisodeTracker";
 
 const SUBJECT_MAX_LENGTH = 128;
 const MAX_DELAY_SECONDS = 86_400;
@@ -40,6 +42,18 @@ export function validateNotificationActionSettings(
       errors.push(`Subject must be at most ${SUBJECT_MAX_LENGTH} characters.`);
     } else {
       settings[key] = value;
+    }
+  }
+
+  const resolveContent = body["resolveContent"];
+  if (resolveContent !== undefined) {
+    if (
+      resolveContent === null ||
+      (typeof resolveContent === "string" && resolveContent.trim() !== "")
+    ) {
+      settings.resolveContent = resolveContent;
+    } else {
+      errors.push("resolveContent must be null or text.");
     }
   }
 
@@ -529,4 +543,115 @@ export async function getActiveNotificationsAsync(
     };
   }
   return automationResponse;
+}
+
+const PREVIEW_KINDS = [
+  "triggered",
+  "renotify",
+  "resolved",
+  "data_unavailable",
+  "data_restored",
+] as const;
+
+/**
+ * Renders a subject and content against an automation's latest evaluation and the current
+ * readings, without saving anything. With `notificationActionId`, times come from that action's
+ * open episode; otherwise the episode starts now.
+ *
+ * Possible statusCodes: 200, 400, 401, 404, 503
+ */
+export async function renderAsync(
+  request: Request,
+  response: Response,
+): Promise<SuccessResponse | ErrorResponse> {
+  const body = (request.body ?? {}) as Record<string, unknown>;
+  const { settings, errors } = validateNotificationActionSettings(
+    { subject: body["subject"], content: body["content"], resolveContent: body["resolveContent"] },
+    false,
+  );
+  const automationId = body["automationId"];
+  if (!Number.isInteger(automationId) || (automationId as number) < 1) {
+    errors.push("Invalid or missing automation Id.");
+  }
+  const kind = body["kind"] ?? "triggered";
+  if (!(PREVIEW_KINDS as readonly unknown[]).includes(kind)) {
+    errors.push(`kind must be one of ${PREVIEW_KINDS.join(", ")}.`);
+  }
+  const actionId = body["notificationActionId"];
+  if (actionId !== undefined && (!Number.isInteger(actionId) || (actionId as number) < 1)) {
+    errors.push("notificationActionId must be a positive integer.");
+  }
+  if (errors.length > 0) {
+    return {
+      statusCode: 400,
+      error: { name: "Bad Request", url: request.originalUrl, details: errors },
+      ...response.locals["defaultProperties"],
+    };
+  }
+
+  const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
+  const automationService = request.app.get(DI_KEYS.AutomationService) as AutomationService;
+  const renderer = request.app.get(
+    DI_KEYS.NotificationMessageRenderer,
+  ) as NotificationMessageRenderer;
+  const tracker = request.app.get(DI_KEYS.NotificationEpisodeTracker) as
+    NotificationEpisodeTracker | undefined;
+  try {
+    const [automation] = await sprootDB.automations.getByIdAsync(automationId as number);
+    if (automation == null) {
+      return {
+        statusCode: 404,
+        error: { name: "Not Found", url: request.originalUrl, details: ["Automation not found."] },
+        ...response.locals["defaultProperties"],
+      };
+    }
+    const now = new Date();
+    const evaluation = automationService.getLastEvaluation(automation.id) ?? {
+      automationId: automation.id,
+      automationName: automation.name,
+      operator: automation.operator,
+      conditions: { allOf: [], anyOf: [], oneOf: [] },
+    };
+    const open = actionId == null ? null : (tracker?.openEpisodeFor(actionId as number) ?? null);
+    const rendered = await renderer.renderAsync({
+      kind: kind as (typeof PREVIEW_KINDS)[number],
+      action: {
+        id: (actionId as number | undefined) ?? 0,
+        automationId: automation.id,
+        subject: settings.subject!,
+        content: settings.content!,
+        resolveContent: settings.resolveContent ?? null,
+        severity: "warning",
+        notifyOnResolve: true,
+        triggerDelaySeconds: 0,
+        resolveDelaySeconds: 0,
+        cooldownSeconds: 0,
+        renotifySeconds: null,
+        destinationIds: [],
+      },
+      episodeId: open?.id ?? null,
+      episode: {
+        triggeredAt: open?.triggeredAt ?? now,
+        triggerConditions: open?.triggerConditions ?? evaluation.conditions,
+        resolvedAt: kind === "resolved" ? now : null,
+      },
+      automation: { ...evaluation, automationName: automation.name },
+      occurredAt: now,
+    });
+    return {
+      statusCode: 200,
+      content: { data: { title: rendered.title, body: rendered.body } },
+      ...response.locals["defaultProperties"],
+    };
+  } catch (error) {
+    return {
+      statusCode: 503,
+      error: {
+        name: "Service Unreachable",
+        url: request.originalUrl,
+        details: [(error as Error).message],
+      },
+      ...response.locals["defaultProperties"],
+    };
+  }
 }

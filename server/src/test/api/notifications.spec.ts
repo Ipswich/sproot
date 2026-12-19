@@ -423,11 +423,9 @@ describe("API Tests", function () {
         await worker.runAsync();
         assert.equal((await deliveriesTo(destinationId))[0]!.status, "sent");
         const sent = fake.requests.find((request) => request.path === "/notify/");
-        assert.deepInclude(sent?.body as Record<string, unknown>, {
-          urls: URL,
-          title: "Cold weather",
-          body: "It is cold.",
-        });
+        const sentBody = sent?.body as Record<string, string>;
+        assert.deepInclude(sentBody, { urls: URL, title: "Cold weather" });
+        assert.match(sentBody["body"]!, /^It is cold\.\n.+ is .+ \(at least 0%\)$/);
 
         fake.notifyStatus = 400;
         const conditionId = (

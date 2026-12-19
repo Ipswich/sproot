@@ -5227,6 +5227,163 @@ paths:
                                 - "Failed to create notification action."
                                 - "Database connection failed."
 
+  /api/v2/notification-actions/render:
+    post:
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Notification Actions"
+      summary: Preview a notification message.
+      description: |
+        Renders a subject and content against the automation's latest evaluation and the current
+        readings, as one message would be sent, without saving anything. Bodies are not yet cut to a
+        destination's length limit.
+
+        Placeholders, in double braces:
+
+        - `{{automation.name}}`, `{{state}}` (triggered, still active, resolved, data unavailable, data restored)
+        - `{{now}}`, `{{triggeredAt}}`, `{{resolvedAt}}`: local time with the zone
+        - `{{duration}}`: how long the episode lasted, or has lasted so far, such as "8h21m"
+        - `{{sensor:<id>.<readingType>}}`: a sensor's latest reading with units
+        - `{{output:<id>}}`: an output's current value
+        - `{{condition:<kind>:<id>.observed}}`, `.threshold`, `.summary`: one condition, such as `{{condition:sensor:37.observed}}`
+        - `{{conditions}}`: a summary of each sensor and output condition, one per line
+        - `{{trigger.conditions}}`, `{{trigger.condition:<kind>:<id>.observed}}` and so on: values from when the episode began
+
+        A reference to a sensor, output or condition that does not exist renders as `[missing ...]`.
+        Anything else in double braces is left as written. Content with no placeholders is followed
+        by `{{conditions}}`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - "automationId"
+                - "subject"
+                - "content"
+              properties:
+                automationId:
+                  type: integer
+                  minimum: 1
+                  example: 1
+                notificationActionId:
+                  description: "An existing action whose open episode supplies the times. Without one, the episode starts now."
+                  type: integer
+                  minimum: 1
+                subject:
+                  type: string
+                  maxLength: 128
+                  example: "Frost on {{automation.name}}"
+                content:
+                  type: string
+                  example: "The bench is {{sensor:1.temperature}}."
+                resolveContent:
+                  type: string
+                  nullable: true
+                kind:
+                  type: string
+                  enum: ["triggered", "renotify", "resolved", "data_unavailable", "data_restored"]
+                  default: "triggered"
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "OK"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            type: object
+                            properties:
+                              title:
+                                type: string
+                                example: "Frost on Bench"
+                              body:
+                                type: string
+                                example: "The bench is 1.2°C."
+        400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Bad request"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 400
+                      error:
+                        properties:
+                          name:
+                            example: "Bad Request"
+                          url:
+                            example: "/api/v2/notification-actions/render"
+                          details:
+                            items:
+                              example:
+                                - "Content is required."
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Not found"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 404
+                      error:
+                        properties:
+                          name:
+                            example: "Not Found"
+                          url:
+                            example: "/api/v2/notification-actions/render"
+                          details:
+                            items:
+                              example:
+                                - "Automation not found."
+        503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Service unavailable"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 503
+                      error:
+                        properties:
+                          name:
+                            example: "Service Unreachable"
   /api/v2/notification-actions/{notificationActionId}:
     get:
       security:
@@ -12070,7 +12227,14 @@ components:
           example: "Test Notification"
         content:
           type: string
-          example: "This is a test notification content."
+          description: "The message template for triggers and reminders. See the template placeholders on POST /api/v2/notification-actions/render."
+          example: "The bench is {{sensor:1.temperature}}."
+        resolveContent:
+          type: string
+          nullable: true
+          description: "The message template for resolves, or null for the default."
+          default: null
+          example: "Back above freezing after {{duration}}."
         severity:
           $ref: "#/components/schemas/NotificationSeverity"
         notifyOnResolve:
@@ -12122,6 +12286,10 @@ components:
         content:
           type: string
           example: "It is below freezing."
+        resolveContent:
+          type: string
+          nullable: true
+          example: null
         severity:
           $ref: "#/components/schemas/NotificationSeverity"
         notifyOnResolve:
@@ -13481,6 +13649,11 @@ components:
           nullable: true
           pattern: "^\\d+\\s+[a-zA-Z]+$"
           example: "1 hour"
+        notifications.temperature_unit:
+          description: "The unit temperatures are shown in within notification messages."
+          type: string
+          enum: ["celsius", "fahrenheit"]
+          example: "celsius"
       additionalProperties: false
 
   headers:

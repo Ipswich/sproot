@@ -5,6 +5,8 @@ type SDBNotificationAction = {
   automationId: number;
   subject: string;
   content: string;
+  /** The template for resolve messages, or null for the default. */
+  resolveContent: string | null;
   severity: NotificationSeverity;
   notifyOnResolve: boolean;
   triggerDelaySeconds: number;

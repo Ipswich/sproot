@@ -7,13 +7,16 @@ import {
   getAsync,
   getByIdAsync,
   getActiveNotificationsAsync,
+  renderAsync,
   updateAsync,
   validateNotificationActionSettings,
 } from "../handlers/NotificationActionHandlers";
+import { NotificationMessageRenderer } from "../../../../automation/notifications/NotificationMessageRenderer";
 import { SDBNotificationAction } from "@sproot/common/database/SDBNotificationAction";
 import { SDBAutomation } from "@sproot/database/SDBAutomation";
 
 import { assert } from "chai";
+import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
 import sinon from "sinon";
 import { AutomationService } from "../../../../automation/AutomationService";
 import { TimeExpressionResolver } from "../../../../automation/conditions/TimeExpressionResolver";
@@ -1180,6 +1183,180 @@ describe("NotificationActionHandlers.ts tests", () => {
         2,
         { destinationIds: [] },
       ]);
+    });
+  });
+  describe("resolveContent", () => {
+    it("accepts text or null, and rejects anything else", () => {
+      assert.deepEqual(
+        validateNotificationActionSettings({ resolveContent: "Warm again" }, true).settings,
+        { resolveContent: "Warm again" },
+      );
+      assert.deepEqual(
+        validateNotificationActionSettings({ resolveContent: null }, true).settings,
+        { resolveContent: null },
+      );
+      for (const resolveContent of ["", "  ", 4]) {
+        assert.deepEqual(validateNotificationActionSettings({ resolveContent }, true).errors, [
+          "resolveContent must be null or text.",
+        ]);
+      }
+    });
+  });
+
+  describe("renderAsync", () => {
+    const mockResponse = { locals: { defaultProperties: {} } } as unknown as Response;
+    const evaluation = {
+      automationId: 1,
+      automationName: "Old name",
+      operator: "or" as const,
+      conditions: {
+        allOf: [
+          {
+            condition: {
+              kind: "output" as const,
+              id: 5,
+              outputId: 4,
+              operator: "greaterOrEqual" as const,
+              comparisonValue: 50,
+              comparisonLookback: null,
+            },
+            result: true,
+            observedValue: 75,
+            observedAt: "2026-12-20T15:53:00.000Z",
+          },
+        ],
+        anyOf: [],
+        oneOf: [],
+      },
+    };
+
+    function requestFor(
+      body: Record<string, unknown>,
+      options: {
+        automation?: SDBAutomation | null;
+        lastEvaluation?: typeof evaluation;
+        openEpisode?: {
+          id: number;
+          triggeredAt: Date;
+          triggerConditions: typeof evaluation.conditions;
+        };
+        dbError?: Error;
+      } = {},
+    ) {
+      const sprootDB = createStubSprootDB();
+      if (options.dbError) {
+        sprootDB.automations.getByIdAsync.rejects(options.dbError);
+      } else {
+        sprootDB.automations.getByIdAsync.resolves(
+          options.automation === null
+            ? []
+            : [options.automation ?? ({ id: 1, name: "Bench", operator: "or" } as SDBAutomation)],
+        );
+      }
+      const services: Record<string, unknown> = {
+        [DI_KEYS.SprootDB]: sprootDB,
+        [DI_KEYS.AutomationService]: { getLastEvaluation: () => options.lastEvaluation },
+        [DI_KEYS.NotificationMessageRenderer]: new NotificationMessageRenderer(
+          {
+            sensor: () => undefined,
+            output: (id: number) =>
+              id === 4 ? { name: "Heater", isPwm: true, value: 80 } : undefined,
+          },
+          async () => "celsius",
+          "UTC",
+        ),
+        [DI_KEYS.NotificationEpisodeTracker]: {
+          openEpisodeFor: (id: number) => (id === 2 ? (options.openEpisode ?? null) : null),
+        },
+      };
+      return {
+        app: { get: (key: string) => services[key] },
+        body,
+        originalUrl: "/api/v2/notification-actions/render",
+      } as unknown as Request;
+    }
+
+    it("renders against the automation's latest evaluation and current values", async () => {
+      const response = (await renderAsync(
+        requestFor(
+          {
+            automationId: 1,
+            subject: "{{automation.name}}: {{state}}",
+            content: "Heater {{output:4}}; {{conditions}}",
+          },
+          { lastEvaluation: evaluation },
+        ),
+        mockResponse,
+      )) as SuccessResponse;
+
+      assert.equal(response.statusCode, 200);
+      assert.deepEqual(response.content?.data, {
+        title: "Bench: triggered",
+        body: "Heater 80%; Heater is 75% (at least 50%)",
+      });
+    });
+
+    it("renders a resolve with the action's open episode, or one starting now", async () => {
+      const body = {
+        automationId: 1,
+        subject: "Frost",
+        content: "Frost",
+        resolveContent: "Lasted {{duration}}",
+        kind: "resolved",
+      };
+      const fresh = (await renderAsync(requestFor(body), mockResponse)) as SuccessResponse;
+      assert.deepEqual(fresh.content?.data, { title: "Resolved: Frost", body: "Lasted 0s" });
+
+      const withEpisode = (await renderAsync(
+        requestFor(
+          { ...body, notificationActionId: 2 },
+          {
+            openEpisode: {
+              id: 9,
+              triggeredAt: new Date(Date.now() - 2 * 3_600_000 - 30_000),
+              triggerConditions: evaluation.conditions,
+            },
+          },
+        ),
+        mockResponse,
+      )) as SuccessResponse;
+      assert.deepEqual(withEpisode.content?.data, {
+        title: "Resolved: Frost",
+        body: "Lasted 2h0m",
+      });
+    });
+
+    it("returns 400 for missing or invalid fields", async () => {
+      const response = (await renderAsync(
+        requestFor({ automationId: "one", subject: "", kind: "loud", notificationActionId: 0 }),
+        mockResponse,
+      )) as ErrorResponse;
+
+      assert.equal(response.statusCode, 400);
+      assert.deepEqual(response.error.details, [
+        "Subject is required.",
+        "Content is required.",
+        "Invalid or missing automation Id.",
+        "kind must be one of triggered, renotify, resolved, data_unavailable, data_restored.",
+        "notificationActionId must be a positive integer.",
+      ]);
+    });
+
+    it("returns 404 for a missing automation and 503 when the database is unreachable", async () => {
+      const body = { automationId: 1, subject: "Frost", content: "Frost" };
+      const missing = (await renderAsync(
+        requestFor(body, { automation: null }),
+        mockResponse,
+      )) as ErrorResponse;
+      assert.equal(missing.statusCode, 404);
+      assert.deepEqual(missing.error.details, ["Automation not found."]);
+
+      const unreachable = (await renderAsync(
+        requestFor(body, { dbError: new Error("Database unreachable") }),
+        mockResponse,
+      )) as ErrorResponse;
+      assert.equal(unreachable.statusCode, 503);
+      assert.deepEqual(unreachable.error.details, ["Database unreachable"]);
     });
   });
 });

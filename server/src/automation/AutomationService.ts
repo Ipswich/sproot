@@ -38,6 +38,7 @@ import { epochMilliseconds } from "../telemetry/Spans";
  */
 class AutomationService {
   #automations: Map<number, Automation>; // Key: automationId
+  #lastEvaluated: ReadonlyMap<number, IAutomationEventPayload> = new Map();
   #automationsRepository: IAutomationsRepository;
   #eventBus: IEventBus;
   #logger: winston.Logger;
@@ -84,6 +85,11 @@ class AutomationService {
 
   get timeExpressionResolver(): TimeExpressionResolver {
     return this.#timeExpressionResolver;
+  }
+
+  /** The latest evaluation of an enabled automation, or undefined before its first. */
+  getLastEvaluation(automationId: number): IAutomationEventPayload | undefined {
+    return this.#lastEvaluated.get(automationId);
   }
 
   getAutomations(): Automation[] {
@@ -191,6 +197,7 @@ class AutomationService {
       }
     }
 
+    this.#lastEvaluated = evaluated;
     recordAutomationEvaluation(elapsedSeconds(), evaluatedAutomations.length, newlyTriggeredIds);
 
     const triggeredAutomationsMap = new Map(

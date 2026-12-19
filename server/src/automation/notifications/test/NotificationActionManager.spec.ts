@@ -112,6 +112,7 @@ describe("NotificationActionManager.ts tests", () => {
             ? {
                 id: 9,
                 triggeredAt,
+                triggerConditions: { allOf: [], anyOf: [], oneOf: [] },
                 notifiedAt: triggeredAt,
                 lastNotifiedAt: triggeredAt,
                 unknownSince,

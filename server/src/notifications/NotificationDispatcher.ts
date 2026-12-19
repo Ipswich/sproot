@@ -5,7 +5,7 @@ import {
   INotificationSink,
   NotificationMessage,
 } from "../automation/notifications/NotificationSink";
-import { renderNotification } from "../automation/notifications/NotificationMessageRenderer";
+import { NotificationMessageRenderer } from "../automation/notifications/NotificationMessageRenderer";
 import { MAX_TITLE_LENGTH, maxBodyLengthFor, truncate } from "./MessageLength";
 
 const HOUR_MS = 3_600_000;
@@ -18,11 +18,17 @@ const HOUR_MS = 3_600_000;
  */
 export class NotificationDispatcher implements INotificationSink {
   readonly #isDeliveryEnabled: () => boolean;
+  readonly #renderer: NotificationMessageRenderer;
   readonly #now: () => Date;
 
   /** Nothing is queued while `isDeliveryEnabled` returns false, as when `APPRISE_URL` is not set. */
-  constructor(isDeliveryEnabled: () => boolean, now: () => Date = () => new Date()) {
+  constructor(
+    isDeliveryEnabled: () => boolean,
+    renderer: NotificationMessageRenderer,
+    now: () => Date = () => new Date(),
+  ) {
     this.#isDeliveryEnabled = isDeliveryEnabled;
+    this.#renderer = renderer;
     this.#now = now;
   }
 
@@ -31,7 +37,7 @@ export class NotificationDispatcher implements INotificationSink {
     if (destinationIds.size === 0 || !this.#isDeliveryEnabled()) {
       return;
     }
-    const rendered = renderNotification(message);
+    const rendered = await this.#renderer.renderAsync(message);
     const now = this.#now();
     const hourAgo = new Date(now.getTime() - HOUR_MS);
     const destinations = (await transaction.notificationDestinations.getAllAsync()).filter(

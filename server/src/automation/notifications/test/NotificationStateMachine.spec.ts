@@ -358,6 +358,7 @@ describe("NotificationStateMachine.ts tests", () => {
         episode: {
           id: 4,
           triggeredAt: at(-3600),
+          triggerConditions: { allOf: [], anyOf: [], oneOf: [] },
           notifiedAt: at(-3600),
           lastNotifiedAt: at(-3600),
           unknownSince: null,

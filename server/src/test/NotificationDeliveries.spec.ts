@@ -4,7 +4,7 @@ import { DI_KEYS } from "../utils/DependencyInjectionConstants";
 import { ISprootDB } from "../database/ISprootDB";
 import { NewNotificationDelivery } from "../database/repositories/notifications/INotificationDeliveriesRepository";
 import { NotificationDispatcher } from "../notifications/NotificationDispatcher";
-import { notificationAction } from "./stubs";
+import { emptyMessageRenderer, notificationAction } from "./stubs";
 
 const MINUTE = 60_000;
 
@@ -294,6 +294,7 @@ describe("Notification deliveries", function () {
     it("queues messages inside a transaction, and none when it rolls back", async function () {
       const dispatcher = new NotificationDispatcher(
         () => true,
+        emptyMessageRenderer(),
         () => now,
       );
       const message = {
@@ -306,6 +307,7 @@ describe("Notification deliveries", function () {
           destinationIds: [destinationId],
         }),
         episodeId: null,
+        episode: null,
         automation: {
           automationId,
           automationName: "Delivery test",

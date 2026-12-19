@@ -45,4 +45,8 @@ export const DEFAULTS: SettingDefault[] = [
     key: "notifications.max_delivery_age",
     value: "1 hour",
   },
+  {
+    key: "notifications.temperature_unit",
+    value: "celsius",
+  },
 ];

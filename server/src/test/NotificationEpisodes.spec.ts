@@ -63,6 +63,7 @@ describe("Notification episodes", function () {
         automationId,
         subject: "Cold",
         content: "It is cold",
+        resolveContent: null,
         severity: "warning",
         notifyOnResolve: true,
         triggerDelaySeconds: 0,
@@ -90,6 +91,18 @@ describe("Notification episodes", function () {
       assert.equal(await repository.updateAsync(actionId, {}), 1);
       assert.equal(await repository.updateAsync(2_000_000, {}), 0);
       assert.equal(await repository.updateAsync(2_000_000, { subject: "x" }), 0);
+    });
+
+    it("stores and clears a resolve template", async function () {
+      const repository = sprootDB.automations.actions.notification;
+      const resolveContentOf = async () =>
+        (await repository.getNotificationActionByIdAsync(actionId))[0]!.resolveContent;
+
+      await repository.updateAsync(actionId, { resolveContent: "Warm again after {{duration}}" });
+      assert.equal(await resolveContentOf(), "Warm again after {{duration}}");
+
+      await repository.updateAsync(actionId, { resolveContent: null });
+      assert.isNull(await resolveContentOf());
     });
 
     it("stores when a data unavailable message was sent", async function () {

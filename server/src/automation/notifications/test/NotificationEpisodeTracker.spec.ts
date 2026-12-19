@@ -162,6 +162,11 @@ describe("NotificationEpisodeTracker.ts tests", () => {
     assert.deepEqual(notifiedAt, at(0));
     assert.deepEqual(sink.kinds, ["1:triggered"]);
     assert.equal(sink.messages[0]!.episodeId, 11);
+    assert.deepEqual(sink.messages[0]!.episode, {
+      triggeredAt: at(0),
+      triggerConditions: automation(5, at(0), true).conditions,
+      resolvedAt: null,
+    });
     assert.equal(sink.messages[0]!.automation.automationId, 5);
     assert.equal(tracker.openEpisodeFor(1)!.id, 11);
   });
@@ -174,7 +179,7 @@ describe("NotificationEpisodeTracker.ts tests", () => {
           id: 7,
           notificationActionId: 1,
           triggeredAt: new Date(STARTED_AT - 3_600_000),
-          triggerConditions: { allOf: [], anyOf: [], oneOf: [] },
+          triggerConditions: automation(5, new Date(STARTED_AT - 3_600_000), true).conditions,
           notifiedAt: new Date(STARTED_AT - 3_600_000),
           lastNotifiedAt: new Date(STARTED_AT - 3_600_000),
           resolvedAt: null,
@@ -193,6 +198,11 @@ describe("NotificationEpisodeTracker.ts tests", () => {
     assert.equal(episodes.closeAsync.firstCall.args[3], "resolved");
     assert.deepEqual(sink.kinds, ["1:resolved"]);
     assert.equal(sink.messages[0]!.episodeId, 7);
+    assert.deepEqual(sink.messages[0]!.episode, {
+      triggeredAt: new Date(STARTED_AT - 3_600_000),
+      triggerConditions: automation(5, new Date(STARTED_AT - 3_600_000), true).conditions,
+      resolvedAt: at(0),
+    });
     assert.isNull(tracker.openEpisodeFor(1));
   });
 

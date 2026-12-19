@@ -1129,6 +1129,7 @@ describe("API Tests", function () {
         automationId: 1,
         subject: "Frost",
         content: "Frost",
+        resolveContent: null,
         severity: "failure",
         notifyOnResolve: true,
         triggerDelaySeconds: 0,
@@ -1200,6 +1201,27 @@ describe("API Tests", function () {
       ]);
     });
 
+    it("stores and clears a resolve template", async () => {
+      const created = await request(server)
+        .post("/api/v2/notification-actions")
+        .send({ automationId: 1, subject: "Frost", content: "Frost", resolveContent: "Warm again" })
+        .expect(201);
+      actionId = created.body.content.data.id;
+      assert.equal(created.body.content.data.resolveContent, "Warm again");
+
+      const cleared = await request(server)
+        .patch(`/api/v2/notification-actions/${actionId}`)
+        .send({ resolveContent: null })
+        .expect(200);
+      assert.isNull(cleared.body.content.data.resolveContent);
+
+      const rejected = await request(server)
+        .patch(`/api/v2/notification-actions/${actionId}`)
+        .send({ resolveContent: "" })
+        .expect(400);
+      assert.lengthOf(rejected.body.error.details, 1);
+    });
+
     it("returns 404 when updating a missing action", async () => {
       const response = await request(server)
         .patch("/api/v2/notification-actions/2000000")
@@ -1208,6 +1230,75 @@ describe("API Tests", function () {
       assert.deepEqual(response.body.error.details, [
         "Notification action with Id 2000000 not found.",
       ]);
+    });
+  });
+
+  describe("Notification Message Preview", async () => {
+    let automationId: number | undefined;
+
+    afterEach(async () => {
+      if (automationId != null) {
+        await request(server).delete(`/api/v2/automations/${automationId}`).expect(200);
+        automationId = undefined;
+      }
+    });
+
+    it("renders a preview against the automation's current evaluation", async () => {
+      const automationResponse = await request(server)
+        .post("/api/v2/automations")
+        .send({ name: "Preview", operator: "and" })
+        .expect(201);
+      automationId = automationResponse.body.content.data.id as number;
+      await request(server)
+        .post(`/api/v2/automations/${automationId}/conditions/output`)
+        .send({ groupType: "allOf", operator: "greaterOrEqual", comparisonValue: 0, outputId: 1 })
+        .expect(201);
+      const automationService: AutomationService = app.get(DI_KEYS.AutomationService);
+      await automationService.evaluateAllAutomationsAsync(new Date());
+      const conditionId = (
+        await app.get("sprootDB").automations.conditions.output.getAsync(automationId)
+      )[0].id;
+
+      const response = await request(server)
+        .post("/api/v2/notification-actions/render")
+        .send({
+          automationId,
+          subject: "{{automation.name}}: {{state}}",
+          content: `Output at {{condition:output:${conditionId}.observed}}, {{sensor:2000000.temperature}}`,
+        })
+        .expect(200);
+      validateMiddlewareValues(response);
+
+      assert.equal(response.body.content.data.title, "Preview: triggered");
+      assert.match(
+        response.body.content.data.body,
+        /^Output at (\d+(\.\d+)?%|on|off), \[missing sensor 2000000\]$/,
+      );
+    });
+
+    it("previews a resolve with the default message", async () => {
+      const response = await request(server)
+        .post("/api/v2/notification-actions/render")
+        .send({ automationId: 1, subject: "Frost", content: "Frost", kind: "resolved" })
+        .expect(200);
+
+      assert.equal(response.body.content.data.title, "Resolved: Frost");
+      assert.match(response.body.content.data.body, /^Resolved at .+, after 0s\./);
+    });
+
+    it("rejects a preview without content, or for a missing automation", async () => {
+      const invalid = await request(server)
+        .post("/api/v2/notification-actions/render")
+        .send({ automationId: 1, subject: "Frost" })
+        .expect(400);
+      validateMiddlewareValues(invalid);
+      assert.lengthOf(invalid.body.error.details, 1);
+
+      const missing = await request(server)
+        .post("/api/v2/notification-actions/render")
+        .send({ automationId: 2000000, subject: "Frost", content: "Frost" })
+        .expect(404);
+      assert.deepEqual(missing.body.error.details, ["Automation not found."]);
     });
   });
 

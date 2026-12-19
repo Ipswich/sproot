@@ -23,6 +23,7 @@ export interface NotificationTiming {
 export interface OpenEpisodeState {
   id: number;
   triggeredAt: Date;
+  triggerConditions: IConditionEvaluations;
   notifiedAt: Date | null;
   lastNotifiedAt: Date | null;
   unknownSince: Date | null;
@@ -165,6 +166,7 @@ export function stepNotification(
         episode = {
           id: 0,
           triggeredAt: current.since,
+          triggerConditions: current.conditions,
           notifiedAt,
           lastNotifiedAt: notifiedAt,
           unknownSince: null,

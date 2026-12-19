@@ -4,7 +4,7 @@ import { SDBNotificationDestination } from "@sproot/common/database/SDBNotificat
 import type { ISprootTransaction } from "../../database/ISprootDB";
 import type { NewNotificationDelivery } from "../../database/repositories/notifications/INotificationDeliveriesRepository";
 import { NotificationMessage } from "../../automation/notifications/NotificationSink";
-import { notificationAction } from "../../test/stubs";
+import { emptyMessageRenderer, notificationAction } from "../../test/stubs";
 import { NotificationDispatcher } from "../NotificationDispatcher";
 
 const NOW = new Date("2026-12-19T23:32:00Z");
@@ -75,6 +75,7 @@ function setup(destinations: SDBNotificationDestination[], enabled = true) {
   } as unknown as ISprootTransaction;
   const dispatcher = new NotificationDispatcher(
     () => enabled,
+    emptyMessageRenderer(),
     () => NOW,
   );
   return {
@@ -99,6 +100,7 @@ function message(
       destinationIds,
     }),
     episodeId: 3,
+    episode: null,
     automation: {
       automationId: 1,
       automationName: "Cold",

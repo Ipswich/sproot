@@ -150,11 +150,12 @@ describe("SettingsRepository", () => {
       assert.equal(result[SETTINGS.sensors.data_retention], "30 days");
       // Verify the result has exactly the expected known keys, not unknown ones.
       const keys = Object.keys(result) as SettingsKey[];
-      assert.equal(keys.length, 9);
+      assert.equal(keys.length, 10);
       assert.deepEqual(keys.sort(), [
         SETTINGS.notifications.episode_retention,
         SETTINGS.notifications.max_delivery_age,
         SETTINGS.notifications.stale_after,
+        SETTINGS.notifications.temperature_unit,
         SETTINGS.outputs.data_retention,
         SETTINGS.sensors.data_retention,
         SETTINGS.system.backup_retention,
@@ -188,7 +189,7 @@ describe("SettingsRepository", () => {
       // this assertion fails, surfacing the mismatch early.
       assert.equal(
         Object.keys(result).length,
-        9,
+        10,
         "getAll must return exactly all known setting keys",
       );
     });

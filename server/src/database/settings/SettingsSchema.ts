@@ -1,3 +1,6 @@
+export const TEMPERATURE_UNITS = ["celsius", "fahrenheit"] as const;
+export type TemperatureUnit = (typeof TEMPERATURE_UNITS)[number];
+
 /**
  * Defines every known setting key and its corresponding value type.
  * The database stores all values as JSONB; this schema provides
@@ -16,6 +19,8 @@ export interface SettingsSchema {
   "notifications.episode_retention": string | null;
   /** How long a notification can wait for delivery before it is dropped as out of date; null never drops one. */
   "notifications.max_delivery_age": string | null;
+  /** The unit temperatures are shown in within notification messages. */
+  "notifications.temperature_unit": TemperatureUnit;
 }
 
 /** Extracts a union of all known setting keys. */
@@ -44,6 +49,7 @@ export const SETTINGS = {
     stale_after: "notifications.stale_after",
     episode_retention: "notifications.episode_retention",
     max_delivery_age: "notifications.max_delivery_age",
+    temperature_unit: "notifications.temperature_unit",
   },
 } as const;
 
@@ -61,7 +67,8 @@ type _AllSettingsValuesAreKeys =
   | (typeof SETTINGS)["system"]["longitude"]
   | (typeof SETTINGS)["notifications"]["stale_after"]
   | (typeof SETTINGS)["notifications"]["episode_retention"]
-  | (typeof SETTINGS)["notifications"]["max_delivery_age"];
+  | (typeof SETTINGS)["notifications"]["max_delivery_age"]
+  | (typeof SETTINGS)["notifications"]["temperature_unit"];
 
 // Compile-time: every SETTINGS value must be assignable to SettingsKey
 const _assertSettingsValuesAreKeys: _AllSettingsValuesAreKeys extends SettingsKey ? true : never =

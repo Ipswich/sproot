@@ -46,6 +46,10 @@ import { ESP32ConnectionRegistry } from "./esp32/ESP32ConnectionRegistry";
 import { NotificationActionManager } from "./automation/notifications/NotificationActionManager";
 import { NotificationEpisodeTracker } from "./automation/notifications/NotificationEpisodeTracker";
 import { NotificationDispatcher } from "./notifications/NotificationDispatcher";
+import {
+  createTemplateLookup,
+  NotificationMessageRenderer,
+} from "./automation/notifications/NotificationMessageRenderer";
 import { NotificationDeliveryWorker } from "./notifications/NotificationDeliveryWorker";
 import { MemoryEventBus } from "./eventbus/MemoryEventBus";
 import { LogHistoryService } from "./system/LogHistoryService";
@@ -57,6 +61,7 @@ import { TimeExpressionResolver } from "./automation/conditions/TimeExpressionRe
 import { DebugLoggingService } from "./system/DebugLoggingService";
 import { disposeAppAsync } from "./system/AppDisposal";
 import { AppriseClient } from "./notifications/AppriseClient";
+import { SETTINGS } from "./database/settings/SettingsSchema";
 import { SlidingWindowRateLimiter } from "./notifications/SlidingWindowRateLimiter";
 
 /** Builds the app, recording each step on `startup`. The caller ends `startup` once it listens. */
@@ -194,10 +199,22 @@ async function initializeServicesAsync(
     );
     app.set(DI_KEYS.AutomationService, service);
 
+    const notificationMessageRenderer = new NotificationMessageRenderer(
+      createTemplateLookup(sensorList, outputList),
+      async () =>
+        (await sprootDB.settings.getAsync(SETTINGS.notifications.temperature_unit)) === "fahrenheit"
+          ? "fahrenheit"
+          : "celsius",
+    );
+    app.set(DI_KEYS.NotificationMessageRenderer, notificationMessageRenderer);
+
     const notificationEpisodeTracker = await NotificationEpisodeTracker.createInstanceAsync(
       sprootDB,
       eventBus,
-      new NotificationDispatcher(() => app.get(DI_KEYS.AppriseClient) != null),
+      new NotificationDispatcher(
+        () => app.get(DI_KEYS.AppriseClient) != null,
+        notificationMessageRenderer,
+      ),
       logger,
     );
     app.set(DI_KEYS.NotificationEpisodeTracker, notificationEpisodeTracker);

@@ -19,6 +19,7 @@ const COLUMNS = [
   "automation_id as automationId",
   "subject",
   "content",
+  "resolve_content as resolveContent",
   "severity",
   "notify_on_resolve as notifyOnResolve",
   "trigger_delay_seconds as triggerDelaySeconds",
@@ -33,6 +34,7 @@ function toRow(settings: Partial<NotificationActionSettings>): Record<string, un
   const row: Record<string, unknown> = {
     subject: settings.subject,
     content: settings.content,
+    resolve_content: settings.resolveContent,
     severity: settings.severity,
     notify_on_resolve: settings.notifyOnResolve,
     trigger_delay_seconds: settings.triggerDelaySeconds,

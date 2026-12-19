@@ -1,3 +1,4 @@
+import { NotificationMessageRenderer } from "../automation/notifications/NotificationMessageRenderer";
 import sinon, { SinonStub } from "sinon";
 import { ISprootDB } from "../database/ISprootDB";
 import type { IConditionsRepository } from "../database/repositories/automations/conditions/IConditionsRepository";
@@ -81,6 +82,7 @@ export function notificationAction(
   return {
     subject: "Subject",
     content: "Content",
+    resolveContent: null,
     severity: "warning",
     notifyOnResolve: true,
     triggerDelaySeconds: 0,
@@ -90,4 +92,13 @@ export function notificationAction(
     destinationIds: [],
     ...fields,
   };
+}
+
+/** A message renderer with no sensors or outputs, Celsius temperatures and UTC times. */
+export function emptyMessageRenderer(): NotificationMessageRenderer {
+  return new NotificationMessageRenderer(
+    { sensor: () => undefined, output: () => undefined },
+    async () => "celsius",
+    "UTC",
+  );
 }

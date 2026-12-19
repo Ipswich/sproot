@@ -198,12 +198,12 @@ describe("API Tests", function () {
 
   describe("Settings Routes", async () => {
     describe("GET", async () => {
-      it("should return 200 with all 9 settings", async () => {
+      it("should return 200 with all 10 settings", async () => {
         const response = await request(server).get("/api/v2/settings").expect(200);
         const content = response.body["content"];
         validateMiddlewareValues(response);
         assert.isObject(content.data);
-        assert.equal(Object.keys(content.data).length, 9);
+        assert.equal(Object.keys(content.data).length, 10);
         assert.exists(content.data["sensors.data_retention"]);
         assert.exists(content.data["outputs.data_retention"]);
         assert.exists(content.data["system.backup_retention"]);
@@ -212,6 +212,7 @@ describe("API Tests", function () {
         assert.equal(content.data["notifications.stale_after"], "10 minutes");
         assert.equal(content.data["notifications.episode_retention"], "90 days");
         assert.equal(content.data["notifications.max_delivery_age"], "1 hour");
+        assert.equal(content.data["notifications.temperature_unit"], "celsius");
       });
     });
 

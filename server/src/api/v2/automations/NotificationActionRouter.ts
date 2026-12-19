@@ -7,6 +7,7 @@ import {
   deleteAsync,
   updateAsync,
   getActiveNotificationsAsync,
+  renderAsync,
 } from "./handlers/NotificationActionHandlers";
 
 const router = express.Router();
@@ -34,6 +35,13 @@ router.get("/:notificationActionId", async (req: Request, res: Response) => {
 
 router.post("/", async (req: Request, res: Response) => {
   const response = await addAsync(req, res);
+
+  res.status(response.statusCode).json(response);
+  return;
+});
+
+router.post("/render", async (req: Request, res: Response) => {
+  const response = await renderAsync(req, res);
 
   res.status(response.statusCode).json(response);
   return;

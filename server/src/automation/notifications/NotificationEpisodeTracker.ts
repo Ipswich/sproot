@@ -8,7 +8,7 @@ import { IEventBus } from "../../eventbus/IEventBus";
 import { Events } from "../../eventbus/events/Events";
 import { AutomationsTriggeredEvent } from "../../eventbus/events/automations/AutomationsTriggeredEvent";
 import { durationToMilliseconds } from "../../utils/DurationValidation";
-import { INotificationSink } from "./NotificationSink";
+import { INotificationSink, NotificationMessage } from "./NotificationSink";
 import {
   classifyEvaluation,
   INITIAL_TRACKER_STATE,
@@ -29,6 +29,7 @@ function toOpenEpisodeState(episode: SDBNotificationEpisode): OpenEpisodeState {
   return {
     id: episode.id,
     triggeredAt: episode.triggeredAt,
+    triggerConditions: episode.triggerConditions,
     notifiedAt: episode.notifiedAt,
     lastNotifiedAt: episode.lastNotifiedAt,
     unknownSince: episode.unknownSince,
@@ -211,6 +212,14 @@ export class NotificationEpisodeTracker implements Disposable {
     const automation = event.payload.evaluated.get(action.automationId);
     await this.#db.runInTransactionAsync(async (transaction) => {
       let episodeId = previous.episode?.id ?? null;
+      let episode: NotificationMessage["episode"] =
+        previous.episode == null
+          ? null
+          : {
+              triggeredAt: previous.episode.triggeredAt,
+              triggerConditions: previous.episode.triggerConditions,
+              resolvedAt: null,
+            };
       for (const effect of step.effects) {
         switch (effect.type) {
           case "open_episode":
@@ -221,6 +230,11 @@ export class NotificationEpisodeTracker implements Disposable {
               effect.notifiedAt,
             );
             step.state.episode!.id = episodeId;
+            episode = {
+              triggeredAt: effect.triggeredAt,
+              triggerConditions: effect.conditions,
+              resolvedAt: null,
+            };
             break;
           case "update_episode":
             await transaction.notificationEpisodes.updateAsync(episodeId!, effect.changes);
@@ -232,6 +246,7 @@ export class NotificationEpisodeTracker implements Disposable {
               effect.conditions,
               effect.endReason,
             );
+            episode = episode == null ? null : { ...episode, resolvedAt: effect.resolvedAt };
             break;
           case "set_data_unavailable_notified_at":
             await transaction.notificationActions.setDataUnavailableNotifiedAtAsync(
@@ -244,6 +259,7 @@ export class NotificationEpisodeTracker implements Disposable {
               kind: effect.kind,
               action,
               episodeId,
+              episode,
               automation: automation!,
               occurredAt: event.occurredAt,
             });

@@ -6,6 +6,7 @@ import {
   SettingsKey,
   SettingsSchema,
   SETTINGS,
+  TEMPERATURE_UNITS,
 } from "../../../../database/settings/SettingsSchema";
 import { validateDuration } from "../../../../utils/DurationValidation";
 import { RetentionService } from "../../../../retention/RetentionService";
@@ -138,6 +139,13 @@ export async function updateSettingsAsync(
           errors.push(`${key}: "${value}" is out of range for a retention policy`);
         }
       }
+    }
+
+    if (
+      key === SETTINGS.notifications.temperature_unit &&
+      !(TEMPERATURE_UNITS as readonly unknown[]).includes(value)
+    ) {
+      errors.push(`${key} must be one of ${TEMPERATURE_UNITS.join(", ")}`);
     }
 
     if (key === SETTINGS.system.latitude && value !== null) {

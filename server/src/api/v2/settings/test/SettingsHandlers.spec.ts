@@ -323,6 +323,21 @@ describe("SettingsHandlers", () => {
         });
       }
 
+      it("should accept only celsius or fahrenheit for notifications.temperature_unit", async () => {
+        mockRequest.body = { [SETTINGS.notifications.temperature_unit]: "fahrenheit" };
+        const accepted = (await updateSettingsAsync(mockRequest, mockResponse)) as SuccessResponse;
+        assert.equal(accepted.statusCode, 200);
+
+        for (const value of ["kelvin", null]) {
+          mockRequest.body = { [SETTINGS.notifications.temperature_unit]: value };
+          const rejected = (await updateSettingsAsync(mockRequest, mockResponse)) as ErrorResponse;
+          assert.equal(rejected.statusCode, 400);
+          assert.deepEqual(rejected.error!.details, [
+            "notifications.temperature_unit must be one of celsius, fahrenheit",
+          ]);
+        }
+      });
+
       it("should accept boolean values for system.log_debug", async () => {
         mockRequest.body = { [SETTINGS.system.log_debug]: true };
 
