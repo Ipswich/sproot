@@ -42,6 +42,27 @@ const authenticateMiddleware = authorize(
 );
 const enableOpenApiValidation = process.env["OPENAPI_VALIDATE_REQUESTS"]?.toLowerCase() === "true";
 
+/** Request validation against the OpenAPI spec. Responses are not validated. */
+export function createOpenApiValidator(validateSecurity: boolean) {
+  return OpenApiValidator.middleware({
+    apiSpec: spec_path,
+    validateRequests: true,
+    validateResponses: false,
+    validateSecurity,
+  });
+}
+
+/** Formats the validator's error objects as strings, the type of every other error's details. */
+export function formatErrorDetails(errors: unknown[] | undefined): unknown[] {
+  return (errors ?? []).map((error) => {
+    if (typeof error === "object" && error !== null && "message" in error) {
+      const { path, message } = error as { path?: unknown; message: unknown };
+      return typeof path === "string" ? `${path} ${String(message)}` : String(message);
+    }
+    return error;
+  });
+}
+
 function ApiRootV2(app: Express) {
   const logger = app.get(DI_KEYS.Logger);
 
@@ -53,12 +74,7 @@ function ApiRootV2(app: Express) {
 
   if (enableOpenApiValidation) {
     app.use(
-      OpenApiValidator.middleware({
-        apiSpec: spec_path,
-        validateRequests: true,
-        validateResponses: false,
-        validateSecurity: process.env["AUTHENTICATION_ENABLED"]!.toLowerCase() === "true",
-      }),
+      createOpenApiValidator(process.env["AUTHENTICATION_ENABLED"]!.toLowerCase() === "true"),
     );
   }
 
@@ -115,7 +131,7 @@ function ApiRootV2(app: Express) {
         },
         name: err.name ?? "Internal Server Error",
         url: req.originalUrl,
-        details: err.errors ?? [],
+        details: formatErrorDetails(err.errors),
       },
       ...defaultProperties,
     };

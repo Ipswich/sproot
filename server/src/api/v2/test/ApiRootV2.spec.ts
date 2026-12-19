@@ -1,8 +1,11 @@
+import { readFileSync } from "node:fs";
 import { assert } from "chai";
 import express from "express";
+import { load as loadYaml } from "js-yaml";
 import * as sinon from "sinon";
+import request from "supertest";
 import { DI_KEYS } from "../../../utils/DependencyInjectionConstants";
-import ApiRootV2 from "../ApiRootV2";
+import ApiRootV2, { createOpenApiValidator, formatErrorDetails } from "../ApiRootV2";
 import { REDACTED } from "../../../utils/redactSensitiveFields";
 
 describe("ApiRootV2", () => {
@@ -118,6 +121,98 @@ describe("ApiRootV2", () => {
 
       assert.isTrue(res.status.calledOnceWith(400));
       assert.isTrue(logger.error.notCalled);
+    });
+
+    it("formats request validation errors as strings", () => {
+      const { handler, res } = setUp();
+
+      handler(
+        {
+          status: 400,
+          name: "Bad Request",
+          errors: [{ path: "/body/name", message: "must be string", errorCode: "type" }],
+        },
+        { method: "POST", originalUrl: "/api/v2/sensors" } as unknown as express.Request,
+        res as unknown as express.Response,
+        sinon.stub() as unknown as express.NextFunction,
+      );
+
+      assert.deepEqual(res.json.firstCall.args[0].error.details, ["/body/name must be string"]);
+    });
+  });
+
+  describe("formatErrorDetails", () => {
+    it("keeps string details and formats objects with or without a path", () => {
+      assert.deepEqual(
+        formatErrorDetails([
+          "Missing required field: name",
+          { path: "/query/limit", message: "must be <= 10000" },
+          { message: "unsupported media type" },
+        ]),
+        ["Missing required field: name", "/query/limit must be <= 10000", "unsupported media type"],
+      );
+    });
+
+    it("returns an empty array when there are no details", () => {
+      assert.deepEqual(formatErrorDetails(undefined), []);
+    });
+  });
+
+  describe("OpenAPI request validation", () => {
+    const METHODS = ["get", "post", "put", "patch", "delete"] as const;
+
+    function createValidatedApp() {
+      const app = express();
+      app.use(express.json());
+      app.use(createOpenApiValidator(false));
+      app.use((_req: express.Request, res: express.Response) => {
+        res.status(204).end();
+      });
+      app.use(
+        (
+          err: { status?: number; message?: string; errors?: unknown[] },
+          _req: express.Request,
+          res: express.Response,
+          _next: express.NextFunction,
+        ) => {
+          res.status(err.status ?? 500).json({ message: err.message, errors: err.errors });
+        },
+      );
+      return app;
+    }
+
+    it("builds a validator for every operation in the spec", async () => {
+      const spec = loadYaml(readFileSync("../api_spec/openapi_v2.yaml", "utf8")) as {
+        paths: Record<string, Partial<Record<(typeof METHODS)[number], unknown>>>;
+      };
+      const app = createValidatedApp();
+      const failures: string[] = [];
+
+      for (const [path, operations] of Object.entries(spec.paths)) {
+        const url = path.replace(/\{[^}]+\}/g, "1");
+        for (const method of METHODS.filter((name) => operations[name] !== undefined)) {
+          const response = await request(app)[method](url);
+          if (response.status >= 500) {
+            failures.push(`${method.toUpperCase()} ${path}: ${response.body.message}`);
+          }
+        }
+      }
+
+      assert.isAbove(Object.keys(spec.paths).length, 0);
+      assert.deepEqual(failures, []);
+    });
+
+    it("passes a valid request through and rejects an invalid one", async () => {
+      const app = createValidatedApp();
+
+      await request(app).get("/api/v2/ping").expect(204);
+      const response = await request(app)
+        .patch("/api/v2/settings")
+        .send({ "unknown.key": "value" })
+        .expect(400);
+      assert.deepEqual(formatErrorDetails(response.body.errors), [
+        "/body/unknown.key must NOT have additional properties",
+      ]);
     });
   });
 });

@@ -26,6 +26,16 @@ export function validateMiddlewareValues(response: ApiResponse) {
   assert.isNotNull(response.body["statusCode"]);
 }
 
+const requestValidationEnabled = process.env["OPENAPI_VALIDATE_REQUESTS"]?.toLowerCase() === "true";
+
+/**
+ * The expected detail of a rejected request. With OpenAPI request validation on, the validator
+ * rejects the request before the handler runs and reports its own detail.
+ */
+export function validationDetail(handlerDetail: string, validatorDetail: string): string {
+  return requestValidationEnabled ? validatorDetail : handlerDetail;
+}
+
 export const flushAsync = () => new Promise((resolve) => setImmediate(resolve));
 
 export const delayAsync = (milliseconds: number) =>
