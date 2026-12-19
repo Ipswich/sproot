@@ -16,6 +16,13 @@ import {
   AUTOMATIONS_TRIGGERED_METRIC,
 } from "../../telemetry/Metrics";
 import { InMemoryTelemetry } from "../../telemetry/test/InMemoryTelemetry";
+import {
+  AUTOMATION_CONDITION_EVENT,
+  AUTOMATION_EVALUATION_SPAN,
+  AUTOMATION_STATE_CHANGE_SPAN,
+  eventHandlerSpanName,
+} from "../../telemetry/Spans";
+import { SpanStatusCode } from "@opentelemetry/api";
 
 type StubbedAutomationsRepository = DeepStubbed<IAutomationsRepository>;
 
@@ -469,6 +476,155 @@ describe("AutomationService", () => {
       const event = await captureNextTriggeredEvent(() => service.evaluateAllAutomationsAsync(now));
 
       assert.isEmpty(event.payload);
+    });
+  });
+
+  describe("evaluation telemetry", () => {
+    let telemetry: InMemoryTelemetry;
+
+    beforeEach(() => {
+      telemetry = new InMemoryTelemetry();
+      telemetry.register();
+    });
+
+    afterEach(async () => {
+      await telemetry.unregisterAsync();
+    });
+
+    const createServiceAsync = async (sensorList: SensorList) => {
+      const automations = createStubAutomationsRepository();
+      automations.conditions.sensor.getAsync.resolves([
+        {
+          id: 3,
+          automationId: 1,
+          groupType: "allOf",
+          sensorId: 5,
+          sensorName: "Bench",
+          readingType: ReadingType.temperature,
+          operator: "greater",
+          comparisonValue: 25,
+          comparisonLookback: null,
+        },
+      ]);
+      automations.conditions.weekday.getAsync.resolves([
+        { id: 4, automationId: 1, groupType: "anyOf", weekdays: 0b1111111 },
+      ]);
+      automations.conditions.month.getAsync.resolves([
+        { id: 6, automationId: 1, groupType: "anyOf", months: 0 },
+      ]);
+      automations.getAllAsync.resolves([
+        { id: 1, name: "Heat vent", operator: "and", enabled: true },
+      ]);
+      return AutomationService.createInstanceAsync(
+        automations,
+        eventBus,
+        sensorList,
+        sinon.createStubInstance(OutputList),
+        undefined,
+        mockLogger,
+      );
+    };
+
+    const createSensorList = (temperature: () => string) => {
+      const sensorList = sinon.createStubInstance(SensorList);
+      sinon.stub(sensorList, "sensors").get(() => ({
+        5: { lastReading: { [ReadingType.temperature]: temperature() } },
+      }));
+      return sensorList;
+    };
+
+    it("records the conditions of an automation when it becomes met and unmet", async () => {
+      let temperature = "30";
+      const service = await createServiceAsync(createSensorList(() => temperature));
+
+      await service.evaluateAllAutomationsAsync(new Date());
+      temperature = "20";
+      await service.evaluateAllAutomationsAsync(new Date());
+
+      const evaluations = await telemetry.getFinishedSpansAsync(AUTOMATION_EVALUATION_SPAN);
+      assert.deepEqual(
+        evaluations.map((span) => span.attributes),
+        [1, 2].map(() => ({
+          "sproot.automations.evaluated": 1,
+          "sproot.automations.changed": 1,
+          "sproot.automation.ids": [1],
+        })),
+      );
+      const changes = await telemetry.getFinishedSpansAsync(AUTOMATION_STATE_CHANGE_SPAN);
+      assert.deepEqual(
+        changes.map((span) => span.attributes),
+        [true, false].map((met) => ({
+          "sproot.automation.id": 1,
+          "sproot.automation.name": "Heat vent",
+          "sproot.automation.operator": "and",
+          "sproot.automation.met": met,
+        })),
+      );
+      changes.forEach((span, index) =>
+        assert.equal(span.parentSpanContext?.spanId, evaluations[index]!.spanContext().spanId),
+      );
+
+      const conditionEvents = (index: number) =>
+        changes[index]!.events.filter((event) => event.name === AUTOMATION_CONDITION_EVENT).map(
+          (event) => [
+            event.attributes!["sproot.condition.kind"],
+            event.attributes!["sproot.condition.group"],
+            event.attributes!["sproot.condition.passed"],
+          ],
+        );
+      assert.deepEqual(conditionEvents(0), [
+        ["sensor", "allOf", true],
+        ["weekday", "anyOf", true],
+        ["month", "anyOf", false],
+      ]);
+      assert.deepEqual(conditionEvents(1)[0], ["sensor", "allOf", false]);
+      assert.deepInclude(changes[0]!.events[0]!.attributes, {
+        "sproot.sensor.id": 5,
+        "sproot.condition.operator": "greater",
+        "sproot.condition.comparison_value": 25,
+        "sproot.condition.observed_value": 30,
+      });
+      assert.equal(changes[1]!.events[0]!.attributes!["sproot.condition.observed_value"], 20);
+    });
+
+    it("records nothing when no automation changes state", async () => {
+      const service = await createServiceAsync(createSensorList(() => "30"));
+
+      await service.evaluateAllAutomationsAsync(new Date());
+      await service.evaluateAllAutomationsAsync(new Date());
+      await service.evaluateAllAutomationsAsync(new Date());
+
+      assert.lengthOf(await telemetry.getFinishedSpansAsync(AUTOMATION_EVALUATION_SPAN), 1);
+      assert.lengthOf(await telemetry.getFinishedSpansAsync(AUTOMATION_STATE_CHANGE_SPAN), 1);
+    });
+
+    it("handles the triggered event inside the evaluation span", async () => {
+      const service = await createServiceAsync(createSensorList(() => "30"));
+      eventBus.subscribe(Events.AUTOMATIONS_TRIGGERED_EVENT, () => {});
+
+      await service.evaluateAllAutomationsAsync(new Date());
+
+      const [evaluation] = await telemetry.getFinishedSpansAsync(AUTOMATION_EVALUATION_SPAN);
+      const [handler] = await telemetry.getFinishedSpansAsync(
+        eventHandlerSpanName(Events.AUTOMATIONS_TRIGGERED_EVENT),
+      );
+      assert.equal(handler!.parentSpanContext?.spanId, evaluation!.spanContext().spanId);
+    });
+
+    it("marks the evaluation span failed when publishing the event throws", async () => {
+      const service = await createServiceAsync(createSensorList(() => "30"));
+      sinon.stub(eventBus, "publishAsync").rejects(new Error("bus down"));
+
+      let error: unknown;
+      try {
+        await service.evaluateAllAutomationsAsync(new Date());
+      } catch (caught) {
+        error = caught;
+      }
+
+      assert.instanceOf(error, Error);
+      const [evaluation] = await telemetry.getFinishedSpansAsync(AUTOMATION_EVALUATION_SPAN);
+      assert.equal(evaluation!.status.code, SpanStatusCode.ERROR);
     });
   });
 

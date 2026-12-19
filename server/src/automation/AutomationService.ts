@@ -27,6 +27,11 @@ import { OutputActionPrecedence } from "@sproot/common/automation/OutputActionPr
 import { TimeConditionPhaseAnchorType } from "@sproot/common/automation/ITimeCondition";
 import { TimeExpressionResolver } from "./conditions/TimeExpressionResolver";
 import { recordAutomationEvaluation, startDurationTimer } from "../telemetry/Metrics";
+import {
+  AutomationStateChange,
+  epochMilliseconds,
+  withAutomationStateChangesAsync,
+} from "./AutomationTelemetry";
 
 /**
  * Central automation evaluator and event emitter.
@@ -148,19 +153,31 @@ class AutomationService {
    * Central evaluation entry point - evaluates all automations and emits events.
    */
   async evaluateAllAutomationsAsync(now: Date): Promise<void> {
-    // Evaluate each automation once
     const evaluatedAutomations: Array<{
       automation: Automation;
       payload: IAutomationEventPayload;
     }> = [];
 
+    const startTime = epochMilliseconds();
     const elapsedSeconds = startDurationTimer();
     const newlyTriggeredIds: number[] = [];
+    const stateChanges: AutomationStateChange[] = [];
+    let evaluatedCount = 0;
     for (const [_automationId, automation] of this.#automations.entries()) {
       if (!automation.enabled) continue;
 
       const wasTriggered = automation.isTriggered;
+      const automationStartTime = epochMilliseconds();
       const result = await automation.evaluate(this.#sensorList, this.#outputList, now);
+      evaluatedCount++;
+      if (result.result !== wasTriggered) {
+        stateChanges.push({
+          automation,
+          conditions: result.conditions,
+          startTime: automationStartTime,
+          endTime: epochMilliseconds(),
+        });
+      }
       if (result.result) {
         if (!wasTriggered) {
           newlyTriggeredIds.push(automation.id);
@@ -179,12 +196,17 @@ class AutomationService {
 
     recordAutomationEvaluation(elapsedSeconds(), evaluatedAutomations.length, newlyTriggeredIds);
 
-    // Emit single AutomationEvent with all triggered automations
     const triggeredAutomationsMap = new Map(
       evaluatedAutomations.map((e) => [e.automation.id, e.payload]),
     );
+    const publishAsync = () =>
+      this.#eventBus.publishAsync(new AutomationsTriggeredEvent(triggeredAutomationsMap, now));
 
-    await this.#eventBus.publishAsync(new AutomationsTriggeredEvent(triggeredAutomationsMap, now));
+    if (stateChanges.length === 0) {
+      await publishAsync();
+      return;
+    }
+    await withAutomationStateChangesAsync(startTime, evaluatedCount, stateChanges, publishAsync);
   }
 
   // CRUD methods

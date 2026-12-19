@@ -8,6 +8,7 @@ export const CRON_SKIPS_METRIC = "sproot.cron.skips";
 export const AUTOMATION_EVALUATION_DURATION_METRIC = "sproot.automation.evaluation.duration";
 export const AUTOMATION_TRIGGERS_METRIC = "sproot.automation.triggers";
 export const AUTOMATIONS_TRIGGERED_METRIC = "sproot.automations.triggered";
+export const AUTOMATION_OUTPUT_ACTIONS_METRIC = "sproot.automation.output_actions";
 export const EVENT_BUS_EVENTS_METRIC = "sproot.event_bus.events";
 export const EVENT_BUS_HANDLER_DURATION_METRIC = "sproot.event_bus.handler.duration";
 
@@ -15,6 +16,10 @@ export const EVENT_TYPE_ATTRIBUTE = "sproot.event.type";
 
 export const OUTCOME_ATTRIBUTE = "sproot.outcome";
 export type Outcome = "success" | "failure";
+
+export const BLOCK_REASON_ATTRIBUTE = "sproot.automation.block_reason";
+export type OutputActionOutcome = "applied" | "blocked";
+export type OutputActionBlockReason = "timeout" | "conflict" | "manual_control";
 
 /** Histogram bucket boundaries in seconds, from a local sensor read to a backup. */
 export const DURATION_BUCKETS_SECONDS = [
@@ -116,6 +121,24 @@ export function recordAutomationEvaluation(
   for (const id of newlyTriggeredIds) {
     triggers.add(1, { "sproot.automation.id": id });
   }
+}
+
+/** Records a change in the value automations ask an output for, and whether it was applied. */
+export function recordOutputAction(
+  outputId: number,
+  outcome: OutputActionOutcome,
+  blockReason: OutputActionBlockReason | undefined,
+): void {
+  getMeter()
+    .createCounter(AUTOMATION_OUTPUT_ACTIONS_METRIC, {
+      description: "Changes in the value automations ask an output for, applied or blocked.",
+      unit: "{action}",
+    })
+    .add(1, {
+      "sproot.output.id": outputId,
+      [OUTCOME_ATTRIBUTE]: outcome,
+      ...(blockReason != null ? { [BLOCK_REASON_ATTRIBUTE]: blockReason } : {}),
+    });
 }
 
 export function recordEventPublished(eventType: string): void {

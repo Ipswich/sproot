@@ -190,4 +190,36 @@ describe("SensorCondition.ts tests", () => {
       );
     });
   });
+
+  describe("lastObservedValue", () => {
+    it("is the reading the last evaluation compared, or null when there was none", () => {
+      const sensorCondition = new SensorCondition(
+        1,
+        "allOf",
+        1,
+        ReadingType.temperature,
+        "greater",
+        25,
+        null,
+      );
+      const sensorListMock = sinon.createStubInstance(SensorList);
+      const sensorMock = sinon.createStubInstance(SensorBase);
+      sinon.stub(sensorListMock, "sensors").value({ 1: sensorMock });
+      assert.isNull(sensorCondition.lastObservedValue);
+
+      sensorMock.lastReading = {
+        temperature: "21.5",
+        humidity: "49",
+        pressure: "51",
+        moisture: "0",
+        voltage: "0",
+      };
+      sensorCondition.evaluate(sensorListMock, new Date());
+      assert.equal(sensorCondition.lastObservedValue, 21.5);
+
+      sensorMock.lastReading = {} as SensorBase["lastReading"];
+      assert.isFalse(sensorCondition.evaluate(sensorListMock, new Date()));
+      assert.isNull(sensorCondition.lastObservedValue);
+    });
+  });
 });
