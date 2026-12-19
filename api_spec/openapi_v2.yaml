@@ -752,8 +752,15 @@ paths:
                   ```
                   A heartbeat is sent as a comment: `: heartbeat\n\n`
                   every 30 seconds.
-        "401":
-          $ref: "#/components/responses/UnauthorizedError"
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /api/v2/subcontrollers:
     get:
       tags:
@@ -10620,8 +10627,10 @@ components:
         xAxis:
           $ref: "#/components/schemas/DataQueryXAxis"
         data:
-          $ref: "#/components/schemas/DeviceDataQueryRow"
+          type: object
           nullable: true
+          allOf:
+            - $ref: "#/components/schemas/DeviceDataQueryRow"
         nextCursor:
           type: string
           description: "base64-encoded ISO 8601 timestamp for next page"
@@ -10635,8 +10644,10 @@ components:
         xAxis:
           $ref: "#/components/schemas/DataQueryXAxis"
         data:
-          $ref: "#/components/schemas/DeviceDataQueryRow"
+          type: object
           nullable: true
+          allOf:
+            - $ref: "#/components/schemas/DeviceDataQueryRow"
         nextCursor:
           type: string
           description: "base64-encoded ISO 8601 timestamp for next page"
@@ -10673,8 +10684,15 @@ components:
           type: string
           example: "0"
         deviceZoneId:
-          nullable: true
-          type: number
+          description: >
+            The device zone's id, or null for no zone. Requests may also send the id as a string of
+            digits, or an empty string for no zone.
+          anyOf:
+            - type: integer
+              minimum: 1
+              nullable: true
+            - type: string
+              pattern: "^\\d*$"
           example: 1
         parentOutputId:
           nullable: true
@@ -10741,6 +10759,7 @@ components:
               items:
                 $ref: "#/components/schemas/OutputActionParticipant"
             activeConflict:
+              type: object
               nullable: true
               allOf:
                 - $ref: "#/components/schemas/OutputActionConflict"
@@ -11279,6 +11298,17 @@ components:
         address:
           type: string
           example: "28-00000"
+        deviceZoneId:
+          description: >
+            The device zone's id, or null for no zone. Requests may also send the id as a string of
+            digits, or an empty string for no zone.
+          anyOf:
+            - type: integer
+              minimum: 1
+              nullable: true
+            - type: string
+              pattern: "^\\d*$"
+          example: 1
         color:
           type: string
           example: "#ff0000"
@@ -11614,22 +11644,15 @@ components:
 
     CameraSettings:
       description: >
-        An object containing the current camera settings.
+        An object containing the settings of an external camera.
       type: object
       required:
         - "enabled"
         - "name"
-        - "xVideoResolution"
-        - "yVideoResolution"
-        - "videoFps"
-        - "xImageResolution"
-        - "yImageResolution"
+        - "latestImageRefreshIntervalSeconds"
         - "timelapseEnabled"
         - "imageRetentionDays"
         - "imageRetentionSize"
-        - "timelapseInterval"
-        - "timelapseStartTime"
-        - "timelapseEndTime"
       properties:
         id:
           type: number
@@ -11639,48 +11662,64 @@ components:
           example: true
         name:
           type: string
+          minLength: 1
+          maxLength: 64
           example: "Camera 1"
-        xVideoResolution:
-          nullable: true
+        captureUrl:
+          type: string
+          description: "An http or https URL, or an empty string. At least one of captureUrl and streamUrl is required."
+          example: "http://camera:3002/capture"
+        streamUrl:
+          type: string
+          description: "An http or https URL, or an empty string."
+          example: "http://camera:3002/stream.mjpg"
+        healthUrl:
+          type: string
+          description: "An http or https URL, or an empty string."
+          example: "http://camera:3002/health"
+        latestImageRefreshIntervalSeconds:
           type: number
-          example: 1920
-        yVideoResolution:
-          nullable: true
-          type: number
-          example: 1080
-        videoFps:
-          nullable: true
-          type: number
-          example: 30
-        xImageResolution:
-          nullable: true
-          type: number
-          example: 1920
-        yImageResolution:
-          nullable: true
-          type: number
-          example: 1080
+          minimum: 1
+          maximum: 60
+          example: 60
         timelapseEnabled:
           type: boolean
           example: true
         imageRetentionDays:
           type: number
+          minimum: 0
           example: 30
         imageRetentionSize:
           type: number
+          minimum: 0
           example: 1000
         timelapseInterval:
           nullable: true
           type: number
+          minimum: 1
+          maximum: 1440
+          description: "Minutes between timelapse images. Required when timelapseEnabled is true."
           example: 60
         timelapseStartTime:
           nullable: true
           type: string
+          description: "HH:MM or a solar/lunar time point."
           example: "00:00"
+        timelapseStartOffsetSeconds:
+          nullable: true
+          type: integer
+          description: "Offset from a solar/lunar timelapseStartTime."
+          example: null
         timelapseEndTime:
           nullable: true
           type: string
+          description: "HH:MM or a solar/lunar time point."
           example: "23:59"
+        timelapseEndOffsetSeconds:
+          nullable: true
+          type: integer
+          description: "Offset from a solar/lunar timelapseEndTime."
+          example: null
 
     SystemStatus:
       description: >
@@ -11837,17 +11876,30 @@ components:
         sensors.data_retention:
           type: string
           pattern: "^\\d+\\s+[a-zA-Z]+$"
-          x-nullable: true
+          nullable: true
           example: "30 days"
         outputs.data_retention:
           type: string
           pattern: "^\\d+\\s+[a-zA-Z]+$"
-          x-nullable: true
+          nullable: true
           example: "60 days"
         system.backup_retention:
           type: string
-          x-nullable: true
+          nullable: true
           example: "30 days"
+        system.log_debug:
+          type: boolean
+          example: false
+        system.latitude:
+          type: string
+          nullable: true
+          description: "Decimal degrees from -90 to 90, or null to clear it."
+          example: "40.7128"
+        system.longitude:
+          type: string
+          nullable: true
+          description: "Decimal degrees from -180 to 180, or null to clear it."
+          example: "-74.0060"
       additionalProperties: false
 
   headers:
