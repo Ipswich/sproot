@@ -20,7 +20,12 @@ function getCameraId(request: Request): number | null {
   return parsed;
 }
 
+/** Request validation coerces a boolean query parameter, so the value may already be a boolean. */
 function isTruthyQueryValue(value: unknown): boolean {
+  if (typeof value === "boolean") {
+    return value;
+  }
+
   if (typeof value === "string") {
     return value === "1" || value.toLowerCase() === "true";
   }

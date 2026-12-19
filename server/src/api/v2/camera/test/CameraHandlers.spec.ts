@@ -119,6 +119,24 @@ describe("CameraHandlers.ts", () => {
     assert.isTrue(sendSpy.calledOnceWithExactly(Buffer.from("fresh-image-data")));
   });
 
+  it("captures a fresh latest image when request validation has coerced the flag to a boolean", async () => {
+    req.query = { captureNew: true } as unknown as typeof req.query;
+
+    await getLatestImageAsync(req, res);
+
+    assert.isTrue(
+      (cameraManager.captureLatestImageAsync as sinon.SinonStub).calledOnceWithExactly(1),
+    );
+  });
+
+  it("returns the cached latest image when captureNew is false", async () => {
+    req.query = { captureNew: false } as unknown as typeof req.query;
+
+    await getLatestImageAsync(req, res);
+
+    assert.isTrue((cameraManager.captureLatestImageAsync as sinon.SinonStub).notCalled);
+  });
+
   it("returns 502 when fresh image capture fails", async () => {
     req.query = { captureNew: "1" };
     (cameraManager.captureLatestImageAsync as sinon.SinonStub).resolves(null);
