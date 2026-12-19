@@ -44,6 +44,7 @@ export abstract class SensorBase implements ISensorBase, AsyncDisposable {
   #initialCacheLookback: number;
   #cacheBucketMinutes: number;
   #isTakingReading = false;
+  #lastStoredReadingTime: Date | null = null;
 
   constructor(
     sdbSensor: SDBSensor,
@@ -140,7 +141,13 @@ export abstract class SensorBase implements ISensorBase, AsyncDisposable {
     return result;
   }
 
+  /** Stores the last reading in the cache and the database, unless it was already stored or there is none. */
   async updateDataStoresAsync(): Promise<void> {
+    const readingTime = this.lastReadingTime;
+    if (readingTime === null || readingTime.getTime() === this.#lastStoredReadingTime?.getTime()) {
+      return;
+    }
+    this.#lastStoredReadingTime = readingTime;
     this.#updateCachedReadings();
     await this.#addLastReadingToDatabaseAsync();
   }
