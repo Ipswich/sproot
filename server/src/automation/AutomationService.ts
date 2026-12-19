@@ -159,14 +159,14 @@ class AutomationService {
     const elapsedSeconds = startDurationTimer();
     const newlyTriggeredIds: number[] = [];
     const stateChanges: AutomationStateChange[] = [];
-    let evaluatedCount = 0;
+    const evaluatedAutomationIds = new Set<number>();
     for (const [_automationId, automation] of this.#automations.entries()) {
       if (!automation.enabled) continue;
 
       const wasTriggered = automation.isTriggered;
       const automationStartTime = epochMilliseconds();
       const result = await automation.evaluate(this.#sensorList, this.#outputList, now);
-      evaluatedCount++;
+      evaluatedAutomationIds.add(automation.id);
       if (result.result !== wasTriggered) {
         stateChanges.push({
           automation,
@@ -197,13 +197,23 @@ class AutomationService {
       evaluatedAutomations.map((e) => [e.automation.id, e.payload]),
     );
     const publishAsync = () =>
-      this.#eventBus.publishAsync(new AutomationsTriggeredEvent(triggeredAutomationsMap, now));
+      this.#eventBus.publishAsync(
+        new AutomationsTriggeredEvent(
+          { triggered: triggeredAutomationsMap, evaluatedAutomationIds },
+          now,
+        ),
+      );
 
     if (stateChanges.length === 0) {
       await publishAsync();
       return;
     }
-    await withAutomationStateChangesAsync(startTime, evaluatedCount, stateChanges, publishAsync);
+    await withAutomationStateChangesAsync(
+      startTime,
+      evaluatedAutomationIds.size,
+      stateChanges,
+      publishAsync,
+    );
   }
 
   // CRUD methods

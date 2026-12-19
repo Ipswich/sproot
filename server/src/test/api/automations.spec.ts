@@ -985,4 +985,49 @@ describe("API Tests", function () {
       });
     });
   });
+
+  describe("Active Notification Routes", async () => {
+    let automationId: number | undefined;
+
+    afterEach(async () => {
+      if (automationId != null) {
+        await request(server).delete(`/api/v2/automations/${automationId}`).expect(200);
+        automationId = undefined;
+      }
+    });
+
+    it("includes each condition's observed value and when it was read", async () => {
+      const automationResponse = await request(server)
+        .post("/api/v2/automations")
+        .send({ name: "Observed Values", operator: "and" })
+        .expect(201);
+      automationId = automationResponse.body.content.data.id as number;
+      const actionResponse = await request(server)
+        .post("/api/v2/notification-actions")
+        .send({ automationId, subject: "Observed", content: "Observed values" })
+        .expect(201);
+      const actionId = actionResponse.body.content.data.id as number;
+      await request(server)
+        .post(`/api/v2/automations/${automationId}/conditions/output`)
+        .send({ groupType: "allOf", operator: "greaterOrEqual", comparisonValue: 0, outputId: 1 })
+        .expect(201);
+      const automationService: AutomationService = app.get(DI_KEYS.AutomationService);
+      const evaluatedAt = new Date();
+      await automationService.evaluateAllAutomationsAsync(evaluatedAt);
+
+      const response = await request(server).get("/api/v2/notification-actions/active").expect(200);
+      validateMiddlewareValues(response);
+
+      const notification = response.body.content.data.notifications.find(
+        (candidate: { notificationId: number }) => candidate.notificationId === actionId,
+      );
+      assert.exists(notification);
+      const [evaluation] = notification.payload.conditions.allOf;
+      assert.equal(evaluation.condition.kind, "output");
+      assert.isTrue(evaluation.result);
+      assert.isNumber(evaluation.observedValue);
+      assert.isString(evaluation.observedAt);
+      assert.isAtLeast(Date.parse(evaluation.observedAt), evaluatedAt.getTime());
+    });
+  });
 });

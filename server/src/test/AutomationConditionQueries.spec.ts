@@ -435,7 +435,7 @@ describe("Automation condition queries", function () {
       await service.evaluateAllAutomationsAsync(evaluatedAt);
 
       assert.exists(triggered);
-      return triggered!.has(automationId);
+      return triggered!.triggered.has(automationId);
     }
 
     it("triggers when every reading in the lookback window satisfies the condition", async () => {

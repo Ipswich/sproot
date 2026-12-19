@@ -695,8 +695,8 @@ describe("Conditions.ts tests", () => {
     });
   });
 
-  describe("observedValueOf", () => {
-    it("gives the value a sensor or output condition last compared, and null for other kinds", async () => {
+  describe("observed values", () => {
+    async function createConditionsAsync(): Promise<Conditions> {
       const conditionsRepo = createStubConditionsRepository();
       conditionsRepo.sensor.getAsync.resolves([
         {
@@ -722,46 +722,100 @@ describe("Conditions.ts tests", () => {
           comparisonLookback: null,
         },
       ] as SDBOutputCondition[]);
+      conditionsRepo.weekday.getAsync.resolves([
+        { automationId: 1, id: 3, groupType: "anyOf", weekdays: 127 },
+      ] as SDBWeekdayCondition[]);
       const conditions = new Conditions(1, conditionsRepo);
       await conditions.loadAsync();
+      return conditions;
+    }
+
+    function createOutputList(value: number | null): OutputList {
+      const outputList = sinon.createStubInstance(OutputList);
+      if (value == null) {
+        sinon.stub(outputList, "outputs").value({});
+      } else {
+        const output = sinon.createStubInstance(OutputBase);
+        sinon.stub(output, "value").value(value);
+        sinon.stub(outputList, "outputs").value({ 1: output });
+      }
+      return outputList;
+    }
+
+    it("reports each sensor and output condition's value and when it was read", async () => {
+      const conditions = await createConditionsAsync();
+      const readingTime = new Date("2026-12-19T10:00:00.000Z");
+      const now = new Date("2026-12-19T10:00:30.000Z");
       const sensor = sinon.createStubInstance(SensorBase);
       sensor.lastReading = {
-        temperature: "30",
+        temperature: "30.5",
         humidity: "49",
         pressure: "51",
         moisture: "0",
         voltage: "0",
       };
+      sensor.lastReadingTime = readingTime;
       const sensorList = sinon.createStubInstance(SensorList);
       sinon.stub(sensorList, "sensors").value({ 1: sensor });
-      const output = sinon.createStubInstance(OutputBase);
-      sinon.stub(output, "value").value(0);
-      const outputList = sinon.createStubInstance(OutputList);
-      sinon.stub(outputList, "outputs").value({ 1: output });
 
       const { conditions: results } = conditions.evaluate(
         "and",
         sensorList,
-        outputList,
-        new Date(),
+        createOutputList(0),
+        now,
       );
 
       assert.deepEqual(
-        results.allOf.map(({ condition }) => conditions.observedValueOf(condition)),
-        [30, 0],
+        results.allOf.map(({ observedValue, observedAt }) => ({ observedValue, observedAt })),
+        [
+          { observedValue: 30.5, observedAt: readingTime.toISOString() },
+          { observedValue: 0, observedAt: now.toISOString() },
+        ],
       );
-      assert.isNull(conditions.observedValueOf({ kind: "weekday", id: 1, weekdays: 127 }));
-      assert.isNull(
-        conditions.observedValueOf({
-          kind: "sensor",
-          id: 99,
-          sensorId: 1,
-          readingType: ReadingType.temperature,
-          operator: "equal",
-          comparisonValue: 1,
-          comparisonLookback: null,
-        }),
+      assert.deepInclude(results.anyOf[0], { observedValue: null, observedAt: null });
+    });
+
+    it("reports nulls when there is no reading or output to compare", async () => {
+      const conditions = await createConditionsAsync();
+      const sensorList = sinon.createStubInstance(SensorList);
+      sinon.stub(sensorList, "sensors").value({});
+
+      const { conditions: results } = conditions.evaluate(
+        "and",
+        sensorList,
+        createOutputList(null),
+        new Date(),
       );
+
+      for (const evaluation of results.allOf) {
+        assert.deepInclude(evaluation, { result: false, observedValue: null, observedAt: null });
+      }
+    });
+
+    it("keeps reporting a frozen reading's original time", async () => {
+      const conditions = await createConditionsAsync();
+      const readingTime = new Date("2026-12-19T08:00:00.000Z");
+      const sensor = sinon.createStubInstance(SensorBase);
+      sensor.lastReading = {
+        temperature: "30",
+        humidity: "0",
+        pressure: "0",
+        moisture: "0",
+        voltage: "0",
+      };
+      sensor.lastReadingTime = readingTime;
+      const sensorList = sinon.createStubInstance(SensorList);
+      sinon.stub(sensorList, "sensors").value({ 1: sensor });
+
+      conditions.evaluate("and", sensorList, createOutputList(0), new Date("2026-12-19T09:00:00Z"));
+      const { conditions: results } = conditions.evaluate(
+        "and",
+        sensorList,
+        createOutputList(0),
+        new Date("2026-12-19T10:00:00Z"),
+      );
+
+      assert.equal(results.allOf[0]!.observedAt, readingTime.toISOString());
     });
   });
 });

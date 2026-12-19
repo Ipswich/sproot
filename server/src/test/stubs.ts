@@ -1,6 +1,8 @@
 import sinon, { SinonStub } from "sinon";
 import { ISprootDB } from "../database/ISprootDB";
 import type { IConditionsRepository } from "../database/repositories/automations/conditions/IConditionsRepository";
+import { IAutomationEventPayload } from "@sproot/automation/IAutomationEventPayload";
+import type { AutomationsTriggeredPayload } from "../eventbus/events/automations/AutomationsTriggeredEvent";
 
 /** Maps every method of `T`, at any depth, to a `SinonStub` typed with that method's parameters and return type. */
 export type DeepStubbed<T> = T & {
@@ -62,4 +64,11 @@ export function createConditionsRepositoryStub(): DeepStubbed<IConditionsReposit
   conditions.month.getAsync.resolves([]);
   conditions.dateRange.getAsync.resolves([]);
   return conditions;
+}
+
+/** An `AutomationsTriggeredEvent` payload in which every evaluated automation is triggered. */
+export function triggeredPayload(
+  triggered: Map<number, IAutomationEventPayload>,
+): AutomationsTriggeredPayload {
+  return { triggered, evaluatedAutomationIds: new Set(triggered.keys()) };
 }

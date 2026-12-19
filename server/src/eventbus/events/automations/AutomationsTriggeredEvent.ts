@@ -14,4 +14,9 @@ export class AutomationsTriggeredEvent implements SprootEvent<
   ) {}
 }
 
-export type AutomationsTriggeredPayload = Map<number, IAutomationEventPayload>;
+export type AutomationsTriggeredPayload = {
+  /** The automations whose conditions are met, by automation id. */
+  triggered: Map<number, IAutomationEventPayload>;
+  /** Every automation evaluated in this pass: the enabled ones, triggered or not. */
+  evaluatedAutomationIds: ReadonlySet<number>;
+};

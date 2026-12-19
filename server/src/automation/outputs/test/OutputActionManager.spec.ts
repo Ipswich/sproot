@@ -1,14 +1,11 @@
-import { MockSprootDB } from "../../../test/stubs";
+import { MockSprootDB, triggeredPayload } from "../../../test/stubs";
 import { OutputActionFunction, OutputActionManager } from "../OutputActionManager";
 import { OutputAction } from "../OutputAction";
 import { assert } from "chai";
 import sinon from "sinon";
 import winston from "winston";
 import { MemoryEventBus } from "../../../eventbus/MemoryEventBus";
-import {
-  AutomationsTriggeredEvent,
-  type AutomationsTriggeredPayload,
-} from "../../../eventbus/events/automations/AutomationsTriggeredEvent";
+import { AutomationsTriggeredEvent } from "../../../eventbus/events/automations/AutomationsTriggeredEvent";
 import { IAutomationEventPayload } from "@sproot/automation/IAutomationEventPayload";
 import { OutputActionAddedEvent } from "../../../eventbus/events/actions/OutputActionEvents";
 import { SpanStatusCode, trace } from "@opentelemetry/api";
@@ -45,10 +42,12 @@ describe("OutputActionManager.ts tests", () => {
 
   const publishAutomationEventAsync = async (
     eventBus: MemoryEventBus,
-    triggeredAutomations: AutomationsTriggeredPayload,
+    triggeredAutomations: Map<number, IAutomationEventPayload>,
     occurredAt = new Date(),
   ) => {
-    await eventBus.publishAsync(new AutomationsTriggeredEvent(triggeredAutomations, occurredAt));
+    await eventBus.publishAsync(
+      new AutomationsTriggeredEvent(triggeredPayload(triggeredAutomations), occurredAt),
+    );
     await new Promise((resolve) => setImmediate(resolve));
   };
 

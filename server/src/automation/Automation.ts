@@ -1,5 +1,5 @@
 import { AutomationOperator } from "@sproot/automation/IAutomation";
-import { IConditionProperties } from "@sproot/automation/IConditionProperties";
+import { IConditionEvaluations } from "@sproot/automation/IAutomationEventPayload";
 import { OutputList } from "../outputs/list/OutputList";
 import { SensorList } from "../sensors/list/SensorList";
 import { Conditions } from "./conditions/Conditions";
@@ -61,14 +61,7 @@ export class Automation {
     sensorList: SensorList,
     outputList: OutputList,
     now: Date,
-  ): Promise<{
-    result: boolean;
-    conditions: {
-      allOf: { condition: IConditionProperties; result: boolean }[];
-      anyOf: { condition: IConditionProperties; result: boolean }[];
-      oneOf: { condition: IConditionProperties; result: boolean }[];
-    };
-  }> {
+  ): Promise<{ result: boolean; conditions: IConditionEvaluations }> {
     if (!this.enabled) {
       this.#isTriggered = false;
       return {

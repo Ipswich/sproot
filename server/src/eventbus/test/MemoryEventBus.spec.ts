@@ -15,6 +15,7 @@ import {
 } from "../../telemetry/Metrics";
 import { eventHandlerSpanName } from "../../telemetry/Spans";
 import { InMemoryTelemetry } from "../../telemetry/test/InMemoryTelemetry";
+import { triggeredPayload } from "../../test/stubs";
 
 describe("MemoryEventBus", () => {
   let logger: winston.Logger;
@@ -29,17 +30,19 @@ describe("MemoryEventBus", () => {
     const firstHandler = sinon.stub().resolves();
     const secondHandler = sinon.stub().resolves();
     const event = new AutomationsTriggeredEvent(
-      new Map([
-        [
-          1,
-          {
-            automationId: 1,
-            automationName: "Grow Lights",
-            operator: "or",
-            conditions: { allOf: [], anyOf: [], oneOf: [] },
-          },
-        ],
-      ]),
+      triggeredPayload(
+        new Map([
+          [
+            1,
+            {
+              automationId: 1,
+              automationName: "Grow Lights",
+              operator: "or",
+              conditions: { allOf: [], anyOf: [], oneOf: [] },
+            },
+          ],
+        ]),
+      ),
     );
 
     eventBus.subscribe(Events.AUTOMATIONS_TRIGGERED_EVENT, firstHandler);

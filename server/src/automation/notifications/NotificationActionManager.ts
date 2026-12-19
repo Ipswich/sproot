@@ -112,8 +112,8 @@ export class NotificationActionManager implements Disposable {
 
     // Loop through all actions and check if their automation was triggered
     for (const action of this.#actions) {
-      if (event.payload.has(action.automationId)) {
-        const payload = event.payload.get(action.automationId);
+      if (event.payload.triggered.has(action.automationId)) {
+        const payload = event.payload.triggered.get(action.automationId);
         if (!payload) {
           continue;
         }

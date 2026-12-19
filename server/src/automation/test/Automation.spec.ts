@@ -267,6 +267,8 @@ describe("Automation.ts tests", () => {
                 endTime: "12:00",
               },
               result: true,
+              observedValue: null,
+              observedAt: null,
             },
           ],
           anyOf: [],

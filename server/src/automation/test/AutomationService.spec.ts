@@ -142,10 +142,10 @@ describe("AutomationService", () => {
         service.evaluateAllAutomationsAsync(new Date()),
       );
 
-      assert.equal(event.payload.size, 1);
-      assert.isTrue(event.payload.has(1));
+      assert.equal(event.payload.triggered.size, 1);
+      assert.isTrue(event.payload.triggered.has(1));
 
-      const payload = event.payload.get(1);
+      const payload = event.payload.triggered.get(1);
       assert.equal(payload!.automationId, 1);
       assert.equal(payload!.automationName, "Time Alert");
       assert.equal(payload!.operator, "or");
@@ -363,10 +363,11 @@ describe("AutomationService", () => {
 
       const event = await captureNextTriggeredEvent(() => service.evaluateAllAutomationsAsync(now));
 
-      assert.equal(event.payload.size, 2);
-      assert.isTrue(event.payload.has(1));
-      assert.isFalse(event.payload.has(2));
-      assert.isTrue(event.payload.has(3));
+      assert.equal(event.payload.triggered.size, 2);
+      assert.isTrue(event.payload.triggered.has(1));
+      assert.isFalse(event.payload.triggered.has(2));
+      assert.isTrue(event.payload.triggered.has(3));
+      assert.sameMembers([...event.payload.evaluatedAutomationIds], [1, 3]);
     });
 
     it("should emit (empty) event with disabled automation (conditions met)", async () => {
@@ -415,7 +416,8 @@ describe("AutomationService", () => {
         service.evaluateAllAutomationsAsync(new Date()),
       );
 
-      assert.isEmpty(event.payload);
+      assert.isEmpty(event.payload.triggered);
+      assert.isEmpty(event.payload.evaluatedAutomationIds);
     });
 
     it("should emit (empty) event with enabled automation when no conditions are met", async () => {
@@ -453,7 +455,8 @@ describe("AutomationService", () => {
       const event = await captureNextTriggeredEvent(() => service.evaluateAllAutomationsAsync(now));
 
       // The automation has no conditions, so it should not trigger
-      assert.isEmpty(event.payload);
+      assert.isEmpty(event.payload.triggered);
+      assert.sameMembers([...event.payload.evaluatedAutomationIds], [1]);
     });
 
     it("should emit (empty)event when handling empty automation list", async () => {
@@ -475,7 +478,8 @@ describe("AutomationService", () => {
 
       const event = await captureNextTriggeredEvent(() => service.evaluateAllAutomationsAsync(now));
 
-      assert.isEmpty(event.payload);
+      assert.isEmpty(event.payload.triggered);
+      assert.isEmpty(event.payload.evaluatedAutomationIds);
     });
   });
 

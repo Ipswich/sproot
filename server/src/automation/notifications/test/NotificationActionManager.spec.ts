@@ -5,12 +5,10 @@ import { assert } from "chai";
 import sinon from "sinon";
 import winston from "winston";
 import { MemoryEventBus } from "../../../eventbus/MemoryEventBus";
-import {
-  AutomationsTriggeredEvent,
-  type AutomationsTriggeredPayload,
-} from "../../../eventbus/events/automations/AutomationsTriggeredEvent";
+import { AutomationsTriggeredEvent } from "../../../eventbus/events/automations/AutomationsTriggeredEvent";
 import { NotificationActionAddedEvent } from "../../../eventbus/events/actions/NotificationActionEvents";
 import type { INotificationActionsRepository } from "../../../database/repositories/automations/actions/INotificationActionsRepository";
+import { triggeredPayload } from "../../../test/stubs";
 
 const createStubNotificationActionsRepository =
   (): sinon.SinonStubbedInstance<INotificationActionsRepository> =>
@@ -28,10 +26,12 @@ describe("NotificationActionManager.ts tests", () => {
 
   const publishAutomationEventAsync = async (
     eventBus: MemoryEventBus,
-    triggeredAutomations: AutomationsTriggeredPayload,
+    triggeredAutomations: Map<number, IAutomationEventPayload>,
     occurredAt = new Date(),
   ) => {
-    await eventBus.publishAsync(new AutomationsTriggeredEvent(triggeredAutomations, occurredAt));
+    await eventBus.publishAsync(
+      new AutomationsTriggeredEvent(triggeredPayload(triggeredAutomations), occurredAt),
+    );
     await new Promise((resolve) => setImmediate(resolve));
   };
 

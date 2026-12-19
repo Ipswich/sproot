@@ -320,7 +320,7 @@ export class OutputActionManager implements Disposable {
     }[] = [];
 
     for (const action of this.#actionMap.values()) {
-      const payload = event.payload.get(action.automationId);
+      const payload = event.payload.triggered.get(action.automationId);
       if (payload) {
         triggeredActions.push({ value: action.value, precedence: action.precedence, payload });
       }

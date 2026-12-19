@@ -11916,7 +11916,66 @@ components:
           example: "or"
         conditions:
           description: "The condition results for the automation."
-          $ref: "#/components/schemas/AutomationConditions"
+          $ref: "#/components/schemas/ConditionEvaluations"
+
+    ConditionEvaluations:
+      description: >
+        Each condition's result in one evaluation, grouped the way the automation groups them.
+      type: object
+      required:
+        - "allOf"
+        - "anyOf"
+        - "oneOf"
+      properties:
+        allOf:
+          type: array
+          items:
+            $ref: "#/components/schemas/ConditionEvaluation"
+        anyOf:
+          type: array
+          items:
+            $ref: "#/components/schemas/ConditionEvaluation"
+        oneOf:
+          type: array
+          items:
+            $ref: "#/components/schemas/ConditionEvaluation"
+
+    ConditionEvaluation:
+      description: "One condition's result in an automation evaluation."
+      type: object
+      required:
+        - "condition"
+        - "result"
+        - "observedValue"
+        - "observedAt"
+      properties:
+        condition:
+          description: "The condition's properties, with a kind of sensor, output, time, weekday, month or dateRange."
+          type: object
+          example:
+            kind: "sensor"
+            id: 3
+            sensorId: 1
+            readingType: "temperature"
+            operator: "greater"
+            comparisonValue: 30
+            comparisonLookback: null
+        result:
+          type: boolean
+          example: true
+        observedValue:
+          description: "The value a sensor or output condition compared, or null when there was none to compare."
+          type: number
+          nullable: true
+          example: 31.2
+        observedAt:
+          description: >
+            When observedValue was read: the reading's time for a sensor condition, and the
+            evaluation time for an output condition. Null when observedValue is null.
+          type: string
+          format: date-time
+          nullable: true
+          example: "2026-12-19T10:00:00.000Z"
 
     AutomationConditions:
       description: >
