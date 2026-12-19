@@ -1,4 +1,4 @@
-FROM node:26.15.0-bookworm-slim AS build
+FROM node:26.15.1-trixie-slim AS build
 
 ENV DEBIAN_FRONTEND=noninteractive
 
@@ -20,7 +20,7 @@ RUN npm ci --workspace=common --workspace=server \
   && rm -rf /sproot/node_modules \
   && npm ci --workspace=common --workspace=server --omit=dev
 
-FROM node:26.15.0-bookworm-slim
+FROM node:26.15.1-trixie-slim
 
 # Copy node production dependencies
 COPY --from=build /sproot/node_modules /sproot/node_modules
@@ -41,7 +41,7 @@ RUN set -eux; \
   apt-get install -y --no-install-recommends ca-certificates curl gnupg wget; \
   install -d /usr/share/postgresql-common/pgdg; \
   wget --quiet -O /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc; \
-  echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt bookworm-pgdg main" > /etc/apt/sources.list.d/pgdg.list; \
+  echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt trixie-pgdg main" > /etc/apt/sources.list.d/pgdg.list; \
   apt-get update; \
   apt-get install -y --no-install-recommends postgresql-client-18; \
   rm -rf /var/lib/apt/lists/*

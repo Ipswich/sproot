@@ -45,7 +45,7 @@ From the `server` directory, `npm run start:dev` runs against a Postgres instanc
 
 Three things to have on the host:
 
-* Node 26.15.0 (with npm 12), matching the container images - `.nvmrc` pins it, so `nvm use` picks it up
+* Node 26.15.1 (with npm 12), matching the container images - `.nvmrc` pins it, so `nvm use` picks it up
 * A Postgres to connect to - the development compose file's database is the easiest way to get one: `sudo docker compose -f docker-compose.yaml.development up -d postgres pgadmin`
 * `postgresql-client` - some database maintenance queries shell out to `psql`, and without it you'll see `Failed to delete old database ...: spawn psql ENOENT`
 

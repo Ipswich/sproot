@@ -1,4 +1,4 @@
-FROM node:26.15.0-bookworm-slim AS build
+FROM node:26.15.1-trixie-slim AS build
 
 ENV DEBIAN_FRONTEND=noninteractive
 
@@ -22,8 +22,8 @@ RUN npm ci --workspace=common --workspace=client --workspace=docs \
   && npm run build:client \
   && npm run build:docs
 
-FROM nginx:1.31.9-alpine-slim AS nginx-otel
-ARG NGINX_OTEL_MODULE_VERSION=1.31.9.0.1.2-r1
+FROM nginx:1.31.11-alpine-slim AS nginx-otel
+ARG NGINX_OTEL_MODULE_VERSION=1.31.11.0.1.2-r1
 # The OpenTelemetry module comes from nginx.org's repository, which the slim image does not list.
 RUN set -eux; \
   apk add --no-cache openssl iproute2; \
