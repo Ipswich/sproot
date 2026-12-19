@@ -28,7 +28,7 @@ The core purpose of Sproot is to programatically manage an environment for plant
 
 ## Notifications and alerts
 
-Sometimes it's nice to have a reminder that something needs doing, or if something is going awry. The same conditions that can be set up to trigger outputs can also be used to trigger in-app notifications. Whether it's a reminder for a bi-monthly neem oil spray, or a "your plants are gettin' a little dry" alert, notifications have got you covered.
+Sometimes it's nice to have a reminder that something needs doing, or if something is going awry. The same conditions that can be set up to trigger outputs can also be used to trigger notifications, in the app and on your phone, in a chat, by email or by SMS. Messages can include live readings, and can tell you both when something went wrong and when it recovered. Whether it's a reminder for a bi-monthly neem oil spray, or a "your plants are gettin' a little dry" alert, notifications have got you covered. See [Notifications](/how-to/notifications).
 
 ## Journals for keeping notes
 
