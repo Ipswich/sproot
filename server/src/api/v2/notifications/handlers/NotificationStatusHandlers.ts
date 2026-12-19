@@ -4,7 +4,7 @@ import { INotificationDeliveryStatus } from "@sproot/common/notifications/INotif
 import { ISprootDB } from "../../../../database/ISprootDB";
 import { AppriseClient } from "../../../../notifications/AppriseClient";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
-import { serviceUnavailable, success } from "./Responses";
+import { serviceUnavailable, success } from "../../ResponseHelpers";
 
 const RECENT_FAILURE_WINDOW_MS = 86_400_000;
 

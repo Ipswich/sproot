@@ -138,21 +138,30 @@ describe("NotificationEpisodeTracker.ts tests", () => {
     sink = new RecordingSink();
   });
 
+  let currentTracker: NotificationEpisodeTracker | null = null;
+
   async function createTrackerAsync(db: ReturnType<typeof createFakeDb>["db"]) {
-    return NotificationEpisodeTracker.createInstanceAsync(
+    currentTracker = await NotificationEpisodeTracker.createInstanceAsync(
       db,
       eventBus,
       sink,
       logger,
       new Date(STARTED_AT),
     );
+    return currentTracker;
+  }
+
+  /** Publishes an event and waits for the tracker to finish the work it queued. */
+  async function publishAsync(event: Parameters<MemoryEventBus["publishAsync"]>[0]) {
+    await eventBus.publishAsync(event);
+    await currentTracker!.whenIdleAsync();
   }
 
   it("opens and persists an episode when its automation triggers, and sends the trigger", async () => {
     const { db, episodes } = createFakeDb([notificationAction({ id: 1, automationId: 5 })]);
     using tracker = await createTrackerAsync(db);
 
-    await eventBus.publishAsync(evaluation(at(0), { 5: true }));
+    await publishAsync(evaluation(at(0), { 5: true }));
 
     assert.isTrue(episodes.openAsync.calledOnce);
     const [actionId, triggeredAt, conditions, notifiedAt] = episodes.openAsync.firstCall.args;
@@ -193,7 +202,7 @@ describe("NotificationEpisodeTracker.ts tests", () => {
     using tracker = await createTrackerAsync(db);
     assert.equal(tracker.openEpisodeFor(1)!.id, 7);
 
-    await eventBus.publishAsync(evaluation(at(0), { 5: false }));
+    await publishAsync(evaluation(at(0), { 5: false }));
 
     assert.isTrue(episodes.closeAsync.calledOnceWith(7, at(0)));
     assert.equal(episodes.closeAsync.firstCall.args[3], "resolved");
@@ -212,38 +221,46 @@ describe("NotificationEpisodeTracker.ts tests", () => {
     const { db, episodes } = createFakeDb([notificationAction({ id: 1, automationId: 5 })]);
     using _tracker = await createTrackerAsync(db);
 
-    await eventBus.publishAsync(evaluation(at(10), { 5: false }));
-    await eventBus.publishAsync(evaluation(at(5), { 5: true }));
-    await eventBus.publishAsync(evaluation(at(10), { 5: true }));
+    await publishAsync(evaluation(at(10), { 5: false }));
+    await publishAsync(evaluation(at(5), { 5: true }));
+    await publishAsync(evaluation(at(10), { 5: true }));
 
     assert.isTrue(episodes.openAsync.notCalled);
     assert.deepEqual(sink.kinds, []);
   });
 
-  it("handles evaluations one at a time, in the order they were published", async () => {
-    const { db, episodes } = createFakeDb([notificationAction({ id: 1, automationId: 5 })]);
+  it("does not hold up the publisher, and handles only the latest evaluation that arrived meanwhile", async () => {
+    const { db, episodes } = createFakeDb([
+      notificationAction({ id: 1, automationId: 5, resolveDelaySeconds: 0 }),
+    ]);
     let releaseOpen: () => void = () => {};
     episodes.openAsync.callsFake(
       () => new Promise<number>((resolve) => (releaseOpen = () => resolve(11))),
     );
-    using _tracker = await createTrackerAsync(db);
+    using tracker = await createTrackerAsync(db);
 
-    const first = eventBus.publishAsync(evaluation(at(0), { 5: true }));
-    const second = eventBus.publishAsync(evaluation(at(1), { 5: true }));
+    await eventBus.publishAsync(evaluation(at(0), { 5: true }));
     await new Promise((resolve) => setImmediate(resolve));
-    releaseOpen();
-    await Promise.all([first, second]);
+    assert.isTrue(episodes.openAsync.calledOnce);
+    assert.deepEqual(sink.kinds, []);
 
+    await eventBus.publishAsync(evaluation(at(1), { 5: false }));
+    await eventBus.publishAsync(evaluation(at(2), { 5: true }));
+    releaseOpen();
+    await tracker.whenIdleAsync();
+
+    assert.isTrue(episodes.closeAsync.notCalled);
     assert.isTrue(episodes.openAsync.calledOnce);
     assert.deepEqual(sink.kinds, ["1:triggered"]);
+    assert.equal(tracker.openEpisodeFor(1)!.id, 11);
   });
 
   it("closes an episode silently when its automation is no longer evaluated", async () => {
     const { db, episodes } = createFakeDb([notificationAction({ id: 1, automationId: 5 })]);
     using tracker = await createTrackerAsync(db);
 
-    await eventBus.publishAsync(evaluation(at(0), { 5: true }));
-    await eventBus.publishAsync(evaluation(at(1), {}));
+    await publishAsync(evaluation(at(0), { 5: true }));
+    await publishAsync(evaluation(at(1), {}));
 
     assert.isTrue(episodes.closeAsync.calledOnceWith(11, at(1), null, "automation_disabled"));
     assert.deepEqual(sink.kinds, ["1:triggered"]);
@@ -255,11 +272,11 @@ describe("NotificationEpisodeTracker.ts tests", () => {
     episodes.openAsync.onFirstCall().rejects(new Error("database down"));
     using tracker = await createTrackerAsync(db);
 
-    await eventBus.publishAsync(evaluation(at(0), { 5: true }));
+    await publishAsync(evaluation(at(0), { 5: true }));
     assert.deepEqual(sink.kinds, []);
     assert.isNull(tracker.openEpisodeFor(1));
 
-    await eventBus.publishAsync(evaluation(at(1), { 5: true }));
+    await publishAsync(evaluation(at(1), { 5: true }));
     assert.isTrue(episodes.openAsync.calledTwice);
     assert.deepEqual(episodes.openAsync.secondCall.args[1], at(0));
     assert.deepEqual(sink.kinds, ["1:triggered"]);
@@ -275,8 +292,8 @@ describe("NotificationEpisodeTracker.ts tests", () => {
       episodes.openAsync.rejects(new Error("duplicate key value"));
       episodes.getOpenAsync.resolves([]);
 
-      await eventBus.publishAsync(evaluation(at(0), { 5: true }));
-      await eventBus.publishAsync(evaluation(at(1), { 5: true }));
+      await publishAsync(evaluation(at(0), { 5: true }));
+      await publishAsync(evaluation(at(1), { 5: true }));
       assert.isTrue(episodes.openAsync.calledTwice);
       assert.isTrue(errorSpy.calledOnce);
 
@@ -294,12 +311,12 @@ describe("NotificationEpisodeTracker.ts tests", () => {
           unknownSince: null,
         },
       ]);
-      await eventBus.publishAsync(evaluation(at(2), { 5: true }));
+      await publishAsync(evaluation(at(2), { 5: true }));
       assert.equal(tracker.openEpisodeFor(1)!.id, 9);
 
-      await eventBus.publishAsync(evaluation(at(3), { 5: true }));
+      await publishAsync(evaluation(at(3), { 5: true }));
       assert.equal(episodes.openAsync.callCount, 3);
-      await eventBus.publishAsync(evaluation(at(4), { 5: false }));
+      await publishAsync(evaluation(at(4), { 5: false }));
       assert.isTrue(episodes.closeAsync.calledOnceWith(9, at(4)));
       assert.isTrue(errorSpy.calledOnce);
     } finally {
@@ -315,12 +332,12 @@ describe("NotificationEpisodeTracker.ts tests", () => {
     sink.failNext = true;
     using tracker = await createTrackerAsync(db);
 
-    await eventBus.publishAsync(evaluation(at(0), { 5: true }));
+    await publishAsync(evaluation(at(0), { 5: true }));
     assert.deepEqual(sink.kinds, ["2:triggered"]);
     assert.isNull(tracker.openEpisodeFor(1));
     assert.isNotNull(tracker.openEpisodeFor(2));
 
-    await eventBus.publishAsync(evaluation(at(1), { 5: true }));
+    await publishAsync(evaluation(at(1), { 5: true }));
     assert.deepEqual(sink.kinds, ["2:triggered", "1:triggered"]);
   });
 
@@ -346,7 +363,7 @@ describe("NotificationEpisodeTracker.ts tests", () => {
     };
     using _tracker = await createTrackerAsync(db);
 
-    await eventBus.publishAsync(evaluation(at(0), { 5: true }));
+    await publishAsync(evaluation(at(0), { 5: true }));
 
     assert.deepEqual(seen, [true]);
   });
@@ -355,28 +372,26 @@ describe("NotificationEpisodeTracker.ts tests", () => {
     const { db, episodes } = createFakeDb([]);
     using tracker = await createTrackerAsync(db);
 
-    await eventBus.publishAsync(
+    await publishAsync(
       new NotificationActionAddedEvent({
         action: notificationAction({ id: 3, automationId: 5, triggerDelaySeconds: 60 }),
       }),
     );
-    await eventBus.publishAsync(evaluation(at(0), { 5: true }));
+    await publishAsync(evaluation(at(0), { 5: true }));
     assert.isTrue(episodes.openAsync.notCalled);
 
-    await eventBus.publishAsync(
+    await publishAsync(
       new NotificationActionUpdatedEvent({
         action: notificationAction({ id: 3, automationId: 5, triggerDelaySeconds: 0 }),
       }),
     );
-    await eventBus.publishAsync(evaluation(at(1), { 5: true }));
+    await publishAsync(evaluation(at(1), { 5: true }));
     assert.isTrue(episodes.openAsync.calledOnce);
     assert.deepEqual(episodes.openAsync.firstCall.args[1], at(0));
 
-    await eventBus.publishAsync(
-      new NotificationActionDeletedEvent({ actionId: 3, automationId: 5 }),
-    );
+    await publishAsync(new NotificationActionDeletedEvent({ actionId: 3, automationId: 5 }));
     assert.isNull(tracker.openEpisodeFor(3));
-    await eventBus.publishAsync(evaluation(at(2), { 5: false }));
+    await publishAsync(evaluation(at(2), { 5: false }));
     assert.isTrue(episodes.closeAsync.notCalled);
   });
 
@@ -384,10 +399,10 @@ describe("NotificationEpisodeTracker.ts tests", () => {
     const { db, notification } = createFakeDb([notificationAction({ id: 1, automationId: 5 })]);
     using _tracker = await createTrackerAsync(db);
 
-    await eventBus.publishAsync(evaluation(new Date(STARTED_AT + 1000), { 5: "missing" }));
+    await publishAsync(evaluation(new Date(STARTED_AT + 1000), { 5: "missing" }));
     assert.deepEqual(sink.kinds, []);
 
-    await eventBus.publishAsync(evaluation(at(0), { 5: "missing" }));
+    await publishAsync(evaluation(at(0), { 5: "missing" }));
     assert.deepEqual(sink.kinds, ["1:data_unavailable"]);
     assert.isTrue(notification.setDataUnavailableNotifiedAtAsync.calledOnceWith(1, at(0)));
   });
@@ -404,16 +419,16 @@ describe("NotificationEpisodeTracker.ts tests", () => {
       );
     };
 
-    await eventBus.publishAsync(staleTriggered(at(601)));
+    await publishAsync(staleTriggered(at(601)));
     assert.deepEqual(sink.kinds, ["1:data_unavailable"]);
 
-    await eventBus.publishAsync(
+    await publishAsync(
       createEvent(Events.NOTIFICATIONS_STALE_AFTER_UPDATED, {
         key: "notifications.stale_after",
         value: null,
       }),
     );
-    await eventBus.publishAsync(staleTriggered(at(602)));
+    await publishAsync(staleTriggered(at(602)));
     assert.deepEqual(sink.kinds, ["1:data_unavailable", "1:data_restored", "1:triggered"]);
   });
 });

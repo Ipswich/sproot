@@ -114,18 +114,20 @@ export class NotificationDeliveriesRepository
     return (rows as NotificationDeliveryRow[]).map(toDelivery);
   }
 
-  async hasPendingAsync(
+  async hasDeliveryAsync(
     notificationActionId: number,
     notificationDestinationId: number,
     kind: NotificationDeliveryKind,
     notificationEpisodeId: number | null,
+    statuses: NotificationDeliveryStatus[],
   ): Promise<boolean> {
-    const builder = this.connection(TABLE).where({
-      notification_action_id: notificationActionId,
-      notification_destination_id: notificationDestinationId,
-      status: "pending",
-      kind,
-    });
+    const builder = this.connection(TABLE)
+      .where({
+        notification_action_id: notificationActionId,
+        notification_destination_id: notificationDestinationId,
+        kind,
+      })
+      .whereIn("status", statuses);
     if (notificationEpisodeId === null) {
       builder.whereNull("notification_episode_id");
     } else {

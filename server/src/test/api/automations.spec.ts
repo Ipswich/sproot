@@ -1,4 +1,5 @@
 import { assert } from "chai";
+import { NotificationEpisodeTracker } from "../../automation/notifications/NotificationEpisodeTracker";
 import request from "supertest";
 import { validateMiddlewareValues, validationDetail } from "../utils";
 import { app, server } from "../setup";
@@ -1059,6 +1060,9 @@ describe("API Tests", function () {
         .expect(201);
       const automationService: AutomationService = app.get(DI_KEYS.AutomationService);
       await automationService.evaluateAllAutomationsAsync(new Date());
+      await (
+        app.get(DI_KEYS.NotificationEpisodeTracker) as NotificationEpisodeTracker
+      ).whenIdleAsync();
       const afterTrigger = Date.now();
 
       const openResponse = await request(server)
@@ -1093,6 +1097,9 @@ describe("API Tests", function () {
         .delete(`/api/v2/automations/${automationId}/conditions/output/${conditionId}`)
         .expect(200);
       await automationService.evaluateAllAutomationsAsync(new Date());
+      await (
+        app.get(DI_KEYS.NotificationEpisodeTracker) as NotificationEpisodeTracker
+      ).whenIdleAsync();
       const afterResolve = Date.now();
 
       const closedResponse = await request(server)
@@ -1315,6 +1322,50 @@ describe("API Tests", function () {
         `{{condition:time:${conditionId}.summary}}`,
         "{{output:2000000}}",
       ]);
+    });
+
+    it("lists each saved action's placeholders that refer to deleted items", async () => {
+      const automationResponse = await request(server)
+        .post("/api/v2/automations")
+        .send({ name: "Saved missing references", operator: "and" })
+        .expect(201);
+      automationId = automationResponse.body.content.data.id as number;
+      const conditionResponse = await request(server)
+        .post(`/api/v2/automations/${automationId}/conditions/time`)
+        .send({ groupType: "allOf", startTime: "00:00", endTime: "23:59" })
+        .expect(201);
+      const conditionId = conditionResponse.body.content.data.id as number;
+      const actionResponse = await request(server)
+        .post("/api/v2/notification-actions")
+        .send({
+          automationId,
+          subject: "Check",
+          content: `{{condition:time:${conditionId}.summary}}`,
+          resolveContent: "{{output:2000000}}",
+        })
+        .expect(201);
+      const actionId = actionResponse.body.content.data.id as number;
+      await request(server)
+        .delete(`/api/v2/automations/${automationId}/conditions/time/${conditionId}`)
+        .expect(200);
+
+      const response = await request(server)
+        .get(`/api/v2/notification-actions/missing-placeholders?automationId=${automationId}`)
+        .expect(200);
+      validateMiddlewareValues(response);
+      assert.deepEqual(response.body.content.data, [
+        {
+          notificationActionId: actionId,
+          missingPlaceholders: [`{{condition:time:${conditionId}.summary}}`, "{{output:2000000}}"],
+        },
+      ]);
+
+      await request(server)
+        .get("/api/v2/notification-actions/missing-placeholders?automationId=x")
+        .expect(400);
+      await request(server)
+        .get("/api/v2/notification-actions/missing-placeholders?automationId=2000000")
+        .expect(404);
     });
 
     it("lists the placeholders for an automation's templates", async () => {

@@ -428,7 +428,7 @@ groups:
               refId: A
               instant: true
               expr: |-
-                sum by (sproot_notification_outcome) (increase(sproot_notification_heartbeats_total{job="sproot-server", sproot_notification_outcome=~"failed|stalled"}[10m])) >= 3
+                sum(increase(sproot_notification_heartbeats_total{job="sproot-server", sproot_notification_outcome=~"failed|stalled"}[10m])) >= 3
           - refId: B
             datasourceUid: __expr__
             model:
@@ -443,7 +443,7 @@ groups:
         execErrState: Error
         for: 0s
         annotations:
-          summary: "At least 3 heartbeat pings in the last 10 minutes were {{ $labels.sproot_notification_outcome }}."
+          summary: "At least 3 heartbeat pings in the last 10 minutes failed or were withheld."
           description: "failed means the watchdog at notifications.heartbeat_url did not answer, so it will report Sproot as down although it is running. stalled means automations stopped evaluating, so Sproot withheld the ping and the watchdog will alert."
         labels:
           severity: warning

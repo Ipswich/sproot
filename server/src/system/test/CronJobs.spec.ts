@@ -9,7 +9,10 @@ import {
   createHistoryPurgeCronJob,
   createNotificationDeliveryCronJob,
   createNotificationHeartbeatCronJob,
+  createNotificationHistoryPurgeCronJob,
 } from "../CronJobs";
+import type { INotificationEpisodesRepository } from "../../database/repositories/notifications/INotificationEpisodesRepository";
+import type { INotificationDeliveriesRepository } from "../../database/repositories/notifications/INotificationDeliveriesRepository";
 import { HeartbeatSender } from "../../notifications/Heartbeat";
 import { NotificationDeliveryWorker } from "../../notifications/NotificationDeliveryWorker";
 import { Backups } from "../Backups";
@@ -321,7 +324,7 @@ describe("CronJobs", () => {
       assert.equal(spans[1]!.status.code, SpanStatusCode.ERROR);
       assert.equal(spans[1]!.status.message, "settings unavailable");
       assert.isTrue(
-        logger.error.calledWith("Exception in notification heartbeat", {
+        logger.error.calledWith("Exception in notification heartbeat loop", {
           "sproot.cron.job": "notification-heartbeat",
           err: sinon.match.instanceOf(Error),
         }),
@@ -342,11 +345,32 @@ describe("CronJobs", () => {
       assert.equal(runAsync.callCount, 1);
       await clock.tickAsync(5_000);
       assert.equal(runAsync.callCount, 1);
+      assert.isTrue(logger.warn.notCalled);
       finish();
       await clock.tickAsync(5_000);
       assert.equal(runAsync.callCount, 2);
       finish();
       await job.stop();
+    });
+
+    it("purges notification history once an hour at minute 7, second 45", async () => {
+      const episodes = { purgeClosedAsync: sinon.stub().resolves(0) };
+      const deliveries = { purgeAsync: sinon.stub().resolves(0) };
+      const settings = { getAsync: sinon.stub().resolves("90 days") };
+      const job = createNotificationHistoryPurgeCronJob(
+        episodes as unknown as INotificationEpisodesRepository,
+        deliveries as unknown as INotificationDeliveriesRepository,
+        settings as unknown as ISettingsRepository,
+        logger as unknown as winston.Logger,
+      );
+
+      await clock.tickAsync(7 * 60_000 + 44_999);
+      assert.isTrue(episodes.purgeClosedAsync.notCalled);
+      await clock.tickAsync(1);
+      await job.stop();
+
+      assert.isTrue(episodes.purgeClosedAsync.calledOnceWith("90 days"));
+      assert.isTrue(deliveries.purgeAsync.calledOnce);
     });
   });
 

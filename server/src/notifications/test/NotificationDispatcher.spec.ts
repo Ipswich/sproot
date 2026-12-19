@@ -50,17 +50,18 @@ class FakeOutbox {
     return pending;
   }
 
-  async hasPendingAsync(
+  async hasDeliveryAsync(
     actionId: number,
     destinationId: number,
     kind: string,
     episodeId: number | null,
+    statuses: string[],
   ) {
     return this.rows.some(
       (row) =>
         row.notificationActionId === actionId &&
         row.notificationDestinationId === destinationId &&
-        row.status === "pending" &&
+        statuses.includes(row.status) &&
         row.kind === kind &&
         row.notificationEpisodeId === episodeId,
     );
@@ -239,14 +240,14 @@ describe("NotificationDispatcher.ts", function () {
   it("replaces only the unsent messages of the resolve's own episode", async function () {
     const { outbox, send } = setup([destination({ id: 1 })]);
 
-    await send(message("resolved", [1], { episodeId: 2 }));
+    await send(message("triggered", [1], { episodeId: 2 }));
     await send(message("triggered", [1], { episodeId: 3 }));
     outbox.rows[1]!.status = "sent";
     await send(message("renotify", [1], { episodeId: 3 }));
     await send(message("resolved", [1], { episodeId: 3 }));
 
     assert.deepEqual(outbox.summary(), [
-      "1:resolved:pending",
+      "1:triggered:pending",
       "1:triggered:sent",
       "1:renotify:superseded",
       "1:resolved:pending",
@@ -260,6 +261,53 @@ describe("NotificationDispatcher.ts", function () {
     await send(message("resolved", [1]));
 
     assert.deepEqual(outbox.summary(), ["1:triggered:superseded", "1:resolved:superseded"]);
+  });
+
+  it("drops a resolve whose trigger never reached the destination", async function () {
+    for (const status of ["suppressed", "failed", "expired", "cancelled"] as const) {
+      const { outbox, send } = setup([destination({ id: 1 })]);
+
+      await send(message("triggered", [1]));
+      outbox.rows[0]!.status = status;
+      await send(message("resolved", [1]));
+
+      assert.deepEqual(outbox.summary(), [`1:triggered:${status}`, "1:resolved:superseded"]);
+    }
+
+    const { outbox, send } = setup([destination({ id: 1 })]);
+    await send(message("resolved", [1]));
+    assert.deepEqual(outbox.summary(), ["1:resolved:superseded"]);
+  });
+
+  it("chooses destinations for data notices by the action's severity", async function () {
+    const { outbox, send } = setup([
+      destination({ id: 1, minSeverity: "failure" }),
+      destination({ id: 2, minSeverity: "warning" }),
+    ]);
+    const withSeverity = (kind: NotificationMessage["kind"], severity: "info" | "failure") => {
+      const sent = message(kind, [1, 2], { episodeId: null });
+      sent.action = { ...sent.action, severity };
+      return sent;
+    };
+
+    await send(withSeverity("data_unavailable", "failure"));
+    await send(withSeverity("data_unavailable", "info"));
+
+    assert.deepEqual(outbox.summary(), [
+      "1:data_unavailable:pending",
+      "2:data_unavailable:pending",
+    ]);
+  });
+
+  it("skips destinations whose address must be entered again", async function () {
+    const { outbox, send } = setup([
+      destination({ id: 1, appriseUrl: null }),
+      destination({ id: 2 }),
+    ]);
+
+    await send(message("triggered", [1, 2]));
+
+    assert.deepEqual(outbox.summary(), ["2:triggered:pending"]);
   });
 
   it("sends a resolve when its trigger has already gone out or is being sent", async function () {

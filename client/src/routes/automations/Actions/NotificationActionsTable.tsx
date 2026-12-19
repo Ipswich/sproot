@@ -15,8 +15,8 @@ import ConfirmDeleteButton from "../../../components/ConfirmDeleteButton";
 import {
   deleteNotificationActionAsync,
   getNotificationActionsByAutomationIdAsync,
+  getMissingNotificationPlaceholdersAsync,
   getNotificationDestinationsAsync,
-  renderNotificationPreviewAsync,
 } from "../../../requests/requests_v2";
 import { SEVERITY_COLORS } from "../../settings/notifications/severity";
 import NotificationActionForm from "./NotificationActionForm";
@@ -42,6 +42,11 @@ export default function NotificationActionsTable({
     queryKey: ["notificationDestinations"],
     queryFn: () => getNotificationDestinationsAsync(),
   });
+  const missingPlaceholdersQuery = useQuery({
+    queryKey: ["notificationActions", automationId, "missingPlaceholders"],
+    queryFn: () => getMissingNotificationPlaceholdersAsync(automationId),
+    retry: false,
+  });
 
   const deleteNotificationActionMutation = useMutation({
     mutationFn: async (notificationActionId: number) => {
@@ -61,6 +66,12 @@ export default function NotificationActionsTable({
     ]),
   );
   const actions = notificationActionsQuery.data ?? [];
+  const missingPlaceholders = new Map(
+    (missingPlaceholdersQuery.data ?? []).map((entry) => [
+      entry.notificationActionId,
+      entry.missingPlaceholders,
+    ]),
+  );
 
   if (notificationActionsQuery.isLoading) {
     return (
@@ -98,6 +109,7 @@ export default function NotificationActionsTable({
                 <NotificationActionRow
                   action={action}
                   destinationNames={destinationNames}
+                  missingPlaceholders={missingPlaceholders.get(action.id) ?? []}
                 />
               </div>
               {readOnly ? null : (
@@ -135,28 +147,15 @@ export default function NotificationActionsTable({
 function NotificationActionRow({
   action,
   destinationNames,
+  missingPlaceholders,
 }: {
   action: SDBNotificationAction;
   destinationNames: Map<number, string>;
+  missingPlaceholders: string[];
 }) {
   const destinations = action.destinationIds.map(
     (id) => destinationNames.get(id) ?? `Destination ${id}`,
   );
-  const missingPlaceholders =
-    useQuery({
-      queryKey: ["notificationMissingPlaceholders", action],
-      queryFn: () =>
-        renderNotificationPreviewAsync({
-          automationId: action.automationId,
-          notificationActionId: action.id,
-          subject: action.subject,
-          content: action.content,
-          resolveContent: action.resolveContent,
-          kind: "triggered",
-        }),
-      select: (preview) => preview.missingPlaceholders,
-      retry: false,
-    }).data ?? [];
   return (
     <Stack gap={2} align="flex-start">
       <Group gap={6}>

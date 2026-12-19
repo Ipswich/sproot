@@ -337,6 +337,35 @@ describe("SettingsHandlers", () => {
         });
       }
 
+      it("should reject a notifications.stale_after shorter than 1 minute", async () => {
+        for (const value of ["1 second", "59 seconds"]) {
+          mockRequest.body = { [SETTINGS.notifications.stale_after]: value };
+          const rejected = (await updateSettingsAsync(mockRequest, mockResponse)) as ErrorResponse;
+          assert.equal(rejected.statusCode, 400);
+          assert.deepEqual(rejected.error!.details, [
+            "notifications.stale_after must be at least 1 minute",
+          ]);
+        }
+        for (const value of ["60 seconds", "1 minute", null]) {
+          mockRequest.body = { [SETTINGS.notifications.stale_after]: value };
+          const accepted = (await updateSettingsAsync(
+            mockRequest,
+            mockResponse,
+          )) as SuccessResponse;
+          assert.equal(accepted.statusCode, 200);
+        }
+      });
+
+      it("should reject the masked heartbeat URL sent back as a new value", async () => {
+        mockRequest.body = { [SETTINGS.notifications.heartbeat_url]: "https://hc-ping.com/•••" };
+        const rejected = (await updateSettingsAsync(mockRequest, mockResponse)) as ErrorResponse;
+        assert.equal(rejected.statusCode, 400);
+        assert.deepEqual(rejected.error!.details, [
+          "notifications.heartbeat_url is the masked URL shown by Sproot; enter the full URL to replace it",
+        ]);
+        assert.isTrue(mockService.updateAsync.notCalled);
+      });
+
       it("should accept only celsius or fahrenheit for notifications.temperature_unit", async () => {
         mockRequest.body = { [SETTINGS.notifications.temperature_unit]: "fahrenheit" };
         const accepted = (await updateSettingsAsync(mockRequest, mockResponse)) as SuccessResponse;

@@ -40,7 +40,7 @@ const STATUS_DESCRIPTIONS: Record<NotificationDeliveryStatus, string> = {
   failed: "It could not be delivered.",
   expired: "It waited too long to be worth sending.",
   superseded:
-    "A newer message for the same notification replaced it before it was sent.",
+    "A newer message for the same notification replaced it before it was sent, or it was a resolve whose trigger never reached this destination.",
   suppressed: "The destination's hourly limit was reached.",
   cancelled: "Its destination was turned off or deleted before it was sent.",
 };

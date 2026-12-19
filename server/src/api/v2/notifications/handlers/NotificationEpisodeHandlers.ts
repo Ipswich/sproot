@@ -4,7 +4,7 @@ import { SDBNotificationEpisode } from "@sproot/common/database/SDBNotificationE
 import { INotificationEpisode } from "@sproot/common/notifications/NotificationEpisode";
 import { ISprootDB } from "../../../../database/ISprootDB";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
-import { badRequest, serviceUnavailable, success } from "./Responses";
+import { badRequest, serviceUnavailable, success } from "../../ResponseHelpers";
 import type { NotificationEpisodeQuery } from "../../../../database/repositories/notifications/INotificationEpisodesRepository";
 
 const DEFAULT_LIMIT = 100;

@@ -35,12 +35,13 @@ export interface INotificationDeliveriesRepository {
     kinds: NotificationDeliveryKind[],
     notificationEpisodeId?: number | null,
   ): Promise<SDBNotificationDelivery[]>;
-  /** Whether a message of `kind` for one action, destination and episode is pending. */
-  hasPendingAsync(
+  /** Whether a message of `kind` for one action, destination and episode has one of `statuses`. */
+  hasDeliveryAsync(
     notificationActionId: number,
     notificationDestinationId: number,
     kind: NotificationDeliveryKind,
     notificationEpisodeId: number | null,
+    statuses: NotificationDeliveryStatus[],
   ): Promise<boolean>;
   /** Messages to a destination created since `since` that count toward its hourly cap. */
   countTowardCapAsync(notificationDestinationId: number, since: Date): Promise<number>;

@@ -1,7 +1,9 @@
 import { SDBNotificationAction } from "@sproot/common/database/SDBNotificationAction";
-import { IAutomationEventPayload } from "@sproot/common/automation/IAutomationEventPayload";
+import {
+  IAutomationEventPayload,
+  IConditionEvaluations,
+} from "@sproot/common/automation/IAutomationEventPayload";
 import type { ISprootTransaction } from "../../database/ISprootDB";
-import { IConditionEvaluations } from "@sproot/common/automation/IAutomationEventPayload";
 import { NotificationMessageKind } from "./NotificationStateMachine";
 
 export interface NotificationMessage {

@@ -5314,6 +5314,104 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /api/v2/notification-actions/missing-placeholders:
+    get:
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Notification Actions"
+      summary: List the placeholders in an automation's notification actions that refer to deleted items.
+      description: >
+        For each of the automation's notification actions, lists the placeholders in its subject,
+        content and resolve content that refer to a sensor, output or condition that no longer
+        exists, each once and as written.
+      parameters:
+        - in: query
+          name: automationId
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+          example: 1
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "OK"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                notificationActionId:
+                                  type: integer
+                                  example: 4
+                                missingPlaceholders:
+                                  type: array
+                                  items:
+                                    type: string
+                                  example:
+                                    - "{{sensor:12.temperature}}"
+        400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Bad request"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 400
+                      error:
+                        properties:
+                          name:
+                            example: "Bad Request"
+                          details:
+                            items:
+                              example:
+                                - "Invalid or missing automation Id."
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Not found"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Service unavailable"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /api/v2/notification-actions/render:
     post:
       security:
@@ -5478,7 +5576,7 @@ paths:
                       error:
                         properties:
                           name:
-                            example: "Service Unreachable"
+                            example: "Service Unavailable"
   /api/v2/notification-actions/{notificationActionId}:
     get:
       security:
@@ -5695,7 +5793,7 @@ paths:
                       error:
                         properties:
                           name:
-                            example: "Service Unreachable"
+                            example: "Service Unavailable"
     delete:
       security:
         - bearerAuth: []
@@ -12518,7 +12616,7 @@ components:
           enum: ["ok", "needs_reentry"]
           description: >
             needs_reentry means the stored Apprise URL cannot be decrypted with the current JWT_SECRET
-            and must be sent again.
+            and must be sent again. No messages are queued for it until then.
           example: "ok"
 
     NotificationDestinationCreate:
@@ -12666,7 +12764,8 @@ components:
           type: string
           description: >
             pending waits to be sent or retried; sending is being handed to Apprise; superseded was
-            replaced by a newer message for the same action and destination before it was sent;
+            replaced by a newer message for the same action and destination before it was sent, or
+            was a resolve whose episode's trigger never reached the destination;
             suppressed was over the destination's hourly cap; expired waited longer than
             notifications.max_delivery_age; cancelled had its destination disabled or deleted before
             it was sent.
@@ -13746,7 +13845,7 @@ components:
           description: "Decimal degrees from -180 to 180, or null to clear it."
           example: "-74.0060"
         notifications.stale_after:
-          description: "How old a sensor reading can be before notifications treat it as unavailable. Null never does."
+          description: "How old a sensor reading can be before notifications treat it as unavailable, at least 1 minute. Null never does."
           type: string
           nullable: true
           pattern: "^\\d+\\s+[a-zA-Z]+$"
@@ -13773,7 +13872,8 @@ components:
             An http or https URL that Sproot sends a GET to every minute while its automations are
             running, for an outside watchdog such as healthchecks.io or Uptime Kuma to alert when the
             pings stop. Null sends no ping. It is stored encrypted, and responses show only its
-            origin followed by a mask, such as "https://hc-ping.com/•••".
+            origin followed by a mask, such as "https://hc-ping.com/•••". A value containing the mask
+            is rejected.
           type: string
           nullable: true
           maxLength: 2048

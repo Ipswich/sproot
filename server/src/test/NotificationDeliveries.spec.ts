@@ -165,19 +165,21 @@ describe("Notification deliveries", function () {
       const ofNone = await sprootDB.notificationDeliveries.addAsync(delivery());
 
       assert.isTrue(
-        await sprootDB.notificationDeliveries.hasPendingAsync(
+        await sprootDB.notificationDeliveries.hasDeliveryAsync(
           actionId,
           destinationId,
           "triggered",
           episodeId,
+          ["pending"],
         ),
       );
       assert.isFalse(
-        await sprootDB.notificationDeliveries.hasPendingAsync(
+        await sprootDB.notificationDeliveries.hasDeliveryAsync(
           actionId,
           destinationId,
           "renotify",
           episodeId,
+          ["pending"],
         ),
       );
       assert.deepEqual(
@@ -203,11 +205,21 @@ describe("Notification deliveries", function () {
         [ofEpisode],
       );
       assert.isFalse(
-        await sprootDB.notificationDeliveries.hasPendingAsync(
+        await sprootDB.notificationDeliveries.hasDeliveryAsync(
           actionId,
           destinationId,
           "triggered",
           episodeId,
+          ["pending"],
+        ),
+      );
+      assert.isTrue(
+        await sprootDB.notificationDeliveries.hasDeliveryAsync(
+          actionId,
+          destinationId,
+          "triggered",
+          episodeId,
+          ["sent", "superseded"],
         ),
       );
     });

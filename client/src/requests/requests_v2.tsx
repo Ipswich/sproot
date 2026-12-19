@@ -803,6 +803,17 @@ export async function getNotificationPlaceholdersAsync(
   );
 }
 
+/** The placeholders in each of an automation's notification actions that refer to deleted items. */
+export async function getMissingNotificationPlaceholdersAsync(
+  automationId: number,
+): Promise<{ notificationActionId: number; missingPlaceholders: string[] }[]> {
+  return sendJsonAsync(
+    `/api/v2/notification-actions/missing-placeholders?automationId=${automationId}`,
+    "GET",
+    "Failed to check placeholders.",
+  );
+}
+
 export type NewNotificationDestination = {
   name: string;
   appriseUrl: string;

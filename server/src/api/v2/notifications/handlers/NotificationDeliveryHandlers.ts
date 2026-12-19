@@ -9,7 +9,7 @@ import {
 import { ISprootDB } from "../../../../database/ISprootDB";
 import type { NotificationDeliveryQuery } from "../../../../database/repositories/notifications/INotificationDeliveriesRepository";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
-import { badRequest, serviceUnavailable, success } from "./Responses";
+import { badRequest, serviceUnavailable, success } from "../../ResponseHelpers";
 
 const DEFAULT_LIMIT = 100;
 const MAX_LIMIT = 500;

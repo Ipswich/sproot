@@ -14,10 +14,8 @@ import {
 export interface RenderedNotification {
   title: string;
   body: string;
-  /** The Apprise message type. */
+  /** The Apprise message type. Destinations are chosen by the action's severity instead. */
   severity: NotificationSeverity;
-  /** The severity compared with a destination's minimum: a resolve or reminder reaches every destination its trigger reached. */
-  filterSeverity: NotificationSeverity;
 }
 
 const TITLE_PREFIX: Record<NotificationMessage["kind"], string> = {
@@ -115,8 +113,6 @@ export class NotificationMessageRenderer {
       title: `${TITLE_PREFIX[kind]}${renderTemplate(action.subject, context)}`.trim(),
       body: renderTemplate(bodyTemplate(message), context).trim(),
       severity,
-      filterSeverity:
-        kind === "data_unavailable" || kind === "data_restored" ? "warning" : action.severity,
     };
   }
 }

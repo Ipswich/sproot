@@ -9,7 +9,7 @@ import {
   SETTINGS,
   TEMPERATURE_UNITS,
 } from "../../../../database/settings/SettingsSchema";
-import { validateDuration } from "../../../../utils/DurationValidation";
+import { durationToMilliseconds, validateDuration } from "../../../../utils/DurationValidation";
 import { RetentionService } from "../../../../retention/RetentionService";
 
 const KNOWN_KEYS = new Set<string>();
@@ -36,6 +36,8 @@ const DATA_RETENTION_KEYS = new Set<SettingsKey>([
 const BOOLEAN_KEYS = new Set<SettingsKey>([SETTINGS.system.log_debug]);
 
 const MAX_HEARTBEAT_URL_LENGTH = 2048;
+const SECRET_MASK = "•••";
+const MIN_STALE_AFTER_MS = 60_000;
 
 function validateHeartbeatUrl(value: string, key: string): string | null {
   const url = URL.canParse(value) ? new URL(value) : null;
@@ -47,12 +49,15 @@ function validateHeartbeatUrl(value: string, key: string): string | null {
   ) {
     return `${key} must be an http or https URL of at most ${MAX_HEARTBEAT_URL_LENGTH} characters, or null`;
   }
+  if (value.includes(SECRET_MASK)) {
+    return `${key} is the masked URL shown by Sproot; enter the full URL to replace it`;
+  }
   return null;
 }
 
 /** A secret URL setting as its origin followed by a mask, such as `https://hc-ping.com/•••`. */
 export function maskSecretUrl(value: string): string {
-  return URL.canParse(value) ? `${new URL(value).origin}/•••` : "•••";
+  return URL.canParse(value) ? `${new URL(value).origin}/${SECRET_MASK}` : SECRET_MASK;
 }
 
 function maskSecrets<T extends Record<string, unknown>>(settings: T): T {
@@ -163,6 +168,11 @@ export async function updateSettingsAsync(
       const durationResult = validateDuration(value as string, key);
       if (!durationResult.valid) {
         errors.push(...durationResult.errors);
+      } else if (
+        key === SETTINGS.notifications.stale_after &&
+        durationToMilliseconds(value as string)! < MIN_STALE_AFTER_MS
+      ) {
+        errors.push(`${key} must be at least 1 minute`);
       } else if (typeof value === "string" && DATA_RETENTION_KEYS.has(key as SettingsKey)) {
         const retentionService = request.app.get(DI_KEYS.RetentionService) as RetentionService;
         if (!(await retentionService.isApplicableDurationAsync(value))) {

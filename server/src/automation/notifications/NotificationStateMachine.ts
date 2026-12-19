@@ -30,8 +30,17 @@ export interface OpenEpisodeState {
 }
 
 export interface NotificationTrackerState {
-  /** The input state of the latest evaluation, when it began, and the conditions at that moment. */
-  current: { state: NotificationInputState; since: Date; conditions: IConditionEvaluations } | null;
+  /**
+   * The latest triggered or clear input, when it began, and the conditions at that moment. An
+   * unknown input leaves it in place, so a gap in the data does not restart a delay.
+   */
+  current: {
+    state: Exclude<NotificationInputState, "unknown">;
+    since: Date;
+    conditions: IConditionEvaluations;
+  } | null;
+  /** When the input became unknown, or null while it is known. */
+  unknownSince: Date | null;
   episode: OpenEpisodeState | null;
   /** When a trigger message was last sent for any of the action's episodes. */
   lastTriggerNotifiedAt: Date | null;
@@ -63,6 +72,7 @@ export interface NotificationStep {
 
 export const INITIAL_TRACKER_STATE: NotificationTrackerState = {
   current: null,
+  unknownSince: null,
   episode: null,
   lastTriggerNotifiedAt: null,
   dataUnavailableNotifiedAt: null,
@@ -133,8 +143,9 @@ export function classifyEvaluation(
 
 /**
  * Advances an action's state by one evaluation. Episodes record when the input state began, so a
- * trigger delay of five minutes still records the time the conditions first held. While
- * `ignoreUnknown` is true, as it is just after startup, an unknown input changes nothing.
+ * trigger delay of five minutes still records the time the conditions first held. A stretch of
+ * unknown input between two evaluations with the same result counts toward that result's delay.
+ * While `ignoreUnknown` is true, as it is just after startup, an unknown input changes nothing.
  */
 export function stepNotification(
   state: NotificationTrackerState,
@@ -145,8 +156,11 @@ export function stepNotification(
   ignoreUnknown: boolean,
 ): NotificationStep {
   const current =
-    state.current?.state === input ? state.current : { state: input, since: now, conditions };
-  const heldMs = now.getTime() - current.since.getTime();
+    input === "unknown" || state.current?.state === input
+      ? state.current
+      : { state: input, since: now, conditions };
+  const unknownSince = input === "unknown" ? (state.unknownSince ?? now) : null;
+  const heldMs = current == null ? 0 : now.getTime() - current.since.getTime();
   const effects: NotificationEffect[] = [];
   let episode = state.episode == null ? null : { ...state.episode };
   let lastTriggerNotifiedAt = state.lastTriggerNotifiedAt;
@@ -159,8 +173,8 @@ export function stepNotification(
   if (input === "unknown") {
     if (!ignoreUnknown) {
       if (episode != null && episode.unknownSince == null) {
-        episode.unknownSince = current.since;
-        episodeChanges.unknownSince = current.since;
+        episode.unknownSince = unknownSince;
+        episodeChanges.unknownSince = unknownSince;
       }
       if (dataUnavailableNotifiedAt == null) {
         dataUnavailableNotifiedAt = now;
@@ -179,7 +193,7 @@ export function stepNotification(
       episodeChanges.unknownSince = null;
     }
 
-    if (input === "triggered") {
+    if (input === "triggered" && current != null) {
       if (episode == null && heldMs >= timing.triggerDelayMs) {
         const notifiedAt = cooldownOver() ? now : null;
         effects.push({
@@ -226,7 +240,7 @@ export function stepNotification(
     effects.push({ type: "update_episode", changes: episodeChanges });
   }
 
-  if (input === "clear" && episode != null && heldMs >= timing.resolveDelayMs) {
+  if (input === "clear" && current != null && episode != null && heldMs >= timing.resolveDelayMs) {
     effects.push({
       type: "close_episode",
       resolvedAt: current.since,
@@ -240,7 +254,7 @@ export function stepNotification(
   }
 
   return {
-    state: { current, episode, lastTriggerNotifiedAt, dataUnavailableNotifiedAt },
+    state: { current, unknownSince, episode, lastTriggerNotifiedAt, dataUnavailableNotifiedAt },
     effects,
   };
 }
@@ -262,6 +276,7 @@ export function stopNotification(state: NotificationTrackerState, now: Date): No
   return {
     state: {
       current: null,
+      unknownSince: null,
       episode: null,
       lastTriggerNotifiedAt: state.lastTriggerNotifiedAt,
       dataUnavailableNotifiedAt: null,

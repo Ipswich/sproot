@@ -4,7 +4,11 @@ import { Request, Response } from "express";
 import { AutomationService } from "../../../../automation/AutomationService";
 import { NotificationActionManager } from "../../../../automation/notifications/NotificationActionManager";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
-import { isNotificationSeverity } from "@sproot/common/notifications/NotificationSeverity";
+import { badRequest, notFound, serviceUnavailable, success } from "../../ResponseHelpers";
+import {
+  isNotificationSeverity,
+  NOTIFICATION_SEVERITY_VALUES,
+} from "@sproot/common/notifications/NotificationSeverity";
 import type { NotificationActionSettings } from "../../../../database/repositories/automations/actions/INotificationActionsRepository";
 import type { NotificationMessageRenderer } from "../../../../automation/notifications/NotificationMessageRenderer";
 import type { NotificationEpisodeTracker } from "../../../../automation/notifications/NotificationEpisodeTracker";
@@ -66,7 +70,7 @@ export function validateNotificationActionSettings(
     if (isNotificationSeverity(body["severity"])) {
       settings.severity = body["severity"];
     } else {
-      errors.push("Severity must be one of info, success, warning or failure.");
+      errors.push(`Severity must be one of ${NOTIFICATION_SEVERITY_VALUES.join(", ")}.`);
     }
   }
 
@@ -323,11 +327,7 @@ export async function addAsync(
       settings.destinationIds,
     );
     if (unknownDestinations != null) {
-      return {
-        statusCode: 400,
-        error: { name: "Bad Request", url: request.originalUrl, details: [unknownDestinations] },
-        ...response.locals["defaultProperties"],
-      };
+      return badRequest(request, response, [unknownDestinations]);
     }
 
     const notificationActionId = await automationService.addNotificationActionAsync(automationId, {
@@ -373,15 +373,7 @@ export async function updateAsync(
   const idParameter = request.params["notificationActionId"] as string;
 
   if (!/^\d+$/.test(idParameter ?? "")) {
-    return {
-      statusCode: 400,
-      error: {
-        name: "Bad Request",
-        url: request.originalUrl,
-        details: ["Invalid or missing notification action Id."],
-      },
-      ...response.locals["defaultProperties"],
-    };
+    return badRequest(request, response, ["Invalid or missing notification action Id."]);
   }
 
   const { settings, errors } = validateNotificationActionSettings(
@@ -389,11 +381,7 @@ export async function updateAsync(
     true,
   );
   if (errors.length > 0) {
-    return {
-      statusCode: 400,
-      error: { name: "Bad Request", url: request.originalUrl, details: errors },
-      ...response.locals["defaultProperties"],
-    };
+    return badRequest(request, response, errors);
   }
 
   try {
@@ -403,43 +391,19 @@ export async function updateAsync(
       settings.destinationIds,
     );
     if (unknownDestinations != null) {
-      return {
-        statusCode: 400,
-        error: { name: "Bad Request", url: request.originalUrl, details: [unknownDestinations] },
-        ...response.locals["defaultProperties"],
-      };
+      return badRequest(request, response, [unknownDestinations]);
     }
     if (!(await automationService.updateNotificationActionAsync(notificationActionId, settings))) {
-      return {
-        statusCode: 404,
-        error: {
-          name: "Not Found",
-          url: request.originalUrl,
-          details: [`Notification action with Id ${idParameter} not found.`],
-        },
-        ...response.locals["defaultProperties"],
-      };
+      return notFound(request, response, `Notification action with Id ${idParameter} not found.`);
     }
     const updated = (
       await sprootDB.automations.actions.notification.getNotificationActionByIdAsync(
         notificationActionId,
       )
     )[0];
-    return {
-      statusCode: 200,
-      content: { data: updated },
-      ...response.locals["defaultProperties"],
-    };
+    return success(response, 200, updated);
   } catch (error) {
-    return {
-      statusCode: 503,
-      error: {
-        name: "Service Unreachable",
-        url: request.originalUrl,
-        details: [(error as Error).message],
-      },
-      ...response.locals["defaultProperties"],
-    };
+    return serviceUnavailable(request, response, "Failed to update notification action", error);
   }
 }
 
@@ -593,11 +557,7 @@ export async function renderAsync(
     errors.push("notificationActionId must be a positive integer.");
   }
   if (errors.length > 0) {
-    return {
-      statusCode: 400,
-      error: { name: "Bad Request", url: request.originalUrl, details: errors },
-      ...response.locals["defaultProperties"],
-    };
+    return badRequest(request, response, errors);
   }
 
   const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
@@ -610,11 +570,7 @@ export async function renderAsync(
   try {
     const [automation] = await sprootDB.automations.getByIdAsync(automationId as number);
     if (automation == null) {
-      return {
-        statusCode: 404,
-        error: { name: "Not Found", url: request.originalUrl, details: ["Automation not found."] },
-        ...response.locals["defaultProperties"],
-      };
+      return notFound(request, response, "Automation not found.");
     }
     if (actionId !== undefined) {
       const [action] =
@@ -622,26 +578,12 @@ export async function renderAsync(
           actionId as number,
         );
       if (action == null) {
-        return {
-          statusCode: 404,
-          error: {
-            name: "Not Found",
-            url: request.originalUrl,
-            details: ["Notification action not found."],
-          },
-          ...response.locals["defaultProperties"],
-        };
+        return notFound(request, response, "Notification action not found.");
       }
       if (action.automationId !== automation.id) {
-        return {
-          statusCode: 400,
-          error: {
-            name: "Bad Request",
-            url: request.originalUrl,
-            details: [`Notification action ${action.id} belongs to a different automation.`],
-          },
-          ...response.locals["defaultProperties"],
-        };
+        return badRequest(request, response, [
+          `Notification action ${action.id} belongs to a different automation.`,
+        ]);
       }
     }
     const now = new Date();
@@ -679,30 +621,16 @@ export async function renderAsync(
       automation: { ...evaluation, automationName: automation.name },
       occurredAt: now,
     });
-    return {
-      statusCode: 200,
-      content: {
-        data: {
-          title: rendered.title,
-          body: rendered.body,
-          missingPlaceholders: renderer.findMissingReferences(
-            [settings.subject!, settings.content!, settings.resolveContent ?? ""],
-            conditionKeys,
-          ),
-        },
-      },
-      ...response.locals["defaultProperties"],
-    };
+    return success(response, 200, {
+      title: rendered.title,
+      body: rendered.body,
+      missingPlaceholders: renderer.findMissingReferences(
+        [settings.subject!, settings.content!, settings.resolveContent ?? ""],
+        conditionKeys,
+      ),
+    });
   } catch (error) {
-    return {
-      statusCode: 503,
-      error: {
-        name: "Service Unreachable",
-        url: request.originalUrl,
-        details: [(error as Error).message],
-      },
-      ...response.locals["defaultProperties"],
-    };
+    return serviceUnavailable(request, response, "Failed to render notification preview", error);
   }
 }
 
@@ -724,6 +652,55 @@ async function getConditionKeysAsync(
 }
 
 /**
+ * For each of an automation's notification actions, the placeholders in its templates that refer
+ * to a sensor, output or condition that no longer exists.
+ *
+ * Possible statusCodes: 200, 400, 401, 404, 503
+ */
+export async function getMissingPlaceholdersAsync(
+  request: Request,
+  response: Response,
+): Promise<SuccessResponse | ErrorResponse> {
+  const automationId = Number(String(request.query["automationId"] ?? ""));
+  if (!Number.isInteger(automationId) || automationId < 1) {
+    return badRequest(request, response, ["Invalid or missing automation Id."]);
+  }
+
+  const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
+  const renderer = request.app.get(
+    DI_KEYS.NotificationMessageRenderer,
+  ) as NotificationMessageRenderer;
+  try {
+    const [automation] = await sprootDB.automations.getByIdAsync(automationId);
+    if (automation == null) {
+      return notFound(request, response, "Automation not found.");
+    }
+    const [actions, conditionKeys] = await Promise.all([
+      sprootDB.automations.actions.notification.getAsync(automationId),
+      getConditionKeysAsync(sprootDB, automationId),
+    ]);
+    return success(
+      response,
+      200,
+      actions.map((action) => ({
+        notificationActionId: action.id,
+        missingPlaceholders: renderer.findMissingReferences(
+          [action.subject, action.content, action.resolveContent ?? ""],
+          conditionKeys,
+        ),
+      })),
+    );
+  } catch (error) {
+    return serviceUnavailable(
+      request,
+      response,
+      "Failed to check notification placeholders",
+      error,
+    );
+  }
+}
+
+/**
  * Lists the placeholders a template for one automation can use: the general ones, its sensor and
  * output conditions, and every sensor reading and output.
  *
@@ -735,15 +712,7 @@ export async function getPlaceholdersAsync(
 ): Promise<SuccessResponse | ErrorResponse> {
   const automationId = Number(String(request.query["automationId"] ?? ""));
   if (!Number.isInteger(automationId) || automationId < 1) {
-    return {
-      statusCode: 400,
-      error: {
-        name: "Bad Request",
-        url: request.originalUrl,
-        details: ["Invalid or missing automation Id."],
-      },
-      ...response.locals["defaultProperties"],
-    };
+    return badRequest(request, response, ["Invalid or missing automation Id."]);
   }
 
   const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
@@ -752,11 +721,7 @@ export async function getPlaceholdersAsync(
   try {
     const [automation] = await sprootDB.automations.getByIdAsync(automationId);
     if (automation == null) {
-      return {
-        statusCode: 404,
-        error: { name: "Not Found", url: request.originalUrl, details: ["Automation not found."] },
-        ...response.locals["defaultProperties"],
-      };
+      return notFound(request, response, "Automation not found.");
     }
     const [sensorConditions, outputConditions, temperatureUnit] = await Promise.all([
       sprootDB.automations.conditions.sensor.getAsync(automationId),
@@ -779,20 +744,8 @@ export async function getPlaceholdersAsync(
       outputConditions,
       temperatureUnit: temperatureUnit === "fahrenheit" ? "fahrenheit" : "celsius",
     });
-    return {
-      statusCode: 200,
-      content: { data },
-      ...response.locals["defaultProperties"],
-    };
+    return success(response, 200, data);
   } catch (error) {
-    return {
-      statusCode: 503,
-      error: {
-        name: "Service Unreachable",
-        url: request.originalUrl,
-        details: [(error as Error).message],
-      },
-      ...response.locals["defaultProperties"],
-    };
+    return serviceUnavailable(request, response, "Failed to list notification placeholders", error);
   }
 }

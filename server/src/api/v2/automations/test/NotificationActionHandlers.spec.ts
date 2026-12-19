@@ -9,12 +9,14 @@ import {
   getActiveNotificationsAsync,
   renderAsync,
   getPlaceholdersAsync,
+  getMissingPlaceholdersAsync,
   updateAsync,
   validateNotificationActionSettings,
 } from "../handlers/NotificationActionHandlers";
 import { NotificationMessageRenderer } from "../../../../automation/notifications/NotificationMessageRenderer";
 import { SDBNotificationAction } from "@sproot/common/database/SDBNotificationAction";
 import { SDBAutomation } from "@sproot/database/SDBAutomation";
+import { SDBOutputCondition } from "@sproot/common/database/SDBOutputCondition";
 
 import { assert } from "chai";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
@@ -939,7 +941,7 @@ describe("NotificationActionHandlers.ts tests", () => {
       );
       assert.deepEqual(errors, [
         "Subject must be at most 128 characters.",
-        "Severity must be one of info, success, warning or failure.",
+        "Severity must be one of info, success, warning, failure.",
         "Notify on resolve must be true or false.",
         "Trigger delay must be a whole number of seconds from 0 to 86400.",
         "Resolve delay must be a whole number of seconds from 0 to 86400.",
@@ -1033,7 +1035,7 @@ describe("NotificationActionHandlers.ts tests", () => {
       )) as ErrorResponse;
       assert.equal(badFields.statusCode, 400);
       assert.deepEqual(badFields.error.details, [
-        "Severity must be one of info, success, warning or failure.",
+        "Severity must be one of info, success, warning, failure.",
       ]);
       assert.isTrue(sprootDB.automations.actions.notification.updateAsync.notCalled);
     });
@@ -1065,7 +1067,10 @@ describe("NotificationActionHandlers.ts tests", () => {
       )) as ErrorResponse;
 
       assert.equal(error.statusCode, 503);
-      assert.deepEqual(error.error.details, ["Database unreachable"]);
+      assert.equal(error.error.name, "Service Unavailable");
+      assert.deepEqual(error.error.details, [
+        "Failed to update notification action: Database unreachable",
+      ]);
     });
   });
   describe("destinationIds", () => {
@@ -1441,7 +1446,10 @@ describe("NotificationActionHandlers.ts tests", () => {
         mockResponse,
       )) as ErrorResponse;
       assert.equal(unreachable.statusCode, 503);
-      assert.deepEqual(unreachable.error.details, ["Database unreachable"]);
+      assert.equal(unreachable.error.name, "Service Unavailable");
+      assert.deepEqual(unreachable.error.details, [
+        "Failed to render notification preview: Database unreachable",
+      ]);
     });
   });
   describe("getPlaceholdersAsync", () => {
@@ -1511,6 +1519,96 @@ describe("NotificationActionHandlers.ts tests", () => {
         mockResponse,
       )) as ErrorResponse;
       assert.equal(failed.statusCode, 503);
+      assert.deepEqual(failed.error.details, [
+        "Failed to list notification placeholders: Database unreachable",
+      ]);
+    });
+  });
+  describe("getMissingPlaceholdersAsync", () => {
+    const mockResponse = { locals: { defaultProperties: {} } } as unknown as Response;
+
+    function requestFor(
+      query: Record<string, unknown>,
+      options: { automationExists?: boolean; dbError?: Error } = {},
+    ) {
+      const sprootDB = createStubSprootDB();
+      if (options.dbError) {
+        sprootDB.automations.getByIdAsync.rejects(options.dbError);
+      } else {
+        sprootDB.automations.getByIdAsync.resolves(
+          options.automationExists === false
+            ? []
+            : [{ id: 1, name: "Bench", operator: "or" } as SDBAutomation],
+        );
+      }
+      sprootDB.automations.actions.notification.getAsync.resolves([
+        notificationAction({
+          id: 3,
+          automationId: 1,
+          subject: "{{output:4}} and {{output:5}}",
+          content: "{{condition:output:7.value}}",
+          resolveContent: "{{output:5}} {{condition:output:8.value}}",
+        }),
+        notificationAction({ id: 6, automationId: 1, subject: "Fine", content: "{{output:4}}" }),
+      ]);
+      sprootDB.automations.conditions.output.getAsync.resolves([{ id: 7 } as SDBOutputCondition]);
+      const services: Record<string, unknown> = {
+        [DI_KEYS.SprootDB]: sprootDB,
+        [DI_KEYS.NotificationMessageRenderer]: new NotificationMessageRenderer(
+          {
+            sensor: () => undefined,
+            output: (id: number) =>
+              id === 4 ? { name: "Heater", isPwm: true, value: 80 } : undefined,
+          },
+          async () => "celsius",
+          "UTC",
+        ),
+      };
+      return {
+        app: { get: (key: string) => services[key] },
+        query,
+        originalUrl: "/api/v2/notification-actions/missing-placeholders",
+      } as unknown as Request;
+    }
+
+    it("lists each action's placeholders that refer to deleted items, once each", async () => {
+      const response = (await getMissingPlaceholdersAsync(
+        requestFor({ automationId: "1" }),
+        mockResponse,
+      )) as SuccessResponse;
+
+      assert.equal(response.statusCode, 200);
+      assert.deepEqual(response.content?.data, [
+        {
+          notificationActionId: 3,
+          missingPlaceholders: ["{{output:5}}", "{{condition:output:8.value}}"],
+        },
+        { notificationActionId: 6, missingPlaceholders: [] },
+      ]);
+    });
+
+    it("returns 400 for a bad id, 404 for a missing automation and 503 on database errors", async () => {
+      for (const automationId of [undefined, "x", "0"]) {
+        const response = (await getMissingPlaceholdersAsync(
+          requestFor({ automationId }),
+          mockResponse,
+        )) as ErrorResponse;
+        assert.equal(response.statusCode, 400);
+        assert.deepEqual(response.error.details, ["Invalid or missing automation Id."]);
+      }
+      const missing = (await getMissingPlaceholdersAsync(
+        requestFor({ automationId: "1" }, { automationExists: false }),
+        mockResponse,
+      )) as ErrorResponse;
+      assert.equal(missing.statusCode, 404);
+      const failed = (await getMissingPlaceholdersAsync(
+        requestFor({ automationId: "1" }, { dbError: new Error("Database unreachable") }),
+        mockResponse,
+      )) as ErrorResponse;
+      assert.equal(failed.statusCode, 503);
+      assert.deepEqual(failed.error.details, [
+        "Failed to check notification placeholders: Database unreachable",
+      ]);
     });
   });
 });

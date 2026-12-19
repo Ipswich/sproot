@@ -7,6 +7,7 @@ import {
 } from "../automation/notifications/NotificationSink";
 import { NotificationMessageRenderer } from "../automation/notifications/NotificationMessageRenderer";
 import { NotificationMessageKind } from "../automation/notifications/NotificationStateMachine";
+import { NotificationDeliveryStatus } from "@sproot/common/notifications/NotificationDelivery";
 import { MAX_TITLE_LENGTH, maxBodyLengthFor, truncate } from "./MessageLength";
 
 const HOUR_MS = 3_600_000;
@@ -35,12 +36,15 @@ const REPLACES: Record<
   },
 };
 
+/** Trigger statuses that let a resolve follow: the trigger reached the destination or is being sent. */
+const TRIGGER_ON_ITS_WAY_OR_SENT: NotificationDeliveryStatus[] = ["sending", "sent"];
+
 /**
- * Queues a message for each of its action's destinations that is enabled and accepts its
- * severity. A newer message replaces the unsent ones it makes out of date (see `REPLACES`); a
- * resolve that replaces its episode's unsent trigger is dropped with it, as is a "data restored"
- * that replaces an unsent "data unavailable", and a reminder is dropped while its episode's trigger
- * is unsent. A message already being sent is never replaced. A destination past its hourly cap
+ * Queues a message for each of its action's destinations that is enabled, has a readable address
+ * and accepts the action's severity. A newer message replaces the unsent ones it makes out of date
+ * (see `REPLACES`); a resolve is dropped unless its episode's trigger reached the destination or is
+ * being sent, a "data restored" that replaces an unsent "data unavailable" is dropped with it, and
+ * a reminder is dropped while its episode's trigger is unsent. A message already being sent is never replaced. A destination past its hourly cap
  * records the message as suppressed, and gets one notice that the cap was reached.
  */
 export class NotificationDispatcher implements INotificationSink {
@@ -74,7 +78,8 @@ export class NotificationDispatcher implements INotificationSink {
     for (const destination of destinations) {
       if (
         !destination.enabled ||
-        !meetsMinimumSeverity(rendered.filterSeverity, destination.minSeverity)
+        destination.appriseUrl == null ||
+        !meetsMinimumSeverity(message.action.severity, destination.minSeverity)
       ) {
         continue;
       }
@@ -119,15 +124,15 @@ export class NotificationDispatcher implements INotificationSink {
     destinationId: number,
   ): Promise<boolean> {
     const deliveries = transaction.notificationDeliveries;
-    if (
-      message.kind === "renotify" &&
-      (await deliveries.hasPendingAsync(
+    const hasTrigger = (statuses: NotificationDeliveryStatus[]) =>
+      deliveries.hasDeliveryAsync(
         message.action.id,
         destinationId,
         "triggered",
         message.episodeId,
-      ))
-    ) {
+        statuses,
+      );
+    if (message.kind === "renotify" && (await hasTrigger(["pending"]))) {
       return true;
     }
     const { kinds, sameEpisode, cancelsWith } = REPLACES[message.kind];
@@ -140,7 +145,10 @@ export class NotificationDispatcher implements INotificationSink {
       kinds,
       sameEpisode ? message.episodeId : undefined,
     );
-    return superseded.some((delivery) => delivery.kind === cancelsWith);
+    if (superseded.some((delivery) => delivery.kind === cancelsWith)) {
+      return true;
+    }
+    return message.kind === "resolved" && !(await hasTrigger(TRIGGER_ON_ITS_WAY_OR_SENT));
   }
 
   async #enqueueRateLimitNoticeAsync(

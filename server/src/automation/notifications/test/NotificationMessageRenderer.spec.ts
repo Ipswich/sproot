@@ -76,16 +76,16 @@ describe("NotificationMessageRenderer.ts", function () {
       "data_unavailable",
       "data_restored",
     ] as const) {
-      const { title, severity, filterSeverity } = await renderer().renderAsync(message(kind));
-      rendered.push({ title, severity, filterSeverity });
+      const { title, severity } = await renderer().renderAsync(message(kind));
+      rendered.push({ title, severity });
     }
 
     assert.deepEqual(rendered, [
-      { title: "Cold weather", severity: "failure", filterSeverity: "failure" },
-      { title: "Still active: Cold weather", severity: "failure", filterSeverity: "failure" },
-      { title: "Resolved: Cold weather", severity: "success", filterSeverity: "failure" },
-      { title: "Data unavailable: Cold weather", severity: "warning", filterSeverity: "warning" },
-      { title: "Data restored: Cold weather", severity: "success", filterSeverity: "warning" },
+      { title: "Cold weather", severity: "failure" },
+      { title: "Still active: Cold weather", severity: "failure" },
+      { title: "Resolved: Cold weather", severity: "success" },
+      { title: "Data unavailable: Cold weather", severity: "warning" },
+      { title: "Data restored: Cold weather", severity: "success" },
     ]);
   });
 

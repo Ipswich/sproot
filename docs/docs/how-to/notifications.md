@@ -60,7 +60,7 @@ Once saved, press the paper plane next to a destination to send it a test messag
 
 Sproot never shows a destination's full address again after you save it, since it usually contains a password or token. The list shows only the service and the start of the address. To change the address, edit the destination and turn on **Replace**.
 
-If a destination shows **Re-enter address**, Sproot can no longer read the address it stored. Addresses are encrypted with the server's `JWT_SECRET`, so this happens when that value changes. Edit the destination and enter the address again.
+If a destination shows **Re-enter address**, Sproot can no longer read the address it stored. Addresses are encrypted with the server's `JWT_SECRET`, so this happens when that value changes. Nothing is sent to it until you edit the destination and enter the address again.
 
 ### Pushover
 
@@ -150,7 +150,7 @@ Temperatures use the unit set under [notification settings](#notification-settin
 
 Pick **Destinations** to send it to. With none, it only appears in the app.
 
-**Severity** decides which destinations get it, by their **Minimum severity**. "Resolved" and "data restored" messages are always sent as `success`, and "data unavailable" as `warning`. A resolve or reminder always reaches the destinations its trigger reached.
+**Severity** decides which destinations get it, by their **Minimum severity**. Every message the notification sends, including reminders, resolves and the data messages described under [When data is unavailable](#when-data-is-unavailable), goes to the same destinations. Services that show a message type display "Resolved" and "data restored" messages as `success`, and "data unavailable" as `warning`.
 
 ### Timing
 
@@ -158,7 +158,7 @@ Real sensors are noisy. A temperature hovering right at the threshold would othe
 
 - **Wait before notifying**: the conditions must hold this long before the notification triggers. Use it to ignore a brief dip.
 - **Quiet time between notifications**: after a notification triggers, another trigger within this time waits until it is over, and is then sent only if the conditions still hold.
-- **Notify when it resolves**: send a message when the conditions stop holding. It is only sent if the trigger was sent.
+- **Notify when it resolves**: send a message when the conditions stop holding. A destination only gets it if it got the trigger, so a trigger held back by the hourly limit, or one that failed, isn't followed by a lone "Resolved".
 - **Resolved once clear for**: the conditions must stay clear this long before the notification counts as resolved. A brief recovery doesn't end it. The resolve time recorded, and shown by `{{resolve.time}}`, is when the conditions stopped holding, not when the message was sent.
 - **Remind while it stays active**: send a "Still active" reminder at this interval for as long as the conditions hold.
 
@@ -174,7 +174,7 @@ For example, a notification with the subject "Frost watch" that waits 5 minutes,
 
 A notification is only as good as the readings behind it. If a sensor stops reporting, for example because it lost power or its subcontroller dropped off the network, Sproot can't tell whether the conditions are met.
 
-When readings a notification depends on are older than the **Readings are out of date after** setting, or a sensor has no reading at all, Sproot sends one **Data unavailable** message to the notification's destinations, and does not trigger or resolve the notification while the data is missing. When readings return, it sends **Data restored** and carries on.
+When readings a notification depends on are older than the **Readings are out of date after** setting, or a sensor has no reading at all, Sproot sends one **Data unavailable** message to the notification's destinations, and does not trigger or resolve the notification while the data is missing. When readings return, it sends **Data restored** and carries on. If the conditions read the same before and after the gap, **Wait before notifying** and **Resolved once clear for** keep counting through it, so a stale reading doesn't start the wait over.
 
 Sproot only treats data as unavailable when it could change the outcome. If the readings it still has settle whether the conditions are met, it goes by those. For example, with "bench below 2°C **and** greenhouse below 5°C", a current bench reading of 10°C means the notification is clear, whatever the greenhouse sensor would say.
 
@@ -186,18 +186,18 @@ For the first two minutes after Sproot starts, missing data is ignored, so a res
 
 **Settings → Notifications → Delivery history** lists every message sent to a destination in the last 30 days, newest first, and can be filtered by destination and status. Hover over a status to see what it means and, for a failure, why it failed.
 
-| Status     | Meaning                                                                   |
-| ---------- | ------------------------------------------------------------------------- |
-| pending    | Waiting to be sent, or to be tried again.                                 |
-| sending    | Being handed to Apprise.                                                  |
-| sent       | Apprise accepted it.                                                      |
-| failed     | It could not be delivered.                                                |
-| expired    | It waited too long to be worth sending.                                   |
-| superseded | A newer message for the same notification replaced it before it was sent. |
-| suppressed | The destination's hourly limit was reached.                               |
-| cancelled  | Its destination was turned off or deleted before it was sent.             |
+| Status     | Meaning                                                                                                                                     |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| pending    | Waiting to be sent, or to be tried again.                                                                                                   |
+| sending    | Being handed to Apprise.                                                                                                                    |
+| sent       | Apprise accepted it.                                                                                                                        |
+| failed     | It could not be delivered.                                                                                                                  |
+| expired    | It waited too long to be worth sending.                                                                                                     |
+| superseded | A newer message for the same notification replaced it before it was sent, or it was a resolve whose trigger never reached this destination. |
+| suppressed | The destination's hourly limit was reached.                                                                                                 |
+| cancelled  | Its destination was turned off or deleted before it was sent.                                                                               |
 
-A message replaces only the unsent messages it makes out of date: a resolve replaces its own trigger and reminders, and a reminder replaces an earlier reminder. If a trigger hasn't gone out by the time its resolve is ready, neither is sent. A trigger is never replaced by a "data unavailable" message, and a message already being sent is never replaced.
+A message replaces only the unsent messages it makes out of date: a resolve replaces its own trigger and reminders, and a reminder replaces an earlier reminder. If a trigger hasn't gone out by the time its resolve is ready, neither is sent, and a resolve is not sent to a destination its trigger never reached. A trigger is never replaced by a "data unavailable" message, and a message already being sent is never replaced.
 
 When a message can't be sent, Sproot tries again after 30 seconds, then waits twice as long each time, up to 15 minutes between tries. A message the service rejects outright, such as one with a wrong address, fails at once. When destinations have failed recently, the top of the Notifications page says so.
 
@@ -230,6 +230,6 @@ Treat the heartbeat URL like a password: anyone who has it can send heartbeats f
 
 - **Heartbeat URL**: see [Heartbeat](#heartbeat).
 - **Temperatures in messages**: °C or °F, for temperatures filled into messages.
-- **Readings are out of date after**: how old a reading can be before a notification treats its data as unavailable. The default is 10 minutes. **Never** turns off the age check, but a sensor with no reading at all still counts as unavailable.
+- **Readings are out of date after**: how old a reading can be before a notification treats its data as unavailable. The default is 10 minutes, and it can't be less than 1 minute. **Never** turns off the age check, but a sensor with no reading at all still counts as unavailable.
 - **Drop undelivered messages after**: a message that couldn't be sent for this long is dropped instead of arriving late. The default is 1 hour.
 - **Keep notification history for**: how long Sproot keeps records of when notifications triggered and resolved. The default is 90 days.

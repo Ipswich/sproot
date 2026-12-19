@@ -6,7 +6,10 @@ import sinon from "sinon";
 import winston from "winston";
 import { MemoryEventBus } from "../../../eventbus/MemoryEventBus";
 import { AutomationsEvaluatedEvent } from "../../../eventbus/events/automations/AutomationsEvaluatedEvent";
-import { NotificationActionAddedEvent } from "../../../eventbus/events/actions/NotificationActionEvents";
+import {
+  NotificationActionAddedEvent,
+  NotificationActionUpdatedEvent,
+} from "../../../eventbus/events/actions/NotificationActionEvents";
 import type { INotificationActionsRepository } from "../../../database/repositories/automations/actions/INotificationActionsRepository";
 import { triggeredPayload, notificationAction } from "../../../test/stubs";
 
@@ -356,6 +359,47 @@ describe("NotificationActionManager.ts tests", () => {
       const notif2 = manager.activeNotifications.notifications[0]!;
       assert.equal(notif2.subject, "Updated Subject");
       assert.equal(notif2.content, "Updated Content");
+    });
+
+    it("shows an edited action's new subject and content", async () => {
+      const notificationActions = createStubNotificationActionsRepository();
+      const eventBus = new MemoryEventBus(mockLogger);
+      notificationActions.getAllAsync.resolves([
+        notificationAction({ id: 1, automationId: 1, subject: "Before", content: "Old" }),
+        notificationAction({ id: 2, automationId: 1, subject: "Other", content: "Other" }),
+      ]);
+      using manager = await NotificationActionManager.createInstanceAsync(
+        notificationActions,
+        eventBus,
+        mockLogger,
+      );
+      const triggeredAutomations = new Map<number, IAutomationEventPayload>([
+        [
+          1,
+          {
+            automationId: 1,
+            automationName: "testAutomation",
+            operator: "or",
+            conditions: { allOf: [], anyOf: [], oneOf: [] },
+          },
+        ],
+      ]);
+
+      await eventBus.publishAsync(
+        new NotificationActionUpdatedEvent({
+          action: notificationAction({ id: 1, automationId: 1, subject: "After", content: "New" }),
+        }),
+      );
+      await publishAutomationEventAsync(eventBus, triggeredAutomations);
+
+      const notifications = manager.activeNotifications.notifications;
+      assert.deepEqual(
+        notifications.map((notification) => [notification.subject, notification.content]),
+        [
+          ["After", "New"],
+          ["Other", "Other"],
+        ],
+      );
     });
   });
 

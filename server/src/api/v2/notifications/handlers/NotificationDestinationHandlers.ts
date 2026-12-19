@@ -13,7 +13,7 @@ import type { NotificationDestinationChanges } from "../../../../database/reposi
 import { AppriseClient } from "../../../../notifications/AppriseClient";
 import { SlidingWindowRateLimiter } from "../../../../notifications/SlidingWindowRateLimiter";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
-import { badRequest, error, notFound, serviceUnavailable, success } from "./Responses";
+import { badRequest, error, notFound, serviceUnavailable, success } from "../../ResponseHelpers";
 
 export const NAME_MAX_LENGTH = 64;
 export const MAX_PER_HOUR_RANGE = { min: 1, max: 1000 } as const;

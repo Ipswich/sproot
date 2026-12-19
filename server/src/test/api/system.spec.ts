@@ -313,11 +313,35 @@ describe("API Tests", function () {
           "notifications.heartbeat_url must be an http or https URL of at most 2048 characters, or null",
         ]);
 
+        await request(server)
+          .patch("/api/v2/settings")
+          .send({ "notifications.heartbeat_url": "https://hc-ping.com/•••" })
+          .expect(400);
+        assert.equal(
+          await sprootDB.settings.getAsync(SETTINGS.notifications.heartbeat_url),
+          "https://hc-ping.com/check",
+        );
+
         const cleared = await request(server)
           .patch("/api/v2/settings")
           .send({ "notifications.heartbeat_url": null })
           .expect(200);
         assert.isNull(cleared.body.content.data["notifications.heartbeat_url"]);
+      });
+
+      it("should reject a notifications.stale_after shorter than 1 minute", async () => {
+        const rejected = await request(server)
+          .patch("/api/v2/settings")
+          .send({ "notifications.stale_after": "30 seconds" })
+          .expect(400);
+        validateMiddlewareValues(rejected);
+        assert.deepEqual(rejected.body.error.details, [
+          "notifications.stale_after must be at least 1 minute",
+        ]);
+        await request(server)
+          .patch("/api/v2/settings")
+          .send({ "notifications.stale_after": "10 minutes" })
+          .expect(200);
       });
 
       it("should accept only celsius or fahrenheit for notifications.temperature_unit", async () => {

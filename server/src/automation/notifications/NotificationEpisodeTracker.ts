@@ -52,8 +52,11 @@ function staleAfterMilliseconds(value: string | null | undefined): number | null
 
 /**
  * Tracks each notification action's episodes from automation evaluations, persists them, and
- * passes the messages they call for to a sink in the same transaction. Evaluations and action changes are handled one at
- * a time, in the order they arrive, and an evaluation older than one already handled is ignored.
+ * passes the messages they call for to a sink in the same transaction. Work runs one item at a
+ * time, off the publisher's path, so slow persistence never delays automation evaluation.
+ *
+ * Only the latest evaluation waiting to be handled is kept, and one no newer than an evaluation
+ * already handled is ignored.
  */
 export class NotificationEpisodeTracker implements Disposable {
   readonly #db: TrackerDB;
@@ -65,6 +68,7 @@ export class NotificationEpisodeTracker implements Disposable {
   #actions = new Map<number, SDBNotificationAction>();
   #states = new Map<number, NotificationTrackerState>();
   #queue: Promise<void> = Promise.resolve();
+  #pendingEvaluation: AutomationsEvaluatedEvent | null = null;
   #lastEvaluatedAt: number | null = null;
   #failingActionIds = new Set<number>();
 
@@ -93,21 +97,21 @@ export class NotificationEpisodeTracker implements Disposable {
     this.#startedAt = startedAt;
 
     const unsubscribers = [
-      eventBus.subscribe(Events.AUTOMATIONS_EVALUATED_EVENT, (event) =>
-        this.#enqueue(() => this.#handleEvaluationAsync(event)),
-      ),
-      eventBus.subscribe(Events.NOTIFICATION_ACTION_ADDED_EVENT, (event) =>
-        this.#enqueue(async () => this.#setAction(event.payload.action)),
-      ),
-      eventBus.subscribe(Events.NOTIFICATION_ACTION_UPDATED_EVENT, (event) =>
-        this.#enqueue(async () => this.#setAction(event.payload.action)),
-      ),
-      eventBus.subscribe(Events.NOTIFICATION_ACTION_DELETED_EVENT, (event) =>
+      eventBus.subscribe(Events.AUTOMATIONS_EVALUATED_EVENT, (event) => {
+        this.#queueEvaluation(event);
+      }),
+      eventBus.subscribe(Events.NOTIFICATION_ACTION_ADDED_EVENT, (event) => {
+        this.#enqueue(async () => this.#setAction(event.payload.action));
+      }),
+      eventBus.subscribe(Events.NOTIFICATION_ACTION_UPDATED_EVENT, (event) => {
+        this.#enqueue(async () => this.#setAction(event.payload.action));
+      }),
+      eventBus.subscribe(Events.NOTIFICATION_ACTION_DELETED_EVENT, (event) => {
         this.#enqueue(async () => {
           this.#actions.delete(event.payload.actionId);
           this.#states.delete(event.payload.actionId);
-        }),
-      ),
+        });
+      }),
       eventBus.subscribe(Events.NOTIFICATIONS_STALE_AFTER_UPDATED, (event) => {
         this.#staleAfterMs = staleAfterMilliseconds(event.payload.value);
       }),
@@ -138,6 +142,7 @@ export class NotificationEpisodeTracker implements Disposable {
       this.#actions.set(action.id, action);
       this.#states.set(action.id, {
         current: null,
+        unknownSince: null,
         episode: openEpisode == null ? null : toOpenEpisodeState(openEpisode),
         lastTriggerNotifiedAt: lastNotifiedAt.get(action.id) ?? null,
         dataUnavailableNotifiedAt: dataUnavailableNotifiedAt.get(action.id) ?? null,
@@ -145,12 +150,35 @@ export class NotificationEpisodeTracker implements Disposable {
     }
   }
 
-  #enqueue(work: () => Promise<void>): Promise<void> {
-    const next = this.#queue.then(work).catch((err) => {
+  /** Resolves once all queued work, including work queued while waiting, has finished. */
+  async whenIdleAsync(): Promise<void> {
+    let queue: Promise<void>;
+    do {
+      queue = this.#queue;
+      await queue;
+    } while (queue !== this.#queue);
+  }
+
+  #enqueue(work: () => Promise<void>): void {
+    this.#queue = this.#queue.then(work).catch((err) => {
       this.#logger.error("Error tracking notification episodes", { err });
     });
-    this.#queue = next;
-    return next;
+  }
+
+  /** Replaces the evaluation waiting to be handled, queueing a run only when none is waiting. */
+  #queueEvaluation(event: AutomationsEvaluatedEvent): void {
+    const alreadyQueued = this.#pendingEvaluation != null;
+    this.#pendingEvaluation = event;
+    if (alreadyQueued) {
+      return;
+    }
+    this.#enqueue(async () => {
+      const pending = this.#pendingEvaluation;
+      this.#pendingEvaluation = null;
+      if (pending != null) {
+        await this.#handleEvaluationAsync(pending);
+      }
+    });
   }
 
   #setAction(action: SDBNotificationAction): void {
@@ -202,6 +230,7 @@ export class NotificationEpisodeTracker implements Disposable {
         this.#states.set(action.id, {
           ...state,
           current: step.state.current,
+          unknownSince: step.state.unknownSince,
           episode: await this.#reloadOpenEpisodeAsync(action.id, state.episode),
         });
         continue;

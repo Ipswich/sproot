@@ -8,6 +8,7 @@ import { AutomationsEvaluatedEvent } from "../../eventbus/events/automations/Aut
 import {
   NotificationActionDeletedEvent,
   NotificationActionAddedEvent,
+  NotificationActionUpdatedEvent,
 } from "../../eventbus/events/actions/NotificationActionEvents";
 import type { INotificationActionsRepository } from "../../database/repositories/automations/actions/INotificationActionsRepository";
 import type { OpenEpisodeState } from "./NotificationStateMachine";
@@ -53,6 +54,10 @@ export class NotificationActionManager implements Disposable {
       this.#upsertAction(new NotificationAction(event.payload.action));
     };
 
+    const actionUpdatedListener = (event: NotificationActionUpdatedEvent) => {
+      this.#upsertAction(new NotificationAction(event.payload.action));
+    };
+
     const actionDeletedListener = (event: NotificationActionDeletedEvent) => {
       this.#actions = this.#actions.filter((action) => action.id !== event.payload.actionId);
     };
@@ -69,6 +74,10 @@ export class NotificationActionManager implements Disposable {
       Events.NOTIFICATION_ACTION_ADDED_EVENT,
       actionAddedListener,
     );
+    const actionUpdatedUnsubscribe = this.#eventBus.subscribe(
+      Events.NOTIFICATION_ACTION_UPDATED_EVENT,
+      actionUpdatedListener,
+    );
     const actionDeletedUnsubscribe = this.#eventBus.subscribe(
       Events.NOTIFICATION_ACTION_DELETED_EVENT,
       actionDeletedListener,
@@ -80,6 +89,7 @@ export class NotificationActionManager implements Disposable {
 
     this.#listenerCleanupFunction = () => {
       actionAddedUnsubscribe();
+      actionUpdatedUnsubscribe();
       actionDeletedUnsubscribe();
       automationUnsubscribe();
     };

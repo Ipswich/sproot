@@ -1,4 +1,5 @@
 import { assert } from "chai";
+import { NotificationEpisodeTracker } from "../../automation/notifications/NotificationEpisodeTracker";
 import request from "supertest";
 import { Knex } from "knex";
 import { encrypt } from "@sproot/common/utility/Crypto";
@@ -414,6 +415,9 @@ describe("API Tests", function () {
           .send({ groupType: "allOf", operator: "greaterOrEqual", comparisonValue: 0, outputId: 1 })
           .expect(201);
         await automationService.evaluateAllAutomationsAsync(new Date());
+        await (
+          app.get(DI_KEYS.NotificationEpisodeTracker) as NotificationEpisodeTracker
+        ).whenIdleAsync();
         assert.deepInclude((await deliveriesTo(destinationId))[0], {
           kind: "triggered",
           status: "pending",
@@ -435,6 +439,9 @@ describe("API Tests", function () {
           .delete(`/api/v2/automations/${automationId}/conditions/output/${conditionId}`)
           .expect(200);
         await automationService.evaluateAllAutomationsAsync(new Date());
+        await (
+          app.get(DI_KEYS.NotificationEpisodeTracker) as NotificationEpisodeTracker
+        ).whenIdleAsync();
         await worker.runAsync();
 
         const [resolved] = await deliveriesTo(destinationId);

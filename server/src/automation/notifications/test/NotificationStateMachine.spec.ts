@@ -283,6 +283,88 @@ describe("NotificationStateMachine.ts tests", () => {
       }
     });
 
+    it("keeps counting the trigger delay through a gap in the data", () => {
+      const { steps } = run(
+        [
+          [0, "triggered"],
+          [100, "unknown"],
+          [200, "triggered"],
+          [300, "triggered"],
+        ],
+        { triggerDelayMs: 300_000 },
+      );
+      assert.deepEqual(steps.map(kinds), [
+        [],
+        ["set_data_unavailable_notified_at", "send:data_unavailable"],
+        ["set_data_unavailable_notified_at", "send:data_restored"],
+        ["open_episode", "send:triggered"],
+      ]);
+      const open = steps[3]![0]!;
+      assert.equal(open.type, "open_episode");
+      if (open.type === "open_episode") {
+        assert.deepEqual(open.triggeredAt, at(0));
+        assert.deepEqual(open.conditions, conditions(0));
+      }
+    });
+
+    it("restarts the trigger delay when the data returns with a different result", () => {
+      const { steps } = run(
+        [
+          [0, "triggered"],
+          [100, "unknown"],
+          [150, "clear"],
+          [200, "triggered"],
+          [499, "triggered"],
+          [500, "triggered"],
+        ],
+        { triggerDelayMs: 300_000 },
+      );
+      assert.deepEqual(kinds(steps[4]!), []);
+      const open = steps[5]![0]!;
+      assert.equal(open.type, "open_episode");
+      if (open.type === "open_episode") {
+        assert.deepEqual(open.triggeredAt, at(200));
+      }
+    });
+
+    it("keeps counting the resolve delay through a gap in the data", () => {
+      const { steps } = run(
+        [
+          [0, "triggered"],
+          [100, "clear"],
+          [130, "unknown"],
+          [150, "clear"],
+          [160, "clear"],
+        ],
+        { resolveDelayMs: 60_000 },
+      );
+      assert.deepEqual(kinds(steps[3]!), [
+        "set_data_unavailable_notified_at",
+        "send:data_restored",
+        "update_episode",
+      ]);
+      const close = steps[4]![0]!;
+      assert.equal(close.type, "close_episode");
+      if (close.type === "close_episode") {
+        assert.deepEqual(close.resolvedAt, at(100));
+      }
+    });
+
+    it("marks an episode unknown from when the gap began, even if that was during startup", () => {
+      const first = run(
+        [
+          [0, "triggered"],
+          [100, "unknown"],
+        ],
+        {},
+        INITIAL_TRACKER_STATE,
+        true,
+      );
+      const { steps } = run([[200, "unknown"]], {}, first.state);
+      const markUnknown = steps[0]!.find((effect) => effect.type === "update_episode");
+      assert.deepEqual(markUnknown, { type: "update_episode", changes: { unknownSince: at(100) } });
+    });
+
     it("records a resolve without a message when notifyOnResolve is off", () => {
       const { steps } = run(
         [
@@ -417,6 +499,7 @@ describe("NotificationStateMachine.ts tests", () => {
     it("continues an episode left open across a restart", () => {
       const restored: NotificationTrackerState = {
         current: null,
+        unknownSince: null,
         episode: {
           id: 4,
           triggeredAt: at(-3600),
