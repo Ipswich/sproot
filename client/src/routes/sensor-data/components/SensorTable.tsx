@@ -141,7 +141,7 @@ export default function SensorTable({
       ) as ISensorBase[]
     ).map((s) => s.id);
     const retrievedSensors = Object.values(sensors).filter((sensor) =>
-      Object.keys(sensor.lastReading).includes(readingType),
+      Object.keys(sensor.units ?? {}).includes(readingType),
     );
 
     //Get sensors that don't exist in the last list

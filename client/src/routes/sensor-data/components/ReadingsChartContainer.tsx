@@ -68,11 +68,8 @@ export default function ReadingsChartContainer({
     queryKey: ["sensors", readingType],
     queryFn: async () => {
       const allSensors = await getSensorsAsync();
-      return Object.values(allSensors).filter(
-        (sensor: ISensorBase) =>
-          sensor.lastReading &&
-          readingType in sensor.lastReading &&
-          sensor.lastReading[readingType as ReadingType] != null,
+      return Object.values(allSensors).filter((sensor: ISensorBase) =>
+        Object.keys(sensor.units ?? {}).includes(readingType),
       );
     },
     staleTime: 60000,
