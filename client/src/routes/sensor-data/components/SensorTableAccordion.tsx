@@ -81,7 +81,7 @@ function SensorTableAccordion({
     });
 
     Object.values(sensorsData ?? {}).forEach((sensor) => {
-      if (!Object.keys(sensor.lastReading).includes(readingType)) {
+      if (!Object.keys(sensor.units ?? {}).includes(readingType)) {
         return;
       }
       if (sensor.deviceZoneId == null) {
