@@ -9,7 +9,7 @@ Sproot can send detailed telemetry to an [OpenTelemetry](https://opentelemetry.i
 
 When it is on, Sproot sends:
 
-- **Metrics**: API request rates and errors, sensor reads, output changes, ESP32 connections, automation and scheduled job timings, database and memory use.
+- **Metrics**: API request rates and errors, sensor reads, output changes, ESP32 connections, requests and firmware versions, automation and scheduled job timings, database and memory use.
 - **Traces**: what happened during each API request, page load, automation run and timelapse capture, from your browser through the gateway and server to the database and camera, and errors in the browser.
 - **Logs**: the server's and camera's logs, linked to the trace of the request that wrote them.
 - **Profiles** (optional): where the server spends its CPU time and memory.
@@ -70,6 +70,8 @@ Other standard [OpenTelemetry settings](https://opentelemetry.io/docs/specs/otel
 
 The **Sproot server** dashboard, in the Sproot folder, starts with a row of headline numbers: whether the server is reporting, the API's request rate, errors and response time, sensor read failures, disconnected ESP32s, how busy the server is and how much disk is free. Below that are sections for the API, sensors and outputs, automations and scheduled jobs, the database and storage, and the server's runtime.
 
+The ESP32 panels in the sensors and outputs section show each subcontroller's connection state, how long requests to it take, the requests that failed and why, and how often its host name failed to resolve over mDNS. The **ESP32 firmware versions** table lists the firmware each subcontroller reported when it last connected, so you can see which ones still need an update.
+
 To dig into a slow request or a failure, open **Explore** in Grafana, choose the Tempo data source and search for the `sproot-server` or `sproot-client` service. Errors in the browser appear there too, as `browser.exception` spans from `sproot-client`. The server's and camera's logs are in the Loki data source, under `sproot-server` and `sproot-camera`.
 
 ### Why an automation did or didn't run
@@ -98,6 +100,7 @@ The alert rules, also in the Sproot folder, each watch for something you would n
 | Sensor is not reading               | A sensor has not produced a reading for 15 minutes.                                                              |
 | Output is not switching             | An output failed to change state.                                                                                |
 | ESP32 subcontroller is disconnected | A subcontroller has been disconnected for 5 minutes.                                                             |
+| ESP32 requests are failing          | More than 10% of a subcontroller's requests timed out or lost the connection over 15 minutes.                    |
 | Scheduled job is overrunning        | A job, such as the automation check, is taking longer than its schedule allows.                                  |
 | Scheduled job is failing            | A scheduled job failed.                                                                                          |
 | Event handler is failing            | A service failed to react to a change inside Sproot, such as an automation action or a settings update.          |

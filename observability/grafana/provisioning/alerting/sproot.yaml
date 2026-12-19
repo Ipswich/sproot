@@ -144,6 +144,43 @@ groups:
         labels:
           severity: warning
         isPaused: false
+      - uid: sproot-subcontroller-requests-failing
+        title: ESP32 requests are failing
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 1200
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: |-
+                (
+                  sum by (sproot_subcontroller_id) (increase(sproot_subcontroller_request_duration_seconds_count{job="sproot-server", sproot_esp32_error_code=~"timeout|disconnected"}[15m]))
+                    /
+                  sum by (sproot_subcontroller_id) (increase(sproot_subcontroller_request_duration_seconds_count{job="sproot-server", sproot_esp32_error_code!="not_connected"}[15m]))
+                ) > 0.1
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        annotations:
+          summary: "More than 10% of requests to ESP32 subcontroller {{ $labels.sproot_subcontroller_id }} timed out or lost the connection in the last 15 minutes."
+          description: "The subcontroller keeps reconnecting, so the disconnected alert may not fire, but its sensor readings and output changes are unreliable. A weak Wi-Fi signal or an unstable power supply are the usual causes."
+        labels:
+          severity: warning
+        isPaused: false
       - uid: sproot-scheduled-job-overrunning
         title: Scheduled job is overrunning
         condition: B

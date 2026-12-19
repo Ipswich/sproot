@@ -13,6 +13,7 @@ export const TIMELAPSE_IMAGES_METRIC = "sproot.timelapse.images";
 export const TIMELAPSE_ARCHIVE_SIZE_METRIC = "sproot.timelapse.archive.size";
 export const TIMELAPSE_GENERATION_DURATION_METRIC = "sproot.timelapse.generation.duration";
 export const SUBCONTROLLER_CONNECTION_STATE_METRIC = "sproot.subcontroller.connection.state";
+export const SUBCONTROLLER_FIRMWARE_METRIC = "sproot.subcontroller.firmware";
 
 export const DB_CONNECTION_POOL_NAME = "knex";
 
@@ -167,7 +168,8 @@ export function observeSystemStatus(source: SystemStatusSource): () => void {
 /**
  * Observes the connection state of each ESP32 subcontroller each time metrics are collected. Every
  * state is reported, as 1 for the current one and 0 for the rest, so a series never keeps a state
- * the connection has left. Returns a function that stops observing.
+ * the connection has left. A subcontroller that is gone reports 0 for every state, since an
+ * observable keeps exporting each series it has seen. Returns a function that stops observing.
  */
 export function observeSubcontrollerConnections(
   getStates: () => Iterable<[subcontrollerId: number, state: ConnectionState]>,
@@ -177,10 +179,15 @@ export function observeSubcontrollerConnections(
     description: "Whether Sproot's connection to an ESP32 subcontroller is in each state.",
     unit: "{subcontroller}",
   });
+  const reported = new Set<number>();
   const callback = (result: ObservableResult) => {
-    for (const [subcontrollerId, current] of getStates()) {
+    const current = new Map(getStates());
+    for (const subcontrollerId of current.keys()) {
+      reported.add(subcontrollerId);
+    }
+    for (const subcontrollerId of reported) {
       for (const state of CONNECTION_STATES) {
-        result.observe(state === current ? 1 : 0, {
+        result.observe(state === current.get(subcontrollerId) ? 1 : 0, {
           "sproot.subcontroller.id": subcontrollerId,
           "sproot.subcontroller.connection.state": state,
         });
@@ -189,4 +196,39 @@ export function observeSubcontrollerConnections(
   };
   connectionState.addCallback(callback);
   return () => connectionState.removeCallback(callback);
+}
+
+/**
+ * Observes the firmware version of each ESP32 subcontroller each time metrics are collected, as 1
+ * for the version it runs now. A version it ran before, or any version of a subcontroller that is
+ * gone, is reported as 0 from then on, since an observable keeps exporting each series it has seen.
+ * Returns a function that stops observing.
+ */
+export function observeSubcontrollerFirmware(
+  getVersions: () => Iterable<[subcontrollerId: number, version: string | null]>,
+): () => void {
+  const meter = metrics.getMeter(SPROOT_SCOPE_NAME);
+  const firmware = meter.createObservableGauge(SUBCONTROLLER_FIRMWARE_METRIC, {
+    description: "The firmware version an ESP32 subcontroller runs: 1 for its current version.",
+    unit: "{subcontroller}",
+  });
+  const reported = new Map<number, Set<string>>();
+  const callback = (result: ObservableResult) => {
+    const current = new Map(getVersions());
+    for (const [subcontrollerId, version] of current) {
+      if (version != null) {
+        reported.set(subcontrollerId, (reported.get(subcontrollerId) ?? new Set()).add(version));
+      }
+    }
+    for (const [subcontrollerId, versions] of reported) {
+      for (const version of versions) {
+        result.observe(current.get(subcontrollerId) === version ? 1 : 0, {
+          "sproot.subcontroller.id": subcontrollerId,
+          "sproot.esp32.firmware.version": version,
+        });
+      }
+    }
+  };
+  firmware.addCallback(callback);
+  return () => firmware.removeCallback(callback);
 }

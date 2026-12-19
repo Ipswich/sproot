@@ -1209,6 +1209,243 @@
       ]
     },
     {
+      "type": "timeseries",
+      "title": "ESP32 request time p95",
+      "description": "95th percentile time of requests to each ESP32 subcontroller, including any wait for its connection.",
+      "id": 47,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 39
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le, sproot_subcontroller_id) (rate(sproot_subcontroller_request_duration_seconds_bucket{job=~\"$service\"}[$__rate_interval])))",
+          "legendFormat": "ESP32 {{sproot_subcontroller_id}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "ESP32 request failures",
+      "description": "Requests to each ESP32 subcontroller that failed, by error code. not_connected means the subcontroller was not connected; timeout and disconnected point to a weak link.",
+      "id": 48,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 39
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 60,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (sproot_subcontroller_id, sproot_esp32_error_code) (increase(sproot_subcontroller_request_duration_seconds_count{job=~\"$service\", sproot_outcome=\"failure\"}[$__interval]))",
+          "legendFormat": "ESP32 {{sproot_subcontroller_id}} {{sproot_esp32_error_code}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "type": "table",
+      "title": "ESP32 firmware versions",
+      "description": "The firmware version each ESP32 subcontroller reported when it last connected.",
+      "id": 50,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 47
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Subcontroller",
+            "desc": false
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "Value": true
+            },
+            "indexByName": {
+              "sproot_subcontroller_id": 0,
+              "sproot_esp32_firmware_version": 1
+            },
+            "renameByName": {
+              "sproot_subcontroller_id": "Subcontroller",
+              "sproot_esp32_firmware_version": "Firmware version"
+            }
+          }
+        }
+      ],
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (sproot_subcontroller_id, sproot_esp32_firmware_version) (sproot_subcontroller_firmware{job=~\"$service\"}) == 1",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "ESP32 mDNS lookup failures",
+      "description": "Connection attempts to each ESP32 subcontroller whose host name did not resolve over mDNS.",
+      "id": 49,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 47
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 60,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (sproot_subcontroller_id) (increase(sproot_subcontroller_mdns_failures_total{job=~\"$service\"}[$__interval]))",
+          "legendFormat": "ESP32 {{sproot_subcontroller_id}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
       "type": "row",
       "title": "Automations and scheduled jobs",
       "id": 21,
@@ -1217,7 +1454,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 39
+        "y": 55
       },
       "panels": []
     },
@@ -1234,7 +1471,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 40
+        "y": 56
       },
       "fieldConfig": {
         "defaults": {
@@ -1293,7 +1530,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 40
+        "y": 56
       },
       "fieldConfig": {
         "defaults": {
@@ -1351,7 +1588,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 48
+        "y": 64
       },
       "fieldConfig": {
         "defaults": {
@@ -1418,7 +1655,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 48
+        "y": 64
       },
       "fieldConfig": {
         "defaults": {
@@ -1476,7 +1713,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 56
+        "y": 72
       },
       "fieldConfig": {
         "defaults": {
@@ -1543,7 +1780,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 56
+        "y": 72
       },
       "fieldConfig": {
         "defaults": {
@@ -1601,7 +1838,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 64
+        "y": 80
       },
       "fieldConfig": {
         "defaults": {
@@ -1659,7 +1896,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 64
+        "y": 80
       },
       "fieldConfig": {
         "defaults": {},
@@ -1692,7 +1929,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 72
+        "y": 88
       },
       "panels": []
     },
@@ -1709,7 +1946,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 73
+        "y": 89
       },
       "fieldConfig": {
         "defaults": {
@@ -1768,7 +2005,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 73
+        "y": 89
       },
       "fieldConfig": {
         "defaults": {
@@ -1835,7 +2072,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 81
+        "y": 97
       },
       "fieldConfig": {
         "defaults": {
@@ -1911,7 +2148,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 81
+        "y": 97
       },
       "fieldConfig": {
         "defaults": {
@@ -1969,7 +2206,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 89
+        "y": 105
       },
       "fieldConfig": {
         "defaults": {
@@ -2027,7 +2264,7 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 89
+        "y": 105
       },
       "fieldConfig": {
         "defaults": {
@@ -2111,7 +2348,7 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 89
+        "y": 105
       },
       "fieldConfig": {
         "defaults": {
@@ -2171,7 +2408,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 97
+        "y": 113
       },
       "fieldConfig": {
         "defaults": {
@@ -2230,7 +2467,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 97
+        "y": 113
       },
       "fieldConfig": {
         "defaults": {
@@ -2284,7 +2521,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 105
+        "y": 121
       },
       "panels": []
     },
@@ -2301,7 +2538,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 106
+        "y": 122
       },
       "fieldConfig": {
         "defaults": {
@@ -2368,7 +2605,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 106
+        "y": 122
       },
       "fieldConfig": {
         "defaults": {
@@ -2427,7 +2664,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 114
+        "y": 130
       },
       "fieldConfig": {
         "defaults": {
@@ -2485,7 +2722,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 114
+        "y": 130
       },
       "fieldConfig": {
         "defaults": {
@@ -2539,7 +2776,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 122
+        "y": 138
       },
       "panels": []
     },
@@ -2556,7 +2793,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 123
+        "y": 139
       },
       "fieldConfig": {
         "defaults": {

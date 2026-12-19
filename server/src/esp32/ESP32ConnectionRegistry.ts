@@ -8,7 +8,10 @@ import { FirmwareUpdateStatus } from "@sproot/common/esp32/FirmwareUpdate";
 import { SDBSubcontroller } from "@sproot/common/database/SDBSubcontroller";
 import { ISubcontrollersRepository } from "../database/repositories/subcontrollers/ISubcontrollersRepository";
 import { ConnectionTiming, ESP32Connection, ESP32RequestError } from "./ESP32Connection";
-import { observeSubcontrollerConnections } from "../telemetry/SystemMetrics";
+import {
+  observeSubcontrollerConnections,
+  observeSubcontrollerFirmware,
+} from "../telemetry/SystemMetrics";
 
 const OLD_FIRMWARE_PROBE_TIMEOUT_MS = 2000;
 
@@ -59,9 +62,16 @@ export class ESP32ConnectionRegistry extends EventEmitter implements AsyncDispos
     super();
     // Every ESP32 output listens for `established` and `event`.
     this.setMaxListeners(0);
-    this.#stopObservingMetrics = observeSubcontrollerConnections(() =>
+    const stopObservingConnections = observeSubcontrollerConnections(() =>
       [...this.#connections].map(([id, connection]) => [id, connection.status.state]),
     );
+    const stopObservingFirmware = observeSubcontrollerFirmware(() =>
+      [...this.#connections].map(([id, connection]) => [id, connection.firmwareVersion]),
+    );
+    this.#stopObservingMetrics = () => {
+      stopObservingConnections();
+      stopObservingFirmware();
+    };
     this.#repository = repository;
     this.#resolveAddress = resolveAddress;
     this.#logger = logger;

@@ -27,6 +27,11 @@ import {
   withChildSpanAsync,
 } from "../telemetry/Spans";
 import { recordSpanFailure } from "../telemetry/Streams";
+import {
+  recordSubcontrollerMdnsFailure,
+  recordSubcontrollerRequest,
+  startDurationTimer,
+} from "../telemetry/Metrics";
 
 export interface ConnectionTiming {
   /** How long the WebSocket may take to open. */
@@ -145,6 +150,7 @@ export class ESP32Connection extends EventEmitter {
   #heartbeatTimer: NodeJS.Timeout | null = null;
   #disposed = false;
   #update: FirmwareUpdateStatus = { state: "idle", since: new Date().toISOString() };
+  #firmwareVersion: string | null = null;
   /** Set while waiting for the device to reconnect after `updateEnd` went unanswered. */
   #awaitingRestart: { timer: NodeJS.Timeout; version: string; size: number } | null = null;
 
@@ -171,6 +177,11 @@ export class ESP32Connection extends EventEmitter {
 
   get updateStatus(): FirmwareUpdateStatus {
     return { ...this.#update };
+  }
+
+  /** The firmware version the device reported in its latest `hello`, kept while it is disconnected. */
+  get firmwareVersion(): string | null {
+    return this.#firmwareVersion;
   }
 
   /**
@@ -267,6 +278,7 @@ export class ESP32Connection extends EventEmitter {
         attributes: { "sproot.subcontroller.id": this.id, "sproot.esp32.op": op },
       },
       async (span) => {
+        const elapsed = startDurationTimer();
         try {
           if (this.#status.state === "connecting" && !this.#disposed) {
             await this.#waitForConnectionAsync();
@@ -275,8 +287,12 @@ export class ESP32Connection extends EventEmitter {
           if (!session || this.#status.state !== "connected") {
             throw new ESP32RequestError("not_connected", this.#describeNotConnected());
           }
-          return await this.#sendRequestAsync(session, op, params);
+          const result = await this.#sendRequestAsync(session, op, params);
+          recordSubcontrollerRequest(this.id, op, elapsed());
+          return result;
         } catch (error) {
+          const code = error instanceof ESP32RequestError ? error.code : "error";
+          recordSubcontrollerRequest(this.id, op, elapsed(), code);
           if (error instanceof ESP32RequestError) {
             span?.setAttribute("sproot.esp32.error.code", error.code);
           }
@@ -344,6 +360,7 @@ export class ESP32Connection extends EventEmitter {
     }
     const address = this.#options.resolveAddress();
     if (!address) {
+      recordSubcontrollerMdnsFailure(this.id);
       this.#setStatus("unreachable", "the host name did not resolve over mDNS");
       this.#scheduleReconnect();
       return;
@@ -501,6 +518,7 @@ export class ESP32Connection extends EventEmitter {
       }
     }
 
+    this.#firmwareVersion = version;
     this.#setStatus("connected", undefined, version);
     this.#startHeartbeat(attempt);
     this.#onReconnectedDuringUpdate(version);
