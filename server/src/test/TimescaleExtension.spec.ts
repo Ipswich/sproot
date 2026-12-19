@@ -7,7 +7,7 @@ import { SystemRepository } from "../database/repositories/system/SystemReposito
 const REFRESHED_VIEW = "sensor_data_5m";
 const POLL_INTERVAL_MS = 500;
 
-type JobStats = { started: boolean; last_run_status: string | null; job_status: string };
+type JobStats = { started: boolean; last_run_status: string | null };
 
 describe("TimescaleDB extension", function () {
   this.timeout(90000);
@@ -66,19 +66,17 @@ describe("TimescaleDB extension", function () {
     const since = sinceResult.rows[0]!.since;
     const getStatsAsync = async (): Promise<JobStats> =>
       knex("timescaledb_information.job_stats")
-        .select(
-          knex.raw("last_run_started_at >= ? AS started", [since]),
-          "last_run_status",
-          "job_status",
-        )
+        .select(knex.raw("last_run_started_at >= ? AS started", [since]), "last_run_status")
         .where("job_id", jobId)
         .first();
 
+    // last_run_status is null from the moment a run starts until it finishes. job_status cannot mark
+    // the end of a run, since it reads "Running" only while the worker's pg_stat_activity row is active.
     let stats: JobStats;
     try {
       await knex.raw("SELECT alter_job(?, scheduled => true, next_start => now())", [jobId]);
       stats = await getStatsAsync();
-      while (!stats.started || stats.job_status === "Running") {
+      while (!stats.started || stats.last_run_status === null) {
         await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
         stats = await getStatsAsync();
       }
