@@ -402,8 +402,15 @@ describe("ESP32ConnectionRegistry.ts tests", function () {
     await registry.removeAsync(1);
 
     assert.isTrue(logger.warn.calledOnce);
-    assert.include(logger.warn.firstCall.args[0] as string, "flash write failed");
-    assert.deepInclude(logger.warn.firstCall.args[1], { "sproot.subcontroller.id": 1 });
+    assert.equal(
+      logger.warn.firstCall.args[0],
+      "ESP32 failed to clear its failsafe values on removal",
+    );
+    assert.deepInclude(logger.warn.firstCall.args[1], {
+      "sproot.subcontroller.id": 1,
+      "sproot.subcontroller.hostname": "sproot-one",
+    });
+    assert.equal(logger.warn.firstCall.args[1].err.message, "flash write failed");
     assert.isUndefined(registry.get(1));
   });
 

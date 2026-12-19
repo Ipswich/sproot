@@ -71,7 +71,12 @@ describe("MdnsService.ts tests", () => {
     callback(new Error("send failed"));
     callback(null);
 
-    assert.deepEqual(messages(errorSpy), ["MDNS query failed: send failed"]);
+    assert.deepEqual(messages(errorSpy), ["MDNS query failed"]);
+    assert.isTrue(
+      (errorSpy as sinon.SinonSpy).calledWith("MDNS query failed", {
+        err: sinon.match.has("message", "send failed"),
+      }),
+    );
   });
 
   it("logs socket errors", () => {
@@ -79,7 +84,12 @@ describe("MdnsService.ts tests", () => {
 
     fake.emit("error", new Error("bind failed"));
 
-    assert.deepEqual(messages(errorSpy), ["MDNS error: bind failed"]);
+    assert.deepEqual(messages(errorSpy), ["MDNS error"]);
+    assert.isTrue(
+      (errorSpy as sinon.SinonSpy).calledWith("MDNS error", {
+        err: sinon.match.has("message", "bind failed"),
+      }),
+    );
   });
 
   it("applies responses and follows address changes", () => {

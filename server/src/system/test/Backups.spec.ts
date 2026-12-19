@@ -1,6 +1,7 @@
 import { Backups } from "../../system/Backups";
 import winston from "winston";
 import { assert } from "chai";
+import sinon from "sinon";
 import { tmpdir } from "os";
 import { mkdtemp } from "fs/promises";
 import path from "path";
@@ -17,8 +18,19 @@ describe("Backups.ts", () => {
 
   describe("getByFileNameAsync", () => {
     it("should return null for non-existing file", async () => {
-      const result = await Backups.getByFileNameAsync("non-existing-file", logger);
-      assert.isNull(result);
+      const error = sinon.spy(logger, "error") as unknown as sinon.SinonSpy;
+      try {
+        const result = await Backups.getByFileNameAsync("non-existing-file", logger);
+        assert.isNull(result);
+        assert.isTrue(
+          error.calledOnceWith("Failed to get backup file", {
+            "sproot.backup.file": "non-existing-file",
+            err: sinon.match.has("code", "ENOENT"),
+          }),
+        );
+      } finally {
+        error.restore();
+      }
     });
 
     it("should return file stream and size for existing file", async () => {
@@ -160,6 +172,29 @@ describe("Backups.ts", () => {
 
       assert.isFalse(fs.existsSync(oldFile), "Old backup file should be deleted");
       assert.isTrue(fs.existsSync(newFile), "New backup file should not be deleted");
+    });
+
+    it("should warn and delete nothing for an invalid retention duration", async () => {
+      const tempDir = await mkdtemp(path.join(tmpdir(), "test-backup-"));
+      const oldFile = tempDir + "/old-backup.sproot";
+      fs.writeFileSync(oldFile, "old data");
+      const oldDate = new Date();
+      oldDate.setDate(oldDate.getDate() - 31);
+      fs.utimesSync(oldFile, oldDate, oldDate);
+      const warn = sinon.spy(logger, "warn") as unknown as sinon.SinonSpy;
+
+      try {
+        await Backups.runRetentionPolicyAsync(logger, tempDir, "forever");
+
+        assert.isTrue(fs.existsSync(oldFile));
+        assert.isTrue(
+          warn.calledOnceWith("Skipping backup retention policy due to invalid duration", {
+            "sproot.backup.retention_duration": "forever",
+          }),
+        );
+      } finally {
+        warn.restore();
+      }
     });
   });
 });

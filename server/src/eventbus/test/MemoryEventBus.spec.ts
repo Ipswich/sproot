@@ -169,7 +169,7 @@ describe("MemoryEventBus", () => {
     assert.isTrue(successfulHandler.calledOnce);
     assert.isTrue(errorStub.calledOnce);
     assert.deepEqual(errorStub.firstCall.args as unknown[], [
-      `Error handling event ${Events.NOTIFICATION_ACTION_ADDED_EVENT}: boom`,
+      "Error handling event",
       { "sproot.event.type": Events.NOTIFICATION_ACTION_ADDED_EVENT, err: failure },
     ]);
   });

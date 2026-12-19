@@ -88,7 +88,7 @@ describe("CronJobs", () => {
 
       assert.equal(purgeAsync.callCount, 2);
       assert.isTrue(
-        logger.error.calledWith("Exception in history purge loop: Error: DB Error", {
+        logger.error.calledWith("Exception in history purge loop", {
           "sproot.cron.job": "history-purge",
           err: sinon.match.instanceOf(Error).and(sinon.match.has("message", "DB Error")),
         }),
@@ -195,7 +195,7 @@ describe("CronJobs", () => {
       const [span] = await telemetry.getFinishedSpansAsync("cron database-update");
       assert.equal(span!.status.code, SpanStatusCode.ERROR);
       assert.isTrue(
-        logger.error.calledWith("Exception in database update loop: Error: DB Error", {
+        logger.error.calledWith("Exception in database update loop", {
           "sproot.cron.job": "database-update",
           err: sinon.match.instanceOf(Error),
         }),
@@ -267,7 +267,7 @@ describe("CronJobs", () => {
       assert.equal(span!.status.code, SpanStatusCode.ERROR);
       assert.equal(span!.status.message, "disk full");
       assert.isTrue(
-        logger.error.calledWith("Exception in backup loop: Error: disk full", {
+        logger.error.calledWith("Exception in backup loop", {
           "sproot.cron.job": "backup",
           err: sinon.match.instanceOf(Error),
         }),

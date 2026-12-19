@@ -128,10 +128,11 @@ describe("LiveLogTransport", () => {
     });
   });
 
-  it("leaves structured telemetry fields out of metadata", (done) => {
+  it("moves the error and structured fields from metadata into the message", (done) => {
     const info = {
       level: "error",
-      message: "Failed to read ESP32_BME280 sensor 7.",
+      message: "Failed to read ESP32_BME280 sensor",
+      err: new Error("timeout"),
       "sproot.sensor.id": 7,
       "sproot.subcontroller.id": 2,
       durationMs: 12,
@@ -140,6 +141,10 @@ describe("LiveLogTransport", () => {
     transport.log(info, () => {
       const event = getPublishedEvent();
       assert.deepEqual(event.payload.metadata, { durationMs: 12 });
+      assert.strictEqual(
+        event.payload.message,
+        "Failed to read ESP32_BME280 sensor: timeout (sproot.sensor.id=7 sproot.subcontroller.id=2)",
+      );
       done();
     });
   });
@@ -161,7 +166,7 @@ describe("LiveLogTransport", () => {
   it("does not publish failures of log event handlers", (done) => {
     const info = {
       level: "error",
-      message: `Error handling event ${Events.LOG_EVENT}: boom`,
+      message: "Error handling event",
       "sproot.event.type": Events.LOG_EVENT,
     };
 
@@ -174,13 +179,17 @@ describe("LiveLogTransport", () => {
   it("publishes failures of handlers of other events", (done) => {
     const info = {
       level: "error",
-      message: `Error handling event ${Events.SENSOR_MODIFIED_EVENT}: boom`,
+      message: "Error handling event",
+      err: new Error("boom"),
       "sproot.event.type": Events.SENSOR_MODIFIED_EVENT,
     };
 
     transport.log(info, () => {
       assert.isTrue(eventBusMock.publishAsync.calledOnce);
-      assert.strictEqual(getPublishedEvent().payload.message, info.message);
+      assert.strictEqual(
+        getPublishedEvent().payload.message,
+        `Error handling event: boom (sproot.event.type=${Events.SENSOR_MODIFIED_EVENT})`,
+      );
       done();
     });
   });

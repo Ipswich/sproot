@@ -35,7 +35,7 @@ export function createAutomationsCronJob(
         await automationService.evaluateAllAutomationsAsync(new Date());
       } catch (e) {
         outcome = "failure";
-        logger.error(`Exception in automation loop: ${e}`, { ...logFields, err: e });
+        logger.error("Exception in automation loop", { ...logFields, err: e });
       } finally {
         profiler.done({ message: "Automation loop time", level: "debug", ...logFields });
         recordCronRun(logFields["sproot.cron.job"], elapsedSeconds(), outcome);
@@ -52,7 +52,7 @@ export function createAutomationsCronJob(
     null,
     null,
     true,
-    (err) => logger.error(`Automation cron error: ${err}`, { ...logFields, err }),
+    (err) => logger.error("Automation cron error", { ...logFields, err }),
   );
 }
 
@@ -84,7 +84,7 @@ export function createDatabaseUpdateCronJob(
           } catch (e) {
             outcome = "failure";
             recordSpanFailure(span, e);
-            logger.error(`Exception in database update loop: ${e}`, { ...logFields, err: e });
+            logger.error("Exception in database update loop", { ...logFields, err: e });
           } finally {
             recordCronRun(logFields["sproot.cron.job"], elapsedSeconds(), outcome);
             running = false;
@@ -102,7 +102,7 @@ export function createDatabaseUpdateCronJob(
     null,
     null,
     null,
-    (err) => logger.error(`State update cron error: ${err}`, { ...logFields, err }),
+    (err) => logger.error("State update cron error", { ...logFields, err }),
   );
 }
 
@@ -143,7 +143,7 @@ export function createBackupCronJob(
           } catch (e) {
             outcome = "failure";
             recordSpanFailure(span, e);
-            logger.error(`Exception in backup loop: ${e}`, { ...logFields, err: e });
+            logger.error("Exception in backup loop", { ...logFields, err: e });
           } finally {
             profiler.done({ message: "Backup loop time", level: "debug", ...logFields });
             recordCronRun(logFields["sproot.cron.job"], elapsedSeconds(), outcome);
@@ -162,7 +162,7 @@ export function createBackupCronJob(
     null,
     null,
     true,
-    (err) => logger.error(`Backup cron error: ${err}`, { ...logFields, err }),
+    (err) => logger.error("Backup cron error", { ...logFields, err }),
   );
 }
 
@@ -195,7 +195,7 @@ export function createHistoryPurgeCronJob(
           } catch (e) {
             outcome = "failure";
             recordSpanFailure(span, e);
-            logger.error(`Exception in history purge loop: ${e}`, { ...logFields, err: e });
+            logger.error("Exception in history purge loop", { ...logFields, err: e });
           } finally {
             recordCronRun(logFields["sproot.cron.job"], elapsedSeconds(), outcome);
             running = false;
@@ -213,6 +213,6 @@ export function createHistoryPurgeCronJob(
     null,
     null,
     null,
-    (err) => logger.error(`History purge cron error: ${err}`, { ...logFields, err }),
+    (err) => logger.error("History purge cron error", { ...logFields, err }),
   );
 }

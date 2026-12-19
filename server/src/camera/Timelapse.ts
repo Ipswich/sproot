@@ -111,9 +111,10 @@ class Timelapse implements Disposable {
 
       return fs.createReadStream(archiveFile);
     } catch (error) {
-      this.#logger.error(
-        `Failed to get latest timelapse archive: ${error instanceof Error ? error.message : String(error)}`,
-      );
+      this.#logger.error("Failed to get latest timelapse archive", {
+        "sproot.camera.id": this.#cameraId,
+        err: error,
+      });
       return null;
     }
   }
@@ -164,9 +165,10 @@ class Timelapse implements Disposable {
       await this.#enqueueArchiveGeneration(() => this.createArchiveAsync(imageData, archiveFile));
       this.#logger.info(`Successfully created timelapse archive with ${imageData.length} images`);
     } catch (error) {
-      this.#logger.error(
-        `Failed to create timelapse archive: ${error instanceof Error ? error.message : String(error)}`,
-      );
+      this.#logger.error("Failed to create timelapse archive", {
+        "sproot.camera.id": this.#cameraId,
+        err: error,
+      });
       this.#archiveProgressPercentage = -1;
     } finally {
       this.#lastArchiveGenerationDuration = (Date.now() - startTime) / 1000;
@@ -255,7 +257,7 @@ class Timelapse implements Disposable {
 
       pipeline(tarProcess.stdout, passThrough, output, (err) => {
         if (err) {
-          this.#logger.error(`Pipeline error: ${err.message}`);
+          this.#logger.error("Pipeline error", { "sproot.camera.id": this.#cameraId, err });
           reject(err);
         } else {
           this.#logger.info("Timelapse archive created successfully");
@@ -350,9 +352,10 @@ class Timelapse implements Disposable {
           await this.#addImageToTimelapseFunction(fileName, timelapseDirectory);
           this.#logger.info(`Added timelapse image ${fileName} to ${timelapseDirectory}`);
         } catch (error) {
-          this.#logger.error(
-            `Failed to add timelapse image: ${error instanceof Error ? error.message : String(error)}`,
-          );
+          this.#logger.error("Failed to add timelapse image", {
+            "sproot.camera.id": this.#cameraId,
+            err: error,
+          });
           throw error;
         }
       },

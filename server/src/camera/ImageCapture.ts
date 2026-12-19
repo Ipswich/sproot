@@ -80,9 +80,10 @@ class ImageCapture {
         headers,
       });
       if (!response.ok || !response.body) {
-        this.#logger.error(
-          `Image capture was unsuccessful (status: ${response.status}). Filename: ${directory}/${fileName}`,
-        );
+        this.#logger.error("Image capture was unsuccessful", {
+          "sproot.camera.upstream.status_code": response.status,
+          "sproot.camera.image.path": path.join(directory, fileName),
+        });
         return false;
       }
 
@@ -93,9 +94,10 @@ class ImageCapture {
       this.#logger.info(`Image captured. Filename: ${outputPath}`);
       return true;
     } catch (e) {
-      this.#logger.error(
-        `Image capture failed for ${directory}/${fileName}: ${e instanceof Error ? e.message : String(e)}`,
-      );
+      this.#logger.error("Image capture failed", {
+        "sproot.camera.image.path": path.join(directory, fileName),
+        err: e,
+      });
       return false;
     }
   }
@@ -167,9 +169,10 @@ class ImageCapture {
           await fs.promises.unlink(targetPath);
         }
       } catch (e) {
-        this.#logger.warn(
-          `Failed to remove ${targetPath}: ${e instanceof Error ? e.message : String(e)}`,
-        );
+        this.#logger.warn("Failed to remove image", {
+          "sproot.camera.image.path": targetPath,
+          err: e,
+        });
       }
     }
 
@@ -205,9 +208,10 @@ class ImageCapture {
       try {
         await fs.promises.access(oldestFilePath, fs.constants.R_OK | fs.constants.W_OK);
       } catch (e) {
-        this.#logger.warn(
-          `Cannot access file for retention check: ${oldestFilePath}. Skipping. Error: ${e instanceof Error ? e.message : String(e)}`,
-        );
+        this.#logger.warn("Cannot access file for retention check. Skipping.", {
+          "sproot.camera.image.path": oldestFilePath,
+          err: e,
+        });
         ignoreFiles.add(oldestFilePath);
         oldestFilePath = await getOldestFilePathAsync(timelapseDirectory, ignoreFiles);
         continue;
@@ -229,9 +233,10 @@ class ImageCapture {
 
         await fs.promises.rm(oldestFilePath);
       } catch (e) {
-        this.#logger.warn(
-          `Cannot delete file for retention check: ${oldestFilePath}. Skipping. Error: ${e instanceof Error ? e.message : String(e)}`,
-        );
+        this.#logger.warn("Cannot delete file for retention check. Skipping.", {
+          "sproot.camera.image.path": oldestFilePath,
+          err: e,
+        });
         ignoreFiles.add(oldestFilePath);
         oldestFilePath = await getOldestFilePathAsync(timelapseDirectory, ignoreFiles);
         continue;

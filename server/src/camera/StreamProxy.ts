@@ -72,9 +72,7 @@ export class StreamProxy {
       this.#logger.info("StreamProxy: fully started");
       return true;
     } catch (e) {
-      this.#logger.error(
-        `StreamProxy: error starting: ${e instanceof Error ? e.message : String(e)}`,
-      );
+      this.#logger.error("StreamProxy: error starting", { err: e });
       return false;
     }
   }
@@ -91,9 +89,7 @@ export class StreamProxy {
 
       this.#logger.info("StreamProxy: stopped");
     } catch (e) {
-      this.#logger.error(
-        `StreamProxy: error stopping: ${e instanceof Error ? e.message : String(e)}`,
-      );
+      this.#logger.error("StreamProxy: error stopping", { err: e });
     }
   }
 

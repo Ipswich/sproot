@@ -275,6 +275,10 @@ describe("CameraHandlers.ts", () => {
       assert.equal(span.status.code, SpanStatusCode.ERROR);
       assert.equal(span.status.message, "Camera is disabled or has no stream URL");
       assert.notProperty(span.attributes, "sproot.camera.upstream.status_code");
+      assert.deepEqual(logger.error.firstCall.args, [
+        "StreamHandler: upstream stream not available",
+        { "sproot.camera.handler": "StreamHandler", "sproot.camera.id": 1 },
+      ]);
       assert.deepEqual(await getOpenStreamsAsync(), {});
     });
 
@@ -290,6 +294,14 @@ describe("CameraHandlers.ts", () => {
       assert.equal(span.attributes["sproot.camera.upstream.status_code"], 503);
       assert.equal(span.status.code, SpanStatusCode.ERROR);
       assert.equal(span.status.message, "Upstream responded with status 503");
+      assert.deepEqual(logger.error.firstCall.args, [
+        "StreamHandler: upstream stream not available",
+        {
+          "sproot.camera.handler": "StreamHandler",
+          "sproot.camera.id": 1,
+          "sproot.camera.upstream.status_code": 503,
+        },
+      ]);
       assert.deepEqual(await getOpenStreamsAsync(), {});
     });
 
@@ -300,6 +312,13 @@ describe("CameraHandlers.ts", () => {
 
       assert.isTrue(streamResponse.status.calledOnceWithExactly(502));
       assert.isTrue(logger.error.calledOnce);
+      assert.isTrue(
+        logger.error.calledWith("StreamHandler: failed to fetch upstream stream", {
+          "sproot.camera.handler": "StreamHandler",
+          "sproot.camera.id": 1,
+          err: sinon.match.has("message", "connect ECONNREFUSED"),
+        }),
+      );
       const span = await getCameraStreamOpenSpanAsync();
       assert.equal(span.status.code, SpanStatusCode.ERROR);
       assert.equal(span.status.message, "connect ECONNREFUSED");

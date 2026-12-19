@@ -73,10 +73,7 @@ class ESP32_DS18B20 extends SensorBase {
       this.lastReading[ReadingType.temperature] = String(result.temperature);
       this.lastReadingTime = new Date();
     } catch (err) {
-      this.logger.error(
-        `Failed to get reading for sensor {ESP32_DS18B20, id: ${this.id}, address: ${this.address}}. ${err}`,
-        { ...this.logFields, err: err },
-      );
+      this.logger.error("Failed to get reading for sensor", { ...this.logFields, err: err });
     }
     profiler.done({
       message: `Reading time for sensor {ESP32_DS18B20, id: ${this.id}, address: ${this.address}}`,

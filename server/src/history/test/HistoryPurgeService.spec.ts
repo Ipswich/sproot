@@ -155,7 +155,13 @@ describe("HistoryPurgeService", () => {
     await createService().purgeAsync();
 
     assert.isTrue(logger.error.calledOnce);
-    assert.include(logger.error.firstCall.args[0] as unknown as string, "DB Error");
+    assert.isTrue(
+      (logger.error as sinon.SinonStub).calledWith("Failed to purge history", {
+        "sproot.database.table": "output_data",
+        "sproot.history.device.id": 1,
+        err: sinon.match.has("message", "DB Error"),
+      }),
+    );
     assert.isTrue(repository.removeIfPurgedAsync.calledOnce);
     assert.equal(repository.removeIfPurgedAsync.firstCall.args[0].historyTable, "sensor_data");
   });

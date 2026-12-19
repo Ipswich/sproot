@@ -67,7 +67,7 @@ export class ADS1115 extends SensorBase {
       ).toString();
       this.lastReadingTime = new Date();
     } catch (error) {
-      this.logger.error(`Failed to read ADS1115 sensor ${this.id}. ${error}`, {
+      this.logger.error("Failed to read ADS1115 sensor", {
         ...this.logFields,
         err: error,
       });

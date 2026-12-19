@@ -91,6 +91,12 @@ describe("RetentionService", () => {
 
       assert.equal(retentionRepo.runPolicyJobAsync.callCount, 4);
       assert.isTrue(warn.calledOnce);
+      assert.isTrue(
+        (warn as sinon.SinonStub).calledWith("Failed to immediately execute retention policy", {
+          "sproot.database.table": "sensor_data",
+          err: sinon.match.has("message", "job failed"),
+        }),
+      );
     });
   });
 
@@ -115,6 +121,12 @@ describe("RetentionService", () => {
 
       assert.equal(retentionRepo.replaceRetentionPoliciesAsync.callCount, 2);
       assert.isTrue(error.calledOnce);
+      assert.isTrue(
+        (error as sinon.SinonStub).calledWith("Failed to reconcile retention", {
+          "sproot.setting.key": "sensors.data_retention",
+          err: sinon.match.has("message", "DB error"),
+        }),
+      );
     });
   });
 

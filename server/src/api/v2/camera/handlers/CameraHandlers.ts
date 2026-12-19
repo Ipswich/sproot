@@ -82,12 +82,16 @@ function sendBadGateway(request: Request, response: Response, details: string[])
 async function fetchUpstreamAsync(
   url: string,
   logger: winston.Logger,
-  logContext: string,
+  logFields: Record<string, unknown>,
 ): Promise<globalThis.Response | null> {
   try {
     return await fetch(url, { method: "GET" });
   } catch (error) {
-    logger.error(`${logContext}: failed to fetch upstream resource ${url}: ${error}`);
+    logger.error("Failed to fetch upstream camera resource", {
+      ...logFields,
+      "sproot.camera.upstream.url": url,
+      err: error,
+    });
     return null;
   }
 }
@@ -96,7 +100,7 @@ function pipeUpstreamResponse(
   upstreamResponse: globalThis.Response,
   response: Response,
   logger: winston.Logger,
-  logContext: string,
+  logFields: Record<string, unknown>,
 ): void {
   response.status(upstreamResponse.status);
 
@@ -117,7 +121,7 @@ function pipeUpstreamResponse(
 
   const upstreamStream = Readable.fromWeb(upstreamResponse.body!);
   upstreamStream.on("error", (error) => {
-    logger.error(`${logContext}: upstream stream error: ${error}`);
+    logger.error("Upstream camera stream error", { ...logFields, err: error });
     response.destroy(error instanceof Error ? error : undefined);
   });
 
@@ -127,10 +131,10 @@ function pipeUpstreamResponse(
     try {
       const cancelPromise = upstreamResponse.body?.cancel();
       void cancelPromise?.catch((error) => {
-        logger.debug(`${logContext}: upstream cancel ignored: ${error}`);
+        logger.debug("Upstream camera cancel ignored", { ...logFields, err: error });
       });
     } catch (error) {
-      logger.debug(`${logContext}: upstream cancel ignored: ${error}`);
+      logger.debug("Upstream camera cancel ignored", { ...logFields, err: error });
     }
   });
 
@@ -165,12 +169,13 @@ async function openCameraStreamAsync(
 ): Promise<void> {
   const cameraManager = request.app.get(DI_KEYS.CameraManager) as CameraManager;
   const logger = request.app.get(DI_KEYS.Logger) as winston.Logger;
+  const logFields = { "sproot.camera.handler": "StreamHandler", "sproot.camera.id": cameraId };
   let upstreamResponse: globalThis.Response | null;
 
   try {
     upstreamResponse = await cameraManager.fetchStreamAsync(cameraId);
   } catch (error) {
-    logger.error(`StreamHandler: failed to fetch upstream stream for camera ${cameraId}: ${error}`);
+    logger.error("StreamHandler: failed to fetch upstream stream", { ...logFields, err: error });
     recordSpanFailure(span, error);
     sendBadGateway(request, response, [`Camera stream not available for camera ${cameraId}`]);
     return;
@@ -181,7 +186,12 @@ async function openCameraStreamAsync(
   }
 
   if (!upstreamResponse || !upstreamResponse.ok || !upstreamResponse.body) {
-    logger.error(`StreamHandler: upstream stream not available for camera ${cameraId}`);
+    logger.error("StreamHandler: upstream stream not available", {
+      ...logFields,
+      ...(upstreamResponse
+        ? { "sproot.camera.upstream.status_code": upstreamResponse.status }
+        : {}),
+    });
     recordSpanFailure(
       span,
       upstreamResponse
@@ -193,10 +203,10 @@ async function openCameraStreamAsync(
   }
 
   try {
-    pipeUpstreamResponse(upstreamResponse, response, logger, `StreamHandler camera ${cameraId}`);
+    pipeUpstreamResponse(upstreamResponse, response, logger, logFields);
     trackOpenStream(response, "camera");
   } catch (e) {
-    logger.error(`StreamHandler: error handling stream: ${e}`);
+    logger.error("StreamHandler: error handling stream", { ...logFields, err: e });
     recordSpanFailure(span, e);
     if (!response.headersSent) {
       sendBadGateway(request, response, [`Could not connect to camera stream`]);
@@ -246,7 +256,7 @@ export async function clearAllImagesHandlerAsync(
       });
     }
   } catch (e) {
-    logger.error(`Error clearing all images: ${e}`);
+    logger.error("Error clearing all images", { err: e });
     response.status(500).json({
       statusCode: 500,
       error: {
@@ -311,7 +321,9 @@ export async function testLatestImageHandlerAsync(
   }
 
   const logger = request.app.get(DI_KEYS.Logger) as winston.Logger;
-  const upstreamResponse = await fetchUpstreamAsync(captureUrl, logger, "CameraLatestImageTest");
+  const upstreamResponse = await fetchUpstreamAsync(captureUrl, logger, {
+    "sproot.camera.handler": "CameraLatestImageTest",
+  });
 
   if (!upstreamResponse || !upstreamResponse.ok || !upstreamResponse.body) {
     sendBadGateway(request, response, ["Camera latest image test failed"]);
@@ -337,16 +349,20 @@ export async function testStreamHandlerAsync(request: Request, response: Respons
   }
 
   const logger = request.app.get(DI_KEYS.Logger) as winston.Logger;
-  const upstreamResponse = await fetchUpstreamAsync(streamUrl, logger, "CameraStreamTest");
+  const upstreamResponse = await fetchUpstreamAsync(streamUrl, logger, {
+    "sproot.camera.handler": "CameraStreamTest",
+  });
   if (!upstreamResponse || !upstreamResponse.ok || !upstreamResponse.body) {
     sendBadGateway(request, response, ["Camera stream test failed"]);
     return;
   }
 
   try {
-    pipeUpstreamResponse(upstreamResponse, response, logger, "CameraStreamTest");
+    pipeUpstreamResponse(upstreamResponse, response, logger, {
+      "sproot.camera.handler": "CameraStreamTest",
+    });
   } catch (error) {
-    logger.error(`CameraStreamTest: error proxying test stream: ${error}`);
+    logger.error("CameraStreamTest: error proxying test stream", { err: error });
     if (!response.headersSent) {
       sendBadGateway(request, response, ["Could not proxy the camera test stream"]);
     }
@@ -361,7 +377,9 @@ export async function testHealthHandlerAsync(request: Request, response: Respons
   }
 
   const logger = request.app.get(DI_KEYS.Logger) as winston.Logger;
-  const upstreamResponse = await fetchUpstreamAsync(healthUrl, logger, "CameraHealthTest");
+  const upstreamResponse = await fetchUpstreamAsync(healthUrl, logger, {
+    "sproot.camera.handler": "CameraHealthTest",
+  });
   if (!upstreamResponse) {
     sendBadGateway(request, response, ["Camera health test failed"]);
     return;

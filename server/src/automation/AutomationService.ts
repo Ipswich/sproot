@@ -121,7 +121,7 @@ class AutomationService {
       const automationEntries = await Promise.all(promises);
       this.#automations = new Map(automationEntries);
     } catch (error) {
-      this.#logger.error(`Error loading automations from database: ${error}`);
+      this.#logger.error("Error loading automations from database", { err: error });
     }
   }
 

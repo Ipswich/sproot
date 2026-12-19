@@ -91,7 +91,10 @@ describe("ImageCapture.ts tests", () => {
       assert.strictEqual(fs.existsSync(savedFilePath), false);
       assert.strictEqual((mockLogger.error as sinon.SinonSpy).calledOnce, true);
       assert.ok(
-        (mockLogger.error as sinon.SinonSpy).firstCall.args[0].includes("Image capture failed"),
+        (mockLogger.error as sinon.SinonSpy).calledWith("Image capture failed", {
+          "sproot.camera.image.path": path.join(tempDir, "1", "test.jpg"),
+          err: sinon.match.has("message", "Network error"),
+        }),
       );
     });
 
@@ -103,11 +106,13 @@ describe("ImageCapture.ts tests", () => {
 
       assert.strictEqual(fs.existsSync(savedFilePath), false);
       assert.strictEqual((mockLogger.error as sinon.SinonSpy).calledOnce, true);
-      assert.ok(
-        (mockLogger.error as sinon.SinonSpy).firstCall.args[0].includes(
-          "Image capture was unsuccessful",
-        ),
-      );
+      assert.deepEqual((mockLogger.error as sinon.SinonSpy).firstCall.args, [
+        "Image capture was unsuccessful",
+        {
+          "sproot.camera.upstream.status_code": 404,
+          "sproot.camera.image.path": path.join(tempDir, "1", "test.jpg"),
+        },
+      ]);
     });
   });
 

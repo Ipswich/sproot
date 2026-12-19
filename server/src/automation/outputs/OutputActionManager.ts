@@ -136,10 +136,10 @@ export class OutputActionManager implements Disposable {
           await context.with(eventContext, () => this.#applyRecordedChangeAsync(value, change));
         })
         .catch((error) => {
-          this.#logger.error(
-            `Error handling automation event for output ${this.#outputId} - ${error}`,
-            { "sproot.output.id": this.#outputId, err: error },
-          );
+          this.#logger.error("Error handling automation event for output", {
+            "sproot.output.id": this.#outputId,
+            err: error,
+          });
         });
     };
 
@@ -217,7 +217,7 @@ export class OutputActionManager implements Disposable {
       this.#actionWarnings = this.#buildActionWarnings(Array.from(this.#actionMap.values()));
       this.#activeConflict = null;
     } catch (error) {
-      this.#logger.error(`Error reloading actions for output ${this.#outputId} - ${error}`, {
+      this.#logger.error("Error reloading actions for output", {
         "sproot.output.id": this.#outputId,
         err: error,
       });
@@ -368,16 +368,13 @@ export class OutputActionManager implements Disposable {
   }
 
   #logConflict(conflict: OutputActionConflict): void {
-    this.#logger.warn(
-      `Collision detected on output ${this.#outputId}: ` +
-        `${conflict.actions
-          .map((action) => `${action.automationName}=${action.value} (${conflict.precedence})`)
-          .join(", ")}`,
-      {
-        "sproot.output.id": this.#outputId,
-        "sproot.automation.ids": conflict.actions.map((action) => action.automationId),
-      },
-    );
+    this.#logger.warn("Collision detected on output", {
+      "sproot.output.id": this.#outputId,
+      "sproot.automation.ids": conflict.actions.map((action) => action.automationId),
+      "sproot.automation.names": conflict.actions.map((action) => action.automationName),
+      "sproot.output.action.values": conflict.actions.map((action) => action.value),
+      "sproot.output.action.precedence": conflict.precedence,
+    });
   }
 
   /** Sends `value` to the output inside a span that records whether the change was applied. */

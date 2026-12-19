@@ -51,7 +51,7 @@ export class NotificationActionManager implements Disposable {
       try {
         this.#handleAutomationEvent(event);
       } catch (error) {
-        this.#logger.error(`Error handling automation event for notifications - ${error}`);
+        this.#logger.error("Error handling automation event for notifications", { err: error });
       }
     };
 
@@ -90,7 +90,7 @@ export class NotificationActionManager implements Disposable {
       const notificationActions = await this.#notificationActionsRepository.getAllAsync();
       this.#actions = notificationActions.map((action) => new NotificationAction(action));
     } catch (error) {
-      this.#logger.error(`Error reloading actions for notifications - ${error}`);
+      this.#logger.error("Error reloading actions for notifications", { err: error });
     }
   }
 

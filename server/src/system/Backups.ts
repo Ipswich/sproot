@@ -36,7 +36,7 @@ export class Backups {
       }
     } catch (error) {
       this.#generationStartTime = null;
-      logger.error(`Failed to create backup: ${(error as Error).message}`);
+      logger.error("Failed to create backup", { err: error });
       throw error;
     }
   }
@@ -57,7 +57,10 @@ export class Backups {
       );
       return true;
     } catch (error) {
-      logger.error(`Failed to restore from backup: ${(error as Error).message}`);
+      logger.error("Failed to restore from backup", {
+        "sproot.backup.file": backupPath,
+        err: error,
+      });
       return false;
     }
   }
@@ -76,7 +79,7 @@ export class Backups {
         name: `${fileName}.sproot`,
       };
     } catch (error) {
-      logger.error(`Failed to get backup file ${fileName}: ${(error as Error).message}`);
+      logger.error("Failed to get backup file", { "sproot.backup.file": fileName, err: error });
       return null;
     }
   }
@@ -120,7 +123,9 @@ export class Backups {
 
     const cutoff = resolveRetentionCutoff(retentionDuration, new Date());
     if (cutoff == null) {
-      logger.warn(`Skipping backup retention policy due to invalid duration: ${retentionDuration}`);
+      logger.warn("Skipping backup retention policy due to invalid duration", {
+        "sproot.backup.retention_duration": retentionDuration,
+      });
       return;
     }
 
@@ -137,7 +142,7 @@ export class Backups {
         }
       }
     } catch (error) {
-      logger.error(`Failed to run backup retention policy: ${(error as Error).message}`);
+      logger.error("Failed to run backup retention policy", { err: error });
     }
   }
 }

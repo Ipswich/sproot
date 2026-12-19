@@ -60,7 +60,7 @@ class BME280 extends SensorBase {
       this.lastReading[ReadingType.pressure] = String(reading.pressure);
       this.lastReadingTime = new Date();
     } catch (err) {
-      this.logger.error(`Failed to read BME280 sensor ${this.id}. ${err}`, {
+      this.logger.error("Failed to read BME280 sensor", {
         ...this.logFields,
         err: err,
       });

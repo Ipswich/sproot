@@ -54,10 +54,7 @@ class ESP32_PCA9685 extends MultiOutputBase {
 
   async createOutputAsync(output: SDBOutput): Promise<OutputBase | undefined> {
     if (output.subcontrollerId == undefined) {
-      this.logger.error(
-        `ESP32_PCA9685 Output ${output.id} is missing subcontrollerId.`,
-        outputLogFields(output),
-      );
+      this.logger.error("ESP32_PCA9685 output is missing subcontrollerId", outputLogFields(output));
       return undefined;
     }
     const subcontroller = (await this.subcontrollersRepository.getAllAsync()).find(
@@ -65,7 +62,7 @@ class ESP32_PCA9685 extends MultiOutputBase {
     );
     if (subcontroller == null) {
       this.logger.error(
-        `ESP32_PCA9685 Output ${output.id} references non-existent subcontrollerId ${output.subcontrollerId}.`,
+        "ESP32_PCA9685 output references a non-existent subcontroller",
         outputLogFields(output),
       );
       return undefined;
@@ -148,10 +145,10 @@ class ESP32_PCA9685 extends MultiOutputBase {
       await this.#esp32Connections.requestAsync(subcontrollerId, "pca9685FailsafeClear", {});
     } catch (error) {
       if (!(error instanceof ESP32RequestError && error.code === "unknown_op")) {
-        this.logger.warn(
-          `Failed to clear the failsafe values on subcontroller ${subcontrollerId}. ${error}`,
-          { "sproot.subcontroller.id": subcontrollerId, err: error },
-        );
+        this.logger.warn("Failed to clear the failsafe values on subcontroller", {
+          "sproot.subcontroller.id": subcontrollerId,
+          err: error,
+        });
       }
     }
     if (this.#disposed) {
@@ -181,10 +178,10 @@ class ESP32_PCA9685Output extends OutputBase {
       event.event === "outputsReset" &&
       parseInt(event.address, 16) === parseInt(this.outputData.address, 16)
     ) {
-      this.logger.warn(
-        `PCA9685 ${this.outputData.address} on ${this.subcontroller.name} reset; sending output ${this.id} again.`,
-        this.logFields,
-      );
+      this.logger.warn("PCA9685 reset; sending output again", {
+        ...this.logFields,
+        "sproot.subcontroller.name": this.subcontroller.name,
+      });
       void this.resyncAsync();
     }
   };
@@ -261,7 +258,7 @@ class ESP32_PCA9685Output extends OutputBase {
     try {
       this.#pinNumber();
     } catch (error) {
-      this.logger.error(`Cannot resync ESP32 output ${this.id}. ${error}`, {
+      this.logger.error("Cannot resync ESP32 output", {
         ...this.logFields,
         err: error,
       });
@@ -292,7 +289,7 @@ class ESP32_PCA9685Output extends OutputBase {
     super.updateFailsafeValue(failsafeValue);
     if (this.#isConnected()) {
       this.#sendFailsafeAsync(this.#deviceFailsafeValue()).catch((error) =>
-        this.logger.error(`Failed to send the failsafe value of output ${this.id}. ${error}`, {
+        this.logger.error("Failed to send the failsafe value of output", {
           ...this.logFields,
           err: error,
         }),
@@ -310,7 +307,7 @@ class ESP32_PCA9685Output extends OutputBase {
       await this.#setPCA9685ValueAsync(0);
       await this.#sendFailsafeAsync(null);
     } catch (error) {
-      this.logger.warn(`Failed to turn off PCA9685 output ${this.outputData.id}. ${error}`, {
+      this.logger.warn("Failed to turn off PCA9685 output", {
         ...this.logFields,
         err: error,
       });
@@ -322,7 +319,7 @@ class ESP32_PCA9685Output extends OutputBase {
       await this.#sendFailsafeAsync(this.#deviceFailsafeValue());
     } catch (error) {
       if (!(error instanceof ESP32RequestError && error.code === "unknown_op")) {
-        this.logger.error(`Failed to send the failsafe value of output ${this.id}. ${error}`, {
+        this.logger.error("Failed to send the failsafe value of output", {
           ...this.logFields,
           err: error,
         });

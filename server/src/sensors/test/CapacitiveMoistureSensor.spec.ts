@@ -192,5 +192,58 @@ describe("CapacitiveMoistureSensor.ts tests", function () {
     await capacitiveMoistureSensor3!.takeReadingAsync();
     assert.isUndefined(capacitiveMoistureSensor3!.lastReading[ReadingType.moisture]);
     assert.isTrue(loggerSpy.calledOnce);
+    assert.isTrue(
+      loggerSpy.calledWith("Failed to read sensor", {
+        "sproot.sensor.id": 1,
+        "sproot.sensor.model": "ADS1115",
+        "sproot.sensor.address": "0x48",
+        err: sinon.match.instanceOf(Error),
+      }),
+    );
+  });
+
+  it("logs an invalid reading with its values as fields", async () => {
+    const loggerSpy = sinon.spy();
+    const logger = {
+      info: () => {},
+      error: loggerSpy,
+      startTimer: () => ({ done: () => {} }) as winston.Profiler,
+    } as unknown as winston.Logger;
+    sinon.stub(Ads1115Device, "openAsync").resolves({
+      measureAsync: async (_mux, _gain) => NaN,
+      [Symbol.asyncDispose]: async () => {},
+    } as Ads1115Device);
+    await using sensor = await CapacitiveMoistureSensor.createInstanceAsync(
+      { id: 4, name: "moisture", model: "ADS1115", address: "0x48", pin: "0" } as SDBSensor,
+      { ...mockSensorsRepo, updateSensorCalibrationAsync: sinon.stub().resolves() },
+      5,
+      5,
+      5,
+      logger,
+    );
+
+    await sensor!.takeReadingAsync();
+
+    const sensorFields = {
+      "sproot.sensor.id": 4,
+      "sproot.sensor.model": "ADS1115",
+      "sproot.sensor.address": "0x48",
+    };
+    assert.isUndefined(sensor!.lastReading[ReadingType.moisture]);
+    assert.isTrue(
+      loggerSpy.calledWithMatch("Average reading is NaN", {
+        ...sensorFields,
+        "sproot.sensor.reading.raw": NaN,
+        "sproot.sensor.reading.historical_count": 0,
+        "sproot.sensor.reading.relevant": [],
+      }),
+    );
+    assert.isTrue(
+      loggerSpy.calledWithMatch("Sensor returned an invalid reading", {
+        ...sensorFields,
+        "sproot.sensor.reading.raw": NaN,
+        "sproot.sensor.reading.normalized": NaN,
+      }),
+    );
   });
 });

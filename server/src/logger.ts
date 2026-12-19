@@ -6,6 +6,7 @@ import * as winston from "winston";
 import "winston-daily-rotate-file";
 
 import { LiveLogTransport } from "./system/LiveLogTransport";
+import { formatLogMessage } from "./system/LogMessage";
 import { IEventBus } from "./eventbus/IEventBus";
 
 export class DebugLoggingController {
@@ -104,7 +105,9 @@ const productionLogger = winston.createLogger({
       },
     }),
     winston.format.colorize(),
-    winston.format.printf((info) => `[${info["timestamp"]}] ${info.level}: ${info.message}`),
+    winston.format.printf(
+      (info) => `[${info["timestamp"]}] ${info.level}: ${formatLogMessage(info)}`,
+    ),
   ),
   transports: [
     new winston.transports.DailyRotateFile({
@@ -143,8 +146,8 @@ export default function setupLogger(app: Express): LoggerSetupResult {
   };
 }
 
-function formatForDebug(info: winston.Logform.TransformableInfo): string {
-  let base = `[${info["timestamp"]}] ${info.level}: ${info.message}`;
+export function formatForDebug(info: winston.Logform.TransformableInfo): string {
+  let base = `[${info["timestamp"]}] ${info.level}: ${formatLogMessage(info)}`;
   if (info["durationMs"]) {
     base += ` (${info["durationMs"]}ms)`;
   }

@@ -29,7 +29,7 @@ export class MdnsService implements Disposable {
       }
     });
     this.#mdns.on("error", (error) => {
-      this.#logger.error(`MDNS error: ${error.message}`);
+      this.#logger.error("MDNS error", { err: error });
     });
 
     this.#query();
@@ -58,7 +58,7 @@ export class MdnsService implements Disposable {
   #query(): void {
     this.#mdns.query({ questions: [{ name: this.#table.serviceFqdn, type: "PTR" }] }, (error) => {
       if (error) {
-        this.#logger.error(`MDNS query failed: ${error.message}`);
+        this.#logger.error("MDNS query failed", { err: error });
       }
     });
   }

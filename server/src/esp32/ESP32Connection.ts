@@ -168,7 +168,11 @@ export class ESP32Connection extends EventEmitter {
 
   /** Fields that identify this subcontroller in structured logs, with any extra fields. */
   #logFields(extra: Record<string, unknown> = {}): Record<string, unknown> {
-    return { "sproot.subcontroller.id": this.id, ...extra };
+    return {
+      "sproot.subcontroller.id": this.id,
+      "sproot.subcontroller.hostname": this.hostName,
+      ...extra,
+    };
   }
 
   get status(): ConnectionStatus {
@@ -332,17 +336,14 @@ export class ESP32Connection extends EventEmitter {
       ...(version !== undefined ? { version } : {}),
     };
     if (changed) {
-      const message = `ESP32 ${this.hostName} (subcontroller ${this.id}): ${state}${detail ? ` - ${detail}` : ""}`;
+      const fields = this.#logFields({
+        "sproot.subcontroller.connection.state": state,
+        ...(detail ? { "sproot.subcontroller.connection.detail": detail } : {}),
+      });
       if (state === "connected" || state === "connecting") {
-        this.#logger.info(
-          message,
-          this.#logFields({ "sproot.subcontroller.connection.state": state }),
-        );
+        this.#logger.info("ESP32 connection state changed", fields);
       } else {
-        this.#logger.warn(
-          message,
-          this.#logFields({ "sproot.subcontroller.connection.state": state }),
-        );
+        this.#logger.warn("ESP32 connection state changed", fields);
       }
       this.emit("status", this.status);
     }
@@ -509,7 +510,7 @@ export class ESP32Connection extends EventEmitter {
         }
       } catch (error) {
         this.#logger.error(
-          `ESP32 ${this.hostName}: failed to store the key from adoption: ${(error as Error).message}`,
+          "ESP32 failed to store the key from adoption",
           this.#logFields({ err: error }),
         );
       }
@@ -533,8 +534,8 @@ export class ESP32Connection extends EventEmitter {
         this.#settle(parsed.id, new ESP32RequestError("invalid_reply", parsed.message));
       } else {
         this.#logger.warn(
-          `ESP32 ${this.hostName}: ignored a message: ${parsed.message}`,
-          this.#logFields(),
+          "ESP32 message ignored",
+          this.#logFields({ "sproot.esp32.message.reason": parsed.message }),
         );
       }
       return;
@@ -546,8 +547,11 @@ export class ESP32Connection extends EventEmitter {
         return;
       case "rejection":
         this.#logger.warn(
-          `ESP32 ${this.hostName} rejected a message: ${message.error.code}: ${message.error.message}`,
-          this.#logFields({ "sproot.esp32.error.code": message.error.code }),
+          "ESP32 rejected a message",
+          this.#logFields({
+            "sproot.esp32.error.code": message.error.code,
+            "sproot.esp32.error.message": message.error.message,
+          }),
         );
         return;
       case "reply": {
@@ -612,13 +616,13 @@ export class ESP32Connection extends EventEmitter {
     this.#update = { state, ...fields, since };
     if (state === "failed") {
       this.#logger.warn(
-        `ESP32 ${this.hostName}: firmware update failed: ${fields.message}`,
-        this.#logFields(),
+        "ESP32 firmware update failed",
+        this.#logFields({ "sproot.esp32.firmware.message": fields.message }),
       );
     } else if (state === "succeeded") {
       this.#logger.info(
-        `ESP32 ${this.hostName}: firmware update succeeded: ${fields.message}`,
-        this.#logFields(),
+        "ESP32 firmware update succeeded",
+        this.#logFields({ "sproot.esp32.firmware.message": fields.message }),
       );
     }
     this.emit("update", this.updateStatus);

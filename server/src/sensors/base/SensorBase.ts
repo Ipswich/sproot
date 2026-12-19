@@ -99,10 +99,7 @@ export abstract class SensorBase implements ISensorBase, AsyncDisposable {
               outcome = "success";
             }
           } catch (err) {
-            this.logger.error(
-              `Error taking reading for sensor {${this.model}, id: ${this.id}, address: ${this.address}}. ${err}`,
-              { ...this.logFields, err },
-            );
+            this.logger.error("Error taking reading for sensor", { ...this.logFields, err });
           } finally {
             recordSensorRead(this, elapsedSeconds(), outcome);
             this.#isTakingReading = false;
@@ -110,7 +107,7 @@ export abstract class SensorBase implements ISensorBase, AsyncDisposable {
         }, maxSensorReadTime),
       );
     } catch (err) {
-      this.logger.error(`Failed to create ${this.model} sensor ${this.id}. ${err}`, {
+      this.logger.error("Failed to create sensor", {
         ...this.logFields,
         err,
       });
@@ -173,9 +170,7 @@ export abstract class SensorBase implements ISensorBase, AsyncDisposable {
         `Loaded cached readings for {${this.constructor.name}, id: ${this.id}}. Cache Size - ${updateInfoString}`,
       );
     } catch (err) {
-      this.logger.error(
-        `Failed to load cached readings for {${this.constructor.name}, id: ${this.id}}. ${err}`,
-      );
+      this.logger.error("Failed to load cached readings", { ...this.logFields, err });
     }
   }
 
@@ -205,7 +200,7 @@ export abstract class SensorBase implements ISensorBase, AsyncDisposable {
     try {
       await this.sensorsRepository.addSensorReadingAsync(this);
     } catch (error) {
-      this.logger.error(`Error adding reading to database for sensor ${this.id}: ${error}`, {
+      this.logger.error("Error adding reading to database for sensor", {
         ...this.logFields,
         err: error,
       });

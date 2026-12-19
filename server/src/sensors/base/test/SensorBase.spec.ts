@@ -160,9 +160,9 @@ describe("SensorBase", () => {
 
       assert.equal(points[0]?.["sproot.outcome"], "failure");
       assert.isTrue(
-        logger.error.calledWithMatch(sinon.match("bus busy"), {
+        logger.error.calledWithMatch("Error taking reading for sensor", {
           "sproot.sensor.id": 6,
-          err: sinon.match.instanceOf(Error),
+          err: sinon.match.instanceOf(Error).and(sinon.match.has("message", "bus busy")),
         }),
       );
     });
