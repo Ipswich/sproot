@@ -22,7 +22,7 @@ RUN npm ci --workspace=common --workspace=client --workspace=docs \
   && npm run build:client \
   && npm run build:docs
 
-FROM nginx:1.31.9-alpine-slim
+FROM nginx:1.31.9-alpine-slim AS nginx-otel
 ARG NGINX_OTEL_MODULE_VERSION=1.31.9.0.1.2-r1
 # The OpenTelemetry module comes from nginx.org's repository, which the slim image does not list.
 RUN set -eux; \
@@ -30,6 +30,8 @@ RUN set -eux; \
   wget -q -O /etc/apk/keys/nginx_signing.rsa.pub https://nginx.org/keys/nginx_signing.rsa.pub; \
   echo "https://nginx.org/packages/mainline/alpine/v$(cut -d. -f1,2 /etc/alpine-release)/main" >> /etc/apk/repositories; \
   apk add --no-cache nginx-module-otel=${NGINX_OTEL_MODULE_VERSION}
+
+FROM nginx-otel
 COPY --from=build ./sproot/client/dist /usr/share/nginx/html
 COPY --from=build ./sproot/docs/build /usr/share/nginx/html/docs
 COPY --from=build ./sproot/gateway/config/nginx.conf /etc/nginx/nginx.conf

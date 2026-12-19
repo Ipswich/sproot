@@ -110,3 +110,38 @@ jobs:
         run: npm test
       - name: Run integration tests (API and database)
         run: npm run test:integration
+  gateway:
+    name: Gateway Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build nginx with the OpenTelemetry module
+        run: docker build -f ./gateway/Dockerfile --target nginx-otel -t sproot-gateway-nginx:ci ./gateway
+      - name: Test the telemetry config script
+        run: |
+          docker run --rm --entrypoint /bin/sh \
+            -v "$PWD/gateway/config/nginx.conf:/etc/nginx/nginx.conf:ro" \
+            -v "$PWD/gateway/config/default.conf:/etc/nginx/conf.d/default.conf:ro" \
+            -v "$PWD/gateway/scripts:/scripts:ro" \
+            sproot-gateway-nginx:ci /scripts/test-write-telemetry-config.sh
+
+  camera:
+    name: Camera Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: camera
+    steps:
+      - uses: actions/checkout@v7
+      - name: Use Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: camera/requirements*.txt
+      - name: Install dependencies
+        run: pip install -r requirements-test.txt
+      - name: Run tests
+        run: python -m unittest -v test_telemetry
