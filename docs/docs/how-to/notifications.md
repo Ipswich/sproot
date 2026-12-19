@@ -139,7 +139,7 @@ Placeholders are filled in for messages sent to destinations. The notification c
 
 **Insert value** also lists, for each sensor and output condition of the automation, its summary, its current value, its threshold, and its value when the notification triggered. It lists every sensor reading and every output as well, whether or not the automation uses them.
 
-Temperatures use the unit set under [notification settings](#notification-settings). A sensor or condition that has since been deleted shows as `[missing ...]`.
+Temperatures use the unit set under [notification settings](#notification-settings). A value whose sensor, output or condition has since been deleted is sent as `[missing ...]`. The notification is marked **Refers to deleted items** in the automation's action list, and the editor lists the values to remove or insert again. Deleting a sensor or output also deletes the conditions that use it.
 
 ### Where it goes
 

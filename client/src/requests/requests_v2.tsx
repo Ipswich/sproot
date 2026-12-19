@@ -784,7 +784,7 @@ export async function renderNotificationPreviewAsync(request: {
   content: string;
   resolveContent: string | null;
   kind: NotificationPreviewKind;
-}): Promise<{ title: string; body: string }> {
+}): Promise<{ title: string; body: string; missingPlaceholders: string[] }> {
   return sendJsonAsync(
     "/api/v2/notification-actions/render",
     "POST",

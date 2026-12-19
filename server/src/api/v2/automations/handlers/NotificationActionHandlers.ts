@@ -561,7 +561,8 @@ const PREVIEW_KINDS = [
 /**
  * Renders a subject and content against an automation's latest evaluation and the current
  * readings, without saving anything. With `notificationActionId`, times come from that action's
- * open episode; otherwise the episode starts now.
+ * open episode; otherwise the episode starts now. It also lists the placeholders that refer to a
+ * sensor, output or condition that no longer exists.
  *
  * Possible statusCodes: 200, 400, 401, 404, 503
  */
@@ -618,6 +619,7 @@ export async function renderAsync(
       conditions: { allOf: [], anyOf: [], oneOf: [] },
     };
     const open = actionId == null ? null : (tracker?.openEpisodeFor(actionId as number) ?? null);
+    const conditionKeys = await getConditionKeysAsync(sprootDB, automation.id);
     const rendered = await renderer.renderAsync({
       kind: kind as (typeof PREVIEW_KINDS)[number],
       action: {
@@ -645,7 +647,16 @@ export async function renderAsync(
     });
     return {
       statusCode: 200,
-      content: { data: { title: rendered.title, body: rendered.body } },
+      content: {
+        data: {
+          title: rendered.title,
+          body: rendered.body,
+          missingPlaceholders: renderer.findMissingReferences(
+            [settings.subject!, settings.content!, settings.resolveContent ?? ""],
+            conditionKeys,
+          ),
+        },
+      },
       ...response.locals["defaultProperties"],
     };
   } catch (error) {
@@ -659,6 +670,23 @@ export async function renderAsync(
       ...response.locals["defaultProperties"],
     };
   }
+}
+
+const CONDITION_KINDS = ["sensor", "output", "time", "weekday", "month", "dateRange"] as const;
+
+/** An automation's conditions of every kind, as `kind:id`. */
+async function getConditionKeysAsync(
+  sprootDB: ISprootDB,
+  automationId: number,
+): Promise<Set<string>> {
+  const lists = await Promise.all(
+    CONDITION_KINDS.map(async (kind) =>
+      (await sprootDB.automations.conditions[kind].getAsync(automationId)).map(
+        (condition) => `${kind}:${condition.id}`,
+      ),
+    ),
+  );
+  return new Set(lists.flat());
 }
 
 /**

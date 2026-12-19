@@ -16,9 +16,11 @@ import {
   deleteNotificationActionAsync,
   getNotificationActionsByAutomationIdAsync,
   getNotificationDestinationsAsync,
+  renderNotificationPreviewAsync,
 } from "../../../requests/requests_v2";
 import { SEVERITY_COLORS } from "../../settings/notifications/severity";
 import NotificationActionForm from "./NotificationActionForm";
+import { MissingPlaceholdersBadge } from "./MissingPlaceholders";
 
 export interface NotificationActionsTableProps {
   automationId: number;
@@ -140,6 +142,21 @@ function NotificationActionRow({
   const destinations = action.destinationIds.map(
     (id) => destinationNames.get(id) ?? `Destination ${id}`,
   );
+  const missingPlaceholders =
+    useQuery({
+      queryKey: ["notificationMissingPlaceholders", action],
+      queryFn: () =>
+        renderNotificationPreviewAsync({
+          automationId: action.automationId,
+          notificationActionId: action.id,
+          subject: action.subject,
+          content: action.content,
+          resolveContent: action.resolveContent,
+          kind: "triggered",
+        }),
+      select: (preview) => preview.missingPlaceholders,
+      retry: false,
+    }).data ?? [];
   return (
     <Stack gap={2} align="flex-start">
       <Group gap={6}>
@@ -153,6 +170,9 @@ function NotificationActionRow({
         >
           {action.severity}
         </Badge>
+        {missingPlaceholders.length > 0 ? (
+          <MissingPlaceholdersBadge placeholders={missingPlaceholders} />
+        ) : null}
       </Group>
       <Text fw={500}>{action.subject}</Text>
       <Text size="sm" c="dimmed" lineClamp={2} ta="left">

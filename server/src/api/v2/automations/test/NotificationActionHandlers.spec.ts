@@ -1241,10 +1241,19 @@ describe("NotificationActionHandlers.ts tests", () => {
           triggeredAt: Date;
           triggerConditions: typeof evaluation.conditions;
         };
+        conditionIds?: Partial<
+          Record<"sensor" | "output" | "time" | "weekday" | "month" | "dateRange", number[]>
+        >;
         dbError?: Error;
       } = {},
     ) {
       const sprootDB = createStubSprootDB();
+      const conditionIds = options.conditionIds ?? { output: [5] };
+      for (const kind of ["sensor", "output", "time", "weekday", "month", "dateRange"] as const) {
+        sprootDB.automations.conditions[kind].getAsync.resolves(
+          (conditionIds[kind] ?? []).map((id) => ({ id })) as never,
+        );
+      }
       if (options.dbError) {
         sprootDB.automations.getByIdAsync.rejects(options.dbError);
       } else {
@@ -1294,6 +1303,7 @@ describe("NotificationActionHandlers.ts tests", () => {
       assert.deepEqual(response.content?.data, {
         title: "Bench: triggered",
         body: "Heater 80%; Heater is 75% (at least 50%)",
+        missingPlaceholders: [],
       });
     });
 
@@ -1306,7 +1316,11 @@ describe("NotificationActionHandlers.ts tests", () => {
         kind: "resolved",
       };
       const fresh = (await renderAsync(requestFor(body), mockResponse)) as SuccessResponse;
-      assert.deepEqual(fresh.content?.data, { title: "Resolved: Frost", body: "Lasted 0s" });
+      assert.deepEqual(fresh.content?.data, {
+        title: "Resolved: Frost",
+        body: "Lasted 0s",
+        missingPlaceholders: [],
+      });
 
       const withEpisode = (await renderAsync(
         requestFor(
@@ -1324,7 +1338,29 @@ describe("NotificationActionHandlers.ts tests", () => {
       assert.deepEqual(withEpisode.content?.data, {
         title: "Resolved: Frost",
         body: "Lasted 2h0m",
+        missingPlaceholders: [],
       });
+    });
+
+    it("lists placeholders that refer to something missing, using the stored conditions", async () => {
+      const response = (await renderAsync(
+        requestFor(
+          {
+            automationId: 1,
+            subject: "{{sensor:3.temperature}}",
+            content: "{{output:4}} {{output:7}} {{condition:time:2.summary}}",
+            resolveContent: "{{condition:time:9.summary}} {{trigger.condition:output:5.observed}}",
+          },
+          { conditionIds: { output: [5], time: [2] } },
+        ),
+        mockResponse,
+      )) as SuccessResponse;
+
+      assert.equal(response.statusCode, 200);
+      assert.deepEqual(
+        (response.content?.data as { missingPlaceholders: string[] }).missingPlaceholders,
+        ["{{sensor:3.temperature}}", "{{output:7}}", "{{condition:time:9.summary}}"],
+      );
     });
 
     it("returns 400 for missing or invalid fields", async () => {

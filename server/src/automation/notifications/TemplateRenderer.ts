@@ -85,6 +85,48 @@ export function renderTemplate(template: string, context: TemplateContext): stri
   });
 }
 
+/** The sensors and outputs that exist, and the automation's conditions as `kind:id`. */
+export interface ExistingReferences {
+  lookup: TemplateLookup;
+  conditions: ReadonlySet<string>;
+}
+
+/**
+ * The placeholders in `templates` that refer to a sensor, output or condition that does not
+ * exist, each once and as written.
+ */
+export function findMissingReferences(
+  templates: readonly string[],
+  existing: ExistingReferences,
+): string[] {
+  const missing = new Set<string>();
+  for (const template of templates) {
+    for (const [whole, name] of template.matchAll(PLACEHOLDER)) {
+      if (refersToMissing(name!, existing)) {
+        missing.add(whole);
+      }
+    }
+  }
+  return [...missing];
+}
+
+function refersToMissing(name: string, existing: ExistingReferences): boolean {
+  const reference = name.startsWith("trigger.") ? name.slice("trigger.".length) : name;
+  const condition = CONDITION_REFERENCE.exec(reference);
+  if (condition != null) {
+    return !existing.conditions.has(`${condition[1]}:${condition[2]}`);
+  }
+  if (reference !== name) {
+    return false;
+  }
+  const sensor = SENSOR_REFERENCE.exec(name);
+  if (sensor != null) {
+    return sensor[2]! in ReadingType && existing.lookup.sensor(Number(sensor[1])) == null;
+  }
+  const output = OUTPUT_REFERENCE.exec(name);
+  return output != null && existing.lookup.output(Number(output[1])) == null;
+}
+
 function resolvePlaceholder(name: string, context: TemplateContext): string | null {
   switch (name) {
     case "automation.name":

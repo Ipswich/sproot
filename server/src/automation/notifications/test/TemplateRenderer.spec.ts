@@ -5,6 +5,7 @@ import {
 } from "@sproot/common/automation/IAutomationEventPayload";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import {
+  findMissingReferences,
   formatDuration,
   formatTime,
   hasPlaceholders,
@@ -204,5 +205,46 @@ describe("TemplateRenderer.ts", function () {
 
   it("formats times in the zone given", function () {
     assert.equal(formatTime(NOW, "UTC"), "Dec 20, 3:53 PM UTC");
+  });
+
+  describe("findMissingReferences", function () {
+    const existing = {
+      lookup: context().lookup,
+      conditions: new Set(["sensor:3", "output:5", "weekday:7"]),
+    };
+
+    it("lists references to sensors, outputs and conditions that do not exist, once each", function () {
+      assert.deepEqual(
+        findMissingReferences(
+          [
+            "{{sensor:12.temperature}} {{sensor:99.temperature}} {{ sensor:99.temperature }}",
+            "{{output:4}} {{output:98}} {{condition:sensor:3.observed}} {{condition:time:8.summary}}",
+            "{{trigger.condition:weekday:7.summary}} {{trigger.condition:output:6.observed}} {{sensor:99.temperature}}",
+          ],
+          existing,
+        ),
+        [
+          "{{sensor:99.temperature}}",
+          "{{ sensor:99.temperature }}",
+          "{{output:98}}",
+          "{{condition:time:8.summary}}",
+          "{{trigger.condition:output:6.observed}}",
+        ],
+      );
+    });
+
+    it("ignores general placeholders, unknown reading types and anything unrecognized", function () {
+      assert.deepEqual(
+        findMissingReferences(
+          [
+            "{{automation.name}} {{state}} {{conditions}} {{trigger.conditions}} {{duration}}",
+            "{{sensor:99.colour}} {{trigger.sensor:99.temperature}} {{weather}} {{output:x}}",
+            "",
+          ],
+          existing,
+        ),
+        [],
+      );
+    });
   });
 });

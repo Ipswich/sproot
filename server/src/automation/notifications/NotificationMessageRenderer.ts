@@ -4,6 +4,7 @@ import type { OutputList } from "../../outputs/list/OutputList";
 import type { TemperatureUnit } from "../../database/settings/SettingsSchema";
 import { NotificationMessage } from "./NotificationSink";
 import {
+  findMissingReferences,
   hasPlaceholders,
   renderTemplate,
   TemplateContext,
@@ -85,6 +86,11 @@ export class NotificationMessageRenderer {
     this.#lookup = lookup;
     this.#getTemperatureUnitAsync = getTemperatureUnitAsync;
     this.#timeZone = timeZone;
+  }
+
+  /** The placeholders in `templates` that refer to a missing sensor, output or condition, given the automation's conditions as `kind:id`. */
+  findMissingReferences(templates: readonly string[], conditions: ReadonlySet<string>): string[] {
+    return findMissingReferences(templates, { lookup: this.#lookup, conditions });
   }
 
   async renderAsync(message: NotificationMessage): Promise<RenderedNotification> {

@@ -34,6 +34,7 @@ import {
 import { SEVERITY_OPTIONS } from "../../settings/notifications/severity";
 import DurationSecondsInput from "./DurationSecondsInput";
 import PlaceholderPicker from "./PlaceholderPicker";
+import { MissingPlaceholdersAlert } from "./MissingPlaceholders";
 
 type TemplateField = "subject" | "content" | "resolveContent";
 
@@ -271,6 +272,12 @@ export default function NotificationActionForm({
                 onSelect={trackCursor}
                 onBlur={trackCursor}
                 onFocus={trackCursor}
+              />
+            ) : null}
+            {previewQuery.data &&
+            previewQuery.data.missingPlaceholders.length > 0 ? (
+              <MissingPlaceholdersAlert
+                placeholders={previewQuery.data.missingPlaceholders}
               />
             ) : null}
             <Paper

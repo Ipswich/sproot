@@ -1274,6 +1274,47 @@ describe("API Tests", function () {
         response.body.content.data.body,
         /^Output at (\d+(\.\d+)?%|on|off), \[missing sensor 2000000\]$/,
       );
+      assert.deepEqual(response.body.content.data.missingPlaceholders, [
+        "{{sensor:2000000.temperature}}",
+      ]);
+    });
+
+    it("lists placeholders whose condition was deleted, before any evaluation", async () => {
+      const automationResponse = await request(server)
+        .post("/api/v2/automations")
+        .send({ name: "Missing references", operator: "and" })
+        .expect(201);
+      automationId = automationResponse.body.content.data.id as number;
+      const conditionResponse = await request(server)
+        .post(`/api/v2/automations/${automationId}/conditions/time`)
+        .send({ groupType: "allOf", startTime: "00:00", endTime: "23:59" })
+        .expect(201);
+      const conditionId = conditionResponse.body.content.data.id as number;
+      const preview = {
+        automationId,
+        subject: "Check",
+        content: `{{condition:time:${conditionId}.summary}}`,
+        resolveContent: "{{output:2000000}}",
+      };
+
+      const before = await request(server)
+        .post("/api/v2/notification-actions/render")
+        .send(preview)
+        .expect(200);
+      assert.deepEqual(before.body.content.data.missingPlaceholders, ["{{output:2000000}}"]);
+
+      await request(server)
+        .delete(`/api/v2/automations/${automationId}/conditions/time/${conditionId}`)
+        .expect(200);
+      const after = await request(server)
+        .post("/api/v2/notification-actions/render")
+        .send(preview)
+        .expect(200);
+      validateMiddlewareValues(after);
+      assert.deepEqual(after.body.content.data.missingPlaceholders, [
+        `{{condition:time:${conditionId}.summary}}`,
+        "{{output:2000000}}",
+      ]);
     });
 
     it("lists the placeholders for an automation's templates", async () => {
