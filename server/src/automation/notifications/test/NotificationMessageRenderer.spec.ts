@@ -24,6 +24,7 @@ function message(
       triggeredAt: new Date("2026-12-20T07:32:00Z"),
       triggerConditions: { allOf: [], anyOf: [], oneOf: [] },
       resolvedAt: kind === "resolved" ? NOW : null,
+      resolveConditions: null,
     },
     automation: {
       automationId: 1,

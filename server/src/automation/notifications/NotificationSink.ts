@@ -8,11 +8,12 @@ export interface NotificationMessage {
   kind: NotificationMessageKind;
   action: SDBNotificationAction;
   episodeId: number | null;
-  /** The episode the message belongs to, with its resolve time once it has ended. */
+  /** The episode the message belongs to, with its resolve time and conditions once it has ended. */
   episode: {
     triggeredAt: Date;
     triggerConditions: IConditionEvaluations;
     resolvedAt: Date | null;
+    resolveConditions: IConditionEvaluations | null;
   } | null;
   automation: IAutomationEventPayload;
   occurredAt: Date;

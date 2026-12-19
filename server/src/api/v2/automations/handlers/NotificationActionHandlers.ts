@@ -641,6 +641,7 @@ export async function renderAsync(
         triggeredAt: open?.triggeredAt ?? now,
         triggerConditions: open?.triggerConditions ?? evaluation.conditions,
         resolvedAt: kind === "resolved" ? now : null,
+        resolveConditions: kind === "resolved" ? evaluation.conditions : null,
       },
       automation: { ...evaluation, automationName: automation.name },
       occurredAt: now,

@@ -219,6 +219,7 @@ export class NotificationEpisodeTracker implements Disposable {
               triggeredAt: previous.episode.triggeredAt,
               triggerConditions: previous.episode.triggerConditions,
               resolvedAt: null,
+              resolveConditions: null,
             };
       for (const effect of step.effects) {
         switch (effect.type) {
@@ -234,6 +235,7 @@ export class NotificationEpisodeTracker implements Disposable {
               triggeredAt: effect.triggeredAt,
               triggerConditions: effect.conditions,
               resolvedAt: null,
+              resolveConditions: null,
             };
             break;
           case "update_episode":
@@ -246,7 +248,14 @@ export class NotificationEpisodeTracker implements Disposable {
               effect.conditions,
               effect.endReason,
             );
-            episode = episode == null ? null : { ...episode, resolvedAt: effect.resolvedAt };
+            episode =
+              episode == null
+                ? null
+                : {
+                    ...episode,
+                    resolvedAt: effect.resolvedAt,
+                    resolveConditions: effect.conditions,
+                  };
             break;
           case "set_data_unavailable_notified_at":
             await transaction.notificationActions.setDataUnavailableNotifiedAtAsync(

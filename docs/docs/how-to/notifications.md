@@ -131,13 +131,16 @@ Placeholders are filled in for messages sent to destinations. The notification c
 | Automation name                        | `{{automation.name}}`    | Frost watch                                |
 | State                                  | `{{state}}`              | triggered                                  |
 | Time of the event                      | `{{now}}`                | Dec 19, 11:32 PM PST                       |
-| Triggered at                           | `{{triggeredAt}}`        | Dec 19, 11:32 PM PST                       |
-| Resolved at                            | `{{resolvedAt}}`         | Dec 20, 7:53 AM PST                        |
+| Triggered at                           | `{{trigger.time}}`       | Dec 19, 11:32 PM PST                       |
+| Resolved at                            | `{{resolve.time}}`       | Dec 20, 7:53 AM PST                        |
 | Duration                               | `{{duration}}`           | 8h21m                                      |
 | All condition summaries                | `{{conditions}}`         | Bench temperature is 34.2°F (below 35.6°F) |
 | All condition summaries when triggered | `{{trigger.conditions}}` | as above, from when it triggered           |
+| All condition summaries when resolved  | `{{resolve.conditions}}` | as above, from when it resolved            |
 
-**Insert value** also lists, for each sensor and output condition of the automation, its summary, its current value, its threshold, and its value when the notification triggered. It lists every sensor reading and every output as well, whether or not the automation uses them.
+**Insert value** also lists, for each sensor and output condition of the automation, its summary, its current value, its threshold, and its values when the notification triggered and when it resolved. It lists every sensor reading and every output as well, whether or not the automation uses them.
+
+The "when resolved" values are empty until the notification resolves, so they belong in the resolve message. They hold the readings from the moment the conditions cleared; `{{conditions}}` in a resolve message holds the readings once **Resolved once clear for** has passed.
 
 Temperatures use the unit set under [notification settings](#notification-settings). A value whose sensor, output or condition has since been deleted is sent as `[missing ...]`. The notification is marked **Refers to deleted items** in the automation's action list, and the editor lists the values to remove or insert again. Deleting a sensor or output also deletes the conditions that use it.
 
@@ -160,10 +163,10 @@ Real sensors are noisy. A temperature hovering right at the threshold would othe
 For example, a notification with the subject "Frost watch" that waits 5 minutes, resolves after 10 minutes clear, and reminds every 2 hours:
 
 - 11:27 PM: the bench drops below 2°C.
-- 11:32 PM: it has held for 5 minutes. "Frost watch" is sent. `{{triggeredAt}}` is 11:27 PM, when the cold began.
+- 11:32 PM: it has held for 5 minutes. "Frost watch" is sent. `{{trigger.time}}` is 11:27 PM, when the cold began.
 - 1:32, 3:32, 5:32 and 7:32 AM: "Still active: Frost watch".
 - 7:53 AM: the bench warms above 2°C.
-- 8:03 AM: it has stayed clear for 10 minutes. "Resolved: Frost watch" is sent. `{{resolvedAt}}` is 7:53 AM and `{{duration}}` is 8h26m.
+- 8:03 AM: it has stayed clear for 10 minutes. "Resolved: Frost watch" is sent. `{{resolve.time}}` is 7:53 AM and `{{duration}}` is 8h26m.
 
 ## When data is unavailable
 

@@ -39,13 +39,13 @@ const GENERAL: INotificationPlaceholder[] = [
     description: "One line per sensor and output condition, with its current value and threshold.",
   },
   {
-    placeholder: "{{triggeredAt}}",
+    placeholder: "{{trigger.time}}",
     label: "Triggered at",
     group: "episode",
     description: "When the conditions began to hold.",
   },
   {
-    placeholder: "{{resolvedAt}}",
+    placeholder: "{{resolve.time}}",
     label: "Resolved at",
     group: "episode",
     description: "When the conditions stopped holding. Empty until then.",
@@ -61,6 +61,13 @@ const GENERAL: INotificationPlaceholder[] = [
     label: "All condition summaries when triggered",
     group: "trigger",
     description: "The condition summaries as they were when the conditions began to hold.",
+  },
+  {
+    placeholder: "{{resolve.conditions}}",
+    label: "All condition summaries when resolved",
+    group: "resolve",
+    description:
+      "The condition summaries as they were when the conditions stopped holding. Empty until then.",
   },
 ];
 
@@ -89,7 +96,7 @@ export function buildPlaceholderCatalog(
         description: "The value compared and the threshold, in one line.",
       },
       {
-        placeholder: `{{${reference}.observed}}`,
+        placeholder: `{{${reference}.value}}`,
         label: `${label}: value`,
         group: "conditions" as const,
         description: "The value the condition compared.",
@@ -101,10 +108,17 @@ export function buildPlaceholderCatalog(
         description: "The value it is compared against.",
       },
       {
-        placeholder: `{{trigger.${reference}.observed}}`,
+        placeholder: `{{trigger.${reference}.value}}`,
         label: `${label}: value when triggered`,
         group: "trigger" as const,
         description: "The value the condition compared when the conditions began to hold.",
+      },
+      {
+        placeholder: `{{resolve.${reference}.value}}`,
+        label: `${label}: value when resolved`,
+        group: "resolve" as const,
+        description:
+          "The value the condition compared when the conditions stopped holding. Empty until then.",
       },
     ]),
     ...input.sensors.flatMap((sensor) =>

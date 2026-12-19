@@ -22,6 +22,7 @@ const GROUP_LABELS: Record<NotificationPlaceholderGroup, string> = {
   episode: "Times",
   conditions: "This automation's conditions",
   trigger: "When it triggered",
+  resolve: "When it resolved",
   sensors: "Sensor readings",
   outputs: "Outputs",
 };

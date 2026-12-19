@@ -1264,7 +1264,7 @@ describe("API Tests", function () {
         .send({
           automationId,
           subject: "{{automation.name}}: {{state}}",
-          content: `Output at {{condition:output:${conditionId}.observed}}, {{sensor:2000000.temperature}}`,
+          content: `Output at {{condition:output:${conditionId}.value}}, {{sensor:2000000.temperature}}`,
         })
         .expect(200);
       validateMiddlewareValues(response);

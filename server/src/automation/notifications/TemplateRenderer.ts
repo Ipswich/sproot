@@ -39,6 +39,7 @@ export interface TemplateContext {
     triggeredAt: Date;
     triggerConditions: IConditionEvaluations;
     resolvedAt: Date | null;
+    resolveConditions: IConditionEvaluations | null;
   } | null;
   lookup: TemplateLookup;
   temperatureUnit: TemperatureUnit;
@@ -65,9 +66,29 @@ export const OPERATOR_TEXT: Record<ConditionOperator, string> = {
 
 const PLACEHOLDER = /\{\{\s*([^{}]+?)\s*\}\}/g;
 const CONDITION_REFERENCE =
-  /^condition:(sensor|output|time|weekday|month|dateRange):(\d+)\.(observed|threshold|summary)$/;
+  /^condition:(sensor|output|time|weekday|month|dateRange):(\d+)\.(value|threshold|summary)$/;
 const SENSOR_REFERENCE = /^sensor:(\d+)\.([a-zA-Z]+)$/;
 const OUTPUT_REFERENCE = /^output:(\d+)$/;
+const SNAPSHOTS = ["trigger", "resolve"] as const;
+type ConditionField = "value" | "threshold" | "summary";
+
+/** Splits a `trigger.` or `resolve.` prefix, which reads conditions as they were at that moment, from a placeholder name. */
+function splitSnapshot(name: string): {
+  snapshot: (typeof SNAPSHOTS)[number] | null;
+  reference: string;
+} {
+  const snapshot = SNAPSHOTS.find((prefix) => name.startsWith(`${prefix}.`)) ?? null;
+  return { snapshot, reference: snapshot == null ? name : name.slice(snapshot.length + 1) };
+}
+
+function snapshotConditions(
+  snapshot: (typeof SNAPSHOTS)[number],
+  context: TemplateContext,
+): IConditionEvaluations | null {
+  return snapshot === "trigger"
+    ? (context.episode?.triggerConditions ?? null)
+    : (context.episode?.resolveConditions ?? null);
+}
 
 /** Whether `template` contains anything that looks like a placeholder. */
 export function hasPlaceholders(template: string): boolean {
@@ -111,12 +132,12 @@ export function findMissingReferences(
 }
 
 function refersToMissing(name: string, existing: ExistingReferences): boolean {
-  const reference = name.startsWith("trigger.") ? name.slice("trigger.".length) : name;
+  const { snapshot, reference } = splitSnapshot(name);
   const condition = CONDITION_REFERENCE.exec(reference);
   if (condition != null) {
     return !existing.conditions.has(`${condition[1]}:${condition[2]}`);
   }
-  if (reference !== name) {
+  if (snapshot != null) {
     return false;
   }
   const sensor = SENSOR_REFERENCE.exec(name);
@@ -135,11 +156,11 @@ function resolvePlaceholder(name: string, context: TemplateContext): string | nu
       return STATE_TEXT[context.kind];
     case "now":
       return formatTime(context.occurredAt, context.timeZone);
-    case "triggeredAt":
+    case "trigger.time":
       return context.episode == null
         ? ""
         : formatTime(context.episode.triggeredAt, context.timeZone);
-    case "resolvedAt":
+    case "resolve.time":
       return context.episode?.resolvedAt == null
         ? ""
         : formatTime(context.episode.resolvedAt, context.timeZone);
@@ -153,27 +174,28 @@ function resolvePlaceholder(name: string, context: TemplateContext): string | nu
     case "conditions":
       return summarizeAll(context.conditions, context);
     case "trigger.conditions":
-      return context.episode == null
-        ? ""
-        : summarizeAll(context.episode.triggerConditions, context);
+    case "resolve.conditions": {
+      const conditions = snapshotConditions(splitSnapshot(name).snapshot!, context);
+      return conditions == null ? "" : summarizeAll(conditions, context);
+    }
   }
 
-  const fromTrigger = name.startsWith("trigger.");
-  const reference = fromTrigger ? name.slice("trigger.".length) : name;
+  const { snapshot, reference } = splitSnapshot(name);
   const condition = CONDITION_REFERENCE.exec(reference);
   if (condition != null) {
-    const conditions = fromTrigger ? context.episode?.triggerConditions : context.conditions;
-    if (fromTrigger && conditions == null) {
+    const conditions =
+      snapshot == null ? context.conditions : snapshotConditions(snapshot, context);
+    if (conditions == null) {
       return "";
     }
     const [, kind, id, field] = condition;
-    const evaluation = findCondition(conditions!, kind!, Number(id));
+    const evaluation = findCondition(conditions, kind!, Number(id));
     if (evaluation == null) {
       return `[missing condition ${kind}:${id}]`;
     }
-    return conditionField(evaluation, field as "observed" | "threshold" | "summary", context);
+    return conditionField(evaluation, field as ConditionField, context);
   }
-  if (fromTrigger) {
+  if (snapshot != null) {
     return null;
   }
 
@@ -214,7 +236,7 @@ function findCondition(
 
 function conditionField(
   evaluation: IConditionEvaluation,
-  field: "observed" | "threshold" | "summary",
+  field: ConditionField,
   context: TemplateContext,
 ): string {
   const { condition } = evaluation;
@@ -222,17 +244,17 @@ function conditionField(
     return summarize(evaluation, context);
   }
   if (condition.kind === "sensor") {
-    const value = field === "observed" ? evaluation.observedValue : condition.comparisonValue;
+    const value = field === "value" ? evaluation.observedValue : condition.comparisonValue;
     return value == null
       ? "no reading"
       : formatReading(value, condition.readingType, context.temperatureUnit);
   }
   if (condition.kind === "output") {
     const isPwm = context.lookup.output(condition.outputId)?.isPwm ?? true;
-    const value = field === "observed" ? evaluation.observedValue : condition.comparisonValue;
+    const value = field === "value" ? evaluation.observedValue : condition.comparisonValue;
     return value == null ? "no value" : formatOutput(value, isPwm);
   }
-  return field === "observed" ? (evaluation.result ? "met" : "not met") : "";
+  return field === "value" ? (evaluation.result ? "met" : "not met") : "";
 }
 
 /** One line per sensor and output condition; schedule conditions are left out. */

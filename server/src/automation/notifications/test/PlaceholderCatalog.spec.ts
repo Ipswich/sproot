@@ -39,16 +39,17 @@ describe("PlaceholderCatalog.ts", function () {
 
   it("lists the general placeholders first", function () {
     assert.deepEqual(
-      catalog.slice(0, 8).map((entry) => entry.placeholder),
+      catalog.slice(0, 9).map((entry) => entry.placeholder),
       [
         "{{automation.name}}",
         "{{state}}",
         "{{now}}",
         "{{conditions}}",
-        "{{triggeredAt}}",
-        "{{resolvedAt}}",
+        "{{trigger.time}}",
+        "{{resolve.time}}",
         "{{duration}}",
         "{{trigger.conditions}}",
+        "{{resolve.conditions}}",
       ],
     );
   });
@@ -64,7 +65,7 @@ describe("PlaceholderCatalog.ts", function () {
           group: "conditions",
         },
         {
-          placeholder: "{{condition:sensor:37.observed}}",
+          placeholder: "{{condition:sensor:37.value}}",
           label: "Bench temperature below 35.6°F: value",
           group: "conditions",
         },
@@ -74,9 +75,14 @@ describe("PlaceholderCatalog.ts", function () {
           group: "conditions",
         },
         {
-          placeholder: "{{trigger.condition:sensor:37.observed}}",
+          placeholder: "{{trigger.condition:sensor:37.value}}",
           label: "Bench temperature below 35.6°F: value when triggered",
           group: "trigger",
+        },
+        {
+          placeholder: "{{resolve.condition:sensor:37.value}}",
+          label: "Bench temperature below 35.6°F: value when resolved",
+          group: "resolve",
         },
         {
           placeholder: "{{condition:output:5.summary}}",
@@ -84,7 +90,7 @@ describe("PlaceholderCatalog.ts", function () {
           group: "conditions",
         },
         {
-          placeholder: "{{condition:output:5.observed}}",
+          placeholder: "{{condition:output:5.value}}",
           label: "Heater at least 50%: value",
           group: "conditions",
         },
@@ -94,9 +100,14 @@ describe("PlaceholderCatalog.ts", function () {
           group: "conditions",
         },
         {
-          placeholder: "{{trigger.condition:output:5.observed}}",
+          placeholder: "{{trigger.condition:output:5.value}}",
           label: "Heater at least 50%: value when triggered",
           group: "trigger",
+        },
+        {
+          placeholder: "{{resolve.condition:output:5.value}}",
+          label: "Heater at least 50%: value when resolved",
+          group: "resolve",
         },
       ],
     );

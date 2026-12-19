@@ -3,13 +3,15 @@ export const NOTIFICATION_PLACEHOLDER_GROUPS = [
   "episode",
   "conditions",
   "trigger",
+  "resolve",
   "sensors",
   "outputs",
 ] as const;
 
 /**
  * message: about the automation and event. episode: episode times. conditions: the automation's
- * conditions now. trigger: its conditions when the episode began. sensors and outputs: current values.
+ * conditions now. trigger and resolve: its conditions when the episode began and ended. sensors and
+ * outputs: current values.
  */
 export type NotificationPlaceholderGroup = (typeof NOTIFICATION_PLACEHOLDER_GROUPS)[number];
 

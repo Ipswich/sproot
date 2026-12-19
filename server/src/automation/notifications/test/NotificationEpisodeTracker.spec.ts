@@ -166,6 +166,7 @@ describe("NotificationEpisodeTracker.ts tests", () => {
       triggeredAt: at(0),
       triggerConditions: automation(5, at(0), true).conditions,
       resolvedAt: null,
+      resolveConditions: null,
     });
     assert.equal(sink.messages[0]!.automation.automationId, 5);
     assert.equal(tracker.openEpisodeFor(1)!.id, 11);
@@ -202,6 +203,7 @@ describe("NotificationEpisodeTracker.ts tests", () => {
       triggeredAt: new Date(STARTED_AT - 3_600_000),
       triggerConditions: automation(5, new Date(STARTED_AT - 3_600_000), true).conditions,
       resolvedAt: at(0),
+      resolveConditions: automation(5, at(0), false).conditions,
     });
     assert.isNull(tracker.openEpisodeFor(1));
   });

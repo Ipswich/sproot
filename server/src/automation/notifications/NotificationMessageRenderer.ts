@@ -29,7 +29,7 @@ const TITLE_PREFIX: Record<NotificationMessage["kind"], string> = {
 };
 
 export const DEFAULT_RESOLVE_CONTENT =
-  "Resolved at {{resolvedAt}}, after {{duration}}.\n{{conditions}}";
+  "Resolved at {{resolve.time}}, after {{duration}}.\n{{conditions}}";
 const DATA_UNAVAILABLE_CONTENT =
   "Sproot has no current data for {{automation.name}}, so it cannot tell whether this notification's conditions are met.\n{{conditions}}";
 const DATA_RESTORED_CONTENT = "Data for {{automation.name}} is available again.\n{{conditions}}";

@@ -1342,6 +1342,25 @@ describe("NotificationActionHandlers.ts tests", () => {
       });
     });
 
+    it("previews resolve snapshot placeholders with the current readings", async () => {
+      const preview = (body: Record<string, unknown>) =>
+        renderAsync(
+          requestFor(body, { lastEvaluation: evaluation }),
+          mockResponse,
+        ) as Promise<SuccessResponse>;
+      const body = {
+        automationId: 1,
+        subject: "Heater",
+        content: "[{{resolve.condition:output:5.value}}]",
+        resolveContent: "{{resolve.condition:output:5.value}} at {{resolve.time}}",
+      };
+
+      const triggered = await preview(body);
+      assert.equal((triggered.content?.data as { body: string }).body, "[]");
+      const resolved = await preview({ ...body, kind: "resolved" });
+      assert.match((resolved.content?.data as { body: string }).body, /^75% at \w{3} \d+, /);
+    });
+
     it("lists placeholders that refer to something missing, using the stored conditions", async () => {
       const response = (await renderAsync(
         requestFor(
@@ -1349,7 +1368,7 @@ describe("NotificationActionHandlers.ts tests", () => {
             automationId: 1,
             subject: "{{sensor:3.temperature}}",
             content: "{{output:4}} {{output:7}} {{condition:time:2.summary}}",
-            resolveContent: "{{condition:time:9.summary}} {{trigger.condition:output:5.observed}}",
+            resolveContent: "{{condition:time:9.summary}} {{trigger.condition:output:5.value}}",
           },
           { conditionIds: { output: [5], time: [2] } },
         ),

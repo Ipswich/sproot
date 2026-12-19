@@ -66,6 +66,7 @@ function context(fields: Partial<TemplateContext> = {}): TemplateContext {
       triggeredAt: TRIGGERED_AT,
       triggerConditions: conditions(sensorEvaluation(-0.5)),
       resolvedAt: null,
+      resolveConditions: null,
     },
     lookup: {
       sensor: (id) =>
@@ -89,7 +90,7 @@ describe("TemplateRenderer.ts", function () {
   it("fills in the automation, state and times", function () {
     assert.equal(
       renderTemplate(
-        "{{automation.name}} {{state}} at {{triggeredAt}} ({{now}}), {{duration}}",
+        "{{automation.name}} {{state}} at {{trigger.time}} ({{now}}), {{duration}}",
         context(),
       ),
       "Frost triggered at Dec 19, 11:32 PM PST (Dec 20, 7:53 AM PST), 8h21m",
@@ -99,7 +100,7 @@ describe("TemplateRenderer.ts", function () {
       episode: { ...context().episode!, resolvedAt: new Date("2026-12-20T09:32:00Z") },
     });
     assert.equal(
-      renderTemplate("{{state}} {{resolvedAt}} after {{duration}}", resolved),
+      renderTemplate("{{state}} {{resolve.time}} after {{duration}}", resolved),
       "resolved Dec 20, 1:32 AM PST after 2h0m",
     );
   });
@@ -107,10 +108,10 @@ describe("TemplateRenderer.ts", function () {
   it("leaves episode times empty when there is no episode", function () {
     assert.equal(
       renderTemplate(
-        "[{{triggeredAt}}][{{resolvedAt}}][{{duration}}][{{trigger.conditions}}]",
+        "[{{trigger.time}}][{{resolve.time}}][{{duration}}][{{trigger.conditions}}][{{resolve.conditions}}][{{trigger.condition:sensor:37.value}}]",
         context({ episode: null }),
       ),
-      "[][][][]",
+      "[][][][][][]",
     );
   });
 
@@ -128,21 +129,21 @@ describe("TemplateRenderer.ts", function () {
     );
   });
 
-  it("renders one condition's observed value, threshold and summary", function () {
+  it("renders one condition's value, threshold and summary", function () {
     assert.equal(
       renderTemplate(
-        "{{condition:sensor:37.observed}} / {{condition:sensor:37.threshold}} / {{condition:sensor:37.summary}}",
+        "{{condition:sensor:37.value}} / {{condition:sensor:37.threshold}} / {{condition:sensor:37.summary}}",
         context(),
       ),
       "1.25°C / 2°C / Bench temperature is 1.25°C (below 2°C)",
     );
     assert.equal(
-      renderTemplate("{{condition:output:5.summary}}; {{condition:weekday:2.observed}}", context()),
+      renderTemplate("{{condition:output:5.summary}}; {{condition:weekday:2.value}}", context()),
       "Heater is 75% (at least 50%); met",
     );
     assert.equal(
       renderTemplate(
-        "{{condition:sensor:37.observed}} / {{condition:sensor:37.summary}}",
+        "{{condition:sensor:37.value}} / {{condition:sensor:37.summary}}",
         context({ conditions: conditions(sensorEvaluation(null)) }),
       ),
       "no reading / Bench temperature has no reading (below 2°C)",
@@ -158,15 +159,44 @@ describe("TemplateRenderer.ts", function () {
 
   it("reads trigger placeholders from the episode's snapshot", function () {
     assert.equal(
-      renderTemplate("{{trigger.condition:sensor:37.observed}}; {{trigger.conditions}}", context()),
+      renderTemplate("{{trigger.condition:sensor:37.value}}; {{trigger.conditions}}", context()),
       "-0.5°C; Bench temperature is -0.5°C (below 2°C)",
+    );
+  });
+
+  it("reads resolve placeholders from the episode's resolve snapshot, empty until it resolves", function () {
+    const template =
+      "[{{resolve.condition:sensor:37.value}}][{{resolve.condition:sensor:37.summary}}][{{resolve.conditions}}]";
+    assert.equal(renderTemplate(template, context()), "[][][]");
+    assert.equal(
+      renderTemplate(
+        template,
+        context({
+          kind: "resolved",
+          episode: {
+            ...context().episode!,
+            resolvedAt: new Date("2026-12-20T09:32:00Z"),
+            resolveConditions: conditions(sensorEvaluation(2.5)),
+          },
+        }),
+      ),
+      "[2.5°C][Bench temperature is 2.5°C (below 2°C)][Bench temperature is 2.5°C (below 2°C)]",
+    );
+    assert.equal(
+      renderTemplate(
+        "{{resolve.condition:sensor:99.value}}",
+        context({
+          episode: { ...context().episode!, resolveConditions: conditions(sensorEvaluation(2.5)) },
+        }),
+      ),
+      "[missing condition sensor:99]",
     );
   });
 
   it("marks references to things that do not exist", function () {
     assert.equal(
       renderTemplate(
-        "{{sensor:99.temperature}} {{output:99}} {{condition:sensor:99.observed}}",
+        "{{sensor:99.temperature}} {{output:99}} {{condition:sensor:99.value}}",
         context(),
       ),
       "[missing sensor 99] [missing output 99] [missing condition sensor:99]",
@@ -218,8 +248,9 @@ describe("TemplateRenderer.ts", function () {
         findMissingReferences(
           [
             "{{sensor:12.temperature}} {{sensor:99.temperature}} {{ sensor:99.temperature }}",
-            "{{output:4}} {{output:98}} {{condition:sensor:3.observed}} {{condition:time:8.summary}}",
-            "{{trigger.condition:weekday:7.summary}} {{trigger.condition:output:6.observed}} {{sensor:99.temperature}}",
+            "{{output:4}} {{output:98}} {{condition:sensor:3.value}} {{condition:time:8.summary}}",
+            "{{trigger.condition:weekday:7.summary}} {{trigger.condition:output:6.value}} {{sensor:99.temperature}}",
+            "{{resolve.condition:output:5.value}} {{resolve.condition:month:9.summary}}",
           ],
           existing,
         ),
@@ -228,7 +259,8 @@ describe("TemplateRenderer.ts", function () {
           "{{ sensor:99.temperature }}",
           "{{output:98}}",
           "{{condition:time:8.summary}}",
-          "{{trigger.condition:output:6.observed}}",
+          "{{trigger.condition:output:6.value}}",
+          "{{resolve.condition:month:9.summary}}",
         ],
       );
     });
@@ -238,7 +270,8 @@ describe("TemplateRenderer.ts", function () {
         findMissingReferences(
           [
             "{{automation.name}} {{state}} {{conditions}} {{trigger.conditions}} {{duration}}",
-            "{{sensor:99.colour}} {{trigger.sensor:99.temperature}} {{weather}} {{output:x}}",
+            "{{sensor:99.colour}} {{trigger.sensor:99.temperature}} {{resolve.output:99}} {{weather}}",
+            "{{output:x}} {{resolve.time}} {{resolve.conditions}} {{condition:sensor:3.observed}}",
             "",
           ],
           existing,
