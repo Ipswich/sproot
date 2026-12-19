@@ -1,5 +1,6 @@
 import { getKnexConfigForEnvironment } from "../knexfile";
 import knex, { Knex } from "knex";
+import type { StartupTrace } from "../telemetry/Startup";
 
 const ADMIN_DATABASE_NAME = "postgres";
 const UPDATABLE_EXTENSIONS = ["timescaledb", "timescaledb_toolkit"];
@@ -23,6 +24,8 @@ export type KnexConnectionOptions = {
   ensureDatabase?: boolean;
   runMigrations?: boolean;
   runSeeds?: boolean;
+  /** Records each step of connecting as a step of the server's startup. */
+  startup?: Pick<StartupTrace, "stepAsync">;
 };
 
 export async function getKnexConnectionAsync(options: KnexConnectionOptions = {}): Promise<Knex> {
@@ -30,25 +33,27 @@ export async function getKnexConnectionAsync(options: KnexConnectionOptions = {}
   if (!config) {
     throw new Error("Invalid NODE_ENV, could not find knex configuration.");
   }
-  const mergedOptions: Required<KnexConnectionOptions> = {
+  const mergedOptions: Required<Omit<KnexConnectionOptions, "startup">> = {
     ensureDatabase: options.ensureDatabase ?? true,
     runMigrations: options.runMigrations ?? true,
     runSeeds: options.runSeeds ?? true,
   };
+  const stepAsync = <T>(step: string, fn: () => Promise<T>): Promise<T> =>
+    options.startup ? options.startup.stepAsync(step, fn) : fn();
 
   if (mergedOptions.ensureDatabase) {
-    await refreshCollationVersionsAsync(config);
-    await createDatabaseIfNotExistsAsync(config);
+    await stepAsync("collation refresh", () => refreshCollationVersionsAsync(config));
+    await stepAsync("database creation", () => createDatabaseIfNotExistsAsync(config));
   }
 
   if (mergedOptions.runMigrations) {
-    await updateExtensionsAsync(config);
+    await stepAsync("extension updates", () => updateExtensionsAsync(config));
   }
 
   const connection = knex(config);
   try {
     if (mergedOptions.runMigrations) {
-      await connection.migrate.latest();
+      await stepAsync("migrations", () => connection.migrate.latest());
     }
 
     if (mergedOptions.runSeeds) {

@@ -5,6 +5,8 @@ configDotenv({ path: [".env", ".env.development"] });
 import { startTelemetry } from "./telemetry/Telemetry";
 // Starts before the imports below so instrumentation can patch modules as they are first required.
 const telemetry = startTelemetry();
+import { currentTime, StartupTrace } from "./telemetry/Startup";
+const telemetryStartedAt = currentTime();
 import bcrypt from "bcrypt";
 import cookieParser from "cookie-parser";
 import cors from "cors";
@@ -49,7 +51,12 @@ import { TimeExpressionResolver } from "./automation/conditions/TimeExpressionRe
 import { DebugLoggingService } from "./system/DebugLoggingService";
 import { disposeAppAsync } from "./system/AppDisposal";
 
-export default async function setupAsync(): Promise<Express> {
+/** Builds the app, recording each step on `startup`. The caller ends `startup` once it listens. */
+export default async function setupAsync(
+  startup: StartupTrace = new StartupTrace(),
+): Promise<Express> {
+  startup.recordStep("telemetry", performance.timeOrigin, telemetryStartedAt);
+  startup.recordStep("modules", telemetryStartedAt);
   const app = express();
   const { logger, debugLoggingController } = setupLogger(app);
   const profiler = logger.startTimer();
@@ -59,19 +66,21 @@ export default async function setupAsync(): Promise<Express> {
     app.set(DI_KEYS.Telemetry, telemetry);
     logger.info(`Exporting telemetry to ${process.env["OTEL_EXPORTER_OTLP_ENDPOINT"]}`);
   }
-  const profilingResult = await startProfilingAsync();
-  if (profilingResult && "profiling" in profilingResult) {
-    app.set(DI_KEYS.Profiling, profilingResult.profiling);
-    logger.info(`Sending profiles to ${profilingResult.profiling.serverAddress}`);
-  } else if (profilingResult) {
-    logger.error("Could not start profiling", { err: profilingResult.error });
-  }
-  const knexConnection = await getKnexConnectionAsync();
-  app.set(DI_KEYS.KnexConnection, knexConnection);
 
   try {
-    await initializeServicesAsync(app, knexConnection, logger, debugLoggingController);
+    const profilingResult = await startup.stepAsync("profiling", () => startProfilingAsync());
+    if (profilingResult && "profiling" in profilingResult) {
+      app.set(DI_KEYS.Profiling, profilingResult.profiling);
+      logger.info(`Sending profiles to ${profilingResult.profiling.serverAddress}`);
+    } else if (profilingResult) {
+      logger.error("Could not start profiling", { err: profilingResult.error });
+    }
+    const knexConnection = await getKnexConnectionAsync({ startup });
+    app.set(DI_KEYS.KnexConnection, knexConnection);
+
+    await initializeServicesAsync(app, knexConnection, logger, debugLoggingController, startup);
   } catch (error) {
+    startup.fail(error);
     await disposeAppAsync(app);
     throw error;
   }
@@ -89,11 +98,12 @@ async function initializeServicesAsync(
   knexConnection: Knex,
   logger: winston.Logger,
   debugLoggingController: DebugLoggingController,
+  startup: StartupTrace,
 ): Promise<void> {
   const sprootDB = new SprootDB(knexConnection);
   app.set(DI_KEYS.SprootDB, sprootDB);
 
-  await defaultUserCheck(sprootDB, logger);
+  await startup.stepAsync("default user", () => defaultUserCheck(sprootDB, logger));
 
   const eventBus = new MemoryEventBus(logger);
   app.set(DI_KEYS.EventBus, eventBus);
@@ -105,11 +115,13 @@ async function initializeServicesAsync(
   const mdnsService = new MdnsService(logger);
   app.set(DI_KEYS.MdnsService, mdnsService);
 
-  const esp32Connections = await new ESP32ConnectionRegistry(
-    sprootDB.subcontrollers,
-    (hostName) => mdnsService.getIPAddressByHostName(hostName),
-    logger,
-  ).initializeAsync();
+  const esp32Connections = await startup.stepAsync("esp32 registry", () =>
+    new ESP32ConnectionRegistry(
+      sprootDB.subcontrollers,
+      (hostName) => mdnsService.getIPAddressByHostName(hostName),
+      logger,
+    ).initializeAsync(),
+  );
   app.set(DI_KEYS.ESP32Connections, esp32Connections);
 
   const journalService = new JournalService(sprootDB.journals as IJournalRepository);
@@ -121,72 +133,74 @@ async function initializeServicesAsync(
   const settingsService = new SettingsService(sprootDB, retentionService, eventBus);
   app.set(DI_KEYS.SettingsService, settingsService);
 
-  await settingsService.syncDefaultsAsync();
-  const debugLoggingService = await DebugLoggingService.createInstanceAsync(
-    sprootDB.settings,
-    eventBus,
-    debugLoggingController,
-    logger,
-  );
-  app.set(DI_KEYS.DebugLoggingService, debugLoggingService);
+  const timeExpressionResolver = await startup.stepAsync("settings", async () => {
+    await settingsService.syncDefaultsAsync();
+    const debugLoggingService = await DebugLoggingService.createInstanceAsync(
+      sprootDB.settings,
+      eventBus,
+      debugLoggingController,
+      logger,
+    );
+    app.set(DI_KEYS.DebugLoggingService, debugLoggingService);
 
-  const timeExpressionResolver = await TimeExpressionResolver.createInstanceAsync(
-    sprootDB.settings,
-    eventBus,
-  );
+    return TimeExpressionResolver.createInstanceAsync(sprootDB.settings, eventBus);
+  });
 
   logger.info("Creating sensor and output lists. . .");
-  const sensorList = await SensorList.createInstanceAsync(
-    eventBus,
-    sprootDB.sensors,
-    sprootDB.subcontrollers,
-    esp32Connections,
-    Constants.MAX_CACHE_SIZE,
-    Constants.INITIAL_CACHE_LOOKBACK,
-    Constants.CACHE_BUCKET_MINUTES,
-    logger,
+  const sensorList = await startup.stepAsync("sensors", () =>
+    SensorList.createInstanceAsync(
+      eventBus,
+      sprootDB.sensors,
+      sprootDB.subcontrollers,
+      esp32Connections,
+      Constants.MAX_CACHE_SIZE,
+      Constants.INITIAL_CACHE_LOOKBACK,
+      Constants.CACHE_BUCKET_MINUTES,
+      logger,
+    ),
   );
   app.set(DI_KEYS.SensorList, sensorList);
-  const outputList = await OutputList.createInstanceAsync(
-    eventBus,
-    sprootDB.outputs,
-    sprootDB.automations.actions.output,
-    sprootDB.subcontrollers,
-    esp32Connections,
-    Constants.MAX_CACHE_SIZE,
-    Constants.INITIAL_CACHE_LOOKBACK,
-    Constants.CACHE_BUCKET_MINUTES,
-    logger,
+  const outputList = await startup.stepAsync("outputs", () =>
+    OutputList.createInstanceAsync(
+      eventBus,
+      sprootDB.outputs,
+      sprootDB.automations.actions.output,
+      sprootDB.subcontrollers,
+      esp32Connections,
+      Constants.MAX_CACHE_SIZE,
+      Constants.INITIAL_CACHE_LOOKBACK,
+      Constants.CACHE_BUCKET_MINUTES,
+      logger,
+    ),
   );
   app.set(DI_KEYS.OutputList, outputList);
 
-  const automationService = await AutomationService.createInstanceAsync(
-    sprootDB.automations,
-    eventBus,
-    sensorList,
-    outputList,
-    timeExpressionResolver,
-    logger,
-  );
-  app.set(DI_KEYS.AutomationService, automationService);
+  const automationService = await startup.stepAsync("automations", async () => {
+    const service = await AutomationService.createInstanceAsync(
+      sprootDB.automations,
+      eventBus,
+      sensorList,
+      outputList,
+      timeExpressionResolver,
+      logger,
+    );
+    app.set(DI_KEYS.AutomationService, service);
 
-  const notificationActionManager = await NotificationActionManager.createInstanceAsync(
-    sprootDB.automations.actions.notification,
-    eventBus,
-    logger,
-  );
-  app.set(DI_KEYS.NotificationActionManager, notificationActionManager);
+    const notificationActionManager = await NotificationActionManager.createInstanceAsync(
+      sprootDB.automations.actions.notification,
+      eventBus,
+      logger,
+    );
+    app.set(DI_KEYS.NotificationActionManager, notificationActionManager);
+    return service;
+  });
 
   logger.info("Creating camera manager. . .");
-  const cameraManager = await CameraManager.createInstanceAsync(
-    eventBus,
-    sprootDB.camera,
-    timeExpressionResolver,
-    logger,
+  const cameraManager = await startup.stepAsync("camera", () =>
+    CameraManager.createInstanceAsync(eventBus, sprootDB.camera, timeExpressionResolver, logger),
   );
   app.set(DI_KEYS.CameraManager, cameraManager);
 
-  console.log("Sproot server listening on port 3000!");
   const systemStatusMonitor = new SystemStatusMonitor(
     cameraManager,
     sprootDB.system,
@@ -216,7 +230,7 @@ async function initializeServicesAsync(
   // API v2 handlers
   ApiRootV2(app);
 
-  await retentionService.reconcileAllAsync();
+  await startup.stepAsync("retention", () => retentionService.reconcileAllAsync());
 }
 
 export async function gracefulHaltAsync(

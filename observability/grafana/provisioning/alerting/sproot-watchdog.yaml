@@ -1,0 +1,64 @@
+# An alert that always fires, sent about every 5 minutes to an external heartbeat service, which
+# alerts when the notifications stop. That happens when Grafana, its Prometheus or its
+# notifications stop working, which no rule inside Grafana can report. Grafana reads the heartbeat
+# URL from the SPROOT_HEARTBEAT_URL environment variable.
+#
+# Notifications go out on group_interval ticks once repeat_interval has passed, so a 4 minute
+# repeat interval sends one on every fifth tick.
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: Sproot heartbeat
+    receivers:
+      - uid: sproot-heartbeat
+        type: webhook
+        # A resolved notification would also reach the URL and count as a heartbeat.
+        disableResolveMessage: true
+        settings:
+          url: $SPROOT_HEARTBEAT_URL
+          httpMethod: POST
+
+groups:
+  - orgId: 1
+    name: Sproot watchdog
+    folder: Sproot
+    interval: 1m
+    rules:
+      - uid: sproot-watchdog
+        title: Sproot watchdog
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: vector(1)
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]
+        noDataState: OK
+        execErrState: OK
+        for: 0s
+        annotations:
+          summary: "Always firing, so the heartbeat service hears from Grafana every 5 minutes."
+          description: "If the heartbeat service stops hearing from it, Grafana, its Prometheus or its notifications have stopped working, and Sproot's other alerts cannot fire."
+        labels:
+          severity: none
+        notification_settings:
+          receiver: Sproot heartbeat
+          group_wait: 0s
+          group_interval: 1m
+          repeat_interval: 4m
+        isPaused: false

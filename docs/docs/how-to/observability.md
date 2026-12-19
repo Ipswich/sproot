@@ -72,7 +72,9 @@ The **Sproot server** dashboard, in the Sproot folder, starts with a row of head
 
 The ESP32 panels in the sensors and outputs section show each subcontroller's connection state, how long requests to it take, the requests that failed and why, and how often its host name failed to resolve over mDNS. The **ESP32 firmware versions** table lists the firmware each subcontroller reported when it last connected, so you can see which ones still need an update.
 
-To dig into a slow request or a failure, open **Explore** in Grafana, choose the Tempo data source and search for the `sproot-server` or `sproot-client` service. Errors in the browser appear there too, as `browser.exception` spans from `sproot-client`. The server's and camera's logs are in the Loki data source, under `sproot-server` and `sproot-camera`.
+To dig into a slow request or a failure, open **Explore** in Grafana, choose the Tempo data source and search for the `sproot-server` or `sproot-client` service. Errors in the browser appear there too, as `browser.exception` spans from `sproot-client`. The server's and camera's logs are in the Loki data source, under `sproot-server` and `sproot-camera`. The gateway sends traces but not logs; its access log is in its container's output, which `docker compose logs gateway` shows.
+
+The **Recent startups** table, in the database and storage section, lists each time the server started and how long it took to start serving. Open one to see how long each step took, such as the database migrations, loading the sensors and outputs, or connecting to the camera.
 
 ### Why an automation did or didn't run
 
@@ -110,11 +112,27 @@ The alert rules, also in the Sproot folder, each watch for something you would n
 
 Firing alerts show under **Alerting** in Grafana. To be notified, add a contact point (email, Discord, a phone app and so on) under **Alerting → Contact points** and point the default notification policy at it.
 
+### Know when Grafana stops
+
+The alerts run inside Grafana, so if the computer running Grafana goes down, or Grafana can no longer send notifications, nothing tells you. To cover that, Grafana can send a heartbeat every 5 minutes to an outside service that alerts you when the heartbeats stop, such as [Healthchecks.io](https://healthchecks.io/). The service must accept a `POST` request to a URL it gives you.
+
+1. In the heartbeat service, create a check with a period of 5 minutes and a grace time of at least 5 minutes, and copy its URL.
+2. Add these two lines to the `docker run` command that starts the backend, and start it again:
+
+   ```bash
+   -e SPROOT_HEARTBEAT_URL=<the check's URL> \
+   -v "$PWD/observability/grafana/provisioning/alerting/sproot-watchdog.yaml:/otel-lgtm/grafana/conf/provisioning/alerting/sproot-watchdog.yaml:ro" \
+   ```
+
+This adds a **Sproot watchdog** alert that is always firing, and a **Sproot heartbeat** contact point that it goes to directly, every 5 minutes. It shows as firing in Grafana; that is expected. It does not reach your other contact points. The check then fails if Grafana, the Prometheus it reads, or its notifications stop working.
+
+Keep the URL out of files you share: anyone who has it can send heartbeats for your check.
+
 ## Using your own Grafana
 
 If you already run Grafana, Prometheus, Tempo and Loki, you can use the same files:
 
 - **Dashboard**: import `observability/grafana/dashboards/sproot-server.json` under **Dashboards → New → Import**, or mount the folder and the dashboard provisioning file as in the command above, at your Grafana's provisioning path (usually `/etc/grafana/provisioning`).
-- **Alert rules**: mount `observability/grafana/provisioning/alerting/sproot.yaml` in your provisioning folder's `alerting` folder. The rules read the Prometheus data source whose uid is `prometheus`; if yours has a different uid, change `datasourceUid` in the file.
+- **Alert rules**: mount `observability/grafana/provisioning/alerting/sproot.yaml` in your provisioning folder's `alerting` folder, and `sproot-watchdog.yaml` too if you set `SPROOT_HEARTBEAT_URL` in Grafana's environment. The rules read the Prometheus data source whose uid is `prometheus`; if yours has a different uid, change `datasourceUid` in the file.
 
 Sproot sends its metrics over OTLP, so Prometheus needs its OTLP receiver turned on (`--web.enable-otlp-receiver`), or an OpenTelemetry Collector in front of it. The dashboard and alerts use the names Prometheus gives OTLP metrics by default, with units added, such as `http_server_request_duration_seconds`.
