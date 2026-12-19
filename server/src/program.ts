@@ -2,6 +2,9 @@ import { configDotenv } from "dotenv";
 // Runs before the imports below because some of them read process.env as they load. dotenv keeps
 // the first file that defines a key, so a local .env overrides the committed template.
 configDotenv({ path: [".env", ".env.development"] });
+import { startTelemetry } from "./telemetry/Telemetry";
+// Starts before the imports below so instrumentation can patch modules as they are first required.
+const telemetry = startTelemetry();
 import bcrypt from "bcrypt";
 import cookieParser from "cookie-parser";
 import cors from "cors";
@@ -17,8 +20,10 @@ import { SDBUser } from "@sproot/common/database/SDBUser";
 import { SensorList } from "./sensors/list/SensorList";
 import { OutputList } from "./outputs/list/OutputList";
 import { DI_KEYS } from "./utils/DependencyInjectionConstants";
+import { startProfilingAsync } from "./telemetry/Profiling";
 import setupLogger from "./logger";
 import ApiRootV2 from "./api/v2/ApiRootV2";
+import { REQUEST_ID_HEADER } from "./api/v2/middleware/DefaultResponseProperties";
 import { AutomationService } from "./automation/AutomationService";
 
 import { CameraManager } from "./camera/CameraManager";
@@ -50,6 +55,17 @@ export default async function setupAsync(): Promise<Express> {
   const profiler = logger.startTimer();
   logger.info("Initializing sproot app. . .");
   app.set(DI_KEYS.Logger, logger);
+  if (telemetry) {
+    app.set(DI_KEYS.Telemetry, telemetry);
+    logger.info(`Exporting telemetry to ${process.env["OTEL_EXPORTER_OTLP_ENDPOINT"]}`);
+  }
+  const profilingResult = await startProfilingAsync();
+  if (profilingResult && "profiling" in profilingResult) {
+    app.set(DI_KEYS.Profiling, profilingResult.profiling);
+    logger.info(`Sending profiles to ${profilingResult.profiling.serverAddress}`);
+  } else if (profilingResult) {
+    logger.error(`Could not start profiling: ${profilingResult.error}`);
+  }
   const knexConnection = await getKnexConnectionAsync();
   app.set(DI_KEYS.KnexConnection, knexConnection);
 
@@ -193,7 +209,7 @@ async function initializeServicesAsync(
   );
   app.set(DI_KEYS.HistoryPurgeCronJob, historyPurgeCronJob);
 
-  app.use(cors());
+  app.use(cors({ exposedHeaders: [REQUEST_ID_HEADER] }));
   app.use(cookieParser());
   app.use(express.json());
 

@@ -2,7 +2,7 @@ import { assert } from "chai";
 import { get as httpGet } from "http";
 import sinon from "sinon";
 import request from "supertest";
-import { validateMiddlewareValues } from "../utils";
+import { validateMiddlewareValues, validateRequestIdHeader } from "../utils";
 import { app, server, baseUrl } from "../setup";
 import fs from "fs";
 import { PassThrough, Readable } from "stream";
@@ -262,7 +262,7 @@ describe("API Tests", function () {
     describe("GET", () => {
       it("should return 200 and the latest image", async () => {
         const response = await request(server).get("/api/v2/camera/1/latest-image").expect(200);
-        validateMiddlewareValues(response);
+        validateRequestIdHeader(response);
         assert.equal(response.headers["content-type"], "image/jpeg");
         assert.isNotNull(response.body);
       });
@@ -279,7 +279,7 @@ describe("API Tests", function () {
           .expect(200);
 
         try {
-          validateMiddlewareValues(response);
+          validateRequestIdHeader(response);
           assert.equal(response.headers["content-type"], "image/jpeg");
           assert.isTrue(captureLatestImageAsyncStub.calledOnceWithExactly(1));
         } finally {
@@ -307,7 +307,7 @@ describe("API Tests", function () {
           .expect(200);
 
         try {
-          validateMiddlewareValues(response);
+          validateRequestIdHeader(response);
           assert.equal(response.headers["content-type"], "image/jpeg");
           assert.isTrue(
             fetchStub.calledOnceWithExactly("http://camera:3002/capture", { method: "GET" }),
@@ -355,7 +355,7 @@ describe("API Tests", function () {
           const response = await request(server)
             .get("/api/v2/camera/1/timelapse/archive")
             .expect(200);
-          validateMiddlewareValues(response);
+          validateRequestIdHeader(response);
           assert.equal(response.headers["content-type"], "application/x-tar");
           assert.isNotNull(response.body);
         });

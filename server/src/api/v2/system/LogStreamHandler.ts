@@ -3,6 +3,7 @@ import { DI_KEYS } from "../../../utils/DependencyInjectionConstants";
 import { Events } from "../../../eventbus/events/Events";
 import { IEventBus } from "../../../eventbus/IEventBus";
 import { LogHistoryService } from "../../../system/LogHistoryService";
+import { trackOpenStream } from "../../../telemetry/Streams";
 
 function safeWrite(res: Response, data: string): void {
   if (res.writableEnded) return;
@@ -19,6 +20,7 @@ export function logStreamHandler(req: Request, res: Response): void {
   res.setHeader("Connection", "keep-alive");
   res.setHeader("X-Accel-Buffering", "no");
   res.flushHeaders();
+  trackOpenStream(res, "log");
 
   // Track history event IDs to avoid duplicates during history→live transition.
   const historyEventIds = new Set<string>();

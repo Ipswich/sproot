@@ -26,6 +26,11 @@ COPY ./camera/requirements.txt ./requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY ./camera/server.py ./server.py
+COPY ./camera/telemetry.py ./telemetry.py
+
+# Release builds pass the version, which telemetry reports as service.version.
+ARG SPROOT_VERSION=""
+ENV SPROOT_VERSION=${SPROOT_VERSION}
 
 EXPOSE 3002
 

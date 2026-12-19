@@ -1,0 +1,11 @@
+# Loads the dashboards in observability/grafana/dashboards, mounted at the path below.
+apiVersion: 1
+
+providers:
+  - name: Sproot
+    folder: Sproot
+    type: file
+    disableDeletion: false
+    allowUiUpdates: false
+    options:
+      path: /etc/grafana/dashboards/sproot

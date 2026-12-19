@@ -1,4 +1,4 @@
-import { OutputBase } from "./base/OutputBase";
+import { OutputBase, outputLogFields } from "./base/OutputBase";
 import { SDBOutput } from "@sproot/common/database/SDBOutput";
 import { SDBSubcontroller } from "@sproot/common/database/SDBSubcontroller";
 import type { IOutputsRepository } from "../database/repositories/outputs/IOutputsRepository";
@@ -54,7 +54,10 @@ class ESP32_PCA9685 extends MultiOutputBase {
 
   async createOutputAsync(output: SDBOutput): Promise<OutputBase | undefined> {
     if (output.subcontrollerId == undefined) {
-      this.logger.error(`ESP32_PCA9685 Output ${output.id} is missing subcontrollerId.`);
+      this.logger.error(
+        `ESP32_PCA9685 Output ${output.id} is missing subcontrollerId.`,
+        outputLogFields(output),
+      );
       return undefined;
     }
     const subcontroller = (await this.subcontrollersRepository.getAllAsync()).find(
@@ -63,6 +66,7 @@ class ESP32_PCA9685 extends MultiOutputBase {
     if (subcontroller == null) {
       this.logger.error(
         `ESP32_PCA9685 Output ${output.id} references non-existent subcontrollerId ${output.subcontrollerId}.`,
+        outputLogFields(output),
       );
       return undefined;
     }
@@ -146,6 +150,7 @@ class ESP32_PCA9685 extends MultiOutputBase {
       if (!(error instanceof ESP32RequestError && error.code === "unknown_op")) {
         this.logger.warn(
           `Failed to clear the failsafe values on subcontroller ${subcontrollerId}. ${error}`,
+          { "sproot.subcontroller.id": subcontrollerId, err: error },
         );
       }
     }
@@ -178,6 +183,7 @@ class ESP32_PCA9685Output extends OutputBase {
     ) {
       this.logger.warn(
         `PCA9685 ${this.outputData.address} on ${this.subcontroller.name} reset; sending output ${this.id} again.`,
+        this.logFields,
       );
       void this.resyncAsync();
     }
@@ -255,7 +261,10 @@ class ESP32_PCA9685Output extends OutputBase {
     try {
       this.#pinNumber();
     } catch (error) {
-      this.logger.error(`Cannot resync ESP32 output ${this.id}. ${error}`);
+      this.logger.error(`Cannot resync ESP32 output ${this.id}. ${error}`, {
+        ...this.logFields,
+        err: error,
+      });
       return;
     }
     let delayMs = RESYNC_INITIAL_DELAY_MS;
@@ -271,7 +280,10 @@ class ESP32_PCA9685Output extends OutputBase {
       if (this.#disposed || generation !== this.#resyncGeneration || !this.#isConnected()) {
         return;
       }
-      this.logger.info(`Retrying the resync of ESP32 output ${this.id} after ${delayMs} ms.`);
+      this.logger.info(
+        `Retrying the resync of ESP32 output ${this.id} after ${delayMs} ms.`,
+        this.logFields,
+      );
       delayMs = Math.min(delayMs * 2, RESYNC_MAX_DELAY_MS);
     }
   }
@@ -280,7 +292,10 @@ class ESP32_PCA9685Output extends OutputBase {
     super.updateFailsafeValue(failsafeValue);
     if (this.#isConnected()) {
       this.#sendFailsafeAsync(this.#deviceFailsafeValue()).catch((error) =>
-        this.logger.error(`Failed to send the failsafe value of output ${this.id}. ${error}`),
+        this.logger.error(`Failed to send the failsafe value of output ${this.id}. ${error}`, {
+          ...this.logFields,
+          err: error,
+        }),
       );
     }
   }
@@ -295,7 +310,10 @@ class ESP32_PCA9685Output extends OutputBase {
       await this.#setPCA9685ValueAsync(0);
       await this.#sendFailsafeAsync(null);
     } catch (error) {
-      this.logger.warn(`Failed to turn off PCA9685 output ${this.outputData.id}. ${error}`);
+      this.logger.warn(`Failed to turn off PCA9685 output ${this.outputData.id}. ${error}`, {
+        ...this.logFields,
+        err: error,
+      });
     }
   }
 
@@ -304,7 +322,10 @@ class ESP32_PCA9685Output extends OutputBase {
       await this.#sendFailsafeAsync(this.#deviceFailsafeValue());
     } catch (error) {
       if (!(error instanceof ESP32RequestError && error.code === "unknown_op")) {
-        this.logger.error(`Failed to send the failsafe value of output ${this.id}. ${error}`);
+        this.logger.error(`Failed to send the failsafe value of output ${this.id}. ${error}`, {
+          ...this.logFields,
+          err: error,
+        });
         return false;
       }
     }

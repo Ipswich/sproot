@@ -418,4 +418,56 @@ describe("SensorList.ts tests", function () {
       },
     ]);
   });
+
+  describe("updateDataStoresAsync", function () {
+    it("resolves once every sensor has written its readings", async function () {
+      const esp32Connections = sinon.createStubInstance(ESP32ConnectionRegistry);
+      sinon
+        .stub(mockSensorsRepo, "getAllAsync")
+        .resolves([
+          { id: 1, name: "one", model: "BME280", address: "0x76" } as SDBSensor,
+          { id: 2, name: "two", model: "BME280", address: "0x77" } as SDBSensor,
+        ]);
+      const logger = {
+        info: () => {},
+        error: () => {},
+        debug: () => {},
+        startTimer: () => ({ done: () => {} }),
+      } as unknown as winston.Logger;
+      await using sensorList = await SensorList.createInstanceAsync(
+        new MemoryEventBus(logger),
+        mockSensorsRepo,
+        mockSubcontrollersRepo,
+        esp32Connections,
+        5,
+        5,
+        5,
+        logger,
+      );
+      const writes = Object.values(sensorList.sensors).map((sensor) => {
+        let finish!: () => void;
+        sinon.stub(sensor, "updateDataStoresAsync").returns(
+          new Promise<void>((resolve) => {
+            finish = resolve;
+          }),
+        );
+        return () => finish();
+      });
+      assert.lengthOf(writes, 2);
+      let done = false;
+
+      const update = sensorList.updateDataStoresAsync().then(() => {
+        done = true;
+      });
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.isFalse(done);
+      writes[0]!();
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.isFalse(done);
+      writes[1]!();
+      await update;
+
+      assert.isTrue(done);
+    });
+  });
 });

@@ -85,6 +85,7 @@ export class ESP32_CapacitiveMoistureSensor extends SensorBase {
       if (isNaN(normalizedReading)) {
         this.logger.error(
           `${this.model} { id: ${this.id} } returned an invalid reading: { raw: ${rawReading}, normalized: ${normalizedReading} }`,
+          this.logFields,
         );
         return;
       }
@@ -92,7 +93,10 @@ export class ESP32_CapacitiveMoistureSensor extends SensorBase {
       this.lastReading[ReadingType.moisture] = String(normalizedReading);
       this.lastReadingTime = new Date();
     } catch (error) {
-      this.logger.error(`Failed to read ${this.model} { id: ${this.id} }. ${error}`);
+      this.logger.error(`Failed to read ${this.model} { id: ${this.id} }. ${error}`, {
+        ...this.logFields,
+        err: error,
+      });
     }
   }
 

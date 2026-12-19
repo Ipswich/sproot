@@ -161,11 +161,13 @@ describe("ESP32_BME280.ts tests", function () {
       logger,
     );
 
+    assert.isNull(bme280Sensor!.lastReadingTime);
     await bme280Sensor!.takeReadingAsync();
 
     assert.isTrue(
       esp32Connections.requestAsync.calledOnceWith(1, "bme280Read", { address: "0x76" }),
     );
+    assert.instanceOf(bme280Sensor!.lastReadingTime, Date);
     assert.equal(
       bme280Sensor!.lastReading[ReadingType.temperature],
       String(mockReading.readings.temperature),
@@ -194,9 +196,19 @@ describe("ESP32_BME280.ts tests", function () {
     esp32Connections.requestAsync.rejects(new ESP32RequestError("not_found", "no BME280 at 0x76"));
 
     await bme280Sensor2!.takeReadingAsync();
+    assert.isNull(bme280Sensor2!.lastReadingTime);
     assert.isUndefined(bme280Sensor2!.lastReading[ReadingType.temperature]);
     assert.isUndefined(bme280Sensor2!.lastReading[ReadingType.humidity]);
     assert.isUndefined(bme280Sensor2!.lastReading[ReadingType.pressure]);
     assert.isTrue(loggerSpy.calledOnce);
+    assert.isTrue(
+      loggerSpy.calledWith(sinon.match("Failed to read ESP32_BME280 sensor 1."), {
+        "sproot.sensor.id": 1,
+        "sproot.sensor.model": "ESP32_BME280",
+        "sproot.sensor.address": "0x76",
+        "sproot.subcontroller.id": 1,
+        err: sinon.match.instanceOf(Error),
+      }),
+    );
   });
 });

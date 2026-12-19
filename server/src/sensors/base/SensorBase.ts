@@ -6,6 +6,22 @@ import { ReadingType, Units } from "@sproot/common/sensors/ReadingType";
 import winston from "winston";
 import { SensorCache } from "./SensorCache";
 import { Models } from "@sproot/common/sensors/Models";
+import { Outcome, recordSensorRead, startDurationTimer } from "../../telemetry/Metrics";
+import { detachFromTrace } from "../../telemetry/Spans";
+
+/** Fields that identify a sensor in structured logs. */
+export function sensorLogFields(
+  sensor: Pick<SDBSensor, "id" | "model" | "address" | "subcontrollerId">,
+): Record<string, string | number> {
+  return {
+    "sproot.sensor.id": sensor.id,
+    "sproot.sensor.model": sensor.model,
+    ...(sensor.address != null ? { "sproot.sensor.address": sensor.address } : {}),
+    ...(sensor.subcontrollerId != null
+      ? { "sproot.subcontroller.id": sensor.subcontrollerId }
+      : {}),
+  };
+}
 
 export abstract class SensorBase implements ISensorBase, AsyncDisposable {
   readonly id: number;
@@ -66,24 +82,38 @@ export abstract class SensorBase implements ISensorBase, AsyncDisposable {
     const profiler = this.logger.startTimer();
     try {
       await this.initializeCacheAsync();
-      this.#updateInterval = setInterval(async () => {
-        // If we're already taking a reading, skip this interval
-        if (this.#isTakingReading) {
-          return null;
-        }
-        this.#isTakingReading = true;
-        try {
-          await this.takeReadingAsync();
-        } catch (err) {
-          this.logger.error(
-            `Error taking reading for sensor {${this.model}, id: ${this.id}, address: ${this.address}}. ${err}`,
-          );
-        } finally {
-          this.#isTakingReading = false;
-        }
-      }, maxSensorReadTime);
+      this.#updateInterval = detachFromTrace(() =>
+        setInterval(async () => {
+          // If we're already taking a reading, skip this interval
+          if (this.#isTakingReading) {
+            return null;
+          }
+          this.#isTakingReading = true;
+          const previousReadingTime = this.lastReadingTime;
+          const elapsedSeconds = startDurationTimer();
+          let outcome: Outcome = "failure";
+          try {
+            await this.takeReadingAsync();
+            // Sensors log their own read failures, and set lastReadingTime only after a good read.
+            if (this.lastReadingTime !== previousReadingTime) {
+              outcome = "success";
+            }
+          } catch (err) {
+            this.logger.error(
+              `Error taking reading for sensor {${this.model}, id: ${this.id}, address: ${this.address}}. ${err}`,
+              { ...this.logFields, err },
+            );
+          } finally {
+            recordSensorRead(this, elapsedSeconds(), outcome);
+            this.#isTakingReading = false;
+          }
+        }, maxSensorReadTime),
+      );
     } catch (err) {
-      this.logger.error(`Failed to create ${this.model} sensor ${this.id}. ${err}`);
+      this.logger.error(`Failed to create ${this.model} sensor ${this.id}. ${err}`, {
+        ...this.logFields,
+        err,
+      });
       return null;
     } finally {
       profiler.done({
@@ -92,6 +122,10 @@ export abstract class SensorBase implements ISensorBase, AsyncDisposable {
       });
     }
     return this;
+  }
+
+  get logFields(): Record<string, string | number> {
+    return sensorLogFields(this);
   }
 
   updateName(name: string): void {
@@ -171,7 +205,10 @@ export abstract class SensorBase implements ISensorBase, AsyncDisposable {
     try {
       await this.sensorsRepository.addSensorReadingAsync(this);
     } catch (error) {
-      this.logger.error(`Error adding reading to database for sensor ${this.id}: ${error}`);
+      this.logger.error(`Error adding reading to database for sensor ${this.id}: ${error}`, {
+        ...this.logFields,
+        err: error,
+      });
     }
   };
 

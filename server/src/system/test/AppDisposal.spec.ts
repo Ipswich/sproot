@@ -126,4 +126,58 @@ describe("AppDisposal", () => {
     assert.isTrue(sensorList[Symbol.asyncDispose].notCalled);
     assert.isTrue(knexConnection.destroy.calledOnce);
   });
+
+  it("shuts telemetry down after the database closes", async () => {
+    const outputList = createAsyncDisposable();
+    const telemetry = { shutdown: sinon.stub().resolves() };
+    app.set(DI_KEYS.OutputList, outputList);
+    app.set(DI_KEYS.KnexConnection, knexConnection);
+    app.set(DI_KEYS.Telemetry, telemetry);
+
+    await disposeAppAsync(app);
+
+    assert.isTrue(telemetry.shutdown.calledOnce);
+    assert.isTrue(telemetry.shutdown.calledAfter(outputList[Symbol.asyncDispose]));
+    assert.isTrue(telemetry.shutdown.calledAfter(knexConnection.destroy));
+  });
+
+  it("shuts telemetry down after a failed disposal", async () => {
+    const telemetry = { shutdown: sinon.stub().resolves() };
+    app.set(DI_KEYS.Logger, { error: sinon.stub() });
+    app.set(DI_KEYS.CameraManager, {
+      [Symbol.asyncDispose]: sinon.stub().rejects(new Error("camera failed to stop")),
+    });
+    app.set(DI_KEYS.Telemetry, telemetry);
+
+    await disposeAppAsync(app);
+
+    assert.isTrue(telemetry.shutdown.calledOnce);
+  });
+
+  it("stops profiling after the database closes and telemetry shuts down", async () => {
+    const telemetry = { shutdown: sinon.stub().resolves() };
+    const profiling = { stopAsync: sinon.stub().resolves() };
+    app.set(DI_KEYS.KnexConnection, knexConnection);
+    app.set(DI_KEYS.Telemetry, telemetry);
+    app.set(DI_KEYS.Profiling, profiling);
+
+    await disposeAppAsync(app);
+
+    assert.isTrue(profiling.stopAsync.calledOnce);
+    assert.isTrue(profiling.stopAsync.calledAfter(knexConnection.destroy));
+    assert.isTrue(profiling.stopAsync.calledAfter(telemetry.shutdown));
+  });
+
+  it("stops profiling after a failed disposal", async () => {
+    const profiling = { stopAsync: sinon.stub().resolves() };
+    app.set(DI_KEYS.Logger, { error: sinon.stub() });
+    app.set(DI_KEYS.CameraManager, {
+      [Symbol.asyncDispose]: sinon.stub().rejects(new Error("camera failed to stop")),
+    });
+    app.set(DI_KEYS.Profiling, profiling);
+
+    await disposeAppAsync(app);
+
+    assert.isTrue(profiling.stopAsync.calledOnce);
+  });
 });

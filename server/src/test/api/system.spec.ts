@@ -1,7 +1,7 @@
 import { assert } from "chai";
 import { get as httpGet } from "http";
 import request from "supertest";
-import { validateMiddlewareValues } from "../utils";
+import { validateMiddlewareValues, validateRequestIdHeader } from "../utils";
 import { server, baseUrl } from "../setup";
 
 describe("API Tests", function () {
@@ -51,6 +51,40 @@ describe("API Tests", function () {
         validateMiddlewareValues(response);
         assert.deepEqual(content, { data: "pong" });
       });
+    });
+  });
+
+  describe("Request ID", () => {
+    it("sends the same request ID in the X-Request-Id header and the body", async () => {
+      const response = await request(server).get("/api/v2/ping").expect(200);
+
+      validateMiddlewareValues(response);
+    });
+
+    it("gives each request its own request ID", async () => {
+      const first = await request(server).get("/api/v2/ping").expect(200);
+      const second = await request(server).get("/api/v2/ping").expect(200);
+
+      assert.notEqual(validateRequestIdHeader(first), validateRequestIdHeader(second));
+    });
+
+    it("sends the request ID on an error raised before the API middleware runs", async () => {
+      const response = await request(server)
+        .post("/api/v2/sensors")
+        .set("Content-Type", "application/json")
+        .send("{ not json")
+        .expect(400);
+
+      validateMiddlewareValues(response);
+    });
+
+    it("lets cross-origin clients read the X-Request-Id header", async () => {
+      const response = await request(server)
+        .get("/api/v2/ping")
+        .set("Origin", "http://example.com")
+        .expect(200);
+
+      assert.equal(response.headers["access-control-expose-headers"], "X-Request-Id");
     });
   });
 
@@ -151,7 +185,7 @@ describe("API Tests", function () {
             response = await request(server)
               .get(`/api/v2/system/backups/download/${data[0]}`)
               .expect(200);
-            validateMiddlewareValues(response);
+            validateRequestIdHeader(response);
 
             assert.equal(response.headers["content-type"], "application/octet-stream");
             assert.isString(response.headers["content-length"]);

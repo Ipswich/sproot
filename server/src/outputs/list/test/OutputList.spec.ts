@@ -406,4 +406,57 @@ describe("OutputList.ts tests", function () {
       assert.isEmpty(outputList.outputs);
     });
   });
+
+  describe("updateDataStoresAsync", function () {
+    it("resolves once every output has written its state", async function () {
+      const esp32Connections = sinon.createStubInstance(ESP32ConnectionRegistry);
+      sinon.createStubInstance(Pca9685Driver);
+      sinon
+        .stub(mockOutputsRepo, "getAllAsync")
+        .resolves([
+          { id: 1, model: Models.PCA9685, address: "0x40", name: "one", pin: "0" } as SDBOutput,
+          { id: 2, model: Models.PCA9685, address: "0x40", name: "two", pin: "1" } as SDBOutput,
+        ]);
+      const logger = {
+        info: () => {},
+        error: () => {},
+        debug: () => {},
+        startTimer: () => ({ done: () => {} }),
+      } as unknown as winston.Logger;
+      await using outputList = await OutputList.createInstanceAsync(
+        new MemoryEventBus(logger),
+        mockOutputsRepo,
+        mockOutputActionsRepo,
+        mockSubcontrollersRepo,
+        esp32Connections,
+        5,
+        5,
+        5,
+        logger,
+      );
+      const writes = Object.values(outputList.outputs).map((output) => {
+        let finish!: () => void;
+        sinon.stub(output, "updateDataStoresAsync").returns(
+          new Promise<void>((resolve) => {
+            finish = resolve;
+          }),
+        );
+        return () => finish();
+      });
+      let done = false;
+
+      const update = outputList.updateDataStoresAsync().then(() => {
+        done = true;
+      });
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.isFalse(done);
+      writes[0]!();
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.isFalse(done);
+      writes[1]!();
+      await update;
+
+      assert.isTrue(done);
+    });
+  });
 });

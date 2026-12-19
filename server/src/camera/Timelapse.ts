@@ -8,6 +8,7 @@ import { createTimeStampSuffix } from "@sproot/common/utility/Files";
 import { SDBCameraSettings } from "@sproot/common/database/SDBCameraSettings";
 import { evaluateTimeWindow } from "../automation/conditions/ConditionUtils";
 import { TimeExpressionResolver } from "../automation/conditions/TimeExpressionResolver";
+import { CAMERA_TIMELAPSE_CAPTURE_SPAN, withRootSpanAsync } from "../telemetry/Spans";
 import {
   getCameraArchiveDirectory,
   getCameraArchivePath,
@@ -334,22 +335,28 @@ class Timelapse implements Disposable {
     }, intervalMs);
   }
 
-  private async addImage(): Promise<void> {
-    try {
-      const now = new Date();
-      const cameraName = (this.#cameraName ?? `camera-${this.#cameraId}`).replace(/\s+/g, "-");
-      const fileName = `${cameraName}_${createTimeStampSuffix(now)}.jpg`;
-      const timelapseDirectory = getCameraTimelapseDirectory(this.#cameraId);
+  private addImage(): Promise<void> {
+    return withRootSpanAsync(
+      CAMERA_TIMELAPSE_CAPTURE_SPAN,
+      { attributes: { "sproot.camera.id": this.#cameraId } },
+      async () => {
+        try {
+          const now = new Date();
+          const cameraName = (this.#cameraName ?? `camera-${this.#cameraId}`).replace(/\s+/g, "-");
+          const fileName = `${cameraName}_${createTimeStampSuffix(now)}.jpg`;
+          const timelapseDirectory = getCameraTimelapseDirectory(this.#cameraId);
 
-      await fs.promises.mkdir(timelapseDirectory, { recursive: true });
-      await this.#addImageToTimelapseFunction(fileName, timelapseDirectory);
-      this.#logger.info(`Added timelapse image ${fileName} to ${timelapseDirectory}`);
-    } catch (error) {
-      this.#logger.error(
-        `Failed to add timelapse image: ${error instanceof Error ? error.message : String(error)}`,
-      );
-      throw error;
-    }
+          await fs.promises.mkdir(timelapseDirectory, { recursive: true });
+          await this.#addImageToTimelapseFunction(fileName, timelapseDirectory);
+          this.#logger.info(`Added timelapse image ${fileName} to ${timelapseDirectory}`);
+        } catch (error) {
+          this.#logger.error(
+            `Failed to add timelapse image: ${error instanceof Error ? error.message : String(error)}`,
+          );
+          throw error;
+        }
+      },
+    );
   }
 
   [Symbol.dispose](): void {

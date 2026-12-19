@@ -818,6 +818,11 @@ describe("ESP32_PCA9685.ts tests", function () {
       output.updateFailsafeValue(90);
       await flush();
       assert.isTrue(logger.error.calledOnce);
+      assert.deepInclude(logger.error.firstCall.args[1], {
+        "sproot.output.id": output.id,
+        "sproot.subcontroller.id": 1,
+      });
+      assert.instanceOf(logger.error.firstCall.args[1].err, ESP32RequestError);
 
       requestStub.resetHistory();
       statusStub.returns(unreachable);

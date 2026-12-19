@@ -10,6 +10,25 @@ import { OutputActionManager } from "../../automation/outputs/OutputActionManage
 import { Models } from "@sproot/common/outputs/Models";
 import { toDbDate } from "../../utils/dateUtils";
 import { IEventBus } from "../../eventbus/IEventBus";
+import { Attributes } from "@opentelemetry/api";
+import { recordOutputStateChange } from "../../telemetry/Metrics";
+import { OUTPUT_STATE_CHANGE_SPAN, withSpanAsync } from "../../telemetry/Spans";
+import { recordSpanFailure } from "../../telemetry/Streams";
+
+/** Fields that identify an output in structured logs. */
+export function outputLogFields(
+  output: Pick<SDBOutput, "id" | "model" | "address" | "pin" | "subcontrollerId">,
+): Record<string, string | number> {
+  return {
+    "sproot.output.id": output.id,
+    "sproot.output.model": output.model,
+    ...(output.address ? { "sproot.output.address": output.address } : {}),
+    ...(output.pin ? { "sproot.output.pin": output.pin } : {}),
+    ...(output.subcontrollerId != null
+      ? { "sproot.subcontroller.id": output.subcontrollerId }
+      : {}),
+  };
+}
 
 export abstract class OutputBase implements IOutputBase, AsyncDisposable {
   readonly id: number;
@@ -67,6 +86,10 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
     this.#cache = new OutputCache(maxCacheSize, outputsRepository, logger);
     this.#initialCacheLookback = initialCacheLookback;
     this.#cacheBucketMinutes = cacheBucketMinutes;
+  }
+
+  get logFields(): Record<string, string | number> {
+    return outputLogFields(this);
   }
 
   get value(): number {
@@ -222,7 +245,10 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
     try {
       await this.state.addCurrentStateToDatabaseAsync();
     } catch (error) {
-      this.logger.error(`Error adding state to database for output ${this.id}: ${error}`);
+      this.logger.error(`Error adding state to database for output ${this.id}: ${error}`, {
+        ...this.logFields,
+        err: error,
+      });
     }
   }
 
@@ -249,7 +275,10 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
         `Loaded cached states for output {id: ${this.id}}. Cache size - ${this.#cache.get().length}`,
       );
     } catch (err) {
-      this.logger.error(`Failed to load cached states for {id: ${this.id}}. ${err}`);
+      this.logger.error(`Failed to load cached states for {id: ${this.id}}. ${err}`, {
+        ...this.logFields,
+        err,
+      });
     }
   }
 
@@ -275,20 +304,46 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
       if (validatedValue === undefined) {
         return true;
       }
-      this.logger.verbose(
-        `Executing ${this.controlMode} state for ${this.model.toLowerCase()} id: ${this.id}, pin: ${this.pin}. New value: ${validatedValue}`,
+      return await withSpanAsync(
+        OUTPUT_STATE_CHANGE_SPAN,
+        { attributes: this.#stateChangeSpanAttributes(validatedValue) },
+        async (span) => {
+          try {
+            this.logger.verbose(
+              `Executing ${this.controlMode} state for ${this.model.toLowerCase()} id: ${this.id}, pin: ${this.pin}. New value: ${validatedValue}`,
+            );
+            this.state.updateLastState();
+            await executionFnAsync(validatedValue);
+            recordOutputStateChange(this, this.controlMode, "success");
+            return true;
+          } catch (error) {
+            recordSpanFailure(span, error);
+            recordOutputStateChange(this, this.controlMode, "failure");
+            // A failed write may or may not have reached the device, so the next execution writes the value again.
+            this.state.updateLastState(null);
+            this.logger.error(`Error executing state for output ${this.id} - ${error}`, {
+              ...this.logFields,
+              err: error,
+            });
+            return false;
+          }
+        },
       );
-      this.state.updateLastState();
-      await executionFnAsync(validatedValue);
-      return true;
-    } catch (error) {
-      // A failed write may or may not have reached the device, so the next execution writes the value again.
-      this.state.updateLastState(null);
-      this.logger.error(`Error executing state for output ${this.id} - ${error}`);
-      return false;
     } finally {
       this.#isExecuting = false;
     }
+  }
+
+  #stateChangeSpanAttributes(value: number): Attributes {
+    const automationIds = this.triggeredBy.map((participant) => participant.automationId);
+    return {
+      ...this.logFields,
+      "sproot.output.control_mode": this.controlMode,
+      "sproot.output.value": value,
+      ...(this.controlMode === ControlMode.automatic && automationIds.length > 0
+        ? { "sproot.automation.ids": automationIds }
+        : {}),
+    };
   }
 
   async #actionFunctionWrapperAsync(actionValue: number | undefined): Promise<void> {
@@ -309,7 +364,10 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
 
   #validateAndFixValue(value: number): number | undefined {
     if (!this.isPwm && value != 0 && value != 100) {
-      this.logger.error(`Could not set PWM for Output ${this.id}. Output is not a PWM output`);
+      this.logger.error(
+        `Could not set PWM for Output ${this.id}. Output is not a PWM output`,
+        this.logFields,
+      );
       return;
     }
     return this.isInvertedPwm ? 100 - value : value;

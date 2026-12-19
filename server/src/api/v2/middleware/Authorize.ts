@@ -5,7 +5,7 @@ import { ErrorResponse } from "@sproot/api/v2/Responses";
 
 // Validates JWT tokens in either the Authorization header or cookie
 export function authorize(isAuthEnabled: string, jwtSecret: string) {
-  return (request: Request, response: Response, next: NextFunction) => {
+  return function authenticateMiddleware(request: Request, response: Response, next: NextFunction) {
     if (isAuthEnabled.toLowerCase() != "true") {
       next();
       return;

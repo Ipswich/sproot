@@ -17,6 +17,16 @@ import { parseDeviceMessage } from "@sproot/common/esp32/ProtocolValidation";
 import { ConnectionState, ConnectionStatus } from "@sproot/common/esp32/ConnectionStatus";
 import { FirmwareUpdateState, FirmwareUpdateStatus } from "@sproot/common/esp32/FirmwareUpdate";
 import { CipherState, HandshakeState } from "./Noise";
+import { Span, SpanKind } from "@opentelemetry/api";
+import {
+  detachFromTrace,
+  ESP32_FIRMWARE_UPDATE_SPAN,
+  ESP32_REQUEST_SPAN,
+  linkToActiveSpan,
+  startRootSpan,
+  withChildSpanAsync,
+} from "../telemetry/Spans";
+import { recordSpanFailure } from "../telemetry/Streams";
 
 export interface ConnectionTiming {
   /** How long the WebSocket may take to open. */
@@ -150,6 +160,11 @@ export class ESP32Connection extends EventEmitter {
     this.#status = { state: "connecting", since: new Date().toISOString() };
   }
 
+  /** Fields that identify this subcontroller in structured logs, with any extra fields. */
+  #logFields(extra: Record<string, unknown> = {}): Record<string, unknown> {
+    return { "sproot.subcontroller.id": this.id, ...extra };
+  }
+
   get status(): ConnectionStatus {
     return { ...this.#status };
   }
@@ -173,10 +188,19 @@ export class ESP32Connection extends EventEmitter {
     }
     await this.requestAsync("updateBegin", expected);
     this.#setUpdate("updating", { version, received: 0, size: expected.size });
-    void this.#sendImageAsync(image, expected.size, version);
+    const span = startRootSpan(ESP32_FIRMWARE_UPDATE_SPAN, {
+      links: linkToActiveSpan(),
+      attributes: {
+        "sproot.subcontroller.id": this.id,
+        "sproot.esp32.firmware.version": version,
+        "sproot.esp32.firmware.size": expected.size,
+      },
+    });
+    void detachFromTrace(() => this.#sendImageAsync(image, expected.size, version, span));
   }
 
-  async #sendImageAsync(image: Buffer, size: number, version: string): Promise<void> {
+  /** Sends the image with no active span, so the chunk requests do not each record one. */
+  async #sendImageAsync(image: Buffer, size: number, version: string, span: Span): Promise<void> {
     try {
       for (let offset = 0; offset < image.length; offset += FIRMWARE_CHUNK_BYTES) {
         const chunk = image.subarray(offset, offset + FIRMWARE_CHUNK_BYTES);
@@ -193,11 +217,13 @@ export class ESP32Connection extends EventEmitter {
         await this.requestAsync("updateEnd", {});
       } catch (error) {
         if (error instanceof ESP32RequestError && RESTART_FAILURES.includes(error.code)) {
+          span.setAttribute("sproot.esp32.firmware.result", "awaiting_restart");
           this.#awaitRestart(version, size);
           return;
         }
         throw error;
       }
+      span.setAttribute("sproot.esp32.firmware.result", "succeeded");
       this.#setUpdate("succeeded", {
         version,
         received: image.length,
@@ -205,6 +231,8 @@ export class ESP32Connection extends EventEmitter {
         message: "Update complete, restarting",
       });
     } catch (error) {
+      span.setAttribute("sproot.esp32.firmware.result", "failed");
+      recordSpanFailure(span, error);
       const { received } = this.#update;
       this.#setUpdate("failed", {
         version,
@@ -212,6 +240,9 @@ export class ESP32Connection extends EventEmitter {
         size,
         message: (error as Error).message,
       });
+    } finally {
+      span.setAttribute("sproot.esp32.firmware.bytes_sent", this.#update.received ?? 0);
+      span.end();
     }
   }
 
@@ -229,14 +260,30 @@ export class ESP32Connection extends EventEmitter {
    * end of the `hello` exchange, the request waits for it, up to the request timeout.
    */
   async requestAsync<O extends Op>(op: O, params: OpParams<O>): Promise<OpResult<O>> {
-    if (this.#status.state === "connecting" && !this.#disposed) {
-      await this.#waitForConnectionAsync();
-    }
-    const session = this.#session;
-    if (!session || this.#status.state !== "connected") {
-      throw new ESP32RequestError("not_connected", this.#describeNotConnected());
-    }
-    return this.#sendRequestAsync(session, op, params);
+    return withChildSpanAsync(
+      ESP32_REQUEST_SPAN,
+      {
+        kind: SpanKind.CLIENT,
+        attributes: { "sproot.subcontroller.id": this.id, "sproot.esp32.op": op },
+      },
+      async (span) => {
+        try {
+          if (this.#status.state === "connecting" && !this.#disposed) {
+            await this.#waitForConnectionAsync();
+          }
+          const session = this.#session;
+          if (!session || this.#status.state !== "connected") {
+            throw new ESP32RequestError("not_connected", this.#describeNotConnected());
+          }
+          return await this.#sendRequestAsync(session, op, params);
+        } catch (error) {
+          if (error instanceof ESP32RequestError) {
+            span?.setAttribute("sproot.esp32.error.code", error.code);
+          }
+          throw error;
+        }
+      },
+    );
   }
 
   async [Symbol.asyncDispose](): Promise<void> {
@@ -271,9 +318,15 @@ export class ESP32Connection extends EventEmitter {
     if (changed) {
       const message = `ESP32 ${this.hostName} (subcontroller ${this.id}): ${state}${detail ? ` - ${detail}` : ""}`;
       if (state === "connected" || state === "connecting") {
-        this.#logger.info(message);
+        this.#logger.info(
+          message,
+          this.#logFields({ "sproot.subcontroller.connection.state": state }),
+        );
       } else {
-        this.#logger.warn(message);
+        this.#logger.warn(
+          message,
+          this.#logFields({ "sproot.subcontroller.connection.state": state }),
+        );
       }
       this.emit("status", this.status);
     }
@@ -338,7 +391,10 @@ export class ESP32Connection extends EventEmitter {
     if (attempt !== this.#attempt) {
       return;
     }
-    this.#logger.debug(`ESP32 ${this.hostName}: closing the connection: ${reason}`);
+    this.#logger.debug(
+      `ESP32 ${this.hostName}: closing the connection: ${reason}`,
+      this.#logFields(),
+    );
     attempt.ws.close(CLOSE_BY_SPROOT, reason.slice(0, 120));
     void this.#onCloseAsync(attempt, CLOSE_BY_SPROOT, reason);
   }
@@ -387,7 +443,7 @@ export class ESP32Connection extends EventEmitter {
       this.#abort(attempt, "a message from the device failed to decrypt");
       return;
     }
-    this.#logger.debug(`ESP32 ${this.hostName} <- ${text}`);
+    this.#logger.debug(`ESP32 ${this.hostName} <- ${text}`, this.#logFields());
     this.#handleDeviceMessage(text);
   }
 
@@ -429,11 +485,15 @@ export class ESP32Connection extends EventEmitter {
           this.#deviceKey = pendingKey;
           this.#pendingDeviceKey = null;
           this.#keyIndex = 0;
-          this.#logger.info(`ESP32 ${this.hostName}: the key from adoption is now the device key`);
+          this.#logger.info(
+            `ESP32 ${this.hostName}: the key from adoption is now the device key`,
+            this.#logFields(),
+          );
         }
       } catch (error) {
         this.#logger.error(
           `ESP32 ${this.hostName}: failed to store the key from adoption: ${(error as Error).message}`,
+          this.#logFields({ err: error }),
         );
       }
       if (attempt !== this.#attempt) {
@@ -454,7 +514,10 @@ export class ESP32Connection extends EventEmitter {
       if (pending && parsed.id != null) {
         this.#settle(parsed.id, new ESP32RequestError("invalid_reply", parsed.message));
       } else {
-        this.#logger.warn(`ESP32 ${this.hostName}: ignored a message: ${parsed.message}`);
+        this.#logger.warn(
+          `ESP32 ${this.hostName}: ignored a message: ${parsed.message}`,
+          this.#logFields(),
+        );
       }
       return;
     }
@@ -466,6 +529,7 @@ export class ESP32Connection extends EventEmitter {
       case "rejection":
         this.#logger.warn(
           `ESP32 ${this.hostName} rejected a message: ${message.error.code}: ${message.error.message}`,
+          this.#logFields({ "sproot.esp32.error.code": message.error.code }),
         );
         return;
       case "reply": {
@@ -529,9 +593,15 @@ export class ESP32Connection extends EventEmitter {
     const since = state === this.#update.state ? this.#update.since : new Date().toISOString();
     this.#update = { state, ...fields, since };
     if (state === "failed") {
-      this.#logger.warn(`ESP32 ${this.hostName}: firmware update failed: ${fields.message}`);
+      this.#logger.warn(
+        `ESP32 ${this.hostName}: firmware update failed: ${fields.message}`,
+        this.#logFields(),
+      );
     } else if (state === "succeeded") {
-      this.#logger.info(`ESP32 ${this.hostName}: firmware update succeeded: ${fields.message}`);
+      this.#logger.info(
+        `ESP32 ${this.hostName}: firmware update succeeded: ${fields.message}`,
+        this.#logFields(),
+      );
     }
     this.emit("update", this.updateStatus);
   }
@@ -569,7 +639,7 @@ export class ESP32Connection extends EventEmitter {
       }, this.#timing.requestTimeoutMs);
       this.#pending.set(id, { op, resolve: resolve as (result: unknown) => void, reject, timer });
       try {
-        this.#logger.debug(`ESP32 ${this.hostName} -> ${text}`);
+        this.#logger.debug(`ESP32 ${this.hostName} -> ${text}`, this.#logFields());
         session.ws.send(session.send.encryptWithAd(Buffer.alloc(0), Buffer.from(text, "utf8")));
       } catch (error) {
         this.#settle(

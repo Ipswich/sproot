@@ -2,6 +2,7 @@ import { assert } from "chai";
 import { Knex } from "knex";
 import { app } from "./setup";
 import { DI_KEYS } from "../utils/DependencyInjectionConstants";
+import { SystemRepository } from "../database/repositories/system/SystemRepository";
 
 const REFRESHED_VIEW = "sensor_data_5m";
 const POLL_INTERVAL_MS = 500;
@@ -29,6 +30,30 @@ describe("TimescaleDB extension", function () {
     for (const row of rows) {
       assert.equal(row.installed_version, row.default_version, row.name);
     }
+  });
+
+  it("lists every background job with its run counts", async () => {
+    const expected: { job_id: number; proc_name: string; hypertable_name: string | null }[] =
+      await knex("timescaledb_information.jobs")
+        .select("job_id", "proc_name", "hypertable_name")
+        .orderBy("job_id");
+
+    const jobs = await new SystemRepository(knex).getDatabaseJobRunsAsync();
+
+    assert.isNotEmpty(jobs);
+    assert.deepEqual(
+      jobs.map(({ id, name, hypertable }) => ({ id, name, hypertable })),
+      expected.map((row) => ({
+        id: row.job_id,
+        name: row.proc_name,
+        hypertable: row.hypertable_name,
+      })),
+    );
+    for (const job of jobs) {
+      assert.isAtLeast(job.successes, 0);
+      assert.isAtLeast(job.failures, 0);
+    }
+    assert.isTrue(jobs.some((job) => job.name === "policy_retention" && job.hypertable !== null));
   });
 
   /** The test seed pauses the refresh policies, so this test schedules one and pauses it again. */

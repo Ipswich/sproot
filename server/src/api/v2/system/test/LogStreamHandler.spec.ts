@@ -9,6 +9,8 @@ import { LogHistoryService } from "../../../../system/LogHistoryService";
 import { LogEvent } from "../../../../eventbus/events/logging/LogEvent";
 import { logStreamHandler } from "../LogStreamHandler";
 import { EventEmitter } from "events";
+import { InMemoryTelemetry } from "../../../../telemetry/test/InMemoryTelemetry";
+import { OPEN_STREAMS_METRIC } from "../../../../telemetry/Streams";
 
 type MockResponse = EventEmitter & {
   write: SinonStub;
@@ -219,5 +221,23 @@ describe("logStreamHandler", () => {
     // Headers should still be set, but no writes should occur
     assert.isTrue(mockRes.flushHeaders.calledOnce);
     assert.isFalse(mockRes.write.called);
+  });
+
+  it("counts the log stream as open until the client disconnects", async () => {
+    const telemetry = new InMemoryTelemetry();
+    telemetry.register();
+    try {
+      createMockResponse();
+      const getOpenStreamsAsync = () =>
+        telemetry.getSumValuesAsync(OPEN_STREAMS_METRIC, "sproot.stream.type");
+
+      logStreamHandler(createMockRequest(app), mockRes as unknown as Response);
+      assert.deepEqual(await getOpenStreamsAsync(), { log: 1 });
+
+      mockRes.emit("close");
+      assert.deepEqual(await getOpenStreamsAsync(), { log: 0 });
+    } finally {
+      await telemetry.unregisterAsync();
+    }
   });
 });

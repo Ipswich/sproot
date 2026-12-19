@@ -40,6 +40,16 @@
     "@mantine/dates": "^9.5.1",
     "@mantine/form": "^9.5.1",
     "@mantine/hooks": "^9.5.1",
+    "@opentelemetry/api": "^1.10.0",
+    "@opentelemetry/core": "^3.2.0",
+    "@opentelemetry/exporter-trace-otlp-http": "^0.303.0",
+    "@opentelemetry/instrumentation": "^0.303.0",
+    "@opentelemetry/instrumentation-document-load": "^0.72.0",
+    "@opentelemetry/instrumentation-fetch": "^0.303.0",
+    "@opentelemetry/resources": "^3.2.0",
+    "@opentelemetry/sdk-trace": "^3.2.0",
+    "@opentelemetry/semantic-conventions": "^1.45.0",
+    "@opentelemetry/web-common": "^0.303.0",
     "@tabler/icons-react": "^3.46.0",
     "@tanstack/react-query": "^5.101.4",
     "dayjs": "^1.11.21",
@@ -48,6 +58,7 @@
     "react-dom": "^19.2.8",
     "react-router-dom": "^7.18.5",
     "recharts": "^3.10.1",
-    "suncalc": "^2.0.1"
+    "suncalc": "^2.0.1",
+    "web-vitals": "^6.2.3"
   }
 }

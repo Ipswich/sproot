@@ -1,0 +1,314 @@
+# Alert rules for the Sproot server. Most queries return only the series that should alert, so a
+# missing series means healthy. The disk rule compares in its threshold instead, so that a full disk,
+# with a free ratio of 0, still alerts. The queries read the Prometheus datasource with the uid
+# below.
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: Sproot
+    folder: Sproot
+    interval: 1m
+    rules:
+      - uid: sproot-not-reporting
+        title: Sproot server is not reporting
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: |-
+                count(last_over_time(target_info{job="sproot-server"}[3m])) or vector(0)
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: lt
+                    params: [1]
+        noDataState: Alerting
+        execErrState: Error
+        for: 2m
+        annotations:
+          summary: "The Sproot server has sent no telemetry for several minutes."
+          description: "Either the server is down or it cannot reach the OTLP endpoint. No other Sproot alert can fire while this one is."
+        labels:
+          severity: critical
+        isPaused: false
+      - uid: sproot-sensor-not-reading
+        title: Sensor is not reading
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 1200
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: |-
+                sum by (sproot_sensor_id, sproot_sensor_model) (increase(sproot_sensor_read_duration_seconds_count{job="sproot-server"}[15m])) > 0
+                  unless on (sproot_sensor_id, sproot_sensor_model)
+                sum by (sproot_sensor_id, sproot_sensor_model) (increase(sproot_sensor_read_duration_seconds_count{job="sproot-server", sproot_outcome="success"}[15m])) > 0
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        annotations:
+          summary: "{{ $labels.sproot_sensor_model }} sensor {{ $labels.sproot_sensor_id }} has not produced a reading in 15 minutes."
+          description: "Sproot is trying to read the sensor, but every read has failed. Automations that use it are working from its last reading."
+        labels:
+          severity: warning
+        isPaused: false
+      - uid: sproot-output-write-failing
+        title: Output is not switching
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 900
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: |-
+                sum by (sproot_output_id, sproot_output_model) (increase(sproot_output_state_changes_total{job="sproot-server", sproot_outcome="failure"}[10m])) > 0
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        annotations:
+          summary: "{{ $labels.sproot_output_model }} output {{ $labels.sproot_output_id }} failed to change state in the last 10 minutes."
+          description: "Sproot tried to switch the output and the device did not accept it, so it may not be in the state Sproot shows."
+        labels:
+          severity: critical
+        isPaused: false
+      - uid: sproot-subcontroller-disconnected
+        title: ESP32 subcontroller is disconnected
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: |-
+                max by (sproot_subcontroller_id) (sproot_subcontroller_connection_state{job="sproot-server", sproot_subcontroller_connection_state!="connected"}) == 1
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]
+        noDataState: OK
+        execErrState: Error
+        for: 5m
+        annotations:
+          summary: "ESP32 subcontroller {{ $labels.sproot_subcontroller_id }} has not been connected for 5 minutes."
+          description: "Its sensors are not being read and its outputs cannot be switched until it reconnects."
+        labels:
+          severity: warning
+        isPaused: false
+      - uid: sproot-scheduled-job-overrunning
+        title: Scheduled job is overrunning
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 900
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: |-
+                sum by (sproot_cron_job) (increase(sproot_cron_skips_total{job="sproot-server"}[10m])) > 0
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        annotations:
+          summary: "The {{ $labels.sproot_cron_job }} job skipped a run in the last 10 minutes because its previous run was still going."
+          description: "The job takes longer than its schedule allows, so it runs less often than configured. For the automation job, automations react late."
+        labels:
+          severity: warning
+        isPaused: false
+      - uid: sproot-scheduled-job-failing
+        title: Scheduled job is failing
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 1200
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: |-
+                sum by (sproot_cron_job) (increase(sproot_cron_run_duration_seconds_count{job="sproot-server", sproot_outcome="failure"}[15m])) > 0
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        annotations:
+          summary: "The {{ $labels.sproot_cron_job }} job failed in the last 15 minutes."
+          description: "The server log has the error. Search Loki for the job name, or open the job's trace in Tempo."
+        labels:
+          severity: warning
+        isPaused: false
+      - uid: sproot-api-errors
+        title: API is returning server errors
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 900
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: |-
+                sum(rate(http_server_request_duration_seconds_count{job="sproot-server", http_response_status_code=~"5.."}[10m]))
+                  / sum(rate(http_server_request_duration_seconds_count{job="sproot-server"}[10m])) > 0.05
+                and sum(rate(http_server_request_duration_seconds_count{job="sproot-server"}[10m])) > 0.01
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]
+        noDataState: OK
+        execErrState: Error
+        for: 5m
+        annotations:
+          summary: "More than 5% of API requests have failed with a server error for 5 minutes."
+          description: "The web app may show errors or stale data. Request traces in Tempo show which routes fail and why."
+        labels:
+          severity: warning
+        isPaused: false
+      - uid: sproot-database-job-failing
+        title: Database job is failing
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 4200
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: |-
+                sum by (sproot_database_job_id, sproot_database_job_name, sproot_database_job_hypertable) (increase(sproot_database_job_runs_total{job="sproot-server", sproot_outcome="failure"}[1h])) > 0
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        annotations:
+          summary: "TimescaleDB job {{ $labels.sproot_database_job_id }} ({{ $labels.sproot_database_job_name }} {{ $labels.sproot_database_job_hypertable }}) failed in the last hour."
+          description: "Background jobs refresh the history charts and delete old readings. While one fails, charts can fall behind or the database can keep growing. The Postgres log, or timescaledb_information.job_history, has the error."
+        labels:
+          severity: warning
+        isPaused: false
+      - uid: sproot-disk-almost-full
+        title: Disk is almost full
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: |-
+                sum by (system_filesystem_mountpoint) (system_filesystem_usage_bytes{job="sproot-server", system_filesystem_state="free"})
+                  / sum by (system_filesystem_mountpoint) (system_filesystem_usage_bytes{job="sproot-server"})
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: lt
+                    params: [0.1]
+        noDataState: OK
+        execErrState: Error
+        for: 15m
+        annotations:
+          summary: "Less than 10% of the disk Sproot stores its data on is free."
+          description: "Timelapse images, backups and sensor history all need space. When the disk fills, readings stop being saved and backups fail. Old timelapses and backups are the quickest things to remove."
+        labels:
+          severity: critical
+        isPaused: false

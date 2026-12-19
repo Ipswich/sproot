@@ -5,7 +5,7 @@ import type { IOutputsRepository } from "../../database/repositories/outputs/IOu
 import type { IOutputActionsRepository } from "../../database/repositories/automations/actions/IOutputActionsRepository";
 import type { ISubcontrollersRepository } from "../../database/repositories/subcontrollers/ISubcontrollersRepository";
 import { IOutputBase, ControlMode } from "@sproot/common/outputs/IOutputBase";
-import { OutputBase } from "../base/OutputBase";
+import { OutputBase, outputLogFields } from "../base/OutputBase";
 import { SDBOutput } from "@sproot/common/database/SDBOutput";
 import { SDBOutputState } from "@sproot/common/database/SDBOutputState";
 import winston from "winston";
@@ -189,6 +189,7 @@ class OutputList implements AsyncDisposable {
           `Could not delete output {model: ${this.#outputs[key]?.model}, id: ${
             this.#outputs[key]?.id
           }}. ${err}`,
+          { ...this.#outputs[key]?.logFields, err },
         );
       }
     }
@@ -312,6 +313,7 @@ class OutputList implements AsyncDisposable {
             this.#createOutputAsync(output).catch((err) =>
               this.#logger.error(
                 `Could not build output {model: ${output.model}, id: ${output.id}}. ${err}`,
+                { ...outputLogFields(output), err },
               ),
             ),
           );
@@ -342,6 +344,7 @@ class OutputList implements AsyncDisposable {
               `Could not delete output {model: ${this.#outputs[key]?.model}, id: ${
                 this.#outputs[key]?.id
               }}. ${err}`,
+              { ...this.#outputs[key]?.logFields, err },
             );
           }
         }
@@ -380,9 +383,7 @@ class OutputList implements AsyncDisposable {
   }
 
   async updateDataStoresAsync(): Promise<void> {
-    await this.#touchAllOutputsAsync(async (output) => {
-      output.updateDataStoresAsync();
-    });
+    await this.#touchAllOutputsAsync((output) => output.updateDataStoresAsync());
   }
 
   async addOutputAsync(output: Omit<SDBOutput, "id">): Promise<number> {
@@ -407,7 +408,7 @@ class OutputList implements AsyncDisposable {
     for (const key in this.#outputs) {
       promises.push(
         fn(this.#outputs[key] as OutputBase).catch((err) => {
-          this.#logger.error(err);
+          this.#logger.error(`${err}`, { ...this.#outputs[key]?.logFields, err });
         }),
       );
     }

@@ -142,6 +142,7 @@ jobs:
         with:
           context: ./
           build-args: |
+            SPROOT_VERSION=${{ env.VERSION }}
             VITE_VERSION=${{ env.VERSION }}
             VITE_API_SERVER_URL=
           file: ${{ matrix.dockerfile }}

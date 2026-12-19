@@ -6,14 +6,28 @@ import { SystemStatus } from "@sproot/common/system/SystemStatus";
 import { CameraManager } from "../camera/CameraManager";
 import { Knex } from "knex";
 import { Pool as TarnPool } from "tarn";
+import { FilesystemUsage, observeSystemStatus } from "../telemetry/SystemMetrics";
 
 const statfsAsync = promisify(statfs);
+const BYTES_PER_MEBIBYTE = 1024 * 1024;
+const DATA_MOUNTPOINT = "/";
+
+async function getFilesystemUsageAsync(mountpoint: string): Promise<FilesystemUsage> {
+  const stats = await statfsAsync(mountpoint);
+  return {
+    mountpoint,
+    usedBytes: (stats.blocks - stats.bfree) * stats.bsize,
+    freeBytes: stats.bavail * stats.bsize,
+    reservedBytes: (stats.bfree - stats.bavail) * stats.bsize,
+  };
+}
 
 export class SystemStatusMonitor implements Disposable {
   #cpuMonitor: CpuMonitor = new CpuMonitor(1000, 5);
   #cameraManager: CameraManager;
   #systemRepository: ISystemRepository;
   #knexConnection: Knex;
+  #stopObservingMetrics: () => void;
 
   constructor(
     cameraManager: CameraManager,
@@ -23,11 +37,34 @@ export class SystemStatusMonitor implements Disposable {
     this.#cameraManager = cameraManager;
     this.#systemRepository = systemRepository;
     this.#knexConnection = knexConnection;
+    this.#stopObservingMetrics = observeSystemStatus({
+      getDatabaseSizeBytesAsync: async () =>
+        (await systemRepository.getDatabaseSizeAsync()) * BYTES_PER_MEBIBYTE,
+      getDatabaseJobRunsAsync: () => systemRepository.getDatabaseJobRunsAsync(),
+      getFilesystemUsageAsync: () => getFilesystemUsageAsync(DATA_MOUNTPOINT),
+      getConnectionPool: () => {
+        const pool = this.#getPool();
+        return {
+          used: pool.numUsed(),
+          free: pool.numFree(),
+          pendingAcquires: pool.numPendingAcquires(),
+          pendingCreates: pool.numPendingCreates(),
+        };
+      },
+      getTimelapseImageCount: () => cameraManager.getTimelapseImageCount(),
+      getTimelapseArchiveSizeBytesAsync: async () =>
+        (await cameraManager.getTimelapseArchiveSizeAsync()) * BYTES_PER_MEBIBYTE,
+      getLastTimelapseGenerationSeconds: () => cameraManager.getLastTimelapseGenerationDuration(),
+    });
+  }
+
+  #getPool(): TarnPool<unknown> {
+    return (this.#knexConnection.client as Knex.Client).pool! as TarnPool<unknown>;
   }
 
   async getStatusAsync(): Promise<SystemStatus> {
-    const fileStats = await statfsAsync("/");
-    const pool = (this.#knexConnection.client as Knex.Client).pool! as TarnPool<unknown>;
+    const fileStats = await statfsAsync(DATA_MOUNTPOINT);
+    const pool = this.#getPool();
     return {
       system: {
         totalDiskSize: (fileStats.blocks * fileStats.bsize) / 1024 / 1024,
@@ -55,6 +92,7 @@ export class SystemStatusMonitor implements Disposable {
   }
 
   [Symbol.dispose]() {
+    this.#stopObservingMetrics();
     this.#cpuMonitor[Symbol.dispose]();
   }
 }

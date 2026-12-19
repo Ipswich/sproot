@@ -26,6 +26,7 @@ import type { IAutomationsRepository } from "../database/repositories/automation
 import { OutputActionPrecedence } from "@sproot/common/automation/OutputActionPrecedence";
 import { TimeConditionPhaseAnchorType } from "@sproot/common/automation/ITimeCondition";
 import { TimeExpressionResolver } from "./conditions/TimeExpressionResolver";
+import { recordAutomationEvaluation, startDurationTimer } from "../telemetry/Metrics";
 
 /**
  * Central automation evaluator and event emitter.
@@ -153,11 +154,17 @@ class AutomationService {
       payload: IAutomationEventPayload;
     }> = [];
 
+    const elapsedSeconds = startDurationTimer();
+    const newlyTriggeredIds: number[] = [];
     for (const [_automationId, automation] of this.#automations.entries()) {
       if (!automation.enabled) continue;
 
+      const wasTriggered = automation.isTriggered;
       const result = await automation.evaluate(this.#sensorList, this.#outputList, now);
       if (result.result) {
+        if (!wasTriggered) {
+          newlyTriggeredIds.push(automation.id);
+        }
         evaluatedAutomations.push({
           automation,
           payload: {
@@ -169,6 +176,8 @@ class AutomationService {
         });
       }
     }
+
+    recordAutomationEvaluation(elapsedSeconds(), evaluatedAutomations.length, newlyTriggeredIds);
 
     // Emit single AutomationEvent with all triggered automations
     const triggeredAutomationsMap = new Map(

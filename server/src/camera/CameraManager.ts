@@ -6,6 +6,7 @@ import {
 } from "@sproot/common/utility/Constants";
 import { ICameraRepository } from "../database/repositories/camera/ICameraRepository";
 import { CronJob } from "cron";
+import { detachFromTrace } from "../telemetry/Spans";
 import winston from "winston";
 import ImageCapture from "./ImageCapture";
 import { IEventBus } from "../eventbus/IEventBus";
@@ -295,7 +296,7 @@ class CameraManager {
             this.#timeExpressionResolver,
           );
 
-        imageCapture.updateTimelapseSettings(cameraSettings);
+        detachFromTrace(() => imageCapture.updateTimelapseSettings(cameraSettings));
         nextCameras.set(cameraSettings.id, {
           settings: cameraSettings,
           imageCapture,

@@ -107,8 +107,8 @@ describe("SystemRepository", () => {
       assert.equal(raw.callCount, AGGREGATE_TABLES.length);
       assert.isTrue(
         logger.error.calledWith(
-          "Failed to refresh sensor_data_5m chunk 2026-12-05T00:00:00 to 2026-12-12T12:00:00:",
-          failure,
+          "Failed to refresh sensor_data_5m chunk 2026-12-05T00:00:00 to 2026-12-12T12:00:00: Error: relation does not exist",
+          { "sproot.database.table": "sensor_data_5m", err: failure },
         ),
       );
       assert.isFalse(logger.info.calledWithMatch(/^Refreshed sensor_data_5m/));
@@ -128,7 +128,7 @@ describe("SystemRepository", () => {
       await repository.refreshAllAggregateTablesAsync(logger as unknown as winston.Logger);
 
       assert.isTrue(logger.error.calledOnce);
-      assert.equal((logger.error.firstCall.args[1] as { code: string }).code, "55P03");
+      assert.equal((logger.error.firstCall.args[1] as { err: { code: string } }).err.code, "55P03");
       assert.equal(raw.callCount, AGGREGATE_TABLES.length + 1);
     });
 

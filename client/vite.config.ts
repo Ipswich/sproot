@@ -1,14 +1,42 @@
 import { fileURLToPath, URL } from "node:url";
-import { defineConfig, loadEnv } from "vite";
+import { defineConfig, loadEnv, Plugin } from "vite";
 import react from "@vitejs/plugin-react";
+
+/**
+ * Serves `/telemetry-config.js` with tracing on, as the gateway does when an OTLP endpoint is set.
+ * Without an endpoint the file in `public/`, with tracing off, is served instead.
+ */
+function telemetryConfigPlugin(
+  otlpEndpoint: string,
+  environment: string,
+): Plugin {
+  const script = `window.sprootTelemetry = ${JSON.stringify({ enabled: true, environment })};\n`;
+  return {
+    name: "sproot-telemetry-config",
+    configureServer(server) {
+      server.middlewares.use("/telemetry-config.js", (_request, response) => {
+        response.setHeader("Content-Type", "text/javascript");
+        response.setHeader("Cache-Control", "no-cache");
+        response.end(script);
+      });
+      server.config.logger.info(`Browser traces are sent to ${otlpEndpoint}`);
+    },
+  };
+}
 
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
   // The empty prefix loads every key, not only VITE_ ones.
   const env = loadEnv(mode, fileURLToPath(new URL(".", import.meta.url)), "");
+  const otlpEndpoint = env["OTEL_EXPORTER_OTLP_ENDPOINT"]
+    ?.trim()
+    .replace(/\/+$/, "");
 
   return {
-    plugins: [react()],
+    plugins: [
+      react(),
+      ...(otlpEndpoint ? [telemetryConfigPlugin(otlpEndpoint, mode)] : []),
+    ],
     build: {
       cssMinify: "esbuild",
     },
@@ -25,6 +53,15 @@ export default defineConfig(({ mode }) => {
           target: env["API_PROXY_TARGET"] || "http://localhost:3000",
           changeOrigin: true,
         },
+        ...(otlpEndpoint
+          ? {
+              "/otlp/v1/traces": {
+                target: otlpEndpoint,
+                changeOrigin: true,
+                rewrite: (path: string) => path.replace(/^\/otlp/, ""),
+              },
+            }
+          : {}),
       },
     },
     define: {},

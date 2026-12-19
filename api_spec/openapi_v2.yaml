@@ -37,6 +37,9 @@ paths:
                   example: "password"
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             application/json:
@@ -55,6 +58,9 @@ paths:
                                 type: string
                                 example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VybmFtZSI6ImFkbWluIiwiaWF0IjoxNTE2MjM5MDIyfQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c"
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
@@ -75,6 +81,9 @@ paths:
                               - "Missing username"
                               - "Missing password"
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -94,6 +103,9 @@ paths:
                             items:
                               example: "Invalid username or password."
         501:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Not Implemented"
           content:
             application/json:
@@ -113,6 +125,9 @@ paths:
                             example:
                               - "Authentication is not enabled."
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -163,6 +178,8 @@ paths:
         200:
           description: "Success"
           headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
             Set-Cookie:
               schema:
                 type: string
@@ -184,6 +201,9 @@ paths:
                                 type: string
                                 example: "9a2eada2-4e6a-4a41-ae9e-fefaa2475175"
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
@@ -204,6 +224,9 @@ paths:
                               - "Missing username"
                               - "Missing password"
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -223,6 +246,9 @@ paths:
                             items:
                               example: "Invalid username or password."
         501:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Not Implemented"
           content:
             application/json:
@@ -242,6 +268,9 @@ paths:
                             example:
                               - "Authentication is not enabled."
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -273,6 +302,9 @@ paths:
         "restart" then a "power off".
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             application/json:
@@ -287,6 +319,9 @@ paths:
                           data:
                             example: "System is powering off."
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -318,6 +353,9 @@ paths:
         seconds, memory metrics are in MB, CPU usage is a percentage, and disk sizes are in MB.
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             application/json:
@@ -334,6 +372,9 @@ paths:
                               - $ref: "#/components/schemas/SystemStatus"
 
         500:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Internal server error"
           content:
             application/json:
@@ -361,6 +402,9 @@ paths:
         Returns a list of available system backups.
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             application/json:
@@ -378,6 +422,9 @@ paths:
                               type: string
                               example: "sproot-backup-2023-10-01-12-00-00.sproot"
         500:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Internal server error"
           content:
             application/json:
@@ -415,6 +462,8 @@ paths:
         200:
           description: "Success"
           headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
             Content-Length:
               description: "The size of the content in bytes."
               schema:
@@ -431,6 +480,9 @@ paths:
                 type: string
                 format: binary
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
@@ -450,6 +502,9 @@ paths:
                             items:
                               example: "Invalid backup file name."
         404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Backup not found"
           content:
             application/json:
@@ -469,6 +524,9 @@ paths:
                             items:
                               example: "Backup file sproot-backup-2023-10-01-12-00-00.sproot not found."
         500:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Internal server error"
           content:
             application/json:
@@ -503,6 +561,9 @@ paths:
               format: binary
       responses:
         202:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             application/json:
@@ -517,6 +578,9 @@ paths:
                           data:
                             example: "Backup restored queued."
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
@@ -536,6 +600,9 @@ paths:
                             items:
                               example: "Invalid backup file."
         500:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Internal server error"
           content:
             application/json:
@@ -563,6 +630,9 @@ paths:
         Creates a new system backup and stores it as a gzip-compressed SQL dump file.
       responses:
         202:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             application/json:
@@ -577,6 +647,9 @@ paths:
                           data:
                             example: "Backup creation queued."
         500:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Internal server error"
           content:
             application/json:
@@ -604,6 +677,9 @@ paths:
         Returns the status of the most recent system backup creation process.
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             application/json:
@@ -621,6 +697,9 @@ paths:
                                 type: boolean
                                 example: false
         500:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Internal server error"
           content:
             application/json:
@@ -652,6 +731,9 @@ paths:
         - bearerAuth: []
       responses:
         "200":
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: SSE stream of log events
           content:
             text/event-stream:
@@ -682,6 +764,9 @@ paths:
         that are not among them.
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             application/json:
@@ -708,6 +793,9 @@ paths:
                                     items:
                                       $ref: "#/components/schemas/UnrecognizedSubcontrollers"
         500:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Internal server error"
           content:
             application/json:
@@ -740,6 +828,9 @@ paths:
               $ref: "#/components/schemas/SDBSubcontroller"
       responses:
         201:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "subcontroller created"
           content:
             application/json:
@@ -754,6 +845,9 @@ paths:
                           data:
                             $ref: "#/components/schemas/SDBSubcontroller"
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
@@ -774,6 +868,9 @@ paths:
                               - "Missing required field: name"
                               - "Missing required field: address"
         500:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Internal server error"
           content:
             application/json:
@@ -839,6 +936,9 @@ paths:
                   example: "Greenhouse ESP32"
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "An existing subcontroller was given a new pending key"
           content:
             application/json:
@@ -853,6 +953,9 @@ paths:
                           data:
                             $ref: "#/components/schemas/ESP32Adoption"
         201:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "A subcontroller was created"
           content:
             application/json:
@@ -867,6 +970,9 @@ paths:
                           data:
                             $ref: "#/components/schemas/ESP32Adoption"
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
@@ -886,6 +992,9 @@ paths:
                             example:
                               - "Unsupported protocol 2: this Sproot speaks protocol 1."
         409:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "A subcontroller of another type has this host name"
           content:
             application/json:
@@ -905,6 +1014,9 @@ paths:
                             items:
                               example: "Subcontroller sproot-esp32-6C6F.local exists and is not an ESP32."
         500:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Internal server error"
           content:
             application/json:
@@ -950,6 +1062,9 @@ paths:
                   example: "Sproot-ESP32-1C78"
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "subcontroller updated"
           content:
             application/json:
@@ -964,6 +1079,9 @@ paths:
                           data:
                             $ref: "#/components/schemas/SDBSubcontroller"
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
@@ -983,6 +1101,9 @@ paths:
                             example:
                               - "Missing required field: name"
         404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "subcontroller not found"
           content:
             application/json:
@@ -1002,6 +1123,9 @@ paths:
                             items:
                               example: "subcontroller with ID 1 not found."
         500:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Internal server error"
           content:
             application/json:
@@ -1036,6 +1160,9 @@ paths:
           example: "1"
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "subcontroller deleted"
           content:
             application/json:
@@ -1050,6 +1177,9 @@ paths:
                           data:
                             example: "subcontroller successfully deleted."
         404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "subcontroller not found"
           content:
             application/json:
@@ -1069,6 +1199,9 @@ paths:
                             items:
                               example: "subcontroller with ID 1 not found."
         500:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Internal server error"
           content:
             application/json:
@@ -1105,6 +1238,9 @@ paths:
           example: "1"
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             application/json:
@@ -1129,6 +1265,9 @@ paths:
                               status:
                                 $ref: "#/components/schemas/ESP32ConnectionStatus"
         404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "subcontroller not found"
           content:
             application/json:
@@ -1148,6 +1287,9 @@ paths:
                             items:
                               example: "subcontroller with ID 1 not found."
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -1200,6 +1342,9 @@ paths:
                   example: "pE3x8qkV1sQ2uZ7m"
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "The hotspot password is confirmed"
           content:
             application/json:
@@ -1217,6 +1362,9 @@ paths:
                                 type: boolean
                                 example: true
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Invalid id or missing apPassword"
           content:
             application/json:
@@ -1236,6 +1384,9 @@ paths:
                             items:
                               example: "Invalid or missing 'apPassword' field."
         404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "subcontroller not found"
           content:
             application/json:
@@ -1255,6 +1406,9 @@ paths:
                             items:
                               example: "Subcontroller with id 1 not found."
         409:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "The password is not the one awaiting confirmation; a newer adoption replaced it"
           content:
             application/json:
@@ -1271,6 +1425,9 @@ paths:
                           url:
                             example: "/api/v2/subcontrollers/1/esp32/provisioned"
         500:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "The database failed"
           content:
             application/json:
@@ -1299,6 +1456,9 @@ paths:
           example: "1"
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             application/json:
@@ -1317,6 +1477,9 @@ paths:
                                 nullable: true
                                 example: "pE3x8qkV1sQ2uZ7m"
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Invalid id"
           content:
             application/json:
@@ -1336,6 +1499,9 @@ paths:
                             items:
                               example: "Invalid 'id' parameter."
         404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "subcontroller not found"
           content:
             application/json:
@@ -1355,6 +1521,9 @@ paths:
                             items:
                               example: "Subcontroller with id 1 not found."
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -1382,6 +1551,9 @@ paths:
         Returns the ESP32 firmware manifest, which contains information about the latest firmware version.
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             application/json:
@@ -1406,6 +1578,8 @@ paths:
         200:
           description: "Success"
           headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
             Content-Length:
               description: "The size of the content in bytes."
               schema:
@@ -1422,6 +1596,9 @@ paths:
                 type: string
                 format: binary
         500:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Internal server error"
           content:
             application/json:
@@ -1451,6 +1628,8 @@ paths:
         200:
           description: "Success"
           headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
             Content-Length:
               description: "The size of the content in bytes."
               schema:
@@ -1467,6 +1646,9 @@ paths:
                 type: string
                 format: binary
         500:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Internal server error"
           content:
             application/json:
@@ -1496,6 +1678,8 @@ paths:
         200:
           description: "Success"
           headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
             Content-Length:
               description: "The size of the content in bytes."
               schema:
@@ -1512,6 +1696,9 @@ paths:
                 type: string
                 format: binary
         500:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Internal server error"
           content:
             application/json:
@@ -1541,6 +1728,8 @@ paths:
         200:
           description: "Success"
           headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
             Content-Length:
               description: "The size of the content in bytes."
               schema:
@@ -1557,6 +1746,9 @@ paths:
                 type: string
                 format: binary
         500:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Internal server error"
           content:
             application/json:
@@ -1593,6 +1785,9 @@ paths:
           example: "1"
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             application/json:
@@ -1607,6 +1802,9 @@ paths:
                           data:
                             $ref: "#/components/schemas/FirmwareUpdateStatus"
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
@@ -1626,6 +1824,9 @@ paths:
                             items:
                               example: "Subcontroller with id 1 is not an ESP32."
         404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "subcontroller not found"
           content:
             application/json:
@@ -1645,6 +1846,9 @@ paths:
                             items:
                               example: "Subcontroller with id 1 not found."
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -1683,6 +1887,9 @@ paths:
           example: "1"
       responses:
         202:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "The device accepted the update"
           content:
             application/json:
@@ -1703,6 +1910,9 @@ paths:
                               update:
                                 $ref: "#/components/schemas/FirmwareUpdateStatus"
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Invalid id, not an ESP32, or a request without a usable Host header"
           content:
             application/json:
@@ -1722,6 +1932,9 @@ paths:
                             items:
                               example: "Subcontroller with id 1 is not an ESP32."
         404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "subcontroller not found"
           content:
             application/json:
@@ -1741,6 +1954,9 @@ paths:
                             items:
                               example: "Subcontroller with id 1 not found."
         409:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "The device is already updating, already runs the published firmware, has not been set up, or runs firmware from before the encrypted connection"
           content:
             application/json:
@@ -1760,6 +1976,9 @@ paths:
                             items:
                               example: "An update is already in progress"
         500:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "The firmware manifest is missing or malformed"
           content:
             application/json:
@@ -1779,6 +1998,9 @@ paths:
                             items:
                               example: "The firmware manifest is malformed: sha256 must be 64 hex characters."
         502:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "The device refused Sproot's key, or answered the update with an error"
           content:
             application/json:
@@ -1798,6 +2020,9 @@ paths:
                             items:
                               example: "sproot-a1b2c3.local refused Sproot's key: handshake failed. Set it up over USB again."
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "The device is not connected, or the database is unavailable"
           content:
             application/json:
@@ -1817,6 +2042,9 @@ paths:
                             items:
                               example: "sproot-a1b2c3.local is not connected (unreachable: the host name did not resolve over mDNS)."
         504:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "The device did not answer the update in time"
           content:
             application/json:
@@ -1845,6 +2073,9 @@ paths:
         Returns a simple 'pong' response. Useful for checking for connectivity to the server.
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             application/json:
@@ -1872,6 +2103,9 @@ paths:
         name, model, and address.
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             application/json:
@@ -1887,6 +2121,9 @@ paths:
                             items:
                               $ref: "#/components/schemas/OutputBase"
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -1923,6 +2160,9 @@ paths:
               $ref: "#/components/schemas/SDBOutput"
       responses:
         201:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Output created"
           content:
             application/json:
@@ -1937,6 +2177,9 @@ paths:
                           data:
                             $ref: "#/components/schemas/SDBOutput"
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
@@ -1961,6 +2204,9 @@ paths:
                               - "Missing required field: isPwm"
                               - "Missing required field: isInvertedPwm"
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -1979,6 +2225,9 @@ paths:
                           details:
                             example: "Invalid or Missing JWT."
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -2021,6 +2270,9 @@ paths:
           example: "1"
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             application/json:
@@ -2036,6 +2288,9 @@ paths:
                             items:
                               $ref: "#/components/schemas/OutputBase"
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -2055,6 +2310,9 @@ paths:
                             items:
                               example: "Invalid or Missing JWT."
         404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Output not found"
           content:
             application/json:
@@ -2126,6 +2384,9 @@ paths:
                   example: 0
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Output updated"
           content:
             application/json:
@@ -2140,6 +2401,9 @@ paths:
                           data:
                             $ref: "#/components/schemas/SDBOutput"
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
@@ -2159,6 +2423,9 @@ paths:
                             example:
                               - Invalid or missing output Id.
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -2178,6 +2445,9 @@ paths:
                             items:
                               example: "Invalid or Missing JWT."
         404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Not Found"
           content:
             application/json:
@@ -2197,6 +2467,9 @@ paths:
                             items:
                               example: "Output with ID -1 not found."
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -2236,6 +2509,9 @@ paths:
           example: "1"
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Output deleted"
           content:
             application/json:
@@ -2250,6 +2526,9 @@ paths:
                           data:
                             example: "Output sucessfully deleted."
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
@@ -2269,6 +2548,9 @@ paths:
                             example:
                               - Invalid or missing output Id.
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -2288,6 +2570,9 @@ paths:
                             items:
                               example: "Invalid or Missing JWT."
         404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Not Found"
           content:
             application/json:
@@ -2307,6 +2592,9 @@ paths:
                             items:
                               example: "Output with ID -1 not found."
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -2406,6 +2694,9 @@ paths:
           description: "Percentile value for percentile aggregate (0-1)"
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             application/json:
@@ -2422,6 +2713,9 @@ paths:
                       content:
                         $ref: "#/components/schemas/OutputDataQueryResponse"
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
@@ -2443,6 +2737,9 @@ paths:
                                 - "timeRange.start is required and must be a string"
                                 - "downsample must be one of: 5m, 1h, 1d"
         404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Output not found"
           content:
             application/json:
@@ -2462,6 +2759,9 @@ paths:
                             items:
                               example: "Output with ID 1 not found."
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -2481,6 +2781,9 @@ paths:
                             items:
                               example: "Invalid or Missing JWT."
         500:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Internal server error"
           content:
             application/json:
@@ -2512,6 +2815,9 @@ paths:
         Pass the key to the server where appropriate.
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             application/json:
@@ -2531,6 +2837,9 @@ paths:
                                 PCA9685: "PCA9685"
                                 TPLinkSmartPlug: "TPLink Smart Plug"
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -2592,6 +2901,9 @@ paths:
           example: 1
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             application/json:
@@ -2607,6 +2919,9 @@ paths:
                             allOf:
                               - $ref: "#/components/schemas/AvailableDevices"
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
@@ -2626,6 +2941,9 @@ paths:
                             example:
                               - Model s300 not recognized.
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -2675,6 +2993,9 @@ paths:
                   example: "manual"
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Control mode set"
           content:
             application/json:
@@ -2690,6 +3011,9 @@ paths:
                             example:
                               - "Control mode successfully updated."
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
@@ -2709,6 +3033,9 @@ paths:
                             example:
                               - Invalid or missing output Id.
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -2728,6 +3055,9 @@ paths:
                             items:
                               example: "Invalid or Missing JWT."
         404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Not Found"
           content:
             application/json:
@@ -2777,6 +3107,9 @@ paths:
                   example: 50
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Manual state set"
           content:
             application/json:
@@ -2792,6 +3125,9 @@ paths:
                             example:
                               - "Manual state successfully updated."
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
@@ -2811,6 +3147,9 @@ paths:
                             example:
                               - Invalid or missing output Id.
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -2830,6 +3169,9 @@ paths:
                             items:
                               example: "Invalid or Missing JWT."
         404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Not Found"
           content:
             application/json:
@@ -2862,6 +3204,9 @@ paths:
         the operator, and the conditions for each automation.
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             application/json:
@@ -2877,6 +3222,9 @@ paths:
                             items:
                               $ref: "#/components/schemas/Automation"
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -2896,6 +3244,9 @@ paths:
                             items:
                               example: "Invalid or Missing JWT."
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -2934,6 +3285,9 @@ paths:
               $ref: "#/components/schemas/Automation"
       responses:
         201:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Created"
           content:
             application/json:
@@ -2948,6 +3302,9 @@ paths:
                           data:
                             $ref: "#/components/schemas/Automation"
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
@@ -2967,6 +3324,9 @@ paths:
                             example:
                               - "Invalid name"
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -2986,6 +3346,9 @@ paths:
                             items:
                               example: "Invalid or Missing JWT."
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -3027,6 +3390,9 @@ paths:
           example: "1"
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             application/json:
@@ -3041,6 +3407,9 @@ paths:
                           data:
                             $ref: "#/components/schemas/Automation"
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -3059,6 +3428,9 @@ paths:
                           details:
                             example: "Invalid or Missing JWT."
         404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Not Found"
           content:
             application/json:
@@ -3078,6 +3450,9 @@ paths:
                             items:
                               example: "Automation with ID -1 not found."
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -3117,6 +3492,9 @@ paths:
           example: "1"
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             application/json:
@@ -3131,6 +3509,9 @@ paths:
                           data:
                             example: "Automation sucessfully deleted."
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
@@ -3150,6 +3531,9 @@ paths:
                             example:
                               - "Invalid or missing automation Id."
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -3168,6 +3552,9 @@ paths:
                           details:
                             example: "Invalid or Missing JWT."
         404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Not Found"
           content:
             application/json:
@@ -3187,6 +3574,9 @@ paths:
                             items:
                               example: "Automation with ID -1 not found."
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -3232,6 +3622,9 @@ paths:
               $ref: "#/components/schemas/Automation"
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             application/json:
@@ -3246,6 +3639,9 @@ paths:
                           data:
                             $ref: "#/components/schemas/Automation"
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
@@ -3265,6 +3661,9 @@ paths:
                             example:
                               - "Invalid or missing automation Id."
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -3283,6 +3682,9 @@ paths:
                           details:
                             example: "Invalid or Missing JWT."
         404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Not Found"
           content:
             application/json:
@@ -3302,6 +3704,9 @@ paths:
                             items:
                               example: "Automation with Id -1 not found."
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -3343,6 +3748,9 @@ paths:
           example: "1"
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             application/json:
@@ -3358,6 +3766,9 @@ paths:
                             anyOf:
                               - $ref: "#/components/schemas/AutomationConditions"
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -3376,6 +3787,9 @@ paths:
                           details:
                             example: "Invalid or Missing JWT."
         404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Not Found"
           content:
             application/json:
@@ -3395,6 +3809,9 @@ paths:
                             items:
                               example: "Automation with ID -1 not found."
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -3449,6 +3866,9 @@ paths:
               - "date-range"
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             application/json:
@@ -3470,6 +3890,9 @@ paths:
                                 - $ref: "#/components/schemas/MonthCondition"
                                 - $ref: "#/components/schemas/DateRangeCondition"
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
@@ -3490,6 +3913,9 @@ paths:
                               - "Invalid or missing automation Id."
                               - "Invalid or missing condition type."
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -3508,6 +3934,9 @@ paths:
                           details:
                             example: "Invalid or Missing JWT."
         404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Not Found"
           content:
             application/json:
@@ -3527,6 +3956,9 @@ paths:
                             items:
                               example: "Automation with ID -1 not found."
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -3591,6 +4023,9 @@ paths:
                 - $ref: "#/components/schemas/DateRangeCondition"
       responses:
         201:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Created"
           content:
             application/json:
@@ -3611,6 +4046,9 @@ paths:
                               - $ref: "#/components/schemas/MonthCondition"
                               - $ref: "#/components/schemas/DateRangeCondition"
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
@@ -3631,6 +4069,9 @@ paths:
                               - "Invalid or missing automation Id."
                               - "Invalid or missing condition type."
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -3649,6 +4090,9 @@ paths:
                           details:
                             example: "Invalid or Missing JWT."
         404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Not Found"
           content:
             application/json:
@@ -3668,6 +4112,9 @@ paths:
                             items:
                               example: "Automation with ID -1 not found."
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -3728,6 +4175,9 @@ paths:
           example: "1"
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             application/json:
@@ -3749,6 +4199,9 @@ paths:
                               - $ref: "#/components/schemas/DateRangeCondition"
 
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -3767,6 +4220,9 @@ paths:
                           details:
                             example: "Invalid or Missing JWT."
         404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Not Found"
           content:
             application/json:
@@ -3786,6 +4242,9 @@ paths:
                             items:
                               example: "Condition with ID #-1 not found."
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -3857,6 +4316,9 @@ paths:
                 - $ref: "#/components/schemas/DateRangeCondition"
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             application/json:
@@ -3877,6 +4339,9 @@ paths:
                               - $ref: "#/components/schemas/MonthCondition"
                               - $ref: "#/components/schemas/DateRangeCondition"
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
@@ -3898,6 +4363,9 @@ paths:
                               - "Invalid or missing condition type."
                               - "Invalid or missing condition Id."
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -3916,6 +4384,9 @@ paths:
                           details:
                             example: "Invalid or Missing JWT."
         404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Not Found"
           content:
             application/json:
@@ -3935,6 +4406,9 @@ paths:
                             items:
                               example: "Condition with ID #-1 not found."
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -3994,6 +4468,9 @@ paths:
           example: "1"
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             application/json:
@@ -4008,6 +4485,9 @@ paths:
                           data:
                             example: "Condition sucessfully deleted."
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
@@ -4029,6 +4509,9 @@ paths:
                               - "Invalid or missing condition type."
                               - "Invalid or missing condition Id."
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -4047,6 +4530,9 @@ paths:
                           details:
                             example: "Invalid or Missing JWT."
         404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Not Found"
           content:
             application/json:
@@ -4066,6 +4552,9 @@ paths:
                             items:
                               example: "Condition with ID #-1 not found."
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -4108,6 +4597,9 @@ paths:
         such as the Id, the output Id, precedence, and the value that will be set when the linked automation is triggered.
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             application/json:
@@ -4123,6 +4615,9 @@ paths:
                             items:
                               $ref: "#/components/schemas/OutputAction"
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -4141,6 +4636,9 @@ paths:
                           details:
                             example: "Invalid or Missing JWT."
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -4178,6 +4676,9 @@ paths:
               $ref: "#/components/schemas/OutputAction"
       responses:
         201:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Created"
           content:
             application/json:
@@ -4192,6 +4693,9 @@ paths:
                           data:
                             $ref: "#/components/schemas/OutputAction"
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
@@ -4212,6 +4716,9 @@ paths:
                               - "Invalid or missing automation Id."
                               - "Invalid or missing output value."
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -4230,6 +4737,9 @@ paths:
                           details:
                             example: "Invalid or Missing JWT."
         404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Not Found"
           content:
             application/json:
@@ -4249,6 +4759,9 @@ paths:
                             items:
                               example: "Automation with Id -1 not found."
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -4290,6 +4803,9 @@ paths:
           example: "1"
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             application/json:
@@ -4304,6 +4820,9 @@ paths:
                           data:
                             $ref: "#/components/schemas/OutputAction"
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -4322,6 +4841,9 @@ paths:
                           details:
                             example: "Invalid or Missing JWT."
         404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Not Found"
           content:
             application/json:
@@ -4341,6 +4863,9 @@ paths:
                             items:
                               example: "Output action with Id -1 not found."
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -4381,6 +4906,9 @@ paths:
           example: "1"
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             application/json:
@@ -4395,6 +4923,9 @@ paths:
                           data:
                             example: "Output action successfully deleted."
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
@@ -4414,6 +4945,9 @@ paths:
                             example:
                               - "Invalid or missing output action Id."
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -4432,6 +4966,9 @@ paths:
                           details:
                             example: "Invalid or Missing JWT."
         404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Not Found"
           content:
             application/json:
@@ -4451,6 +4988,9 @@ paths:
                             items:
                               example: "Output action with ID -1 not found."
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -4493,6 +5033,9 @@ paths:
         such as the Id, the automation Id, subject, and content.
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             application/json:
@@ -4508,6 +5051,9 @@ paths:
                             items:
                               $ref: "#/components/schemas/NotificationAction"
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -4526,6 +5072,9 @@ paths:
                           details:
                             example: "Invalid or Missing JWT."
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -4563,6 +5112,9 @@ paths:
               $ref: "#/components/schemas/NotificationAction"
       responses:
         201:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Created"
           content:
             application/json:
@@ -4577,6 +5129,9 @@ paths:
                           data:
                             $ref: "#/components/schemas/NotificationAction"
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
@@ -4598,6 +5153,9 @@ paths:
                               - "Subject is required."
                               - "Content is required."
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -4616,6 +5174,9 @@ paths:
                           details:
                             example: "Invalid or Missing JWT."
         404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Not Found"
           content:
             application/json:
@@ -4635,6 +5196,9 @@ paths:
                             items:
                               example: "Automation with Id -1 not found."
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -4676,6 +5240,9 @@ paths:
           example: "1"
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             application/json:
@@ -4690,6 +5257,9 @@ paths:
                           data:
                             $ref: "#/components/schemas/NotificationAction"
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -4708,6 +5278,9 @@ paths:
                           details:
                             example: "Invalid or Missing JWT."
         404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Not Found"
           content:
             application/json:
@@ -4727,6 +5300,9 @@ paths:
                             items:
                               example: "Notification action with Id -1 not found."
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -4767,6 +5343,9 @@ paths:
           example: "1"
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             application/json:
@@ -4781,6 +5360,9 @@ paths:
                           data:
                             example: "Notification action deleted successfully."
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
@@ -4800,6 +5382,9 @@ paths:
                             example:
                               - "Invalid or missing notification action Id."
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -4818,6 +5403,9 @@ paths:
                           details:
                             example: "Invalid or Missing JWT."
         404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Not Found"
           content:
             application/json:
@@ -4837,6 +5425,9 @@ paths:
                             items:
                               example: "Notification action with ID -1 not found."
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -4872,6 +5463,9 @@ paths:
         the automation event payload and the timestamp of the last run.
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             application/json:
@@ -4886,6 +5480,9 @@ paths:
                           data:
                             $ref: "#/components/schemas/ActiveNotifications"
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -4904,6 +5501,9 @@ paths:
                           details:
                             example: "Invalid or Missing JWT."
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -4938,6 +5538,9 @@ paths:
         name, model, and address. Also contains the last reading and time of the last reading.
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             application/json:
@@ -4953,6 +5556,9 @@ paths:
                             items:
                               $ref: "#/components/schemas/SensorBase"
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -4989,6 +5595,9 @@ paths:
               $ref: "#/components/schemas/SDBSensor"
       responses:
         201:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Sensor created"
           content:
             application/json:
@@ -5003,6 +5612,9 @@ paths:
                           data:
                             $ref: "#/components/schemas/SDBSensor"
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
@@ -5024,6 +5636,9 @@ paths:
                               - "Missing required field: model"
                               - "Missing required field: address"
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -5043,6 +5658,9 @@ paths:
                             items:
                               example: "Invalid or Missing JWT."
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -5085,6 +5703,9 @@ paths:
           example: "1"
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             application/json:
@@ -5100,6 +5721,9 @@ paths:
                             items:
                               $ref: "#/components/schemas/SensorBase"
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -5120,6 +5744,9 @@ paths:
                               example: "Invalid or Missing JWT."
 
         404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Sensor not found"
           content:
             application/json:
@@ -5176,6 +5803,9 @@ paths:
                   example: "#ff0000"
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Sensor updated"
           content:
             application/json:
@@ -5190,6 +5820,9 @@ paths:
                           data:
                             $ref: "#/components/schemas/SDBSensor"
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
@@ -5209,6 +5842,9 @@ paths:
                             example:
                               - Invalid or missing sensor Id.
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -5228,6 +5864,9 @@ paths:
                             items:
                               example: "Invalid or Missing JWT."
         404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Not Found"
           content:
             application/json:
@@ -5247,6 +5886,9 @@ paths:
                             items:
                               example: "Sensor with ID -1 not found."
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -5286,6 +5928,9 @@ paths:
           example: "1"
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Sensor deleted"
           content:
             application/json:
@@ -5301,6 +5946,9 @@ paths:
                             example: "Sensor sucessfully deleted."
 
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
@@ -5320,6 +5968,9 @@ paths:
                             example:
                               - Invalid or missing sensor Id.
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -5339,6 +5990,9 @@ paths:
                             items:
                               example: "Invalid or Missing JWT."
         404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Not Found"
           content:
             application/json:
@@ -5358,6 +6012,9 @@ paths:
                             items:
                               example: "Sensor with ID -1 not found."
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -5466,6 +6123,9 @@ paths:
           description: "Percentile value for percentile aggregate (0-1)"
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             application/json:
@@ -5482,6 +6142,9 @@ paths:
                       content:
                         $ref: "#/components/schemas/SensorDataQueryResponse"
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
@@ -5503,6 +6166,9 @@ paths:
                                 - "timeRange.start is required and must be a string"
                                 - "downsample must be one of: 5m, 1h, 1d"
         404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Sensor not found"
           content:
             application/json:
@@ -5522,6 +6188,9 @@ paths:
                             items:
                               example: "Sensor with ID 1 not found."
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -5541,6 +6210,9 @@ paths:
                             items:
                               example: "Invalid or Missing JWT."
         500:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Internal server error"
           content:
             application/json:
@@ -5572,6 +6244,9 @@ paths:
         Pass the key to the server where appropriate.
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             application/json:
@@ -5593,6 +6268,9 @@ paths:
                                 ADS1115: "ADS1115"
                                 CAPACITIVE_MOISTURE_SENSOR: "Capacitive Moisture Sensor"
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -5655,6 +6333,9 @@ paths:
           example: 1
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             application/json:
@@ -5670,6 +6351,9 @@ paths:
                             allOf:
                               - $ref: "#/components/schemas/AvailableDevices"
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
@@ -5689,6 +6373,9 @@ paths:
                             example:
                               - Model unsupported not recognized.
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -5721,6 +6408,9 @@ paths:
         in use by the system.
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             application/json:
@@ -5742,6 +6432,9 @@ paths:
                               humidity:
                                 type: string
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -5773,6 +6466,9 @@ paths:
         name and id.
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             application/json:
@@ -5788,6 +6484,9 @@ paths:
                             items:
                               $ref: "#/components/schemas/SDBDeviceZone"
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -5807,6 +6506,9 @@ paths:
                             items:
                               example: "Invalid or Missing JWT."
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -5845,6 +6547,9 @@ paths:
               $ref: "#/components/schemas/SDBDeviceZone"
       responses:
         201:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Device zone created"
           content:
             application/json:
@@ -5859,6 +6564,9 @@ paths:
                           data:
                             $ref: "#/components/schemas/SDBDeviceZone"
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
@@ -5878,6 +6586,9 @@ paths:
                             example:
                               - "Missing required field: name"
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -5897,6 +6608,9 @@ paths:
                             items:
                               example: "Invalid or Missing JWT."
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -5943,6 +6657,9 @@ paths:
               $ref: "#/components/schemas/SDBDeviceZone"
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Device zone updated"
           content:
             application/json:
@@ -5957,6 +6674,9 @@ paths:
                           data:
                             $ref: "#/components/schemas/SDBDeviceZone"
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
@@ -5977,6 +6697,9 @@ paths:
                               - "Missing required field: id"
                               - "Missing required field: name"
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -5996,6 +6719,9 @@ paths:
                             items:
                               example: "Invalid or Missing JWT."
         404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Not Found"
           content:
             application/json:
@@ -6015,6 +6741,9 @@ paths:
                             items:
                               example: "Device zone with ID -1 not found."
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -6054,6 +6783,9 @@ paths:
           example: "1"
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Device zone deleted"
           content:
             application/json:
@@ -6068,6 +6800,9 @@ paths:
                           data:
                             example: "Device zone with ID 1 successfully deleted."
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
@@ -6087,6 +6822,9 @@ paths:
                             example:
                               - "Invalid or missing device zone Id."
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -6106,6 +6844,9 @@ paths:
                             items:
                               example: "Invalid or Missing JWT."
         404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Not Found"
           content:
             application/json:
@@ -6125,6 +6866,9 @@ paths:
                             items:
                               example: "Device zone with ID -1 not found."
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -6156,6 +6900,9 @@ paths:
       description: Returns all configured camera definitions.
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             application/json:
@@ -6185,6 +6932,9 @@ paths:
               $ref: "#/components/schemas/CameraSettings"
       responses:
         201:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Created"
           content:
             application/json:
@@ -6197,12 +6947,18 @@ paths:
                           data:
                             $ref: "#/components/schemas/CameraSettings"
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -6228,18 +6984,27 @@ paths:
             minimum: 1
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/SuccessResponse"
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Not found"
           content:
             application/json:
@@ -6265,6 +7030,9 @@ paths:
             minimum: 1
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             application/json:
@@ -6277,12 +7045,18 @@ paths:
                           data:
                             $ref: "#/components/schemas/CameraSettings"
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Not found"
           content:
             application/json:
@@ -6312,6 +7086,9 @@ paths:
               $ref: "#/components/schemas/CameraSettings"
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             application/json:
@@ -6324,18 +7101,27 @@ paths:
                           data:
                             $ref: "#/components/schemas/CameraSettings"
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Not found"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -6361,6 +7147,9 @@ paths:
             minimum: 1
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             multipart/x-mixed-replace:
@@ -6368,12 +7157,18 @@ paths:
                 type: string
                 format: binary
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         502:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad Gateway"
           content:
             application/json:
@@ -6407,6 +7202,9 @@ paths:
             type: boolean
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             image/jpeg:
@@ -6414,18 +7212,27 @@ paths:
                 type: string
                 format: binary
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Image not found"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         502:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad Gateway"
           content:
             application/json:
@@ -6451,24 +7258,36 @@ paths:
             minimum: 1
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/SuccessResponse"
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         409:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Conflict"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         500:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Internal Server Error"
           content:
             application/json:
@@ -6496,6 +7315,8 @@ paths:
         200:
           description: "Success"
           headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
             Content-Disposition:
               description: "Indicates that the content is a file attachment."
               schema:
@@ -6507,18 +7328,27 @@ paths:
                 type: string
                 format: binary
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Archive not found"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         500:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Internal server error"
           content:
             application/json:
@@ -6544,12 +7374,18 @@ paths:
             minimum: 1
       responses:
         202:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/SuccessResponse"
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
@@ -6575,6 +7411,9 @@ paths:
             minimum: 1
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             application/json:
@@ -6592,6 +7431,9 @@ paths:
                               archiveProgress:
                                 type: number
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
@@ -6617,6 +7459,9 @@ paths:
             format: uri
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             image/jpeg:
@@ -6624,12 +7469,18 @@ paths:
                 type: string
                 format: binary
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         502:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad Gateway"
           content:
             application/json:
@@ -6655,6 +7506,9 @@ paths:
             format: uri
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             multipart/x-mixed-replace:
@@ -6662,12 +7516,18 @@ paths:
                 type: string
                 format: binary
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         502:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad Gateway"
           content:
             application/json:
@@ -6693,6 +7553,9 @@ paths:
             format: uri
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             application/json:
@@ -6717,12 +7580,18 @@ paths:
                               bodyPreview:
                                 type: string
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         502:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad Gateway"
           content:
             application/json:
@@ -6741,6 +7610,9 @@ paths:
         name and id.
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             application/json:
@@ -6756,6 +7628,9 @@ paths:
                             items:
                               $ref: "#/components/schemas/SDBJournalTag"
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -6775,6 +7650,9 @@ paths:
                             items:
                               example: "Invalid or Missing JWT."
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -6813,6 +7691,9 @@ paths:
               $ref: "#/components/schemas/SDBJournalTag"
       responses:
         201:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Journal tag created"
           content:
             application/json:
@@ -6827,6 +7708,9 @@ paths:
                           data:
                             $ref: "#/components/schemas/SDBJournalTag"
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
@@ -6846,6 +7730,9 @@ paths:
                             example:
                               - "Missing required field: name"
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -6865,6 +7752,9 @@ paths:
                             items:
                               example: "Invalid or Missing JWT."
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -6912,6 +7802,9 @@ paths:
               $ref: "#/components/schemas/SDBJournalTag"
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Journal tag updated"
           content:
             application/json:
@@ -6926,6 +7819,9 @@ paths:
                           data:
                             $ref: "#/components/schemas/SDBJournalTag"
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
@@ -6946,6 +7842,9 @@ paths:
                               - "Missing required field: id"
                               - "Missing required field: name"
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -6965,6 +7864,9 @@ paths:
                             items:
                               example: "Invalid or Missing JWT."
         404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Not Found"
           content:
             application/json:
@@ -6984,6 +7886,9 @@ paths:
                             items:
                               example: "Journal tag with ID -1 not found."
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -7023,6 +7928,9 @@ paths:
           example: "1"
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Journal tag deleted"
           content:
             application/json:
@@ -7037,6 +7945,9 @@ paths:
                           data:
                             example: "Journal tag with ID 1 successfully deleted."
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
@@ -7056,6 +7967,9 @@ paths:
                             example:
                               - "Invalid or missing journal tag Id."
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -7075,6 +7989,9 @@ paths:
                             items:
                               example: "Invalid or Missing JWT."
         404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Not Found"
           content:
             application/json:
@@ -7094,6 +8011,9 @@ paths:
                             items:
                               example: "Journal tag with ID -1 not found."
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -7127,6 +8047,9 @@ paths:
         name and id.
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             application/json:
@@ -7142,6 +8065,9 @@ paths:
                             items:
                               $ref: "#/components/schemas/SDBJournalEntryTag"
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -7161,6 +8087,9 @@ paths:
                             items:
                               example: "Invalid or Missing JWT."
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -7199,6 +8128,9 @@ paths:
               $ref: "#/components/schemas/SDBJournalEntryTag"
       responses:
         201:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Journal entry tag created"
           content:
             application/json:
@@ -7213,6 +8145,9 @@ paths:
                           data:
                             $ref: "#/components/schemas/SDBJournalEntryTag"
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
@@ -7232,6 +8167,9 @@ paths:
                             example:
                               - "Missing required field: name"
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -7251,6 +8189,9 @@ paths:
                             items:
                               example: "Invalid or Missing JWT."
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -7298,6 +8239,9 @@ paths:
               $ref: "#/components/schemas/SDBJournalEntryTag"
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Journal entry tag updated"
           content:
             application/json:
@@ -7312,6 +8256,9 @@ paths:
                           data:
                             $ref: "#/components/schemas/SDBJournalEntryTag"
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
@@ -7332,6 +8279,9 @@ paths:
                               - "Missing required field: id"
                               - "Missing required field: name"
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -7351,6 +8301,9 @@ paths:
                             items:
                               example: "Invalid or Missing JWT."
         404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Not Found"
           content:
             application/json:
@@ -7370,6 +8323,9 @@ paths:
                             items:
                               example: "Journal entry tag with ID -1 not found."
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -7409,6 +8365,9 @@ paths:
           example: "1"
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Journal entry tag deleted"
           content:
             application/json:
@@ -7423,6 +8382,9 @@ paths:
                           data:
                             example: "Journal entry tag with ID 1 successfully deleted."
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
@@ -7442,6 +8404,9 @@ paths:
                             example:
                               - "Invalid or missing journal entry tag Id."
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -7461,6 +8426,9 @@ paths:
                             items:
                               example: "Invalid or Missing JWT."
         404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Not Found"
           content:
             application/json:
@@ -7480,6 +8448,9 @@ paths:
                             items:
                               example: "Journal entry tag with ID -1 not found."
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -7511,6 +8482,9 @@ paths:
         name, id, and associated tags.
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             application/json:
@@ -7533,6 +8507,9 @@ paths:
                                   items:
                                     $ref: "#/components/schemas/SDBJournalTag"
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -7552,6 +8529,9 @@ paths:
                             items:
                               example: "Invalid or Missing JWT."
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -7590,6 +8570,9 @@ paths:
               $ref: "#/components/schemas/SDBJournal"
       responses:
         201:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Journal created"
           content:
             application/json:
@@ -7604,6 +8587,9 @@ paths:
                           data:
                             $ref: "#/components/schemas/SDBJournal"
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
@@ -7623,6 +8609,9 @@ paths:
                             example:
                               - "Missing required field: name"
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -7642,6 +8631,9 @@ paths:
                             items:
                               example: "Invalid or Missing JWT."
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -7684,6 +8676,9 @@ paths:
         name, id, associated tags, and description.
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             application/json:
@@ -7706,6 +8701,9 @@ paths:
                                   items:
                                     $ref: "#/components/schemas/SDBJournalTag"
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -7725,6 +8723,9 @@ paths:
                             items:
                               example: "Invalid or Missing JWT."
         404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Not Found"
           content:
             application/json:
@@ -7744,6 +8745,9 @@ paths:
                             items:
                               example: "Journal entry with ID -1 not found."
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -7781,6 +8785,9 @@ paths:
               $ref: "#/components/schemas/SDBJournal"
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Journal updated"
           content:
             application/json:
@@ -7795,6 +8802,9 @@ paths:
                           data:
                             $ref: "#/components/schemas/SDBJournal"
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
@@ -7815,6 +8825,9 @@ paths:
                               - "Missing required field: id"
                               - "Missing required field: name"
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -7834,6 +8847,9 @@ paths:
                             items:
                               example: "Invalid or Missing JWT."
         404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Not Found"
           content:
             application/json:
@@ -7853,6 +8869,9 @@ paths:
                             items:
                               example: "Journal with ID -1 not found."
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -7884,6 +8903,9 @@ paths:
         Deletes a journal. This operation is permanent and cannot be undone.
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Journal deleted"
           content:
             application/json:
@@ -7898,6 +8920,9 @@ paths:
                           data:
                             example: "Journal with ID 1 successfully deleted."
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
@@ -7917,6 +8942,9 @@ paths:
                             example:
                               - "Invalid or missing journal Id."
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -7936,6 +8964,9 @@ paths:
                             items:
                               example: "Invalid or Missing JWT."
         404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Not Found"
           content:
             application/json:
@@ -7955,6 +8986,9 @@ paths:
                             items:
                               example: "Journal with ID -1 not found."
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -8007,6 +9041,9 @@ paths:
                   example: "1"
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Tag added to journal"
           content:
             application/json:
@@ -8021,6 +9058,9 @@ paths:
                           data:
                             example: "Tag with ID 1 successfully added to journal with ID 1."
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
@@ -8041,6 +9081,9 @@ paths:
                               - "Invalid or missing journal Id."
                               - "Invalid or missing tag Id."
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -8060,6 +9103,9 @@ paths:
                             items:
                               example: "Invalid or Missing JWT."
         404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Not Found"
           content:
             application/json:
@@ -8079,6 +9125,9 @@ paths:
                             items:
                               example: "Journal with ID -1 not found."
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -8127,6 +9176,9 @@ paths:
           example: "1"
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Tag removed from journal"
           content:
             application/json:
@@ -8141,6 +9193,9 @@ paths:
                           data:
                             example: "Tag with ID 1 successfully removed from journal with ID 1."
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
@@ -8161,6 +9216,9 @@ paths:
                               - "Invalid or missing journal Id."
                               - "Invalid or missing tag Id."
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -8180,6 +9238,9 @@ paths:
                             items:
                               example: "Invalid or Missing JWT."
         404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Not Found"
           content:
             application/json:
@@ -8199,6 +9260,9 @@ paths:
                             items:
                               example: "Journal with ID -1 not found."
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -8249,6 +9313,9 @@ paths:
           example: true
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             application/json:
@@ -8272,6 +9339,9 @@ paths:
                                     $ref: "#/components/schemas/SDBJournalEntryTag"
         
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -8291,6 +9361,9 @@ paths:
                             items:
                               example: "Invalid or Missing JWT."
         404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Not Found"
           content:
             application/json:
@@ -8310,6 +9383,9 @@ paths:
                             items:
                               example: "Journal with ID -1 not found."
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -8356,6 +9432,9 @@ paths:
               $ref: "#/components/schemas/SDBJournalEntryWrite"
       responses:
         201:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Journal entry created"
           content:
             application/json:
@@ -8370,6 +9449,9 @@ paths:
                           data:
                             $ref: "#/components/schemas/SDBJournalEntryRead"
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
@@ -8389,6 +9471,9 @@ paths:
                             example:
                               - "Missing required field: name"
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -8408,6 +9493,9 @@ paths:
                             items:
                               example: "Invalid or Missing JWT."
         404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Not Found"
           content:
             application/json:
@@ -8427,6 +9515,9 @@ paths:
                             items:
                               example: "Journal with ID -1 not found."
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -8476,6 +9567,9 @@ paths:
           example: true
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Success"
           content:
             application/json:
@@ -8498,6 +9592,9 @@ paths:
                                   items:
                                     $ref: "#/components/schemas/SDBJournalEntryTag"
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
@@ -8517,6 +9614,9 @@ paths:
                             example:
                               - "Invalid or missing journal entry Id."
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -8536,6 +9636,9 @@ paths:
                             items:
                               example: "Invalid or Missing JWT."
         404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Not Found"
           content:
             application/json:
@@ -8555,6 +9658,9 @@ paths:
                             items:
                               example: "Journal entry with ID -1 not found."
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -8600,6 +9706,9 @@ paths:
               $ref: "#/components/schemas/SDBJournalEntryWrite"
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Journal entry updated"
           content:
             application/json:
@@ -8614,6 +9723,9 @@ paths:
                           data:
                             $ref: "#/components/schemas/SDBJournalEntryRead"
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
@@ -8634,6 +9746,9 @@ paths:
                               - "Missing required field: id"
                               - "Missing required field: name"
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -8653,6 +9768,9 @@ paths:
                             items:
                               example: "Invalid or Missing JWT."
         404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Not Found"
           content:
             application/json:
@@ -8672,6 +9790,9 @@ paths:
                             items:
                               example: "Journal entry with ID -1 not found."
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -8711,6 +9832,9 @@ paths:
           example: "1"
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Journal entry deleted"
           content:
             application/json:
@@ -8725,6 +9849,9 @@ paths:
                           data:
                             example: "Journal entry with ID 1 successfully deleted."
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
@@ -8744,6 +9871,9 @@ paths:
                             example:
                               - "Invalid or missing journal entry Id."
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -8763,6 +9893,9 @@ paths:
                             items:
                               example: "Invalid or Missing JWT."
         404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Not Found"
           content:
             application/json:
@@ -8782,6 +9915,9 @@ paths:
                             items:
                               example: "Journal entry with ID -1 not found."
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -8834,6 +9970,9 @@ paths:
                   example: "1"
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Tag added to journal entry"
           content:
             application/json:
@@ -8848,6 +9987,9 @@ paths:
                           data:
                             example: "Tag with ID 1 successfully added to journal entry with ID 1."
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
@@ -8868,6 +10010,9 @@ paths:
                               - "Invalid or missing journal entry Id."
                               - "Invalid or missing tag Id."
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -8887,6 +10032,9 @@ paths:
                             items:
                               example: "Invalid or Missing JWT."
         404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Not Found"
           content:
             application/json:
@@ -8906,6 +10054,9 @@ paths:
                             items:
                               example: "Journal entry with ID -1 not found."
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Service unavailable"
           content:
             application/json:
@@ -8955,6 +10106,9 @@ paths:
           example: "1"
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Tag removed from journal entry"
           content:
             application/json:
@@ -8969,6 +10123,9 @@ paths:
                           data:
                             example: "Tag with ID 1 successfully removed from journal entry with ID 1."
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Bad request"
           content:
             application/json:
@@ -8989,6 +10146,9 @@ paths:
                               - "Invalid or missing journal entry Id."
                               - "Invalid or missing tag Id."
         401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Unauthorized"
           content:
             application/json:
@@ -9008,6 +10168,9 @@ paths:
                             items:
                               example: "Invalid or Missing JWT."
         404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: "Not Found"
           content:
             application/json:
@@ -9037,6 +10200,9 @@ paths:
         - bearerAuth: []
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: Success
           content:
             application/json:
@@ -9051,6 +10217,9 @@ paths:
                           data:
                              $ref: "#/components/schemas/SettingsSchema"
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: Service Unavailable
           content:
             application/json:
@@ -9088,6 +10257,9 @@ paths:
               $ref: "#/components/schemas/SettingsSchema"
       responses:
         200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: Success
           content:
             application/json:
@@ -9102,6 +10274,9 @@ paths:
                            data:
                              $ref: "#/components/schemas/SettingsSchema"
         400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: Bad Request
           content:
             application/json:
@@ -9121,6 +10296,9 @@ paths:
                             items:
                               example: "Unknown setting key: unknown.key"
         503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           description: >
             The settings could not be saved or the retention policies could not be replaced. No
             setting or policy was changed.
@@ -9161,7 +10339,11 @@ components:
           example: "2021-01-01T00:00:00.000Z"
         requestId:
           type: string
-          example: "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d"
+          description: >
+            The request's trace ID when the server exports telemetry, so the request can be
+            looked up in tracing. Otherwise a random UUID. Every API response, including file
+            downloads, also sends it in the X-Request-Id header.
+          example: "4bf92f3577b34da6a3ce929d0e0e4736"
 
     SuccessResponse:
       description: >
@@ -10667,6 +11849,16 @@ components:
           x-nullable: true
           example: "30 days"
       additionalProperties: false
+
+  headers:
+    XRequestId:
+      description: >
+        The request's trace ID when the server exports telemetry, so the request can be looked up
+        in tracing. Otherwise a random UUID. Matches the requestId in the body when the response
+        has one.
+      schema:
+        type: string
+        example: "4bf92f3577b34da6a3ce929d0e0e4736"
 
   securitySchemes:
     bearerAuth:

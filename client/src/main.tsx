@@ -27,6 +27,10 @@ import SensorSettings from "./routes/settings/sensors/SensorSettings";
 import SubcontrollerSettings from "./routes/settings/subcontrollers/SubcontrollerSettings";
 import SystemSettings from "./routes/settings/system/SystemSettings";
 import { SDBCameraSettings } from "@sproot/database/SDBCameraSettings";
+import { startTelemetryIfEnabledAsync } from "./telemetry/TelemetryConfig";
+
+// Before the router is created, because it starts the route loaders' requests straight away.
+await startTelemetryIfEnabledAsync();
 
 const queryClient = new QueryClient();
 
