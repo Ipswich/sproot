@@ -5525,6 +5525,834 @@ paths:
                                 - "Failed to get active notification actions."
                                 - "Database connection failed."
 
+  /api/v2/notification-destinations:
+    get:
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Notification Destinations"
+      summary: Get notification destinations.
+      description: >
+        Returns every notification destination. Apprise URLs are never returned; maskedUrl shows only the scheme.
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            type: array
+                            items:
+                              $ref: "#/components/schemas/NotificationDestination"
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 401
+                      error:
+                        properties:
+                          name:
+                            example: "Unauthorized"
+                          url:
+                            example: "/api/v2/notification-destinations"
+                          details:
+                            items:
+                              example:
+                                - "Invalid or Missing JWT."
+        503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Service unavailable"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 503
+                      error:
+                        properties:
+                          name:
+                            example: "Service Unavailable"
+                          url:
+                            example: "/api/v2/notification-destinations"
+                          details:
+                            items:
+                              example:
+                                - "Failed to retrieve notification destinations: Database connection failed."
+    post:
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Notification Destinations"
+      summary: Create a notification destination.
+      description: >
+        Creates a notification destination. The Apprise URL is stored encrypted and is never returned.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NotificationDestinationCreate"
+      responses:
+        201:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Created"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 201
+                      content:
+                        properties:
+                          data:
+                            $ref: "#/components/schemas/NotificationDestination"
+        400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Bad request"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 400
+                      error:
+                        properties:
+                          name:
+                            example: "Bad Request"
+                          url:
+                            example: "/api/v2/notification-destinations"
+                          details:
+                            items:
+                              example:
+                                - "Name is required."
+                                - "Apprise URL must contain exactly one URL."
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 401
+                      error:
+                        properties:
+                          name:
+                            example: "Unauthorized"
+                          url:
+                            example: "/api/v2/notification-destinations"
+                          details:
+                            items:
+                              example:
+                                - "Invalid or Missing JWT."
+        503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Service unavailable"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 503
+                      error:
+                        properties:
+                          name:
+                            example: "Service Unavailable"
+                          url:
+                            example: "/api/v2/notification-destinations"
+                          details:
+                            items:
+                              example:
+                                - "Failed to add notification destination: Database connection failed."
+
+  /api/v2/notification-destinations/{notificationDestinationId}:
+    get:
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Notification Destinations"
+      summary: Get a notification destination by Id.
+      description: >
+        Returns one notification destination, without its Apprise URL.
+      parameters:
+        - in: path
+          name: notificationDestinationId
+          required: true
+          description: "Notification destination Id"
+          schema:
+            type: string
+          example: "1"
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            $ref: "#/components/schemas/NotificationDestination"
+        400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Bad request"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 400
+                      error:
+                        properties:
+                          name:
+                            example: "Bad Request"
+                          url:
+                            example: "/api/v2/notification-destinations/1"
+                          details:
+                            items:
+                              example:
+                                - "Invalid or missing notification destination Id."
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 401
+                      error:
+                        properties:
+                          name:
+                            example: "Unauthorized"
+                          url:
+                            example: "/api/v2/notification-destinations/1"
+                          details:
+                            items:
+                              example:
+                                - "Invalid or Missing JWT."
+        404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Not Found"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 404
+                      error:
+                        properties:
+                          name:
+                            example: "Not Found"
+                          url:
+                            example: "/api/v2/notification-destinations/1"
+                          details:
+                            items:
+                              example:
+                                - "Notification destination with Id 1 not found."
+        503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Service unavailable"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 503
+                      error:
+                        properties:
+                          name:
+                            example: "Service Unavailable"
+                          url:
+                            example: "/api/v2/notification-destinations/1"
+                          details:
+                            items:
+                              example:
+                                - "Failed to retrieve notification destination: Database connection failed."
+    patch:
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Notification Destinations"
+      summary: Update a notification destination.
+      description: >
+        Changes the given fields. The stored Apprise URL is kept unless appriseUrl is sent.
+      parameters:
+        - in: path
+          name: notificationDestinationId
+          required: true
+          description: "Notification destination Id"
+          schema:
+            type: string
+          example: "1"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NotificationDestinationUpdate"
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            $ref: "#/components/schemas/NotificationDestination"
+        400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Bad request"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 400
+                      error:
+                        properties:
+                          name:
+                            example: "Bad Request"
+                          url:
+                            example: "/api/v2/notification-destinations/1"
+                          details:
+                            items:
+                              example:
+                                - "Max per hour must be a whole number from 1 to 1000."
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 401
+                      error:
+                        properties:
+                          name:
+                            example: "Unauthorized"
+                          url:
+                            example: "/api/v2/notification-destinations/1"
+                          details:
+                            items:
+                              example:
+                                - "Invalid or Missing JWT."
+        404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Not Found"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 404
+                      error:
+                        properties:
+                          name:
+                            example: "Not Found"
+                          url:
+                            example: "/api/v2/notification-destinations/1"
+                          details:
+                            items:
+                              example:
+                                - "Notification destination with Id 1 not found."
+        503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Service unavailable"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 503
+                      error:
+                        properties:
+                          name:
+                            example: "Service Unavailable"
+                          url:
+                            example: "/api/v2/notification-destinations/1"
+                          details:
+                            items:
+                              example:
+                                - "Failed to update notification destination: Database connection failed."
+    delete:
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Notification Destinations"
+      summary: Delete a notification destination.
+      description: >
+        Deletes a notification destination.
+      parameters:
+        - in: path
+          name: notificationDestinationId
+          required: true
+          description: "Notification destination Id"
+          schema:
+            type: string
+          example: "1"
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            type: string
+                            example: "Notification destination with Id 1 successfully deleted."
+        400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Bad request"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 400
+                      error:
+                        properties:
+                          name:
+                            example: "Bad Request"
+                          url:
+                            example: "/api/v2/notification-destinations/1"
+                          details:
+                            items:
+                              example:
+                                - "Invalid or missing notification destination Id."
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 401
+                      error:
+                        properties:
+                          name:
+                            example: "Unauthorized"
+                          url:
+                            example: "/api/v2/notification-destinations/1"
+                          details:
+                            items:
+                              example:
+                                - "Invalid or Missing JWT."
+        404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Not Found"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 404
+                      error:
+                        properties:
+                          name:
+                            example: "Not Found"
+                          url:
+                            example: "/api/v2/notification-destinations/1"
+                          details:
+                            items:
+                              example:
+                                - "Notification destination with Id 1 not found."
+        503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Service unavailable"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 503
+                      error:
+                        properties:
+                          name:
+                            example: "Service Unavailable"
+                          url:
+                            example: "/api/v2/notification-destinations/1"
+                          details:
+                            items:
+                              example:
+                                - "Failed to delete notification destination: Database connection failed."
+
+  /api/v2/notification-destinations/{notificationDestinationId}/test:
+    post:
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Notification Destinations"
+      summary: Send a test notification.
+      description: >
+        Sends a fixed test message to the destination through Apprise immediately. At most 5 test messages are sent per minute.
+      parameters:
+        - in: path
+          name: notificationDestinationId
+          required: true
+          description: "Notification destination Id"
+          schema:
+            type: string
+          example: "1"
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Sent"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            type: object
+                            properties:
+                              sent:
+                                type: boolean
+                                example: true
+        400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Bad request"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 400
+                      error:
+                        properties:
+                          name:
+                            example: "Bad Request"
+                          url:
+                            example: "/api/v2/notification-destinations/1/test"
+                          details:
+                            items:
+                              example:
+                                - "Invalid or missing notification destination Id."
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 401
+                      error:
+                        properties:
+                          name:
+                            example: "Unauthorized"
+                          url:
+                            example: "/api/v2/notification-destinations/1/test"
+                          details:
+                            items:
+                              example:
+                                - "Invalid or Missing JWT."
+        404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Not Found"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 404
+                      error:
+                        properties:
+                          name:
+                            example: "Not Found"
+                          url:
+                            example: "/api/v2/notification-destinations/1/test"
+                          details:
+                            items:
+                              example:
+                                - "Notification destination with Id 1 not found."
+        409:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "The Apprise URL cannot be decrypted"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 409
+                      error:
+                        properties:
+                          name:
+                            example: "Conflict"
+                          url:
+                            example: "/api/v2/notification-destinations/1/test"
+                          details:
+                            items:
+                              example:
+                                - "This destination's Apprise URL cannot be decrypted with the current JWT_SECRET. Re-enter it."
+        429:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            Retry-After:
+              description: "Seconds until another test message is allowed."
+              schema:
+                type: integer
+          description: "Too many test messages"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 429
+                      error:
+                        properties:
+                          name:
+                            example: "Too Many Requests"
+                          url:
+                            example: "/api/v2/notification-destinations/1/test"
+                          details:
+                            items:
+                              example:
+                                - "Too many test notifications. Try again shortly."
+        502:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Apprise could not deliver the message"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 502
+                      error:
+                        properties:
+                          name:
+                            example: "Bad Gateway"
+                          url:
+                            example: "/api/v2/notification-destinations/1/test"
+                          details:
+                            items:
+                              example:
+                                - "Apprise could not deliver the notification (HTTP 424)."
+        503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Outbound notifications are disabled"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 503
+                      error:
+                        properties:
+                          name:
+                            example: "Service Unavailable"
+                          url:
+                            example: "/api/v2/notification-destinations/1/test"
+                          details:
+                            items:
+                              example:
+                                - "Outbound notifications are disabled because APPRISE_URL is not set."
+
+  /api/v2/notification-status:
+    get:
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Notification Destinations"
+      summary: Get outbound notification status.
+      description: >
+        Returns whether an Apprise server is configured and whether it answers its status check.
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            $ref: "#/components/schemas/NotificationDeliveryStatus"
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 401
+                      error:
+                        properties:
+                          name:
+                            example: "Unauthorized"
+                          url:
+                            example: "/api/v2/notification-status"
+                          details:
+                            items:
+                              example:
+                                - "Invalid or Missing JWT."
+
   /api/v2/sensors:
     get:
       security:
@@ -10905,6 +11733,117 @@ components:
         content:
           type: string
           example: "This is a test notification content."
+
+    NotificationDestination:
+      description: >
+        A place outbound notifications are sent through Apprise. The Apprise URL is never returned.
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: "Phone (Pushover)"
+        scheme:
+          type: string
+          example: "pover"
+        maskedUrl:
+          type: string
+          example: "pover://•••"
+        minSeverity:
+          $ref: "#/components/schemas/NotificationSeverity"
+        maxPerHour:
+          type: integer
+          example: 20
+        maxBodyLength:
+          type: integer
+          nullable: true
+          example: null
+        enabled:
+          type: boolean
+          example: true
+        status:
+          type: string
+          enum: ["ok", "needs_reentry"]
+          description: >
+            needs_reentry means the stored Apprise URL cannot be decrypted with the current JWT_SECRET
+            and must be sent again.
+          example: "ok"
+
+    NotificationDestinationCreate:
+      type: object
+      required:
+        - "name"
+        - "appriseUrl"
+      properties:
+        name:
+          type: string
+          maxLength: 64
+          example: "Phone (Pushover)"
+        appriseUrl:
+          type: string
+          maxLength: 2048
+          description: "One Apprise URL. Apprise decides which schemes it supports. Stored encrypted."
+          example: "pover://user@token"
+        minSeverity:
+          $ref: "#/components/schemas/NotificationSeverity"
+        maxPerHour:
+          type: integer
+          minimum: 1
+          maximum: 1000
+          default: 20
+        maxBodyLength:
+          type: integer
+          nullable: true
+          minimum: 32
+          maximum: 10000
+          default: null
+        enabled:
+          type: boolean
+          default: true
+
+    NotificationDestinationUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 64
+        appriseUrl:
+          type: string
+          maxLength: 2048
+          description: "Replaces the stored Apprise URL. Omit to keep it."
+        minSeverity:
+          $ref: "#/components/schemas/NotificationSeverity"
+        maxPerHour:
+          type: integer
+          minimum: 1
+          maximum: 1000
+        maxBodyLength:
+          type: integer
+          nullable: true
+          minimum: 32
+          maximum: 10000
+        enabled:
+          type: boolean
+
+    NotificationSeverity:
+      type: string
+      enum: ["info", "success", "warning", "failure"]
+      example: "info"
+
+    NotificationDeliveryStatus:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+          description: "Whether an Apprise server is configured (APPRISE_URL)."
+          example: true
+        reachable:
+          type: boolean
+          nullable: true
+          description: "Whether the Apprise server answered its status check, or null when none is configured."
+          example: true
 
     ActiveNotifications:
       description: >

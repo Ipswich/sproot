@@ -51,6 +51,8 @@ import { addLogStreamingTransport, DebugLoggingController } from "./logger";
 import { TimeExpressionResolver } from "./automation/conditions/TimeExpressionResolver";
 import { DebugLoggingService } from "./system/DebugLoggingService";
 import { disposeAppAsync } from "./system/AppDisposal";
+import { AppriseClient } from "./notifications/AppriseClient";
+import { SlidingWindowRateLimiter } from "./notifications/SlidingWindowRateLimiter";
 
 /** Builds the app, recording each step on `startup`. The caller ends `startup` once it listens. */
 export default async function setupAsync(
@@ -217,6 +219,18 @@ async function initializeServicesAsync(
 
   const backupCronJob = createBackupCronJob(sprootDB.system, sprootDB.settings, logger);
   app.set(DI_KEYS.BackupCronJob, backupCronJob);
+
+  const appriseClient = AppriseClient.fromEnvironment();
+  if (appriseClient != null) {
+    app.set(DI_KEYS.AppriseClient, appriseClient);
+  }
+  app.set(
+    DI_KEYS.NotificationTestSendLimiter,
+    new SlidingWindowRateLimiter(
+      Constants.NOTIFICATION_TEST_SEND_LIMIT,
+      Constants.NOTIFICATION_TEST_SEND_WINDOW_MS,
+    ),
+  );
 
   const historyPurgeCronJob = createHistoryPurgeCronJob(
     new HistoryPurgeService(sprootDB.historyPurge, logger),

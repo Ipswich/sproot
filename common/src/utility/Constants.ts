@@ -37,6 +37,10 @@ export const ESP32_FIRMWARE_PATH = `${FIRMWARE_DIRECTORY}/esp32/firmware.bin`;
 // Backup Constants
 export const BACKUP_DIRECTORY = "./backups";
 
+// Notifications
+export const NOTIFICATION_TEST_SEND_LIMIT = 5;
+export const NOTIFICATION_TEST_SEND_WINDOW_MS = 60_000;
+
 // Color Palette
 export const DefaultColors = [
   "#82c91e",

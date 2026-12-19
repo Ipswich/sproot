@@ -15,6 +15,8 @@ export const DI_KEYS = {
   SettingsService: "settingsService",
   RetentionService: "retentionService",
   DebugLoggingService: "debugLoggingService",
+  AppriseClient: "appriseClient",
+  NotificationTestSendLimiter: "notificationTestSendLimiter",
 
   // Infrastructure
   KnexConnection: "knexConnection",

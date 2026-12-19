@@ -3,6 +3,7 @@ import type { ICameraRepository } from "./repositories/camera/ICameraRepository"
 import type { IDeviceZonesRepository } from "./repositories/device-zones/IDeviceZonesRepository";
 import type { IHistoryPurgeRepository } from "./repositories/history-purge/IHistoryPurgeRepository";
 import type { IJournalRepository } from "./repositories/journals/IJournalRepository";
+import type { INotificationDestinationsRepository } from "./repositories/notifications/INotificationDestinationsRepository";
 import type { IOutputsRepository } from "./repositories/outputs/IOutputsRepository";
 import type { IRetentionRepository } from "./repositories/retention/IRetentionRepository";
 import type { ISensorsRepository } from "./repositories/sensors/ISensorsRepository";
@@ -18,6 +19,7 @@ import { DeviceZonesRepository } from "./repositories/device-zones/DeviceZonesRe
 import { InvalidCursorError } from "./repositories/utils/BaseKnexRepository";
 import { HistoryPurgeRepository } from "./repositories/history-purge/HistoryPurgeRepository";
 import { JournalsRepository } from "./repositories/journals/JournalsRepository";
+import { NotificationDestinationsRepository } from "./repositories/notifications/NotificationDestinationsRepository";
 import { OutputsRepository } from "./repositories/outputs/OutputsRepository";
 import { RetentionRepository } from "./repositories/retention/RetentionRepository";
 import { SensorsRepository } from "./repositories/sensors/SensorsRepository";
@@ -39,6 +41,7 @@ export class SprootDB implements ISprootDB {
   readonly journals: IJournalRepository;
   readonly system: ISystemRepository;
   readonly settings: ISettingsRepository;
+  readonly notificationDestinations: INotificationDestinationsRepository;
 
   #connection: Knex;
 
@@ -56,6 +59,7 @@ export class SprootDB implements ISprootDB {
     this.journals = new JournalsRepository(connection);
     this.system = new SystemRepository(connection);
     this.settings = new SettingsRepository(connection);
+    this.notificationDestinations = new NotificationDestinationsRepository(connection);
   }
 
   runInTransactionAsync<T>(work: (transaction: ISprootTransaction) => Promise<T>): Promise<T> {

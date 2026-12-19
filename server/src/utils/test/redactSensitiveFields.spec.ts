@@ -12,6 +12,8 @@ describe("redactSensitiveFields", () => {
       apiKey: "k",
       api_key: "k",
       clientSecret: "s",
+      appriseUrl: "pover://user@token",
+      apprise_url: "pover://user@token",
     };
 
     assert.deepEqual(redactSensitiveFields(body), {
@@ -23,11 +25,19 @@ describe("redactSensitiveFields", () => {
       apiKey: REDACTED,
       api_key: REDACTED,
       clientSecret: REDACTED,
+      appriseUrl: REDACTED,
+      apprise_url: REDACTED,
     });
   });
 
   it("leaves fields that only contain the word key alone", () => {
     assert.deepEqual(redactSensitiveFields({ keyboard: 1, monkey: 2 }), { keyboard: 1, monkey: 2 });
+  });
+
+  it("leaves other URL fields alone", () => {
+    assert.deepEqual(redactSensitiveFields({ streamUrl: "http://camera" }), {
+      streamUrl: "http://camera",
+    });
   });
 
   it("does not change the original value", () => {
