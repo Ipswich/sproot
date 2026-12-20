@@ -325,7 +325,7 @@ describe("SensorHandlers.ts tests", () => {
       assert.equal(error.statusCode, 503);
       assert.equal(error.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
       assert.equal(error.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
-      assert.equal(error.error.name, "Service Unreachable");
+      assert.equal(error.error.name, "Service Unavailable");
       assert.equal(error.error.url, "/api/v2/sensors");
       assert.deepEqual(error.error["details"], ["Failed to add sensor to database", "DB Error"]);
     });
@@ -584,7 +584,7 @@ describe("SensorHandlers.ts tests", () => {
       assert.equal(error.statusCode, 503);
       assert.equal(error.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
       assert.equal(error.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
-      assert.equal(error.error.name, "Service Unreachable");
+      assert.equal(error.error.name, "Service Unavailable");
       assert.equal(error.error.url, "/api/v2/sensors");
       assert.deepEqual(error.error["details"], [
         "Failed to update sensor in database.",
@@ -726,7 +726,7 @@ describe("SensorHandlers.ts tests", () => {
       assert.equal(error.statusCode, 503);
       assert.equal(error.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
       assert.equal(error.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
-      assert.equal(error.error.name, "Service Unreachable");
+      assert.equal(error.error.name, "Service Unavailable");
       assert.equal(error.error.url, "/api/v2/sensors");
       assert.deepEqual(error.error["details"], [
         "Failed to delete sensor from database.",

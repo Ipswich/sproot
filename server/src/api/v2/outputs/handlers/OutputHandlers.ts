@@ -146,7 +146,7 @@ export async function addAsync(
     addOutputResponse = {
       statusCode: 503,
       error: {
-        name: "Service Unreachable",
+        name: "Service Unavailable",
         url: request.originalUrl,
         details: ["Failed to add output to database.", (error as Error).message],
       },
@@ -255,7 +255,7 @@ export async function updateAsync(
     updateOutputResponse = {
       statusCode: 503,
       error: {
-        name: "Service Unreachable",
+        name: "Service Unavailable",
         url: request.originalUrl,
         details: ["Failed to update output in database.", (error as Error).message],
       },
@@ -326,7 +326,7 @@ export async function deleteAsync(
     deleteOutputResponse = {
       statusCode: 503,
       error: {
-        name: "Service Unreachable",
+        name: "Service Unavailable",
         url: request.originalUrl,
         details: ["Failed to delete output from database.", (error as Error).message],
       },

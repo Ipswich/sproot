@@ -243,7 +243,7 @@ describe("OutputActionHandlers.ts tests", () => {
       assert.equal(error.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
       assert.equal(error.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
       assert.equal(error.error.url, mockRequest.originalUrl);
-      assert.equal(error.error?.name, "Service Unreachable");
+      assert.equal(error.error?.name, "Service Unavailable");
       assert.deepEqual(error.error?.details, ["Database unreachable"]);
     });
   });
@@ -396,7 +396,7 @@ describe("OutputActionHandlers.ts tests", () => {
       assert.equal(error.statusCode, 503);
       assert.equal(error.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
       assert.equal(error.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
-      assert.equal(error.error.name, "Service Unreachable");
+      assert.equal(error.error.name, "Service Unavailable");
       assert.deepEqual(error.error.details, ["Database unreachable"]);
       assert.equal(error.error.url, mockRequest.originalUrl);
     });
@@ -583,7 +583,7 @@ describe("OutputActionHandlers.ts tests", () => {
       assert.equal(error.statusCode, 503);
       assert.equal(error.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
       assert.equal(error.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
-      assert.equal(error.error.name, "Service Unreachable");
+      assert.equal(error.error.name, "Service Unavailable");
       assert.deepEqual(error.error.details, ["Database unreachable"]);
       assert.equal(error.error.url, mockRequest.originalUrl);
     });
@@ -748,7 +748,7 @@ describe("OutputActionHandlers.ts tests", () => {
       assert.equal(error.statusCode, 503);
       assert.equal(error.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
       assert.equal(error.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
-      assert.equal(error.error.name, "Service Unreachable");
+      assert.equal(error.error.name, "Service Unavailable");
       assert.deepEqual(error.error.details, ["Database unreachable"]);
       assert.equal(error.error.url, mockRequest.originalUrl);
     });
