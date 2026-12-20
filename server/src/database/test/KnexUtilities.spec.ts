@@ -34,11 +34,13 @@ type CollationRow = {
 
 /**
  * Answers the collation version query with `databases`, replaces each `ALTER DATABASE` query with
- * `alter`, and runs every other query as usual.
+ * `alter` and each `ALTER EXTENSION` query with `updateExtension`, and runs every other query as
+ * usual.
  */
 function stubCollationQueries(
   databases: CollationRow[],
   alter: () => Promise<unknown> = () => Promise.resolve(),
+  updateExtension: () => Promise<unknown> = () => Promise.resolve(),
 ) {
   const originalRaw = knex.Client.prototype.raw as RawMethod;
   return sinon.stub(knex.Client.prototype, "raw").callsFake(function (
@@ -52,7 +54,26 @@ function stubCollationQueries(
     if (sql.startsWith("ALTER DATABASE")) {
       return alter();
     }
+    if (sql.startsWith("ALTER EXTENSION")) {
+      return updateExtension();
+    }
     return originalRaw.apply(this, args);
+  });
+}
+
+/** Lists each extension update and collation query with the database it ran on, in order. */
+function startupQueries(rawStub: sinon.SinonStub): string[] {
+  return rawStub.getCalls().flatMap((call) => {
+    const client = call.thisValue as Knex.Client;
+    const database = String((client.config.connection as Record<string, unknown>)["database"]);
+    const sql = String(call.args[0]);
+    if (sql.startsWith("ALTER EXTENSION")) {
+      return [`${database}: ${sql}`];
+    }
+    if (sql.includes("pg_database_collation_actual_version")) {
+      return [`${database}: collation query`];
+    }
+    return [];
   });
 }
 
@@ -152,6 +173,50 @@ describe("KnexUtilities", () => {
       assert.instanceOf(error, Error);
     });
 
+    it("updates the admin database's extensions before reading it", async () => {
+      const rawStub = stubCollationQueries([]);
+
+      await getKnexConnectionAsync({
+        ensureDatabase: true,
+        runMigrations: false,
+        runSeeds: false,
+      }).catch(() => undefined);
+
+      assert.deepEqual(startupQueries(rawStub), [
+        "postgres: ALTER EXTENSION timescaledb UPDATE;",
+        "postgres: ALTER EXTENSION timescaledb_toolkit UPDATE;",
+        "postgres: collation query",
+      ]);
+    });
+
+    it("stops before reading the admin database when its extension update fails", async () => {
+      const rawStub = stubCollationQueries([], undefined, () =>
+        Promise.reject(Object.assign(new Error("permission denied"), { code: "42501" })),
+      );
+
+      const error = await getKnexConnectionAsync({
+        ensureDatabase: true,
+        runMigrations: false,
+        runSeeds: false,
+      }).catch((e: unknown) => e);
+
+      assert.instanceOf(error, Error);
+      assert.equal((error as Error).message, "permission denied");
+      assert.deepEqual(startupQueries(rawStub), ["postgres: ALTER EXTENSION timescaledb UPDATE;"]);
+    });
+
+    it("does not update the admin database's extensions without ensuring the database", async () => {
+      const rawStub = stubExtensionUpdates(() => Promise.resolve());
+
+      await getKnexConnectionAsync({
+        ensureDatabase: false,
+        runMigrations: true,
+        runSeeds: false,
+      }).catch(() => undefined);
+
+      assert.isTrue(startupQueries(rawStub).every((query) => !query.startsWith("postgres:")));
+    });
+
     it("does not refresh collation versions without ensuring the database", async () => {
       const rawStub = stubCollationQueries([
         {
@@ -201,7 +266,7 @@ describe("KnexUtilities", () => {
         assert.deepEqual(startup.steps, ["extension updates", "migrations"]);
       });
 
-      it("records the collation refresh and database creation as startup steps", async () => {
+      it("records the admin extension updates, collation refresh and database creation as startup steps", async () => {
         stubCollationQueries([]);
         const startup = recordingStartup();
 
@@ -214,7 +279,11 @@ describe("KnexUtilities", () => {
 
         // The database check cannot connect.
         assert.instanceOf(error, Error);
-        assert.deepEqual(startup.steps, ["collation refresh", "database creation"]);
+        assert.deepEqual(startup.steps, [
+          "admin extension updates",
+          "collation refresh",
+          "database creation",
+        ]);
       });
 
       it("records no step when there is nothing to run", async () => {

@@ -35,7 +35,7 @@ describe("Startup telemetry", function () {
       .sort((a, b) => a.startTime[0] - b.startTime[0] || a.startTime[1] - b.startTime[1]);
     assert.deepEqual(
       steps.map((step) => step.name),
-      ["telemetry", "modules", "profiling", "collation refresh"].map(startupStepSpanName),
+      ["telemetry", "modules", "profiling", "admin extension updates"].map(startupStepSpanName),
     );
     assert.equal(steps.at(-1)!.status.code, SpanStatusCode.ERROR);
   });
