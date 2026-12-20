@@ -19,6 +19,30 @@ export const VALID_DURATION_UNITS: Readonly<Set<string>> = new Set([
 
 const DURATION_REGEX = /^(\d+)\s+([a-zA-Z]+)$/;
 
+const UNIT_MILLISECONDS: Readonly<Record<string, number>> = {
+  second: 1_000,
+  min: 60_000,
+  minute: 60_000,
+  hour: 3_600_000,
+  day: 86_400_000,
+  week: 604_800_000,
+  month: 2_592_000_000,
+  year: 31_536_000_000,
+};
+
+/**
+ * Converts a valid duration string like "10 minutes" to milliseconds, counting a month as 30 days
+ * and a year as 365. Returns null for a string `validateDuration` rejects.
+ */
+export function durationToMilliseconds(value: string): number | null {
+  if (!validateDuration(value).valid) {
+    return null;
+  }
+  const [, amount, unit] = String(value).trim().match(DURATION_REGEX)!;
+  const singular = unit!.endsWith("s") ? unit!.slice(0, -1) : unit!;
+  return parseInt(amount!, 10) * UNIT_MILLISECONDS[singular]!;
+}
+
 export type DurationValidation = { valid: true } | { valid: false; errors: string[] };
 
 /**

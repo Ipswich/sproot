@@ -1,6 +1,7 @@
 import { assert } from "chai";
+import { NotificationEpisodeTracker } from "../../automation/notifications/NotificationEpisodeTracker";
 import request from "supertest";
-import { validateMiddlewareValues } from "../utils";
+import { validateMiddlewareValues, validationDetail } from "../utils";
 import { app, server } from "../setup";
 import { DI_KEYS } from "../../utils/DependencyInjectionConstants";
 import { AutomationService } from "../../automation/AutomationService";
@@ -949,13 +950,15 @@ describe("API Tests", function () {
     });
 
     describe("Create, Delete", async () => {
+      let createdNotificationActionId: number;
+
       describe("POST", async () => {
         it("should return 201", async () => {
           assert.lengthOf(
             await app.get("sprootDB").automations.actions.notification.getAllAsync(),
             3,
           );
-          await request(server)
+          const response = await request(server)
             .post("/api/v2/notification-actions")
             .send({
               automationId: 1,
@@ -963,6 +966,7 @@ describe("API Tests", function () {
               content: "New Test Content",
             })
             .expect(201);
+          createdNotificationActionId = response.body.content.data.id;
           assert.lengthOf(
             await app.get("sprootDB").automations.actions.notification.getAllAsync(),
             4,
@@ -976,13 +980,586 @@ describe("API Tests", function () {
             await app.get("sprootDB").automations.actions.notification.getAllAsync(),
             4,
           );
-          await request(server).delete("/api/v2/notification-actions/4").expect(200);
+          await request(server)
+            .delete(`/api/v2/notification-actions/${createdNotificationActionId}`)
+            .expect(200);
           assert.lengthOf(
             await app.get("sprootDB").automations.actions.notification.getAllAsync(),
             3,
           );
         });
       });
+    });
+  });
+
+  describe("Active Notification Routes", async () => {
+    let automationId: number | undefined;
+
+    afterEach(async () => {
+      if (automationId != null) {
+        await request(server).delete(`/api/v2/automations/${automationId}`).expect(200);
+        automationId = undefined;
+      }
+    });
+
+    it("includes each condition's observed value and when it was read", async () => {
+      const automationResponse = await request(server)
+        .post("/api/v2/automations")
+        .send({ name: "Observed Values", operator: "and" })
+        .expect(201);
+      automationId = automationResponse.body.content.data.id as number;
+      const actionResponse = await request(server)
+        .post("/api/v2/notification-actions")
+        .send({ automationId, subject: "Observed", content: "Observed values" })
+        .expect(201);
+      const actionId = actionResponse.body.content.data.id as number;
+      await request(server)
+        .post(`/api/v2/automations/${automationId}/conditions/output`)
+        .send({ groupType: "allOf", operator: "greaterOrEqual", comparisonValue: 0, outputId: 1 })
+        .expect(201);
+      const automationService: AutomationService = app.get(DI_KEYS.AutomationService);
+      const evaluatedAt = new Date();
+      await automationService.evaluateAllAutomationsAsync(evaluatedAt);
+      await (
+        app.get(DI_KEYS.NotificationEpisodeTracker) as NotificationEpisodeTracker
+      ).whenIdleAsync();
+
+      const response = await request(server).get("/api/v2/notification-actions/active").expect(200);
+      validateMiddlewareValues(response);
+
+      const notification = response.body.content.data.notifications.find(
+        (candidate: { notificationId: number }) => candidate.notificationId === actionId,
+      );
+      assert.exists(notification);
+      const [evaluation] = notification.payload.conditions.allOf;
+      assert.equal(evaluation.condition.kind, "output");
+      assert.isTrue(evaluation.result);
+      assert.isNumber(evaluation.observedValue);
+      assert.isString(evaluation.observedAt);
+      assert.isAtLeast(Date.parse(evaluation.observedAt), evaluatedAt.getTime());
+    });
+
+    it("opens an episode when the automation triggers and resolves it when it clears", async () => {
+      const automationResponse = await request(server)
+        .post("/api/v2/automations")
+        .send({ name: "Episodes", operator: "and" })
+        .expect(201);
+      automationId = automationResponse.body.content.data.id as number;
+      const actionResponse = await request(server)
+        .post("/api/v2/notification-actions")
+        .send({
+          automationId,
+          subject: "Episode",
+          content: "Episode",
+          resolveDelaySeconds: 0,
+          cooldownSeconds: 0,
+        })
+        .expect(201);
+      const actionId = actionResponse.body.content.data.id as number;
+      const beforeTrigger = Date.now();
+      await request(server)
+        .post(`/api/v2/automations/${automationId}/conditions/output`)
+        .send({ groupType: "allOf", operator: "greaterOrEqual", comparisonValue: 0, outputId: 1 })
+        .expect(201);
+      const automationService: AutomationService = app.get(DI_KEYS.AutomationService);
+      await automationService.evaluateAllAutomationsAsync(new Date());
+      await (
+        app.get(DI_KEYS.NotificationEpisodeTracker) as NotificationEpisodeTracker
+      ).whenIdleAsync();
+      const afterTrigger = Date.now();
+
+      const openResponse = await request(server)
+        .get(`/api/v2/notification-episodes?notificationActionId=${actionId}&open=true`)
+        .expect(200);
+      validateMiddlewareValues(openResponse);
+      const [episode] = openResponse.body.content.data;
+      assert.exists(episode);
+      assert.isAtLeast(Date.parse(episode.triggeredAt), beforeTrigger);
+      assert.isAtMost(Date.parse(episode.triggeredAt), afterTrigger);
+      assert.equal(episode.notifiedAt, episode.triggeredAt);
+      assert.equal(episode.triggerConditions.allOf[0].condition.kind, "output");
+      assert.isNull(episode.resolvedAt);
+
+      const activeResponse = await request(server)
+        .get("/api/v2/notification-actions/active")
+        .expect(200);
+      const active = activeResponse.body.content.data.notifications.find(
+        (candidate: { notificationId: number }) => candidate.notificationId === actionId,
+      );
+      assert.deepEqual(active.episode, {
+        id: episode.id,
+        triggeredAt: episode.triggeredAt,
+        unknownSince: null,
+      });
+
+      const conditionId = (
+        await app.get("sprootDB").automations.conditions.output.getAsync(automationId)
+      )[0].id;
+      const beforeResolve = Date.now();
+      await request(server)
+        .delete(`/api/v2/automations/${automationId}/conditions/output/${conditionId}`)
+        .expect(200);
+      await automationService.evaluateAllAutomationsAsync(new Date());
+      await (
+        app.get(DI_KEYS.NotificationEpisodeTracker) as NotificationEpisodeTracker
+      ).whenIdleAsync();
+      const afterResolve = Date.now();
+
+      const closedResponse = await request(server)
+        .get(`/api/v2/notification-episodes?notificationActionId=${actionId}`)
+        .expect(200);
+      assert.lengthOf(closedResponse.body.content.data, 1);
+      const [closed] = closedResponse.body.content.data;
+      assert.equal(closed.id, episode.id);
+      assert.equal(closed.endReason, "resolved");
+      assert.isAtLeast(Date.parse(closed.resolvedAt), beforeResolve);
+      assert.isAtMost(Date.parse(closed.resolvedAt), afterResolve);
+    });
+
+    it("lists a notification in the app from the end of its trigger delay until it resolves", async () => {
+      const automationResponse = await request(server)
+        .post("/api/v2/automations")
+        .send({ name: "Bell Timing", operator: "and" })
+        .expect(201);
+      automationId = automationResponse.body.content.data.id as number;
+      const actionResponse = await request(server)
+        .post("/api/v2/notification-actions")
+        .send({
+          automationId,
+          subject: "Bell for {{automation.name}}",
+          content: "State is {{state}}",
+          triggerDelaySeconds: 1,
+          resolveDelaySeconds: 1,
+          cooldownSeconds: 0,
+        })
+        .expect(201);
+      const actionId = actionResponse.body.content.data.id as number;
+      await request(server)
+        .post(`/api/v2/automations/${automationId}/conditions/output`)
+        .send({ groupType: "allOf", operator: "greaterOrEqual", comparisonValue: 0, outputId: 1 })
+        .expect(201);
+      const automationService: AutomationService = app.get(DI_KEYS.AutomationService);
+      const tracker = app.get(DI_KEYS.NotificationEpisodeTracker) as NotificationEpisodeTracker;
+      const evaluateAsync = async () => {
+        await automationService.evaluateAllAutomationsAsync(new Date());
+        await tracker.whenIdleAsync();
+      };
+      const getListedAsync = async () => {
+        const response = await request(server)
+          .get("/api/v2/notification-actions/active")
+          .expect(200);
+        validateMiddlewareValues(response);
+        return response.body.content.data.notifications.find(
+          (candidate: { notificationId: number }) => candidate.notificationId === actionId,
+        );
+      };
+      const waitPastDelayAsync = () => new Promise((resolve) => setTimeout(resolve, 1100));
+
+      await evaluateAsync();
+      assert.notExists(await getListedAsync());
+
+      await waitPastDelayAsync();
+      await evaluateAsync();
+      const triggered = await getListedAsync();
+      assert.equal(triggered.subject, "Bell for Bell Timing");
+      assert.equal(triggered.content, "State is triggered");
+      assert.isTrue(triggered.conditionsMet);
+      assert.isNumber(triggered.episode.id);
+
+      const conditionId = (
+        await app.get("sprootDB").automations.conditions.output.getAsync(automationId)
+      )[0].id;
+      await request(server)
+        .delete(`/api/v2/automations/${automationId}/conditions/output/${conditionId}`)
+        .expect(200);
+      await evaluateAsync();
+      const clearing = await getListedAsync();
+      assert.equal(clearing.episode.id, triggered.episode.id);
+      assert.isFalse(clearing.conditionsMet);
+
+      await waitPastDelayAsync();
+      await evaluateAsync();
+      assert.notExists(await getListedAsync());
+    });
+  });
+
+  describe("Notification Action Settings", async () => {
+    let actionId: number | undefined;
+
+    afterEach(async () => {
+      if (actionId != null) {
+        await request(server).delete(`/api/v2/notification-actions/${actionId}`).expect(200);
+        actionId = undefined;
+      }
+    });
+
+    it("creates an action with defaults for the settings it leaves out", async () => {
+      const response = await request(server)
+        .post("/api/v2/notification-actions")
+        .send({ automationId: 1, subject: "Frost", content: "Frost", severity: "failure" })
+        .expect(201);
+      validateMiddlewareValues(response);
+      actionId = response.body.content.data.id;
+      assert.deepEqual(response.body.content.data, {
+        id: actionId,
+        automationId: 1,
+        subject: "Frost",
+        content: "Frost",
+        resolveContent: null,
+        severity: "failure",
+        notifyOnResolve: true,
+        triggerDelaySeconds: 0,
+        resolveDelaySeconds: 60,
+        cooldownSeconds: 300,
+        renotifySeconds: null,
+        destinationIds: [],
+      });
+    });
+
+    it("rejects invalid settings on create", async () => {
+      const response = await request(server)
+        .post("/api/v2/notification-actions")
+        .send({ automationId: 1, subject: "Frost", content: "Frost", cooldownSeconds: -5 })
+        .expect(400);
+      assert.deepEqual(response.body.error.details, [
+        validationDetail(
+          "Cooldown must be a whole number of seconds from 0 to 86400.",
+          "/body/cooldownSeconds must be >= 0",
+        ),
+      ]);
+    });
+
+    it("updates the settings given and keeps the rest", async () => {
+      const created = await request(server)
+        .post("/api/v2/notification-actions")
+        .send({ automationId: 1, subject: "Frost", content: "Frost" })
+        .expect(201);
+      actionId = created.body.content.data.id;
+
+      const response = await request(server)
+        .patch(`/api/v2/notification-actions/${actionId}`)
+        .send({ subject: "Hard frost", renotifySeconds: 3600, notifyOnResolve: false })
+        .expect(200);
+      validateMiddlewareValues(response);
+      assert.deepInclude(response.body.content.data, {
+        id: actionId,
+        subject: "Hard frost",
+        content: "Frost",
+        renotifySeconds: 3600,
+        notifyOnResolve: false,
+        cooldownSeconds: 300,
+      });
+
+      const fetched = await request(server)
+        .get(`/api/v2/notification-actions/${actionId}`)
+        .expect(200);
+      assert.deepEqual(fetched.body.content.data, response.body.content.data);
+    });
+
+    it("rejects invalid updates", async () => {
+      const invalidId = await request(server)
+        .patch("/api/v2/notification-actions/abc")
+        .send({ subject: "x" })
+        .expect(400);
+      assert.deepEqual(invalidId.body.error.details, [
+        "Invalid or missing notification action Id.",
+      ]);
+
+      const invalidField = await request(server)
+        .patch("/api/v2/notification-actions/1")
+        .send({ renotifySeconds: 10 })
+        .expect(400);
+      assert.deepEqual(invalidField.body.error.details, [
+        validationDetail(
+          "Reminder interval must be null or a whole number of seconds from 60 to 604800.",
+          "/body/renotifySeconds must be >= 60",
+        ),
+      ]);
+    });
+
+    it("stores and clears a resolve template", async () => {
+      const created = await request(server)
+        .post("/api/v2/notification-actions")
+        .send({ automationId: 1, subject: "Frost", content: "Frost", resolveContent: "Warm again" })
+        .expect(201);
+      actionId = created.body.content.data.id;
+      assert.equal(created.body.content.data.resolveContent, "Warm again");
+
+      const cleared = await request(server)
+        .patch(`/api/v2/notification-actions/${actionId}`)
+        .send({ resolveContent: null })
+        .expect(200);
+      assert.isNull(cleared.body.content.data.resolveContent);
+
+      const rejected = await request(server)
+        .patch(`/api/v2/notification-actions/${actionId}`)
+        .send({ resolveContent: "" })
+        .expect(400);
+      assert.lengthOf(rejected.body.error.details, 1);
+    });
+
+    it("returns 404 when updating a missing action", async () => {
+      const response = await request(server)
+        .patch("/api/v2/notification-actions/2000000")
+        .send({ subject: "x" })
+        .expect(404);
+      assert.deepEqual(response.body.error.details, [
+        "Notification action with Id 2000000 not found.",
+      ]);
+    });
+  });
+
+  describe("Notification Message Preview", async () => {
+    let automationId: number | undefined;
+
+    afterEach(async () => {
+      if (automationId != null) {
+        await request(server).delete(`/api/v2/automations/${automationId}`).expect(200);
+        automationId = undefined;
+      }
+    });
+
+    it("renders a preview against the automation's current evaluation", async () => {
+      const automationResponse = await request(server)
+        .post("/api/v2/automations")
+        .send({ name: "Preview", operator: "and" })
+        .expect(201);
+      automationId = automationResponse.body.content.data.id as number;
+      await request(server)
+        .post(`/api/v2/automations/${automationId}/conditions/output`)
+        .send({ groupType: "allOf", operator: "greaterOrEqual", comparisonValue: 0, outputId: 1 })
+        .expect(201);
+      const automationService: AutomationService = app.get(DI_KEYS.AutomationService);
+      await automationService.evaluateAllAutomationsAsync(new Date());
+      const conditionId = (
+        await app.get("sprootDB").automations.conditions.output.getAsync(automationId)
+      )[0].id;
+
+      const response = await request(server)
+        .post("/api/v2/notification-actions/render")
+        .send({
+          automationId,
+          subject: "{{automation.name}}: {{state}}",
+          content: `Output at {{condition:output:${conditionId}.value}}, {{sensor:2000000.temperature}}`,
+        })
+        .expect(200);
+      validateMiddlewareValues(response);
+
+      assert.equal(response.body.content.data.title, "Preview: triggered");
+      assert.match(
+        response.body.content.data.body,
+        /^Output at (\d+(\.\d+)?%|on|off), \[missing sensor 2000000\]$/,
+      );
+      assert.deepEqual(response.body.content.data.missingPlaceholders, [
+        "{{sensor:2000000.temperature}}",
+      ]);
+    });
+
+    it("lists placeholders whose condition was deleted, before any evaluation", async () => {
+      const automationResponse = await request(server)
+        .post("/api/v2/automations")
+        .send({ name: "Missing references", operator: "and" })
+        .expect(201);
+      automationId = automationResponse.body.content.data.id as number;
+      const conditionResponse = await request(server)
+        .post(`/api/v2/automations/${automationId}/conditions/time`)
+        .send({ groupType: "allOf", startTime: "00:00", endTime: "23:59" })
+        .expect(201);
+      const conditionId = conditionResponse.body.content.data.id as number;
+      const preview = {
+        automationId,
+        subject: "Check",
+        content: `{{condition:time:${conditionId}.summary}}`,
+        resolveContent: "{{output:2000000}}",
+      };
+
+      const before = await request(server)
+        .post("/api/v2/notification-actions/render")
+        .send(preview)
+        .expect(200);
+      assert.deepEqual(before.body.content.data.missingPlaceholders, ["{{output:2000000}}"]);
+
+      await request(server)
+        .delete(`/api/v2/automations/${automationId}/conditions/time/${conditionId}`)
+        .expect(200);
+      const after = await request(server)
+        .post("/api/v2/notification-actions/render")
+        .send(preview)
+        .expect(200);
+      validateMiddlewareValues(after);
+      assert.deepEqual(after.body.content.data.missingPlaceholders, [
+        `{{condition:time:${conditionId}.summary}}`,
+        "{{output:2000000}}",
+      ]);
+    });
+
+    it("lists each saved action's placeholders that refer to deleted items", async () => {
+      const automationResponse = await request(server)
+        .post("/api/v2/automations")
+        .send({ name: "Saved missing references", operator: "and" })
+        .expect(201);
+      automationId = automationResponse.body.content.data.id as number;
+      const conditionResponse = await request(server)
+        .post(`/api/v2/automations/${automationId}/conditions/time`)
+        .send({ groupType: "allOf", startTime: "00:00", endTime: "23:59" })
+        .expect(201);
+      const conditionId = conditionResponse.body.content.data.id as number;
+      const actionResponse = await request(server)
+        .post("/api/v2/notification-actions")
+        .send({
+          automationId,
+          subject: "Check",
+          content: `{{condition:time:${conditionId}.summary}}`,
+          resolveContent: "{{output:2000000}}",
+        })
+        .expect(201);
+      const actionId = actionResponse.body.content.data.id as number;
+      await request(server)
+        .delete(`/api/v2/automations/${automationId}/conditions/time/${conditionId}`)
+        .expect(200);
+
+      const response = await request(server)
+        .get(`/api/v2/notification-actions/missing-placeholders?automationId=${automationId}`)
+        .expect(200);
+      validateMiddlewareValues(response);
+      assert.deepEqual(response.body.content.data, [
+        {
+          notificationActionId: actionId,
+          missingPlaceholders: [`{{condition:time:${conditionId}.summary}}`, "{{output:2000000}}"],
+        },
+      ]);
+
+      await request(server)
+        .get("/api/v2/notification-actions/missing-placeholders?automationId=x")
+        .expect(400);
+      await request(server)
+        .get("/api/v2/notification-actions/missing-placeholders?automationId=2000000")
+        .expect(404);
+    });
+
+    it("lists the placeholders for an automation's templates", async () => {
+      const automationResponse = await request(server)
+        .post("/api/v2/automations")
+        .send({ name: "Placeholders", operator: "and" })
+        .expect(201);
+      automationId = automationResponse.body.content.data.id as number;
+      await request(server)
+        .post(`/api/v2/automations/${automationId}/conditions/output`)
+        .send({ groupType: "allOf", operator: "greaterOrEqual", comparisonValue: 0, outputId: 1 })
+        .expect(201);
+
+      const response = await request(server)
+        .get(`/api/v2/notification-actions/placeholders?automationId=${automationId}`)
+        .expect(200);
+      validateMiddlewareValues(response);
+
+      const placeholders = response.body.content.data.map(
+        (entry: { placeholder: string }) => entry.placeholder,
+      );
+      assert.include(placeholders, "{{conditions}}");
+      assert.isTrue(
+        placeholders.some((placeholder: string) =>
+          /^\{\{condition:output:\d+\.summary\}\}$/.test(placeholder),
+        ),
+      );
+      assert.isTrue(
+        placeholders.some((placeholder: string) => placeholder.startsWith("{{output:")),
+      );
+
+      await request(server)
+        .get("/api/v2/notification-actions/placeholders?automationId=2000000")
+        .expect(404);
+    });
+
+    it("previews a resolve with the default message", async () => {
+      const response = await request(server)
+        .post("/api/v2/notification-actions/render")
+        .send({ automationId: 1, subject: "Frost", content: "Frost", kind: "resolved" })
+        .expect(200);
+
+      assert.equal(response.body.content.data.title, "Resolved: Frost");
+      assert.match(response.body.content.data.body, /^Resolved at .+, after 0s\./);
+    });
+
+    it("rejects a preview without content, or for a missing automation", async () => {
+      const invalid = await request(server)
+        .post("/api/v2/notification-actions/render")
+        .send({ automationId: 1, subject: "Frost" })
+        .expect(400);
+      validateMiddlewareValues(invalid);
+      assert.lengthOf(invalid.body.error.details, 1);
+
+      const missing = await request(server)
+        .post("/api/v2/notification-actions/render")
+        .send({ automationId: 2000000, subject: "Frost", content: "Frost" })
+        .expect(404);
+      assert.deepEqual(missing.body.error.details, ["Automation not found."]);
+    });
+
+    it("rejects a preview for an action that is missing or belongs to another automation", async () => {
+      const automationResponse = await request(server)
+        .post("/api/v2/automations")
+        .send({ name: "Preview owner", operator: "or" })
+        .expect(201);
+      const automationId = automationResponse.body.content.data.id as number;
+      const actionResponse = await request(server)
+        .post("/api/v2/notification-actions")
+        .send({ automationId, subject: "Frost", content: "Frost" })
+        .expect(201);
+      const actionId = actionResponse.body.content.data.id as number;
+
+      try {
+        await request(server)
+          .post("/api/v2/notification-actions/render")
+          .send({
+            automationId,
+            subject: "Frost",
+            content: "Frost",
+            notificationActionId: actionId,
+          })
+          .expect(200);
+
+        const other = await request(server)
+          .post("/api/v2/notification-actions/render")
+          .send({
+            automationId: 1,
+            subject: "Frost",
+            content: "Frost",
+            notificationActionId: actionId,
+          })
+          .expect(400);
+        validateMiddlewareValues(other);
+        assert.deepEqual(other.body.error.details, [
+          `Notification action ${actionId} belongs to a different automation.`,
+        ]);
+
+        const missing = await request(server)
+          .post("/api/v2/notification-actions/render")
+          .send({ automationId, subject: "Frost", content: "Frost", notificationActionId: 2000000 })
+          .expect(404);
+        assert.deepEqual(missing.body.error.details, ["Notification action not found."]);
+      } finally {
+        await request(server).delete(`/api/v2/automations/${automationId}`).expect(200);
+      }
+    });
+  });
+
+  describe("Notification Episode Routes", async () => {
+    it("rejects invalid filters", async () => {
+      const response = await request(server)
+        .get("/api/v2/notification-episodes?limit=0")
+        .expect(400);
+      validateMiddlewareValues(response);
+      assert.deepEqual(response.body.error.details, [
+        validationDetail("limit must be an integer from 1 to 500.", "/query/limit must be >= 1"),
+      ]);
+    });
+
+    it("returns an empty list for an action with no episodes", async () => {
+      const response = await request(server)
+        .get("/api/v2/notification-episodes?notificationActionId=2000000")
+        .expect(200);
+      assert.deepEqual(response.body.content.data, []);
     });
   });
 });

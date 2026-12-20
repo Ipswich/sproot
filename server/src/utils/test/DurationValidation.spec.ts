@@ -1,6 +1,10 @@
 import { describe, it } from "mocha";
 import { assert } from "chai";
-import { validateDuration, VALID_DURATION_UNITS } from "../DurationValidation";
+import {
+  durationToMilliseconds,
+  validateDuration,
+  VALID_DURATION_UNITS,
+} from "../DurationValidation";
 
 describe("DurationValidation", function () {
   describe("validateDuration", function () {
@@ -74,6 +78,31 @@ describe("DurationValidation", function () {
         const result = validateDuration(`1 ${unit}`);
         assert.isTrue(result.valid, `Expected '1 ${unit}' to be valid`);
       }
+    });
+  });
+
+  describe("durationToMilliseconds", function () {
+    it("converts each unit, singular or plural", function () {
+      assert.equal(durationToMilliseconds("1 second"), 1_000);
+      assert.equal(durationToMilliseconds("10 minutes"), 600_000);
+      assert.equal(durationToMilliseconds("5 mins"), 300_000);
+      assert.equal(durationToMilliseconds("2 hours"), 7_200_000);
+      assert.equal(durationToMilliseconds("1 day"), 86_400_000);
+      assert.equal(durationToMilliseconds("1 week"), 604_800_000);
+      assert.equal(durationToMilliseconds("1 month"), 2_592_000_000);
+      assert.equal(durationToMilliseconds("1 year"), 31_536_000_000);
+    });
+
+    it("converts every valid unit", function () {
+      for (const unit of VALID_DURATION_UNITS) {
+        assert.isNumber(durationToMilliseconds(`1 ${unit}`), unit);
+      }
+    });
+
+    it("returns null for an invalid duration", function () {
+      assert.isNull(durationToMilliseconds("ten minutes"));
+      assert.isNull(durationToMilliseconds("0 minutes"));
+      assert.isNull(durationToMilliseconds("5 fortnights"));
     });
   });
 });

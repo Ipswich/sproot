@@ -9,8 +9,9 @@ import {
 } from "../utils";
 import { app, server } from "../setup";
 import { DI_KEYS } from "../../utils/DependencyInjectionConstants";
-import { AutomationsTriggeredEvent } from "../../eventbus/events/automations/AutomationsTriggeredEvent";
+import { AutomationsEvaluatedEvent } from "../../eventbus/events/automations/AutomationsEvaluatedEvent";
 import { OutputList } from "../../outputs/list/OutputList";
+import { triggeredPayload } from "../stubs";
 
 describe("API Tests", function () {
   this.timeout(5000);
@@ -144,27 +145,29 @@ describe("API Tests", function () {
             assert.lengthOf(warningOutput.actionWarnings, 1);
 
             await eventBus.publishAsync(
-              new AutomationsTriggeredEvent(
-                new Map([
-                  [
-                    1,
-                    {
-                      automationId: 1,
-                      automationName: "Automation #1",
-                      operator: "or",
-                      conditions: { allOf: [], anyOf: [], oneOf: [] },
-                    },
-                  ],
-                  [
-                    2,
-                    {
-                      automationId: 2,
-                      automationName: "Automation #2",
-                      operator: "or",
-                      conditions: { allOf: [], anyOf: [], oneOf: [] },
-                    },
-                  ],
-                ]),
+              new AutomationsEvaluatedEvent(
+                triggeredPayload(
+                  new Map([
+                    [
+                      1,
+                      {
+                        automationId: 1,
+                        automationName: "Automation #1",
+                        operator: "or",
+                        conditions: { allOf: [], anyOf: [], oneOf: [] },
+                      },
+                    ],
+                    [
+                      2,
+                      {
+                        automationId: 2,
+                        automationName: "Automation #2",
+                        operator: "or",
+                        conditions: { allOf: [], anyOf: [], oneOf: [] },
+                      },
+                    ],
+                  ]),
+                ),
               ),
             );
             await flushAsync();
@@ -220,18 +223,20 @@ describe("API Tests", function () {
             validateMiddlewareValues(timeoutUpdateResponse);
 
             await eventBus.publishAsync(
-              new AutomationsTriggeredEvent(
-                new Map([
-                  [
-                    1,
-                    {
-                      automationId: 1,
-                      automationName: "Automation #1",
-                      operator: "or",
-                      conditions: { allOf: [], anyOf: [], oneOf: [] },
-                    },
-                  ],
-                ]),
+              new AutomationsEvaluatedEvent(
+                triggeredPayload(
+                  new Map([
+                    [
+                      1,
+                      {
+                        automationId: 1,
+                        automationName: "Automation #1",
+                        operator: "or",
+                        conditions: { allOf: [], anyOf: [], oneOf: [] },
+                      },
+                    ],
+                  ]),
+                ),
               ),
             );
             await flushAsync();

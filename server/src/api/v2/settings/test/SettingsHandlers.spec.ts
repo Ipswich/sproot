@@ -66,6 +66,20 @@ describe("SettingsHandlers", () => {
       assert.isTrue(mockService.getAllAsync.calledOnce);
     });
 
+    it("masks the heartbeat URL down to its origin", async () => {
+      mockService.getAllAsync.resolves({
+        [SETTINGS.notifications.heartbeat_url]: "https://hc-ping.com/secret-check-id",
+        [SETTINGS.sensors.data_retention]: "30 days",
+      });
+
+      const result = (await getSettingsAsync(mockRequest, mockResponse)) as SuccessResponse;
+
+      assert.deepEqual(result.content!.data, {
+        [SETTINGS.notifications.heartbeat_url]: "https://hc-ping.com/•••",
+        [SETTINGS.sensors.data_retention]: "30 days",
+      });
+    });
+
     it("should return 503 when service throws", async () => {
       mockService.getAllAsync.rejects(new Error("DB error"));
 
@@ -300,6 +314,106 @@ describe("SettingsHandlers", () => {
         assert.equal(result.statusCode, 400);
         assert.include(result.error!.details[0], "does not match expected format");
         assert.isTrue(mockService.updateAsync.notCalled);
+      });
+
+      for (const key of [
+        SETTINGS.notifications.stale_after,
+        SETTINGS.notifications.episode_retention,
+        SETTINGS.notifications.max_delivery_age,
+      ]) {
+        it(`should validate duration for ${key} without checking it against the database`, async () => {
+          mockRequest.body = { [key]: "15 minutes" };
+          const accepted = (await updateSettingsAsync(
+            mockRequest,
+            mockResponse,
+          )) as SuccessResponse;
+          assert.equal(accepted.statusCode, 200);
+          assert.isTrue(mockRetentionService.isApplicableDurationAsync.notCalled);
+
+          mockRequest.body = { [key]: "soon" };
+          const rejected = (await updateSettingsAsync(mockRequest, mockResponse)) as ErrorResponse;
+          assert.equal(rejected.statusCode, 400);
+          assert.include(rejected.error!.details[0], "does not match expected format");
+        });
+      }
+
+      it("should reject a notifications.stale_after shorter than 1 minute", async () => {
+        for (const value of ["1 second", "59 seconds"]) {
+          mockRequest.body = { [SETTINGS.notifications.stale_after]: value };
+          const rejected = (await updateSettingsAsync(mockRequest, mockResponse)) as ErrorResponse;
+          assert.equal(rejected.statusCode, 400);
+          assert.deepEqual(rejected.error!.details, [
+            "notifications.stale_after must be at least 1 minute",
+          ]);
+        }
+        for (const value of ["60 seconds", "1 minute", null]) {
+          mockRequest.body = { [SETTINGS.notifications.stale_after]: value };
+          const accepted = (await updateSettingsAsync(
+            mockRequest,
+            mockResponse,
+          )) as SuccessResponse;
+          assert.equal(accepted.statusCode, 200);
+        }
+      });
+
+      it("should reject the masked heartbeat URL sent back as a new value", async () => {
+        mockRequest.body = { [SETTINGS.notifications.heartbeat_url]: "https://hc-ping.com/•••" };
+        const rejected = (await updateSettingsAsync(mockRequest, mockResponse)) as ErrorResponse;
+        assert.equal(rejected.statusCode, 400);
+        assert.deepEqual(rejected.error!.details, [
+          "notifications.heartbeat_url is the masked URL shown by Sproot; enter the full URL to replace it",
+        ]);
+        assert.isTrue(mockService.updateAsync.notCalled);
+      });
+
+      it("should accept only celsius or fahrenheit for notifications.temperature_unit", async () => {
+        mockRequest.body = { [SETTINGS.notifications.temperature_unit]: "fahrenheit" };
+        const accepted = (await updateSettingsAsync(mockRequest, mockResponse)) as SuccessResponse;
+        assert.equal(accepted.statusCode, 200);
+
+        for (const value of ["kelvin", null]) {
+          mockRequest.body = { [SETTINGS.notifications.temperature_unit]: value };
+          const rejected = (await updateSettingsAsync(mockRequest, mockResponse)) as ErrorResponse;
+          assert.equal(rejected.statusCode, 400);
+          assert.deepEqual(rejected.error!.details, [
+            "notifications.temperature_unit must be one of celsius, fahrenheit",
+          ]);
+        }
+      });
+
+      it("should accept an http or https URL, or null, for notifications.heartbeat_url", async () => {
+        for (const value of [
+          "https://hc-ping.com/abc",
+          "http://kuma.local:3001/api/push/x",
+          null,
+        ]) {
+          mockRequest.body = { [SETTINGS.notifications.heartbeat_url]: value };
+          const accepted = (await updateSettingsAsync(
+            mockRequest,
+            mockResponse,
+          )) as SuccessResponse;
+          assert.equal(accepted.statusCode, 200);
+          assert.equal(
+            (accepted.content!.data as Record<string, unknown>)[
+              SETTINGS.notifications.heartbeat_url
+            ],
+            value == null ? null : `${new URL(value).origin}/•••`,
+          );
+        }
+
+        for (const value of [
+          "hc-ping.com/abc",
+          "ftp://host/x",
+          "https://a b",
+          `https://x/${"a".repeat(2048)}`,
+        ]) {
+          mockRequest.body = { [SETTINGS.notifications.heartbeat_url]: value };
+          const rejected = (await updateSettingsAsync(mockRequest, mockResponse)) as ErrorResponse;
+          assert.equal(rejected.statusCode, 400);
+          assert.deepEqual(rejected.error!.details, [
+            "notifications.heartbeat_url must be an http or https URL of at most 2048 characters, or null",
+          ]);
+        }
       });
 
       it("should accept boolean values for system.log_debug", async () => {

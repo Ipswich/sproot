@@ -9,9 +9,10 @@ import type { IOutputActionsRepository } from "../../../database/repositories/au
 import { MemoryEventBus } from "../../../eventbus/MemoryEventBus";
 import { OUTPUT_STATE_CHANGES_METRIC } from "../../../telemetry/Metrics";
 import { AUTOMATION_OUTPUT_ACTION_SPAN, OUTPUT_STATE_CHANGE_SPAN } from "../../../telemetry/Spans";
-import { AutomationsTriggeredEvent } from "../../../eventbus/events/automations/AutomationsTriggeredEvent";
+import { AutomationsEvaluatedEvent } from "../../../eventbus/events/automations/AutomationsEvaluatedEvent";
 import { InMemoryTelemetry } from "../../../telemetry/test/InMemoryTelemetry";
 import { OutputBase } from "../OutputBase";
+import { triggeredPayload } from "../../../test/stubs";
 
 /** Sends each state to `sendAsync`, which the test sets. */
 class TestOutput extends OutputBase {
@@ -216,18 +217,20 @@ describe("OutputBase automation action telemetry", () => {
 
   async function triggerAutomationAsync(): Promise<void> {
     await output.eventBus.publishAsync(
-      new AutomationsTriggeredEvent(
-        new Map([
-          [
-            7,
-            {
-              automationId: 7,
-              automationName: "Vent",
-              operator: "or",
-              conditions: { allOf: [], anyOf: [], oneOf: [] },
-            },
-          ],
-        ]),
+      new AutomationsEvaluatedEvent(
+        triggeredPayload(
+          new Map([
+            [
+              7,
+              {
+                automationId: 7,
+                automationName: "Vent",
+                operator: "or",
+                conditions: { allOf: [], anyOf: [], oneOf: [] },
+              },
+            ],
+          ]),
+        ),
       ),
     );
     await new Promise((resolve) => setImmediate(resolve));

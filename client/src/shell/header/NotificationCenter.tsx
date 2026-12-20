@@ -18,6 +18,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { getActiveNotificationsAsync } from "../../requests/requests_v2";
 import { IActiveNotification } from "@sproot/automation/IActiveNotification";
+import { formatDateForDisplay } from "@sproot/common/utility/DisplayFormats";
 
 const NOTIFICATION_STATE_STORAGE_KEY = "sproot.activeNotificationStates";
 const NOTIFICATION_STATE_TTL_MS = 24 * 60 * 60 * 1000;
@@ -233,8 +234,10 @@ export default function NotificationCenter() {
         {selectedNotification == null ? null : (
           <Stack>
             <Text size="sm" c="dimmed">
-              Triggered by {selectedNotification.payload.automationName}
+              Triggered by {selectedNotification.payload.automationName},{" "}
+              {formatDateForDisplay(selectedNotification.episode.triggeredAt)}
             </Text>
+            <NotificationStatus notification={selectedNotification} />
             <Text style={{ whiteSpace: "pre-wrap" }}>
               {selectedNotification.content}
             </Text>
@@ -275,7 +278,7 @@ function NotificationSection({
         </Text>
       ) : (
         notifications.map((notification, index) => (
-          <Box key={notification.notificationId}>
+          <Box key={getNotificationStateKey(notification)}>
             <Group align="flex-start" wrap="nowrap" p="sm">
               <UnstyledButton
                 style={{
@@ -304,6 +307,7 @@ function NotificationSection({
                   <Text size="sm" lineClamp={2} ta="left">
                     {notification.content}
                   </Text>
+                  <NotificationStatus notification={notification} />
                 </Stack>
               </UnstyledButton>
               <ActionIcon
@@ -323,6 +327,30 @@ function NotificationSection({
       )}
     </>
   );
+}
+
+/** Says when a notification's data is unavailable or its conditions have cleared. */
+function NotificationStatus({
+  notification,
+}: {
+  notification: IActiveNotification;
+}) {
+  if (notification.episode.unknownSince != null) {
+    return (
+      <Text size="xs" c="orange" ta="left">
+        Data unavailable since{" "}
+        {formatDateForDisplay(notification.episode.unknownSince)}
+      </Text>
+    );
+  }
+  if (notification.conditionsMet === false) {
+    return (
+      <Text size="xs" c="teal" ta="left">
+        Conditions cleared; resolves if they stay clear
+      </Text>
+    );
+  }
+  return null;
 }
 
 function loadNotificationStates(): StoredNotificationStateMap {
@@ -403,7 +431,7 @@ function syncNotificationStates(
 }
 
 function getNotificationStateKey(notification: IActiveNotification) {
-  return String(notification.notificationId);
+  return `${notification.notificationId}:${notification.episode.id}`;
 }
 
 function getNotificationDisplayState(

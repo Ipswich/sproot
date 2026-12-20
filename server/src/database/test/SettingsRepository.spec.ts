@@ -3,6 +3,7 @@ import sinon from "sinon";
 import { Knex } from "knex";
 import { SettingsRepository } from "../settings/SettingsRepository";
 import { SETTINGS, type SettingsKey } from "../settings/SettingsSchema";
+import { decrypt, encrypt } from "@sproot/common/utility/Crypto";
 
 // ---------------------------------------------------------------------------
 // Helpers — sinon-based Knex stubs (mirroring SprootDB.spec.ts pattern)
@@ -150,8 +151,13 @@ describe("SettingsRepository", () => {
       assert.equal(result[SETTINGS.sensors.data_retention], "30 days");
       // Verify the result has exactly the expected known keys, not unknown ones.
       const keys = Object.keys(result) as SettingsKey[];
-      assert.equal(keys.length, 6);
+      assert.equal(keys.length, 11);
       assert.deepEqual(keys.sort(), [
+        SETTINGS.notifications.episode_retention,
+        SETTINGS.notifications.heartbeat_url,
+        SETTINGS.notifications.max_delivery_age,
+        SETTINGS.notifications.stale_after,
+        SETTINGS.notifications.temperature_unit,
         SETTINGS.outputs.data_retention,
         SETTINGS.sensors.data_retention,
         SETTINGS.system.backup_retention,
@@ -177,14 +183,77 @@ describe("SettingsRepository", () => {
       for (const key of Object.values(SETTINGS.system) as SettingsKey[]) {
         assert.isUndefined(result[key]);
       }
+      for (const key of Object.values(SETTINGS.notifications) as SettingsKey[]) {
+        assert.isUndefined(result[key]);
+      }
       // Guard: ensures emptySettingsMap covers all SettingsSchema keys.
       // If a new key is added to SettingsSchema but SETTINGS isn't updated,
       // this assertion fails, surfacing the mismatch early.
       assert.equal(
         Object.keys(result).length,
-        6,
+        11,
         "getAll must return exactly all known setting keys",
       );
+    });
+  });
+
+  describe("secret settings", () => {
+    let savedSecret: string | undefined;
+    before(() => {
+      savedSecret = process.env["JWT_SECRET"];
+      process.env["JWT_SECRET"] = "settings test secret";
+    });
+    after(() => {
+      if (savedSecret === undefined) {
+        delete process.env["JWT_SECRET"];
+      } else {
+        process.env["JWT_SECRET"] = savedSecret;
+      }
+    });
+
+    it("stores the heartbeat URL encrypted and reads it back decrypted", async () => {
+      const knex = createKnexStub([]);
+      const repo = new SettingsRepository(knex as unknown as Knex);
+
+      await repo.setAsync(SETTINGS.notifications.heartbeat_url, "https://hc-ping.com/secret");
+
+      const stored = JSON.parse(knex("settings").insert.firstCall.args[0].value) as string;
+      assert.notInclude(stored, "secret");
+      assert.equal(decrypt(stored, process.env["JWT_SECRET"]!), "https://hc-ping.com/secret");
+
+      const reader = new SettingsRepository(
+        createKnexStub([
+          { key: SETTINGS.notifications.heartbeat_url, value: stored },
+        ]) as unknown as Knex,
+      );
+      assert.equal(
+        await reader.getAsync(SETTINGS.notifications.heartbeat_url),
+        "https://hc-ping.com/secret",
+      );
+      assert.equal(
+        (await reader.getAllAsync())[SETTINGS.notifications.heartbeat_url],
+        "https://hc-ping.com/secret",
+      );
+    });
+
+    it("reads a heartbeat URL it cannot decrypt as null, and stores null as is", async () => {
+      const reader = new SettingsRepository(
+        createKnexStub([
+          {
+            key: SETTINGS.notifications.heartbeat_url,
+            value: encrypt("https://hc-ping.com/secret", "another secret"),
+          },
+        ]) as unknown as Knex,
+      );
+      assert.isNull(await reader.getAsync(SETTINGS.notifications.heartbeat_url));
+
+      const knex = createKnexStub([]);
+      await new SettingsRepository(knex as unknown as Knex).setAsync(
+        SETTINGS.notifications.heartbeat_url,
+        null,
+      );
+      assert.notEqual(knex("settings").insert.firstCall.args[0].value, null);
+      assert.notInclude(String(knex("settings").insert.firstCall.args[0].value), "hc-ping");
     });
   });
 

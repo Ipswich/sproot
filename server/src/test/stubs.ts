@@ -1,6 +1,10 @@
+import { NotificationMessageRenderer } from "../automation/notifications/NotificationMessageRenderer";
 import sinon, { SinonStub } from "sinon";
 import { ISprootDB } from "../database/ISprootDB";
 import type { IConditionsRepository } from "../database/repositories/automations/conditions/IConditionsRepository";
+import { IAutomationEventPayload } from "@sproot/automation/IAutomationEventPayload";
+import { SDBNotificationAction } from "@sproot/common/database/SDBNotificationAction";
+import type { AutomationsEvaluatedPayload } from "../eventbus/events/automations/AutomationsEvaluatedEvent";
 
 /** Maps every method of `T`, at any depth, to a `SinonStub` typed with that method's parameters and return type. */
 export type DeepStubbed<T> = T & {
@@ -62,4 +66,39 @@ export function createConditionsRepositoryStub(): DeepStubbed<IConditionsReposit
   conditions.month.getAsync.resolves([]);
   conditions.dateRange.getAsync.resolves([]);
   return conditions;
+}
+
+/** An `AutomationsEvaluatedEvent` payload in which every evaluated automation is triggered. */
+export function triggeredPayload(
+  triggered: Map<number, IAutomationEventPayload>,
+): AutomationsEvaluatedPayload {
+  return { triggered, evaluated: triggered };
+}
+
+/** A notification action with the database defaults, overridden by `fields`. */
+export function notificationAction(
+  fields: Pick<SDBNotificationAction, "id" | "automationId"> & Partial<SDBNotificationAction>,
+): SDBNotificationAction {
+  return {
+    subject: "Subject",
+    content: "Content",
+    resolveContent: null,
+    severity: "warning",
+    notifyOnResolve: true,
+    triggerDelaySeconds: 0,
+    resolveDelaySeconds: 60,
+    cooldownSeconds: 300,
+    renotifySeconds: null,
+    destinationIds: [],
+    ...fields,
+  };
+}
+
+/** A message renderer with no sensors or outputs, Celsius temperatures and UTC times. */
+export function emptyMessageRenderer(): NotificationMessageRenderer {
+  return new NotificationMessageRenderer(
+    { sensor: () => undefined, output: () => undefined },
+    async () => "celsius",
+    "UTC",
+  );
 }

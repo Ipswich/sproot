@@ -7,7 +7,14 @@ import {
   createBackupCronJob,
   createDatabaseUpdateCronJob,
   createHistoryPurgeCronJob,
+  createNotificationDeliveryCronJob,
+  createNotificationHeartbeatCronJob,
+  createNotificationHistoryPurgeCronJob,
 } from "../CronJobs";
+import type { INotificationEpisodesRepository } from "../../database/repositories/notifications/INotificationEpisodesRepository";
+import type { INotificationDeliveriesRepository } from "../../database/repositories/notifications/INotificationDeliveriesRepository";
+import { HeartbeatSender } from "../../notifications/Heartbeat";
+import { NotificationDeliveryWorker } from "../../notifications/NotificationDeliveryWorker";
 import { Backups } from "../Backups";
 import { HistoryPurgeService } from "../../history/HistoryPurgeService";
 import { SensorList } from "../../sensors/list/SensorList";
@@ -272,6 +279,98 @@ describe("CronJobs", () => {
           err: sinon.match.instanceOf(Error),
         }),
       );
+    });
+  });
+
+  describe("notification cron jobs", () => {
+    let clock: sinon.SinonFakeTimers;
+    let logger: { warn: sinon.SinonStub; error: sinon.SinonStub };
+    let telemetry: InMemoryTelemetry;
+
+    beforeEach(() => {
+      telemetry = new InMemoryTelemetry();
+      telemetry.register();
+      clock = sinon.useFakeTimers({ now: new Date("2026-01-01T00:00:00Z") });
+      logger = { warn: sinon.stub(), error: sinon.stub() };
+    });
+
+    afterEach(async () => {
+      clock.restore();
+      sinon.restore();
+      await telemetry.unregisterAsync();
+    });
+
+    it("pings the heartbeat at second 30, each run as the root span of its own trace", async () => {
+      const runAsync = sinon.stub();
+      runAsync.onFirstCall().resolves("sent");
+      runAsync.onSecondCall().rejects(new Error("settings unavailable"));
+      const job = createNotificationHeartbeatCronJob(
+        { runAsync } as unknown as HeartbeatSender,
+        logger as unknown as winston.Logger,
+      );
+
+      await clock.tickAsync(29_999);
+      assert.equal(runAsync.callCount, 0);
+      await clock.tickAsync(60_001);
+      await job.stop();
+
+      assert.equal(runAsync.callCount, 2);
+      const finishedSpans = telemetry.getFinishedSpansAsync("cron notification-heartbeat");
+      await clock.tickAsync(1_000);
+      const spans = await finishedSpans;
+      assert.lengthOf(spans, 2);
+      assert.isUndefined(spans[0]!.parentSpanContext);
+      assert.equal(spans[0]!.status.code, SpanStatusCode.UNSET);
+      assert.equal(spans[1]!.status.code, SpanStatusCode.ERROR);
+      assert.equal(spans[1]!.status.message, "settings unavailable");
+      assert.isTrue(
+        logger.error.calledWith("Exception in notification heartbeat loop", {
+          "sproot.cron.job": "notification-heartbeat",
+          err: sinon.match.instanceOf(Error),
+        }),
+      );
+    });
+
+    it("runs the delivery worker every 5 seconds and skips a run while one is going", async () => {
+      let finish: () => void = () => {};
+      const runAsync = sinon
+        .stub()
+        .callsFake(() => new Promise<void>((resolve) => (finish = resolve)));
+      const job = createNotificationDeliveryCronJob(
+        { runAsync } as unknown as NotificationDeliveryWorker,
+        logger as unknown as winston.Logger,
+      );
+
+      await clock.tickAsync(2_000);
+      assert.equal(runAsync.callCount, 1);
+      await clock.tickAsync(5_000);
+      assert.equal(runAsync.callCount, 1);
+      assert.isTrue(logger.warn.notCalled);
+      finish();
+      await clock.tickAsync(5_000);
+      assert.equal(runAsync.callCount, 2);
+      finish();
+      await job.stop();
+    });
+
+    it("purges notification history once an hour at minute 7, second 45", async () => {
+      const episodes = { purgeClosedAsync: sinon.stub().resolves(0) };
+      const deliveries = { purgeAsync: sinon.stub().resolves(0) };
+      const settings = { getAsync: sinon.stub().resolves("90 days") };
+      const job = createNotificationHistoryPurgeCronJob(
+        episodes as unknown as INotificationEpisodesRepository,
+        deliveries as unknown as INotificationDeliveriesRepository,
+        settings as unknown as ISettingsRepository,
+        logger as unknown as winston.Logger,
+      );
+
+      await clock.tickAsync(7 * 60_000 + 44_999);
+      assert.isTrue(episodes.purgeClosedAsync.notCalled);
+      await clock.tickAsync(1);
+      await job.stop();
+
+      assert.isTrue(episodes.purgeClosedAsync.calledOnceWith("90 days"));
+      assert.isTrue(deliveries.purgeAsync.calledOnce);
     });
   });
 

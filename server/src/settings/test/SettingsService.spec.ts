@@ -54,7 +54,10 @@ describe("SettingsService", () => {
     runInTransactionAsync = sinon
       .stub()
       .callsFake((work: (transaction: ISprootTransaction) => Promise<unknown>) =>
-        work({ settings: transactionSettings, retention: transactionRetention }),
+        work({
+          settings: transactionSettings,
+          retention: transactionRetention,
+        } as unknown as ISprootTransaction),
       );
     service = new SettingsService(
       { settings: mockRepo, runInTransactionAsync },
@@ -222,6 +225,17 @@ describe("SettingsService", () => {
       assert.strictEqual(handler.firstCall.args[0].type, Events.BACKUP_RETENTION_UPDATED);
       assert.strictEqual(handler.firstCall.args[0].payload.key, SETTINGS.system.backup_retention);
       assert.isTrue(handler.calledAfter(transactionSettings.setAsync));
+    });
+
+    it("publishes notifications.stale_after.updated for notifications.stale_after", async () => {
+      const handler = sinon.stub().resolves();
+      eventBus.subscribe(Events.NOTIFICATIONS_STALE_AFTER_UPDATED, handler);
+
+      await service.updateAsync({ [SETTINGS.notifications.stale_after]: null });
+
+      assert.isTrue(handler.calledOnce);
+      assert.strictEqual(handler.firstCall.args[0].payload.key, SETTINGS.notifications.stale_after);
+      assert.isNull(handler.firstCall.args[0].payload.value);
     });
 
     it("publishes system.log_debug.updated for system.log_debug", async () => {

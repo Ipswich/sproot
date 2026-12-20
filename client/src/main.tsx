@@ -26,6 +26,7 @@ import OutputSettings from "./routes/settings/outputs/OutputSettings";
 import SensorSettings from "./routes/settings/sensors/SensorSettings";
 import SubcontrollerSettings from "./routes/settings/subcontrollers/SubcontrollerSettings";
 import SystemSettings from "./routes/settings/system/SystemSettings";
+import NotificationSettings from "./routes/settings/notifications/NotificationSettings";
 import { SDBCameraSettings } from "@sproot/database/SDBCameraSettings";
 import { startTelemetryIfEnabledAsync } from "./telemetry/TelemetryConfig";
 
@@ -178,6 +179,10 @@ const router = createBrowserRouter([
       {
         path: "/settings/subcontrollers",
         element: <SubcontrollerSettings />,
+      },
+      {
+        path: "/settings/notifications",
+        element: <NotificationSettings />,
       },
       {
         path: "/settings/system",

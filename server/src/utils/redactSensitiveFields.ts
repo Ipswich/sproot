@@ -1,4 +1,5 @@
-const SENSITIVE_FIELD_NAME = /password|passphrase|secret|token|credential|^key$|api_?key/i;
+const SENSITIVE_FIELD_NAME =
+  /password|passphrase|secret|token|credential|^key$|api_?key|apprise_?url|heartbeat_?url/i;
 
 export const REDACTED = "[redacted]";
 

@@ -2,7 +2,10 @@ import { assert } from "chai";
 import { get as httpGet } from "http";
 import request from "supertest";
 import { validateMiddlewareValues, validateRequestIdHeader, validationDetail } from "../utils";
-import { server, baseUrl } from "../setup";
+import { app, server, baseUrl } from "../setup";
+import { DI_KEYS } from "../../utils/DependencyInjectionConstants";
+import type { ISprootDB } from "../../database/ISprootDB";
+import { SETTINGS } from "../../database/settings/SettingsSchema";
 
 describe("API Tests", function () {
   this.timeout(5000);
@@ -198,17 +201,22 @@ describe("API Tests", function () {
 
   describe("Settings Routes", async () => {
     describe("GET", async () => {
-      it("should return 200 with all 6 settings", async () => {
+      it("should return 200 with all 11 settings", async () => {
         const response = await request(server).get("/api/v2/settings").expect(200);
         const content = response.body["content"];
         validateMiddlewareValues(response);
         assert.isObject(content.data);
-        assert.equal(Object.keys(content.data).length, 6);
+        assert.equal(Object.keys(content.data).length, 11);
         assert.exists(content.data["sensors.data_retention"]);
         assert.exists(content.data["outputs.data_retention"]);
         assert.exists(content.data["system.backup_retention"]);
         assert.strictEqual(content.data["system.log_debug"], false);
         assert.containsAllKeys(content.data, ["system.latitude", "system.longitude"]);
+        assert.equal(content.data["notifications.stale_after"], "10 minutes");
+        assert.equal(content.data["notifications.episode_retention"], "90 days");
+        assert.equal(content.data["notifications.max_delivery_age"], "1 hour");
+        assert.equal(content.data["notifications.temperature_unit"], "celsius");
+        assert.isNull(content.data["notifications.heartbeat_url"]);
       });
     });
 
@@ -274,6 +282,82 @@ describe("API Tests", function () {
 
         validateMiddlewareValues(response);
         assert.strictEqual(response.body.content.data["system.log_debug"], true);
+      });
+
+      it("should set and clear notifications.heartbeat_url, and reject anything but an http URL", async () => {
+        const set = await request(server)
+          .patch("/api/v2/settings")
+          .send({ "notifications.heartbeat_url": "https://hc-ping.com/check" })
+          .expect(200);
+        assert.equal(
+          set.body.content.data["notifications.heartbeat_url"],
+          "https://hc-ping.com/•••",
+        );
+        const read = await request(server).get("/api/v2/settings").expect(200);
+        assert.equal(
+          read.body.content.data["notifications.heartbeat_url"],
+          "https://hc-ping.com/•••",
+        );
+        const sprootDB = app.get(DI_KEYS.SprootDB) as ISprootDB;
+        assert.equal(
+          await sprootDB.settings.getAsync(SETTINGS.notifications.heartbeat_url),
+          "https://hc-ping.com/check",
+        );
+
+        const rejected = await request(server)
+          .patch("/api/v2/settings")
+          .send({ "notifications.heartbeat_url": "ftp://hc-ping.com/check" })
+          .expect(400);
+        validateMiddlewareValues(rejected);
+        assert.deepEqual(rejected.body.error.details, [
+          "notifications.heartbeat_url must be an http or https URL of at most 2048 characters, or null",
+        ]);
+
+        await request(server)
+          .patch("/api/v2/settings")
+          .send({ "notifications.heartbeat_url": "https://hc-ping.com/•••" })
+          .expect(400);
+        assert.equal(
+          await sprootDB.settings.getAsync(SETTINGS.notifications.heartbeat_url),
+          "https://hc-ping.com/check",
+        );
+
+        const cleared = await request(server)
+          .patch("/api/v2/settings")
+          .send({ "notifications.heartbeat_url": null })
+          .expect(200);
+        assert.isNull(cleared.body.content.data["notifications.heartbeat_url"]);
+      });
+
+      it("should reject a notifications.stale_after shorter than 1 minute", async () => {
+        const rejected = await request(server)
+          .patch("/api/v2/settings")
+          .send({ "notifications.stale_after": "30 seconds" })
+          .expect(400);
+        validateMiddlewareValues(rejected);
+        assert.deepEqual(rejected.body.error.details, [
+          "notifications.stale_after must be at least 1 minute",
+        ]);
+        await request(server)
+          .patch("/api/v2/settings")
+          .send({ "notifications.stale_after": "10 minutes" })
+          .expect(200);
+      });
+
+      it("should accept only celsius or fahrenheit for notifications.temperature_unit", async () => {
+        await request(server)
+          .patch("/api/v2/settings")
+          .send({ "notifications.temperature_unit": "kelvin" })
+          .expect(400);
+        const set = await request(server)
+          .patch("/api/v2/settings")
+          .send({ "notifications.temperature_unit": "fahrenheit" })
+          .expect(200);
+        assert.equal(set.body.content.data["notifications.temperature_unit"], "fahrenheit");
+        await request(server)
+          .patch("/api/v2/settings")
+          .send({ "notifications.temperature_unit": "celsius" })
+          .expect(200);
       });
 
       it("should return 200 for null value", async () => {

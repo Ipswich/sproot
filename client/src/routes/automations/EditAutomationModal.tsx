@@ -465,7 +465,8 @@ export default function EditAutomationModal({
                             <div>
                               <Title order={5}>Notification actions</Title>
                               <Text size="sm" c="dimmed">
-                                Trigger an in-app notification.
+                                Show a notification in the app, and send it to
+                                your destinations.
                               </Text>
                             </div>
                           </Group>

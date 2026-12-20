@@ -5,7 +5,11 @@ import {
   getByIdAsync,
   addAsync,
   deleteAsync,
+  updateAsync,
   getActiveNotificationsAsync,
+  renderAsync,
+  getPlaceholdersAsync,
+  getMissingPlaceholdersAsync,
 } from "./handlers/NotificationActionHandlers";
 
 const router = express.Router();
@@ -24,6 +28,20 @@ router.get("/active", async (req: Request, res: Response) => {
   return;
 });
 
+router.get("/placeholders", async (req: Request, res: Response) => {
+  const response = await getPlaceholdersAsync(req, res);
+
+  res.status(response.statusCode).json(response);
+  return;
+});
+
+router.get("/missing-placeholders", async (req: Request, res: Response) => {
+  const response = await getMissingPlaceholdersAsync(req, res);
+
+  res.status(response.statusCode).json(response);
+  return;
+});
+
 router.get("/:notificationActionId", async (req: Request, res: Response) => {
   const response = await getByIdAsync(req, res);
 
@@ -33,6 +51,20 @@ router.get("/:notificationActionId", async (req: Request, res: Response) => {
 
 router.post("/", async (req: Request, res: Response) => {
   const response = await addAsync(req, res);
+
+  res.status(response.statusCode).json(response);
+  return;
+});
+
+router.post("/render", async (req: Request, res: Response) => {
+  const response = await renderAsync(req, res);
+
+  res.status(response.statusCode).json(response);
+  return;
+});
+
+router.patch("/:notificationActionId", async (req: Request, res: Response) => {
+  const response = await updateAsync(req, res);
 
   res.status(response.statusCode).json(response);
   return;

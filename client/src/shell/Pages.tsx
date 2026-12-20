@@ -99,6 +99,11 @@ export function getNavbarItems(
         href: "/settings/subcontrollers",
       } as Page,
       {
+        navLinkText: "Notifications",
+        headerText: "Notification Settings",
+        href: "/settings/notifications",
+      } as Page,
+      {
         navLinkText: "System",
         headerText: "System Settings",
         href: "/settings/system",

@@ -1,6 +1,7 @@
 import { Attributes, context, Span, TimeInput, trace } from "@opentelemetry/api";
 import { ConditionGroupType } from "@sproot/automation/ConditionTypes";
 import { IConditionProperties } from "@sproot/automation/IConditionProperties";
+import { IConditionEvaluations } from "@sproot/automation/IAutomationEventPayload";
 import {
   AUTOMATION_CONDITION_EVENT,
   AUTOMATION_EVALUATION_SPAN,
@@ -13,15 +14,10 @@ import type { Automation } from "./Automation";
 const WEEKDAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 
-type ConditionResults = Record<
-  ConditionGroupType,
-  { condition: IConditionProperties; result: boolean }[]
->;
-
 /** An automation whose conditions became met or unmet in one evaluation pass. */
 export type AutomationStateChange = {
   automation: Automation;
-  conditions: ConditionResults;
+  conditions: IConditionEvaluations;
   startTime: TimeInput;
   endTime: TimeInput;
 };
@@ -108,15 +104,10 @@ function recordStateChangeSpan(change: AutomationStateChange): void {
     },
   });
   for (const group of ["allOf", "anyOf", "oneOf"] as const) {
-    for (const { condition, result } of change.conditions[group]) {
+    for (const { condition, result, observedValue } of change.conditions[group]) {
       span.addEvent(
         AUTOMATION_CONDITION_EVENT,
-        conditionAttributes(
-          group,
-          condition,
-          result,
-          automation.conditions.observedValueOf(condition),
-        ),
+        conditionAttributes(group, condition, result, observedValue),
         change.endTime,
       );
     }

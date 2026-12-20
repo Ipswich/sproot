@@ -10,8 +10,6 @@ import {
   Stack,
   Switch,
   Text,
-  TextInput,
-  Textarea,
 } from "@mantine/core";
 import {
   OUTPUT_ACTION_PRECEDENCE_VALUES,
@@ -21,10 +19,8 @@ import {
 import { IOutputBase } from "@sproot/outputs/IOutputBase";
 import { useForm } from "@mantine/form";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import {
-  addNotificationActionAsync,
-  addOutputActionAsync,
-} from "../../../requests/requests_v2";
+import { addOutputActionAsync } from "../../../requests/requests_v2";
+import NotificationActionForm from "./NotificationActionForm";
 
 function PrecedenceText({ precedence }: { precedence: string }) {
   return (
@@ -63,56 +59,31 @@ export default function AddActionWidget({
       outputId: String(rootOutputs[0]?.id ?? ""),
       value: rootOutputs[0]?.isPwm ? 50 : 100,
       precedence: "Normal" as OutputActionPrecedence,
-      subject: "",
-      content: "",
     },
     validate: {
       outputId: (value, values) =>
         values.actionType === "output" && value.trim().length === 0
           ? "Output must be provided"
           : null,
-      subject: (value, values) =>
-        values.actionType === "notification" && value.trim().length === 0
-          ? "Subject must be provided"
-          : null,
-      content: (value, values) =>
-        values.actionType === "notification" && value.trim().length === 0
-          ? "Content must be provided"
-          : null,
     },
   });
 
   const addActionMutation = useMutation({
     mutationFn: async (values: typeof actionForm.values) => {
-      if (values.actionType === "output") {
-        await addOutputActionAsync(
-          automationId,
-          parseInt(values.outputId),
-          values.value,
-          values.precedence,
-        );
-        return;
-      }
-
-      await addNotificationActionAsync(
+      await addOutputActionAsync(
         automationId,
-        values.subject.trim(),
-        values.content.trim(),
+        parseInt(values.outputId),
+        values.value,
+        values.precedence,
       );
     },
-    onSettled: async (_data, _error, values) => {
-      if (values.actionType === "output") {
-        await queryClient.invalidateQueries({
-          queryKey: ["outputActions", automationId],
-        });
-        await queryClient.invalidateQueries({
-          queryKey: ["outputs"],
-        });
-      } else {
-        await queryClient.invalidateQueries({
-          queryKey: ["notificationActions", automationId],
-        });
-      }
+    onSettled: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: ["outputActions", automationId],
+      });
+      await queryClient.invalidateQueries({
+        queryKey: ["outputs"],
+      });
     },
   });
 
@@ -125,6 +96,24 @@ export default function AddActionWidget({
   const conflictingAutomations = (selectedWarning?.actions ?? []).filter(
     (action) => action.automationId !== automationId,
   );
+
+  if (actionForm.values.actionType === "notification") {
+    return (
+      <Stack gap="md">
+        <ActionTypePicker
+          value={actionForm.values.actionType}
+          onChange={(value) => actionForm.setFieldValue("actionType", value)}
+        />
+        <NotificationActionForm
+          automationId={automationId}
+          onSaved={() => {
+            actionForm.setFieldValue("actionType", "output");
+            onSaved();
+          }}
+        />
+      </Stack>
+    );
+  }
 
   return (
     <form
@@ -139,25 +128,10 @@ export default function AddActionWidget({
       })}
     >
       <Stack gap="md">
-        <Paper withBorder radius="md" p="md">
-          <Stack gap="sm">
-            <Text size="sm" c="dimmed">
-              Choose what happens when this automation is triggered.
-            </Text>
-            <SegmentedControl
-              fullWidth
-              radius="md"
-              data={[
-                { value: "output", label: "Output" },
-                { value: "notification", label: "Notification" },
-              ]}
-              {...actionForm.getInputProps("actionType")}
-              onChange={(value) => {
-                actionForm.setFieldValue("actionType", value as ActionType);
-              }}
-            />
-          </Stack>
-        </Paper>
+        <ActionTypePicker
+          value={actionForm.values.actionType}
+          onChange={(value) => actionForm.setFieldValue("actionType", value)}
+        />
         {actionForm.values.actionType === "output" ? (
           rootOutputs.length === 0 ? (
             <Text c="dimmed">No outputs are available for output actions.</Text>
@@ -274,32 +248,43 @@ export default function AddActionWidget({
               </Stack>
             </Paper>
           )
-        ) : (
-          <Paper withBorder radius="md" p="md">
-            <Stack gap="md">
-              <TextInput
-                label="Subject"
-                placeholder="Example: Greenhouse fan activated"
-                maxLength={128}
-                {...actionForm.getInputProps("subject")}
-              />
-              <Textarea
-                label="Content"
-                placeholder="Describe what happened and any follow-up someone should know about."
-                minRows={4}
-                autosize
-                maxLength={2000}
-                {...actionForm.getInputProps("content")}
-              />
-            </Stack>
-          </Paper>
-        )}
-        <Group justify="center" mt="xs">
-          <Button type="submit" fullWidth>
-            Save Action
-          </Button>
-        </Group>
+        ) : null}
+        {actionForm.values.actionType === "output" ? (
+          <Group justify="center" mt="xs">
+            <Button type="submit" fullWidth>
+              Save Action
+            </Button>
+          </Group>
+        ) : null}
       </Stack>
     </form>
+  );
+}
+
+function ActionTypePicker({
+  value,
+  onChange,
+}: {
+  value: ActionType;
+  onChange: (value: ActionType) => void;
+}) {
+  return (
+    <Paper withBorder radius="md" p="md">
+      <Stack gap="sm">
+        <Text size="sm" c="dimmed">
+          Choose what happens when this automation is triggered.
+        </Text>
+        <SegmentedControl
+          fullWidth
+          radius="md"
+          data={[
+            { value: "output", label: "Output" },
+            { value: "notification", label: "Notification" },
+          ]}
+          value={value}
+          onChange={(next) => onChange(next as ActionType)}
+        />
+      </Stack>
+    </Paper>
   );
 }

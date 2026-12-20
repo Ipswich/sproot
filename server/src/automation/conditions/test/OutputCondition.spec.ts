@@ -103,4 +103,23 @@ describe("OutputCondition.ts tests", () => {
       assert.isNull(outputCondition.lastObservedValue);
     });
   });
+
+  describe("lastObservedAt", () => {
+    it("is the evaluation time when there was a value to compare, or null when there was none", () => {
+      const outputCondition = new OutputCondition(1, "allOf", 1, "equal", 100, null);
+      const outputListMock = sinon.createStubInstance(OutputList);
+      const outputMock = sinon.createStubInstance(OutputBase);
+      const outputs = sinon.stub(outputListMock, "outputs").value({ 1: outputMock });
+      sinon.stub(outputMock, "value").value(40);
+      assert.isNull(outputCondition.lastObservedAt);
+
+      const now = new Date("2026-12-19T10:00:00Z");
+      outputCondition.evaluate(outputListMock, now);
+      assert.equal(outputCondition.lastObservedAt, now);
+
+      outputs.value({});
+      outputCondition.evaluate(outputListMock, new Date());
+      assert.isNull(outputCondition.lastObservedAt);
+    });
+  });
 });
