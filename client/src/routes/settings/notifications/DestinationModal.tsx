@@ -22,7 +22,11 @@ import {
   NewNotificationDestination,
   updateNotificationDestinationAsync,
 } from "../../../requests/requests_v2";
-import { buildServiceUrl, SERVICE_URL_HELPERS } from "./serviceUrlHelpers";
+import {
+  buildServiceUrl,
+  SERVICE_URL_HELPERS,
+  serviceUrlHelperForScheme,
+} from "./serviceUrlHelpers";
 import { SEVERITY_OPTIONS } from "./severity";
 
 export interface DestinationModalProps {
@@ -78,7 +82,11 @@ function DestinationForm({
   const [replaceUrl, setReplaceUrl] = useState(
     destination == null || destination.status === "needs_reentry",
   );
-  const [serviceId, setServiceId] = useState(SERVICE_URL_HELPERS[0]!.id);
+  const [serviceId, setServiceId] = useState(
+    destination == null
+      ? SERVICE_URL_HELPERS[0]!.id
+      : serviceUrlHelperForScheme(destination.scheme).id,
+  );
   const [fields, setFields] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
 
@@ -124,11 +132,21 @@ function DestinationForm({
     <form
       onSubmit={(event) => {
         event.preventDefault();
-        setError(null);
+        const problems: string[] = [];
         if (name.trim() === "") {
-          setError("Give the destination a name.");
+          problems.push("Give the destination a name.");
+        }
+        if (replaceUrl) {
+          const built = buildServiceUrl(helper, fields);
+          if ("error" in built) {
+            problems.push(built.error);
+          }
+        }
+        if (problems.length > 0) {
+          setError(problems.join(" "));
           return;
         }
+        setError(null);
         saveMutation.mutate();
       }}
     >
@@ -155,9 +173,10 @@ function DestinationForm({
                 <Switch
                   label="Replace"
                   checked={replaceUrl}
-                  onChange={(event) =>
-                    setReplaceUrl(event.currentTarget.checked)
-                  }
+                  onChange={(event) => {
+                    setReplaceUrl(event.currentTarget.checked);
+                    setError(null);
+                  }}
                 />
               )}
             </Group>
@@ -184,6 +203,7 @@ function DestinationForm({
               onChange={(value) => {
                 setServiceId(value ?? SERVICE_URL_HELPERS[0]!.id);
                 setFields({});
+                setError(null);
               }}
             />
             <Text size="sm" c="dimmed">

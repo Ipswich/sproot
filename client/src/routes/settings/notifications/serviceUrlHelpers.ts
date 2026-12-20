@@ -11,6 +11,8 @@ export interface ServiceField {
 /** Builds an Apprise URL for one service from the fields the user fills in. */
 export interface ServiceUrlHelper {
   id: string;
+  /** The Apprise URL schemes this helper writes. */
+  schemes: string[];
   label: string;
   description: string;
   fields: ServiceField[];
@@ -40,6 +42,7 @@ const PHONE_NUMBER = /^\+?[0-9]{6,15}$/;
 export const SERVICE_URL_HELPERS: ServiceUrlHelper[] = [
   {
     id: "pushover",
+    schemes: ["pover"],
     label: "Pushover",
     description:
       "Your user key is on the Pushover dashboard; create an application there for its API token.",
@@ -58,6 +61,7 @@ export const SERVICE_URL_HELPERS: ServiceUrlHelper[] = [
   },
   {
     id: "ntfy",
+    schemes: ["ntfy", "ntfys"],
     label: "ntfy",
     description:
       "Subscribe to the topic in the ntfy app. Anyone who knows a topic on ntfy.sh can read it, so pick a long, unguessable name or use your own server.",
@@ -99,6 +103,7 @@ export const SERVICE_URL_HELPERS: ServiceUrlHelper[] = [
   },
   {
     id: "gotify",
+    schemes: ["gotify", "gotifys"],
     label: "Gotify",
     description: "Create an application in Gotify and copy its token.",
     fields: [
@@ -127,6 +132,7 @@ export const SERVICE_URL_HELPERS: ServiceUrlHelper[] = [
   },
   {
     id: "telegram",
+    schemes: ["tgram"],
     label: "Telegram",
     description:
       "Create a bot with @BotFather for its token, send it a message, then find your chat id.",
@@ -151,6 +157,7 @@ export const SERVICE_URL_HELPERS: ServiceUrlHelper[] = [
   },
   {
     id: "discord",
+    schemes: ["discord"],
     label: "Discord",
     description:
       "In the channel's settings, under Integrations, create a webhook and copy its URL.",
@@ -175,6 +182,7 @@ export const SERVICE_URL_HELPERS: ServiceUrlHelper[] = [
   },
   {
     id: "twilio",
+    schemes: ["twilio"],
     label: "Twilio SMS",
     description:
       "From the Twilio console: the account SID and auth token, and a Twilio number to send from. Long messages are shortened to one SMS.",
@@ -208,6 +216,7 @@ export const SERVICE_URL_HELPERS: ServiceUrlHelper[] = [
   },
   {
     id: "email",
+    schemes: ["mailto", "mailtos"],
     label: "Email (SMTP)",
     description:
       "Sends through your mail provider's SMTP server over TLS. Many providers need an app password rather than your account password.",
@@ -254,6 +263,7 @@ export const SERVICE_URL_HELPERS: ServiceUrlHelper[] = [
   },
   {
     id: "json",
+    schemes: ["json", "jsons"],
     label: "JSON webhook",
     description: "Posts the title, body and type as JSON to your own URL.",
     fields: [
@@ -277,6 +287,7 @@ export const SERVICE_URL_HELPERS: ServiceUrlHelper[] = [
   },
   {
     id: "apprise",
+    schemes: [],
     label: "Other (Apprise URL)",
     description:
       "Any service Apprise supports, written as an Apprise URL. The Apprise documentation lists each service's format.",
@@ -307,4 +318,13 @@ export function buildServiceUrl(
     };
   }
   return helper.build(values);
+}
+
+/** The helper that writes URLs with this scheme, or the plain Apprise URL helper for any other. */
+export function serviceUrlHelperForScheme(scheme: string): ServiceUrlHelper {
+  const lower = scheme.toLowerCase();
+  return (
+    SERVICE_URL_HELPERS.find((helper) => helper.schemes.includes(lower)) ??
+    SERVICE_URL_HELPERS.find((helper) => helper.id === "apprise")!
+  );
 }

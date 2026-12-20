@@ -111,7 +111,9 @@ export default function NotificationActionForm({
     {
       subject: values.subject,
       content: values.content,
-      resolveContent: values.resolveContent,
+      resolveContent: values.resolveContent?.trim()
+        ? values.resolveContent
+        : null,
       kind: previewKind,
     },
     400,
@@ -345,9 +347,11 @@ export default function NotificationActionForm({
               <MultiSelect
                 label="Destinations"
                 placeholder={
-                  destinations.length === 0
-                    ? "None set up yet"
-                    : "In the app only"
+                  values.destinationIds.length > 0
+                    ? undefined
+                    : destinations.length === 0
+                      ? "None set up yet"
+                      : "In the app only"
                 }
                 data={destinations.map((destination) => ({
                   value: String(destination.id),

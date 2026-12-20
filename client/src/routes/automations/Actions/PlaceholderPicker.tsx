@@ -55,6 +55,12 @@ export default function PlaceholderPicker({
     entries: matches.filter((entry) => entry.group === group),
   })).filter(({ entries }) => entries.length > 0);
 
+  const pick = (entry: INotificationPlaceholder) => {
+    onPick(entry.placeholder);
+    setOpened(false);
+    setSearch("");
+  };
+
   return (
     <Popover
       opened={opened}
@@ -82,6 +88,16 @@ export default function PlaceholderPicker({
             leftSection={<IconSearch size={14} />}
             value={search}
             onChange={(event) => setSearch(event.currentTarget.value)}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter") {
+                return;
+              }
+              event.preventDefault();
+              const first = groups[0]?.entries[0];
+              if (first != null) {
+                pick(first);
+              }
+            }}
           />
           <ScrollArea.Autosize mah={320} type="auto">
             {placeholdersQuery.isLoading ? (
@@ -103,11 +119,7 @@ export default function PlaceholderPicker({
                       <PlaceholderOption
                         key={entry.placeholder}
                         entry={entry}
-                        onPick={() => {
-                          onPick(entry.placeholder);
-                          setOpened(false);
-                          setSearch("");
-                        }}
+                        onPick={() => pick(entry)}
                       />
                     ))}
                   </Stack>
