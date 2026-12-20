@@ -42,6 +42,8 @@ export async function getKnexConnectionAsync(options: KnexConnectionOptions = {}
     options.startup ? options.startup.stepAsync(step, fn) : fn();
 
   if (mergedOptions.ensureDatabase) {
+    // Every other statement fails in a database whose TimescaleDB is older than the image provides.
+    await stepAsync("admin extension updates", () => updateExtensionsAsync(getAdminConfig(config)));
     await stepAsync("collation refresh", () => refreshCollationVersionsAsync(config));
     await stepAsync("database creation", () => createDatabaseIfNotExistsAsync(config));
   }
