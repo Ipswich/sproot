@@ -4,7 +4,7 @@ import sinon from "sinon";
 import winston from "winston";
 import { MemoryEventBus } from "../MemoryEventBus";
 import { Events } from "../events/Events";
-import { AutomationsTriggeredEvent } from "../events/automations/AutomationsTriggeredEvent";
+import { AutomationsEvaluatedEvent } from "../events/automations/AutomationsEvaluatedEvent";
 import { NotificationActionAddedEvent } from "../events/actions/NotificationActionEvents";
 import { OutputActionAddedEvent } from "../events/actions/OutputActionEvents";
 import { LogEvent } from "../events/logging/LogEvent";
@@ -15,6 +15,7 @@ import {
 } from "../../telemetry/Metrics";
 import { eventHandlerSpanName } from "../../telemetry/Spans";
 import { InMemoryTelemetry } from "../../telemetry/test/InMemoryTelemetry";
+import { triggeredPayload, notificationAction } from "../../test/stubs";
 
 describe("MemoryEventBus", () => {
   let logger: winston.Logger;
@@ -28,22 +29,24 @@ describe("MemoryEventBus", () => {
   it("publishes to every subscriber for the matching event type", async () => {
     const firstHandler = sinon.stub().resolves();
     const secondHandler = sinon.stub().resolves();
-    const event = new AutomationsTriggeredEvent(
-      new Map([
-        [
-          1,
-          {
-            automationId: 1,
-            automationName: "Grow Lights",
-            operator: "or",
-            conditions: { allOf: [], anyOf: [], oneOf: [] },
-          },
-        ],
-      ]),
+    const event = new AutomationsEvaluatedEvent(
+      triggeredPayload(
+        new Map([
+          [
+            1,
+            {
+              automationId: 1,
+              automationName: "Grow Lights",
+              operator: "or",
+              conditions: { allOf: [], anyOf: [], oneOf: [] },
+            },
+          ],
+        ]),
+      ),
     );
 
-    eventBus.subscribe(Events.AUTOMATIONS_TRIGGERED_EVENT, firstHandler);
-    eventBus.subscribe(Events.AUTOMATIONS_TRIGGERED_EVENT, secondHandler);
+    eventBus.subscribe(Events.AUTOMATIONS_EVALUATED_EVENT, firstHandler);
+    eventBus.subscribe(Events.AUTOMATIONS_EVALUATED_EVENT, secondHandler);
 
     await eventBus.publishAsync(event);
 
@@ -162,7 +165,7 @@ describe("MemoryEventBus", () => {
 
     await eventBus.publishAsync(
       new NotificationActionAddedEvent({
-        action: { id: 1, automationId: 1, subject: "s", content: "c" },
+        action: notificationAction({ id: 1, automationId: 1, subject: "s", content: "c" }),
       }),
     );
 

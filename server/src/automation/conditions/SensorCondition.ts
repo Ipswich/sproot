@@ -15,6 +15,7 @@ export class SensorCondition implements ISensorCondition {
   comparisonLookback: number | null;
   #latestViolationAt: number | null = null;
   #lastObservedValue: number | null = null;
+  #lastObservedAt: Date | null = null;
 
   constructor(
     id: number,
@@ -39,9 +40,17 @@ export class SensorCondition implements ISensorCondition {
     return this.#lastObservedValue;
   }
 
+  /** When the value the last evaluation compared was read, or null when there was none. */
+  get lastObservedAt(): Date | null {
+    return this.#lastObservedAt;
+  }
+
   evaluate(sensorList: SensorList, now: Date): boolean {
-    const lastSensorValue = sensorList.sensors[this.sensorId]?.lastReading[this.readingType];
+    const sensor = sensorList.sensors[this.sensorId];
+    const lastSensorValue = sensor?.lastReading[this.readingType];
     this.#lastObservedValue = lastSensorValue == null ? null : parseFloat(lastSensorValue);
+    this.#lastObservedAt =
+      this.#lastObservedValue == null ? null : (sensor?.lastReadingTime ?? null);
     if (this.#lastObservedValue == null) {
       return false;
     }

@@ -1,5 +1,5 @@
 export const Events = {
-  AUTOMATIONS_TRIGGERED_EVENT: "automations.triggered",
+  AUTOMATIONS_EVALUATED_EVENT: "automations.evaluated",
   OUTPUT_ACTION_ADDED_EVENT: "output.action.added",
   OUTPUT_ACTION_DELETED_EVENT: "output.action.deleted",
   NOTIFICATION_ACTION_ADDED_EVENT: "notification.action.added",
@@ -12,4 +12,6 @@ export const Events = {
   SYSTEM_LOG_DEBUG_UPDATED: "system.log_debug.updated",
   SYSTEM_LATITUDE_UPDATED: "system.latitude.updated",
   SYSTEM_LONGITUDE_UPDATED: "system.longitude.updated",
+  NOTIFICATIONS_STALE_AFTER_UPDATED: "notifications.stale_after.updated",
+  NOTIFICATION_ACTION_UPDATED_EVENT: "notification.action.updated",
 } as const;

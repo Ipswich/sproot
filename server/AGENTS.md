@@ -26,6 +26,8 @@ Routes are described in `../api_spec/openapi_v2.yaml`, which also serves the doc
 
 `server/.env.development` lists every variable the server needs; a git-ignored `server/.env` overrides it. `INTERSERVICE_AUTHENTICATION_KEY` is read by the camera service, not by this server.
 
+Outbound notifications go through an Apprise API server (the `apprise` compose service) at `APPRISE_URL`. The compose files default it to the local `apprise` service and take it from the environment, so a separate Apprise host needs only `APPRISE_URL` set and the `apprise` service scaled to 0. When it is unset in the server process, delivery is disabled: destinations can still be managed, and sending a test returns 503. Integration tests run without it and point the app at a fake Apprise server (`src/notifications/test/FakeAppriseServer.ts`) where they need one.
+
 ## Hardware
 
 - PCA9685 (relays and PWM over I2C), TP-Link smart plugs (`tplink-smarthome-api`), ESP32 subcontrollers over an encrypted WebSocket (`src/esp32/`: a Noise handshake, then JSON requests; one `ESP32Connection` per subcontroller in `ESP32ConnectionRegistry`).

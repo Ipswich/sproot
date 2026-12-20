@@ -37,6 +37,16 @@ import {
 import { SDBMonthCondition } from "@sproot/database/SDBMonthCondition";
 import { SDBDateRangeCondition } from "@sproot/database/SDBDateRangeCondition";
 import { SDBNotificationAction } from "@sproot/database/SDBNotificationAction";
+import type {
+  INotificationDeliveryStatus,
+  INotificationDestination,
+} from "@sproot/common/notifications/INotificationDestination";
+import type {
+  INotificationDelivery,
+  NotificationDeliveryStatus,
+} from "@sproot/common/notifications/NotificationDelivery";
+import type { INotificationPlaceholder } from "@sproot/common/notifications/NotificationPlaceholder";
+import type { NotificationSeverity } from "@sproot/common/notifications/NotificationSeverity";
 import { SDBJournal } from "@sproot/database/SDBJournal";
 import { SDBJournalTag } from "@sproot/database/SDBJournalTag";
 import { SDBJournalEntryTag } from "@sproot/database/SDBJournalEntryTag";
@@ -72,6 +82,11 @@ export type ApplicationSettings = Partial<{
   "system.log_debug": boolean;
   "system.latitude": string | null;
   "system.longitude": string | null;
+  "notifications.stale_after": string | null;
+  "notifications.episode_retention": string | null;
+  "notifications.max_delivery_age": string | null;
+  "notifications.temperature_unit": "celsius" | "fahrenheit";
+  "notifications.heartbeat_url": string | null;
 }>;
 
 export type CameraHealthTestResult = {
@@ -708,25 +723,183 @@ export async function getNotificationActionsByAutomationIdAsync(
   return deserializedResponse.content?.data as SDBNotificationAction[];
 }
 
+export type NotificationActionSettings = Omit<
+  SDBNotificationAction,
+  "id" | "automationId"
+>;
+
+/** Sends a JSON request and returns `content.data`, or throws with the server's error details. */
+async function sendJsonAsync<T>(
+  path: string,
+  method: "GET" | "POST" | "PATCH" | "DELETE",
+  fallbackMessage: string,
+  body?: unknown,
+): Promise<T> {
+  const response = await fetch(`${SERVER_URL}${path}`, {
+    method,
+    headers: body === undefined ? {} : { "Content-Type": "application/json" },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    mode: "cors",
+  });
+  const json = (await response.json().catch(() => ({}))) as
+    SuccessResponse<T> | ErrorResponse;
+  if (!response.ok) {
+    throw new Error(getErrorMessage(json as ErrorResponse, fallbackMessage));
+  }
+  return (json as SuccessResponse<T>).content?.data as T;
+}
+
 export async function addNotificationActionAsync(
   automationId: number,
-  subject: string,
-  content: string,
-): Promise<SDBNotificationAction | undefined> {
-  const response = await fetch(`${SERVER_URL}/api/v2/notification-actions`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ automationId, subject, content }),
-    mode: "cors",
-    // credentials: "include",
-  });
-  if (!response.ok) {
-    console.error(`Error adding notification action: ${response}`);
-    return undefined;
+  settings: Partial<NotificationActionSettings> &
+    Pick<NotificationActionSettings, "subject" | "content">,
+): Promise<SDBNotificationAction> {
+  return sendJsonAsync(
+    "/api/v2/notification-actions",
+    "POST",
+    "Failed to add the notification action.",
+    { automationId, ...settings },
+  );
+}
+
+export async function updateNotificationActionAsync(
+  id: number,
+  changes: Partial<NotificationActionSettings>,
+): Promise<SDBNotificationAction> {
+  return sendJsonAsync(
+    `/api/v2/notification-actions/${id}`,
+    "PATCH",
+    "Failed to update the notification action.",
+    changes,
+  );
+}
+
+export type NotificationPreviewKind =
+  "triggered" | "renotify" | "resolved" | "data_unavailable" | "data_restored";
+
+export async function renderNotificationPreviewAsync(request: {
+  automationId: number;
+  notificationActionId?: number;
+  subject: string;
+  content: string;
+  resolveContent: string | null;
+  kind: NotificationPreviewKind;
+}): Promise<{ title: string; body: string; missingPlaceholders: string[] }> {
+  return sendJsonAsync(
+    "/api/v2/notification-actions/render",
+    "POST",
+    "Failed to render the preview.",
+    request,
+  );
+}
+
+export async function getNotificationPlaceholdersAsync(
+  automationId: number,
+): Promise<INotificationPlaceholder[]> {
+  return sendJsonAsync(
+    `/api/v2/notification-actions/placeholders?automationId=${automationId}`,
+    "GET",
+    "Failed to load placeholders.",
+  );
+}
+
+/** The placeholders in each of an automation's notification actions that refer to deleted items. */
+export async function getMissingNotificationPlaceholdersAsync(
+  automationId: number,
+): Promise<{ notificationActionId: number; missingPlaceholders: string[] }[]> {
+  return sendJsonAsync(
+    `/api/v2/notification-actions/missing-placeholders?automationId=${automationId}`,
+    "GET",
+    "Failed to check placeholders.",
+  );
+}
+
+export type NewNotificationDestination = {
+  name: string;
+  appriseUrl: string;
+  minSeverity: NotificationSeverity;
+  maxPerHour: number;
+  maxBodyLength: number | null;
+  enabled: boolean;
+};
+
+export async function getNotificationDestinationsAsync(): Promise<
+  INotificationDestination[]
+> {
+  return sendJsonAsync(
+    "/api/v2/notification-destinations",
+    "GET",
+    "Failed to load notification destinations.",
+  );
+}
+
+export async function addNotificationDestinationAsync(
+  destination: NewNotificationDestination,
+): Promise<INotificationDestination> {
+  return sendJsonAsync(
+    "/api/v2/notification-destinations",
+    "POST",
+    "Failed to add the destination.",
+    destination,
+  );
+}
+
+export async function updateNotificationDestinationAsync(
+  id: number,
+  changes: Partial<NewNotificationDestination>,
+): Promise<INotificationDestination> {
+  return sendJsonAsync(
+    `/api/v2/notification-destinations/${id}`,
+    "PATCH",
+    "Failed to update the destination.",
+    changes,
+  );
+}
+
+export async function deleteNotificationDestinationAsync(
+  id: number,
+): Promise<void> {
+  await sendJsonAsync(
+    `/api/v2/notification-destinations/${id}`,
+    "DELETE",
+    "Failed to delete the destination.",
+  );
+}
+
+export async function testNotificationDestinationAsync(
+  id: number,
+): Promise<void> {
+  await sendJsonAsync(
+    `/api/v2/notification-destinations/${id}/test`,
+    "POST",
+    "The test notification could not be sent.",
+  );
+}
+
+export async function getNotificationStatusAsync(): Promise<INotificationDeliveryStatus> {
+  return sendJsonAsync(
+    "/api/v2/notification-status",
+    "GET",
+    "Failed to load the notification status.",
+  );
+}
+
+export async function getNotificationDeliveriesAsync(query: {
+  notificationDestinationId?: number;
+  status?: NotificationDeliveryStatus;
+  limit?: number;
+}): Promise<INotificationDelivery[]> {
+  const parameters = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined) {
+      parameters.set(key, String(value));
+    }
   }
-  const deserializedResponse = (await response.json()) as SuccessResponse;
-  return deserializedResponse.content?.data as
-    SDBNotificationAction | undefined;
+  return sendJsonAsync(
+    `/api/v2/notification-deliveries?${parameters}`,
+    "GET",
+    "Failed to load the delivery history.",
+  );
 }
 
 export async function deleteNotificationActionAsync(id: number): Promise<void> {

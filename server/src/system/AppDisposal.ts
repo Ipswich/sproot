@@ -30,6 +30,9 @@ async function disposeOnceAsync(app: Express): Promise<void> {
   await app.get(DI_KEYS.AutomationsCronJob)?.stop();
   await app.get(DI_KEYS.BackupCronJob)?.stop();
   await app.get(DI_KEYS.HistoryPurgeCronJob)?.stop();
+  await app.get(DI_KEYS.NotificationHistoryPurgeCronJob)?.stop();
+  await app.get(DI_KEYS.NotificationDeliveryCronJob)?.stop();
+  await app.get(DI_KEYS.NotificationHeartbeatCronJob)?.stop();
   try {
     await app.get(DI_KEYS.CameraManager)?.[Symbol.asyncDispose]();
     await app.get(DI_KEYS.SensorList)?.[Symbol.asyncDispose]();
@@ -38,6 +41,7 @@ async function disposeOnceAsync(app: Express): Promise<void> {
     await app.get(DI_KEYS.ESP32Connections)?.[Symbol.asyncDispose]();
     app.get(DI_KEYS.SystemStatusMonitor)?.[Symbol.dispose]();
     app.get(DI_KEYS.NotificationActionManager)?.[Symbol.dispose]();
+    app.get(DI_KEYS.NotificationEpisodeTracker)?.[Symbol.dispose]();
     app.get(DI_KEYS.LogHistoryService)?.[Symbol.dispose]();
     app.get(DI_KEYS.DebugLoggingService)?.[Symbol.dispose]();
   } catch (err) {

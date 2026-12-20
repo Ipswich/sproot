@@ -29,3 +29,7 @@ input::-webkit-textfield-decoration-container {
   position: absolute;
   right: 0;
 }
+
+.placeholder-option:hover {
+  background-color: var(--mantine-color-default-hover);
+}

@@ -107,8 +107,10 @@ const createMockNotificationActionsRepo = (): INotificationActionsRepository => 
   getAsync: async () => [],
   addAsync: async () => 0,
   getNotificationActionByIdAsync: async () => [],
-  updateAsync: async () => {},
+  updateAsync: async () => 0,
   deleteAsync: async () => {},
+  getDataUnavailableNotifiedAtAsync: async () => new Map(),
+  setDataUnavailableNotifiedAtAsync: async () => {},
 });
 
 const createStubSprootDB = (): MockSprootDB => {

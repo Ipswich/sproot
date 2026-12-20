@@ -105,6 +105,11 @@ export class SettingsService {
           key,
           value: value as SettingsSchema[typeof SETTINGS.system.longitude],
         });
+      case SETTINGS.notifications.stale_after:
+        return createEvent(Events.NOTIFICATIONS_STALE_AFTER_UPDATED, {
+          key,
+          value: value as SettingsSchema[typeof SETTINGS.notifications.stale_after],
+        });
       default:
         return undefined;
     }

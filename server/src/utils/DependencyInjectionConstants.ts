@@ -15,6 +15,8 @@ export const DI_KEYS = {
   SettingsService: "settingsService",
   RetentionService: "retentionService",
   DebugLoggingService: "debugLoggingService",
+  AppriseClient: "appriseClient",
+  NotificationTestSendLimiter: "notificationTestSendLimiter",
 
   // Infrastructure
   KnexConnection: "knexConnection",
@@ -27,4 +29,9 @@ export const DI_KEYS = {
   DatabaseUpdateCronJob: "updateDatabaseCronJob",
   BackupCronJob: "backupCronJob",
   HistoryPurgeCronJob: "historyPurgeCronJob",
+  NotificationHistoryPurgeCronJob: "notificationHistoryPurgeCronJob",
+  NotificationDeliveryCronJob: "notificationDeliveryCronJob",
+  NotificationMessageRenderer: "notificationMessageRenderer",
+  NotificationHeartbeatCronJob: "notificationHeartbeatCronJob",
+  NotificationEpisodeTracker: "notificationEpisodeTracker",
 } as const;

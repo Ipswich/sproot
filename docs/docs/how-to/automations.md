@@ -192,5 +192,5 @@ You can add or remove actions by expanding the `Actions` accordion to reveal you
   - Output actions also utilize "precedence".
     - Precendence has three levels, `Normal`, `High`, and `Emergency`. The action with the highest precedence will take effect.
     - When two output actions with the same precedence give an output conflicting instructions, neither action will take effect. Agreeing instructions will take effect.
-- Notification Actions, used to trigger in-app alerts
-  - Selecting this action type will reveal the notification options so you can configure the alert that should be sent when the automation is triggered.
+- Notification Actions, used to send alerts
+  - Selecting this action type will reveal the notification options so you can configure the alert that should be sent when the automation is triggered. Notifications appear in the app, and can also be sent to your phone, a chat, email or SMS. See [Notifications](/how-to/notifications) for the details.

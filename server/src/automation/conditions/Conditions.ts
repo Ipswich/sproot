@@ -1,5 +1,9 @@
 import { AutomationOperator } from "@sproot/automation/IAutomation";
 import { IConditionProperties } from "@sproot/automation/IConditionProperties";
+import {
+  IConditionEvaluation,
+  IConditionEvaluations,
+} from "@sproot/automation/IAutomationEventPayload";
 import { IConditionsRepository } from "../../database/repositories/automations/conditions/IConditionsRepository";
 import { OutputList } from "../../outputs/list/OutputList";
 import { SensorList } from "../../sensors/list/SensorList";
@@ -132,14 +136,7 @@ export class Conditions {
     sensorList: SensorList,
     outputList: OutputList,
     now: Date,
-  ): {
-    result: boolean;
-    conditions: {
-      allOf: { condition: IConditionProperties; result: boolean }[];
-      anyOf: { condition: IConditionProperties; result: boolean }[];
-      oneOf: { condition: IConditionProperties; result: boolean }[];
-    };
-  } {
+  ): { result: boolean; conditions: IConditionEvaluations } {
     const evaluateByConditionFlavor = (condition: EnabledConditionTypes): boolean => {
       if (condition instanceof SensorCondition) {
         return condition.evaluate(sensorList, now);
@@ -177,34 +174,19 @@ export class Conditions {
     // Basically, we need to "ignore" empty condition types.
     const defaultReturnValue = operator == "and";
 
-    const allOfEvaluationMap = this.allOf
-      .map((c) => ({
-        condition: this.conditionToProperties(c),
-        result: evaluateByConditionFlavor(c),
-      }))
-      .filter((r) => r.condition != null) as { condition: IConditionProperties; result: boolean }[];
+    const allOfEvaluationMap = this.#evaluateGroup(this.allOf, evaluateByConditionFlavor);
     const allOfResult =
       allOfEvaluationMap.length == 0
         ? defaultReturnValue
         : allOfEvaluationMap.every((e) => e.result);
 
-    const anyOfEvaluationMap = this.anyOf
-      .map((c) => ({
-        condition: this.conditionToProperties(c),
-        result: evaluateByConditionFlavor(c),
-      }))
-      .filter((r) => r.condition != null) as { condition: IConditionProperties; result: boolean }[];
+    const anyOfEvaluationMap = this.#evaluateGroup(this.anyOf, evaluateByConditionFlavor);
     const anyOfResult =
       anyOfEvaluationMap.length == 0
         ? defaultReturnValue
         : anyOfEvaluationMap.some((e) => e.result);
 
-    const oneOfEvaluationMap = this.oneOf
-      .map((c) => ({
-        condition: this.conditionToProperties(c),
-        result: evaluateByConditionFlavor(c),
-      }))
-      .filter((r) => r.condition != null) as { condition: IConditionProperties; result: boolean }[];
+    const oneOfEvaluationMap = this.#evaluateGroup(this.oneOf, evaluateByConditionFlavor);
     const oneOfResult =
       oneOfEvaluationMap.length == 0
         ? defaultReturnValue
@@ -225,15 +207,29 @@ export class Conditions {
     };
   }
 
-  /** The value a sensor or output condition last compared; null for other kinds. */
-  observedValueOf(condition: IConditionProperties): number | null {
-    if (condition.kind === "sensor") {
-      return this.#sensorConditions[condition.id]?.lastObservedValue ?? null;
+  #evaluateGroup(
+    group: EnabledConditionTypes[],
+    evaluateCondition: (condition: EnabledConditionTypes) => boolean,
+  ): IConditionEvaluation[] {
+    const evaluations: IConditionEvaluation[] = [];
+    for (const condition of group) {
+      const properties = this.conditionToProperties(condition);
+      if (properties == null) {
+        continue;
+      }
+      const result = evaluateCondition(condition);
+      const observed =
+        condition instanceof SensorCondition || condition instanceof OutputCondition
+          ? { value: condition.lastObservedValue, at: condition.lastObservedAt }
+          : { value: null, at: null };
+      evaluations.push({
+        condition: properties,
+        result,
+        observedValue: observed.value,
+        observedAt: observed.at?.toISOString() ?? null,
+      });
     }
-    if (condition.kind === "output") {
-      return this.#outputConditions[condition.id]?.lastObservedValue ?? null;
-    }
-    return null;
+    return evaluations;
   }
 
   conditionToProperties(condition: EnabledConditionTypes): IConditionProperties | null {

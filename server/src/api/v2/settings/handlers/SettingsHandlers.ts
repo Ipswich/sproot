@@ -5,9 +5,11 @@ import { ErrorResponse, SuccessResponse } from "@sproot/api/v2/Responses";
 import {
   SettingsKey,
   SettingsSchema,
+  SECRET_SETTINGS,
   SETTINGS,
+  TEMPERATURE_UNITS,
 } from "../../../../database/settings/SettingsSchema";
-import { validateDuration } from "../../../../utils/DurationValidation";
+import { durationToMilliseconds, validateDuration } from "../../../../utils/DurationValidation";
 import { RetentionService } from "../../../../retention/RetentionService";
 
 const KNOWN_KEYS = new Set<string>();
@@ -21,6 +23,9 @@ const RETENTION_DURATION_KEYS = new Set<SettingsKey>([
   "sensors.data_retention",
   "outputs.data_retention",
   "system.backup_retention",
+  "notifications.stale_after",
+  "notifications.episode_retention",
+  "notifications.max_delivery_age",
 ]);
 
 const DATA_RETENTION_KEYS = new Set<SettingsKey>([
@@ -29,6 +34,40 @@ const DATA_RETENTION_KEYS = new Set<SettingsKey>([
 ]);
 
 const BOOLEAN_KEYS = new Set<SettingsKey>([SETTINGS.system.log_debug]);
+
+const MAX_HEARTBEAT_URL_LENGTH = 2048;
+const SECRET_MASK = "•••";
+const MIN_STALE_AFTER_MS = 60_000;
+
+function validateHeartbeatUrl(value: string, key: string): string | null {
+  const url = URL.canParse(value) ? new URL(value) : null;
+  if (
+    url == null ||
+    (url.protocol !== "http:" && url.protocol !== "https:") ||
+    /\s/.test(value) ||
+    value.length > MAX_HEARTBEAT_URL_LENGTH
+  ) {
+    return `${key} must be an http or https URL of at most ${MAX_HEARTBEAT_URL_LENGTH} characters, or null`;
+  }
+  if (value.includes(SECRET_MASK)) {
+    return `${key} is the masked URL shown by Sproot; enter the full URL to replace it`;
+  }
+  return null;
+}
+
+/** A secret URL setting as its origin followed by a mask, such as `https://hc-ping.com/•••`. */
+export function maskSecretUrl(value: string): string {
+  return URL.canParse(value) ? `${new URL(value).origin}/${SECRET_MASK}` : SECRET_MASK;
+}
+
+function maskSecrets<T extends Record<string, unknown>>(settings: T): T {
+  return Object.fromEntries(
+    Object.entries(settings).map(([key, value]) => [
+      key,
+      SECRET_SETTINGS.has(key) && typeof value === "string" ? maskSecretUrl(value) : value,
+    ]),
+  ) as T;
+}
 
 function validateCoordinate(
   value: string,
@@ -69,7 +108,7 @@ export async function getSettingsAsync(
     return {
       statusCode: 200,
       content: {
-        data: allSettings,
+        data: maskSecrets(allSettings),
       },
       ...response.locals["defaultProperties"],
     };
@@ -129,11 +168,30 @@ export async function updateSettingsAsync(
       const durationResult = validateDuration(value as string, key);
       if (!durationResult.valid) {
         errors.push(...durationResult.errors);
+      } else if (
+        key === SETTINGS.notifications.stale_after &&
+        durationToMilliseconds(value as string)! < MIN_STALE_AFTER_MS
+      ) {
+        errors.push(`${key} must be at least 1 minute`);
       } else if (typeof value === "string" && DATA_RETENTION_KEYS.has(key as SettingsKey)) {
         const retentionService = request.app.get(DI_KEYS.RetentionService) as RetentionService;
         if (!(await retentionService.isApplicableDurationAsync(value))) {
           errors.push(`${key}: "${value}" is out of range for a retention policy`);
         }
+      }
+    }
+
+    if (
+      key === SETTINGS.notifications.temperature_unit &&
+      !(TEMPERATURE_UNITS as readonly unknown[]).includes(value)
+    ) {
+      errors.push(`${key} must be one of ${TEMPERATURE_UNITS.join(", ")}`);
+    }
+
+    if (key === SETTINGS.notifications.heartbeat_url && typeof value === "string") {
+      const error = validateHeartbeatUrl(value, key);
+      if (error) {
+        errors.push(error);
       }
     }
 
@@ -174,7 +232,7 @@ export async function updateSettingsAsync(
     return {
       statusCode: 200,
       content: {
-        data: updatedData,
+        data: maskSecrets(updatedData),
       },
       ...response.locals["defaultProperties"],
     };

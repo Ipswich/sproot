@@ -5227,6 +5227,356 @@ paths:
                                 - "Failed to create notification action."
                                 - "Database connection failed."
 
+  /api/v2/notification-actions/placeholders:
+    get:
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Notification Actions"
+      summary: List the placeholders for one automation's notification templates.
+      description: >
+        Returns the general placeholders, the automation's sensor and output conditions, and every
+        sensor reading and output, each with a label, for template pickers.
+      parameters:
+        - in: query
+          name: automationId
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+          example: 1
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "OK"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            type: array
+                            items:
+                              $ref: "#/components/schemas/NotificationPlaceholder"
+        400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Bad request"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 400
+                      error:
+                        properties:
+                          name:
+                            example: "Bad Request"
+                          details:
+                            items:
+                              example:
+                                - "Invalid or missing automation Id."
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Not found"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Service unavailable"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v2/notification-actions/missing-placeholders:
+    get:
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Notification Actions"
+      summary: List the placeholders in an automation's notification actions that refer to deleted items.
+      description: >
+        For each of the automation's notification actions, lists the placeholders in its subject,
+        content and resolve content that refer to a sensor, output or condition that no longer
+        exists, each once and as written.
+      parameters:
+        - in: query
+          name: automationId
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+          example: 1
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "OK"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                notificationActionId:
+                                  type: integer
+                                  example: 4
+                                missingPlaceholders:
+                                  type: array
+                                  items:
+                                    type: string
+                                  example:
+                                    - "{{sensor:12.temperature}}"
+        400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Bad request"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 400
+                      error:
+                        properties:
+                          name:
+                            example: "Bad Request"
+                          details:
+                            items:
+                              example:
+                                - "Invalid or missing automation Id."
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Not found"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Service unavailable"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v2/notification-actions/render:
+    post:
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Notification Actions"
+      summary: Preview a notification message.
+      description: |
+        Renders a subject and content against the automation's latest evaluation and the current
+        readings, as one message would be sent, without saving anything. Bodies are not yet cut to a
+        destination's length limit.
+
+        Placeholders, in double braces:
+
+        - `{{automation.name}}`, `{{state}}` (triggered, still active, resolved, data unavailable, data restored)
+        - `{{now}}`, `{{trigger.time}}`, `{{resolve.time}}`: local time with the zone
+        - `{{duration}}`: how long the episode lasted, or has lasted so far, such as "8h21m"
+        - `{{sensor:<id>.<readingType>}}`: a sensor's latest reading with units
+        - `{{output:<id>}}`: an output's current value
+        - `{{condition:<kind>:<id>.value}}`, `.threshold`, `.summary`: one condition, such as `{{condition:sensor:37.value}}`
+        - `{{conditions}}`: a summary of each sensor and output condition, one per line
+        - `{{trigger.conditions}}`, `{{trigger.condition:<kind>:<id>.value}}` and so on: values from when the episode began
+        - `{{resolve.conditions}}`, `{{resolve.condition:<kind>:<id>.value}}` and so on: values from when the episode ended, empty until then
+
+        A reference to a sensor, output or condition that does not exist renders as `[missing ...]`,
+        and is listed in `missingPlaceholders`.
+        Anything else in double braces is left as written. Content with no placeholders is followed
+        by `{{conditions}}`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - "automationId"
+                - "subject"
+                - "content"
+              properties:
+                automationId:
+                  type: integer
+                  minimum: 1
+                  example: 1
+                notificationActionId:
+                  description: "An existing action of this automation whose open episode supplies the times. Without one, the episode starts now. An action of another automation is a 400; a missing one is a 404."
+                  type: integer
+                  minimum: 1
+                subject:
+                  type: string
+                  maxLength: 128
+                  example: "Frost on {{automation.name}}"
+                content:
+                  type: string
+                  example: "The bench is {{sensor:1.temperature}}."
+                resolveContent:
+                  type: string
+                  nullable: true
+                kind:
+                  type: string
+                  enum: ["triggered", "renotify", "resolved", "data_unavailable", "data_restored"]
+                  default: "triggered"
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "OK"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            type: object
+                            properties:
+                              title:
+                                type: string
+                                example: "Frost on Bench"
+                              body:
+                                type: string
+                                example: "The bench is 1.2°C."
+                              missingPlaceholders:
+                                type: array
+                                description: "Placeholders in the subject, content or resolve content that refer to a sensor, output or condition that no longer exists, each once and as written."
+                                items:
+                                  type: string
+                                example: ["{{sensor:3.temperature}}"]
+        400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Bad request"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 400
+                      error:
+                        properties:
+                          name:
+                            example: "Bad Request"
+                          url:
+                            example: "/api/v2/notification-actions/render"
+                          details:
+                            items:
+                              example:
+                                - "Content is required."
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Not found"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 404
+                      error:
+                        properties:
+                          name:
+                            example: "Not Found"
+                          url:
+                            example: "/api/v2/notification-actions/render"
+                          details:
+                            items:
+                              example:
+                                - "Automation not found."
+        503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Service unavailable"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 503
+                      error:
+                        properties:
+                          name:
+                            example: "Service Unavailable"
   /api/v2/notification-actions/{notificationActionId}:
     get:
       security:
@@ -5331,6 +5681,119 @@ paths:
                                 - "Failed to get notification action from database."
                                 - "Database connection failed."
 
+    patch:
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Notification Actions"
+      summary: Update a notification action.
+      description: >
+        Changes the given fields of a notification action. Fields left out keep their values.
+      parameters:
+        - in: path
+          name: notificationActionId
+          required: true
+          description: "Notification Action Id"
+          schema:
+            type: string
+          example: "1"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NotificationActionUpdate"
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            $ref: "#/components/schemas/NotificationAction"
+        400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Bad request"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 400
+                      error:
+                        properties:
+                          name:
+                            example: "Bad Request"
+                          url:
+                            example: "/api/v2/notification-actions/1"
+                          details:
+                            items:
+                              example:
+                                - "cooldownSeconds must be an integer from 0 to 86400."
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Not found"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 404
+                      error:
+                        properties:
+                          name:
+                            example: "Not Found"
+                          url:
+                            example: "/api/v2/notification-actions/99"
+                          details:
+                            items:
+                              example:
+                                - "Notification action with Id 99 not found."
+        503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Service unavailable"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 503
+                      error:
+                        properties:
+                          name:
+                            example: "Service Unavailable"
     delete:
       security:
         - bearerAuth: []
@@ -5465,9 +5928,11 @@ paths:
         - "Notification Actions"
       summary: Get active notification actions.
       description: >
-        Returns a list of notification actions that are currently active, meaning their associated
-        automations have been triggered. This endpoint returns the notification details along with
-        the automation event payload and the timestamp of the last run.
+        Returns the notification actions that are currently active: those with an open episode. An
+        action appears once its conditions have held for its trigger delay and stays until the
+        episode resolves, so it remains listed while it waits out its resolve delay or while its
+        data is unavailable. Each entry has its subject and message rendered with the current
+        readings, the automation's latest evaluation, and the timestamp of the last run.
       responses:
         200:
           headers:
@@ -5531,6 +5996,1040 @@ paths:
                               example:
                                 - "Failed to get active notification actions."
                                 - "Database connection failed."
+
+  /api/v2/notification-destinations:
+    get:
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Notification Destinations"
+      summary: Get notification destinations.
+      description: >
+        Returns every notification destination. Apprise URLs are never returned; maskedUrl shows only the scheme.
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            type: array
+                            items:
+                              $ref: "#/components/schemas/NotificationDestination"
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 401
+                      error:
+                        properties:
+                          name:
+                            example: "Unauthorized"
+                          url:
+                            example: "/api/v2/notification-destinations"
+                          details:
+                            items:
+                              example:
+                                - "Invalid or Missing JWT."
+        503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Service unavailable"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 503
+                      error:
+                        properties:
+                          name:
+                            example: "Service Unavailable"
+                          url:
+                            example: "/api/v2/notification-destinations"
+                          details:
+                            items:
+                              example:
+                                - "Failed to retrieve notification destinations: Database connection failed."
+    post:
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Notification Destinations"
+      summary: Create a notification destination.
+      description: >
+        Creates a notification destination. The Apprise URL is stored encrypted and is never returned.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NotificationDestinationCreate"
+      responses:
+        201:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Created"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 201
+                      content:
+                        properties:
+                          data:
+                            $ref: "#/components/schemas/NotificationDestination"
+        400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Bad request"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 400
+                      error:
+                        properties:
+                          name:
+                            example: "Bad Request"
+                          url:
+                            example: "/api/v2/notification-destinations"
+                          details:
+                            items:
+                              example:
+                                - "Name is required."
+                                - "Apprise URL must contain exactly one URL."
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 401
+                      error:
+                        properties:
+                          name:
+                            example: "Unauthorized"
+                          url:
+                            example: "/api/v2/notification-destinations"
+                          details:
+                            items:
+                              example:
+                                - "Invalid or Missing JWT."
+        503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Service unavailable"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 503
+                      error:
+                        properties:
+                          name:
+                            example: "Service Unavailable"
+                          url:
+                            example: "/api/v2/notification-destinations"
+                          details:
+                            items:
+                              example:
+                                - "Failed to add notification destination: Database connection failed."
+
+  /api/v2/notification-destinations/{notificationDestinationId}:
+    get:
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Notification Destinations"
+      summary: Get a notification destination by Id.
+      description: >
+        Returns one notification destination, without its Apprise URL.
+      parameters:
+        - in: path
+          name: notificationDestinationId
+          required: true
+          description: "Notification destination Id"
+          schema:
+            type: string
+          example: "1"
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            $ref: "#/components/schemas/NotificationDestination"
+        400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Bad request"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 400
+                      error:
+                        properties:
+                          name:
+                            example: "Bad Request"
+                          url:
+                            example: "/api/v2/notification-destinations/1"
+                          details:
+                            items:
+                              example:
+                                - "Invalid or missing notification destination Id."
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 401
+                      error:
+                        properties:
+                          name:
+                            example: "Unauthorized"
+                          url:
+                            example: "/api/v2/notification-destinations/1"
+                          details:
+                            items:
+                              example:
+                                - "Invalid or Missing JWT."
+        404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Not Found"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 404
+                      error:
+                        properties:
+                          name:
+                            example: "Not Found"
+                          url:
+                            example: "/api/v2/notification-destinations/1"
+                          details:
+                            items:
+                              example:
+                                - "Notification destination with Id 1 not found."
+        503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Service unavailable"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 503
+                      error:
+                        properties:
+                          name:
+                            example: "Service Unavailable"
+                          url:
+                            example: "/api/v2/notification-destinations/1"
+                          details:
+                            items:
+                              example:
+                                - "Failed to retrieve notification destination: Database connection failed."
+    patch:
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Notification Destinations"
+      summary: Update a notification destination.
+      description: >
+        Changes the given fields. The stored Apprise URL is kept unless appriseUrl is sent.
+      parameters:
+        - in: path
+          name: notificationDestinationId
+          required: true
+          description: "Notification destination Id"
+          schema:
+            type: string
+          example: "1"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NotificationDestinationUpdate"
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            $ref: "#/components/schemas/NotificationDestination"
+        400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Bad request"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 400
+                      error:
+                        properties:
+                          name:
+                            example: "Bad Request"
+                          url:
+                            example: "/api/v2/notification-destinations/1"
+                          details:
+                            items:
+                              example:
+                                - "Max per hour must be a whole number from 1 to 1000."
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 401
+                      error:
+                        properties:
+                          name:
+                            example: "Unauthorized"
+                          url:
+                            example: "/api/v2/notification-destinations/1"
+                          details:
+                            items:
+                              example:
+                                - "Invalid or Missing JWT."
+        404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Not Found"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 404
+                      error:
+                        properties:
+                          name:
+                            example: "Not Found"
+                          url:
+                            example: "/api/v2/notification-destinations/1"
+                          details:
+                            items:
+                              example:
+                                - "Notification destination with Id 1 not found."
+        503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Service unavailable"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 503
+                      error:
+                        properties:
+                          name:
+                            example: "Service Unavailable"
+                          url:
+                            example: "/api/v2/notification-destinations/1"
+                          details:
+                            items:
+                              example:
+                                - "Failed to update notification destination: Database connection failed."
+    delete:
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Notification Destinations"
+      summary: Delete a notification destination.
+      description: >
+        Deletes a notification destination.
+      parameters:
+        - in: path
+          name: notificationDestinationId
+          required: true
+          description: "Notification destination Id"
+          schema:
+            type: string
+          example: "1"
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            type: string
+                            example: "Notification destination with Id 1 successfully deleted."
+        400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Bad request"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 400
+                      error:
+                        properties:
+                          name:
+                            example: "Bad Request"
+                          url:
+                            example: "/api/v2/notification-destinations/1"
+                          details:
+                            items:
+                              example:
+                                - "Invalid or missing notification destination Id."
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 401
+                      error:
+                        properties:
+                          name:
+                            example: "Unauthorized"
+                          url:
+                            example: "/api/v2/notification-destinations/1"
+                          details:
+                            items:
+                              example:
+                                - "Invalid or Missing JWT."
+        404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Not Found"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 404
+                      error:
+                        properties:
+                          name:
+                            example: "Not Found"
+                          url:
+                            example: "/api/v2/notification-destinations/1"
+                          details:
+                            items:
+                              example:
+                                - "Notification destination with Id 1 not found."
+        503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Service unavailable"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 503
+                      error:
+                        properties:
+                          name:
+                            example: "Service Unavailable"
+                          url:
+                            example: "/api/v2/notification-destinations/1"
+                          details:
+                            items:
+                              example:
+                                - "Failed to delete notification destination: Database connection failed."
+
+  /api/v2/notification-destinations/{notificationDestinationId}/test:
+    post:
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Notification Destinations"
+      summary: Send a test notification.
+      description: >
+        Sends a fixed test message to the destination through Apprise immediately. At most 5 test messages are sent per minute.
+      parameters:
+        - in: path
+          name: notificationDestinationId
+          required: true
+          description: "Notification destination Id"
+          schema:
+            type: string
+          example: "1"
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Sent"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            type: object
+                            properties:
+                              sent:
+                                type: boolean
+                                example: true
+        400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Bad request"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 400
+                      error:
+                        properties:
+                          name:
+                            example: "Bad Request"
+                          url:
+                            example: "/api/v2/notification-destinations/1/test"
+                          details:
+                            items:
+                              example:
+                                - "Invalid or missing notification destination Id."
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 401
+                      error:
+                        properties:
+                          name:
+                            example: "Unauthorized"
+                          url:
+                            example: "/api/v2/notification-destinations/1/test"
+                          details:
+                            items:
+                              example:
+                                - "Invalid or Missing JWT."
+        404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Not Found"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 404
+                      error:
+                        properties:
+                          name:
+                            example: "Not Found"
+                          url:
+                            example: "/api/v2/notification-destinations/1/test"
+                          details:
+                            items:
+                              example:
+                                - "Notification destination with Id 1 not found."
+        409:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "The Apprise URL cannot be decrypted"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 409
+                      error:
+                        properties:
+                          name:
+                            example: "Conflict"
+                          url:
+                            example: "/api/v2/notification-destinations/1/test"
+                          details:
+                            items:
+                              example:
+                                - "This destination's Apprise URL cannot be decrypted with the current JWT_SECRET. Re-enter it."
+        429:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            Retry-After:
+              description: "Seconds until another test message is allowed."
+              schema:
+                type: integer
+          description: "Too many test messages"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 429
+                      error:
+                        properties:
+                          name:
+                            example: "Too Many Requests"
+                          url:
+                            example: "/api/v2/notification-destinations/1/test"
+                          details:
+                            items:
+                              example:
+                                - "Too many test notifications. Try again shortly."
+        502:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Apprise could not deliver the message"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 502
+                      error:
+                        properties:
+                          name:
+                            example: "Bad Gateway"
+                          url:
+                            example: "/api/v2/notification-destinations/1/test"
+                          details:
+                            items:
+                              example:
+                                - "Apprise could not deliver the notification (HTTP 424)."
+        503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Outbound notifications are disabled"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 503
+                      error:
+                        properties:
+                          name:
+                            example: "Service Unavailable"
+                          url:
+                            example: "/api/v2/notification-destinations/1/test"
+                          details:
+                            items:
+                              example:
+                                - "Outbound notifications are disabled because APPRISE_URL is not set."
+
+  /api/v2/notification-episodes:
+    get:
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Notification Actions"
+      summary: List notification episodes.
+      description: >
+        Returns current and past episodes, newest first. An episode is one stretch of time a
+        notification action was triggered; an open episode has a null resolvedAt.
+      parameters:
+        - in: query
+          name: notificationActionId
+          required: false
+          description: "Only this action's episodes."
+          schema:
+            type: integer
+          example: 1
+        - in: query
+          name: open
+          required: false
+          description: "true for open episodes only, false for closed ones only."
+          schema:
+            type: boolean
+        - in: query
+          name: limit
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+            default: 100
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            type: array
+                            items:
+                              $ref: "#/components/schemas/NotificationEpisode"
+        400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Bad request"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 400
+                      error:
+                        properties:
+                          name:
+                            example: "Bad Request"
+                          url:
+                            example: "/api/v2/notification-episodes?limit=0"
+                          details:
+                            items:
+                              example:
+                                - "limit must be an integer from 1 to 500."
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Service unavailable"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 503
+                      error:
+                        properties:
+                          name:
+                            example: "Service Unavailable"
+
+  /api/v2/notification-deliveries:
+    get:
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Notification Actions"
+      summary: List notification deliveries.
+      description: >
+        Returns messages from the outbox, newest first: pending ones and those sent, failed or
+        dropped in the last 30 days.
+      parameters:
+        - in: query
+          name: notificationDestinationId
+          required: false
+          description: "Only messages to this destination."
+          schema:
+            type: integer
+          example: 1
+        - in: query
+          name: status
+          required: false
+          schema:
+            type: string
+            enum: ["pending", "sending", "sent", "failed", "expired", "superseded", "suppressed", "cancelled"]
+        - in: query
+          name: limit
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+            default: 100
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            type: array
+                            items:
+                              $ref: "#/components/schemas/NotificationDelivery"
+        400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Bad request"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 400
+                      error:
+                        properties:
+                          name:
+                            example: "Bad Request"
+                          url:
+                            example: "/api/v2/notification-deliveries?limit=0"
+                          details:
+                            items:
+                              example:
+                                - "limit must be an integer from 1 to 500."
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Service unavailable"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 503
+                      error:
+                        properties:
+                          name:
+                            example: "Service Unavailable"
+
+  /api/v2/notification-status:
+    get:
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Notification Destinations"
+      summary: Get outbound notification status.
+      description: >
+        Returns whether an Apprise server is configured and whether it answers its status check.
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            $ref: "#/components/schemas/NotificationDeliveryStatus"
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 401
+                      error:
+                        properties:
+                          name:
+                            example: "Unauthorized"
+                          url:
+                            example: "/api/v2/notification-status"
+                          details:
+                            items:
+                              example:
+                                - "Invalid or Missing JWT."
 
   /api/v2/sensors:
     get:
@@ -10923,11 +12422,378 @@ components:
           example: "Test Notification"
         content:
           type: string
-          example: "This is a test notification content."
+          description: "The message template for triggers and reminders. See the template placeholders on POST /api/v2/notification-actions/render."
+          example: "The bench is {{sensor:1.temperature}}."
+        resolveContent:
+          type: string
+          nullable: true
+          description: "The message template for resolves, or null for the default."
+          default: null
+          example: "Back above freezing after {{duration}}."
+        severity:
+          $ref: "#/components/schemas/NotificationSeverity"
+        notifyOnResolve:
+          description: "Whether a message is sent when an episode resolves. The resolve is recorded either way."
+          type: boolean
+          default: true
+        triggerDelaySeconds:
+          description: "How long the automation must stay triggered before an episode opens."
+          type: integer
+          minimum: 0
+          maximum: 86400
+          default: 0
+        resolveDelaySeconds:
+          description: "How long the automation must stay clear before an episode resolves."
+          type: integer
+          minimum: 0
+          maximum: 86400
+          default: 60
+        cooldownSeconds:
+          description: "Minimum time between trigger messages. A trigger inside it is sent when it ends, if the episode is still open."
+          type: integer
+          minimum: 0
+          maximum: 86400
+          default: 300
+        renotifySeconds:
+          description: "How often a reminder is sent while an episode stays open, or null for none."
+          type: integer
+          nullable: true
+          minimum: 60
+          maximum: 604800
+          default: null
+        destinationIds:
+          description: "The destinations the action sends to. Empty for in-app only."
+          type: array
+          maxItems: 50
+          items:
+            type: integer
+            minimum: 1
+          default: []
+
+    NotificationActionUpdate:
+      description: "The notification action fields to change. Fields left out keep their values."
+      type: object
+      properties:
+        subject:
+          type: string
+          maxLength: 128
+          example: "Hard frost"
+        content:
+          type: string
+          example: "It is below freezing."
+        resolveContent:
+          type: string
+          nullable: true
+          example: null
+        severity:
+          $ref: "#/components/schemas/NotificationSeverity"
+        notifyOnResolve:
+          type: boolean
+        triggerDelaySeconds:
+          type: integer
+          minimum: 0
+          maximum: 86400
+        resolveDelaySeconds:
+          type: integer
+          minimum: 0
+          maximum: 86400
+        cooldownSeconds:
+          type: integer
+          minimum: 0
+          maximum: 86400
+        renotifySeconds:
+          type: integer
+          nullable: true
+          minimum: 60
+          maximum: 604800
+        destinationIds:
+          description: "Replaces the action's destinations."
+          type: array
+          maxItems: 50
+          items:
+            type: integer
+            minimum: 1
+
+    NotificationEpisode:
+      description: >
+        One stretch of time a notification action was triggered. Times are when the conditions
+        started and stopped holding, before the action's trigger and resolve delays.
+      type: object
+      required:
+        - "id"
+        - "notificationActionId"
+        - "triggeredAt"
+        - "triggerConditions"
+        - "notifiedAt"
+        - "lastNotifiedAt"
+        - "resolvedAt"
+        - "resolveConditions"
+        - "endReason"
+        - "unknownSince"
+      properties:
+        id:
+          type: integer
+          example: 12
+        notificationActionId:
+          type: integer
+          example: 1
+        triggeredAt:
+          type: string
+          format: date-time
+          example: "2026-12-19T23:32:00.000Z"
+        triggerConditions:
+          description: "Each condition's result and observed value when the episode began."
+          $ref: "#/components/schemas/ConditionEvaluations"
+        notifiedAt:
+          description: "When the trigger message was sent, or null while it has not been."
+          type: string
+          format: date-time
+          nullable: true
+          example: "2026-12-19T23:37:00.000Z"
+        lastNotifiedAt:
+          description: "When the trigger message or its latest reminder was sent."
+          type: string
+          format: date-time
+          nullable: true
+          example: "2026-12-19T23:37:00.000Z"
+        resolvedAt:
+          description: "Null while the episode is open."
+          type: string
+          format: date-time
+          nullable: true
+          example: "2026-12-20T07:53:00.000Z"
+        resolveConditions:
+          description: "Each condition's result and observed value when the episode resolved; null when it ended for another reason or is open."
+          type: object
+          allOf:
+            - $ref: "#/components/schemas/ConditionEvaluations"
+          nullable: true
+        endReason:
+          description: "resolved when the conditions cleared, automation_disabled when the automation stopped being evaluated."
+          type: string
+          nullable: true
+          enum:
+            - "resolved"
+            - "automation_disabled"
+            - null
+          example: "resolved"
+        unknownSince:
+          description: "When the episode's sensor or output data became stale or missing, or null while it is current."
+          type: string
+          format: date-time
+          nullable: true
+          example: null
+
+    NotificationDestination:
+      description: >
+        A place outbound notifications are sent through Apprise. The Apprise URL is never returned.
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: "Phone (Pushover)"
+        scheme:
+          type: string
+          example: "pover"
+        maskedUrl:
+          type: string
+          example: "pover://•••"
+        minSeverity:
+          $ref: "#/components/schemas/NotificationSeverity"
+        maxPerHour:
+          type: integer
+          example: 20
+        maxBodyLength:
+          type: integer
+          nullable: true
+          example: null
+        enabled:
+          type: boolean
+          example: true
+        status:
+          type: string
+          enum: ["ok", "needs_reentry"]
+          description: >
+            needs_reentry means the stored Apprise URL cannot be decrypted with the current JWT_SECRET
+            and must be sent again. No messages are queued for it until then.
+          example: "ok"
+
+    NotificationDestinationCreate:
+      type: object
+      required:
+        - "name"
+        - "appriseUrl"
+      properties:
+        name:
+          type: string
+          maxLength: 64
+          example: "Phone (Pushover)"
+        appriseUrl:
+          type: string
+          maxLength: 2048
+          description: "One Apprise URL. Apprise decides which schemes it supports. Stored encrypted."
+          example: "pover://user@token"
+        minSeverity:
+          $ref: "#/components/schemas/NotificationSeverity"
+        maxPerHour:
+          type: integer
+          minimum: 1
+          maximum: 1000
+          default: 20
+        maxBodyLength:
+          type: integer
+          nullable: true
+          minimum: 32
+          maximum: 10000
+          default: null
+        enabled:
+          type: boolean
+          default: true
+
+    NotificationDestinationUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 64
+        appriseUrl:
+          type: string
+          maxLength: 2048
+          description: "Replaces the stored Apprise URL. Omit to keep it."
+        minSeverity:
+          $ref: "#/components/schemas/NotificationSeverity"
+        maxPerHour:
+          type: integer
+          minimum: 1
+          maximum: 1000
+        maxBodyLength:
+          type: integer
+          nullable: true
+          minimum: 32
+          maximum: 10000
+        enabled:
+          type: boolean
+
+    NotificationSeverity:
+      type: string
+      enum: ["info", "success", "warning", "failure"]
+      example: "info"
+
+    NotificationDeliveryStatus:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+          description: "Whether an Apprise server is configured (APPRISE_URL)."
+          example: true
+        reachable:
+          type: boolean
+          nullable: true
+          description: "Whether the Apprise server answered its status check, or null when none is configured."
+          example: true
+        recentFailures:
+          description: "Destinations with messages that failed or expired in the last 24 hours."
+          type: array
+          items:
+            type: object
+            properties:
+              notificationDestinationId:
+                type: integer
+                example: 1
+              name:
+                type: string
+                example: "Phone (Pushover)"
+              count:
+                type: integer
+                example: 3
+              lastFailedAt:
+                type: string
+                format: date-time
+                example: "2026-12-20T07:53:00.000Z"
+
+    NotificationPlaceholder:
+      type: object
+      properties:
+        placeholder:
+          type: string
+          example: "{{sensor:1.temperature}}"
+        label:
+          type: string
+          example: "Bench temperature"
+        group:
+          type: string
+          enum: ["message", "episode", "conditions", "trigger", "resolve", "sensors", "outputs"]
+          example: "sensors"
+        description:
+          type: string
+          example: "The latest reading, with units."
+
+    NotificationDelivery:
+      description: "One message to one destination, from the outbox."
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 40
+        notificationDestinationId:
+          type: integer
+          example: 1
+        notificationActionId:
+          type: integer
+          nullable: true
+          description: "Null for messages Sproot sends itself, such as the rate limit notice."
+          example: 2
+        notificationEpisodeId:
+          type: integer
+          nullable: true
+          example: 12
+        kind:
+          type: string
+          enum: ["triggered", "resolved", "renotify", "data_unavailable", "data_restored", "rate_limited"]
+          example: "triggered"
+        title:
+          type: string
+          example: "Cold weather"
+        body:
+          type: string
+          example: "The bench is below 2°C."
+        severity:
+          $ref: "#/components/schemas/NotificationSeverity"
+        status:
+          type: string
+          description: >
+            pending waits to be sent or retried; sending is being handed to Apprise; superseded was
+            replaced by a newer message for the same action and destination before it was sent, or
+            was a resolve whose episode's trigger never reached the destination;
+            suppressed was over the destination's hourly cap; expired waited longer than
+            notifications.max_delivery_age; cancelled had its destination disabled or deleted before
+            it was sent.
+          enum: ["pending", "sending", "sent", "failed", "expired", "superseded", "suppressed", "cancelled"]
+          example: "sent"
+        attempts:
+          type: integer
+          example: 1
+        nextAttemptAt:
+          type: string
+          format: date-time
+        lastError:
+          type: string
+          nullable: true
+          example: null
+        createdAt:
+          type: string
+          format: date-time
+        sentAt:
+          type: string
+          format: date-time
+          nullable: true
 
     ActiveNotifications:
       description: >
-        Contains the active notification actions for triggered automations.
+        Contains the notification actions with an open episode.
       type: object
       required:
         - "lastRunAt"
@@ -10945,29 +12811,58 @@ components:
 
     ActiveNotification:
       description: >
-        A notification action that is currently active due to its associated automation being triggered.
+        A notification action with an open episode.
       type: object
       required:
         - "notificationId"
         - "subject"
         - "content"
         - "payload"
+        - "conditionsMet"
+        - "episode"
       properties:
         notificationId:
           description: "The Id of the notification action."
           type: number
           example: 1
         subject:
-          description: "The notification subject."
+          description: "The notification subject, rendered with the current readings."
           type: string
           example: "Temperature Alert"
         content:
-          description: "The notification content."
+          description: "The notification message, rendered with the current readings."
           type: string
           example: "Temperature has exceeded threshold."
         payload:
-          description: "The automation event payload containing triggered automation details."
+          description: "The automation's latest evaluation."
           $ref: "#/components/schemas/AutomationEventPayload"
+        conditionsMet:
+          description: >
+            Whether the automation's conditions were met at its latest evaluation, or null while
+            its data is unavailable. False while the notification waits out its resolve delay.
+          type: boolean
+          nullable: true
+          example: true
+        episode:
+          description: "The action's open episode."
+          type: object
+          required:
+            - "id"
+            - "triggeredAt"
+            - "unknownSince"
+          properties:
+            id:
+              type: integer
+              example: 12
+            triggeredAt:
+              type: string
+              format: date-time
+              example: "2026-12-19T23:32:00.000Z"
+            unknownSince:
+              type: string
+              format: date-time
+              nullable: true
+              example: null
 
     AutomationEventPayload:
       description: >
@@ -10996,7 +12891,66 @@ components:
           example: "or"
         conditions:
           description: "The condition results for the automation."
-          $ref: "#/components/schemas/AutomationConditions"
+          $ref: "#/components/schemas/ConditionEvaluations"
+
+    ConditionEvaluations:
+      description: >
+        Each condition's result in one evaluation, grouped the way the automation groups them.
+      type: object
+      required:
+        - "allOf"
+        - "anyOf"
+        - "oneOf"
+      properties:
+        allOf:
+          type: array
+          items:
+            $ref: "#/components/schemas/ConditionEvaluation"
+        anyOf:
+          type: array
+          items:
+            $ref: "#/components/schemas/ConditionEvaluation"
+        oneOf:
+          type: array
+          items:
+            $ref: "#/components/schemas/ConditionEvaluation"
+
+    ConditionEvaluation:
+      description: "One condition's result in an automation evaluation."
+      type: object
+      required:
+        - "condition"
+        - "result"
+        - "observedValue"
+        - "observedAt"
+      properties:
+        condition:
+          description: "The condition's properties, with a kind of sensor, output, time, weekday, month or dateRange."
+          type: object
+          example:
+            kind: "sensor"
+            id: 3
+            sensorId: 1
+            readingType: "temperature"
+            operator: "greater"
+            comparisonValue: 30
+            comparisonLookback: null
+        result:
+          type: boolean
+          example: true
+        observedValue:
+          description: "The value a sensor or output condition compared, or null when there was none to compare."
+          type: number
+          nullable: true
+          example: 31.2
+        observedAt:
+          description: >
+            When observedValue was read: the reading's time for a sensor condition, and the
+            evaluation time for an output condition. Null when observedValue is null.
+          type: string
+          format: date-time
+          nullable: true
+          example: "2026-12-19T10:00:00.000Z"
 
     AutomationConditions:
       description: >
@@ -11900,6 +13854,40 @@ components:
           nullable: true
           description: "Decimal degrees from -180 to 180, or null to clear it."
           example: "-74.0060"
+        notifications.stale_after:
+          description: "How old a sensor reading can be before notifications treat it as unavailable, at least 1 minute. Null never does."
+          type: string
+          nullable: true
+          pattern: "^\\d+\\s+[a-zA-Z]+$"
+          example: "10 minutes"
+        notifications.episode_retention:
+          description: "How long closed notification episodes are kept. Null keeps them."
+          type: string
+          nullable: true
+          pattern: "^\\d+\\s+[a-zA-Z]+$"
+          example: "90 days"
+        notifications.max_delivery_age:
+          description: "How long a notification can wait for delivery before it is dropped as out of date. Null never drops one."
+          type: string
+          nullable: true
+          pattern: "^\\d+\\s+[a-zA-Z]+$"
+          example: "1 hour"
+        notifications.temperature_unit:
+          description: "The unit temperatures are shown in within notification messages."
+          type: string
+          enum: ["celsius", "fahrenheit"]
+          example: "celsius"
+        notifications.heartbeat_url:
+          description: >
+            An http or https URL that Sproot sends a GET to every minute while its automations are
+            running, for an outside watchdog such as healthchecks.io or Uptime Kuma to alert when the
+            pings stop. Null sends no ping. It is stored encrypted, and responses show only its
+            origin followed by a mask, such as "https://hc-ping.com/•••". A value containing the mask
+            is rejected.
+          type: string
+          nullable: true
+          maxLength: 2048
+          example: "https://hc-ping.com/your-check-uuid"
       additionalProperties: false
 
   headers:

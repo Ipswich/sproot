@@ -9,7 +9,7 @@ import winston from "winston";
 import { context } from "@opentelemetry/api";
 import { IEventBus } from "../../eventbus/IEventBus";
 import { Events } from "../../eventbus/events/Events";
-import { AutomationsTriggeredEvent } from "../../eventbus/events/automations/AutomationsTriggeredEvent";
+import { AutomationsEvaluatedEvent } from "../../eventbus/events/automations/AutomationsEvaluatedEvent";
 import {
   OutputActionDeletedEvent,
   OutputActionAddedEvent,
@@ -121,7 +121,7 @@ export class OutputActionManager implements Disposable {
       await this.#reloadActionsAsync();
     };
 
-    const automationListener = async (event: AutomationsTriggeredEvent) => {
+    const automationListener = async (event: AutomationsEvaluatedEvent) => {
       const eventContext = context.active();
       this.#pendingAction = this.#pendingAction
         .then(async () => {
@@ -152,7 +152,7 @@ export class OutputActionManager implements Disposable {
       actionDeletedListener,
     );
     const automationUnsubscribe = this.#eventBus.subscribe(
-      Events.AUTOMATIONS_TRIGGERED_EVENT,
+      Events.AUTOMATIONS_EVALUATED_EVENT,
       automationListener,
     );
 
@@ -254,7 +254,7 @@ export class OutputActionManager implements Disposable {
    * returned with whether it was applied, so it can be recorded.
    */
   #handleAutomationEvent(
-    event: AutomationsTriggeredEvent,
+    event: AutomationsEvaluatedEvent,
     now: Date = event.occurredAt,
   ): OutputActionDecision {
     const nowTimestamp = now.getTime();
@@ -312,7 +312,7 @@ export class OutputActionManager implements Disposable {
   }
 
   /** Resolves the value the automations triggered in `event` ask this output for. */
-  #resolveActions(event: AutomationsTriggeredEvent): OutputActionResolution {
+  #resolveActions(event: AutomationsEvaluatedEvent): OutputActionResolution {
     const triggeredActions: {
       value: number;
       precedence: OutputActionPrecedence;
@@ -320,7 +320,7 @@ export class OutputActionManager implements Disposable {
     }[] = [];
 
     for (const action of this.#actionMap.values()) {
-      const payload = event.payload.get(action.automationId);
+      const payload = event.payload.triggered.get(action.automationId);
       if (payload) {
         triggeredActions.push({ value: action.value, precedence: action.precedence, payload });
       }

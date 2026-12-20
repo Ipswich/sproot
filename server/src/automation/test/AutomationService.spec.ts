@@ -6,8 +6,8 @@ import { OutputList } from "../../outputs/list/OutputList";
 import winston from "winston";
 import { MemoryEventBus } from "../../eventbus/MemoryEventBus";
 import { Events } from "../../eventbus/events/Events";
-import { AutomationsTriggeredEvent } from "../../eventbus/events/automations/AutomationsTriggeredEvent";
-import { createConditionsRepositoryStub, DeepStubbed } from "../../test/stubs";
+import { AutomationsEvaluatedEvent } from "../../eventbus/events/automations/AutomationsEvaluatedEvent";
+import { createConditionsRepositoryStub, DeepStubbed, notificationAction } from "../../test/stubs";
 import type { IAutomationsRepository } from "../../database/repositories/automations/IAutomationsRepository";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import {
@@ -50,6 +50,8 @@ const createStubAutomationsRepository = (): StubbedAutomationsRepository => ({
       addAsync: sinon.stub(),
       updateAsync: sinon.stub(),
       deleteAsync: sinon.stub(),
+      getDataUnavailableNotifiedAtAsync: sinon.stub(),
+      setDataUnavailableNotifiedAtAsync: sinon.stub(),
     },
   },
 });
@@ -60,9 +62,9 @@ describe("AutomationService", () => {
 
   const captureNextTriggeredEvent = async (
     action: () => Promise<void>,
-  ): Promise<AutomationsTriggeredEvent> => {
-    const eventPromise = new Promise<AutomationsTriggeredEvent>((resolve) => {
-      const unsubscribe = eventBus.subscribe(Events.AUTOMATIONS_TRIGGERED_EVENT, (event) => {
+  ): Promise<AutomationsEvaluatedEvent> => {
+    const eventPromise = new Promise<AutomationsEvaluatedEvent>((resolve) => {
+      const unsubscribe = eventBus.subscribe(Events.AUTOMATIONS_EVALUATED_EVENT, (event) => {
         unsubscribe();
         resolve(event);
       });
@@ -142,10 +144,10 @@ describe("AutomationService", () => {
         service.evaluateAllAutomationsAsync(new Date()),
       );
 
-      assert.equal(event.payload.size, 1);
-      assert.isTrue(event.payload.has(1));
+      assert.equal(event.payload.triggered.size, 1);
+      assert.isTrue(event.payload.triggered.has(1));
 
-      const payload = event.payload.get(1);
+      const payload = event.payload.triggered.get(1);
       assert.equal(payload!.automationId, 1);
       assert.equal(payload!.automationName, "Time Alert");
       assert.equal(payload!.operator, "or");
@@ -363,10 +365,14 @@ describe("AutomationService", () => {
 
       const event = await captureNextTriggeredEvent(() => service.evaluateAllAutomationsAsync(now));
 
-      assert.equal(event.payload.size, 2);
-      assert.isTrue(event.payload.has(1));
-      assert.isFalse(event.payload.has(2));
-      assert.isTrue(event.payload.has(3));
+      assert.equal(event.payload.triggered.size, 2);
+      assert.isTrue(event.payload.triggered.has(1));
+      assert.isFalse(event.payload.triggered.has(2));
+      assert.isTrue(event.payload.triggered.has(3));
+      assert.sameMembers([...event.payload.evaluated.keys()], [1, 3]);
+      assert.strictEqual(service.getLastEvaluation(1), event.payload.evaluated.get(1));
+      assert.isUndefined(service.getLastEvaluation(2));
+      assert.strictEqual(service.lastEvaluatedAt, now);
     });
 
     it("should emit (empty) event with disabled automation (conditions met)", async () => {
@@ -415,7 +421,8 @@ describe("AutomationService", () => {
         service.evaluateAllAutomationsAsync(new Date()),
       );
 
-      assert.isEmpty(event.payload);
+      assert.isEmpty(event.payload.triggered);
+      assert.equal(event.payload.evaluated.size, 0);
     });
 
     it("should emit (empty) event with enabled automation when no conditions are met", async () => {
@@ -453,7 +460,8 @@ describe("AutomationService", () => {
       const event = await captureNextTriggeredEvent(() => service.evaluateAllAutomationsAsync(now));
 
       // The automation has no conditions, so it should not trigger
-      assert.isEmpty(event.payload);
+      assert.isEmpty(event.payload.triggered);
+      assert.sameMembers([...event.payload.evaluated.keys()], [1]);
     });
 
     it("should emit (empty)event when handling empty automation list", async () => {
@@ -475,7 +483,8 @@ describe("AutomationService", () => {
 
       const event = await captureNextTriggeredEvent(() => service.evaluateAllAutomationsAsync(now));
 
-      assert.isEmpty(event.payload);
+      assert.isEmpty(event.payload.triggered);
+      assert.equal(event.payload.evaluated.size, 0);
     });
   });
 
@@ -600,13 +609,13 @@ describe("AutomationService", () => {
 
     it("handles the triggered event inside the evaluation span", async () => {
       const service = await createServiceAsync(createSensorList(() => "30"));
-      eventBus.subscribe(Events.AUTOMATIONS_TRIGGERED_EVENT, () => {});
+      eventBus.subscribe(Events.AUTOMATIONS_EVALUATED_EVENT, () => {});
 
       await service.evaluateAllAutomationsAsync(new Date());
 
       const [evaluation] = await telemetry.getFinishedSpansAsync(AUTOMATION_EVALUATION_SPAN);
       const [handler] = await telemetry.getFinishedSpansAsync(
-        eventHandlerSpanName(Events.AUTOMATIONS_TRIGGERED_EVENT),
+        eventHandlerSpanName(Events.AUTOMATIONS_EVALUATED_EVENT),
       );
       assert.equal(handler!.parentSpanContext?.spanId, evaluation!.spanContext().spanId);
     });
@@ -665,6 +674,71 @@ describe("AutomationService", () => {
       assert.isTrue(automations.getAllAsync.calledOnce);
       assert.isTrue(automations.getByIdAsync.calledOnceWith(1));
       assert.equal(service.getAutomations().length, 2);
+    });
+  });
+
+  describe("notification actions", () => {
+    const createServiceAsync = async (automations: StubbedAutomationsRepository) => {
+      automations.getAllAsync.resolves([]);
+      return AutomationService.createInstanceAsync(
+        automations,
+        eventBus,
+        sinon.createStubInstance(SensorList),
+        sinon.createStubInstance(OutputList),
+        undefined,
+        mockLogger,
+      );
+    };
+
+    it("adds an action with its settings and announces it", async () => {
+      const automations = createStubAutomationsRepository();
+      const service = await createServiceAsync(automations);
+      const action = notificationAction({ id: 4, automationId: 1, triggerDelaySeconds: 30 });
+      automations.actions.notification.addAsync.resolves(4);
+      automations.actions.notification.getNotificationActionByIdAsync.resolves([action]);
+      const added = sinon.stub();
+      eventBus.subscribe(Events.NOTIFICATION_ACTION_ADDED_EVENT, added);
+
+      const id = await service.addNotificationActionAsync(1, {
+        subject: "Subject",
+        content: "Content",
+        triggerDelaySeconds: 30,
+      });
+
+      assert.equal(id, 4);
+      assert.deepEqual(automations.actions.notification.addAsync.firstCall.args, [
+        1,
+        { subject: "Subject", content: "Content", triggerDelaySeconds: 30 },
+      ]);
+      assert.deepEqual(added.firstCall.args[0].payload, { action });
+    });
+
+    it("updates an action and announces the stored result", async () => {
+      const automations = createStubAutomationsRepository();
+      const service = await createServiceAsync(automations);
+      const action = notificationAction({ id: 4, automationId: 1, cooldownSeconds: 0 });
+      automations.actions.notification.updateAsync.resolves(1);
+      automations.actions.notification.getNotificationActionByIdAsync.resolves([action]);
+      const updated = sinon.stub();
+      eventBus.subscribe(Events.NOTIFICATION_ACTION_UPDATED_EVENT, updated);
+
+      assert.isTrue(await service.updateNotificationActionAsync(4, { cooldownSeconds: 0 }));
+      assert.deepEqual(automations.actions.notification.updateAsync.firstCall.args, [
+        4,
+        { cooldownSeconds: 0 },
+      ]);
+      assert.deepEqual(updated.firstCall.args[0].payload, { action });
+    });
+
+    it("reports a missing action without announcing anything", async () => {
+      const automations = createStubAutomationsRepository();
+      const service = await createServiceAsync(automations);
+      automations.actions.notification.updateAsync.resolves(0);
+      const updated = sinon.stub();
+      eventBus.subscribe(Events.NOTIFICATION_ACTION_UPDATED_EVENT, updated);
+
+      assert.isFalse(await service.updateNotificationActionAsync(99, { subject: "New" }));
+      assert.isTrue(updated.notCalled);
     });
   });
 });

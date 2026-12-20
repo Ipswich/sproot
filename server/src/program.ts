@@ -38,10 +38,20 @@ import {
   createAutomationsCronJob,
   createBackupCronJob,
   createHistoryPurgeCronJob,
+  createNotificationDeliveryCronJob,
+  createNotificationHeartbeatCronJob,
+  createNotificationHistoryPurgeCronJob,
 } from "./system/CronJobs";
 import { MdnsService } from "./system/MdnsService";
 import { ESP32ConnectionRegistry } from "./esp32/ESP32ConnectionRegistry";
 import { NotificationActionManager } from "./automation/notifications/NotificationActionManager";
+import { NotificationEpisodeTracker } from "./automation/notifications/NotificationEpisodeTracker";
+import { NotificationDispatcher } from "./notifications/NotificationDispatcher";
+import {
+  createTemplateLookup,
+  NotificationMessageRenderer,
+} from "./automation/notifications/NotificationMessageRenderer";
+import { NotificationDeliveryWorker } from "./notifications/NotificationDeliveryWorker";
 import { MemoryEventBus } from "./eventbus/MemoryEventBus";
 import { LogHistoryService } from "./system/LogHistoryService";
 import { SettingsService } from "./settings/SettingsService";
@@ -51,6 +61,10 @@ import { addLogStreamingTransport, DebugLoggingController } from "./logger";
 import { TimeExpressionResolver } from "./automation/conditions/TimeExpressionResolver";
 import { DebugLoggingService } from "./system/DebugLoggingService";
 import { disposeAppAsync } from "./system/AppDisposal";
+import { AppriseClient } from "./notifications/AppriseClient";
+import { SETTINGS } from "./database/settings/SettingsSchema";
+import { HeartbeatSender } from "./notifications/Heartbeat";
+import { SlidingWindowRateLimiter } from "./notifications/SlidingWindowRateLimiter";
 
 /** Builds the app, recording each step on `startup`. The caller ends `startup` once it listens. */
 export default async function setupAsync(
@@ -187,10 +201,32 @@ async function initializeServicesAsync(
     );
     app.set(DI_KEYS.AutomationService, service);
 
+    const notificationMessageRenderer = new NotificationMessageRenderer(
+      createTemplateLookup(sensorList, outputList),
+      async () =>
+        (await sprootDB.settings.getAsync(SETTINGS.notifications.temperature_unit)) === "fahrenheit"
+          ? "fahrenheit"
+          : "celsius",
+    );
+    app.set(DI_KEYS.NotificationMessageRenderer, notificationMessageRenderer);
+
+    const notificationEpisodeTracker = await NotificationEpisodeTracker.createInstanceAsync(
+      sprootDB,
+      eventBus,
+      new NotificationDispatcher(
+        () => app.get(DI_KEYS.AppriseClient) != null,
+        notificationMessageRenderer,
+      ),
+      logger,
+    );
+    app.set(DI_KEYS.NotificationEpisodeTracker, notificationEpisodeTracker);
+
     const notificationActionManager = await NotificationActionManager.createInstanceAsync(
       sprootDB.automations.actions.notification,
       eventBus,
       logger,
+      (actionId) => notificationEpisodeTracker.openEpisodeFor(actionId),
+      notificationMessageRenderer,
     );
     app.set(DI_KEYS.NotificationActionManager, notificationActionManager);
     return service;
@@ -218,11 +254,54 @@ async function initializeServicesAsync(
   const backupCronJob = createBackupCronJob(sprootDB.system, sprootDB.settings, logger);
   app.set(DI_KEYS.BackupCronJob, backupCronJob);
 
+  const appriseClient = AppriseClient.fromEnvironment();
+  if (appriseClient != null) {
+    app.set(DI_KEYS.AppriseClient, appriseClient);
+    app.set(
+      DI_KEYS.NotificationDeliveryCronJob,
+      createNotificationDeliveryCronJob(
+        new NotificationDeliveryWorker(sprootDB, appriseClient, logger),
+        logger,
+      ),
+    );
+  }
+  app.set(
+    DI_KEYS.NotificationTestSendLimiter,
+    new SlidingWindowRateLimiter(
+      Constants.NOTIFICATION_TEST_SEND_LIMIT,
+      Constants.NOTIFICATION_TEST_SEND_WINDOW_MS,
+    ),
+  );
+
   const historyPurgeCronJob = createHistoryPurgeCronJob(
     new HistoryPurgeService(sprootDB.historyPurge, logger),
     logger,
   );
   app.set(DI_KEYS.HistoryPurgeCronJob, historyPurgeCronJob);
+
+  app.set(
+    DI_KEYS.NotificationHistoryPurgeCronJob,
+    createNotificationHistoryPurgeCronJob(
+      sprootDB.notificationEpisodes,
+      sprootDB.notificationDeliveries,
+      sprootDB.settings,
+      logger,
+    ),
+  );
+
+  app.set(
+    DI_KEYS.NotificationHeartbeatCronJob,
+    createNotificationHeartbeatCronJob(
+      new HeartbeatSender(
+        sprootDB.settings,
+        () =>
+          (app.get(DI_KEYS.AutomationService) as AutomationService | undefined)?.lastEvaluatedAt ??
+          null,
+        logger,
+      ),
+      logger,
+    ),
+  );
 
   app.use(cors({ exposedHeaders: [REQUEST_ID_HEADER] }));
   app.use(cookieParser());

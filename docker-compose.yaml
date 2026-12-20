@@ -46,6 +46,9 @@ x-server-environment: &server_env
   DATABASE_USER: "postgres"
   DATABASE_PASSWORD: *db_password
   INTERSERVICE_AUTHENTICATION_KEY: *interservice_authentication_key
+  # Outbound notifications are sent through the Apprise API at this address: the apprise service below when unset,
+  # or another machine's Apprise when set. They are off when this is set to an empty string.
+  APPRISE_URL: "${APPRISE_URL-http://127.0.0.1:3003}"
   # Profiling is off unless this is set, for example http://<collector-host>:4040.
   PYROSCOPE_SERVER_ADDRESS: "${PYROSCOPE_SERVER_ADDRESS:-}"
 
@@ -63,6 +66,13 @@ x-camera-environment: &camera_env
   CAMERA_MAX_RECOVERY_FAILURES: "3"
 
 services:
+  # Delivers outbound notifications. Only the server calls it, so it listens on loopback only.
+  apprise:
+    restart: unless-stopped
+    image: caronc/apprise:2.4.0
+    ports:
+      - "127.0.0.1:3003:8000"
+
   camera:
     profiles:
       - camera
