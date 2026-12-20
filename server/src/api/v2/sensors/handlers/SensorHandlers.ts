@@ -136,7 +136,7 @@ export async function addAsync(
     addSensorResponse = {
       statusCode: 503,
       error: {
-        name: "Service Unreachable",
+        name: "Service Unavailable",
         url: request.originalUrl,
         details: ["Failed to add sensor to database", (error as Error).message],
       },
@@ -233,7 +233,7 @@ export async function updateAsync(
     updateSensorResponse = {
       statusCode: 503,
       error: {
-        name: "Service Unreachable",
+        name: "Service Unavailable",
         url: request.originalUrl,
         details: ["Failed to update sensor in database.", (error as Error).message],
       },
@@ -307,7 +307,7 @@ export async function deleteAsync(
     deleteSensorResponse = {
       statusCode: 503,
       error: {
-        name: "Service Unreachable",
+        name: "Service Unavailable",
         url: request.originalUrl,
         details: ["Failed to delete sensor from database.", (error as Error).message],
       },

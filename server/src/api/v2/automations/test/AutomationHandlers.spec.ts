@@ -283,6 +283,7 @@ describe("AutomationHandlers", () => {
 
       const error = (await getAsync(mockRequest, mockResponse)) as ErrorResponse;
       assert.equal(error.statusCode, 503);
+      assert.equal(error.error?.name, "Service Unavailable");
       assert.equal(error.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
       assert.equal(error.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
       assert.deepEqual(error.error?.details, ["Failed to get automations from database."]);
@@ -439,6 +440,7 @@ describe("AutomationHandlers", () => {
 
       const error = (await getByIdAsync(mockRequest, mockResponse)) as ErrorResponse;
       assert.equal(error.statusCode, 503);
+      assert.equal(error.error?.name, "Service Unavailable");
       assert.equal(error.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
       assert.equal(error.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
       assert.deepEqual(error.error?.details, ["Failed to get automation from database."]);
@@ -570,6 +572,7 @@ describe("AutomationHandlers", () => {
 
       const error = (await addAsync(mockRequest, mockResponse)) as ErrorResponse;
       assert.equal(error.statusCode, 503);
+      assert.equal(error.error?.name, "Service Unavailable");
       assert.equal(error.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
       assert.equal(error.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
       assert.deepEqual(error.error?.details, ["Failed to add automation to database."]);
@@ -727,6 +730,7 @@ describe("AutomationHandlers", () => {
 
       const error = (await updateAsync(mockRequest, mockResponse)) as ErrorResponse;
       assert.equal(error.statusCode, 503);
+      assert.equal(error.error?.name, "Service Unavailable");
       assert.equal(error.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
       assert.equal(error.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
       assert.deepEqual(error.error?.details, ["Failed to update automation in database."]);
@@ -876,6 +880,7 @@ describe("AutomationHandlers", () => {
 
       const error = (await deleteAsync(mockRequest, mockResponse)) as ErrorResponse;
       assert.equal(error.statusCode, 503);
+      assert.equal(error.error?.name, "Service Unavailable");
       assert.equal(error.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
       assert.equal(error.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
       assert.deepEqual(error.error?.details, ["Failed to delete automation from database."]);

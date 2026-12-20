@@ -48,7 +48,7 @@ export async function getAsync(request: Request, response: Response) {
     automationResponse = {
       statusCode: 503,
       error: {
-        name: "Service Unreachable",
+        name: "Service Unavailable",
         url: request.originalUrl,
         details: [(error as Error).message],
       },
@@ -112,7 +112,7 @@ export async function getByIdAsync(request: Request, response: Response) {
     automationResponse = {
       statusCode: 503,
       error: {
-        name: "Service Unreachable",
+        name: "Service Unavailable",
         url: request.originalUrl,
         details: [(error as Error).message],
       },
@@ -177,7 +177,7 @@ export async function addAsync(request: Request, response: Response) {
     addAutomationResponse = {
       statusCode: 503,
       error: {
-        name: "Service Unreachable",
+        name: "Service Unavailable",
         url: request.originalUrl,
         details: [(error as Error).message],
       },
@@ -253,7 +253,7 @@ export async function updateAsync(request: Request, response: Response) {
     updateAutomationResponse = {
       statusCode: 503,
       error: {
-        name: "Service Unreachable",
+        name: "Service Unavailable",
         url: request.originalUrl,
         details: [(error as Error).message],
       },
@@ -323,7 +323,7 @@ export async function deleteAsync(request: Request, response: Response) {
     deleteAutomationResponse = {
       statusCode: 503,
       error: {
-        name: "Service Unreachable",
+        name: "Service Unavailable",
         url: request.originalUrl,
         details: [(error as Error).message],
       },

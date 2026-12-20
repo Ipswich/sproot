@@ -352,7 +352,7 @@ describe("OutputHandlers.ts tests", () => {
       assert.equal(error.statusCode, 503);
       assert.equal(error.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
       assert.equal(error.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
-      assert.equal(error.error.name, "Service Unreachable");
+      assert.equal(error.error.name, "Service Unavailable");
       assert.equal(error.error.url, "/api/v2/outputs");
       assert.deepEqual(error.error["details"], ["Failed to add output to database.", "DB Error"]);
       assert.isTrue(outputList.addOutputAsync.calledOnce);
@@ -678,7 +678,7 @@ describe("OutputHandlers.ts tests", () => {
       assert.equal(error.statusCode, 503);
       assert.equal(error.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
       assert.equal(error.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
-      assert.equal(error.error.name, "Service Unreachable");
+      assert.equal(error.error.name, "Service Unavailable");
       assert.equal(error.error.url, "/api/v2/outputs/1");
       assert.deepEqual(error.error["details"], [
         "Failed to update output in database.",
@@ -833,7 +833,7 @@ describe("OutputHandlers.ts tests", () => {
       assert.equal(error.statusCode, 503);
       assert.equal(error.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
       assert.equal(error.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
-      assert.equal(error.error.name, "Service Unreachable");
+      assert.equal(error.error.name, "Service Unavailable");
       assert.equal(error.error.url, "/api/v2/outputs/1");
       assert.deepEqual(error.error["details"], [
         "Failed to delete output from database.",
