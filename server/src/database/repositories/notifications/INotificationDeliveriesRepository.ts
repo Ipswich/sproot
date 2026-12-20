@@ -63,6 +63,10 @@ export interface INotificationDeliveriesRepository {
   expirePendingAsync(createdBefore: Date): Promise<SDBNotificationDelivery[]>;
   /** Failed and expired messages since `since`, by destination. */
   getFailureSummaryAsync(since: Date): Promise<NotificationDeliveryFailureSummary[]>;
-  /** Deletes messages that are neither pending nor sending and were created more than `retention` ago, a Postgres interval. */
+  /**
+   * Deletes messages that are neither pending nor sending and were created more than `retention`
+   * ago, a Postgres interval. Messages of an episode still open are kept, since its resolve checks
+   * whether its trigger was sent.
+   */
   purgeAsync(retention: string): Promise<number>;
 }

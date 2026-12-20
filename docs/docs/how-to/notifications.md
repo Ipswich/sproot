@@ -184,7 +184,7 @@ For the first two minutes after Sproot starts, missing data is ignored, so a res
 
 ## Delivery history
 
-**Settings → Notifications → Delivery history** lists every message sent to a destination in the last 30 days, newest first, and can be filtered by destination and status. Hover over a status to see what it means and, for a failure, why it failed.
+**Settings → Notifications → Delivery history** lists every message sent to a destination in the last 30 days, and older ones of notifications that are still active, newest first, and can be filtered by destination and status. Hover over a status to see what it means and, for a failure, why it failed.
 
 | Status     | Meaning                                                                                                                                     |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------- |

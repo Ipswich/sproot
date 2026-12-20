@@ -406,6 +406,43 @@ describe("Notification deliveries", function () {
       assert.includeMembers(ids, [oldPending, oldSending, recentSent]);
     });
 
+    it("keeps old messages of an episode until the episode ends", async function () {
+      const longAgo = new Date(now.getTime() - 40 * 86_400_000);
+      const conditions = { allOf: [], anyOf: [], oneOf: [] };
+      const episodeId = await sprootDB.notificationEpisodes.openAsync(
+        actionId,
+        longAgo,
+        conditions,
+        longAgo,
+      );
+      const trigger = await sprootDB.notificationDeliveries.addAsync(
+        delivery({ notificationEpisodeId: episodeId, status: "sent", createdAt: longAgo }),
+      );
+      const remaining = async () =>
+        (
+          await sprootDB.notificationDeliveries.getAsync({
+            notificationDestinationId: destinationId,
+            limit: 10,
+          })
+        ).map((row) => row.id);
+
+      await sprootDB.notificationDeliveries.purgeAsync("30 days");
+      assert.include(await remaining(), trigger);
+      assert.isTrue(
+        await sprootDB.notificationDeliveries.hasDeliveryAsync(
+          actionId,
+          destinationId,
+          "triggered",
+          episodeId,
+          ["sent"],
+        ),
+      );
+
+      await sprootDB.notificationEpisodes.closeAsync(episodeId, now, conditions, "resolved");
+      await sprootDB.notificationDeliveries.purgeAsync("30 days");
+      assert.notInclude(await remaining(), trigger);
+    });
+
     it("keeps a delivery when its action is deleted, and deletes it with its destination", async function () {
       const id = await sprootDB.notificationDeliveries.addAsync(delivery({ status: "sent" }));
 

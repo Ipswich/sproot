@@ -245,6 +245,13 @@ export class NotificationDeliveriesRepository
     return this.connection(TABLE)
       .whereNotIn("status", ["pending", "sending"])
       .andWhereRaw("created_at < now() - ?::interval", [retention])
+      .whereNotExists((openEpisode) =>
+        openEpisode
+          .select(1)
+          .from("notification_episodes")
+          .whereRaw("notification_episodes.id = notification_deliveries.notification_episode_id")
+          .whereNull("notification_episodes.resolved_at"),
+      )
       .delete();
   }
 }
