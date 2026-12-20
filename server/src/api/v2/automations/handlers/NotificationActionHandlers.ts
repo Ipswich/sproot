@@ -497,7 +497,7 @@ export async function getActiveNotificationsAsync(
   let automationResponse: SuccessResponse | ErrorResponse;
 
   try {
-    const activeNotifications = notificationActionManager.activeNotifications;
+    const activeNotifications = await notificationActionManager.getActiveNotificationsAsync();
     automationResponse = {
       statusCode: 200,
       content: {

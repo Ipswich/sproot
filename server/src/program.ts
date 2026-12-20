@@ -226,6 +226,7 @@ async function initializeServicesAsync(
       eventBus,
       logger,
       (actionId) => notificationEpisodeTracker.openEpisodeFor(actionId),
+      notificationMessageRenderer,
     );
     app.set(DI_KEYS.NotificationActionManager, notificationActionManager);
     return service;

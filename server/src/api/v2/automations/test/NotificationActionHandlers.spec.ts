@@ -757,7 +757,7 @@ describe("NotificationActionHandlers.ts tests", () => {
       } as unknown as Response;
 
       const mockNotificationActionManager = {
-        activeNotifications: {
+        getActiveNotificationsAsync: sinon.stub().resolves({
           lastRunAt: 1713523200000,
           notifications: [
             {
@@ -776,7 +776,7 @@ describe("NotificationActionHandlers.ts tests", () => {
               },
             },
           ],
-        },
+        }),
       };
 
       const mockRequest = {
@@ -831,10 +831,10 @@ describe("NotificationActionHandlers.ts tests", () => {
       } as unknown as Response;
 
       const mockNotificationActionManager = {
-        activeNotifications: {
+        getActiveNotificationsAsync: sinon.stub().resolves({
           lastRunAt: 0,
           notifications: [],
-        },
+        }),
       };
 
       const mockRequest = {
@@ -869,9 +869,7 @@ describe("NotificationActionHandlers.ts tests", () => {
       } as unknown as Response;
 
       const mockNotificationActionManager = {
-        get activeNotifications() {
-          throw new Error("Manager error");
-        },
+        getActiveNotificationsAsync: sinon.stub().rejects(new Error("Manager error")),
       };
 
       const mockRequest = {

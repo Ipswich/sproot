@@ -5928,9 +5928,11 @@ paths:
         - "Notification Actions"
       summary: Get active notification actions.
       description: >
-        Returns a list of notification actions that are currently active, meaning their associated
-        automations have been triggered. This endpoint returns the notification details along with
-        the automation event payload and the timestamp of the last run.
+        Returns the notification actions that are currently active: those with an open episode. An
+        action appears once its conditions have held for its trigger delay and stays until the
+        episode resolves, so it remains listed while it waits out its resolve delay or while its
+        data is unavailable. Each entry has its subject and message rendered with the current
+        readings, the automation's latest evaluation, and the timestamp of the last run.
       responses:
         200:
           headers:
@@ -12791,7 +12793,7 @@ components:
 
     ActiveNotifications:
       description: >
-        Contains the active notification actions for triggered automations.
+        Contains the notification actions with an open episode.
       type: object
       required:
         - "lastRunAt"
@@ -12809,33 +12811,41 @@ components:
 
     ActiveNotification:
       description: >
-        A notification action that is currently active due to its associated automation being triggered.
+        A notification action with an open episode.
       type: object
       required:
         - "notificationId"
         - "subject"
         - "content"
         - "payload"
+        - "conditionsMet"
+        - "episode"
       properties:
         notificationId:
           description: "The Id of the notification action."
           type: number
           example: 1
         subject:
-          description: "The notification subject."
+          description: "The notification subject, rendered with the current readings."
           type: string
           example: "Temperature Alert"
         content:
-          description: "The notification content."
+          description: "The notification message, rendered with the current readings."
           type: string
           example: "Temperature has exceeded threshold."
         payload:
-          description: "The automation event payload containing triggered automation details."
+          description: "The automation's latest evaluation."
           $ref: "#/components/schemas/AutomationEventPayload"
-        episode:
-          description: "The action's open episode, or null while its trigger delay has not passed."
-          type: object
+        conditionsMet:
+          description: >
+            Whether the automation's conditions were met at its latest evaluation, or null while
+            its data is unavailable. False while the notification waits out its resolve delay.
+          type: boolean
           nullable: true
+          example: true
+        episode:
+          description: "The action's open episode."
+          type: object
           required:
             - "id"
             - "triggeredAt"

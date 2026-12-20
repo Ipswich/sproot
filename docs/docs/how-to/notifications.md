@@ -122,7 +122,7 @@ The **Preview** shows the message as it would be sent right now, with current re
 
 A message without any placeholders gets the condition values added at the end, so a plain "Frost risk!" still tells you how cold it got.
 
-Placeholders are filled in for messages sent to destinations. The notification center in the app shows the subject and message as you wrote them.
+Placeholders are filled in for messages sent to destinations, and for the notification center in the app, which shows the current readings each time it refreshes.
 
 #### Values you can insert
 
@@ -170,11 +170,13 @@ For example, a notification with the subject "Frost watch" that waits 5 minutes,
 - 7:53 AM: the bench warms above 2°C.
 - 8:03 AM: it has stayed clear for 10 minutes. "Resolved: Frost watch" is sent. `{{resolve.time}}` is 7:53 AM and `{{duration}}` is 8h26m.
 
+The notification center in the app follows the same timing. "Frost watch" appears there at 11:32 PM and leaves at 8:03 AM. Between 7:53 and 8:03 AM it says the conditions have cleared. Quiet time doesn't apply to the app, so a trigger held back from destinations still shows there. Dismissing a notification hides it in that browser for a day, or until it resolves if that comes sooner. If it triggers again later, it shows as new.
+
 ## When data is unavailable
 
 A notification is only as good as the readings behind it. If a sensor stops reporting, for example because it lost power or its subcontroller dropped off the network, Sproot can't tell whether the conditions are met.
 
-When readings a notification depends on are older than the **Readings are out of date after** setting, or a sensor has no reading at all, Sproot sends one **Data unavailable** message to the notification's destinations, and does not trigger or resolve the notification while the data is missing. When readings return, it sends **Data restored** and carries on. If the conditions read the same before and after the gap, **Wait before notifying** and **Resolved once clear for** keep counting through it, so a stale reading doesn't start the wait over.
+When readings a notification depends on are older than the **Readings are out of date after** setting, or a sensor has no reading at all, Sproot sends one **Data unavailable** message to the notification's destinations, and does not trigger or resolve the notification while the data is missing. The notification center in the app keeps showing an active notification and says since when its data has been unavailable. When readings return, it sends **Data restored** and carries on. If the conditions read the same before and after the gap, **Wait before notifying** and **Resolved once clear for** keep counting through it, so a stale reading doesn't start the wait over.
 
 Sproot only treats data as unavailable when it could change the outcome. If the readings it still has settle whether the conditions are met, it goes by those. For example, with "bench below 2°C **and** greenhouse below 5°C", a current bench reading of 10°C means the notification is clear, whatever the greenhouse sensor would say.
 

@@ -2,9 +2,16 @@ import { IAutomationEventPayload } from "./IAutomationEventPayload";
 
 export interface IActiveNotification {
   notificationId: number;
+  /** The subject, rendered with the current readings. */
   subject: string;
+  /** The message, rendered with the current readings. */
   content: string;
+  /** The automation's latest evaluation. */
   payload: IAutomationEventPayload;
-  /** The action's open episode, or null when its trigger delay has not yet passed. */
-  episode: { id: number; triggeredAt: string; unknownSince: string | null } | null;
+  /**
+   * Whether the automation's conditions were met at its latest evaluation, or null while its data
+   * is unavailable. False while the notification waits out its resolve delay.
+   */
+  conditionsMet: boolean | null;
+  episode: { id: number; triggeredAt: string; unknownSince: string | null };
 }

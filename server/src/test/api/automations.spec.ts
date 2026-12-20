@@ -1020,6 +1020,9 @@ describe("API Tests", function () {
       const automationService: AutomationService = app.get(DI_KEYS.AutomationService);
       const evaluatedAt = new Date();
       await automationService.evaluateAllAutomationsAsync(evaluatedAt);
+      await (
+        app.get(DI_KEYS.NotificationEpisodeTracker) as NotificationEpisodeTracker
+      ).whenIdleAsync();
 
       const response = await request(server).get("/api/v2/notification-actions/active").expect(200);
       validateMiddlewareValues(response);
@@ -1111,6 +1114,72 @@ describe("API Tests", function () {
       assert.equal(closed.endReason, "resolved");
       assert.isAtLeast(Date.parse(closed.resolvedAt), beforeResolve);
       assert.isAtMost(Date.parse(closed.resolvedAt), afterResolve);
+    });
+
+    it("lists a notification in the app from the end of its trigger delay until it resolves", async () => {
+      const automationResponse = await request(server)
+        .post("/api/v2/automations")
+        .send({ name: "Bell Timing", operator: "and" })
+        .expect(201);
+      automationId = automationResponse.body.content.data.id as number;
+      const actionResponse = await request(server)
+        .post("/api/v2/notification-actions")
+        .send({
+          automationId,
+          subject: "Bell for {{automation.name}}",
+          content: "State is {{state}}",
+          triggerDelaySeconds: 1,
+          resolveDelaySeconds: 1,
+          cooldownSeconds: 0,
+        })
+        .expect(201);
+      const actionId = actionResponse.body.content.data.id as number;
+      await request(server)
+        .post(`/api/v2/automations/${automationId}/conditions/output`)
+        .send({ groupType: "allOf", operator: "greaterOrEqual", comparisonValue: 0, outputId: 1 })
+        .expect(201);
+      const automationService: AutomationService = app.get(DI_KEYS.AutomationService);
+      const tracker = app.get(DI_KEYS.NotificationEpisodeTracker) as NotificationEpisodeTracker;
+      const evaluateAsync = async () => {
+        await automationService.evaluateAllAutomationsAsync(new Date());
+        await tracker.whenIdleAsync();
+      };
+      const getListedAsync = async () => {
+        const response = await request(server)
+          .get("/api/v2/notification-actions/active")
+          .expect(200);
+        validateMiddlewareValues(response);
+        return response.body.content.data.notifications.find(
+          (candidate: { notificationId: number }) => candidate.notificationId === actionId,
+        );
+      };
+      const waitPastDelayAsync = () => new Promise((resolve) => setTimeout(resolve, 1100));
+
+      await evaluateAsync();
+      assert.notExists(await getListedAsync());
+
+      await waitPastDelayAsync();
+      await evaluateAsync();
+      const triggered = await getListedAsync();
+      assert.equal(triggered.subject, "Bell for Bell Timing");
+      assert.equal(triggered.content, "State is triggered");
+      assert.isTrue(triggered.conditionsMet);
+      assert.isNumber(triggered.episode.id);
+
+      const conditionId = (
+        await app.get("sprootDB").automations.conditions.output.getAsync(automationId)
+      )[0].id;
+      await request(server)
+        .delete(`/api/v2/automations/${automationId}/conditions/output/${conditionId}`)
+        .expect(200);
+      await evaluateAsync();
+      const clearing = await getListedAsync();
+      assert.equal(clearing.episode.id, triggered.episode.id);
+      assert.isFalse(clearing.conditionsMet);
+
+      await waitPastDelayAsync();
+      await evaluateAsync();
+      assert.notExists(await getListedAsync());
     });
   });
 

@@ -1,6 +1,5 @@
 import { IAutomationEventPayload } from "@sproot/automation/IAutomationEventPayload";
 import { NotificationActionManager } from "../NotificationActionManager";
-import { NotificationAction } from "../NotificationAction";
 import { assert } from "chai";
 import sinon from "sinon";
 import winston from "winston";
@@ -8,10 +7,14 @@ import { MemoryEventBus } from "../../../eventbus/MemoryEventBus";
 import { AutomationsEvaluatedEvent } from "../../../eventbus/events/automations/AutomationsEvaluatedEvent";
 import {
   NotificationActionAddedEvent,
+  NotificationActionDeletedEvent,
   NotificationActionUpdatedEvent,
 } from "../../../eventbus/events/actions/NotificationActionEvents";
 import type { INotificationActionsRepository } from "../../../database/repositories/automations/actions/INotificationActionsRepository";
-import { triggeredPayload, notificationAction } from "../../../test/stubs";
+import type { OpenEpisodeState } from "../NotificationStateMachine";
+import type { NotificationMessage } from "../NotificationSink";
+import type { RenderedNotification } from "../NotificationMessageRenderer";
+import { notificationAction } from "../../../test/stubs";
 
 const createStubNotificationActionsRepository =
   (): sinon.SinonStubbedInstance<INotificationActionsRepository> =>
@@ -24,496 +27,295 @@ const createStubNotificationActionsRepository =
       deleteAsync: sinon.stub(),
     }) as unknown as sinon.SinonStubbedInstance<INotificationActionsRepository>;
 
-describe("NotificationActionManager.ts tests", () => {
-  let mockLogger: winston.Logger;
+function evaluation(automationId: number, automationName = `Automation ${automationId}`) {
+  return {
+    automationId,
+    automationName,
+    operator: "or",
+    conditions: { allOf: [], anyOf: [], oneOf: [] },
+  } satisfies IAutomationEventPayload;
+}
 
-  const publishAutomationEventAsync = async (
-    eventBus: MemoryEventBus,
-    triggeredAutomations: Map<number, IAutomationEventPayload>,
-    occurredAt = new Date(),
-  ) => {
-    await eventBus.publishAsync(
-      new AutomationsEvaluatedEvent(triggeredPayload(triggeredAutomations), occurredAt),
-    );
-    await new Promise((resolve) => setImmediate(resolve));
+function openEpisode(fields: Partial<OpenEpisodeState> = {}): OpenEpisodeState {
+  return {
+    id: 12,
+    triggeredAt: new Date("2026-12-19T20:00:00.000Z"),
+    triggerConditions: { allOf: [], anyOf: [], oneOf: [] },
+    notifiedAt: new Date("2026-12-19T20:00:00.000Z"),
+    lastNotifiedAt: new Date("2026-12-19T20:00:00.000Z"),
+    unknownSince: null,
+    ...fields,
   };
+}
 
-  before(() => {
-    sinon.stub(winston, "createLogger").callsFake(
-      () =>
-        ({
-          info: () => {},
-          error: () => {},
-          debug: () => {},
-          warn: () => {},
-          verbose: () => {},
-          startTimer: () => ({ done: () => {} }) as winston.Profiler,
-        }) as unknown as winston.Logger,
-    );
-    mockLogger = winston.createLogger();
+describe("NotificationActionManager.ts tests", () => {
+  let logger: winston.Logger;
+  let errorStub: sinon.SinonStub;
+  let notificationActions: sinon.SinonStubbedInstance<INotificationActionsRepository>;
+  let eventBus: MemoryEventBus;
+  let episodes: Map<number, OpenEpisodeState>;
+
+  beforeEach(() => {
+    errorStub = sinon.stub();
+    logger = {
+      info: sinon.stub(),
+      error: errorStub,
+      debug: sinon.stub(),
+      warn: sinon.stub(),
+      verbose: sinon.stub(),
+    } as unknown as winston.Logger;
+    notificationActions = createStubNotificationActionsRepository();
+    notificationActions.getAllAsync.resolves([]);
+    eventBus = new MemoryEventBus(logger);
+    episodes = new Map();
   });
 
-  after(() => {
+  afterEach(() => {
     sinon.restore();
   });
 
-  describe("activeNotifications", () => {
-    it("should return active notifications with correct structure", async () => {
-      const notificationActions = createStubNotificationActionsRepository();
-      const eventBus = new MemoryEventBus(mockLogger);
+  const createManagerAsync = (
+    renderer: {
+      renderAsync(message: NotificationMessage): Promise<RenderedNotification>;
+    } | null = null,
+  ) =>
+    NotificationActionManager.createInstanceAsync(
+      notificationActions,
+      eventBus,
+      logger,
+      (actionId) => episodes.get(actionId) ?? null,
+      renderer,
+    );
+
+  const publishEvaluationAsync = async (
+    evaluated: IAutomationEventPayload[],
+    triggeredIds: number[],
+    occurredAt = new Date(),
+  ) => {
+    const byId = new Map(evaluated.map((payload) => [payload.automationId, payload]));
+    await eventBus.publishAsync(
+      new AutomationsEvaluatedEvent(
+        {
+          evaluated: byId,
+          triggered: new Map(triggeredIds.map((id) => [id, byId.get(id)!])),
+        },
+        occurredAt,
+      ),
+    );
+  };
+
+  describe("getActiveNotificationsAsync", () => {
+    it("lists an action with an open episode, with the automation's latest evaluation", async () => {
       notificationActions.getAllAsync.resolves([
-        notificationAction({
-          id: 1,
-          automationId: 1,
-          subject: "Test Subject",
-          content: "Test Content",
-        }),
+        notificationAction({ id: 1, automationId: 1, subject: "Frost", content: "Too cold" }),
       ]);
+      episodes.set(1, openEpisode());
+      using manager = await createManagerAsync();
 
-      using manager = await NotificationActionManager.createInstanceAsync(
-        notificationActions,
-        eventBus,
-        mockLogger,
-      );
+      await publishEvaluationAsync([evaluation(1)], [1]);
 
-      const triggeredAutomations = new Map<number, IAutomationEventPayload>();
-      triggeredAutomations.set(1, {
-        automationId: 1,
-        automationName: "testAutomation",
-        operator: "or",
-        conditions: { allOf: [], anyOf: [], oneOf: [] },
-      });
-
-      const occurredAt = new Date("2026-04-19T10:00:00Z");
-      await publishAutomationEventAsync(eventBus, triggeredAutomations, occurredAt);
-
-      const result = manager.activeNotifications;
-      assert.equal(result.lastRunAt, occurredAt.getTime());
-      assert.lengthOf(result.notifications, 1);
-      assert.equal(result.notifications[0]!.notificationId, 1);
-      assert.equal(result.notifications[0]!.subject, "Test Subject");
-      assert.equal(result.notifications[0]!.content, "Test Content");
-      assert.equal(result.notifications[0]!.payload.automationId, 1);
-      assert.isNull(result.notifications[0]!.episode);
+      assert.deepEqual((await manager.getActiveNotificationsAsync()).notifications, [
+        {
+          notificationId: 1,
+          subject: "Frost",
+          content: "Too cold",
+          payload: evaluation(1),
+          conditionsMet: true,
+          episode: { id: 12, triggeredAt: "2026-12-19T20:00:00.000Z", unknownSince: null },
+        },
+      ]);
     });
 
-    it("includes each notification's open episode", async () => {
-      const notificationActions = createStubNotificationActionsRepository();
-      const eventBus = new MemoryEventBus(mockLogger);
+    it("leaves out a triggered action whose trigger delay has not passed", async () => {
+      notificationActions.getAllAsync.resolves([notificationAction({ id: 1, automationId: 1 })]);
+      using manager = await createManagerAsync();
+
+      await publishEvaluationAsync([evaluation(1)], [1]);
+
+      assert.lengthOf((await manager.getActiveNotificationsAsync()).notifications, 0);
+    });
+
+    it("keeps an action whose conditions cleared until its episode resolves", async () => {
+      notificationActions.getAllAsync.resolves([notificationAction({ id: 1, automationId: 1 })]);
+      episodes.set(1, openEpisode());
+      using manager = await createManagerAsync();
+
+      await publishEvaluationAsync([evaluation(1)], []);
+
+      const [notification] = (await manager.getActiveNotificationsAsync()).notifications;
+      assert.equal(notification?.notificationId, 1);
+      assert.isFalse(notification?.conditionsMet);
+    });
+
+    it("reports conditions as unknown while the episode's data is unavailable", async () => {
+      notificationActions.getAllAsync.resolves([notificationAction({ id: 1, automationId: 1 })]);
+      episodes.set(1, openEpisode({ unknownSince: new Date("2026-12-19T20:05:00.000Z") }));
+      using manager = await createManagerAsync();
+
+      await publishEvaluationAsync([evaluation(1)], []);
+
+      const [notification] = (await manager.getActiveNotificationsAsync()).notifications;
+      assert.isNull(notification?.conditionsMet);
+      assert.equal(notification?.episode.unknownSince, "2026-12-19T20:05:00.000Z");
+    });
+
+    it("leaves out an action whose automation was not evaluated", async () => {
+      notificationActions.getAllAsync.resolves([notificationAction({ id: 1, automationId: 1 })]);
+      episodes.set(1, openEpisode());
+      using manager = await createManagerAsync();
+
+      await publishEvaluationAsync([evaluation(2)], [2]);
+
+      assert.lengthOf((await manager.getActiveNotificationsAsync()).notifications, 0);
+    });
+
+    it("lists each action with an open episode, by action id", async () => {
       notificationActions.getAllAsync.resolves([
+        notificationAction({ id: 3, automationId: 1 }),
         notificationAction({ id: 1, automationId: 1 }),
-        notificationAction({ id: 2, automationId: 1 }),
+        notificationAction({ id: 2, automationId: 2 }),
       ]);
-      const triggeredAt = new Date("2026-12-19T23:32:00Z");
-      const unknownSince = new Date("2026-12-20T01:00:00Z");
-      using manager = await NotificationActionManager.createInstanceAsync(
-        notificationActions,
-        eventBus,
-        mockLogger,
-        (actionId) =>
-          actionId === 1
-            ? {
-                id: 9,
-                triggeredAt,
-                triggerConditions: { allOf: [], anyOf: [], oneOf: [] },
-                notifiedAt: triggeredAt,
-                lastNotifiedAt: triggeredAt,
-                unknownSince,
-              }
-            : null,
-      );
+      episodes.set(1, openEpisode({ id: 1 }));
+      episodes.set(2, openEpisode({ id: 2 }));
+      episodes.set(3, openEpisode({ id: 3 }));
+      using manager = await createManagerAsync();
 
-      await publishAutomationEventAsync(
-        eventBus,
-        new Map([
-          [
-            1,
-            {
-              automationId: 1,
-              automationName: "testAutomation",
-              operator: "or",
-              conditions: { allOf: [], anyOf: [], oneOf: [] },
-            },
-          ],
+      await publishEvaluationAsync([evaluation(1), evaluation(2)], [1]);
+
+      const notifications = (await manager.getActiveNotificationsAsync()).notifications;
+      assert.deepEqual(
+        notifications.map((notification) => [
+          notification.notificationId,
+          notification.conditionsMet,
         ]),
-      );
-
-      const [first, second] = manager.activeNotifications.notifications;
-      assert.deepEqual(first!.episode, {
-        id: 9,
-        triggeredAt: triggeredAt.toISOString(),
-        unknownSince: unknownSince.toISOString(),
-      });
-      assert.isNull(second!.episode);
-    });
-
-    it("should return empty notifications when no automations trigger", async () => {
-      const notificationActions = createStubNotificationActionsRepository();
-      const eventBus = new MemoryEventBus(mockLogger);
-      notificationActions.getAllAsync.resolves([
-        notificationAction({
-          id: 1,
-          automationId: 1,
-          subject: "Test Subject",
-          content: "Test Content",
-        }),
-      ]);
-
-      using manager = await NotificationActionManager.createInstanceAsync(
-        notificationActions,
-        eventBus,
-        mockLogger,
-      );
-
-      const occurredAt = new Date("2026-04-19T10:00:00Z");
-      await publishAutomationEventAsync(eventBus, new Map(), occurredAt);
-
-      const result = manager.activeNotifications;
-      assert.equal(result.lastRunAt, occurredAt.getTime());
-      assert.lengthOf(result.notifications, 0);
-    });
-
-    it("should return multiple active notifications when multiple automations trigger", async () => {
-      const notificationActions = createStubNotificationActionsRepository();
-      const eventBus = new MemoryEventBus(mockLogger);
-      notificationActions.getAllAsync.resolves([
-        notificationAction({ id: 1, automationId: 1, subject: "Subject 1", content: "Content 1" }),
-        notificationAction({ id: 2, automationId: 2, subject: "Subject 2", content: "Content 2" }),
-      ]);
-
-      using manager = await NotificationActionManager.createInstanceAsync(
-        notificationActions,
-        eventBus,
-        mockLogger,
-      );
-
-      const triggeredAutomations = new Map<number, IAutomationEventPayload>();
-      triggeredAutomations.set(1, {
-        automationId: 1,
-        automationName: "automation1",
-        operator: "or",
-        conditions: { allOf: [], anyOf: [], oneOf: [] },
-      });
-      triggeredAutomations.set(2, {
-        automationId: 2,
-        automationName: "automation2",
-        operator: "or",
-        conditions: { allOf: [], anyOf: [], oneOf: [] },
-      });
-
-      const occurredAt = new Date("2026-04-19T12:00:00Z");
-      await publishAutomationEventAsync(eventBus, triggeredAutomations, occurredAt);
-
-      const result = manager.activeNotifications;
-      assert.equal(result.lastRunAt, occurredAt.getTime());
-      assert.lengthOf(result.notifications, 2);
-      const notifs = result.notifications;
-      assert.equal(notifs[0]!.subject, "Subject 1");
-      assert.equal(notifs[1]!.subject, "Subject 2");
-    });
-
-    it("should return multiple active notifications for one automation when it has multiple actions", async () => {
-      const notificationActions = createStubNotificationActionsRepository();
-      const eventBus = new MemoryEventBus(mockLogger);
-      notificationActions.getAllAsync.resolves([
-        notificationAction({ id: 1, automationId: 1, subject: "Subject 1", content: "Content 1" }),
-        notificationAction({ id: 2, automationId: 1, subject: "Subject 2", content: "Content 2" }),
-      ]);
-
-      using manager = await NotificationActionManager.createInstanceAsync(
-        notificationActions,
-        eventBus,
-        mockLogger,
-      );
-
-      const triggeredAutomations = new Map<number, IAutomationEventPayload>();
-      triggeredAutomations.set(1, {
-        automationId: 1,
-        automationName: "automation1",
-        operator: "or",
-        conditions: { allOf: [], anyOf: [], oneOf: [] },
-      });
-
-      const occurredAt = new Date("2026-04-19T12:30:00Z");
-      await publishAutomationEventAsync(eventBus, triggeredAutomations, occurredAt);
-
-      const result = manager.activeNotifications;
-      assert.equal(result.lastRunAt, occurredAt.getTime());
-      assert.lengthOf(result.notifications, 2);
-      assert.sameMembers(
-        result.notifications.map((notification) => notification.notificationId),
-        [1, 2],
+        [
+          [3, true],
+          [1, true],
+          [2, false],
+        ],
       );
     });
 
-    it("should update lastRunAt when events are processed", async () => {
-      const notificationActions = createStubNotificationActionsRepository();
-      const eventBus = new MemoryEventBus(mockLogger);
-      notificationActions.getAllAsync.resolves([
-        notificationAction({ id: 1, automationId: 1, subject: "Test", content: "Content" }),
-      ]);
-
-      using manager = await NotificationActionManager.createInstanceAsync(
-        notificationActions,
-        eventBus,
-        mockLogger,
-      );
-
-      const triggeredAutomations = new Map<number, IAutomationEventPayload>();
-      triggeredAutomations.set(1, {
-        automationId: 1,
-        automationName: "testAutomation",
-        operator: "or",
-        conditions: { allOf: [], anyOf: [], oneOf: [] },
+    it("reports when the automations last ran", async () => {
+      using manager = await createManagerAsync();
+      assert.deepEqual(await manager.getActiveNotificationsAsync(), {
+        lastRunAt: 0,
+        notifications: [],
       });
 
-      const event1Time = new Date("2026-04-19T10:00:00Z");
-      await publishAutomationEventAsync(eventBus, triggeredAutomations, event1Time);
+      const occurredAt = new Date("2026-12-19T20:10:00.000Z");
+      await publishEvaluationAsync([], [], occurredAt);
 
-      assert.equal(manager.activeNotifications.lastRunAt, event1Time.getTime());
+      assert.equal((await manager.getActiveNotificationsAsync()).lastRunAt, occurredAt.getTime());
+    });
 
-      const event2Time = new Date("2026-04-19T11:00:00Z");
-      await publishAutomationEventAsync(eventBus, triggeredAutomations, event2Time);
+    it("renders the subject and message as a trigger of the open episode", async () => {
+      const action = notificationAction({ id: 1, automationId: 1, subject: "{{automation.name}}" });
+      notificationActions.getAllAsync.resolves([action]);
+      const episode = openEpisode();
+      episodes.set(1, episode);
+      const renderAsync = sinon
+        .stub<[NotificationMessage], Promise<RenderedNotification>>()
+        .resolves({ title: "Greenhouse", body: "Held for 5m", severity: "warning" });
+      using manager = await createManagerAsync({ renderAsync });
+      await publishEvaluationAsync([evaluation(1, "Greenhouse")], [1]);
 
-      assert.equal(manager.activeNotifications.lastRunAt, event2Time.getTime());
+      const now = new Date("2026-12-19T20:05:00.000Z");
+      const [notification] = (await manager.getActiveNotificationsAsync(now)).notifications;
+
+      assert.equal(notification?.subject, "Greenhouse");
+      assert.equal(notification?.content, "Held for 5m");
+      assert.deepEqual(renderAsync.firstCall.args[0], {
+        kind: "triggered",
+        action,
+        episodeId: 12,
+        episode: {
+          triggeredAt: episode.triggeredAt,
+          triggerConditions: episode.triggerConditions,
+          resolvedAt: null,
+          resolveConditions: null,
+        },
+        automation: evaluation(1, "Greenhouse"),
+        occurredAt: now,
+      });
+    });
+
+    it("shows the unrendered templates and logs an error when rendering fails", async () => {
+      notificationActions.getAllAsync.resolves([
+        notificationAction({ id: 1, automationId: 1, subject: "{{state}}", content: "Body" }),
+      ]);
+      episodes.set(1, openEpisode());
+      using manager = await createManagerAsync({
+        renderAsync: sinon.stub().rejects(new Error("no settings")),
+      });
+      await publishEvaluationAsync([evaluation(1)], [1]);
+
+      const [notification] = (await manager.getActiveNotificationsAsync()).notifications;
+
+      assert.equal(notification?.subject, "{{state}}");
+      assert.equal(notification?.content, "Body");
+      assert.isTrue(errorStub.calledOnce);
     });
   });
 
-  describe("reloadActionsAsync", () => {
-    it("should load notification actions from database on creation", async () => {
-      const notificationActions = createStubNotificationActionsRepository();
-      const eventBus = new MemoryEventBus(mockLogger);
-      notificationActions.getAllAsync.resolves([
-        notificationAction({
-          id: 1,
-          automationId: 1,
-          subject: "Initial Subject",
-          content: "Initial Content",
-        }),
-      ]);
-      using manager = await NotificationActionManager.createInstanceAsync(
-        notificationActions,
-        eventBus,
-        mockLogger,
-      );
+  describe("action events", () => {
+    it("loads the actions from the database on creation", async () => {
+      notificationActions.getAllAsync.resolves([notificationAction({ id: 1, automationId: 1 })]);
+      episodes.set(1, openEpisode());
+      using manager = await createManagerAsync();
 
-      const triggeredAutomations = new Map<number, IAutomationEventPayload>();
-      triggeredAutomations.set(1, {
-        automationId: 1,
-        automationName: "testAutomation",
-        operator: "or",
-        conditions: { allOf: [], anyOf: [], oneOf: [] },
-      });
+      await publishEvaluationAsync([evaluation(1)], [1]);
 
-      await publishAutomationEventAsync(eventBus, triggeredAutomations);
-
-      const result = manager.activeNotifications;
-      const notif = result.notifications[0]!;
-      assert.equal(notif.subject, "Initial Subject");
-      assert.equal(notif.content, "Initial Content");
+      assert.isTrue(notificationActions.getAllAsync.calledOnce);
+      assert.lengthOf((await manager.getActiveNotificationsAsync()).notifications, 1);
     });
 
-    it("should reload actions from database on NotificationActionsUpdated event", async () => {
-      const notificationActions = createStubNotificationActionsRepository();
-      const eventBus = new MemoryEventBus(mockLogger);
-      notificationActions.getAllAsync.resolves([
-        notificationAction({
-          id: 1,
-          automationId: 1,
-          subject: "Original Subject",
-          content: "Original Content",
-        }),
-      ]);
-      using manager = await NotificationActionManager.createInstanceAsync(
-        notificationActions,
-        eventBus,
-        mockLogger,
-      );
-
-      const triggeredAutomations = new Map<number, IAutomationEventPayload>();
-      triggeredAutomations.set(1, {
-        automationId: 1,
-        automationName: "testAutomation",
-        operator: "or",
-        conditions: { allOf: [], anyOf: [], oneOf: [] },
-      });
-
-      await publishAutomationEventAsync(eventBus, triggeredAutomations);
-      const notif1 = manager.activeNotifications.notifications[0]!;
-      assert.equal(notif1.subject, "Original Subject");
+    it("adds, updates and removes actions as they change", async () => {
+      episodes.set(1, openEpisode());
+      using manager = await createManagerAsync();
+      await publishEvaluationAsync([evaluation(1)], [1]);
 
       await eventBus.publishAsync(
         new NotificationActionAddedEvent({
-          action: notificationAction({
-            id: 1,
-            automationId: 1,
-            subject: "Updated Subject",
-            content: "Updated Content",
-          }),
+          action: notificationAction({ id: 1, automationId: 1, subject: "First" }),
         }),
       );
-      await new Promise((resolve) => setImmediate(resolve));
-
-      await publishAutomationEventAsync(eventBus, triggeredAutomations);
-
-      const notif2 = manager.activeNotifications.notifications[0]!;
-      assert.equal(notif2.subject, "Updated Subject");
-      assert.equal(notif2.content, "Updated Content");
-    });
-
-    it("shows an edited action's new subject and content", async () => {
-      const notificationActions = createStubNotificationActionsRepository();
-      const eventBus = new MemoryEventBus(mockLogger);
-      notificationActions.getAllAsync.resolves([
-        notificationAction({ id: 1, automationId: 1, subject: "Before", content: "Old" }),
-        notificationAction({ id: 2, automationId: 1, subject: "Other", content: "Other" }),
-      ]);
-      using manager = await NotificationActionManager.createInstanceAsync(
-        notificationActions,
-        eventBus,
-        mockLogger,
+      assert.equal(
+        (await manager.getActiveNotificationsAsync()).notifications[0]?.subject,
+        "First",
       );
-      const triggeredAutomations = new Map<number, IAutomationEventPayload>([
-        [
-          1,
-          {
-            automationId: 1,
-            automationName: "testAutomation",
-            operator: "or",
-            conditions: { allOf: [], anyOf: [], oneOf: [] },
-          },
-        ],
-      ]);
 
       await eventBus.publishAsync(
         new NotificationActionUpdatedEvent({
-          action: notificationAction({ id: 1, automationId: 1, subject: "After", content: "New" }),
+          action: notificationAction({ id: 1, automationId: 1, subject: "Edited" }),
         }),
       );
-      await publishAutomationEventAsync(eventBus, triggeredAutomations);
+      const afterUpdate = (await manager.getActiveNotificationsAsync()).notifications;
+      assert.lengthOf(afterUpdate, 1);
+      assert.equal(afterUpdate[0]?.subject, "Edited");
 
-      const notifications = manager.activeNotifications.notifications;
-      assert.deepEqual(
-        notifications.map((notification) => [notification.subject, notification.content]),
-        [
-          ["After", "New"],
-          ["Other", "Other"],
-        ],
+      await eventBus.publishAsync(
+        new NotificationActionDeletedEvent({ actionId: 1, automationId: 1 }),
       );
-    });
-  });
-
-  describe("createInstanceAsync", () => {
-    it("should create manager and load actions", async () => {
-      const notificationActions = createStubNotificationActionsRepository();
-      const eventBus = new MemoryEventBus(mockLogger);
-      notificationActions.getAllAsync.resolves([
-        notificationAction({ id: 1, automationId: 1, subject: "Subject", content: "Content" }),
-      ]);
-
-      using manager = await NotificationActionManager.createInstanceAsync(
-        notificationActions,
-        eventBus,
-        mockLogger,
-      );
-
-      assert.isNotNull(manager);
-      assert.isDefined(manager.activeNotifications);
+      assert.lengthOf((await manager.getActiveNotificationsAsync()).notifications, 0);
     });
 
-    it("should handle empty action list", async () => {
-      const notificationActions = createStubNotificationActionsRepository();
-      const eventBus = new MemoryEventBus(mockLogger);
-      notificationActions.getAllAsync.resolves([]);
-
-      using manager = await NotificationActionManager.createInstanceAsync(
-        notificationActions,
-        eventBus,
-        mockLogger,
-      );
-
-      const result = manager.activeNotifications;
-      assert.equal(result.lastRunAt, 0);
-      assert.lengthOf(result.notifications, 0);
-    });
-  });
-
-  describe("NotificationAction", () => {
-    it("should create action with correct properties", () => {
-      const action = new NotificationAction(
-        notificationAction({
-          id: 1,
-          automationId: 2,
-          subject: "Test Subject",
-          content: "Test Content",
-        }),
-      );
-
-      assert.equal(action.id, 1);
-      assert.equal(action.automationId, 2);
-      assert.equal(action.subject, "Test Subject");
-      assert.equal(action.content, "Test Content");
-    });
-
-    it("should handle complex subject and content strings", () => {
-      const action = new NotificationAction(
-        notificationAction({
-          id: 100,
-          automationId: 5,
-          subject: "Greenhouse Alert: Temperature Critical",
-          content: "Temperature has exceeded 30C in Zone A. Current: 32.5C",
-        }),
-      );
-
-      assert.equal(action.id, 100);
-      assert.equal(action.automationId, 5);
-      assert.include(action.subject, "Temperature");
-      assert.include(action.content, "32.5C");
-    });
-  });
-
-  describe("event listener cleanup", () => {
-    it("should remove event listeners when disposed", async () => {
-      const notificationActions = createStubNotificationActionsRepository();
-      const eventBus = new MemoryEventBus(mockLogger);
-      notificationActions.getAllAsync.resolves([]);
-
-      const manager = await NotificationActionManager.createInstanceAsync(
-        notificationActions,
-        eventBus,
-        mockLogger,
-      );
-
-      manager[Symbol.dispose]();
-
-      await publishAutomationEventAsync(eventBus, new Map());
-
-      assert.deepEqual(manager.activeNotifications, { lastRunAt: 0, notifications: [] });
-    });
-  });
-
-  describe("error handling", () => {
-    it("should log error when reloading actions fails", async () => {
-      const errorCalls: string[] = [];
-      const mockErrorLogger = {
-        error: sinon.stub().callsFake((...args: unknown[]) => errorCalls.push(args.join(" "))),
-        info: sinon.stub(),
-        debug: sinon.stub(),
-        warn: sinon.stub(),
-        verbose: sinon.stub(),
-        child: sinon.stub(),
-      } as unknown as winston.Logger;
-      const notificationActions = createStubNotificationActionsRepository();
-      const eventBus = new MemoryEventBus(mockErrorLogger);
+    it("logs an error when the actions cannot be loaded", async () => {
       notificationActions.getAllAsync.rejects(new Error("DB Error"));
 
-      await NotificationActionManager.createInstanceAsync(
-        notificationActions,
-        eventBus,
-        mockErrorLogger,
-      );
+      using manager = await createManagerAsync();
 
-      assert.equal(errorCalls.length, 1);
+      assert.isTrue(errorStub.calledOnce);
+      assert.lengthOf((await manager.getActiveNotificationsAsync()).notifications, 0);
     });
+  });
+
+  it("stops listening for events when disposed", async () => {
+    const manager = await createManagerAsync();
+
+    manager[Symbol.dispose]();
+    await publishEvaluationAsync([], []);
+
+    assert.equal((await manager.getActiveNotificationsAsync()).lastRunAt, 0);
   });
 });
