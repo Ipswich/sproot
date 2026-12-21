@@ -18,15 +18,15 @@ import { spawn } from "node:child_process";
 import { pipeline } from "node:stream/promises";
 import * as winston from "winston";
 import { dbToIso } from "../../../utils/dateUtils";
-import { RateLimitStream } from "../../../utils/RateLimitStream";
+import { WorkShareStream } from "../../../utils/WorkShareStream";
 import { formatOutputDataQueryRows, formatSensorDataQueryRows } from "../../databaseQueryUtils";
 import { buildOutputRawQuery, buildSensorRawQuery } from "../../rawDataQueryHelpers";
 
 /**
- * How fast a backup is written. pg_dump waits while its output is held back, and PostgreSQL waits
- * for pg_dump, so this limits the load a backup puts on both.
+ * The share of the time a backup spends working. pg_dump waits while its output is held back, and
+ * PostgreSQL waits for pg_dump, so this limits the load a backup puts on both.
  */
-const BACKUP_BYTES_PER_SECOND = 1024 * 1024;
+const BACKUP_WORK_SHARE = 0.25;
 
 export abstract class BaseKnexRepository {
   protected readonly connection: Knex;
@@ -470,7 +470,7 @@ export abstract class BaseKnexRepository {
     }
   }
 
-  /** Runs pg_dump at the lowest CPU and disk priority and writes its output at a limited rate. */
+  /** Runs pg_dump at the lowest CPU and disk priority and rests it between bursts of work. */
   private async dumpDatabaseAsync(
     host: string,
     port: number,
@@ -517,7 +517,7 @@ export abstract class BaseKnexRepository {
       }),
       pipeline(
         dump.stdout,
-        new RateLimitStream(BACKUP_BYTES_PER_SECOND),
+        new WorkShareStream(BACKUP_WORK_SHARE),
         fs.createWriteStream(outputFile, { flush: true }),
       ),
     ]);
