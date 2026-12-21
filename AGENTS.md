@@ -30,7 +30,7 @@ npm 12 blocks dependency install scripts unless the root `package.json` `allowSc
 | Install | `npm ci` |
 | Build everything | `npm run build` (workspace order: common, server, client, docs) |
 | Build server or client with common | `npm run build:server`, `npm run build:client` |
-| Unit tests (common + server) | `npm test` |
+| Unit tests (common + server + client) | `npm test` |
 | Integration tests: API and database (needs Postgres) | `npm run test:integration` |
 | Format | `npm run prettier:write` |
 | Check formatting | `npm run prettier:check` |
@@ -61,13 +61,13 @@ The root format check prints one result per workspace; judge it by its exit code
 
 ## Testing
 
-- Unit tests are `*.spec.ts` files in `test/` folders next to the code, run with mocha and ts-node.
+- Unit tests are `*.spec.ts` files in `test/` folders next to the code. `common` and `server` run them with mocha and ts-node, the client with Vitest.
 - Integration tests live in `server/src/test/` and need a running Postgres. They boot the real app against a Postgres database named `sproot-test`, created and migrated automatically, and touch nothing else except `MigrationRoundTrip.spec.ts`, which creates and drops its own scratch database.
   - API tests: one spec file per domain in `server/src/test/api/` (`outputs.spec.ts`, `sensors.spec.ts`, `automations.spec.ts` and so on).
   - Database tests: the spec files directly in `server/src/test/` (`RetentionPolicies.spec.ts`, `MigrationRoundTrip.spec.ts`, `AutomationConditionQueries.spec.ts` and so on), which exercise migrations, TimescaleDB policies and repository queries against real Postgres.
 - All integration spec files share one app and one seeded database, and run in no fixed order. Keep each file independent: clean up what a test creates, and use the id a create request returns instead of assuming the next id.
 - ESP32 firmware tests are PlatformIO Unity tests in `esp32/test/`, run on the host with `npm run test:esp32`. They are not part of `npm test`, since they need PlatformIO. See `esp32/AGENTS.md`.
-- The client has no automated tests. Verify client changes in the browser through the dev server.
+- Client tests cover logic and individual components; see `client/AGENTS.md`. They run in jsdom, which does no layout, so also check visual changes in the browser through the dev server.
 - Every change to server code comes with tests, including small fixes made along the way. Add or update unit tests for the code you changed, and add API tests to the matching file in `server/src/test/api/` when the change can be reached through `/api/v2`. Cover the failure paths (validation errors, missing records) as well as the success path.
 
 ## CI and releases
