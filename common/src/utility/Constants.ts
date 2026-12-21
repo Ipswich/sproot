@@ -19,7 +19,6 @@ export const STATIC_RESOURCES_DIRECTORY = "./static";
 
 // Camera Constants
 export const IMAGE_DIRECTORY = "./images";
-export const TIMELAPSE_DIRECTORY = `${IMAGE_DIRECTORY}/timelapse`;
 export const TIMELAPSE_RESOURCES = `${STATIC_RESOURCES_DIRECTORY}/timelapse`;
 export const CAMERA_LATEST_IMAGE_REFRESH_INTERVAL_SECONDS_MIN = 1;
 export const CAMERA_LATEST_IMAGE_REFRESH_INTERVAL_SECONDS_MAX = 60;

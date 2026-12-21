@@ -8822,7 +8822,7 @@ paths:
         - in: query
           name: from
           required: false
-          description: "First date to include, in the server's time zone (YYYY-MM-DD)."
+          description: "First day to include (YYYY-MM-DD), in the server's time zone. A day is the date its capture window started."
           schema:
             type: string
             pattern: '^\d{4}-\d{2}-\d{2}$'
@@ -8830,7 +8830,7 @@ paths:
         - in: query
           name: to
           required: false
-          description: "Last date to include, in the server's time zone (YYYY-MM-DD)."
+          description: "Last day to include (YYYY-MM-DD), in the server's time zone. A day is the date its capture window started."
           schema:
             type: string
             pattern: '^\d{4}-\d{2}-\d{2}$'

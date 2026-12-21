@@ -13,8 +13,9 @@ import TimelapseArchive, { TimelapseDateRange } from "../TimelapseArchive";
 import {
   getCameraArchiveDirectory,
   getCameraArchivePath,
-  getCameraTimelapseDirectory,
+  getCameraTimelapseDayDirectory,
 } from "../CameraPaths";
+import TimelapseStorage from "../TimelapseStorage";
 
 describe("TimelapseArchive.ts tests", function () {
   const originalImageDirectory = Constants.IMAGE_DIRECTORY;
@@ -27,7 +28,7 @@ describe("TimelapseArchive.ts tests", function () {
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "timelapse-archive-test-"));
     Object.defineProperty(Constants, "IMAGE_DIRECTORY", { value: tempDir, configurable: true });
     logger = winston.createLogger({ silent: true });
-    archive = new TimelapseArchive(1, logger);
+    archive = new TimelapseArchive(1, new TimelapseStorage(1, logger), logger);
   });
 
   afterEach(function () {
@@ -40,13 +41,10 @@ describe("TimelapseArchive.ts tests", function () {
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
 
-  function addImage(name: string, contents: string | Buffer = name, modified?: Date): void {
-    const directory = getCameraTimelapseDirectory(1);
+  function addImage(name: string, contents: string = name, day: string = "2026-03-01"): void {
+    const directory = getCameraTimelapseDayDirectory(1, day);
     fs.mkdirSync(directory, { recursive: true });
     fs.writeFileSync(path.join(directory, name), contents);
-    if (modified) {
-      fs.utimesSync(path.join(directory, name), modified, modified);
-    }
   }
 
   async function openStreamAsync(range?: TimelapseDateRange): Promise<Readable> {
@@ -73,8 +71,8 @@ describe("TimelapseArchive.ts tests", function () {
     process.env["PATH"] = `${directory}:${originalPath}`;
   }
 
-  it("streams the images, oldest first, along with the timelapse script", async function () {
-    addImage("cam_2026-03-02-08-00.jpg", "second");
+  it("streams every day in one directory, oldest first, along with the timelapse script", async function () {
+    addImage("cam_2026-03-02-08-00.jpg", "second", "2026-03-02");
     addImage("cam_2026-03-01-08-00.jpg", "first");
     addImage("notes.txt");
 
@@ -100,7 +98,7 @@ describe("TimelapseArchive.ts tests", function () {
 
   it("includes both ends of a date range, and leaves a missing end open", async function () {
     for (const day of ["01", "02", "03", "04"]) {
-      addImage(`cam_2026-03-${day}-23-59.jpg`);
+      addImage(`cam_2026-03-${day}-23-59.jpg`, "image", `2026-03-${day}`);
     }
     const names = (...days: string[]) => days.map((day) => `./cam_2026-03-${day}-23-59.jpg`);
 
@@ -112,12 +110,14 @@ describe("TimelapseArchive.ts tests", function () {
     assert.deepEqual(await getArchivedImagesAsync({ to: "2026-03-01" }), names("01"));
   });
 
-  it("uses the modified date of an image without a date in its name", async function () {
-    addImage("old.jpg", "old", new Date(2026, 1, 1, 12));
-    addImage("new.jpg", "new", new Date(2026, 2, 5, 12));
+  it("selects an overnight image by the day it is stored under", async function () {
+    addImage("cam_2026-03-01-21-00.jpg");
+    addImage("cam_2026-03-02-08-00.jpg");
+    addImage("cam_2026-03-02-21-00.jpg", "next night", "2026-03-02");
 
-    assert.deepEqual(await getArchivedImagesAsync({ from: "2026-03-05", to: "2026-03-05" }), [
-      "./new.jpg",
+    assert.deepEqual(await getArchivedImagesAsync({ from: "2026-03-01", to: "2026-03-01" }), [
+      "./cam_2026-03-01-21-00.jpg",
+      "./cam_2026-03-02-08-00.jpg",
     ]);
   });
 

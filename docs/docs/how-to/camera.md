@@ -37,9 +37,11 @@ This setting determines how frequently Sproot will add an image to be archived i
 
 These settings determine when Sproot will add images to be archived.
 
+- Sproot groups images by the day they started on. If you're running overnight, say from 9:00pm to 9:00am, all of the images from that night belong to the day it started, even the ones taken after midnight.
+
 #### Image Retention Limits
 
-These settings effectively determine how many images will go into an archive (at most). Sproot checks them every hour, whenever you save your camera settings, and right before you download an archive. Depending on your camera's resolution, these files can take up quite a bit of space. For reference, the Pi Camera 2 images are around 1MB. If you're taking images every 5 minutes for 8 hours a day, that's about 96MB a day.
+These settings effectively determine how many images will go into an archive (at most). Sproot checks them every hour, whenever you save your camera settings, and right before you download an archive. Images are removed a whole day at a time, once the last image from that day is past the limit. If you run into the size limit, the oldest days are removed first. Depending on your camera's resolution, these files can take up quite a bit of space. For reference, the Pi Camera 2 images are around 1MB. If you're taking images every 5 minutes for 8 hours a day, that's about 96MB a day.
 
 - You can check how much storage space your device has and how big your timelapses are by looking here:
   - [System](system-status/#system)

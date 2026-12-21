@@ -147,6 +147,29 @@ export function evaluateTimeWindow(
   return false;
 }
 
+/** The start of the window that `now` falls in, or null when there is no start and end time. */
+export function resolveTimeWindowStart(
+  now: Date,
+  timeExpressionResolver: TimeExpressionResolver,
+  startTime?: string | null,
+  startOffsetSeconds?: number | null,
+  endTime?: string | null,
+  endOffsetSeconds?: number | null,
+): Date | null {
+  if (getTimeWindowType(startTime, endTime) !== "between") {
+    return null;
+  }
+  const bounds = deriveTimeWindowBounds(
+    timeExpressionResolver,
+    now,
+    startTime!,
+    startOffsetSeconds,
+    endTime!,
+    endOffsetSeconds,
+  );
+  return bounds?.start ?? null;
+}
+
 export function hasRepeatPattern(schedule: ITimeCondition): boolean {
   return schedule.repeatInterval != null && schedule.repeatDuration != null;
 }

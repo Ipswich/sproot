@@ -8,26 +8,31 @@ import { TIMELAPSE_RESOURCES } from "@sproot/common/utility/Constants";
 import {
   getCameraArchiveDirectory,
   getCameraArchivePath,
+  getCameraTimelapseDayDirectory,
   getCameraTimelapseDirectory,
 } from "./CameraPaths";
+import TimelapseStorage from "./TimelapseStorage";
 
-/** Inclusive YYYY-MM-DD dates in the server's time zone. A missing bound is open. */
+/** Inclusive YYYY-MM-DD days, as named by `TimelapseStorage`. A missing bound is open. */
 export type TimelapseDateRange = { from?: string; to?: string };
 
 export type TimelapseArchiveResult =
   { status: "ready"; stream: Readable } | { status: "empty" } | { status: "busy" };
 
-const FILE_NAME_DATE = /_(\d{4}-\d{2}-\d{2})-\d{2}-\d{2}\.jpg$/;
+/** Leaves the day directories out of the names in the archive. */
+const FLATTEN_DAYS = "--transform=s,^\\./[0-9]\\{4\\}-[0-9][0-9]-[0-9][0-9]/,./,";
 const TAR_FILE_CHANGED_EXIT_CODE = 1;
 
 /** Streams a camera's timelapse images as a tar, one download at a time. */
 class TimelapseArchive {
   #cameraId: number;
+  #storage: TimelapseStorage;
   #logger: winston.Logger;
   #isStreaming: boolean = false;
 
-  constructor(cameraId: number, logger: winston.Logger) {
+  constructor(cameraId: number, storage: TimelapseStorage, logger: winston.Logger) {
     this.#cameraId = cameraId;
+    this.#storage = storage;
     this.#logger = logger;
   }
 
@@ -43,7 +48,7 @@ class TimelapseArchive {
 
     this.#isStreaming = true;
     try {
-      const images = await this.#getImageNamesAsync(range);
+      const images = await this.#getImagePathsAsync(range);
       if (images.length === 0) {
         this.#isStreaming = false;
         return { status: "empty" };
@@ -80,29 +85,22 @@ class TimelapseArchive {
     }
   }
 
-  async #getImageNamesAsync({ from, to }: TimelapseDateRange): Promise<string[]> {
-    const directory = getCameraTimelapseDirectory(this.#cameraId);
-    if (!fs.existsSync(directory)) {
-      return [];
-    }
-
-    const images = (await fs.promises.readdir(directory))
-      .filter((file) => file.endsWith(".jpg"))
-      .sort();
-    if (from === undefined && to === undefined) {
-      return images;
-    }
-
-    const selected: string[] = [];
-    for (const image of images) {
-      const date =
-        FILE_NAME_DATE.exec(image)?.[1] ??
-        (await getModifiedDateAsync(path.join(directory, image)));
-      if ((from === undefined || date >= from) && (to === undefined || date <= to)) {
-        selected.push(image);
+  /** Paths relative to the timelapse directory, oldest first. */
+  async #getImagePathsAsync({ from, to }: TimelapseDateRange): Promise<string[]> {
+    const images: string[] = [];
+    for (const day of await this.#storage.getDayNamesAsync()) {
+      if ((from !== undefined && day < from) || (to !== undefined && day > to)) {
+        continue;
       }
+      const files = await fs.promises.readdir(getCameraTimelapseDayDirectory(this.#cameraId, day));
+      images.push(
+        ...files
+          .filter((file) => file.endsWith(".jpg"))
+          .sort()
+          .map((file) => `${day}/${file}`),
+      );
     }
-    return selected;
+    return images;
   }
 
   async #startTarAsync(images: string[]): Promise<Readable> {
@@ -110,7 +108,7 @@ class TimelapseArchive {
       "nice",
       [
         ...["-n", "19", "ionice", "-c", "3"],
-        ...["tar", "--create", "--file=-"],
+        ...["tar", "--create", "--file=-", FLATTEN_DAYS],
         ...["-C", path.resolve(TIMELAPSE_RESOURCES), "."],
         ...["-C", path.resolve(getCameraTimelapseDirectory(this.#cameraId))],
         ...["--null", "--files-from=-"],
@@ -150,13 +148,6 @@ class TimelapseArchive {
     tar.stdin.end(images.map((image) => `./${image}\0`).join(""));
     return output;
   }
-}
-
-async function getModifiedDateAsync(filePath: string): Promise<string> {
-  const { mtime } = await fs.promises.stat(filePath);
-  const month = String(mtime.getMonth() + 1).padStart(2, "0");
-  const day = String(mtime.getDate()).padStart(2, "0");
-  return `${mtime.getFullYear()}-${month}-${day}`;
 }
 
 export default TimelapseArchive;

@@ -10,7 +10,7 @@ import { CAMERA_TIMELAPSE_CAPTURE_SPAN } from "../../telemetry/Spans";
 import { InMemoryTelemetry } from "../../telemetry/test/InMemoryTelemetry";
 import * as Constants from "@sproot/common/utility/Constants";
 import { SDBCameraSettings } from "@sproot/database/SDBCameraSettings";
-import { getCameraTimelapseDirectory } from "../CameraPaths";
+import { getCameraTimelapseDayDirectory, getCameraTimelapseDirectory } from "../CameraPaths";
 
 describe("Timelapse.ts tests", function () {
   const logger = winston.createLogger({
@@ -58,7 +58,12 @@ describe("Timelapse.ts tests", function () {
 
   function countFilesInDir(): number {
     const timelapseDir = getCameraTimelapseDirectory(1);
-    return fs.existsSync(timelapseDir) ? fs.readdirSync(timelapseDir).length : 0;
+    if (!fs.existsSync(timelapseDir)) {
+      return 0;
+    }
+    return fs
+      .readdirSync(timelapseDir, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile()).length;
   }
 
   async function waitForCallCountAsync(
@@ -236,9 +241,34 @@ describe("Timelapse.ts tests", function () {
     assert.isTrue(
       addImageStub.calledOnceWithExactly(
         "testCamera_2025-05-26-12-05.jpg",
-        getCameraTimelapseDirectory(1),
+        getCameraTimelapseDayDirectory(1, "2025-05-26"),
       ),
     );
+  });
+
+  it("should store images from an overnight window under the date it started", async function () {
+    const addImageSpy = sinon.spy(testAddImageFunctionAsync);
+    using timelapse = new Timelapse(addImageSpy, logger);
+    clock.setSystemTime(new Date(2025, 4, 26, 22, 30));
+    timelapse.updateSettings({
+      name: "testCamera",
+      timelapseEnabled: true,
+      timelapseInterval: 60,
+      timelapseStartTime: "21:00",
+      timelapseEndTime: "09:00",
+    } as SDBCameraSettings);
+
+    for (let capture = 1; capture <= 2; capture++) {
+      await clock.tickAsync(60 * 60 * 1000);
+      await waitForCallCountAsync(addImageSpy, capture);
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+
+    const night = getCameraTimelapseDayDirectory(1, "2025-05-26");
+    assert.deepEqual(addImageSpy.args, [
+      ["testCamera_2025-05-26-23-30.jpg", night],
+      ["testCamera_2025-05-27-00-30.jpg", night],
+    ]);
   });
 
   it("should stop capturing when disabled", async function () {

@@ -387,12 +387,14 @@ describe("API Tests", function () {
             })
             .expect(201);
           const cameraId = createResponse.body["content"].data.id as number;
-          const directory = `images/${cameraId}/timelapse`;
+          const directory = `images/${cameraId}/timelapse/2026-03-01`;
+          const freshDirectory = `images/${cameraId}/timelapse/2026-03-02`;
 
           try {
             await fs.promises.mkdir(directory, { recursive: true });
+            await fs.promises.mkdir(freshDirectory, { recursive: true });
             await fs.promises.writeFile(`${directory}/stale.jpg`, "stale");
-            await fs.promises.writeFile(`${directory}/fresh.jpg`, "fresh");
+            await fs.promises.writeFile(`${freshDirectory}/fresh.jpg`, "fresh");
             const twoDaysAgo = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
             await fs.promises.utimes(`${directory}/stale.jpg`, twoDaysAgo, twoDaysAgo);
 
@@ -406,7 +408,7 @@ describe("API Tests", function () {
             }).toString();
             assert.include(names, "./fresh.jpg");
             assert.notInclude(names, "./stale.jpg");
-            assert.isFalse(fs.existsSync(`${directory}/stale.jpg`));
+            assert.isFalse(fs.existsSync(directory));
           } finally {
             await request(server).delete(`/api/v2/camera/${cameraId}`).expect(200);
             await fs.promises.rm(`images/${cameraId}`, { recursive: true, force: true });
@@ -444,6 +446,12 @@ describe("API Tests", function () {
               await once(archive.stream, "close");
             }
           }
+        });
+
+        it("should have moved images stored by earlier versions into days", () => {
+          const entries = fs.readdirSync("images/1/timelapse");
+          assert.isNotEmpty(entries);
+          assert.isTrue(entries.every((entry) => /^\d{4}-\d{2}-\d{2}$/.test(entry)));
         });
 
         it("should have removed the archive stored by earlier versions", () => {

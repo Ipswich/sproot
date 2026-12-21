@@ -1,11 +1,14 @@
 import fs from "fs";
 import winston from "winston";
-import { createTimeStampSuffix } from "@sproot/common/utility/Files";
+import { createDateStamp, createTimeStampSuffix } from "@sproot/common/utility/Files";
 import { SDBCameraSettings } from "@sproot/common/database/SDBCameraSettings";
-import { evaluateTimeWindow } from "../automation/conditions/ConditionUtils";
+import {
+  evaluateTimeWindow,
+  resolveTimeWindowStart,
+} from "../automation/conditions/ConditionUtils";
 import { TimeExpressionResolver } from "../automation/conditions/TimeExpressionResolver";
 import { CAMERA_TIMELAPSE_CAPTURE_SPAN, withRootSpanAsync } from "../telemetry/Spans";
-import { getCameraTimelapseDirectory } from "./CameraPaths";
+import { getCameraTimelapseDayDirectory } from "./CameraPaths";
 
 type AddImageToTimelapseFunction = (file: string, directory: string) => Promise<void>;
 
@@ -112,6 +115,17 @@ class Timelapse implements Disposable {
     }, intervalMs);
   }
 
+  #getWindowStart(now: Date): Date | null {
+    return resolveTimeWindowStart(
+      now,
+      this.#timeExpressionResolver,
+      this.#startTime,
+      this.#startOffsetSeconds,
+      this.#endTime,
+      this.#endOffsetSeconds,
+    );
+  }
+
   private addImage(): Promise<void> {
     return withRootSpanAsync(
       CAMERA_TIMELAPSE_CAPTURE_SPAN,
@@ -121,11 +135,14 @@ class Timelapse implements Disposable {
           const now = new Date();
           const cameraName = (this.#cameraName ?? `camera-${this.#cameraId}`).replace(/\s+/g, "-");
           const fileName = `${cameraName}_${createTimeStampSuffix(now)}.jpg`;
-          const timelapseDirectory = getCameraTimelapseDirectory(this.#cameraId);
+          const dayDirectory = getCameraTimelapseDayDirectory(
+            this.#cameraId,
+            createDateStamp(this.#getWindowStart(now) ?? now),
+          );
 
-          await fs.promises.mkdir(timelapseDirectory, { recursive: true });
-          await this.#addImageToTimelapseFunction(fileName, timelapseDirectory);
-          this.#logger.info(`Added timelapse image ${fileName} to ${timelapseDirectory}`);
+          await fs.promises.mkdir(dayDirectory, { recursive: true });
+          await this.#addImageToTimelapseFunction(fileName, dayDirectory);
+          this.#logger.info(`Added timelapse image ${fileName} to ${dayDirectory}`);
         } catch (error) {
           this.#logger.error("Failed to add timelapse image", {
             "sproot.camera.id": this.#cameraId,
