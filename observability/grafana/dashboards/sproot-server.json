@@ -2253,8 +2253,8 @@
     },
     {
       "type": "timeseries",
-      "title": "Timelapse archive",
-      "description": "Images waiting to become a timelapse, and the size of the timelapse archive.",
+      "title": "Timelapse images",
+      "description": "Images kept for timelapses, and the space they use.",
       "id": 33,
       "datasource": {
         "type": "prometheus",
@@ -2262,7 +2262,7 @@
       },
       "gridPos": {
         "h": 8,
-        "w": 8,
+        "w": 16,
         "x": 8,
         "y": 105
       },
@@ -2288,7 +2288,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "archive size"
+              "options": "size"
             },
             "properties": [
               {
@@ -2329,69 +2329,9 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "max(sproot_timelapse_archive_size_bytes{job=~\"$service\"})",
-          "legendFormat": "archive size",
+          "expr": "max(sproot_timelapse_size_bytes{job=~\"$service\"})",
+          "legendFormat": "size",
           "refId": "B"
-        }
-      ]
-    },
-    {
-      "type": "stat",
-      "title": "Last timelapse generation",
-      "description": "How long the last timelapse took to generate.",
-      "id": 34,
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${datasource}"
-      },
-      "gridPos": {
-        "h": 8,
-        "w": 8,
-        "x": 16,
-        "y": 105
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "s",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              }
-            ]
-          },
-          "color": {
-            "mode": "thresholds"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "colorMode": "value",
-        "graphMode": "none",
-        "textMode": "auto",
-        "justifyMode": "auto",
-        "orientation": "auto"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "expr": "max(sproot_timelapse_generation_duration_seconds{job=~\"$service\"})",
-          "legendFormat": "__auto",
-          "refId": "A",
-          "instant": true
         }
       ]
     },

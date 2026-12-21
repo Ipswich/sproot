@@ -1,11 +1,12 @@
 import { TIMELAPSE_DIRECTORY } from "@sproot/common/utility/Constants";
-import { getDirectorySizeAsync, getOldestFilePathAsync } from "@sproot/common/utility/Files";
+import { sortDirectoryByStatsAsync } from "@sproot/common/utility/Files";
 import fs, { createWriteStream } from "fs";
 import path from "path";
 import { Readable } from "stream";
 import { pipeline } from "stream/promises";
 import winston from "winston";
 import Timelapse from "./Timelapse";
+import TimelapseArchive, { TimelapseArchiveResult, TimelapseDateRange } from "./TimelapseArchive";
 import { SDBCameraSettings } from "@sproot/common/database/SDBCameraSettings";
 import { TimeExpressionResolver } from "../automation/conditions/TimeExpressionResolver";
 import {
@@ -15,28 +16,35 @@ import {
 } from "./CameraPaths";
 
 type AddImageToTimelapseFunction = (filename: string, directory: string) => Promise<void>;
-type EnqueueArchiveGenerationFunction = <T>(task: () => Promise<T>) => Promise<T>;
+type StoredImage = { name: string; stats: fs.Stats };
+
+const BYTES_PER_MEBIBYTE = 1024 * 1024;
 
 class ImageCapture {
   #cameraId: number;
   #timelapse: Timelapse;
+  #archive: TimelapseArchive;
+  #timelapseImageCount: number = 0;
+  #timelapseImageBytes: number = 0;
   #logger: winston.Logger;
   #isRunningImageRetention: boolean = false;
 
   constructor(
     cameraIdOrLogger: number | winston.Logger,
     addImageToTimelapseFunction?: AddImageToTimelapseFunction,
-    enqueueArchiveGeneration?: EnqueueArchiveGenerationFunction,
     logger?: winston.Logger,
     timeExpressionResolver: TimeExpressionResolver = TimeExpressionResolver.createNoop(),
   ) {
     if (typeof cameraIdOrLogger === "number") {
       this.#cameraId = cameraIdOrLogger;
       this.#logger = logger!;
+      this.#archive = new TimelapseArchive(this.#cameraId, this.#logger);
       this.#timelapse = new Timelapse(
         cameraIdOrLogger,
-        addImageToTimelapseFunction!,
-        enqueueArchiveGeneration!,
+        async (filename: string, directory: string) => {
+          await addImageToTimelapseFunction!(filename, directory);
+          await this.#countAddedImageAsync(path.join(directory, filename));
+        },
         this.#logger,
         timeExpressionResolver,
       );
@@ -45,6 +53,7 @@ class ImageCapture {
 
     this.#cameraId = 1;
     this.#logger = cameraIdOrLogger;
+    this.#archive = new TimelapseArchive(this.#cameraId, this.#logger);
     this.#timelapse = new Timelapse(
       async (filename: string, directory: string) => {
         const latestImage = await this.getLatestImageAsync();
@@ -55,9 +64,9 @@ class ImageCapture {
         await fs.promises.mkdir(directory, { recursive: true });
         const outputPath = path.join(directory, filename);
         await fs.promises.writeFile(outputPath, latestImage as unknown as Uint8Array);
+        await this.#countAddedImageAsync(outputPath);
       },
       this.#logger,
-      undefined,
       undefined,
       timeExpressionResolver,
     );
@@ -120,40 +129,32 @@ class ImageCapture {
     return fs.promises.readFile(imagePath);
   }
 
-  getLastTimelapseGenerationDuration(): number | null {
-    return this.#timelapse.lastArchiveGenerationDuration;
+  /** Removes files left by earlier versions and counts the images already on disk. */
+  async initializeAsync(): Promise<void> {
+    await this.#archive.removeStoredArchiveAsync();
+    await this.#refreshImageTotalsAsync(getCameraTimelapseDirectory(this.#cameraId));
   }
 
+  /** Counted at startup and on each retention run, and adjusted as images are added. */
   getTimelapseImageCount(): number {
-    return this.#timelapse.timelapseImageCount;
+    return this.#timelapseImageCount;
   }
 
-  async getTimelapseArchiveAsync(): Promise<fs.ReadStream | null> {
-    return this.#timelapse.getTimelapseArchiveAsync();
+  getTimelapseImageBytes(): number {
+    return this.#timelapseImageBytes;
   }
 
-  async getTimelapseArchiveSizeAsync(): Promise<number | null> {
-    return this.#timelapse.getTimelapseArchiveSizeAsync();
-  }
-
-  async regenerateTimelapseArchiveAsync(validateShouldRun: boolean = true): Promise<void> {
-    return this.#timelapse.generateTimelapseArchiveAsync(validateShouldRun);
-  }
-
-  getTimelapseGenerationStatus(): {
-    isGenerating: boolean;
-    archiveProgress: number;
-  } {
-    return {
-      isGenerating: this.#timelapse.isGeneratingTimelapseArchive,
-      archiveProgress: this.#timelapse.archiveProgress,
-    };
+  async openTimelapseArchiveAsync(range?: TimelapseDateRange): Promise<TimelapseArchiveResult> {
+    if (this.#isRunningImageRetention) {
+      return { status: "busy" };
+    }
+    return this.#archive.openAsync(range);
   }
 
   async clearAllImagesAsync(
     directory = getCameraTimelapseDirectory(this.#cameraId),
   ): Promise<boolean> {
-    if (this.#timelapse.isGeneratingTimelapseArchive) {
+    if (this.#archive.isStreaming) {
       return false;
     }
     if (!fs.existsSync(directory)) {
@@ -176,6 +177,7 @@ class ImageCapture {
       }
     }
 
+    await this.#refreshImageTotalsAsync(directory);
     this.#logger.info(`All files cleared from ${directory}`);
     return true;
   }
@@ -189,7 +191,7 @@ class ImageCapture {
     const timelapseDirectory =
       directory === TIMELAPSE_DIRECTORY ? getCameraTimelapseDirectory(this.#cameraId) : directory;
 
-    if (this.#isRunningImageRetention || this.#timelapse.isGeneratingTimelapseArchive) {
+    if (this.#isRunningImageRetention || this.#archive.isStreaming) {
       return;
     }
     if (!fs.existsSync(timelapseDirectory)) {
@@ -197,73 +199,89 @@ class ImageCapture {
     }
 
     this.#isRunningImageRetention = true;
-    const maxRetentionSizeMB = retentionSize ?? Infinity;
-    const retentionPeriodInMS = (retentionDays || 0) * 24 * 60 * 60 * 1000;
-    const cutoffTime = now.getTime() - retentionPeriodInMS;
-    let directorySizeMB = (await getDirectorySizeAsync(timelapseDirectory)) / (1024 * 1024);
-    let oldestFilePath = await getOldestFilePathAsync(timelapseDirectory);
+    try {
+      const images = await getImagesOldestFirstAsync(timelapseDirectory);
+      const maxRetentionSizeMB = retentionSize ?? Infinity;
+      const retentionPeriodInMS = (retentionDays || 0) * 24 * 60 * 60 * 1000;
+      const cutoffTime = now.getTime() - retentionPeriodInMS;
+      let remainingCount = images.length;
+      let remainingBytes = getTotalBytes(images);
 
-    const ignoreFiles = new Set<string>();
-    while (oldestFilePath) {
-      try {
-        await fs.promises.access(oldestFilePath, fs.constants.R_OK | fs.constants.W_OK);
-      } catch (e) {
-        this.#logger.warn("Cannot access file for retention check. Skipping.", {
-          "sproot.camera.image.path": oldestFilePath,
-          err: e,
-        });
-        ignoreFiles.add(oldestFilePath);
-        oldestFilePath = await getOldestFilePathAsync(timelapseDirectory, ignoreFiles);
-        continue;
-      }
-      let fileSizeMB: number;
-      let oldestFileTime: number;
-      let oversizedStorage: boolean;
-      let exceededRetentionPeriod: boolean;
-      try {
-        const stats = await fs.promises.stat(oldestFilePath);
-        oldestFileTime = stats.mtime.getTime();
-        fileSizeMB = stats.size / (1024 * 1024);
-        oversizedStorage = directorySizeMB > maxRetentionSizeMB;
-        exceededRetentionPeriod = retentionPeriodInMS > 0 && oldestFileTime < cutoffTime;
-
+      for (const { name, stats } of images) {
+        const directorySizeMB = remainingBytes / BYTES_PER_MEBIBYTE;
+        const oversizedStorage = directorySizeMB > maxRetentionSizeMB;
+        const exceededRetentionPeriod =
+          retentionPeriodInMS > 0 && stats.mtime.getTime() < cutoffTime;
         if (!oversizedStorage && !exceededRetentionPeriod) {
           break;
         }
 
-        await fs.promises.rm(oldestFilePath);
-      } catch (e) {
-        this.#logger.warn("Cannot delete file for retention check. Skipping.", {
-          "sproot.camera.image.path": oldestFilePath,
-          err: e,
-        });
-        ignoreFiles.add(oldestFilePath);
-        oldestFilePath = await getOldestFilePathAsync(timelapseDirectory, ignoreFiles);
-        continue;
-      }
-      const reasons = [];
-      if (oversizedStorage) {
-        reasons.push(
-          `Size limit exceeded (${directorySizeMB.toFixed(2)} MB > ${maxRetentionSizeMB} MB)`,
-        );
-      }
-      if (exceededRetentionPeriod) {
-        reasons.push(
-          `Retention period exceeded (${new Date(oldestFileTime).toISOString()} < ${new Date(cutoffTime).toISOString()})`,
-        );
-      }
-      this.#logger.debug(`Removed old image: ${oldestFilePath}, ${reasons.join(", ")}`);
+        try {
+          await fs.promises.access(name, fs.constants.R_OK | fs.constants.W_OK);
+          await fs.promises.rm(name);
+        } catch (e) {
+          this.#logger.warn("Cannot delete file for retention check. Skipping.", {
+            "sproot.camera.image.path": name,
+            err: e,
+          });
+          continue;
+        }
+        remainingCount -= 1;
+        remainingBytes -= stats.size;
 
-      directorySizeMB -= fileSizeMB;
-      oldestFilePath = await getOldestFilePathAsync(timelapseDirectory, ignoreFiles);
+        const reasons = [];
+        if (oversizedStorage) {
+          reasons.push(
+            `Size limit exceeded (${directorySizeMB.toFixed(2)} MB > ${maxRetentionSizeMB} MB)`,
+          );
+        }
+        if (exceededRetentionPeriod) {
+          reasons.push(
+            `Retention period exceeded (${stats.mtime.toISOString()} < ${new Date(cutoffTime).toISOString()})`,
+          );
+        }
+        this.#logger.debug(`Removed old image: ${name}, ${reasons.join(", ")}`);
+      }
+
+      this.#timelapseImageCount = remainingCount;
+      this.#timelapseImageBytes = remainingBytes;
+    } finally {
+      this.#isRunningImageRetention = false;
     }
+  }
 
-    this.#isRunningImageRetention = false;
+  async #refreshImageTotalsAsync(directory: string): Promise<void> {
+    const images = await getImagesOldestFirstAsync(directory);
+    this.#timelapseImageCount = images.length;
+    this.#timelapseImageBytes = getTotalBytes(images);
+  }
+
+  async #countAddedImageAsync(imagePath: string): Promise<void> {
+    try {
+      const { size } = await fs.promises.stat(imagePath);
+      this.#timelapseImageCount += 1;
+      this.#timelapseImageBytes += size;
+    } catch {
+      // A failed capture leaves no file to count.
+    }
   }
 
   [Symbol.dispose](): void {
     this.#timelapse[Symbol.dispose]();
   }
+}
+
+async function getImagesOldestFirstAsync(directory: string): Promise<StoredImage[]> {
+  return (
+    (await sortDirectoryByStatsAsync(
+      directory,
+      (a, b) => a.stats.mtime.getTime() - b.stats.mtime.getTime(),
+    )) ?? []
+  );
+}
+
+function getTotalBytes(images: StoredImage[]): number {
+  return images.reduce((total, { stats }) => total + stats.size, 0);
 }
 
 export default ImageCapture;

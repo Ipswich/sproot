@@ -6,7 +6,13 @@ import ImageCapture from "../ImageCapture";
 import * as Constants from "@sproot/common/utility/Constants";
 import winston from "winston";
 import os from "os";
-import { getCameraImageDirectory, getCameraLatestImagePath } from "../CameraPaths";
+import { buffer } from "stream/consumers";
+import { SDBCameraSettings } from "@sproot/common/database/SDBCameraSettings";
+import {
+  getCameraImageDirectory,
+  getCameraLatestImagePath,
+  getCameraTimelapseDirectory,
+} from "../CameraPaths";
 
 describe("ImageCapture.ts tests", () => {
   let imageCapture: ImageCapture;
@@ -193,6 +199,133 @@ describe("ImageCapture.ts tests", () => {
 
       assert.strictEqual(fs.existsSync(file1), true);
       assert.strictEqual(fs.existsSync(file2), true);
+    });
+
+    it("lists the directory once however many images it removes", async () => {
+      const old = new Date(Date.now() - 10 * 24 * 60 * 60 * 1000);
+      for (let i = 0; i < 5; i++) {
+        const filePath = path.join(tempDir, `file${i}.jpg`);
+        await fs.promises.writeFile(filePath, "content");
+        await fs.promises.utimes(filePath, old, old);
+      }
+      const readdir = sinon.spy(fs.promises, "readdir");
+
+      try {
+        await imageCapture.runImageRetentionAsync(100, 5, new Date(), tempDir);
+        assert.strictEqual(readdir.callCount, 1);
+      } finally {
+        readdir.restore();
+      }
+      assert.deepStrictEqual(fs.readdirSync(tempDir), []);
+    });
+
+    it("skips an image it cannot delete, removes the rest and runs again", async () => {
+      const old = new Date(Date.now() - 10 * 24 * 60 * 60 * 1000);
+      const stuck = path.join(tempDir, "a.jpg");
+      const removable = path.join(tempDir, "b.jpg");
+      for (const filePath of [stuck, removable]) {
+        await fs.promises.writeFile(filePath, "content");
+        await fs.promises.utimes(filePath, old, old);
+      }
+      const rm = sinon.stub(fs.promises, "rm").callThrough();
+      rm.withArgs(stuck).rejects(new Error("EBUSY"));
+
+      try {
+        await imageCapture.runImageRetentionAsync(100, 5, new Date(), tempDir);
+      } finally {
+        rm.restore();
+      }
+      assert.deepStrictEqual(fs.readdirSync(tempDir), ["a.jpg"]);
+      assert.strictEqual(imageCapture.getTimelapseImageCount(), 1);
+
+      await imageCapture.runImageRetentionAsync(100, 5, new Date(), tempDir);
+      assert.deepStrictEqual(fs.readdirSync(tempDir), []);
+    });
+  });
+
+  describe("timelapse images", () => {
+    const addImageAsync = async (name: string, contents: string) => {
+      const directory = getCameraTimelapseDirectory(1);
+      await fs.promises.mkdir(directory, { recursive: true });
+      await fs.promises.writeFile(path.join(directory, name), contents);
+    };
+
+    it("counts the images on disk at startup and after they are cleared", async () => {
+      await addImageAsync("a.jpg", "1234");
+      await addImageAsync("b.jpg", "123456");
+
+      await imageCapture.initializeAsync();
+      assert.strictEqual(imageCapture.getTimelapseImageCount(), 2);
+      assert.strictEqual(imageCapture.getTimelapseImageBytes(), 10);
+
+      assert.strictEqual(await imageCapture.clearAllImagesAsync(), true);
+      assert.strictEqual(imageCapture.getTimelapseImageCount(), 0);
+      assert.strictEqual(imageCapture.getTimelapseImageBytes(), 0);
+    });
+
+    it("counts each captured image, but not a failed capture", async () => {
+      const clock = sinon.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      let shouldFail = false;
+      const capture = new ImageCapture(
+        2,
+        async (name, directory) => {
+          if (!shouldFail) {
+            await fs.promises.writeFile(path.join(directory, name), "1234");
+          }
+        },
+        mockLogger,
+      );
+      const waitForCaptureAsync = async () => {
+        await clock.tickAsync(60 * 1000);
+        await new Promise((resolve) => setImmediate(resolve));
+        for (let i = 0; i < 100 && clock.countTimers() === 0; i++) {
+          await new Promise((resolve) => setImmediate(resolve));
+        }
+      };
+
+      try {
+        capture.updateTimelapseSettings({
+          id: 2,
+          name: "cam",
+          timelapseEnabled: true,
+          timelapseInterval: 1,
+          timelapseStartTime: null,
+          timelapseEndTime: null,
+        } as SDBCameraSettings);
+        await waitForCaptureAsync();
+        assert.strictEqual(capture.getTimelapseImageCount(), 1);
+        assert.strictEqual(capture.getTimelapseImageBytes(), 4);
+
+        await fs.promises.rm(getCameraTimelapseDirectory(2), { recursive: true });
+        shouldFail = true;
+        await waitForCaptureAsync();
+        assert.strictEqual(capture.getTimelapseImageCount(), 1);
+      } finally {
+        capture[Symbol.dispose]();
+        clock.restore();
+      }
+    });
+
+    it("keeps every image while an archive is being downloaded", async () => {
+      await addImageAsync("a.jpg", "1234");
+      const archive = await imageCapture.openTimelapseArchiveAsync();
+      assert.ok(archive.status === "ready");
+
+      assert.strictEqual(await imageCapture.clearAllImagesAsync(), false);
+      await imageCapture.runImageRetentionAsync(0, 1);
+      assert.strictEqual(fs.readdirSync(getCameraTimelapseDirectory(1)).length, 1);
+
+      await buffer(archive.stream);
+      await imageCapture.runImageRetentionAsync(0, 1);
+      assert.strictEqual(fs.readdirSync(getCameraTimelapseDirectory(1)).length, 0);
+    });
+
+    it("does not open an archive while retention is removing images", async () => {
+      await addImageAsync("a.jpg", "1234");
+
+      const retention = imageCapture.runImageRetentionAsync(100, 1);
+      assert.deepStrictEqual(await imageCapture.openTimelapseArchiveAsync(), { status: "busy" });
+      await retention;
     });
   });
 });

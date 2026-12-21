@@ -11,8 +11,7 @@ export const DB_CONNECTION_COUNT_METRIC = "db.client.connection.count";
 export const DB_CONNECTION_PENDING_REQUESTS_METRIC = "db.client.connection.pending_requests";
 export const DB_CONNECTION_PENDING_CREATES_METRIC = "sproot.db.client.connection.pending_creates";
 export const TIMELAPSE_IMAGES_METRIC = "sproot.timelapse.images";
-export const TIMELAPSE_ARCHIVE_SIZE_METRIC = "sproot.timelapse.archive.size";
-export const TIMELAPSE_GENERATION_DURATION_METRIC = "sproot.timelapse.generation.duration";
+export const TIMELAPSE_SIZE_METRIC = "sproot.timelapse.size";
 export const BACKUP_SIZE_METRIC = "sproot.backup.size";
 export const BACKUP_LAST_SUCCESS_TIME_METRIC = "sproot.backup.last_success.time";
 export const BACKUP_GENERATION_DURATION_METRIC = "sproot.backup.generation.duration";
@@ -40,8 +39,7 @@ export type SystemStatusSource = {
     pendingCreates: number;
   };
   getTimelapseImageCount(): number;
-  getTimelapseArchiveSizeBytesAsync(): Promise<number>;
-  getLastTimelapseGenerationSeconds(): number | null;
+  getTimelapseImageBytes(): number;
   getLatestBackupAsync(): Promise<{ sizeBytes: number; completedAt: Date } | null>;
   getLastBackupGenerationSeconds(): number | null;
 };
@@ -83,17 +81,10 @@ export function observeSystemStatus(source: SystemStatusSource): () => void {
     description: "Images kept for timelapses, across all cameras.",
     unit: "{image}",
   });
-  const timelapseArchiveSize = meter.createObservableGauge(TIMELAPSE_ARCHIVE_SIZE_METRIC, {
-    description: "Size of the timelapse archives, across all cameras.",
+  const timelapseSize = meter.createObservableGauge(TIMELAPSE_SIZE_METRIC, {
+    description: "Size of the images kept for timelapses, across all cameras.",
     unit: "By",
   });
-  const timelapseGenerationDuration = meter.createObservableGauge(
-    TIMELAPSE_GENERATION_DURATION_METRIC,
-    {
-      description: "Time the most recent timelapse archive took to generate.",
-      unit: "s",
-    },
-  );
   const backupSize = meter.createObservableGauge(BACKUP_SIZE_METRIC, {
     description: "Size of the newest backup.",
     unit: "By",
@@ -113,8 +104,7 @@ export function observeSystemStatus(source: SystemStatusSource): () => void {
     pendingRequests,
     pendingCreates,
     timelapseImages,
-    timelapseArchiveSize,
-    timelapseGenerationDuration,
+    timelapseSize,
     backupSize,
     backupLastSuccessTime,
     backupGenerationDuration,
@@ -136,28 +126,20 @@ export function observeSystemStatus(source: SystemStatusSource): () => void {
     result.observe(pendingCreates, connections.pendingCreates, pool);
 
     result.observe(timelapseImages, source.getTimelapseImageCount());
-    const generationSeconds = source.getLastTimelapseGenerationSeconds();
-    if (generationSeconds != null) {
-      result.observe(timelapseGenerationDuration, generationSeconds);
-    }
+    result.observe(timelapseSize, source.getTimelapseImageBytes());
     const backupSeconds = source.getLastBackupGenerationSeconds();
     if (backupSeconds != null) {
       result.observe(backupGenerationDuration, backupSeconds);
     }
 
-    const [databaseBytes, archiveBytes, jobRuns, filesystem, latestBackup] =
-      await Promise.allSettled([
-        source.getDatabaseSizeBytesAsync(),
-        source.getTimelapseArchiveSizeBytesAsync(),
-        source.getDatabaseJobRunsAsync(),
-        source.getFilesystemUsageAsync(),
-        source.getLatestBackupAsync(),
-      ]);
+    const [databaseBytes, jobRuns, filesystem, latestBackup] = await Promise.allSettled([
+      source.getDatabaseSizeBytesAsync(),
+      source.getDatabaseJobRunsAsync(),
+      source.getFilesystemUsageAsync(),
+      source.getLatestBackupAsync(),
+    ]);
     if (databaseBytes.status === "fulfilled") {
       result.observe(databaseSize, databaseBytes.value);
-    }
-    if (archiveBytes.status === "fulfilled") {
-      result.observe(timelapseArchiveSize, archiveBytes.value);
     }
     if (latestBackup.status === "fulfilled" && latestBackup.value != null) {
       result.observe(backupSize, latestBackup.value.sizeBytes);

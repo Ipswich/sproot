@@ -18,7 +18,6 @@ export type SystemStatus = {
   };
   timelapse: {
     imageCount: number;
-    directorySize: number | null; // in MB, optional
-    lastArchiveGenerationDuration: number | null; // in seconds
+    directorySize: number; // in MB
   };
 };

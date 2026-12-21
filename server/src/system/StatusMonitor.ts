@@ -53,9 +53,7 @@ export class SystemStatusMonitor implements Disposable {
         };
       },
       getTimelapseImageCount: () => cameraManager.getTimelapseImageCount(),
-      getTimelapseArchiveSizeBytesAsync: async () =>
-        (await cameraManager.getTimelapseArchiveSizeAsync()) * BYTES_PER_MEBIBYTE,
-      getLastTimelapseGenerationSeconds: () => cameraManager.getLastTimelapseGenerationDuration(),
+      getTimelapseImageBytes: () => cameraManager.getTimelapseImageBytes(),
       getLatestBackupAsync: () => Backups.getLatestAsync(),
       getLastBackupGenerationSeconds: () => Backups.lastGenerationSeconds,
     });
@@ -88,8 +86,7 @@ export class SystemStatusMonitor implements Disposable {
       },
       timelapse: {
         imageCount: this.#cameraManager.getTimelapseImageCount(),
-        directorySize: await this.#cameraManager.getTimelapseArchiveSizeAsync(),
-        lastArchiveGenerationDuration: this.#cameraManager.getLastTimelapseGenerationDuration(),
+        directorySize: this.#cameraManager.getTimelapseImageBytes() / BYTES_PER_MEBIBYTE,
       },
     };
   }

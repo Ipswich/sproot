@@ -44,8 +44,7 @@ This section contains some stats about the database. Most of these aren't releva
 This section contains details for the attached camera and its features.
 
 - Image Count
-- Archive Size
-- Generation Duration
+- Total Image Size
 
 ## Log Stream
 

@@ -35,11 +35,11 @@ This setting determines how frequently Sproot will add an image to be archived i
 
 #### Start and End Times
 
-These settings determine when Sproot will add images to be archived. New image archives will be automatically generated at the specified `End Time`.
+These settings determine when Sproot will add images to be archived.
 
 #### Image Retention Limits
 
-These settings effectively determine how many images will go into an archive (at most). Depending on your camera's resolution, these files can take up quite a bit of space. For reference, the Pi Camera 2 images are around 1MB. If you're taking images every 5 minutes for 8 hours a day, that's about 96MB a day.
+These settings effectively determine how many images will go into an archive (at most). Sproot checks them every hour, whenever you save your camera settings, and right before you download an archive. Depending on your camera's resolution, these files can take up quite a bit of space. For reference, the Pi Camera 2 images are around 1MB. If you're taking images every 5 minutes for 8 hours a day, that's about 96MB a day.
 
 - You can check how much storage space your device has and how big your timelapses are by looking here:
   - [System](system-status/#system)
@@ -52,6 +52,7 @@ There's also a button labeled `Delete All Images` that will delete all of your e
 <p style={{ textAlign: 'center' }}>
   <img src="/docs/img/LiveView.png" alt="Live View" style={{ width: '30%', maxWidth: '100%', height: 'auto' }} />
 </p>
-Navigate to the `Live View` tab from the navbar. There will be a dropdown where you can navigate between any cameras you've configured. Below the view port of your lovely camera, you'll find a section labeled `Timelapse Archive`. You can download your archive by simply clicking `Download`. Additionally, if you want to manually regenerate the archive, click the `Regenerate` button.
+Navigate to the `Live View` tab from the navbar. There will be a dropdown where you can navigate between any cameras you've configured. Below the view port of your lovely camera, you'll find a section labeled `Timelapse Archive`. Click `Download` to get an archive of all of your images, or pick a range of `Dates` first to only get the images from those days.
 
-- Generating archives is a slow, performance intensive operation. Things may be sluggish while this is happening. If you're curious about how long it takes, you can view stats by following the instructions [here](system-status/#timelapse).
+- The archive is put together while it downloads, so it always includes your latest images and doesn't take up any extra storage space. Large archives can take a while to download, so picking a range of dates is a good idea for longer timelapses.
+- Each camera can only have one download running at a time. Old images aren't removed, and `Delete All Images` won't work, until it finishes.

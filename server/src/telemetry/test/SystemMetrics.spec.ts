@@ -16,9 +16,8 @@ import {
   SUBCONTROLLER_CONNECTION_STATE_METRIC,
   SUBCONTROLLER_FIRMWARE_METRIC,
   SystemStatusSource,
-  TIMELAPSE_ARCHIVE_SIZE_METRIC,
-  TIMELAPSE_GENERATION_DURATION_METRIC,
   TIMELAPSE_IMAGES_METRIC,
+  TIMELAPSE_SIZE_METRIC,
 } from "../SystemMetrics";
 import { InMemoryTelemetry } from "./InMemoryTelemetry";
 
@@ -48,8 +47,7 @@ function createSource(overrides: Partial<SystemStatusSource> = {}) {
       .stub()
       .returns({ used: 1, free: 4, pendingAcquires: 2, pendingCreates: 3 }),
     getTimelapseImageCount: sinon.stub().returns(120),
-    getTimelapseArchiveSizeBytesAsync: sinon.stub().resolves(4096),
-    getLastTimelapseGenerationSeconds: sinon.stub().returns(42),
+    getTimelapseImageBytes: sinon.stub().returns(4096),
     getLatestBackupAsync: sinon
       .stub()
       .resolves({ sizeBytes: 8192, completedAt: new Date(1_700_000_000_000) }),
@@ -104,8 +102,7 @@ describe("observeSystemStatus", () => {
     assert.equal(await getValueAsync(DB_CONNECTION_PENDING_CREATES_METRIC), 3);
     assert.equal(await getValueAsync(DATABASE_SIZE_METRIC), 2048);
     assert.equal(await getValueAsync(TIMELAPSE_IMAGES_METRIC), 120);
-    assert.equal(await getValueAsync(TIMELAPSE_ARCHIVE_SIZE_METRIC), 4096);
-    assert.equal(await getValueAsync(TIMELAPSE_GENERATION_DURATION_METRIC), 42);
+    assert.equal(await getValueAsync(TIMELAPSE_SIZE_METRIC), 4096);
   });
 
   async function getPointsAsync(metricName: string) {
@@ -170,15 +167,6 @@ describe("observeSystemStatus", () => {
     assert.equal(await getValueAsync(DATABASE_SIZE_METRIC), 2048);
   });
 
-  it("leaves out the generation time before any timelapse has been generated", async () => {
-    stopObserving = observeSystemStatus(
-      createSource({ getLastTimelapseGenerationSeconds: sinon.stub().returns(null) }),
-    );
-
-    assert.deepEqual(await telemetry.getDataPointsAsync(TIMELAPSE_GENERATION_DURATION_METRIC), []);
-    assert.equal(await getValueAsync(TIMELAPSE_IMAGES_METRIC), 120);
-  });
-
   it("reports the newest backup and how long the last one took", async () => {
     stopObserving = observeSystemStatus(createSource());
 
@@ -219,7 +207,7 @@ describe("observeSystemStatus", () => {
     );
 
     assert.deepEqual(await telemetry.getDataPointsAsync(DATABASE_SIZE_METRIC), []);
-    assert.equal(await getValueAsync(TIMELAPSE_ARCHIVE_SIZE_METRIC), 4096);
+    assert.equal(await getValueAsync(TIMELAPSE_SIZE_METRIC), 4096);
     assert.equal(await getValueAsync(DB_CONNECTION_PENDING_REQUESTS_METRIC), 2);
   });
 

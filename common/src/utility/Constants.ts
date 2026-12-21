@@ -5,6 +5,7 @@ export const MDNS_SERVICE_TYPE = "sproot-device";
 export const CRON = {
   EVERY_SECOND: "* * * * * *",
   EVERY_MINUTE: "0 * * * * *",
+  EVERY_HOUR: "0 0 * * * *",
   DAILY_AT_MIDNIGHT: "0 0 0 * * *",
 };
 
@@ -20,11 +21,9 @@ export const STATIC_RESOURCES_DIRECTORY = "./static";
 export const IMAGE_DIRECTORY = "./images";
 export const TIMELAPSE_DIRECTORY = `${IMAGE_DIRECTORY}/timelapse`;
 export const TIMELAPSE_RESOURCES = `${STATIC_RESOURCES_DIRECTORY}/timelapse`;
-export const ARCHIVE_DIRECTORY = `${IMAGE_DIRECTORY}/archive`;
 export const CAMERA_LATEST_IMAGE_REFRESH_INTERVAL_SECONDS_MIN = 1;
 export const CAMERA_LATEST_IMAGE_REFRESH_INTERVAL_SECONDS_MAX = 60;
 export const CAMERA_LATEST_IMAGE_REFRESH_INTERVAL_SECONDS_DEFAULT = 60;
-export const CAMERA_MAINTENANCE_INTERVAL_SECONDS = 60;
 
 // Firmware Constants
 export const FIRMWARE_DIRECTORY = `${STATIC_RESOURCES_DIRECTORY}/firmware`;

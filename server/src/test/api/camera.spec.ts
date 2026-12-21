@@ -1,4 +1,6 @@
 import { assert } from "chai";
+import { execFileSync } from "child_process";
+import { once } from "events";
 import { get as httpGet } from "http";
 import sinon from "sinon";
 import request from "supertest";
@@ -351,38 +353,101 @@ describe("API Tests", function () {
   describe("Timelapse", () => {
     describe("Archive", () => {
       describe("GET", () => {
-        it("should return 200 and the archive file", async () => {
-          const response = await request(server)
-            .get("/api/v2/camera/1/timelapse/archive")
-            .expect(200);
+        const archiveUrl = "/api/v2/camera/1/timelapse/archive";
+
+        it("should return 200 and a tar of the images", async () => {
+          const response = await request(server).get(archiveUrl).responseType("blob").expect(200);
+
           validateRequestIdHeader(response);
           assert.equal(response.headers["content-type"], "application/x-tar");
-          assert.isNotNull(response.body);
+          const names = execFileSync("tar", ["-t"], { input: response.body as Buffer }).toString();
+          assert.include(names, "./test-1.jpg");
+          assert.include(names, "./test-2.jpg");
+          assert.include(names, "./generate-timelapse.sh");
         });
-      });
-    });
 
-    describe("Regenerate", () => {
-      describe("POST", () => {
-        it("should return 202 and queue archive regeneration", async () => {
-          const response = await request(server)
-            .post("/api/v2/camera/1/timelapse/archive/regenerate")
-            .expect(202);
-          validateMiddlewareValues(response);
-          assert.equal(response.body["content"].data, "Timelapse archive regeneration queued.");
+        it("should remove images past the retention period before archiving", async () => {
+          const createResponse = await request(server)
+            .post("/api/v2/camera")
+            .send({
+              enabled: true,
+              name: "Retention Camera",
+              captureUrl: "http://127.0.0.1:9/capture",
+              streamUrl: "http://127.0.0.1:9/stream",
+              healthUrl: "http://127.0.0.1:9/health",
+              latestImageRefreshIntervalSeconds: 60,
+              timelapseEnabled: false,
+              imageRetentionDays: 1,
+              imageRetentionSize: 1024,
+              timelapseInterval: null,
+              timelapseStartTime: null,
+              timelapseStartOffsetSeconds: null,
+              timelapseEndTime: null,
+              timelapseEndOffsetSeconds: null,
+            })
+            .expect(201);
+          const cameraId = createResponse.body["content"].data.id as number;
+          const directory = `images/${cameraId}/timelapse`;
+
+          try {
+            await fs.promises.mkdir(directory, { recursive: true });
+            await fs.promises.writeFile(`${directory}/stale.jpg`, "stale");
+            await fs.promises.writeFile(`${directory}/fresh.jpg`, "fresh");
+            const twoDaysAgo = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
+            await fs.promises.utimes(`${directory}/stale.jpg`, twoDaysAgo, twoDaysAgo);
+
+            const response = await request(server)
+              .get(`/api/v2/camera/${cameraId}/timelapse/archive`)
+              .responseType("blob")
+              .expect(200);
+
+            const names = execFileSync("tar", ["-t"], {
+              input: response.body as Buffer,
+            }).toString();
+            assert.include(names, "./fresh.jpg");
+            assert.notInclude(names, "./stale.jpg");
+            assert.isFalse(fs.existsSync(`${directory}/stale.jpg`));
+          } finally {
+            await request(server).delete(`/api/v2/camera/${cameraId}`).expect(200);
+            await fs.promises.rm(`images/${cameraId}`, { recursive: true, force: true });
+          }
         });
-      });
-    });
 
-    describe("Status", async () => {
-      describe("GET", async () => {
-        it("should return 200 and the timelapse generation status", async () => {
+        it("should return 404 when no images are in the date range", async () => {
           const response = await request(server)
-            .get("/api/v2/camera/1/timelapse/archive/status")
-            .expect(200);
+            .get(archiveUrl)
+            .query({ from: "2001-01-01", to: "2001-01-31" })
+            .expect(404);
+
           validateMiddlewareValues(response);
-          assert.isBoolean(response.body["content"].data.isGenerating);
-          assert.isNumber(response.body["content"].data.archiveProgress);
+        });
+
+        it("should return 400 for an invalid date range", async () => {
+          await request(server).get(archiveUrl).query({ from: "yesterday" }).expect(400);
+          await request(server)
+            .get(archiveUrl)
+            .query({ from: "2026-03-02", to: "2026-03-01" })
+            .expect(400);
+        });
+
+        it("should return 409 for the archive and clearing images during a download", async () => {
+          const cameraManager = app.get("cameraManager") as CameraManager;
+          const archive = await cameraManager.openTimelapseArchiveAsync(1);
+          assert.equal(archive.status, "ready");
+
+          try {
+            await request(server).get(archiveUrl).expect(409);
+            await request(server).delete("/api/v2/camera/1/timelapse/images").expect(409);
+          } finally {
+            if (archive.status === "ready") {
+              archive.stream.destroy();
+              await once(archive.stream, "close");
+            }
+          }
+        });
+
+        it("should have removed the archive stored by earlier versions", () => {
+          assert.isFalse(fs.existsSync("images/1/archive/timelapse.tar"));
         });
       });
     });
@@ -390,15 +455,6 @@ describe("API Tests", function () {
     describe("Clear All Images", () => {
       describe("DELETE", () => {
         it("should return 200 and clear all timelapse images", async () => {
-          let attempts = 0;
-          while (
-            (app.get("cameraManager") as CameraManager).getTimelapseArchiveProgress(1)
-              .isGenerating &&
-            attempts < 5
-          ) {
-            attempts++;
-            await new Promise((resolve) => setTimeout(resolve, 100));
-          }
           let imageCount = await fs.promises.readdir("images/1/timelapse");
           assert.isAbove(imageCount.length, 0, "There should be images to clear for this test");
           const response = await request(server)
