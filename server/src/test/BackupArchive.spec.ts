@@ -13,6 +13,8 @@ import { app } from "./setup";
 
 const RESTORED_DATABASE = `sproot-backup-restore-${process.pid}`;
 
+const LIVE_DATABASE = `sproot-backup-swap-${process.pid}`;
+
 const logger = winston.createLogger({ silent: true });
 
 function getConnectionArguments(): [host: string, port: number, user: string, password: string] {
@@ -31,6 +33,33 @@ class ScratchRestoreRepository extends SystemRepository {
     await this.createDatabaseAsync(...connection, databaseName, logger);
     await this.restoreDatabaseArchiveAsync(...connection, file, databaseName, logger);
   }
+}
+
+/** Swaps a scratch database, with a hook that runs right before the databases are renamed. */
+class ScratchSwapRepository extends SystemRepository {
+  beforeSwapAsync: () => Promise<void> = async () => {};
+
+  constructor() {
+    super({ client: { database: () => LIVE_DATABASE } } as unknown as Knex);
+  }
+
+  protected override async swapDatabasesAsync(
+    ...args: Parameters<SystemRepository["swapDatabasesAsync"]>
+  ): Promise<void> {
+    await this.beforeSwapAsync();
+    return super.swapDatabasesAsync(...args);
+  }
+}
+
+function connectTo(databaseName: string): Knex {
+  const config = getKnexConfigForEnvironment("test")!;
+  return knex({
+    ...config,
+    connection: {
+      ...(config.connection as Knex.StaticConnectionConfig),
+      database: databaseName,
+    },
+  });
 }
 
 /** Contents that must survive a restore. Readings the app saves after the backup are left out. */
@@ -86,14 +115,7 @@ describe("Backup archive", function () {
   it("restores the configuration and history it was made from", async () => {
     await repository.restoreToAsync(RESTORED_DATABASE, file);
 
-    const config = getKnexConfigForEnvironment("test")!;
-    const restored = knex({
-      ...config,
-      connection: {
-        ...(config.connection as Knex.StaticConnectionConfig),
-        database: RESTORED_DATABASE,
-      },
-    });
+    const restored = connectTo(RESTORED_DATABASE);
     try {
       const expected = await readContentsAsync(connection, backedUpAt);
       const actual = await readContentsAsync(restored, backedUpAt);
@@ -104,5 +126,94 @@ describe("Backup archive", function () {
     } finally {
       await restored.destroy();
     }
+  });
+
+  describe("swapping it with the live database", () => {
+    let swapRepository: ScratchSwapRepository;
+
+    beforeEach(async () => {
+      swapRepository = new ScratchSwapRepository();
+      await connection.raw("CREATE DATABASE ??", [LIVE_DATABASE]);
+      await withDatabaseAsync(LIVE_DATABASE, (live) =>
+        live.schema.createTable("original_marker", (table) => table.increments("id")),
+      );
+    });
+
+    afterEach(async () => {
+      for (const suffix of ["", "-restore", "-old"]) {
+        await connection.raw("DROP DATABASE IF EXISTS ?? WITH (FORCE)", [LIVE_DATABASE + suffix]);
+      }
+    });
+
+    async function withDatabaseAsync<T>(
+      databaseName: string,
+      runAsync: (database: Knex) => PromiseLike<T>,
+    ): Promise<T> {
+      const database = connectTo(databaseName);
+      try {
+        return await runAsync(database);
+      } finally {
+        await database.destroy();
+      }
+    }
+
+    function isOriginalAsync(databaseName: string): Promise<boolean> {
+      return withDatabaseAsync(databaseName, (database) =>
+        database.schema.hasTable("original_marker"),
+      );
+    }
+
+    async function getDatabaseNamesAsync(): Promise<string[]> {
+      return await connection("pg_database")
+        .whereLike("datname", `${LIVE_DATABASE}%`)
+        .orderBy("datname")
+        .pluck("datname");
+    }
+
+    it("puts the restored database in place and keeps the previous one", async () => {
+      await swapRepository.swapRestoreDatabaseAsync(...getConnectionArguments(), file, logger);
+
+      assert.deepEqual(await getDatabaseNamesAsync(), [LIVE_DATABASE, `${LIVE_DATABASE}-old`]);
+      assert.isFalse(await isOriginalAsync(LIVE_DATABASE));
+      assert.isTrue(await isOriginalAsync(`${LIVE_DATABASE}-old`));
+    });
+
+    it("keeps the live database when the restored one cannot be renamed", async () => {
+      const session = connectTo(`${LIVE_DATABASE}-restore`);
+      swapRepository.beforeSwapAsync = async () => {
+        await session.raw("SELECT 1");
+      };
+
+      let error: unknown;
+      try {
+        await swapRepository
+          .swapRestoreDatabaseAsync(...getConnectionArguments(), file, logger)
+          .catch((e) => (error = e));
+      } finally {
+        await session.destroy();
+      }
+
+      assert.match((error as Error).message, /is being accessed by other users/);
+      assert.isTrue(await isOriginalAsync(LIVE_DATABASE));
+      assert.notInclude(await getDatabaseNamesAsync(), `${LIVE_DATABASE}-old`);
+    });
+
+    it("never drops the previous database when cleaning up", async () => {
+      swapRepository.beforeSwapAsync = async () => {
+        await connection.raw("ALTER DATABASE ?? RENAME TO ??", [
+          LIVE_DATABASE,
+          `${LIVE_DATABASE}-old`,
+        ]);
+      };
+
+      let error: unknown;
+      await swapRepository
+        .swapRestoreDatabaseAsync(...getConnectionArguments(), file, logger)
+        .catch((e) => (error = e));
+
+      assert.instanceOf(error, Error);
+      assert.deepEqual(await getDatabaseNamesAsync(), [`${LIVE_DATABASE}-old`]);
+      assert.isTrue(await isOriginalAsync(`${LIVE_DATABASE}-old`));
+    });
   });
 });

@@ -776,13 +776,13 @@ export abstract class BaseKnexRepository {
     );
   }
 
-  protected async renameDatabaseAsync(
+  /** Renames both databases in one transaction, so one always has the live name. */
+  protected async swapDatabasesAsync(
     host: string,
     port: number,
     user: string,
     password: string,
-    fromName: string,
-    toName: string,
+    names: { live: string; replacement: string; old: string },
     logger: winston.Logger,
   ): Promise<void> {
     return this.psqlWithParamsAsync(
@@ -790,8 +790,11 @@ export abstract class BaseKnexRepository {
       port,
       user,
       password,
-      `ALTER DATABASE :"fromName" RENAME TO :"toName";`,
-      { fromName, toName },
+      `BEGIN;
+ALTER DATABASE :"live" RENAME TO :"old";
+ALTER DATABASE :"replacement" RENAME TO :"live";
+COMMIT;`,
+      names,
       logger,
     );
   }
