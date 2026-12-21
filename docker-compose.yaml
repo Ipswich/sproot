@@ -70,6 +70,9 @@ services:
   apprise:
     restart: unless-stopped
     image: caronc/apprise:2.4.0
+    environment:
+      APPRISE_WORKER_COUNT: 1
+      APPRISE_WORKER_MAX_REQUESTS: 50
     ports:
       - "127.0.0.1:3003:8000"
 
@@ -168,7 +171,7 @@ services:
       - "5432"
 
   pgadmin:
-    image: dpage/pgadmin4:9.14.0
+    image: dpage/pgadmin4:9.20.0
     restart: unless-stopped
     depends_on:
       postgres:
