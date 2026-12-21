@@ -176,7 +176,8 @@ describe("ImageCapture.ts tests", () => {
       const waitForCaptureAsync = async () => {
         await clock.tickAsync(60 * 1000);
         await new Promise((resolve) => setImmediate(resolve));
-        for (let i = 0; i < 100 && clock.countTimers() === 0; i++) {
+        const deadline = performance.now() + 1500;
+        while (clock.countTimers() === 0 && performance.now() < deadline) {
           await new Promise((resolve) => setImmediate(resolve));
         }
       };
