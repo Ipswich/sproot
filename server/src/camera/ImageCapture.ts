@@ -8,6 +8,8 @@ import TimelapseArchive, { TimelapseArchiveResult, TimelapseDateRange } from "./
 import { SDBCameraSettings } from "@sproot/common/database/SDBCameraSettings";
 import { TimeExpressionResolver } from "../automation/conditions/TimeExpressionResolver";
 import TimelapseStorage from "./TimelapseStorage";
+import TimelapseVideos, { TimelapseVideoResult } from "./TimelapseVideos";
+import { TimelapseDay } from "@sproot/common/camera/TimelapseDay";
 import { getCameraImageDirectory, getCameraLatestImagePath } from "./CameraPaths";
 
 type AddImageToTimelapseFunction = (filename: string, directory: string) => Promise<void>;
@@ -16,6 +18,7 @@ class ImageCapture {
   #cameraId: number;
   #timelapse: Timelapse;
   #archive: TimelapseArchive;
+  #videos: TimelapseVideos;
   #storage: TimelapseStorage;
   #logger: winston.Logger;
   #isRemovingImages: boolean = false;
@@ -31,6 +34,7 @@ class ImageCapture {
       this.#logger = logger!;
       this.#storage = new TimelapseStorage(this.#cameraId, this.#logger);
       this.#archive = new TimelapseArchive(this.#cameraId, this.#storage, this.#logger);
+      this.#videos = new TimelapseVideos(this.#cameraId, this.#storage, this.#logger);
       this.#timelapse = new Timelapse(
         cameraIdOrLogger,
         async (filename: string, directory: string) => {
@@ -47,6 +51,7 @@ class ImageCapture {
     this.#logger = cameraIdOrLogger;
     this.#storage = new TimelapseStorage(this.#cameraId, this.#logger);
     this.#archive = new TimelapseArchive(this.#cameraId, this.#storage, this.#logger);
+    this.#videos = new TimelapseVideos(this.#cameraId, this.#storage, this.#logger);
     this.#timelapse = new Timelapse(
       async (filename: string, directory: string) => {
         const latestImage = await this.getLatestImageAsync();
@@ -126,6 +131,7 @@ class ImageCapture {
   async initializeAsync(): Promise<void> {
     await this.#archive.removeStoredArchiveAsync();
     await this.#storage.initializeAsync();
+    await this.#videos.initializeAsync();
   }
 
   getTimelapseImageCount(): number {
@@ -143,14 +149,35 @@ class ImageCapture {
     return this.#archive.openAsync(range);
   }
 
+  /** The day that timelapse images are being added to, or null when none are. */
+  getOpenTimelapseDay(): string | null {
+    return this.#timelapse.getOpenDay();
+  }
+
+  getTimelapseDaysAsync(): Promise<TimelapseDay[]> {
+    return this.#videos.getDaysAsync(this.getOpenTimelapseDay());
+  }
+
+  encodeTimelapseVideoAsync(day: string, signal?: AbortSignal): Promise<void> {
+    return this.#videos.encodeDayAsync(day, signal);
+  }
+
+  async openTimelapseVideoAsync(range: TimelapseDateRange = {}): Promise<TimelapseVideoResult> {
+    if (this.#isRemovingImages) {
+      return { status: "busy" };
+    }
+    return this.#videos.openAsync(range, this.getOpenTimelapseDay());
+  }
+
   async clearAllImagesAsync(): Promise<boolean> {
-    if (this.#archive.isStreaming || this.#isRemovingImages) {
+    if (this.#isReadingImages || this.#isRemovingImages) {
       return false;
     }
 
     this.#isRemovingImages = true;
     try {
       await this.#storage.clearAsync();
+      await this.#videos.removeOrphansAsync();
     } finally {
       this.#isRemovingImages = false;
     }
@@ -163,16 +190,22 @@ class ImageCapture {
     retentionDays: number | null,
     now = new Date(),
   ): Promise<void> {
-    if (this.#isRemovingImages || this.#archive.isStreaming) {
+    if (this.#isRemovingImages || this.#isReadingImages) {
       return;
     }
 
     this.#isRemovingImages = true;
     try {
       await this.#storage.applyRetentionAsync(retentionSize ?? Infinity, retentionDays ?? 0, now);
+      await this.#videos.removeOrphansAsync();
     } finally {
       this.#isRemovingImages = false;
     }
+  }
+
+  /** Whether a download still needs the stored images or videos. */
+  get #isReadingImages(): boolean {
+    return this.#archive.isStreaming || this.#videos.isJoining;
   }
 
   [Symbol.dispose](): void {

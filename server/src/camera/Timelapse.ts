@@ -72,6 +72,18 @@ class Timelapse implements Disposable {
     }
   }
 
+  /** The day that images are being added to, or null when the capture window is closed. */
+  getOpenDay(now: Date = new Date()): string | null {
+    if (!this.#enabled) {
+      return null;
+    }
+    const windowStart = this.#getWindowStart(now);
+    if (windowStart === null) {
+      return createDateStamp(now);
+    }
+    return this.#isInWindow(now) ? createDateStamp(windowStart) : null;
+  }
+
   private start(): void {
     if (this.#intervalMinutes == null) {
       return;
@@ -98,21 +110,23 @@ class Timelapse implements Disposable {
     const intervalMs = this.#intervalMinutes * 60 * 1000;
 
     this.#timer = setTimeout(async () => {
-      if (
-        evaluateTimeWindow(
-          new Date(),
-          this.#timeExpressionResolver,
-          this.#startTime,
-          this.#startOffsetSeconds,
-          this.#endTime,
-          this.#endOffsetSeconds,
-        )
-      ) {
+      if (this.#isInWindow(new Date())) {
         await this.addImage();
       }
 
       this.scheduleNextExecution();
     }, intervalMs);
+  }
+
+  #isInWindow(now: Date): boolean {
+    return evaluateTimeWindow(
+      now,
+      this.#timeExpressionResolver,
+      this.#startTime,
+      this.#startOffsetSeconds,
+      this.#endTime,
+      this.#endOffsetSeconds,
+    );
   }
 
   #getWindowStart(now: Date): Date | null {

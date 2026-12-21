@@ -460,6 +460,105 @@ describe("API Tests", function () {
       });
     });
 
+    describe("Video", () => {
+      describe("GET", () => {
+        const videoUrl = "/api/v2/camera/1/timelapse/video";
+        // Restoring every stub would also restore the hardware driver that the shared setup replaces.
+        const sandbox = sinon.createSandbox();
+        afterEach(() => sandbox.restore());
+
+        function stubVideo() {
+          return sandbox.stub(app.get("cameraManager") as CameraManager, "openTimelapseVideoAsync");
+        }
+
+        it("should return 200 and the video of the requested days", async () => {
+          const openStub = stubVideo().resolves({
+            status: "ready",
+            stream: Readable.from([Buffer.from("video")]),
+            bytes: 5,
+            firstDay: "2026-03-01",
+            lastDay: "2026-03-02",
+          });
+
+          const response = await request(server)
+            .get(videoUrl)
+            .query({ from: "2026-03-01", to: "2026-03-31" })
+            .buffer()
+            .expect(200)
+            .expect("Content-Type", "video/mp4")
+            .expect("Content-Length", "5")
+            .expect(
+              "Content-Disposition",
+              "attachment; filename=timelapse_2026-03-01_2026-03-02.mp4",
+            );
+
+          validateRequestIdHeader(response);
+          assert.isTrue(
+            openStub.calledOnceWithExactly(1, { from: "2026-03-01", to: "2026-03-31" }),
+          );
+        });
+
+        it("should return 404 when no day in the range has a video", async () => {
+          const response = await request(server)
+            .get(videoUrl)
+            .query({ from: "1999-01-01", to: "1999-01-02" })
+            .expect(404);
+          validateMiddlewareValues(response);
+        });
+
+        it("should return 400 for an invalid camera or date range", async () => {
+          await request(server).get("/api/v2/camera/zero/timelapse/video").expect(400);
+          await request(server).get(videoUrl).query({ to: "2026-02-30" }).expect(400);
+          await request(server)
+            .get(videoUrl)
+            .query({ from: "2026-03-02", to: "2026-03-01" })
+            .expect(400);
+        });
+
+        it("should return 409 while a video is being prepared", async () => {
+          stubVideo().resolves({ status: "busy" });
+          await request(server).get(videoUrl).expect(409);
+        });
+
+        it("should return 500 when the video cannot be joined", async () => {
+          stubVideo().rejects(new Error("ffmpeg exited with code 1"));
+          const response = await request(server).get(videoUrl).expect(500);
+          assert.deepEqual(response.body.error.details, ["Could not create the timelapse video"]);
+        });
+      });
+    });
+
+    describe("Days", () => {
+      describe("GET", () => {
+        const sandbox = sinon.createSandbox();
+        afterEach(() => sandbox.restore());
+
+        it("should return 200 and the days with images", async () => {
+          const response = await request(server).get("/api/v2/camera/1/timelapse/days").expect(200);
+
+          validateMiddlewareValues(response);
+          const days = response.body["content"].data as { day: string; video: string }[];
+          assert.isNotEmpty(days);
+          for (const { day, video } of days) {
+            assert.match(day, /^\d{4}-\d{2}-\d{2}$/);
+            assert.include(["ready", "pending", "recording"], video);
+          }
+        });
+
+        it("should return 400 for an invalid camera, and 404 for an unknown one", async () => {
+          await request(server).get("/api/v2/camera/zero/timelapse/days").expect(400);
+          await request(server).get("/api/v2/camera/999999/timelapse/days").expect(404);
+        });
+
+        it("should return 500 when the days cannot be read", async () => {
+          sandbox
+            .stub(app.get("cameraManager") as CameraManager, "getTimelapseDaysAsync")
+            .rejects(new Error("unreadable"));
+          await request(server).get("/api/v2/camera/1/timelapse/days").expect(500);
+        });
+      });
+    });
+
     describe("Clear All Images", () => {
       describe("DELETE", () => {
         it("should return 200 and clear all timelapse images", async () => {

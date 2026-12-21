@@ -16,6 +16,7 @@ import { SDBTimeCondition } from "@sproot/database/SDBTimeCondition";
 import { SDBWeekdayCondition } from "@sproot/database/SDBWeekdayCondition";
 import { SDBOutputAction } from "@sproot/database/SDBOutputAction";
 import { SDBCameraSettings } from "@sproot/database/SDBCameraSettings";
+import { TimelapseDay } from "@sproot/common/camera/TimelapseDay";
 import { SDBDeviceZone } from "@sproot/database/SDBDeviceZone";
 import { AvailableDevice } from "@sproot/outputs/AvailableDevice";
 import { ReadingType } from "@sproot/sensors/ReadingType";
@@ -1552,28 +1553,29 @@ export async function testCameraHealthAsync(
   return (json as SuccessResponse).content?.data as CameraHealthTestResult;
 }
 
-const ARCHIVE_FRAME_LIFETIME_MS = 10 * 60 * 1000;
+const DOWNLOAD_FRAME_LIFETIME_MS = 10 * 60 * 1000;
 
 /**
- * Starts a timelapse archive download in a hidden frame. A download never loads a document into the
+ * Starts a timelapse download in a hidden frame. A download never loads a document into the
  * frame, so a load event means the server answered with an error, which is passed to `onError`.
  */
-export function downloadTimelapseArchive(
+export function downloadTimelapse(
   cameraId: number,
+  kind: "archive" | "video",
   range: { from?: string; to?: string },
   onError: (message: string) => void,
 ) {
   const query = new URLSearchParams(range).toString();
   const iframe = document.createElement("iframe");
   iframe.style.display = "none";
-  iframe.src = `${SERVER_URL}/api/v2/camera/${cameraId}/timelapse/archive${query ? `?${query}` : ""}`;
+  iframe.src = `${SERVER_URL}/api/v2/camera/${cameraId}/timelapse/${kind}${query ? `?${query}` : ""}`;
 
   const removalTimer = setTimeout(
     () => iframe.remove(),
-    ARCHIVE_FRAME_LIFETIME_MS,
+    DOWNLOAD_FRAME_LIFETIME_MS,
   );
   iframe.onload = () => {
-    const fallback = "Failed to download the timelapse archive.";
+    const fallback = `Failed to download the timelapse ${kind}.`;
     let message = fallback;
     try {
       const text = iframe.contentDocument?.body.textContent ?? "";
@@ -1586,6 +1588,23 @@ export function downloadTimelapseArchive(
     onError(message);
   };
   document.body.appendChild(iframe);
+}
+
+export async function getTimelapseDaysAsync(
+  cameraId: number,
+): Promise<TimelapseDay[]> {
+  const response = await fetch(
+    `${SERVER_URL}/api/v2/camera/${cameraId}/timelapse/days`,
+    {
+      method: "GET",
+      headers: {},
+      mode: "cors",
+    },
+  );
+  if (!response.ok) {
+    throw new Error("Failed to load the timelapse days.");
+  }
+  return readDataAsync(response);
 }
 
 export async function getLivestreamAsync(cameraId: number) {

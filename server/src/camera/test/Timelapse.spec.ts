@@ -271,6 +271,28 @@ describe("Timelapse.ts tests", function () {
     ]);
   });
 
+  it("should report the day being captured, by the date its window started", function () {
+    using timelapse = new Timelapse(testAddImageFunctionAsync, logger);
+    const settings = {
+      name: "testCamera",
+      timelapseEnabled: true,
+      timelapseInterval: 60,
+      timelapseStartTime: "21:00",
+      timelapseEndTime: "09:00",
+    } as SDBCameraSettings;
+    timelapse.updateSettings(settings);
+
+    assert.equal(timelapse.getOpenDay(new Date(2025, 4, 26, 21, 0)), "2025-05-26");
+    assert.equal(timelapse.getOpenDay(new Date(2025, 4, 27, 8, 59)), "2025-05-26");
+    assert.isNull(timelapse.getOpenDay(new Date(2025, 4, 27, 9, 1)));
+
+    timelapse.updateSettings({ ...settings, timelapseStartTime: null, timelapseEndTime: null });
+    assert.equal(timelapse.getOpenDay(new Date(2025, 4, 27, 9, 1)), "2025-05-27");
+
+    timelapse.updateSettings({ ...settings, timelapseEnabled: false });
+    assert.isNull(timelapse.getOpenDay(new Date(2025, 4, 26, 22, 0)));
+  });
+
   it("should stop capturing when disabled", async function () {
     const addImageSpy = sinon.spy(testAddImageFunctionAsync);
     const waitForCallCountAsync = async (expectedCount: number) => {

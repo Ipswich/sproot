@@ -17,6 +17,7 @@ export const OUTPUT_STATE_CHANGE_SPAN = "output.state.change";
 export const ESP32_REQUEST_SPAN = "esp32.request";
 export const ESP32_FIRMWARE_UPDATE_SPAN = "esp32.firmware.update";
 export const CAMERA_TIMELAPSE_CAPTURE_SPAN = "camera.timelapse.capture";
+export const CAMERA_TIMELAPSE_ENCODE_SPAN = "camera.timelapse.encode";
 export const AUTOMATION_EVALUATION_SPAN = "automation.evaluation";
 export const AUTOMATION_STATE_CHANGE_SPAN = "automation.state.change";
 export const AUTOMATION_CONDITION_EVENT = "automation.condition";

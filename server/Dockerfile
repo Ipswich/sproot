@@ -1,3 +1,9 @@
+# Runs on the build machine's architecture and compiles for the image's.
+FROM --platform=$BUILDPLATFORM debian:trixie-slim AS ffmpeg
+ARG TARGETARCH
+COPY server/scripts/build-ffmpeg.sh /build-ffmpeg.sh
+RUN sh /build-ffmpeg.sh "$TARGETARCH"
+
 FROM node:26.15.1-trixie-slim AS build
 
 ENV DEBIAN_FRONTEND=noninteractive
@@ -30,6 +36,7 @@ COPY --from=build /sproot/common/dist /sproot/common/dist
 COPY --from=build /sproot/server/dist /sproot/server/dist
 COPY --from=build /sproot/server/static /sproot/server/static
 COPY --from=build /sproot/api_spec /sproot/api_spec
+COPY --from=ffmpeg /ffmpeg /usr/local/bin/ffmpeg
 
 # Install PostgreSQL client
 ENV DEBIAN_FRONTEND=noninteractive

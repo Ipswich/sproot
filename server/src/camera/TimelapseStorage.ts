@@ -56,6 +56,18 @@ class TimelapseStorage {
       .sort();
   }
 
+  /** Oldest first. A day whose captures all failed has a directory but no images. */
+  async getDaysWithImagesAsync(): Promise<string[]> {
+    const days: string[] = [];
+    for (const day of await this.getDayNamesAsync()) {
+      const files = await fs.promises.readdir(path.join(this.#directory, day));
+      if (files.some((file) => file.endsWith(".jpg"))) {
+        days.push(day);
+      }
+    }
+    return days;
+  }
+
   async countAddedImageAsync(imagePath: string): Promise<void> {
     try {
       const { size } = await fs.promises.stat(imagePath);

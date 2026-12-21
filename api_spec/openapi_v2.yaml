@@ -8888,6 +8888,163 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /api/v2/camera/{cameraId}/timelapse/video:
+    get:
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Camera"
+      summary: Download the timelapse video.
+      description: >
+        Joins the camera's daily timelapse videos into one MP4. Days that are still getting images, or
+        whose video has not been generated yet, are left out.
+      parameters:
+        - in: path
+          name: cameraId
+          required: true
+          description: "Camera Id"
+          schema:
+            type: integer
+            minimum: 1
+        - in: query
+          name: from
+          required: false
+          description: "First day to include (YYYY-MM-DD), in the server's time zone. A day is the date its capture window started."
+          schema:
+            type: string
+            pattern: '^\d{4}-\d{2}-\d{2}$'
+            example: "2026-03-01"
+        - in: query
+          name: to
+          required: false
+          description: "Last day to include (YYYY-MM-DD), in the server's time zone. A day is the date its capture window started."
+          schema:
+            type: string
+            pattern: '^\d{4}-\d{2}-\d{2}$'
+            example: "2026-03-31"
+      responses:
+        200:
+          description: "Success"
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            Content-Disposition:
+              description: "Indicates that the content is a file attachment."
+              schema:
+                type: string
+                example: 'attachment; filename=timelapse_2026-03-01_2026-03-31.mp4'
+          content:
+            video/mp4:
+              schema:
+                type: string
+                format: binary
+        400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Bad request"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "No videos in the date range"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        409:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "The camera's video is already being prepared, or its images are being cleaned up"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        500:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Internal server error"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/v2/camera/{cameraId}/timelapse/days:
+    get:
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Camera"
+      summary: List the days with timelapse images.
+      description: Lists the camera's days with timelapse images, oldest first, and the state of each day's video.
+      parameters:
+        - in: path
+          name: cameraId
+          required: true
+          description: "Camera Id"
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        200:
+          description: "Success"
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiResponse"
+                  - type: object
+                    required:
+                      - "content"
+                    properties:
+                      content:
+                        type: object
+                        required:
+                          - "data"
+                        properties:
+                          data:
+                            type: array
+                            items:
+                              $ref: "#/components/schemas/TimelapseDay"
+        400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Bad request"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Camera not found"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        500:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Internal server error"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /api/v2/camera/test/latest-image:
     get:
       security:
@@ -11770,6 +11927,22 @@ paths:
 
 components:
   schemas:
+    TimelapseDay:
+      type: object
+      required:
+        - "day"
+        - "video"
+      properties:
+        day:
+          type: string
+          description: "The date the day's capture window started (YYYY-MM-DD), in the server's time zone."
+          example: "2026-03-01"
+        video:
+          type: string
+          description: >
+            `ready` when the day has a video, `pending` when it is waiting for one, and `recording`
+            while the day is still getting images.
+          enum: ["ready", "pending", "recording"]
     ApiResponse:
       description: >
         A generic response object that is returned by all API endpoints. Contains a status code, 
