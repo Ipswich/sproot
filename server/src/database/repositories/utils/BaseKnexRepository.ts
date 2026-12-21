@@ -545,6 +545,17 @@ export abstract class BaseKnexRepository {
   ): Promise<void> {
     await this.validateBackupArchiveAsync(inputFile, logger);
 
+    // The restore hooks are functions of the extension, which a new database does not have.
+    await this.psqlWithParamsAsync(
+      host,
+      port,
+      user,
+      password,
+      "CREATE EXTENSION IF NOT EXISTS timescaledb;",
+      {},
+      logger,
+      databaseName,
+    );
     await this.runTimescaleHookAsync(
       host,
       port,
