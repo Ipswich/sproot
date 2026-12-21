@@ -14,6 +14,7 @@ import { Events } from "../eventbus/events/Events";
 import { TimelapseArchiveResult, TimelapseDateRange } from "./TimelapseArchive";
 import { TimelapseVideoResult } from "./TimelapseVideos";
 import { isFfmpegInstalledAsync } from "./Ffmpeg";
+import CameraFileCleanup from "./CameraFileCleanup";
 import { TimelapseDay } from "@sproot/common/camera/TimelapseDay";
 import { TimeExpressionResolver } from "../automation/conditions/TimeExpressionResolver";
 
@@ -37,7 +38,7 @@ class CameraManager {
   #managedCameras = new Map<number, ManagedCamera>();
   #isUpdating: boolean = false;
   #latestImageCronJob: CronJob;
-  #cameraMaintenanceCronJob: CronJob;
+  #fileCleanup: CameraFileCleanup;
   #closedWindowCronJob: CronJob;
   #videoEncoding: Promise<void> | null = null;
   #videoEncodingAbort = new AbortController();
@@ -72,6 +73,7 @@ class CameraManager {
     this.#cameraRepository = cameraRepository;
     this.#logger = logger;
     this.#timeExpressionResolver = timeExpressionResolver;
+    this.#fileCleanup = new CameraFileCleanup(logger);
     this.#latestImageCronJob = new CronJob(
       CRON.EVERY_SECOND,
       async () => {
@@ -86,21 +88,6 @@ class CameraManager {
       undefined,
       undefined,
       (err: unknown) => this.#logger.error("Latest image cron error", { err }),
-    );
-    this.#cameraMaintenanceCronJob = new CronJob(
-      CRON.EVERY_HOUR,
-      async () => {
-        await this.runCameraMaintenanceAsync();
-      },
-      undefined,
-      true,
-      undefined,
-      null,
-      true,
-      undefined,
-      undefined,
-      undefined,
-      (err: unknown) => this.#logger.error("Camera maintenance cron error", { err }),
     );
 
     this.#closedWindowCronJob = new CronJob(
@@ -238,6 +225,14 @@ class CameraManager {
     cameraSettings: Omit<SDBCameraSettings, "id">,
   ): Promise<SDBCameraSettings> {
     const id = await this.#cameraRepository.addAsync(cameraSettings);
+    try {
+      await this.#fileCleanup.setAsideAsync(id);
+    } catch (err) {
+      this.#logger.error("Failed to move files left by an earlier camera", {
+        "sproot.camera.id": id,
+        err,
+      });
+    }
     await this.#eventBus.publishAsync(new CameraSettingsModifiedEvent({}));
     return {
       ...cameraSettings,
@@ -266,7 +261,22 @@ class CameraManager {
 
     await this.#cameraRepository.deleteAsync(cameraId);
     await this.#eventBus.publishAsync(new CameraSettingsModifiedEvent({}));
+    try {
+      await this.#fileCleanup.discardAsync(cameraId);
+    } catch (err) {
+      this.#logger.error("Failed to remove a deleted camera's files", {
+        "sproot.camera.id": cameraId,
+        err,
+      });
+    }
     return true;
+  }
+
+  /** Applies image retention, starts encoding videos, and removes files without a camera. */
+  async runScheduledMaintenanceAsync(): Promise<void> {
+    await this.runCameraMaintenanceAsync();
+    const cameras = await this.#cameraRepository.getAllAsync();
+    await this.#fileCleanup.runAsync(cameras.map(({ id }) => id));
   }
 
   async regenerateAsync(): Promise<this> {
@@ -342,7 +352,6 @@ class CameraManager {
     this.#disposed = true;
     this.#listenerCleanupFunction();
     await this.#latestImageCronJob.stop();
-    await this.#cameraMaintenanceCronJob.stop();
     await this.#closedWindowCronJob.stop();
     this.#videoEncodingAbort.abort();
     await this.#videoEncoding;
@@ -502,10 +511,7 @@ class CameraManager {
   /** The most recent day without a video, so a new day does not wait for a backlog of old ones. */
   async #getNextPendingVideoAsync(attempted: Set<string>): Promise<PendingVideo | null> {
     let latest: PendingVideo | null = null;
-    for (const [cameraId, { settings, imageCapture }] of this.#managedCameras) {
-      if (!settings.enabled) {
-        continue;
-      }
+    for (const [cameraId, { imageCapture }] of this.#managedCameras) {
       for (const { day, video } of await imageCapture.getTimelapseDaysAsync()) {
         const isCandidate = video === "pending" && !attempted.has(getVideoKey(cameraId, day));
         if (isCandidate && (latest === null || day > latest.day)) {

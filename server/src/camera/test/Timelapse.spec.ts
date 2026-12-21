@@ -88,6 +88,7 @@ describe("Timelapse.ts tests", function () {
     // Enable capturing every 5 minutes
     timelapse.updateSettings({
       name: "testCamera",
+      enabled: true,
       timelapseEnabled: true,
       timelapseInterval: 5,
       timelapseStartTime: null,
@@ -114,6 +115,7 @@ describe("Timelapse.ts tests", function () {
     // Set timelapse to run every 1 minute, but only between 12:00 and 12:10
     timelapse.updateSettings({
       name: "testCamera",
+      enabled: true,
       timelapseEnabled: true,
       timelapseInterval: 1,
       timelapseStartTime: "12:00",
@@ -142,6 +144,7 @@ describe("Timelapse.ts tests", function () {
     // Initially allow captures between 12:00 and 12:10
     timelapse.updateSettings({
       name: "testCamera",
+      enabled: true,
       timelapseEnabled: true,
       timelapseInterval: 1,
       timelapseStartTime: "12:00",
@@ -156,6 +159,7 @@ describe("Timelapse.ts tests", function () {
     // Update to only allow captures between 12:30 and 12:40
     timelapse.updateSettings({
       name: "testCamera",
+      enabled: true,
       timelapseEnabled: true,
       timelapseInterval: 1,
       timelapseStartTime: "12:30",
@@ -178,6 +182,7 @@ describe("Timelapse.ts tests", function () {
 
     timelapse.updateSettings({
       name: "testCamera",
+      enabled: true,
       timelapseEnabled: true,
       timelapseInterval: 1,
       timelapseStartTime: null,
@@ -190,6 +195,7 @@ describe("Timelapse.ts tests", function () {
 
     timelapse.updateSettings({
       name: "testCamera",
+      enabled: true,
       timelapseEnabled: true,
       timelapseInterval: 1,
       timelapseStartTime: "11:00",
@@ -201,6 +207,7 @@ describe("Timelapse.ts tests", function () {
 
     timelapse.updateSettings({
       name: "testCamera",
+      enabled: true,
       timelapseEnabled: true,
       timelapseInterval: 1,
       timelapseStartTime: null,
@@ -228,6 +235,7 @@ describe("Timelapse.ts tests", function () {
 
     timelapse.updateSettings({
       name: "testCamera",
+      enabled: true,
       timelapseEnabled: true,
       timelapseInterval: 5,
       timelapseStartTime: null,
@@ -252,6 +260,7 @@ describe("Timelapse.ts tests", function () {
     clock.setSystemTime(new Date(2025, 4, 26, 22, 30));
     timelapse.updateSettings({
       name: "testCamera",
+      enabled: true,
       timelapseEnabled: true,
       timelapseInterval: 60,
       timelapseStartTime: "21:00",
@@ -271,10 +280,37 @@ describe("Timelapse.ts tests", function () {
     ]);
   });
 
+  it("should not capture while the camera is disabled", async function () {
+    const addImageSpy = sinon.spy(testAddImageFunctionAsync);
+    using timelapse = new Timelapse(addImageSpy, logger);
+    const settings = {
+      name: "testCamera",
+      enabled: false,
+      timelapseEnabled: true,
+      timelapseInterval: 5,
+      timelapseStartTime: null,
+      timelapseEndTime: null,
+    } as SDBCameraSettings;
+    timelapse.updateSettings(settings);
+    await clock.tickAsync(30 * 60 * 1000);
+    assert.equal(addImageSpy.callCount, 0);
+
+    timelapse.updateSettings({ ...settings, enabled: true });
+    await clock.tickAsync(5 * 60 * 1000);
+    await waitForCallCountAsync(addImageSpy, 1);
+    await new Promise((resolve) => setImmediate(resolve));
+
+    timelapse.updateSettings(settings);
+    await clock.tickAsync(30 * 60 * 1000);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(addImageSpy.callCount, 1);
+  });
+
   it("should report the day being captured, by the date its window started", function () {
     using timelapse = new Timelapse(testAddImageFunctionAsync, logger);
     const settings = {
       name: "testCamera",
+      enabled: true,
       timelapseEnabled: true,
       timelapseInterval: 60,
       timelapseStartTime: "21:00",
@@ -290,6 +326,9 @@ describe("Timelapse.ts tests", function () {
     assert.equal(timelapse.getOpenDay(new Date(2025, 4, 27, 9, 1)), "2025-05-27");
 
     timelapse.updateSettings({ ...settings, timelapseEnabled: false });
+    assert.isNull(timelapse.getOpenDay(new Date(2025, 4, 26, 22, 0)));
+
+    timelapse.updateSettings({ ...settings, enabled: false });
     assert.isNull(timelapse.getOpenDay(new Date(2025, 4, 26, 22, 0)));
   });
 
@@ -313,6 +352,7 @@ describe("Timelapse.ts tests", function () {
     // Start capturing
     timelapse.updateSettings({
       name: "testCamera",
+      enabled: true,
       timelapseEnabled: true,
       timelapseInterval: 2,
       timelapseStartTime: null,
@@ -358,6 +398,7 @@ describe("Timelapse.ts tests", function () {
     // Start with 5 minute interval
     timelapse.updateSettings({
       name: "testCamera",
+      enabled: true,
       timelapseEnabled: true,
       timelapseInterval: 5,
       timelapseStartTime: null,
@@ -372,6 +413,7 @@ describe("Timelapse.ts tests", function () {
     // Change to 2 minute interval
     timelapse.updateSettings({
       name: "testCamera",
+      enabled: true,
       timelapseEnabled: true,
       timelapseInterval: 2,
       timelapseStartTime: null,
@@ -395,6 +437,7 @@ describe("Timelapse.ts tests", function () {
 
     timelapse.updateSettings({
       name: "testCamera",
+      enabled: true,
       timelapseEnabled: true,
       timelapseInterval: null,
       timelapseStartTime: null,
@@ -409,6 +452,7 @@ describe("Timelapse.ts tests", function () {
     // Update to a valid interval
     timelapse.updateSettings({
       name: "testCamera",
+      enabled: true,
       timelapseEnabled: true,
       timelapseInterval: 2,
       timelapseStartTime: null,
@@ -421,6 +465,7 @@ describe("Timelapse.ts tests", function () {
 
     timelapse.updateSettings({
       name: "testCamera",
+      enabled: true,
       timelapseEnabled: true,
       timelapseInterval: null,
       timelapseStartTime: null,
@@ -439,6 +484,7 @@ describe("Timelapse.ts tests", function () {
     // Start with first camera name
     timelapse.updateSettings({
       name: "camera1",
+      enabled: true,
       timelapseEnabled: true,
       timelapseInterval: 1,
       timelapseStartTime: null,
@@ -453,6 +499,7 @@ describe("Timelapse.ts tests", function () {
     // Update camera name
     timelapse.updateSettings({
       name: "camera2",
+      enabled: true,
       timelapseEnabled: true,
       timelapseInterval: 1,
       timelapseStartTime: null,
@@ -471,6 +518,7 @@ describe("Timelapse.ts tests", function () {
 
     timelapse.updateSettings({
       name: "testCamera",
+      enabled: true,
       timelapseEnabled: true,
       timelapseInterval: 1,
       timelapseStartTime: null,
@@ -494,6 +542,7 @@ describe("Timelapse.ts tests", function () {
     using timelapse = new Timelapse(erroringAddFunctionAsync, logger);
     timelapse.updateSettings({
       name: "testCamera",
+      enabled: true,
       timelapseEnabled: true,
       timelapseInterval: 1,
       timelapseStartTime: null,
@@ -514,6 +563,7 @@ describe("Timelapse.ts tests", function () {
     let telemetry: InMemoryTelemetry;
     const settings = {
       name: "testCamera",
+      enabled: true,
       timelapseEnabled: true,
       timelapseInterval: 1,
       timelapseStartTime: null,

@@ -706,6 +706,11 @@ export default function CameraSettingsAccordionItem() {
                                   await deleteMutation.mutateAsync(draft);
                                 }}
                                 loading={isDeleting}
+                                confirmLabel={
+                                  draft.id
+                                    ? "Delete camera and its images"
+                                    : "Confirm"
+                                }
                               >
                                 Delete
                               </ConfirmDeleteButton>

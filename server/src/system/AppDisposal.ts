@@ -30,6 +30,7 @@ async function disposeOnceAsync(app: Express): Promise<void> {
   await app.get(DI_KEYS.AutomationsCronJob)?.stop();
   await app.get(DI_KEYS.BackupCronJob)?.stop();
   await app.get(DI_KEYS.HistoryPurgeCronJob)?.stop();
+  await app.get(DI_KEYS.CameraMaintenanceCronJob)?.stop();
   await app.get(DI_KEYS.NotificationHistoryPurgeCronJob)?.stop();
   await app.get(DI_KEYS.NotificationDeliveryCronJob)?.stop();
   await app.get(DI_KEYS.NotificationHeartbeatCronJob)?.stop();

@@ -22,6 +22,7 @@ class ImageCapture {
   #storage: TimelapseStorage;
   #logger: winston.Logger;
   #isRemovingImages: boolean = false;
+  #isDisposed: boolean = false;
 
   constructor(
     cameraIdOrLogger: number | winston.Logger,
@@ -91,6 +92,12 @@ class ImageCapture {
           "sproot.camera.upstream.status_code": response.status,
           "sproot.camera.image.path": path.join(directory, fileName),
         });
+        return false;
+      }
+
+      // The camera can be deleted during the request, and this would create its directory again.
+      if (this.#isDisposed) {
+        await response.body.cancel();
         return false;
       }
 
@@ -209,6 +216,7 @@ class ImageCapture {
   }
 
   [Symbol.dispose](): void {
+    this.#isDisposed = true;
     this.#timelapse[Symbol.dispose]();
   }
 }

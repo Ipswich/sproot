@@ -89,6 +89,19 @@ describe("ImageCapture.ts tests", () => {
       assert.ok((mockLogger.info as sinon.SinonSpy).firstCall.args[0].includes("Image captured"));
     });
 
+    it("should not save an image that arrives after the camera is disposed", async () => {
+      fetchStub.callsFake(async () => {
+        imageCapture[Symbol.dispose]();
+        return new Response("late image");
+      });
+
+      const saved = await imageCapture.captureImageAsync("test.jpg", "http://camera.url", {});
+
+      assert.strictEqual(saved, false);
+
+      assert.strictEqual(fs.existsSync(getCameraImageDirectory(1)), false);
+    });
+
     it("should handle fetch errors gracefully", async () => {
       const savedFilePath = path.join(tempDir, "test.jpg");
       fetchStub.rejects(new Error("Network error"));
@@ -186,6 +199,7 @@ describe("ImageCapture.ts tests", () => {
         capture.updateTimelapseSettings({
           id: 2,
           name: "cam",
+          enabled: true,
           timelapseEnabled: true,
           timelapseInterval: 1,
           timelapseStartTime: null,

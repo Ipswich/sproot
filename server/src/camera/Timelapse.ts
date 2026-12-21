@@ -63,10 +63,11 @@ class Timelapse implements Disposable {
       this.scheduleNextExecution();
     }
 
-    if (this.#enabled && !settings.timelapseEnabled) {
+    const isEnabled = settings.enabled && settings.timelapseEnabled;
+    if (this.#enabled && !isEnabled) {
       this.#enabled = false;
       this.stop();
-    } else if (!this.#enabled && settings.timelapseEnabled) {
+    } else if (!this.#enabled && isEnabled) {
       this.#enabled = true;
       this.start();
     }

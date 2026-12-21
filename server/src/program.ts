@@ -38,6 +38,7 @@ import {
   createAutomationsCronJob,
   createBackupCronJob,
   createHistoryPurgeCronJob,
+  createCameraMaintenanceCronJob,
   createNotificationDeliveryCronJob,
   createNotificationHeartbeatCronJob,
   createNotificationHistoryPurgeCronJob,
@@ -278,6 +279,8 @@ async function initializeServicesAsync(
     logger,
   );
   app.set(DI_KEYS.HistoryPurgeCronJob, historyPurgeCronJob);
+
+  app.set(DI_KEYS.CameraMaintenanceCronJob, createCameraMaintenanceCronJob(cameraManager, logger));
 
   app.set(
     DI_KEYS.NotificationHistoryPurgeCronJob,
