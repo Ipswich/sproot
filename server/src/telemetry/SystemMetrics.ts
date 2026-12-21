@@ -13,6 +13,9 @@ export const DB_CONNECTION_PENDING_CREATES_METRIC = "sproot.db.client.connection
 export const TIMELAPSE_IMAGES_METRIC = "sproot.timelapse.images";
 export const TIMELAPSE_ARCHIVE_SIZE_METRIC = "sproot.timelapse.archive.size";
 export const TIMELAPSE_GENERATION_DURATION_METRIC = "sproot.timelapse.generation.duration";
+export const BACKUP_SIZE_METRIC = "sproot.backup.size";
+export const BACKUP_LAST_SUCCESS_TIME_METRIC = "sproot.backup.last_success.time";
+export const BACKUP_GENERATION_DURATION_METRIC = "sproot.backup.generation.duration";
 export const SUBCONTROLLER_CONNECTION_STATE_METRIC = "sproot.subcontroller.connection.state";
 export const SUBCONTROLLER_FIRMWARE_METRIC = "sproot.subcontroller.firmware";
 
@@ -39,6 +42,8 @@ export type SystemStatusSource = {
   getTimelapseImageCount(): number;
   getTimelapseArchiveSizeBytesAsync(): Promise<number>;
   getLastTimelapseGenerationSeconds(): number | null;
+  getLatestBackupAsync(): Promise<{ sizeBytes: number; completedAt: Date } | null>;
+  getLastBackupGenerationSeconds(): number | null;
 };
 
 /**
@@ -89,6 +94,18 @@ export function observeSystemStatus(source: SystemStatusSource): () => void {
       unit: "s",
     },
   );
+  const backupSize = meter.createObservableGauge(BACKUP_SIZE_METRIC, {
+    description: "Size of the newest backup.",
+    unit: "By",
+  });
+  const backupLastSuccessTime = meter.createObservableGauge(BACKUP_LAST_SUCCESS_TIME_METRIC, {
+    description: "When the newest backup was completed, as a Unix timestamp.",
+    unit: "s",
+  });
+  const backupGenerationDuration = meter.createObservableGauge(BACKUP_GENERATION_DURATION_METRIC, {
+    description: "Time the most recent successful backup took to generate.",
+    unit: "s",
+  });
 
   const observables = [
     databaseSize,
@@ -98,6 +115,9 @@ export function observeSystemStatus(source: SystemStatusSource): () => void {
     timelapseImages,
     timelapseArchiveSize,
     timelapseGenerationDuration,
+    backupSize,
+    backupLastSuccessTime,
+    backupGenerationDuration,
     databaseJobRuns,
     filesystemUsage,
   ];
@@ -120,18 +140,28 @@ export function observeSystemStatus(source: SystemStatusSource): () => void {
     if (generationSeconds != null) {
       result.observe(timelapseGenerationDuration, generationSeconds);
     }
+    const backupSeconds = source.getLastBackupGenerationSeconds();
+    if (backupSeconds != null) {
+      result.observe(backupGenerationDuration, backupSeconds);
+    }
 
-    const [databaseBytes, archiveBytes, jobRuns, filesystem] = await Promise.allSettled([
-      source.getDatabaseSizeBytesAsync(),
-      source.getTimelapseArchiveSizeBytesAsync(),
-      source.getDatabaseJobRunsAsync(),
-      source.getFilesystemUsageAsync(),
-    ]);
+    const [databaseBytes, archiveBytes, jobRuns, filesystem, latestBackup] =
+      await Promise.allSettled([
+        source.getDatabaseSizeBytesAsync(),
+        source.getTimelapseArchiveSizeBytesAsync(),
+        source.getDatabaseJobRunsAsync(),
+        source.getFilesystemUsageAsync(),
+        source.getLatestBackupAsync(),
+      ]);
     if (databaseBytes.status === "fulfilled") {
       result.observe(databaseSize, databaseBytes.value);
     }
     if (archiveBytes.status === "fulfilled") {
       result.observe(timelapseArchiveSize, archiveBytes.value);
+    }
+    if (latestBackup.status === "fulfilled" && latestBackup.value != null) {
+      result.observe(backupSize, latestBackup.value.sizeBytes);
+      result.observe(backupLastSuccessTime, latestBackup.value.completedAt.getTime() / 1000);
     }
     if (jobRuns.status === "fulfilled") {
       for (const job of jobRuns.value) {

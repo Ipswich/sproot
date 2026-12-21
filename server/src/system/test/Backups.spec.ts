@@ -1,4 +1,5 @@
 import { Backups } from "../../system/Backups";
+import { ISystemRepository } from "../../database/repositories/system/ISystemRepository";
 import winston from "winston";
 import { assert } from "chai";
 import sinon from "sinon";
@@ -45,6 +46,82 @@ describe("Backups.ts", () => {
       assert.isNotNull(result);
       assert.equal(result!.name, "test-backup-file.sproot");
       assert.equal(result!.size, fs.statSync(tempFile).size);
+    });
+  });
+
+  describe("getLatestAsync", () => {
+    let directory: string;
+
+    beforeEach(async () => {
+      directory = await mkdtemp(path.join(tmpdir(), "test-backup-"));
+    });
+
+    afterEach(async () => {
+      await fs.promises.rm(directory, { recursive: true, force: true });
+    });
+
+    async function writeFileAsync(name: string, contents: string, modifiedAt: Date) {
+      const file = path.join(directory, name);
+      await fs.promises.writeFile(file, contents);
+      await fs.promises.utimes(file, modifiedAt, modifiedAt);
+    }
+
+    it("should return the size and time of the newest completed backup", async () => {
+      const newest = new Date("2026-12-20T00:01:00Z");
+      await writeFileAsync("old.sproot", "a much older backup", new Date("2026-12-19T00:01:00Z"));
+      await writeFileAsync("new.sproot", "newest", newest);
+      await writeFileAsync("next.sproot.partial", "partial", new Date("2026-12-21T00:00:30Z"));
+
+      assert.deepEqual(await Backups.getLatestAsync(directory), {
+        sizeBytes: 6,
+        completedAt: newest,
+      });
+    });
+
+    it("should return null when there is no backup or no directory", async () => {
+      assert.isNull(await Backups.getLatestAsync(directory));
+      assert.isNull(await Backups.getLatestAsync(path.join(directory, "missing")));
+    });
+  });
+
+  describe("lastGenerationSeconds", () => {
+    let clock: sinon.SinonFakeTimers;
+
+    beforeEach(() => {
+      clock = sinon.useFakeTimers({ toFake: ["Date"] });
+      sinon.stub(fs.promises, "mkdir").resolves();
+    });
+
+    afterEach(() => {
+      sinon.restore();
+      clock.restore();
+    });
+
+    function createRepository(backUpAsync: () => Promise<void>): ISystemRepository {
+      return { backupDatabaseAsync: backUpAsync } as unknown as ISystemRepository;
+    }
+
+    it("should be the time of the last successful backup, and keep it when one fails", async () => {
+      await Backups.createAsync(
+        createRepository(async () => {
+          clock.tick(90_500);
+        }),
+        logger,
+      );
+      assert.equal(Backups.lastGenerationSeconds, 90.5);
+
+      let error: unknown;
+      await Backups.createAsync(
+        createRepository(async () => {
+          clock.tick(1_000);
+          throw new Error("disk full");
+        }),
+        logger,
+      ).catch((e) => (error = e));
+
+      assert.equal((error as Error).message, "disk full");
+      assert.equal(Backups.lastGenerationSeconds, 90.5);
+      assert.isFalse(Backups.isGeneratingBackup);
     });
   });
 

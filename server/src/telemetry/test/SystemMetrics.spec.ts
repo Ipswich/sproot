@@ -1,6 +1,9 @@
 import { assert } from "chai";
 import * as sinon from "sinon";
 import {
+  BACKUP_GENERATION_DURATION_METRIC,
+  BACKUP_LAST_SUCCESS_TIME_METRIC,
+  BACKUP_SIZE_METRIC,
   DATABASE_JOB_RUNS_METRIC,
   DATABASE_SIZE_METRIC,
   DB_CONNECTION_COUNT_METRIC,
@@ -47,6 +50,10 @@ function createSource(overrides: Partial<SystemStatusSource> = {}) {
     getTimelapseImageCount: sinon.stub().returns(120),
     getTimelapseArchiveSizeBytesAsync: sinon.stub().resolves(4096),
     getLastTimelapseGenerationSeconds: sinon.stub().returns(42),
+    getLatestBackupAsync: sinon
+      .stub()
+      .resolves({ sizeBytes: 8192, completedAt: new Date(1_700_000_000_000) }),
+    getLastBackupGenerationSeconds: sinon.stub().returns(75),
     ...overrides,
   };
 }
@@ -170,6 +177,38 @@ describe("observeSystemStatus", () => {
 
     assert.deepEqual(await telemetry.getDataPointsAsync(TIMELAPSE_GENERATION_DURATION_METRIC), []);
     assert.equal(await getValueAsync(TIMELAPSE_IMAGES_METRIC), 120);
+  });
+
+  it("reports the newest backup and how long the last one took", async () => {
+    stopObserving = observeSystemStatus(createSource());
+
+    assert.equal(await getValueAsync(BACKUP_SIZE_METRIC), 8192);
+    assert.equal(await getValueAsync(BACKUP_LAST_SUCCESS_TIME_METRIC), 1_700_000_000);
+    assert.equal(await getValueAsync(BACKUP_GENERATION_DURATION_METRIC), 75);
+  });
+
+  it("leaves out the backup values when there is no backup", async () => {
+    stopObserving = observeSystemStatus(
+      createSource({
+        getLatestBackupAsync: sinon.stub().resolves(null),
+        getLastBackupGenerationSeconds: sinon.stub().returns(null),
+      }),
+    );
+
+    assert.deepEqual(await telemetry.getDataPointsAsync(BACKUP_SIZE_METRIC), []);
+    assert.deepEqual(await telemetry.getDataPointsAsync(BACKUP_LAST_SUCCESS_TIME_METRIC), []);
+    assert.deepEqual(await telemetry.getDataPointsAsync(BACKUP_GENERATION_DURATION_METRIC), []);
+    assert.equal(await getValueAsync(DATABASE_SIZE_METRIC), 2048);
+  });
+
+  it("still reports the other values when the newest backup fails to load", async () => {
+    stopObserving = observeSystemStatus(
+      createSource({ getLatestBackupAsync: sinon.stub().rejects(new Error("EACCES")) }),
+    );
+
+    assert.deepEqual(await telemetry.getDataPointsAsync(BACKUP_SIZE_METRIC), []);
+    assert.equal(await getValueAsync(BACKUP_GENERATION_DURATION_METRIC), 75);
+    assert.equal(await getValueAsync(DATABASE_SIZE_METRIC), 2048);
   });
 
   it("still reports the other values when the database size fails to load", async () => {
