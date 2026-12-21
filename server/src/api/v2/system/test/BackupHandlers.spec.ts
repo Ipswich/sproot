@@ -368,6 +368,26 @@ describe("BackupHandlers.ts", () => {
       assert.equal(result.timestamp, response.locals["defaultProperties"]["timestamp"]);
       assert.equal(result.requestId, response.locals["defaultProperties"]["requestId"]);
     });
+
+    it("should return 202 and handle the rejection when the backup fails later", async () => {
+      const createStub = sinon.stub(Backups, "createAsync").rejects(new Error("disk full"));
+      const unhandledRejection = sinon.stub();
+      process.on("unhandledRejection", unhandledRejection);
+      try {
+        const response = { locals: { defaultProperties: {} } } as unknown as Response;
+        const request = { app: { get: () => ({ system: {} }) } } as unknown as Request;
+
+        const result = await systemBackupCreateHandlerAsync(request, response);
+        await new Promise((resolve) => setImmediate(resolve));
+
+        assert.equal(result.statusCode, 202);
+        assert.isTrue(createStub.calledOnce);
+        assert.isTrue(unhandledRejection.notCalled);
+      } finally {
+        process.off("unhandledRejection", unhandledRejection);
+        createStub.restore();
+      }
+    });
   });
 
   describe("systemBackupCreateStatusHandlerAsync", () => {

@@ -21,4 +21,4 @@ To restore from a backup, navigate to `Settings -> System` and expand the `Backu
 
 ## Creating a backup
 
-While backups are automatically created nightly, you may want to make an unscheduled one. Navigate to `Settings -> System` and expand the `Backups` section. You'll notice a `Create` button; click this button and Sproot will create a new backup in the background, and update the backup list when its complete.
+While backups are automatically created nightly, you may want to make an unscheduled one. Navigate to `Settings -> System` and expand the `Backups` section. You'll notice a `Create` button; click this button and Sproot will create a new backup in the background, and update the backup list when it's complete. Backups are deliberately written slowly so they don't get in the way of everything else Sproot is doing, so one with a lot of historical data can take several minutes.

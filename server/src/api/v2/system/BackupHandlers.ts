@@ -134,7 +134,11 @@ export async function systemBackupCreateHandlerAsync(
 ): Promise<SuccessResponse | ErrorResponse> {
   const logger = request.app.get(DI_KEYS.Logger) as winston.Logger;
   try {
-    Backups.createAsync(request.app.get(DI_KEYS.SprootDB).system as ISystemRepository, logger);
+    // Runs past the response. createAsync logs its own failures.
+    Backups.createAsync(
+      request.app.get(DI_KEYS.SprootDB).system as ISystemRepository,
+      logger,
+    ).catch(() => undefined);
     return {
       statusCode: 202,
       content: {
