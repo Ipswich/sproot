@@ -3,6 +3,7 @@ import path from "path";
 import { Readable } from "stream";
 import winston from "winston";
 import { TimelapseDay } from "@sproot/common/camera/TimelapseDay";
+import { createTimeStampSuffix } from "@sproot/common/utility/Files";
 import { CAMERA_TIMELAPSE_ENCODE_SPAN, withRootSpanAsync } from "../telemetry/Spans";
 import { getCameraTimelapseDayDirectory, getCameraVideoDirectory } from "./CameraPaths";
 import { runFfmpegAsync } from "./Ffmpeg";
@@ -18,6 +19,7 @@ export type TimelapseVideoResult =
 const FRAMES_PER_SECOND = 30;
 const MAX_FRAME: ImageSize = { width: 1920, height: 1080 };
 const DAY_VIDEO = /^(\d{4}-\d{2}-\d{2})\.mp4$/;
+const IMAGE_TIME = /_(\d{4}-\d{2}-\d{2}-\d{2}-\d{2})\.jpg$/;
 const FRAME_SIZE_FILE = "frame-size.json";
 const ENCODING_FILE = "encoding.tmp";
 const JOIN_LIST_FILE = "join.txt";
@@ -158,10 +160,7 @@ class TimelapseVideos {
   async #encodeDayAsync(day: string, signal?: AbortSignal): Promise<void> {
     const imageDirectory = getCameraTimelapseDayDirectory(this.#cameraId, day);
     const { mtime } = await fs.promises.stat(imageDirectory);
-    const images = (await fs.promises.readdir(imageDirectory))
-      .filter((file) => file.endsWith(".jpg"))
-      .sort()
-      .map((file) => path.join(imageDirectory, file));
+    const images = await getImagesByTimeAsync(imageDirectory);
 
     await fs.promises.mkdir(this.#directory, { recursive: true });
     const { width, height } = await this.#getFrameSizeAsync(images);
@@ -174,6 +173,8 @@ class TimelapseVideos {
           ...["-framerate", String(FRAMES_PER_SECOND), "-i", "pipe:0"],
           ...["-filter_threads", "1", "-vf", createFrameFilter({ width, height })],
           ...["-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-threads", "1"],
+          // With B-frames, a video of one or two images overlaps the next one when they are joined.
+          ...["-bf", "0"],
           ...["-video_track_timescale", "30000", "-f", "mp4", encodingPath],
         ],
         {
@@ -233,6 +234,28 @@ class TimelapseVideos {
       await fs.promises.rm(joinedPath, { force: true });
     }
   }
+}
+
+/**
+ * Paths of a day's images, oldest first. Names start with the camera's name, which can change
+ * during the day, so they are ordered by the time they end with.
+ */
+async function getImagesByTimeAsync(directory: string): Promise<string[]> {
+  const files = (await fs.promises.readdir(directory)).filter((file) => file.endsWith(".jpg"));
+  const images = await Promise.all(
+    files.map(async (file) => {
+      const image = path.join(directory, file);
+      const time = IMAGE_TIME.exec(file)?.[1] ?? (await getModifiedTimeStampAsync(image));
+      return { image, sortKey: `${time}/${file}` };
+    }),
+  );
+  return images.sort((a, b) => (a.sortKey < b.sortKey ? -1 : 1)).map(({ image }) => image);
+}
+
+/** Empty when the file was removed since it was listed. */
+async function getModifiedTimeStampAsync(filePath: string): Promise<string> {
+  const stats = await fs.promises.stat(filePath).catch(() => null);
+  return stats ? createTimeStampSuffix(stats.mtime) : "";
 }
 
 /** Skips images that are empty or were removed since they were listed. */

@@ -90,9 +90,9 @@ describe("TimelapseVideos.ts tests", function () {
 
   it("encodes a day's images in order, skipping empty ones", async function () {
     const [first, second] = [createJpeg(1280, 720), createJpeg(640, 480)];
-    addImage("2026-03-01", "b.jpg", second);
-    addImage("2026-03-01", "a.jpg", first);
-    addImage("2026-03-01", "aa.jpg", Buffer.alloc(0));
+    addImage("2026-03-01", "cam_2026-03-01-08-10.jpg", second);
+    addImage("2026-03-01", "cam_2026-03-01-08-00.jpg", first);
+    addImage("2026-03-01", "cam_2026-03-01-08-05.jpg", Buffer.alloc(0));
     addImage("2026-03-01", "notes.txt");
     assert.deepEqual(await videos.getDaysAsync(null), [{ day: "2026-03-01", video: "pending" }]);
 
@@ -102,6 +102,29 @@ describe("TimelapseVideos.ts tests", function () {
     assert.isTrue(video.equals(Buffer.concat([first, second])));
     assert.deepEqual(await videos.getDaysAsync(null), [{ day: "2026-03-01", video: "ready" }]);
     assert.sameMembers(fs.readdirSync(directory()), ["2026-03-01.mp4", "frame-size.json"]);
+  });
+
+  it("orders images by the time they were taken when the camera was renamed that day", async function () {
+    const images = [createJpeg(1280, 720), createJpeg(640, 480), createJpeg(320, 240)];
+    addImage("2026-03-01", "Tent_2026-03-01-08-00.jpg", images[0]);
+    addImage("2026-03-01", "Greenhouse_2026-03-01-12-05.jpg", images[1]);
+    addImage("2026-03-01", "added-by-hand.jpg", images[2]);
+    const modified = new Date(2026, 2, 1, 18, 0);
+    const byHand = path.join(getCameraTimelapseDayDirectory(1, "2026-03-01"), "added-by-hand.jpg");
+    fs.utimesSync(byHand, modified, modified);
+
+    await videos.encodeDayAsync("2026-03-01");
+
+    const video = fs.readFileSync(path.join(directory(), "2026-03-01.mp4"));
+    assert.isTrue(video.equals(Buffer.concat(images)));
+  });
+
+  it("encodes without B-frames, which would make a very short day impossible to join", async function () {
+    addImage("2026-03-01", "a.jpg");
+
+    await videos.encodeDayAsync("2026-03-01");
+
+    assert.include(getFfmpegRuns()[0], "-bf 0 ");
   });
 
   for (const [width, height, frame] of [
