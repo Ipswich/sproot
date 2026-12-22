@@ -52,7 +52,7 @@ services:
       DEFAULT_USER_EMAIL: dev-test@example.com
       DEFAULT_USER_PASSWORD: password
       AUTHENTICATION_ENABLED: false
-      JWT_SECRET: CHANGE ME #Change this to something long and unique
+      ENCRYPTION_KEY: CHANGE ME #Change this to something long and unique
       SESSION_DURATION_MS: 259200000 #3 days
       DATABASE_HOST: 127.0.0.1
       DATABASE_PORT: 5432

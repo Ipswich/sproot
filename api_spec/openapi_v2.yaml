@@ -7872,7 +7872,7 @@ paths:
                           details:
                             items:
                               example:
-                                - "This destination's Apprise URL cannot be decrypted with the current JWT_SECRET. Re-enter it."
+                                - "This destination's Apprise URL cannot be decrypted with the current ENCRYPTION_KEY. Re-enter it."
         429:
           headers:
             X-Request-Id:
@@ -14152,7 +14152,7 @@ components:
           type: string
           enum: ["ok", "needs_reentry"]
           description: >
-            needs_reentry means the stored Apprise URL cannot be decrypted with the current JWT_SECRET
+            needs_reentry means the stored Apprise URL cannot be decrypted with the current ENCRYPTION_KEY
             and must be sent again. No messages are queued for it until then.
           example: "ok"
 

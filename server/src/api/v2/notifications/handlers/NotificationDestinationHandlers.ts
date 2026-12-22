@@ -233,7 +233,7 @@ export async function testAsync(
   }
   if (destination.appriseUrl == null) {
     return error(req, res, 409, "Conflict", [
-      "This destination's Apprise URL cannot be decrypted with the current JWT_SECRET. Re-enter it.",
+      "This destination's Apprise URL cannot be decrypted with the current ENCRYPTION_KEY. Re-enter it.",
     ]);
   }
   if (!limiter.tryAcquire()) {

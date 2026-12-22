@@ -2,6 +2,7 @@ import { Knex } from "knex";
 import { decrypt, encrypt } from "@sproot/common/utility/Crypto";
 import { SDBNotificationDestination } from "@sproot/common/database/SDBNotificationDestination";
 import { NotificationSeverity } from "@sproot/common/notifications/NotificationSeverity";
+import { getEncryptionKey } from "../../../utils/encryptionKey";
 import { BaseKnexRepository } from "../utils/BaseKnexRepository";
 import type {
   INotificationDestinationsRepository,
@@ -22,13 +23,9 @@ type NotificationDestinationRow = {
   enabled: boolean;
 };
 
-function secret(): string {
-  return process.env["JWT_SECRET"]!;
-}
-
 function decryptOrNull(value: string): string | null {
   try {
-    return decrypt(value, secret());
+    return decrypt(value, getEncryptionKey());
   } catch {
     return null;
   }
@@ -72,7 +69,7 @@ export class NotificationDestinationsRepository
   async addAsync(destination: NewNotificationDestination): Promise<number> {
     return this.insertAndGetIdAsync(TABLE, {
       name: destination.name,
-      apprise_url: encrypt(destination.appriseUrl, secret()),
+      apprise_url: encrypt(destination.appriseUrl, getEncryptionKey()),
       scheme: destination.scheme,
       min_severity: destination.minSeverity,
       max_per_hour: destination.maxPerHour,
@@ -85,7 +82,7 @@ export class NotificationDestinationsRepository
     const values: Partial<NotificationDestinationRow> = {};
     if (changes.name !== undefined) values.name = changes.name;
     if (changes.appriseUrl !== undefined) {
-      values.apprise_url = encrypt(changes.appriseUrl, secret());
+      values.apprise_url = encrypt(changes.appriseUrl, getEncryptionKey());
     }
     if (changes.scheme !== undefined) values.scheme = changes.scheme;
     if (changes.minSeverity !== undefined) values.min_severity = changes.minSeverity;

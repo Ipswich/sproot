@@ -1,7 +1,8 @@
 # These values should be changed to secure your installation
 x-database-password: &db_password "root"
 x-pgadmin-password: &pgadmin_password "root"
-x-jwt-secret: &jwt_secret "CHANGE ME"
+# Encrypts secrets stored in the database. They cannot be read after this changes.
+x-encryption-key: &encryption_key "CHANGE ME"
 # Shared by the server and the camera, which checks it when CAMERA_REQUIRE_AUTHENTICATION is "true" below.
 x-interservice-authentication-key: &interservice_authentication_key "CHANGE ME"
 
@@ -46,7 +47,7 @@ x-server-environment: &server_env
   # How long a login lasts without being used, in milliseconds. The default is 3 days.
   SESSION_DURATION_MS: "259200000"
   # Encrypts secrets stored in the database, such as notification addresses.
-  JWT_SECRET: *jwt_secret
+  ENCRYPTION_KEY: *encryption_key
   DATABASE_HOST: "127.0.0.1"
   DATABASE_PORT: "5432"
   DATABASE_USER: "postgres"
