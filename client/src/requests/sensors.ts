@@ -1,3 +1,4 @@
+import { queryOptions } from "@tanstack/react-query";
 import { ISensorBase } from "@sproot/sensors/ISensorBase";
 import { AvailableDevice } from "@sproot/outputs/AvailableDevice";
 import { ReadingType } from "@sproot/sensors/ReadingType";
@@ -6,7 +7,7 @@ import type {
   SensorDataQueryRequest,
   SensorDataQueryResponse,
 } from "./queryTypes";
-import { SERVER_URL, readDataAsync, queryBuilder } from "./api";
+import { SERVER_URL, readDataAsync, queryBuilder, requestAsync } from "./api";
 
 export async function getReadingTypesAsync(): Promise<
   Record<ReadingType, string>
@@ -24,17 +25,13 @@ export async function getReadingTypesAsync(): Promise<
 }
 
 export async function getSensorsAsync(): Promise<Record<string, ISensorBase>> {
-  const response = await fetch(`${SERVER_URL}/api/v2/sensors`, {
-    method: "GET",
-    headers: {},
-    mode: "cors",
-    // credentials: "include",
-  });
-  if (!response.ok) {
-    console.error(`Error fetching sensors: ${response}`);
-  }
-  return readDataAsync(response);
+  return requestAsync("GET", "/sensors", "Error fetching sensors");
 }
+
+export const sensorsQuery = queryOptions({
+  queryKey: ["sensors"],
+  queryFn: () => getSensorsAsync(),
+});
 
 export async function getSupportedSensorModelsAsync(): Promise<
   Record<string, string>

@@ -5,7 +5,7 @@ import { stubApi } from "../../../../test/api";
 import { confirmDelete } from "../../../../test/forms";
 import { renderWithProviders } from "../../../../test/render";
 import OutputActionsTable from "../OutputActionsTable";
-import { testOutput } from "./outputs";
+import { testOutput } from "../../../../test/outputs";
 
 const OUTPUTS = [
   testOutput({ id: 3, name: "Dimmer", isPwm: true }),

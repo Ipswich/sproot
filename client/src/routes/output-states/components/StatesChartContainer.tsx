@@ -1,7 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Box, Text } from "@mantine/core";
-import { getOutputsAsync } from "../../../requests/outputs";
-import { fetchOutputDataAsync } from "../../../requests/outputs";
+import { fetchOutputDataAsync, outputsQuery } from "../../../requests/outputs";
 import { useMemo } from "react";
 import {
   getQueryPointLimit,
@@ -21,7 +20,6 @@ import {
 import { fetchFanOutPaginatedChartData } from "../../../requests/chartDataPagination";
 import { OutputDataTransformer } from "./OutputDataTransformer";
 import StatesChart from "./StatesChart";
-import { IOutputBase } from "@sproot/outputs/IOutputBase";
 
 interface StatesChartContainerProps {
   chartInterval: string;
@@ -53,12 +51,8 @@ export default function StatesChartContainer({
     [toggledOutputs],
   );
 
-  const outputsQuery = useQuery({
-    queryKey: ["outputs"],
-    queryFn: async () => {
-      const allOutputs = await getOutputsAsync();
-      return Object.values(allOutputs) as IOutputBase[];
-    },
+  const loadedOutputs = useQuery({
+    ...outputsQuery,
     staleTime: 60000,
     refetchOnMount: false,
     refetchOnReconnect: false,
@@ -98,7 +92,10 @@ export default function StatesChartContainer({
   const downsample = resolveSelectedDownsample(downsampleSelection, durationMs);
   const queryLimit = getQueryPointLimit(durationMs, downsample);
 
-  const outputs = useMemo(() => outputsQuery.data ?? [], [outputsQuery.data]);
+  const outputs = useMemo(
+    () => Object.values(loadedOutputs.data ?? {}),
+    [loadedOutputs.data],
+  );
   const visibleOutputs = useMemo(
     () =>
       outputs.filter((output) => {
@@ -141,7 +138,7 @@ export default function StatesChartContainer({
       };
       return fetchFanOutPaginatedChartData(fetchOutputDataAsync, request, ids);
     },
-    enabled: outputsQuery.isSuccess && ids.length > 0,
+    enabled: loadedOutputs.isSuccess && ids.length > 0,
     staleTime: Infinity,
     refetchOnMount: false,
     refetchOnReconnect: false,
@@ -180,7 +177,7 @@ export default function StatesChartContainer({
   );
 
   const isInitialLoading =
-    outputsQuery.isLoading || (dataQuery.isLoading && !dataQuery.data);
+    loadedOutputs.isLoading || (dataQuery.isLoading && !dataQuery.data);
 
   if (dataQuery.error) {
     return (

@@ -1,44 +1,23 @@
-import { useSortable } from "@dnd-kit/sortable";
 import { Accordion, Badge, Group } from "@mantine/core";
-import { IOutputBase } from "@sproot/outputs/IOutputBase";
-import StateCard from "./StateCard";
-import { CSS } from "@dnd-kit/utilities";
+import type { IOutputBase } from "@sproot/common/outputs/IOutputBase";
 import { IconGripVertical } from "@tabler/icons-react";
-
-interface StateAccordionItemProps {
-  output: IOutputBase;
-  updateOutputsAsync: () => Promise<void>;
-}
+import { useSortableItem } from "../../common/useSortableItem";
+import StateCard from "./StateCard";
 
 export default function StateAccordionItem({
   output,
-  updateOutputsAsync,
-}: StateAccordionItemProps) {
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    setActivatorNodeRef,
-    transform,
-    transition,
-  } = useSortable({ id: output.id });
-
-  const style = {
-    transform: CSS.Transform.toString(transform),
-    transition,
-  };
+}: {
+  output: IOutputBase;
+}) {
+  const { itemProps, handleProps } = useSortableItem(output.id);
 
   return (
-    <div ref={setNodeRef} style={style}>
-      <Accordion.Item
-        key={output.id}
-        id={String(output.id)}
-        value={`item-${output.id}`}
-      >
+    <div {...itemProps}>
+      <Accordion.Item id={String(output.id)} value={`item-${output.id}`}>
         <Accordion.Control>
           <Group>
-            <div ref={setActivatorNodeRef} {...attributes} {...listeners}>
-              <IconGripVertical color={"lightgray"} />
+            <div {...handleProps}>
+              <IconGripVertical color="lightgray" />
             </div>
             <Badge size="xl" radius="sm" color={output.color}>
               {output.name}
@@ -46,7 +25,7 @@ export default function StateAccordionItem({
           </Group>
         </Accordion.Control>
         <Accordion.Panel>
-          <StateCard output={output} updateOutputsAsync={updateOutputsAsync} />
+          <StateCard output={output} />
         </Accordion.Panel>
       </Accordion.Item>
     </div>

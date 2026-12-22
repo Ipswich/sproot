@@ -1,50 +1,33 @@
-import { useSortable } from "@dnd-kit/sortable";
 import { Table, Flex, Switch } from "@mantine/core";
 import { ISensorBase } from "@sproot/common/sensors/ISensorBase";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import { convertCelsiusToFahrenheit } from "@sproot/common/utility/DisplayFormats";
-import { CSS } from "@dnd-kit/utilities";
 import { IconGripVertical } from "@tabler/icons-react";
-import { useTransition } from "react";
-import { sensorsToggledKey } from "../../utility/LocalStorageKeys";
+import { useSortableItem } from "../../common/useSortableItem";
 
 interface SortableTableRowProps {
   sensor: ISensorBase;
   readingType: ReadingType;
   useAlternateUnits: boolean;
-  sensorToggleStates: string[];
-  setSensorToggleState: (sensorNames: string[]) => void;
+  isHidden: boolean;
+  onToggle: () => void;
 }
 
 export default function SortableTableRow({
   sensor,
   readingType,
   useAlternateUnits,
-  sensorToggleStates,
-  setSensorToggleState,
+  isHidden,
+  onToggle,
 }: SortableTableRowProps) {
-  const [_, startTransition] = useTransition();
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    setActivatorNodeRef,
-    transform,
-    transition,
-  } = useSortable({ id: sensor.id });
-  const style = {
-    transform: CSS.Transform.toString(transform),
-    transition,
-  };
+  const { itemProps, handleProps } = useSortableItem(sensor.id);
   const reading = sensor.lastReading[readingType];
   const hasReading = reading != null;
 
   return (
-    <Table.Tr ref={setNodeRef} style={style} key={sensor.id}>
+    <Table.Tr {...itemProps}>
       <Table.Td
-        ref={setActivatorNodeRef}
-        {...attributes}
-        {...listeners}
+        {...handleProps}
         style={{ textAlign: "center", verticalAlign: "middle" }}
       >
         <IconGripVertical color={"lightgray"} />
@@ -52,26 +35,11 @@ export default function SortableTableRow({
       <Table.Td style={{ verticalAlign: "middle", textAlign: "center" }}>
         <Flex justify="center" align="center">
           <Switch
-            checked={!sensorToggleStates.includes(sensor.name)}
+            aria-label={`Show ${sensor.name}`}
+            checked={!isHidden}
             color={sensor.color}
             withThumbIndicator={false}
-            onChange={() => {
-              startTransition(() => {
-                if (sensorToggleStates.includes(sensor.name)) {
-                  sensorToggleStates.splice(
-                    sensorToggleStates.indexOf(sensor.name),
-                    1,
-                  );
-                } else {
-                  sensorToggleStates.push(sensor.name);
-                }
-                setSensorToggleState([...sensorToggleStates]);
-                localStorage.setItem(
-                  sensorsToggledKey(readingType),
-                  JSON.stringify([...sensorToggleStates]),
-                );
-              });
-            }}
+            onChange={onToggle}
           />
         </Flex>
       </Table.Td>

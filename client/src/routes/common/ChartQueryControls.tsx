@@ -15,7 +15,7 @@ import {
 } from "../../requests/queryTypes";
 import PopoverDatePickerInput from "../../components/PopoverDatePickerInput";
 
-interface ChartQueryControlsProps {
+export interface ChartQueryControlsProps {
   chartInterval: string;
   onChartIntervalChange: (value: string) => void;
   useCustomRange: boolean;

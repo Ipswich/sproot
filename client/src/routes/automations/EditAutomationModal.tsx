@@ -29,7 +29,7 @@ import {
   getAutomationsAsync,
   updateAutomationAsync,
 } from "../../requests/automations";
-import { getOutputsAsync } from "../../requests/outputs";
+import { outputsQuery } from "../../requests/outputs";
 import {
   AutomationOperator,
   IAutomation,
@@ -156,8 +156,7 @@ export default function EditAutomationModal({
   });
 
   const getOutputsQuery = useQuery({
-    queryKey: ["outputs"],
-    queryFn: () => getOutputsAsync(),
+    ...outputsQuery,
   });
 
   return (
