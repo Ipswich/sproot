@@ -1,3 +1,4 @@
+import { useHasRole } from "@sproot/sproot-client/src/session/useSession";
 import { Alert, Stack, Text } from "@mantine/core";
 import { useQuery } from "@tanstack/react-query";
 import { getNotificationStatusAsync } from "../../../requests/notifications";
@@ -7,6 +8,7 @@ import DeliveryHistoryPanel from "./DeliveryHistoryPanel";
 import NotificationPreferencesPanel from "./NotificationPreferencesPanel";
 
 export default function NotificationSettings() {
+  const isAdmin = useHasRole("admin");
   const statusQuery = useQuery({
     queryKey: ["notificationStatus"],
     queryFn: () => getNotificationStatusAsync(),
@@ -53,7 +55,7 @@ export default function NotificationSettings() {
         </Alert>
       ) : null}
       <DestinationsPanel deliveryEnabled={status?.enabled ?? false} />
-      <NotificationPreferencesPanel />
+      {isAdmin ? <NotificationPreferencesPanel /> : null}
       <DeliveryHistoryPanel />
     </Stack>
   );

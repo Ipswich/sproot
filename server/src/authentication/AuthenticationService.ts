@@ -42,6 +42,12 @@ export class AuthenticationService {
     return this.#config.enabled;
   }
 
+  /** The username to log in when only a password is given, or null unless there is exactly one user. */
+  async getOnlyUsernameAsync(): Promise<string | null> {
+    const users = await this.#users.getAllAsync();
+    return users.length === 1 ? users[0]!.username : null;
+  }
+
   /** Starts a session, or returns null when the username or password is wrong. */
   async loginAsync(username: string, password: string): Promise<NewSession | null> {
     const record = await this.#users.getByUsernameAsync(username);

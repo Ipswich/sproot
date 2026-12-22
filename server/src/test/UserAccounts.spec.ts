@@ -87,6 +87,17 @@ describe("User accounts and sessions", () => {
     }
   });
 
+  it("restores a demoted user as an admin and ends their sessions", async () => {
+    await db.userSessions.addAsync({ tokenHash: "spec-e", userId, expiresAt: LATER });
+
+    assert.equal(await new UserService(db).resetAdminAsync("ACCOUNTS-spec", "tomatoes"), "reset");
+
+    const user = await db.users.getByIdAsync(userId);
+    assert.deepInclude(user, { username: "Accounts-Spec", role: "admin" });
+    assert.notEqual(user!.hash, "hash");
+    assert.isNull(await db.userSessions.getActiveAsync("spec-e", NOW));
+  });
+
   it("ends a user's sessions, except the one to keep", async () => {
     await db.userSessions.addAsync({ tokenHash: "spec-c", userId, expiresAt: LATER });
     await db.userSessions.addAsync({ tokenHash: "spec-d", userId, expiresAt: LATER });

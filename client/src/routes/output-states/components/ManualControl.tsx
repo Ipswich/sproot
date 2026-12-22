@@ -4,6 +4,7 @@ import { useState } from "react";
 interface ManualControlProps {
   isPwm: boolean;
   value: number;
+  disabled: boolean;
   /** Settles once `value` is up to date again. */
   onChange: (value: number) => Promise<unknown>;
 }
@@ -12,6 +13,7 @@ interface ManualControlProps {
 export default function ManualControl({
   isPwm,
   value,
+  disabled,
   onChange,
 }: ManualControlProps) {
   const [draggedValue, setDraggedValue] = useState<number | null>(null);
@@ -22,6 +24,7 @@ export default function ManualControl({
         <Switch
           size="xl"
           aria-label="Power"
+          disabled={disabled}
           onLabel="On"
           offLabel="Off"
           withThumbIndicator={false}
@@ -37,6 +40,7 @@ export default function ManualControl({
   return (
     <Slider
       thumbLabel="Level"
+      disabled={disabled}
       value={draggedValue ?? value}
       onChange={setDraggedValue}
       onChangeEnd={(level) => {

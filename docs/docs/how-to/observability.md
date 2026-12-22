@@ -78,7 +78,7 @@ The **Sproot overview** dashboard shows whether the server, the camera and Postg
 
 The **Sproot server** dashboard starts with a row of headline numbers: whether the server is reporting, the API's request rate, errors and response time, sensor read failures, disconnected ESP32s, how busy the server is and how much disk is free. Below that are sections for the API, sensors and outputs, automations and scheduled jobs, the database and storage, and the server's runtime.
 
-The **Login attempts** and **Account activity** panels, in the API section, show how often people log in or fail to, and from which address. They are empty while authentication is off.
+The **Login attempts** and **Account activity** panels, in the API section, show how often people log in or fail to, and from which address. They are empty while [authentication](/how-to/users) is off.
 
 The ESP32 panels in the sensors and outputs section show each subcontroller's connection state, how long requests to it take, the requests that failed and why, and how often its host name failed to resolve over mDNS. The **ESP32 firmware versions** table lists the firmware each subcontroller reported when it last connected, so you can see which ones still need an update.
 

@@ -29,6 +29,7 @@ import {
   sortNamedItems,
 } from "../common/sort";
 import EditAutomationModal from "./EditAutomationModal";
+import { useHasRole } from "../../session/useSession";
 
 const STATUS_SORT = {
   value: "status",
@@ -37,6 +38,7 @@ const STATUS_SORT = {
 } as const satisfies SortOption;
 
 export default function Automations() {
+  const canEdit = useHasRole("operator");
   const [viewAutomation, setViewAutomation] = useState<IAutomation | null>(
     null,
   );
@@ -132,16 +134,18 @@ export default function Automations() {
               </Text>
             </Box>
             <Group gap="xs">
-              <Button
-                variant="light"
-                leftSection={<IconPlus size={18} />}
-                onClick={() => {
-                  setEditAutomation(null);
-                  editAutomationModal();
-                }}
-              >
-                Add Automation
-              </Button>
+              {canEdit ? (
+                <Button
+                  variant="light"
+                  leftSection={<IconPlus size={18} />}
+                  onClick={() => {
+                    setEditAutomation(null);
+                    editAutomationModal();
+                  }}
+                >
+                  Add Automation
+                </Button>
+              ) : null}
               <ActionIcon
                 size="lg"
                 variant="light"
@@ -183,9 +187,11 @@ export default function Automations() {
                   <Table.Th w="100%" ta="center">
                     Name
                   </Table.Th>
-                  <Table.Th w="10%" miw={52} ta="center">
-                    Edit
-                  </Table.Th>
+                  {canEdit ? (
+                    <Table.Th w="10%" miw={52} ta="center">
+                      Edit
+                    </Table.Th>
+                  ) : null}
                 </Table.Tr>
               </Table.Thead>
               <Table.Tbody>
@@ -212,20 +218,22 @@ export default function Automations() {
                           {automation.name}
                         </Text>
                       </Table.Td>
-                      <Table.Td ta="center">
-                        <Center>
-                          <ActionIcon
-                            variant="light"
-                            aria-label={`Edit ${automation.name}`}
-                            onClick={() => {
-                              setEditAutomation(automation);
-                              editAutomationModal();
-                            }}
-                          >
-                            <IconEdit />
-                          </ActionIcon>
-                        </Center>
-                      </Table.Td>
+                      {canEdit ? (
+                        <Table.Td ta="center">
+                          <Center>
+                            <ActionIcon
+                              variant="light"
+                              aria-label={`Edit ${automation.name}`}
+                              onClick={() => {
+                                setEditAutomation(automation);
+                                editAutomationModal();
+                              }}
+                            >
+                              <IconEdit />
+                            </ActionIcon>
+                          </Center>
+                        </Table.Td>
+                      ) : null}
                     </Table.Tr>
                   );
                 })}

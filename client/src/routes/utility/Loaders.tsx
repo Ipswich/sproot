@@ -2,11 +2,15 @@ import { ReadingType } from "@sproot/sensors/ReadingType";
 import { getCameraSettingsListAsync } from "../../requests/camera";
 import { getOutputsAsync } from "../../requests/outputs";
 import { getReadingTypesAsync } from "../../requests/sensors";
-import { Params } from "react-router-dom";
+import { Params, redirect } from "react-router-dom";
 import { IOutputBase } from "@sproot/outputs/IOutputBase";
 import { SDBCameraSettings } from "@sproot/database/SDBCameraSettings";
+import type { IAuthenticationSession } from "@sproot/common/authentication/IUser";
+import { getSessionAsync } from "../../requests/authentication";
+import { loginUrl, readReturnTo } from "../../session/loginRedirect";
 
-type RootLoaderData = {
+export type RootLoaderData = {
+  session: IAuthenticationSession;
   readingTypes: Partial<Record<ReadingType, string>>;
   outputs: Record<string, IOutputBase>;
   cameraSettings: SDBCameraSettings[];
@@ -21,21 +25,13 @@ export function clearRootData(): void {
   cached = null;
 }
 
-/** The data that the navigation and several pages are built from. */
+/** The data that the navigation and several pages are built from. Redirects to the login page when nobody is logged in. */
 export function rootLoader(): Promise<RootLoaderData> {
   if (cached && Date.now() - cached.loadedAt < CACHE_TTL_MS) {
     return cached.data;
   }
 
-  const data = Promise.all([
-    getReadingTypesAsync(),
-    getOutputsAsync(),
-    getCameraSettingsListAsync(),
-  ]).then(([readingTypes, outputs, cameraSettings]) => ({
-    readingTypes,
-    outputs,
-    cameraSettings,
-  }));
+  const data = loadRootDataAsync();
   cached = { data, loadedAt: Date.now() };
   data.catch(() => {
     if (cached?.data === data) {
@@ -43,6 +39,29 @@ export function rootLoader(): Promise<RootLoaderData> {
     }
   });
   return data;
+}
+
+async function loadRootDataAsync(): Promise<RootLoaderData> {
+  const session = await getSessionAsync();
+  if (session.authenticationEnabled && !session.user) {
+    const { pathname, search } = window.location;
+    throw redirect(loginUrl(pathname + search));
+  }
+  const [readingTypes, outputs, cameraSettings] = await Promise.all([
+    getReadingTypesAsync(),
+    getOutputsAsync(),
+    getCameraSettingsListAsync(),
+  ]);
+  return { session, readingTypes, outputs, cameraSettings };
+}
+
+/** Leaves the login page when there is nothing to log in to, or someone is logged in already. */
+export async function loginLoader(): Promise<IAuthenticationSession> {
+  const session = await getSessionAsync();
+  if (!session.authenticationEnabled || session.user) {
+    throw redirect(readReturnTo(window.location.search));
+  }
+  return session;
 }
 
 export async function sensorChartDataLoader({

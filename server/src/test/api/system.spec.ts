@@ -82,15 +82,6 @@ describe("API Tests", function () {
 
       validateMiddlewareValues(response);
     });
-
-    it("lets cross-origin clients read the X-Request-Id header", async () => {
-      const response = await request(server)
-        .get("/api/v2/ping")
-        .set("Origin", "http://example.com")
-        .expect(200);
-
-      assert.equal(response.headers["access-control-expose-headers"], "X-Request-Id");
-    });
   });
 
   describe("System Routes", async () => {

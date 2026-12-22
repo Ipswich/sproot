@@ -83,6 +83,20 @@ export class UserService {
     });
   }
 
+  /**
+   * Makes the user an admin with the given password and ends their sessions, or adds them when there
+   * is no such user.
+   */
+  async resetAdminAsync(username: string, password: string): Promise<"created" | "reset"> {
+    const user = await this.#db.users.getByUsernameAsync(username);
+    if (!user) {
+      await this.addAsync({ username, password, email: null, role: "admin" });
+      return "created";
+    }
+    await this.updateAsync(user.id, { password, role: "admin" });
+    return "reset";
+  }
+
   /** Returns false, changing nothing, when the current password is wrong. */
   async changeOwnPasswordAsync(
     id: number,

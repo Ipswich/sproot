@@ -1,3 +1,4 @@
+import { apiFetch } from "./apiFetch";
 import { SystemStatus } from "@sproot/system/SystemStatus";
 import { queryOptions } from "@tanstack/react-query";
 import { SERVER_URL, requestAsync } from "./api";
@@ -33,7 +34,7 @@ export async function powerOffAsync(): Promise<void> {
 
 export async function pingAsync(): Promise<boolean> {
   try {
-    const response = await fetch(`${SERVER_URL}/api/v2/ping`, {
+    const response = await apiFetch(`${SERVER_URL}/api/v2/ping`, {
       method: "GET",
       headers: {},
       mode: "cors",

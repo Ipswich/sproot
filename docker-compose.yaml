@@ -6,7 +6,8 @@ x-jwt-secret: &jwt_secret "CHANGE ME"
 x-interservice-authentication-key: &interservice_authentication_key "CHANGE ME"
 
 # The first admin account, created when Sproot first starts with AUTHENTICATION_ENABLED below set to
-# "true". Changing these after that has no effect.
+# "true". Changing these after that has no effect until "docker compose exec server node
+# dist/resetAdmin.js" is run.
 x-default-user-name: &default_user_name "dev-test"
 x-default-user-email: &default_user_email "dev-test@example.com"
 x-default-user-password: &default_user_password "password"

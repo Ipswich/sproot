@@ -7,8 +7,10 @@ import BackupsAccordionItem from "./BackupsAccordionItem";
 import CameraSettingsAccordionItem from "./CameraSettingsAccordionItem";
 import RestartButton from "./RestartButton";
 import StatusAccordionItem from "./StatusAccordionItem";
+import { useHasRole } from "../../../session/useSession";
 
 export default function SystemSettings() {
+  const isAdmin = useHasRole("admin");
   const queryClient = useQueryClient();
   const { data: isOnline = true, refetch } = useQuery({
     queryKey: ["ping"],
@@ -49,11 +51,15 @@ export default function SystemSettings() {
       <Accordion w="100%">
         {/* Unmounted while offline, since a log stream that the gateway refused does not reconnect by itself. */}
         {isOnline ? <StatusAccordionItem /> : null}
-        <ApplicationSettingsAccordionItem />
-        <CameraSettingsAccordionItem />
-        <BackupsAccordionItem />
+        {isAdmin ? (
+          <>
+            <ApplicationSettingsAccordionItem />
+            <CameraSettingsAccordionItem />
+            <BackupsAccordionItem />
+          </>
+        ) : null}
       </Accordion>
-      <RestartButton />
+      {isAdmin ? <RestartButton /> : null}
     </Stack>
   );
 }

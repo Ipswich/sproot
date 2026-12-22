@@ -19,6 +19,7 @@ describe("AuthenticationRouter", () => {
     loginAsync: sinon.SinonStub;
     logoutAsync: sinon.SinonStub;
     getSessionAsync: sinon.SinonStub;
+    getOnlyUsernameAsync: sinon.SinonStub;
   };
   let app: express.Express;
 
@@ -28,6 +29,7 @@ describe("AuthenticationRouter", () => {
       loginAsync: sinon.stub().resolves({ token: "abc", user: USER, expiresAt: EXPIRES_AT }),
       logoutAsync: sinon.stub().resolves(),
       getSessionAsync: sinon.stub().resolves({ user: USER, expiresAt: EXPIRES_AT }),
+      getOnlyUsernameAsync: sinon.stub().resolves(null),
     };
     app = express();
     app.set("trust proxy", "loopback");
@@ -83,6 +85,23 @@ describe("AuthenticationRouter", () => {
         const response = await request(app).post(path).send({ username: {} }).expect(400);
         assert.deepEqual(response.body.error.details, ["Missing username", "Missing password"]);
         await request(app).post(path).expect(400);
+      });
+
+      it("logs the only user in with just a password", async () => {
+        service.getOnlyUsernameAsync.resolves("ada");
+        await request(app).post(path).send({ password: "tomato" }).expect(200);
+        assert.isTrue(service.loginAsync.calledOnceWith("ada", "tomato"));
+
+        service.loginAsync.resolves(null);
+        const response = await request(app).post(path).send({ password: "potato" }).expect(401);
+        assert.deepEqual(response.body.error.details, ["Invalid password."]);
+      });
+
+      it("needs a username when there is not exactly one user", async () => {
+        const response = await request(app).post(path).send({ password: "tomato" }).expect(400);
+        assert.deepEqual(response.body.error.details, ["Missing username"]);
+        service.getOnlyUsernameAsync.rejects(new Error("boom"));
+        await request(app).post(path).send({ password: "tomato" }).expect(503);
       });
 
       it("returns 401 for wrong credentials", async () => {
@@ -179,18 +198,37 @@ describe("AuthenticationRouter", () => {
       (await request(app).get("/session").set("Cookie", cookie).expect(200)).body.content.data;
 
     it("returns the logged-in user", async () => {
-      assert.deepEqual(await getData(), { authenticationEnabled: true, user: USER });
+      assert.deepEqual(await getData(), {
+        authenticationEnabled: true,
+        user: USER,
+        passwordOnly: false,
+      });
     });
 
     it("returns no user without a cookie or with an expired one", async () => {
-      assert.deepEqual(await getData("other=1"), { authenticationEnabled: true, user: null });
+      const loggedOut = { authenticationEnabled: true, user: null, passwordOnly: false };
+      assert.deepEqual(await getData("other=1"), loggedOut);
       service.getSessionAsync.resolves(null);
-      assert.deepEqual(await getData(), { authenticationEnabled: true, user: null });
+      assert.deepEqual(await getData(), loggedOut);
+    });
+
+    it("says when a password is enough, but only to someone logged out", async () => {
+      service.getOnlyUsernameAsync.resolves("ada");
+      assert.isFalse((await getData()).passwordOnly);
+      assert.deepEqual(await getData("other=1"), {
+        authenticationEnabled: true,
+        user: null,
+        passwordOnly: true,
+      });
     });
 
     it("says when authentication is off", async () => {
       service.enabled = false;
-      assert.deepEqual(await getData(), { authenticationEnabled: false, user: null });
+      assert.deepEqual(await getData(), {
+        authenticationEnabled: false,
+        user: null,
+        passwordOnly: false,
+      });
     });
 
     it("returns 503 when the session cannot be checked", async () => {

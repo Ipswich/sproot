@@ -1,3 +1,4 @@
+import { apiFetch } from "./apiFetch";
 import type {
   ControlMode,
   IOutputBase,
@@ -147,7 +148,7 @@ export async function fetchOutputDataAsync(
   if (request.percentile !== undefined) {
     url.searchParams.set("percentile", String(request.percentile));
   }
-  const response = await fetch(url.toString(), {
+  const response = await apiFetch(url.toString(), {
     method: "GET",
     mode: "cors",
   });

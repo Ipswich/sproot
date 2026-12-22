@@ -119,6 +119,11 @@ export function useSystemLogStream(enabled: boolean = true) {
     };
 
     eventSource.onerror = () => {
+      if (eventSource.readyState === EventSource.CLOSED) {
+        setLogConnectionState("disconnected");
+        setLogStreamError("The server closed the live stream.");
+        return;
+      }
       setLogConnectionState("reconnecting");
       setLogStreamError("Live stream interrupted. Retrying automatically.");
     };

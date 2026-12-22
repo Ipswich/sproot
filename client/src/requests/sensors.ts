@@ -1,3 +1,4 @@
+import { apiFetch } from "./apiFetch";
 import { queryOptions } from "@tanstack/react-query";
 import { ISensorBase } from "@sproot/sensors/ISensorBase";
 import { AvailableDevice } from "@sproot/outputs/AvailableDevice";
@@ -135,7 +136,7 @@ export async function fetchSensorDataAsync(
   if (request.percentile !== undefined) {
     url.searchParams.set("percentile", String(request.percentile));
   }
-  const response = await fetch(url.toString(), {
+  const response = await apiFetch(url.toString(), {
     method: "GET",
     mode: "cors",
   });

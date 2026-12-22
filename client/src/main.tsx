@@ -12,7 +12,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import Root from "./routes/Root";
 import ErrorPage from "./error_pages/ErrorPage";
 
-import { rootLoader } from "./routes/utility/Loaders";
+import { loginLoader, rootLoader } from "./routes/utility/Loaders";
+import { LOGIN_PATH } from "./session/loginRedirect";
+import { ROOT_ROUTE_ID } from "./session/useSession";
 
 import HomeRouter from "./routes/HomeRouter";
 import LiveView from "./routes/live-view/LiveView";
@@ -26,6 +28,8 @@ import OutputSettings from "./routes/settings/outputs/OutputSettings";
 import SensorSettings from "./routes/settings/sensors/SensorSettings";
 import SubcontrollerSettings from "./routes/settings/subcontrollers/SubcontrollerSettings";
 import SystemSettings from "./routes/settings/system/SystemSettings";
+import UserSettings from "./routes/settings/users/UserSettings";
+import Login from "./routes/login/Login";
 import NotificationSettings from "./routes/settings/notifications/NotificationSettings";
 import { SDBCameraSettings } from "@sproot/database/SDBCameraSettings";
 import { startTelemetryIfEnabledAsync } from "./telemetry/TelemetryConfig";
@@ -127,6 +131,13 @@ const outputStatesLoader = async () => {
 
 const router = createBrowserRouter([
   {
+    path: LOGIN_PATH,
+    element: <Login />,
+    errorElement: <ErrorPage />,
+    loader: loginLoader,
+  },
+  {
+    id: ROOT_ROUTE_ID,
     path: "/",
     element: <Root />,
     errorElement: <ErrorPage />,
@@ -183,6 +194,10 @@ const router = createBrowserRouter([
       {
         path: "/settings/notifications",
         element: <NotificationSettings />,
+      },
+      {
+        path: "/settings/users",
+        element: <UserSettings />,
       },
       {
         path: "/settings/system",

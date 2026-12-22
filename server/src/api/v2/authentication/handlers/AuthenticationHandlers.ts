@@ -64,12 +64,20 @@ export async function getSessionAsync(
 ): Promise<SuccessResponse<IAuthenticationSession> | ErrorResponse> {
   const service = authenticationService(request);
   const sessionToken = readSessionToken(request);
-  if (!service.enabled || !sessionToken) {
-    return success(response, 200, { authenticationEnabled: service.enabled, user: null });
+  if (!service.enabled) {
+    return success(response, 200, {
+      authenticationEnabled: false,
+      user: null,
+      passwordOnly: false,
+    });
   }
   try {
-    const session = await service.getSessionAsync(sessionToken.token);
-    return success(response, 200, { authenticationEnabled: true, user: session?.user ?? null });
+    const session = sessionToken && (await service.getSessionAsync(sessionToken.token));
+    return success(response, 200, {
+      authenticationEnabled: true,
+      user: session?.user ?? null,
+      passwordOnly: !session && (await service.getOnlyUsernameAsync()) !== null,
+    });
   } catch (err) {
     return databaseUnavailable(request, response, err);
   }
@@ -84,8 +92,16 @@ async function startSessionAsync(
     return error(request, response, 501, "Not Implemented", ["Authentication is not enabled."]);
   }
 
-  const username: unknown = request.body?.username;
   const password: unknown = request.body?.password;
+  let username: unknown = request.body?.username;
+  const passwordOnly = username === undefined;
+  if (passwordOnly) {
+    try {
+      username = await service.getOnlyUsernameAsync();
+    } catch (err) {
+      return databaseUnavailable(request, response, err);
+    }
+  }
   const details = [];
   if (typeof username !== "string" || !username) {
     details.push("Missing username");
@@ -120,7 +136,9 @@ async function startSessionAsync(
       "client.address": address,
       "sproot.account.action": "login_failed",
     });
-    return error(request, response, 401, "Unauthorized", ["Invalid username or password."]);
+    return error(request, response, 401, "Unauthorized", [
+      passwordOnly ? "Invalid password." : "Invalid username or password.",
+    ]);
   }
   limiter.clear(address, username as string);
   recordLoginAttempt("success");

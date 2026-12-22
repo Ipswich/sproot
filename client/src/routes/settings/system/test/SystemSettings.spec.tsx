@@ -240,6 +240,9 @@ describe("SystemSettings", () => {
       const { api, user } = renderPage();
       const dialog = await chooseFile(user);
       expect(api.changes()).toEqual([]);
+      expect(dialog).toHaveTextContent(
+        /including its users and their passwords/,
+      );
       await user.click(within(dialog).getByRole("button", { name: "Confirm" }));
       await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
       const [upload] = api.changes();

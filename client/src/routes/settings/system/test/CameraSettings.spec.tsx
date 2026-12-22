@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { stubApi } from "../../../../test/api";
 import { confirmDelete } from "../../../../test/forms";
 import { renderWithProviders } from "../../../../test/render";
+import { AUTHENTICATION_OFF } from "../../../../test/sessions";
 import { clearRootData, rootLoader } from "../../../utility/Loaders";
 import CameraSettingsAccordionItem from "../CameraSettingsAccordionItem";
 
@@ -103,6 +104,7 @@ describe("camera settings", () => {
 
   it("updates the navigation after a change", async () => {
     Object.assign(responses, {
+      "GET /authenticate/session": AUTHENTICATION_OFF,
       "GET /sensors/reading-types": {},
       "GET /outputs": {},
     });

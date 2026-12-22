@@ -15,6 +15,7 @@ import {
 } from "../../common/sort";
 import DeviceZonesModal from "./DeviceZonesModal";
 import SettingsHeader from "./SettingsHeader";
+import { useHasRole } from "../../../session/useSession";
 
 interface DeviceSettingsProps<T extends NamedItem> {
   kind: "Output" | "Sensor";
@@ -31,6 +32,7 @@ export default function DeviceSettings<T extends NamedItem>({
   devicesQuery,
   renderForm,
 }: DeviceSettingsProps<T>) {
+  const isAdmin = useHasRole("admin");
   const [sort, setSort] = useState<NamedItemSort>({
     by: "name",
     direction: "asc",
@@ -55,20 +57,24 @@ export default function DeviceSettings<T extends NamedItem>({
         {renderForm(selected, form.close)}
       </FormModal>
       <SettingsHeader title={`${kind} Configuration`} description={description}>
-        <Button
-          variant="default"
-          leftSection={<IconMapPin size={18} />}
-          onClick={zones.open}
-        >
-          Manage Zones
-        </Button>
-        <Button
-          variant="light"
-          leftSection={<IconPlus size={18} />}
-          onClick={() => openForm()}
-        >
-          Add {kind}
-        </Button>
+        {isAdmin ? (
+          <>
+            <Button
+              variant="default"
+              leftSection={<IconMapPin size={18} />}
+              onClick={zones.open}
+            >
+              Manage Zones
+            </Button>
+            <Button
+              variant="light"
+              leftSection={<IconPlus size={18} />}
+              onClick={() => openForm()}
+            >
+              Add {kind}
+            </Button>
+          </>
+        ) : null}
         <SortMenu
           options={[NAME_SORT, CREATED_SORT]}
           sort={sort}
@@ -83,7 +89,7 @@ export default function DeviceSettings<T extends NamedItem>({
         <EditablesTable
           editables={Object.values(devicesQuery.data ?? {})}
           sort={sort}
-          onEditClick={openForm}
+          onEditClick={isAdmin ? openForm : undefined}
         />
       </Paper>
     </Stack>
