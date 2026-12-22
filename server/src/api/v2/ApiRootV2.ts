@@ -10,7 +10,7 @@ import addDefaultProperties, {
   createDefaultProperties,
   REQUEST_ID_HEADER,
 } from "./middleware/DefaultResponseProperties";
-import { authorize } from "./middleware/Authorize";
+import { authenticateMiddleware } from "./middleware/Authenticate";
 import authenticationRouter from "./authentication/AuthenticationRouter";
 import pingRouter from "./ping/PingRouter";
 import systemRouter from "./system/SystemRouter";
@@ -37,19 +37,16 @@ const openapi_v2_doc = loadYaml(readFileSync(spec_path, "utf8")) as JsonObject;
 const swaggerUiOptions = {
   swaggerOptions: { defaultModelsExpandDepth: -1 },
 };
-const authenticateMiddleware = authorize(
-  process.env["AUTHENTICATION_ENABLED"]!,
-  process.env["JWT_SECRET"]!,
-);
 const enableOpenApiValidation = process.env["OPENAPI_VALIDATE_REQUESTS"]?.toLowerCase() === "true";
 
 /** Request validation against the OpenAPI spec. Responses are not validated. */
-export function createOpenApiValidator(validateSecurity: boolean) {
+export function createOpenApiValidator() {
   return OpenApiValidator.middleware({
     apiSpec: spec_path,
     validateRequests: true,
     validateResponses: false,
-    validateSecurity,
+    // authenticateMiddleware checks sessions, and lets every request through while authentication is off.
+    validateSecurity: false,
   });
 }
 
@@ -74,45 +71,32 @@ function ApiRootV2(app: Express) {
   );
 
   if (enableOpenApiValidation) {
-    app.use(
-      createOpenApiValidator(process.env["AUTHENTICATION_ENABLED"]!.toLowerCase() === "true"),
-    );
+    app.use(createOpenApiValidator());
   }
 
   app.use("/api/v2/", addDefaultProperties);
   app.use("/api/v2/ping", pingRouter);
-  app.use("/api/v2/system", authenticateMiddleware, systemRouter);
+  app.use("/api/v2/authenticate", authenticationRouter);
 
-  app.use(
-    "/api/v2/authenticate",
-    authenticationRouter(
-      process.env["AUTHENTICATION_ENABLED"]!,
-      parseInt(process.env["JWT_EXPIRATION"]!),
-      process.env["JWT_SECRET"]!,
-    ),
-  );
-
-  // The real data routes
-  app.use("/api/v2/sensors", authenticateMiddleware, sensorsRouter);
-  app.use("/api/v2/outputs", authenticateMiddleware, outputsRouter);
-  app.use("/api/v2/automations", authenticateMiddleware, automationsRouter);
-  app.use("/api/v2/output-actions", authenticateMiddleware, outputActionsRouter);
-  app.use("/api/v2/notification-actions", authenticateMiddleware, notificationsRouter);
-  app.use("/api/v2/camera", authenticateMiddleware, cameraRouter);
-  app.use("/api/v2/subcontrollers", authenticateMiddleware, subcontrollersRouter);
-  app.use("/api/v2/device-zones", authenticateMiddleware, deviceZoneRouter);
-  app.use("/api/v2/journals", authenticateMiddleware, journalRouter);
-  app.use("/api/v2/entries", authenticateMiddleware, entryRouter);
-  app.use("/api/v2/tags", authenticateMiddleware, tagRouter);
-  app.use("/api/v2/settings", authenticateMiddleware, settingsRouter);
-  app.use(
-    "/api/v2/notification-destinations",
-    authenticateMiddleware,
-    notificationDestinationRouter,
-  );
-  app.use("/api/v2/notification-status", authenticateMiddleware, notificationStatusRouter);
-  app.use("/api/v2/notification-episodes", authenticateMiddleware, notificationEpisodeRouter);
-  app.use("/api/v2/notification-deliveries", authenticateMiddleware, notificationDeliveryRouter);
+  // Every route registered below this line needs a session.
+  app.use("/api/v2", authenticateMiddleware);
+  app.use("/api/v2/system", systemRouter);
+  app.use("/api/v2/sensors", sensorsRouter);
+  app.use("/api/v2/outputs", outputsRouter);
+  app.use("/api/v2/automations", automationsRouter);
+  app.use("/api/v2/output-actions", outputActionsRouter);
+  app.use("/api/v2/notification-actions", notificationsRouter);
+  app.use("/api/v2/camera", cameraRouter);
+  app.use("/api/v2/subcontrollers", subcontrollersRouter);
+  app.use("/api/v2/device-zones", deviceZoneRouter);
+  app.use("/api/v2/journals", journalRouter);
+  app.use("/api/v2/entries", entryRouter);
+  app.use("/api/v2/tags", tagRouter);
+  app.use("/api/v2/settings", settingsRouter);
+  app.use("/api/v2/notification-destinations", notificationDestinationRouter);
+  app.use("/api/v2/notification-status", notificationStatusRouter);
+  app.use("/api/v2/notification-episodes", notificationEpisodeRouter);
+  app.use("/api/v2/notification-deliveries", notificationDeliveryRouter);
 
   // Error handler - anything unexpected ends up here.
   app.use(function apiErrorHandler(

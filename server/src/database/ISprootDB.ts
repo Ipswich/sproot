@@ -12,6 +12,7 @@ import type { IRetentionRepository } from "./repositories/retention/IRetentionRe
 import type { ISensorsRepository } from "./repositories/sensors/ISensorsRepository";
 import type { ISubcontrollersRepository } from "./repositories/subcontrollers/ISubcontrollersRepository";
 import type { ISystemRepository } from "./repositories/system/ISystemRepository";
+import type { IUserSessionsRepository } from "./repositories/sessions/IUserSessionsRepository";
 import type { IUsersRepository } from "./repositories/users/IUsersRepository";
 import type { ISettingsRepository } from "./settings/ISettingsRepository";
 
@@ -34,6 +35,7 @@ export interface ISprootDB {
   automations: IAutomationsRepository;
   camera: ICameraRepository;
   users: IUsersRepository;
+  userSessions: IUserSessionsRepository;
   deviceZones: IDeviceZonesRepository;
   system: ISystemRepository;
   settings: ISettingsRepository;

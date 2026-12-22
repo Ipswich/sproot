@@ -5,10 +5,8 @@ x-jwt-secret: &jwt_secret "CHANGE ME"
 # Shared by the server and the camera, which checks it when CAMERA_REQUIRE_AUTHENTICATION is "true" below.
 x-interservice-authentication-key: &interservice_authentication_key "CHANGE ME"
 
-# Update these variables to your desired defaults. The username stuff isn't exactly "implemented"
-# (authentication exists, but there's no UI for it yet), but they're here for future use. There 
-# might be issues down the line if you don't change them before running this for the first time.
-# Think of them as intelligent placeholders.
+# The first admin account, created when Sproot first starts with AUTHENTICATION_ENABLED below set to
+# "true". Changing these after that has no effect.
 x-default-user-name: &default_user_name "dev-test"
 x-default-user-email: &default_user_email "dev-test@example.com"
 x-default-user-password: &default_user_password "password"
@@ -39,11 +37,15 @@ x-server-environment: &server_env
   DEFAULT_USER: *default_user_name
   DEFAULT_USER_EMAIL: *default_user_email
   DEFAULT_USER_PASSWORD: *default_user_password
+  # Set this to "true" to require a login for everything except the docs. While it is "false", anyone
+  # who can reach Sproot has full access. Sproot does not start with any other value.
   AUTHENTICATION_ENABLED: "false"
   # Only the gateway calls the server directly. Other computers reach the API through the gateway, on ports 80 and 443.
   LISTEN_ADDRESS: "127.0.0.1"
+  # How long a login lasts without being used, in milliseconds. The default is 3 days.
+  SESSION_DURATION_MS: "259200000"
+  # Encrypts secrets stored in the database, such as notification addresses.
   JWT_SECRET: *jwt_secret
-  JWT_EXPIRATION: "259200000"
   DATABASE_HOST: "127.0.0.1"
   DATABASE_PORT: "5432"
   DATABASE_USER: "postgres"

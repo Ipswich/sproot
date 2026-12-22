@@ -68,6 +68,7 @@ describe("SystemRepository backupDatabaseAsync", () => {
       "--compress=zstd:3",
       "--no-owner",
       "--no-privileges",
+      "--exclude-table-data=public.user_sessions",
       "sproot-unit",
     ]);
   });

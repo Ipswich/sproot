@@ -1,6 +1,8 @@
 export const DI_KEYS = {
   // Services
   SprootDB: "sprootDB",
+  AuthenticationService: "authenticationService",
+  LoginRateLimiter: "loginRateLimiter",
   EventBus: "eventBus",
   SensorList: "sensorList",
   OutputList: "outputList",

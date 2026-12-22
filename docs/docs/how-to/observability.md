@@ -9,7 +9,7 @@ Sproot can send detailed telemetry to an [OpenTelemetry](https://opentelemetry.i
 
 When it is on, Sproot sends:
 
-- **Metrics**: API request rates and errors, sensor reads, output changes, ESP32 connections, requests and firmware versions, automation and scheduled job timings, backups, database and memory use, the CPU and memory used by the programs the server runs, Postgres's connections, reads and writes, table sizes, CPU and memory, and the camera's frame rate, capture times, restarts, CPU and memory.
+- **Metrics**: API request rates and errors, login attempts, sensor reads, output changes, ESP32 connections, requests and firmware versions, automation and scheduled job timings, backups, database and memory use, the CPU and memory used by the programs the server runs, Postgres's connections, reads and writes, table sizes, CPU and memory, and the camera's frame rate, capture times, restarts, CPU and memory.
 - **Traces**: what happened during each API request, page load, automation run, timelapse capture and timelapse video, from your browser through the gateway and server to the database and camera, and errors in the browser.
 - **Logs**: the server's and camera's logs, linked to the trace of the request that wrote them.
 - **Profiles** (optional): where the server spends its CPU time and memory.
@@ -77,6 +77,8 @@ The **Sproot overview** dashboard shows whether the server, the camera and Postg
 ### Sproot server
 
 The **Sproot server** dashboard starts with a row of headline numbers: whether the server is reporting, the API's request rate, errors and response time, sensor read failures, disconnected ESP32s, how busy the server is and how much disk is free. Below that are sections for the API, sensors and outputs, automations and scheduled jobs, the database and storage, and the server's runtime.
+
+The **Login attempts** and **Account activity** panels, in the API section, show how often people log in or fail to, and from which address. They are empty while authentication is off.
 
 The ESP32 panels in the sensors and outputs section show each subcontroller's connection state, how long requests to it take, the requests that failed and why, and how often its host name failed to resolve over mDNS. The **ESP32 firmware versions** table lists the firmware each subcontroller reported when it last connected, so you can see which ones still need an update.
 
@@ -167,6 +169,7 @@ The alert rules, also in the Sproot folder, each watch for something you would n
 | Postgres is running out of connections | More than 80% of the connections Postgres accepts have been in use for 5 minutes.                                |
 | Notifications are not being delivered  | A notification to one of your destinations failed or expired.                                                    |
 | Heartbeat pings are failing            | At least 3 of Sproot's pings to its outside watchdog failed or were held back within 10 minutes.                 |
+| Many logins are failing                | At least 10 attempts to log in failed within 15 minutes.                                                         |
 
 Firing alerts show under **Alerting** in Grafana. To be notified, add a contact point (email, Discord, a phone app and so on) under **Alerting → Contact points** and point the default notification policy at it.
 

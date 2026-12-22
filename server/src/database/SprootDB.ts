@@ -31,6 +31,8 @@ import { SubcontrollersRepository } from "./repositories/subcontrollers/Subcontr
 import { SystemRepository } from "./repositories/system/SystemRepository";
 import { SettingsRepository } from "./settings/SettingsRepository";
 import { NotificationActionsRepository } from "./repositories/automations/actions/NotificationActionsRepository";
+import type { IUserSessionsRepository } from "./repositories/sessions/IUserSessionsRepository";
+import { UserSessionsRepository } from "./repositories/sessions/UserSessionsRepository";
 import { UsersRepository } from "./repositories/users/UsersRepository";
 
 export class SprootDB implements ISprootDB {
@@ -42,6 +44,7 @@ export class SprootDB implements ISprootDB {
   readonly automations: IAutomationsRepository;
   readonly camera: ICameraRepository;
   readonly users: IUsersRepository;
+  readonly userSessions: IUserSessionsRepository;
   readonly deviceZones: IDeviceZonesRepository;
   readonly journals: IJournalRepository;
   readonly system: ISystemRepository;
@@ -62,6 +65,7 @@ export class SprootDB implements ISprootDB {
     this.automations = new AutomationsRepository(connection);
     this.camera = new CameraRepository(connection);
     this.users = new UsersRepository(connection);
+    this.userSessions = new UserSessionsRepository(connection);
     this.deviceZones = new DeviceZonesRepository(connection);
     this.journals = new JournalsRepository(connection);
     this.system = new SystemRepository(connection);

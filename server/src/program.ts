@@ -8,7 +8,6 @@ const telemetry = startTelemetry();
 import { StartupTrace } from "./telemetry/Startup";
 import { epochMilliseconds } from "./telemetry/Spans";
 const telemetryStartedAt = epochMilliseconds();
-import bcrypt from "bcrypt";
 import cookieParser from "cookie-parser";
 import cors from "cors";
 import express, { Express } from "express";
@@ -16,10 +15,11 @@ import { Knex } from "knex";
 import * as winston from "winston";
 
 import * as Constants from "@sproot/common/utility/Constants";
-import { ISprootDB } from "./database/ISprootDB";
 import type { IJournalRepository } from "./database/repositories/journals/IJournalRepository";
 import { SprootDB } from "./database/SprootDB";
-import { SDBUser } from "@sproot/common/database/SDBUser";
+import { readAuthenticationConfig } from "./authentication/AuthenticationConfig";
+import { AuthenticationService } from "./authentication/AuthenticationService";
+import { LoginRateLimiter } from "./authentication/LoginRateLimiter";
 import { SensorList } from "./sensors/list/SensorList";
 import { OutputList } from "./outputs/list/OutputList";
 import { DI_KEYS } from "./utils/DependencyInjectionConstants";
@@ -120,7 +120,25 @@ async function initializeServicesAsync(
   const sprootDB = new SprootDB(knexConnection);
   app.set(DI_KEYS.SprootDB, sprootDB);
 
-  await startup.stepAsync("default user", () => defaultUserCheck(sprootDB, logger));
+  const authenticationService = new AuthenticationService(
+    sprootDB.users,
+    sprootDB.userSessions,
+    readAuthenticationConfig(process.env),
+    logger,
+  );
+  app.set(DI_KEYS.AuthenticationService, authenticationService);
+  app.set(
+    DI_KEYS.LoginRateLimiter,
+    new LoginRateLimiter(Constants.LOGIN_ATTEMPT_LIMIT, Constants.LOGIN_ATTEMPT_WINDOW_MS),
+  );
+  logger.info(`Authentication is ${authenticationService.enabled ? "enabled" : "disabled"}`);
+  await startup.stepAsync("default user", () =>
+    authenticationService.createDefaultUserAsync({
+      username: process.env["DEFAULT_USER"],
+      password: process.env["DEFAULT_USER_PASSWORD"],
+      email: process.env["DEFAULT_USER_EMAIL"],
+    }),
+  );
 
   const eventBus = new MemoryEventBus(logger);
   app.set(DI_KEYS.EventBus, eventBus);
@@ -308,14 +326,19 @@ async function initializeServicesAsync(
     ),
   );
 
+  registerHttpHandlers(app);
+
+  await startup.stepAsync("retention", () => retentionService.reconcileAllAsync());
+}
+
+/** Adds the middleware and routes. They read their services from the app when a request arrives. */
+export function registerHttpHandlers(app: Express): void {
+  // The gateway runs on the same host and reports the client's address and protocol.
+  app.set("trust proxy", "loopback");
   app.use(cors({ exposedHeaders: [REQUEST_ID_HEADER] }));
   app.use(cookieParser());
   app.use(express.json());
-
-  // API v2 handlers
   ApiRootV2(app);
-
-  await startup.stepAsync("retention", () => retentionService.reconcileAllAsync());
 }
 
 export async function gracefulHaltAsync(
@@ -337,21 +360,4 @@ export async function gracefulHaltAsync(
       process.exit(0);
     }, 250);
   });
-}
-
-async function defaultUserCheck(sprootDB: ISprootDB, logger: winston.Logger) {
-  const defaultUser = {
-    username: process.env["DEFAULT_USER"]!,
-    hash: process.env["DEFAULT_USER_PASSWORD"]!,
-    email: process.env["DEFAULT_USER_EMAIL"]!,
-  } as SDBUser;
-
-  const user = await sprootDB.users.getByIdAsync(defaultUser.username);
-  if (user?.length == 0) {
-    logger.info("Default user not found, creating from environment variables.");
-    const salt = await bcrypt.genSalt(10);
-    const hash = await bcrypt.hash(defaultUser.hash, salt);
-    defaultUser.hash = hash;
-    await sprootDB.users.addAsync(defaultUser);
-  }
 }

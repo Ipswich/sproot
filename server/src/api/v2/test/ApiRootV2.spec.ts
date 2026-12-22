@@ -8,6 +8,8 @@ import { DI_KEYS } from "../../../utils/DependencyInjectionConstants";
 import ApiRootV2, { createOpenApiValidator, formatErrorDetails } from "../ApiRootV2";
 import { REDACTED } from "../../../utils/redactSensitiveFields";
 
+const METHODS = ["get", "post", "put", "patch", "delete"] as const;
+
 describe("ApiRootV2", () => {
   it("registers its middleware under names that tracing can show", () => {
     const app = express();
@@ -19,6 +21,33 @@ describe("ApiRootV2", () => {
     assert.include(layerNames, "addDefaultProperties");
     assert.include(layerNames, "authenticateMiddleware");
     assert.equal(layerNames.at(-1), "apiErrorHandler");
+  });
+
+  it("rejects every documented route without a session, except ping and authenticate", async () => {
+    const app = express();
+    app.set(DI_KEYS.Logger, { error: sinon.stub() });
+    app.set(DI_KEYS.AuthenticationService, { enabled: true });
+    ApiRootV2(app);
+    const spec = loadYaml(readFileSync("../api_spec/openapi_v2.yaml", "utf8")) as {
+      paths: Record<string, Partial<Record<(typeof METHODS)[number], unknown>>>;
+    };
+    const unprotected: string[] = [];
+
+    for (const [path, operations] of Object.entries(spec.paths)) {
+      if (/^\/api\/v2\/(ping|authenticate)(\/|$)/.test(path)) {
+        continue;
+      }
+      const url = path.replace(/\{[^}]+\}/g, "1");
+      for (const method of METHODS.filter((name) => operations[name] !== undefined)) {
+        const response = await request(app)[method](url);
+        if (response.status !== 401) {
+          unprotected.push(`${method.toUpperCase()} ${path}: ${response.status}`);
+        }
+      }
+    }
+
+    assert.isAbove(Object.keys(spec.paths).length, 10);
+    assert.deepEqual(unprotected, []);
   });
 
   describe("error handler", () => {
@@ -159,12 +188,10 @@ describe("ApiRootV2", () => {
   });
 
   describe("OpenAPI request validation", () => {
-    const METHODS = ["get", "post", "put", "patch", "delete"] as const;
-
     function createValidatedApp() {
       const app = express();
       app.use(express.json());
-      app.use(createOpenApiValidator(false));
+      app.use(createOpenApiValidator());
       app.use((_req: express.Request, res: express.Response) => {
         res.status(204).end();
       });

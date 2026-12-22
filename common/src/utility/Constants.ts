@@ -35,6 +35,11 @@ export const ESP32_FIRMWARE_PATH = `${FIRMWARE_DIRECTORY}/esp32/firmware.bin`;
 // Backup Constants
 export const BACKUP_DIRECTORY = "./backups";
 
+// Authentication
+/** Login attempts allowed from one address in each window. */
+export const LOGIN_ATTEMPT_LIMIT = 10;
+export const LOGIN_ATTEMPT_WINDOW_MS = 300_000;
+
 // Notifications
 export const NOTIFICATION_TEST_SEND_LIMIT = 5;
 export const NOTIFICATION_TEST_SEND_WINDOW_MS = 60_000;

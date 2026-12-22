@@ -17,6 +17,7 @@ export const SUBCONTROLLER_MDNS_FAILURES_METRIC = "sproot.subcontroller.mdns.fai
 export const CAMERA_IMAGE_CAPTURES_METRIC = "sproot.camera.image.captures";
 export const NOTIFICATION_DELIVERIES_METRIC = "sproot.notification.deliveries";
 export const NOTIFICATION_HEARTBEATS_METRIC = "sproot.notification.heartbeats";
+export const LOGIN_ATTEMPTS_METRIC = "sproot.login.attempts";
 
 export const EVENT_TYPE_ATTRIBUTE = "sproot.event.type";
 
@@ -247,4 +248,17 @@ export function recordHeartbeat(outcome: HeartbeatOutcome): void {
       unit: "{ping}",
     })
     .add(1, { [NOTIFICATION_OUTCOME_ATTRIBUTE]: outcome });
+}
+
+export const LOGIN_OUTCOME_ATTRIBUTE = "sproot.login.outcome";
+/** failure: the username or password was wrong. rate_limited: refused without checking them. */
+export type LoginOutcome = "success" | "failure" | "rate_limited";
+
+export function recordLoginAttempt(outcome: LoginOutcome): void {
+  getMeter()
+    .createCounter(LOGIN_ATTEMPTS_METRIC, {
+      description: "Attempts to log in, by outcome.",
+      unit: "{attempt}",
+    })
+    .add(1, { [LOGIN_OUTCOME_ATTRIBUTE]: outcome });
 }

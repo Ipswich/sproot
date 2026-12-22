@@ -1,6 +1,11 @@
 import { SDBUser } from "@sproot/common/database/SDBUser";
 
+export type NewUser = Omit<SDBUser, "id">;
+
 export interface IUsersRepository {
-  getByIdAsync(username: string): Promise<SDBUser[]>;
-  addAsync(user: SDBUser): Promise<void>;
+  /** Finds a user by username, ignoring case. */
+  getByUsernameAsync(username: string): Promise<SDBUser | null>;
+  countAsync(): Promise<number>;
+  /** Returns the id of the new user. */
+  addAsync(user: NewUser): Promise<number>;
 }
