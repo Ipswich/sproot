@@ -5,7 +5,6 @@ import {
   Badge,
   Button,
   Code,
-  CopyButton,
   Group,
   Loader,
   Paper,
@@ -14,21 +13,32 @@ import {
   Tooltip,
 } from "@mantine/core";
 import { useQuery } from "@tanstack/react-query";
-import { IconCheck, IconCopy, IconEye, IconEyeOff } from "@tabler/icons-react";
-import { getSubcontrollerHotspotPasswordAsync } from "../../../requests/subcontrollers";
-import { useConnectionStatus } from "./esp32/useConnectionStatus";
+import { IconEye, IconEyeOff, IconQuestionMark } from "@tabler/icons-react";
+import {
+  connectionStatusQuery,
+  hotspotPasswordQuery,
+} from "../../../requests/subcontrollers";
+import CopyIconButton from "../../../components/CopyIconButton";
 import { CONNECTION_STATE_PRESENTATION } from "./esp32/connectionStates";
+
+const UNKNOWN_STATE = {
+  label: "Unknown",
+  color: "gray",
+  Icon: IconQuestionMark,
+};
 
 /** The connection state icon for one row of the subcontroller list. */
 export function ConnectionStatusIndicator({ id }: { id: number }) {
-  const statusQuery = useConnectionStatus(id);
+  const statusQuery = useQuery(connectionStatusQuery(id));
   if (statusQuery.isLoading) {
     return <Loader size="sm" color="gray" />;
   }
-  const state =
-    statusQuery.data?.status?.state ??
-    (statusQuery.data?.online ? "connected" : "unreachable");
-  const presentation = CONNECTION_STATE_PRESENTATION[state];
+  const { data } = statusQuery;
+  const presentation = data
+    ? CONNECTION_STATE_PRESENTATION[
+        data.status?.state ?? (data.online ? "connected" : "unreachable")
+      ]
+    : UNKNOWN_STATE;
   return (
     <Tooltip label={presentation.label} withArrow>
       <span role="img" aria-label={presentation.label}>
@@ -49,7 +59,7 @@ export function ConnectionStatusPanel({
   id: number;
   onSetUp: (options: { flash: boolean }) => void;
 }) {
-  const statusQuery = useConnectionStatus(id);
+  const statusQuery = useQuery(connectionStatusQuery(id));
   const status = statusQuery.data?.status;
   const presentation = status
     ? CONNECTION_STATE_PRESENTATION[status.state]
@@ -131,8 +141,7 @@ export function ConnectionStatusPanel({
 function HotspotPassword({ id }: { id: number }) {
   const [revealed, setRevealed] = useState(false);
   const passwordQuery = useQuery({
-    queryKey: ["subcontroller-hotspot-password", id],
-    queryFn: () => getSubcontrollerHotspotPasswordAsync(id),
+    ...hotspotPasswordQuery(id),
     enabled: revealed,
   });
   const hotspotPassword = passwordQuery.data?.hotspotPassword;
@@ -153,7 +162,7 @@ function HotspotPassword({ id }: { id: number }) {
           <Loader size="xs" />
         ) : passwordQuery.isError ? (
           <Text size="sm" c="red">
-            {(passwordQuery.error as Error).message}
+            {passwordQuery.error.message}
           </Text>
         ) : hotspotPassword ? (
           <Code>{hotspotPassword}</Code>
@@ -174,19 +183,10 @@ function HotspotPassword({ id }: { id: number }) {
           </ActionIcon>
         </Tooltip>
         {revealed && hotspotPassword && (
-          <CopyButton value={hotspotPassword}>
-            {({ copied, copy }) => (
-              <Tooltip label={copied ? "Copied" : "Copy"} withArrow>
-                <ActionIcon
-                  variant="subtle"
-                  aria-label="Copy hotspot password"
-                  onClick={copy}
-                >
-                  {copied ? <IconCheck size={16} /> : <IconCopy size={16} />}
-                </ActionIcon>
-              </Tooltip>
-            )}
-          </CopyButton>
+          <CopyIconButton
+            value={hotspotPassword}
+            label="Copy hotspot password"
+          />
         )}
       </Group>
     </Stack>

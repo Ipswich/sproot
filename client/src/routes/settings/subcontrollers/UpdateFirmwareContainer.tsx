@@ -8,8 +8,9 @@ import {
   Text,
 } from "@mantine/core";
 import {
-  getFirmwareManifestAsync,
-  getSubcontrollerFirmwareUpdateStatusAsync,
+  connectionStatusQuery,
+  firmwareManifestQuery,
+  firmwareUpdateQuery,
   triggerSubcontrollerFirmwareUpdateAsync,
 } from "../../../requests/subcontrollers";
 import {
@@ -17,9 +18,6 @@ import {
   isNewerFirmwareVersion,
 } from "@sproot/common/esp32/FirmwareUpdate";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useConnectionStatus } from "./esp32/useConnectionStatus";
-
-const UPDATING_REFRESH_MS = 1000;
 
 /**
  * The device's firmware version and the one Sproot ships, with an update over the device's encrypted connection
@@ -30,35 +28,23 @@ export default function UpdateFirmwareContainer(props: {
   onFlash: () => void;
 }) {
   const queryClient = useQueryClient();
-  const firmwareManifestQuery = useQuery({
-    queryKey: ["firmware-manifest"],
-    queryFn: getFirmwareManifestAsync,
-  });
-  const connectionStatusQuery = useConnectionStatus(props.id);
-  const updateStatusQuery = useQuery({
-    queryKey: ["subcontroller-firmware-update", props.id],
-    queryFn: () => getSubcontrollerFirmwareUpdateStatusAsync(props.id),
-    refetchInterval: (query) =>
-      query.state.data?.state === "updating" ? UPDATING_REFRESH_MS : false,
-  });
+  const manifest = useQuery(firmwareManifestQuery).data;
+  const connection = useQuery(connectionStatusQuery(props.id)).data;
+  const update = useQuery(firmwareUpdateQuery(props.id)).data;
   const updateMutation = useMutation({
     mutationFn: () => triggerSubcontrollerFirmwareUpdateAsync(props.id),
     onSuccess: (update) => {
-      queryClient.setQueryData(
-        ["subcontroller-firmware-update", props.id],
-        update,
-      );
+      queryClient.setQueryData(firmwareUpdateQuery(props.id).queryKey, update);
     },
   });
 
-  const online = connectionStatusQuery.data?.online === true;
-  const currentVersion = connectionStatusQuery.data?.version;
-  const latestVersion = firmwareManifestQuery.data?.version;
+  const online = connection?.online === true;
+  const currentVersion = connection?.version;
+  const latestVersion = manifest?.version;
   const updateAvailable =
     currentVersion !== undefined &&
     latestVersion !== undefined &&
     isNewerFirmwareVersion(latestVersion, currentVersion);
-  const update = updateStatusQuery.data;
   const updating = update?.state === "updating";
   const installed =
     update?.state === "succeeded" && update.version === currentVersion;

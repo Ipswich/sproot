@@ -1,14 +1,20 @@
 import { Button, Paper, Stack } from "@mantine/core";
+import { useDisclosure } from "@mantine/hooks";
+import type { ISubcontroller } from "@sproot/common/system/ISubcontroller";
 import { IconUsb } from "@tabler/icons-react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import FormModal from "../../../components/FormModal";
 import RequestErrorAlert from "../../../components/RequestErrorAlert";
 import SortMenu from "../../../components/SortMenu";
 import { subcontrollersQuery } from "../../../requests/subcontrollers";
 import { CREATED_SORT, NAME_SORT, type NamedItemSort } from "../../common/sort";
+import EditablesTable from "../../common/EditablesTable";
 import SettingsHeader from "../shared/SettingsHeader";
-import EditTable from "./EditTable";
-import SetupESP32Modal, { type SetupTarget } from "./SetupESP32Modal";
+import { ConnectionStatusIndicator } from "./ConnectionStatusPanel";
+import SubcontrollerForm from "./SubcontrollerForm";
+import SetupESP32Modal from "./SetupESP32Modal";
+import type { SetupTarget } from "./setup/setupPlan";
 
 export default function SubcontrollerSettings() {
   const [setup, setSetup] = useState<{
@@ -17,7 +23,6 @@ export default function SubcontrollerSettings() {
     flash: boolean;
   }>({ opened: false, flash: true });
 
-  const queryClient = useQueryClient();
   const [sort, setSort] = useState<NamedItemSort>({
     by: "name",
     direction: "asc",
@@ -26,8 +31,8 @@ export default function SubcontrollerSettings() {
     ...subcontrollersQuery,
     refetchInterval: 60000,
   });
-  const reloadSubcontrollers = () =>
-    queryClient.invalidateQueries({ queryKey: subcontrollersQuery.queryKey });
+  const [formOpened, form] = useDisclosure(false);
+  const [selected, setSelected] = useState<ISubcontroller>();
 
   return (
     <Stack gap="lg">
@@ -36,8 +41,25 @@ export default function SubcontrollerSettings() {
         target={setup.target}
         flashByDefault={setup.flash}
         onClose={() => setSetup((current) => ({ ...current, opened: false }))}
-        onAdopted={reloadSubcontrollers}
       />
+      <FormModal
+        size="md"
+        opened={formOpened}
+        onClose={form.close}
+        title="Edit Subcontroller"
+      >
+        {selected ? (
+          <SubcontrollerForm
+            key={selected.id}
+            subcontroller={selected}
+            onDone={form.close}
+            onSetUp={({ flash }) => {
+              form.close();
+              setSetup({ opened: true, target: selected, flash });
+            }}
+          />
+        ) : null}
+      </FormModal>
       <SettingsHeader
         title="Subcontroller Configuration"
         description="Set up ESP32 subcontrollers over USB, rename them, and check their connections."
@@ -60,13 +82,14 @@ export default function SubcontrollerSettings() {
         error={devicesQuery.error}
       />
       <Paper withBorder shadow="xs" radius="lg" p="md">
-        <EditTable
-          subcontrollers={devicesQuery.data?.recognized ?? []}
-          onChanged={reloadSubcontrollers}
+        <EditablesTable
+          editables={devicesQuery.data?.recognized ?? []}
           sort={sort}
-          onSetUp={(device, options) =>
-            setSetup({ opened: true, target: device, flash: options.flash })
-          }
+          onEditClick={(subcontroller) => {
+            setSelected(subcontroller);
+            form.open();
+          }}
+          renderLeft={({ id }) => <ConnectionStatusIndicator id={id} />}
         />
       </Paper>
     </Stack>
