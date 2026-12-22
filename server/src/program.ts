@@ -9,7 +9,6 @@ import { StartupTrace } from "./telemetry/Startup";
 import { epochMilliseconds } from "./telemetry/Spans";
 const telemetryStartedAt = epochMilliseconds();
 import cookieParser from "cookie-parser";
-import cors from "cors";
 import express, { Express } from "express";
 import { Knex } from "knex";
 import * as winston from "winston";
@@ -27,7 +26,6 @@ import { DI_KEYS } from "./utils/DependencyInjectionConstants";
 import { startProfilingAsync } from "./telemetry/Profiling";
 import setupLogger from "./logger";
 import ApiRootV2 from "./api/v2/ApiRootV2";
-import { REQUEST_ID_HEADER } from "./api/v2/middleware/DefaultResponseProperties";
 import { AutomationService } from "./automation/AutomationService";
 
 import { CameraManager } from "./camera/CameraManager";
@@ -337,7 +335,6 @@ async function initializeServicesAsync(
 export function registerHttpHandlers(app: Express): void {
   // The gateway runs on the same host and reports the client's address and protocol.
   app.set("trust proxy", "loopback");
-  app.use(cors({ exposedHeaders: [REQUEST_ID_HEADER] }));
   app.use(cookieParser());
   app.use(express.json());
   ApiRootV2(app);

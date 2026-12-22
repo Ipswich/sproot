@@ -85,6 +85,27 @@ describe("Authentication", function () {
       );
     });
 
+    it("rejects changes from other websites and lets none read responses", async () => {
+      const rename = () =>
+        request(server)
+          .patch(`${ZONES}/1`)
+          .set("Origin", "http://other.example")
+          .send({ name: "Zone 1" });
+      validateMiddlewareValues(await rename().expect(403));
+      await rename().set("X-Sproot-Request", "1").expect(200);
+
+      const preflight = await request(server)
+        .options(`${ZONES}/1`)
+        .set("Origin", "http://other.example")
+        .set("Access-Control-Request-Method", "PATCH")
+        .set("Access-Control-Request-Headers", "x-sproot-request");
+      const read = await request(server).get(ZONES).set("Origin", "http://other.example");
+      for (const { headers } of [preflight, read]) {
+        assert.notProperty(headers, "access-control-allow-origin");
+        assert.notProperty(headers, "access-control-allow-headers");
+      }
+    });
+
     it("serves the API without a session and refuses logins", async () => {
       await request(server).get(ZONES).expect(200);
       const login = await request(server)
@@ -267,7 +288,7 @@ describe("Authentication", function () {
       try {
         await guess().expect(401);
         await guess().expect(401);
-        await request(authenticatedApp).post("/api/v2/authenticate/login").send(guest).expect(200);
+        await loginAsync(guest);
         await guess().expect(401);
         await guess().expect(429);
       } finally {

@@ -14,6 +14,10 @@ info:
     While authentication is enabled, every operation needs a session with at least the role in its `x-minimum-role`.
     From least to most access, the roles are viewer, operator and admin.
 
+
+    Changes sent by a browser must carry an `X-Sproot-Request` header with any value, or a bearer token, even while
+    authentication is off. Other websites cannot send either. Clients that are not browsers need no header.
+
 paths:
   /api/v2/authenticate/session:
     get:
@@ -13291,8 +13295,8 @@ components:
                           - "Authentication is not enabled."
     Forbidden:
       description: >
-        The user's role is below the operation's `x-minimum-role`, or a change made with the session cookie has no
-        `X-Sproot-Request` header.
+        The user's role is below the operation's `x-minimum-role`, or a change made by a browser, or with the session
+        cookie, has no `X-Sproot-Request` header.
       headers:
         X-Request-Id:
           $ref: "#/components/headers/XRequestId"

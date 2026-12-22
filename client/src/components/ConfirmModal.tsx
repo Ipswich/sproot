@@ -1,5 +1,6 @@
 import { Button, Group, Modal, Stack } from "@mantine/core";
 import type { UseMutationResult } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 import RequestErrorAlert from "./RequestErrorAlert";
 
 interface ConfirmModalProps {
@@ -9,6 +10,8 @@ interface ConfirmModalProps {
   /** What confirming does. The dialog stays open with the reason when it fails. */
   mutation: UseMutationResult<unknown, Error, void>;
   onClose: () => void;
+  /** What to know before confirming. */
+  children?: ReactNode;
 }
 
 export default function ConfirmModal({
@@ -17,6 +20,7 @@ export default function ConfirmModal({
   errorTitle,
   mutation,
   onClose,
+  children,
 }: ConfirmModalProps) {
   const close = () => {
     onClose();
@@ -33,6 +37,7 @@ export default function ConfirmModal({
       title={title}
     >
       <Stack>
+        {children}
         <RequestErrorAlert title={errorTitle} error={mutation.error} />
         <Group justify="space-between">
           <Button variant="light" color="red" onClick={close}>

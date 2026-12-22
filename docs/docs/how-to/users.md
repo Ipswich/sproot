@@ -13,7 +13,11 @@ Sproot can ask people to log in, and limit what each of them can do. This is off
 2. Change `AUTHENTICATION_ENABLED` to `"true"`.
 3. Run `docker compose up -d`.
 
-Sproot creates that user as an admin when it starts and there are no users yet. Once a user exists the default values are ignored, so changing them later has no effect. If Sproot has already been running, its user was created with the values from back then. Before turning authentication on, open **Settings → Users** to check the username and set a new password, or [reset the default user](#if-you-forget-your-password).
+Sproot creates that user as an admin the first time it starts with authentication on. Once a user exists the default values are ignored, so changing them later has no effect.
+
+`AUTHENTICATION_ENABLED` has to be `"true"` or `"false"`. Sproot doesn't start with any other value, so that a typo can't leave it open to everyone.
+
+Users can't be added, changed or even listed while authentication is off. Otherwise, anyone on your network could add an admin for later.
 
 You stay logged in on a device as long as you open Sproot there at least once every 3 days. To change that, set `SESSION_DURATION_MS` to a number of milliseconds.
 
@@ -21,7 +25,7 @@ You stay logged in on a device as long as you open Sproot there at least once ev
 
 While there is only one user, the login page just asks for the password. Once you add a second user, it asks for a username too.
 
-After 10 failed attempts within 5 minutes, you have to wait a few minutes before trying again from the same address.
+After 10 failed attempts within 5 minutes, you have to wait a few minutes before trying again from the same address. Attempts for every user count together.
 
 Sproot's log says who logged in, and which address each failed attempt came from. It also records who added, changed or deleted a user. If you use [Grafana](/how-to/observability), it can alert you when many logins fail.
 
@@ -54,6 +58,10 @@ Another admin can set a new password for you under **Settings → Users**. If th
 3. Run `docker compose exec server node dist/resetAdmin.js`.
 
 That user can now log in as an admin with the new password, and is logged out everywhere else. If no user has that name, a new admin is created. Other users don't change.
+
+## Restoring a backup
+
+A backup contains the users and passwords from when it was made, and restoring it replaces the current ones. See [Restoring from a backup](/how-to/backups#restoring-from-a-backup).
 
 ## Scripts
 

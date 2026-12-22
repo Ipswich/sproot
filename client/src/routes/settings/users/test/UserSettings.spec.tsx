@@ -6,7 +6,7 @@ import { stubApi } from "../../../../test/api";
 import { chooseOption, confirmDelete } from "../../../../test/forms";
 import { stubLocation } from "../../../../test/location";
 import { renderWithProviders } from "../../../../test/render";
-import { sessionOf } from "../../../../test/sessions";
+import { AUTHENTICATION_OFF, sessionOf } from "../../../../test/sessions";
 import UserSettings from "../UserSettings";
 
 const ROBIN = { id: 1, username: "robin", email: null, role: "admin" };
@@ -110,5 +110,13 @@ describe("UserSettings", () => {
     expect(api.changes()).toMatchObject([
       { method: "DELETE", path: "/users/2" },
     ]);
+  });
+
+  it("asks the server for no users while authentication is off", async () => {
+    const { api } = renderPage(AUTHENTICATION_OFF);
+    expect(
+      await screen.findByText("Authentication is off"),
+    ).toBeInTheDocument();
+    expect(api.requests).toEqual([]);
   });
 });

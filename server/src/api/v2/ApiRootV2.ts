@@ -11,6 +11,7 @@ import addDefaultProperties, {
   REQUEST_ID_HEADER,
 } from "./middleware/DefaultResponseProperties";
 import { authenticateMiddleware } from "./middleware/Authenticate";
+import { rejectOtherOrigins } from "./middleware/RejectOtherOrigins";
 import { requireRoles } from "./middleware/RequireRole";
 import authenticationRouter from "./authentication/AuthenticationRouter";
 import pingRouter from "./ping/PingRouter";
@@ -37,7 +38,15 @@ const spec_path = "../api_spec/openapi_v2.yaml";
 
 const openapi_v2_doc = loadYaml(readFileSync(spec_path, "utf8")) as JsonObject;
 const swaggerUiOptions = {
-  swaggerOptions: { defaultModelsExpandDepth: -1, showExtensions: true },
+  swaggerOptions: {
+    defaultModelsExpandDepth: -1,
+    showExtensions: true,
+    // Runs in the browser, so it cannot use anything from this file.
+    requestInterceptor: (request: { headers: Record<string, string> }) => {
+      request.headers["X-Sproot-Request"] = "1";
+      return request;
+    },
+  },
 };
 const enableOpenApiValidation = process.env["OPENAPI_VALIDATE_REQUESTS"]?.toLowerCase() === "true";
 
@@ -77,6 +86,7 @@ function ApiRootV2(app: Express) {
   }
 
   app.use("/api/v2/", addDefaultProperties);
+  app.use("/api/v2/", rejectOtherOrigins);
   app.use("/api/v2/ping", pingRouter);
   app.use("/api/v2/authenticate", authenticationRouter);
 

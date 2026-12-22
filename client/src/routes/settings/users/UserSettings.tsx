@@ -29,6 +29,7 @@ export default function UserSettings() {
   const usersQuery = useQuery({
     queryKey: ["users"],
     queryFn: () => getUsersAsync(),
+    enabled: session.authenticationEnabled,
   });
 
   const onChanged = async (id?: number) => {
@@ -44,6 +45,16 @@ export default function UserSettings() {
     onSuccess: (_data, id) => onChanged(id),
   });
 
+  if (!session.authenticationEnabled) {
+    return (
+      <Alert color="gray" variant="light" title="Authentication is off">
+        Anyone who can open Sproot has full access. Users can be managed once
+        authentication is turned on for the Sproot server; the documentation
+        explains how.
+      </Alert>
+    );
+  }
+
   const users = usersQuery.data ?? [];
 
   return (
@@ -54,13 +65,6 @@ export default function UserSettings() {
         onSaved={onChanged}
         onClose={() => setModal((current) => ({ ...current, opened: false }))}
       />
-      {session.authenticationEnabled ? null : (
-        <Alert color="gray" variant="light" title="Authentication is off">
-          Anyone who can open Sproot has full access. Users only log in once
-          authentication is turned on for the Sproot server; the documentation
-          explains how.
-        </Alert>
-      )}
       <Paper withBorder shadow="xs" radius="lg" p="lg">
         <Stack gap="md">
           <Group justify="space-between" align="center" wrap="wrap">

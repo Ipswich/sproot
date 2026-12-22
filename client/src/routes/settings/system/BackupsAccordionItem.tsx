@@ -167,7 +167,13 @@ function RestoreBackup() {
         opened={opened}
         mutation={restore}
         onClose={confirmation.close}
-      />
+      >
+        <Text size="sm">
+          This replaces all of Sproot&apos;s data, including its users and their
+          passwords. Users deleted since the backup can log in again, and
+          passwords changed since then go back to the old ones.
+        </Text>
+      </ConfirmModal>
       <FileInput
         placeholder="Select restore file"
         label="Restore"
