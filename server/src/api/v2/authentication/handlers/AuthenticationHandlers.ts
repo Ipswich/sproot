@@ -1,0 +1,136 @@
+import { IAuthenticationSession, IUser } from "@sproot/common/authentication/IUser";
+import { ErrorResponse, SuccessResponse } from "@sproot/common/api/v2/Responses";
+import { Request, Response } from "express";
+import winston from "winston";
+import type {
+  AuthenticationService,
+  NewSession,
+} from "../../../../authentication/AuthenticationService";
+import type { LoginRateLimiter } from "../../../../authentication/LoginRateLimiter";
+import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
+import { badRequest, error, success } from "../../ResponseHelpers";
+import { clearSessionCookie, readSessionToken, setSessionCookie } from "../SessionToken";
+
+/** Logs in for a browser: the token is only in the cookie, out of reach of scripts on the page. */
+export async function loginAsync(
+  request: Request,
+  response: Response,
+): Promise<SuccessResponse<{ user: IUser }> | ErrorResponse> {
+  const result = await startSessionAsync(request, response);
+  if ("error" in result) {
+    return result;
+  }
+  setSessionCookie(request, response, result.token, result.expiresAt);
+  return success(response, 200, { user: result.user });
+}
+
+/** Logs in for a script: the token is in the response, to send as a bearer token. */
+export async function createTokenAsync(
+  request: Request,
+  response: Response,
+): Promise<SuccessResponse<{ token: string; expiresAt: string }> | ErrorResponse> {
+  const result = await startSessionAsync(request, response);
+  if ("error" in result) {
+    return result;
+  }
+  return success(response, 200, {
+    token: result.token,
+    expiresAt: result.expiresAt.toISOString(),
+  });
+}
+
+/** Ends the request's session, if it has one. */
+export async function logoutAsync(
+  request: Request,
+  response: Response,
+): Promise<SuccessResponse<{ loggedOut: true }> | ErrorResponse> {
+  const sessionToken = readSessionToken(request);
+  if (sessionToken) {
+    try {
+      await authenticationService(request).logoutAsync(sessionToken.token);
+    } catch (err) {
+      return databaseUnavailable(request, response, err);
+    }
+  }
+  clearSessionCookie(request, response);
+  return success(response, 200, { loggedOut: true as const });
+}
+
+/** Whether authentication is on and who is logged in. Answers 200 to anyone. */
+export async function getSessionAsync(
+  request: Request,
+  response: Response,
+): Promise<SuccessResponse<IAuthenticationSession> | ErrorResponse> {
+  const service = authenticationService(request);
+  const sessionToken = readSessionToken(request);
+  if (!service.enabled || !sessionToken) {
+    return success(response, 200, { authenticationEnabled: service.enabled, user: null });
+  }
+  try {
+    const session = await service.getSessionAsync(sessionToken.token);
+    return success(response, 200, { authenticationEnabled: true, user: session?.user ?? null });
+  } catch (err) {
+    return databaseUnavailable(request, response, err);
+  }
+}
+
+async function startSessionAsync(
+  request: Request,
+  response: Response,
+): Promise<NewSession | ErrorResponse> {
+  const service = authenticationService(request);
+  if (!service.enabled) {
+    return error(request, response, 501, "Not Implemented", ["Authentication is not enabled."]);
+  }
+
+  const username: unknown = request.body?.username;
+  const password: unknown = request.body?.password;
+  const details = [];
+  if (typeof username !== "string" || !username) {
+    details.push("Missing username");
+  }
+  if (typeof password !== "string" || !password) {
+    details.push("Missing password");
+  }
+  if (details.length > 0) {
+    return badRequest(request, response, details);
+  }
+
+  const address = request.ip ?? "unknown";
+  const limiter = request.app.get(DI_KEYS.LoginRateLimiter) as LoginRateLimiter;
+  const retryAfterSeconds = limiter.tryAcquire(address);
+  if (retryAfterSeconds > 0) {
+    response.setHeader("Retry-After", String(retryAfterSeconds));
+    return error(request, response, 429, "Too Many Requests", [
+      "Too many login attempts. Try again later.",
+    ]);
+  }
+
+  let session: NewSession | null;
+  try {
+    session = await service.loginAsync(username as string, password as string);
+  } catch (err) {
+    return databaseUnavailable(request, response, err);
+  }
+  if (!session) {
+    logger(request).warn("Failed login attempt", { "client.address": address });
+    return error(request, response, 401, "Unauthorized", ["Invalid username or password."]);
+  }
+  limiter.reset(address);
+  logger(request).info(`${session.user.username} logged in`, { "client.address": address });
+  return session;
+}
+
+/** Logs the cause but leaves it out of the reply, which goes to someone who may not be logged in. */
+function databaseUnavailable(request: Request, response: Response, err: unknown): ErrorResponse {
+  logger(request).error("Authentication could not reach the database", { err });
+  return error(request, response, 503, "Service Unavailable", ["Database error."]);
+}
+
+function authenticationService(request: Request): AuthenticationService {
+  return request.app.get(DI_KEYS.AuthenticationService) as AuthenticationService;
+}
+
+function logger(request: Request): winston.Logger {
+  return request.app.get(DI_KEYS.Logger) as winston.Logger;
+}

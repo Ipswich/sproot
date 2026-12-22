@@ -22,6 +22,12 @@ export class SlidingWindowRateLimiter {
     return true;
   }
 
+  /** Whether no attempt falls within the current window. */
+  isIdle(): boolean {
+    const now = this.#now();
+    return this.#attempts.every((attempt) => now - attempt >= this.#windowMs);
+  }
+
   /** Whole seconds until the next attempt is allowed, or 0 when one is allowed now. */
   retryAfterSeconds(): number {
     const now = this.#now();

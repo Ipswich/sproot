@@ -498,6 +498,8 @@ export abstract class BaseKnexRepository {
           "--compress=zstd:3",
           "--no-owner",
           "--no-privileges",
+          // Restoring a backup must not bring back sessions that have been signed out since.
+          "--exclude-table-data=public.user_sessions",
           this.connection.client.database(),
         ],
         {
