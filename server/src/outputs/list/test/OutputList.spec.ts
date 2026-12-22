@@ -458,5 +458,49 @@ describe("OutputList.ts tests", function () {
 
       assert.isTrue(done);
     });
+
+    it("saves every output and then throws when one of them fails", async function () {
+      const esp32Connections = sinon.createStubInstance(ESP32ConnectionRegistry);
+      sinon.createStubInstance(Pca9685Driver);
+      sinon
+        .stub(mockOutputsRepo, "getAllAsync")
+        .resolves([
+          { id: 1, model: Models.PCA9685, address: "0x40", name: "one", pin: "0" } as SDBOutput,
+          { id: 2, model: Models.PCA9685, address: "0x40", name: "two", pin: "1" } as SDBOutput,
+        ]);
+      const logger = {
+        info: () => {},
+        error: () => {},
+        debug: () => {},
+        startTimer: () => ({ done: () => {} }),
+      } as unknown as winston.Logger;
+      await using outputList = await OutputList.createInstanceAsync(
+        new MemoryEventBus(logger),
+        mockOutputsRepo,
+        mockOutputActionsRepo,
+        mockSubcontrollersRepo,
+        esp32Connections,
+        5,
+        5,
+        5,
+        logger,
+      );
+      const [failing, working] = Object.values(outputList.outputs);
+      const failure = new Error("connection lost");
+      sinon.stub(failing!, "updateDataStoresAsync").rejects(failure);
+      const workingUpdate = sinon.stub(working!, "updateDataStoresAsync").resolves();
+
+      let thrown: unknown;
+      try {
+        await outputList.updateDataStoresAsync();
+      } catch (error) {
+        thrown = error;
+      }
+
+      assert.instanceOf(thrown, Error);
+      assert.include(thrown.message, "1 of 2 failed");
+      assert.equal(thrown.cause, failure);
+      assert.isTrue(workingUpdate.calledOnce);
+    });
   });
 });

@@ -20,6 +20,7 @@ import { IEventBus } from "../../eventbus/IEventBus";
 import { Events } from "../../eventbus/events/Events";
 import { SensorModifiedEvent } from "../../eventbus/events/sensors/SensorModifiedEvent";
 import { AvailableDevice } from "@sproot/common/outputs/AvailableDevice";
+import { settleAllAsync } from "../../utils/settleAll";
 
 const BME280_ADDRESSES = ["0x76", "0x77"];
 const ADS1115_ADDRESSES = ["0x48", "0x49", "0x4A", "0x4B"];
@@ -252,7 +253,10 @@ class SensorList {
   }
 
   updateDataStoresAsync = async () => {
-    await this.#touchAllSensorsAsync((sensor) => sensor.updateDataStoresAsync());
+    await settleAllAsync(
+      Object.values(this.#sensors).map((sensor) => sensor.updateDataStoresAsync()),
+      "Could not save the readings of every sensor",
+    );
   };
 
   async [Symbol.asyncDispose]() {

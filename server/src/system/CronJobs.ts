@@ -74,8 +74,11 @@ export function createDatabaseUpdateCronJob(
     label: "Database update",
     schedule: Constants.CRON.EVERY_MINUTE,
     runAsync: async () => {
-      await sensorList.updateDataStoresAsync();
-      await outputList.updateDataStoresAsync();
+      try {
+        await sensorList.updateDataStoresAsync();
+      } finally {
+        await outputList.updateDataStoresAsync();
+      }
     },
   });
 }

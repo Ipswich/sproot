@@ -174,11 +174,19 @@ describe("SensorBase", () => {
       assert.deepEqual(cachedTemperatures(), ["21.5", "22.0"]);
     });
 
-    it("logs a failed database write and still caches the reading", async () => {
-      addSensorReadingAsync.rejects(new Error("connection lost"));
+    it("logs and throws a failed database write, and still caches the reading", async () => {
+      const failure = new Error("connection lost");
+      addSensorReadingAsync.rejects(failure);
       takeReading("21.5", new Date("2026-12-18T10:00:00Z"));
 
-      await sensor.updateDataStoresAsync();
+      let thrown: unknown;
+      try {
+        await sensor.updateDataStoresAsync();
+      } catch (error) {
+        thrown = error;
+      }
+
+      assert.equal(thrown, failure);
 
       assert.isTrue(
         logger.error.calledWithMatch("Error adding reading to database for sensor", {

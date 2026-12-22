@@ -16,6 +16,7 @@ import {
   normalizeBucketMinutes,
 } from "../../databaseQueryUtils";
 import { BaseKnexRepository } from "../utils/BaseKnexRepository";
+import { settleAllAsync } from "../../../utils/settleAll";
 
 export class SensorsRepository extends BaseKnexRepository implements ISensorsRepository {
   constructor(connection: Knex) {
@@ -103,7 +104,7 @@ export class SensorsRepository extends BaseKnexRepository implements ISensorsRep
         }),
       );
     }
-    await Promise.allSettled(promises);
+    await settleAllAsync(promises, `Could not save the readings of sensor ${sensor.id}`);
   }
 
   async getSensorReadingsAsync(

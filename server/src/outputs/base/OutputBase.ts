@@ -238,6 +238,7 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
     return this.#cache.get(offset, limit);
   }
 
+  /** Stores the current state in the cache and the database. Throws if the database write fails. */
   async updateDataStoresAsync(): Promise<void> {
     this.addCurrentStateToCache();
 
@@ -248,6 +249,7 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
         ...this.logFields,
         err: error,
       });
+      throw error;
     }
   }
 

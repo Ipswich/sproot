@@ -141,7 +141,10 @@ export abstract class SensorBase implements ISensorBase, AsyncDisposable {
     return result;
   }
 
-  /** Stores the last reading in the cache and the database, unless it was already stored or there is none. */
+  /**
+   * Stores the last reading in the cache and the database, unless it was already stored or there is
+   * none. Throws if the database write fails.
+   */
   async updateDataStoresAsync(): Promise<void> {
     const readingTime = this.lastReadingTime;
     if (readingTime === null || readingTime.getTime() === this.#lastStoredReadingTime?.getTime()) {
@@ -210,6 +213,7 @@ export abstract class SensorBase implements ISensorBase, AsyncDisposable {
         ...this.logFields,
         err: error,
       });
+      throw error;
     }
   };
 

@@ -469,5 +469,47 @@ describe("SensorList.ts tests", function () {
 
       assert.isTrue(done);
     });
+
+    it("saves every sensor and then throws when one of them fails", async function () {
+      const esp32Connections = sinon.createStubInstance(ESP32ConnectionRegistry);
+      sinon
+        .stub(mockSensorsRepo, "getAllAsync")
+        .resolves([
+          { id: 1, name: "one", model: "BME280", address: "0x76" } as SDBSensor,
+          { id: 2, name: "two", model: "BME280", address: "0x77" } as SDBSensor,
+        ]);
+      const logger = {
+        info: () => {},
+        error: () => {},
+        debug: () => {},
+        startTimer: () => ({ done: () => {} }),
+      } as unknown as winston.Logger;
+      await using sensorList = await SensorList.createInstanceAsync(
+        new MemoryEventBus(logger),
+        mockSensorsRepo,
+        mockSubcontrollersRepo,
+        esp32Connections,
+        5,
+        5,
+        5,
+        logger,
+      );
+      const [failing, working] = Object.values(sensorList.sensors);
+      const failure = new Error("connection lost");
+      sinon.stub(failing!, "updateDataStoresAsync").rejects(failure);
+      const workingUpdate = sinon.stub(working!, "updateDataStoresAsync").resolves();
+
+      let thrown: unknown;
+      try {
+        await sensorList.updateDataStoresAsync();
+      } catch (error) {
+        thrown = error;
+      }
+
+      assert.instanceOf(thrown, Error);
+      assert.include(thrown.message, "1 of 2 failed");
+      assert.equal(thrown.cause, failure);
+      assert.isTrue(workingUpdate.calledOnce);
+    });
   });
 });
