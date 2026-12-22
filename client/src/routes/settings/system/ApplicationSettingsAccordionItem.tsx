@@ -27,7 +27,7 @@ import {
   ApplicationSettings,
   getApplicationSettingsAsync,
   patchApplicationSettingsAsync,
-} from "../../../requests/requests_v2";
+} from "../../../requests/system";
 
 type RetentionUnit = "days" | "weeks" | "months" | "years";
 type RetentionMode = "forever" | "finite";

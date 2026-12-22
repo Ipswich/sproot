@@ -5,7 +5,7 @@ import {
   deleteDeviceZoneAsync,
   getDeviceZonesAsync,
   updateDeviceZoneAsync,
-} from "../../../requests/requests_v2";
+} from "../../../requests/deviceZones";
 import { SDBDeviceZone } from "@sproot/database/SDBDeviceZone";
 import {
   ActionIcon,

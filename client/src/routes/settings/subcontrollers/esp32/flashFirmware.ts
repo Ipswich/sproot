@@ -1,10 +1,5 @@
 import { ESPLoader, FlashOptions, Transport } from "esptool-js";
-import {
-  getSubcontrollerBinaryAsync,
-  getSubControllerBootloaderAsync,
-  getSubControllerPartitionsAsync,
-  getSubControllerApplicationAsync,
-} from "@sproot/sproot-client/src/requests/requests_v2";
+import { getFirmwareFileAsync } from "../../../../requests/subcontrollers";
 import { WebSerialPort } from "./SerialLink";
 
 const FLASH_BAUD_RATE = 460800;
@@ -26,10 +21,10 @@ export async function flashFirmwareAsync(
 ): Promise<void> {
   options.onLog("Downloading the firmware from Sproot...");
   const [bootloader, partitions, bootApp0, application] = await Promise.all([
-    getSubControllerBootloaderAsync("esp32"),
-    getSubControllerPartitionsAsync("esp32"),
-    getSubControllerApplicationAsync("esp32"),
-    getSubcontrollerBinaryAsync("esp32"),
+    getFirmwareFileAsync("bootloader"),
+    getFirmwareFileAsync("partitions"),
+    getFirmwareFileAsync("application"),
+    getFirmwareFileAsync("binary"),
   ]);
 
   const transport = new Transport(

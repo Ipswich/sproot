@@ -3,7 +3,7 @@ import { useForm } from "@mantine/form";
 import type { ConditionOperator } from "@sproot/common/automation/ConditionTypes";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import { convertFahrenheitToCelsius } from "@sproot/common/utility/DisplayFormats";
-import { addSensorConditionAsync } from "../../../../requests/requests_v2";
+import { addSensorConditionAsync } from "../../../../requests/automations";
 import { holdTimeError, usesFahrenheit } from "../conditionOptions";
 import { HoldTimeInput, OperatorSelect } from "./comparisonFields";
 import ConditionForm, { type ConditionFormProps } from "./ConditionForm";

@@ -21,7 +21,7 @@ import {
   addNotificationDestinationAsync,
   NewNotificationDestination,
   updateNotificationDestinationAsync,
-} from "../../../requests/requests_v2";
+} from "../../../requests/notifications";
 import {
   buildServiceUrl,
   SERVICE_URL_HELPERS,

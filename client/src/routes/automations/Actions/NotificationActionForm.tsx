@@ -30,7 +30,7 @@ import {
   NotificationPreviewKind,
   renderNotificationPreviewAsync,
   updateNotificationActionAsync,
-} from "../../../requests/requests_v2";
+} from "../../../requests/notifications";
 import { SEVERITY_OPTIONS } from "../../settings/notifications/severity";
 import DurationSecondsInput from "./DurationSecondsInput";
 import PlaceholderPicker from "./PlaceholderPicker";

@@ -2,7 +2,7 @@ import { useEffect, useState, useRef, type ElementType } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useQuery } from "@tanstack/react-query";
-import { getJournalsAsync } from "@sproot/sproot-client/src/requests/requests_v2";
+import { getJournalsAsync } from "../../../requests/journals";
 import {
   ActionIcon,
   Group,
@@ -35,7 +35,7 @@ import { SDBJournalTag } from "@sproot/database/SDBJournalTag";
 import { useDisclosure } from "@mantine/hooks";
 import NewJournalEntryModal from "./NewJournalEntryModal";
 import JournalEntryCard from "./JournalEntryCard";
-import { getJournalEntriesAsync } from "@sproot/sproot-client/src/requests/requests_v2";
+import { getJournalEntriesAsync } from "../../../requests/journals";
 import TagsPillsCombo from "../utils/tags/TagsPillsCombo";
 import {
   journalEntriesFiltersKey,

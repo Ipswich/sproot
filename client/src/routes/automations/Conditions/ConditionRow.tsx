@@ -3,7 +3,7 @@ import type { ConditionOperator } from "@sproot/common/automation/ConditionTypes
 import type { SDBTimeCondition } from "@sproot/common/database/SDBTimeCondition";
 import { ReadingType, Units } from "@sproot/common/sensors/ReadingType";
 import { convertCelsiusToFahrenheit } from "@sproot/common/utility/DisplayFormats";
-import type { getConditionsAsync } from "../../../requests/requests_v2";
+import type { getConditionsAsync } from "../../../requests/automations";
 import {
   MONTHS,
   namesInBitmask,

@@ -1,4 +1,4 @@
-import { addWeekdayConditionAsync } from "../../../../requests/requests_v2";
+import { addWeekdayConditionAsync } from "../../../../requests/automations";
 import { WEEKDAYS } from "../conditionOptions";
 import BitmaskCondition from "./BitmaskCondition";
 import type { ConditionFormProps } from "./ConditionForm";

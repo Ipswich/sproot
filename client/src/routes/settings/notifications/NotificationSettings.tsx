@@ -1,6 +1,6 @@
 import { Alert, Stack, Text } from "@mantine/core";
 import { useQuery } from "@tanstack/react-query";
-import { getNotificationStatusAsync } from "../../../requests/requests_v2";
+import { getNotificationStatusAsync } from "../../../requests/notifications";
 import { formatDateForDisplay } from "@sproot/common/utility/DisplayFormats";
 import DestinationsPanel from "./DestinationsPanel";
 import DeliveryHistoryPanel from "./DeliveryHistoryPanel";

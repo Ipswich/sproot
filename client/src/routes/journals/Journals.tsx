@@ -23,7 +23,7 @@ import {
 
 import TagsPillsCombo from "./utils/tags/TagsPillsCombo";
 import { useQuery } from "@tanstack/react-query";
-import { getJournalsAsync } from "@sproot/sproot-client/src/requests/requests_v2";
+import { getJournalsAsync } from "../../requests/journals";
 import JournalCard from "./JournalCard";
 import { SDBJournal } from "@sproot/database/SDBJournal";
 import { SDBJournalTag } from "@sproot/database/SDBJournalTag";

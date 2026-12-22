@@ -5,7 +5,7 @@ import {
   createBackupAsync,
   getBackupCreationStatusAsync,
   uploadAndRestoreBackupAsync,
-} from "../../../requests/requests_v2";
+} from "../../../requests/system";
 
 import {
   Text,

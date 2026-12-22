@@ -36,7 +36,6 @@ import {
 import { formatMilitaryTime } from "@sproot/common/utility/TimeMethods";
 import ConfirmDeleteButton from "../../../components/ConfirmDeleteButton";
 import {
-  getApplicationSettingsAsync,
   getCameraStreamTestUrl,
   NewCameraSettings,
   CameraHealthTestResult,
@@ -47,7 +46,8 @@ import {
   testCameraHealthAsync,
   testCameraLatestImageAsync,
   updateCameraSettingsAsync,
-} from "../../../requests/requests_v2";
+} from "../../../requests/camera";
+import { getApplicationSettingsAsync } from "../../../requests/system";
 import { useSolarLunarTimes } from "../../automations/Conditions/ConditionTypes/useSolarLunarTimes";
 import type { SolarLunarTimesMap } from "../../automations/Conditions/ConditionTypes/useSolarLunarTimes";
 

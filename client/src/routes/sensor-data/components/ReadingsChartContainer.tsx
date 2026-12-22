@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import {
   fetchSensorDataAsync,
   getSensorsAsync,
-} from "../../../requests/requests_v2";
+} from "../../../requests/sensors";
 import {
   getQueryPointLimit,
   resolveSelectedDownsample,

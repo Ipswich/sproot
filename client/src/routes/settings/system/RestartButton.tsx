@@ -1,6 +1,6 @@
 import { Button, rem, Modal, Group } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
-import { powerOffAsync } from "../../../requests/requests_v2";
+import { powerOffAsync } from "../../../requests/system";
 import { useMutation } from "@tanstack/react-query";
 import { Fragment } from "react/jsx-runtime";
 

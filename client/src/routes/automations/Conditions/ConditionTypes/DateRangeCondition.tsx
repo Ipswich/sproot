@@ -1,6 +1,6 @@
 import { Select, SimpleGrid, Stack } from "@mantine/core";
 import { useState } from "react";
-import { addDateRangeConditionAsync } from "../../../../requests/requests_v2";
+import { addDateRangeConditionAsync } from "../../../../requests/automations";
 import { daysInMonth, formatOrdinal, MONTHS } from "../conditionOptions";
 import ConditionForm, { type ConditionFormProps } from "./ConditionForm";
 import { useAddCondition } from "./useAddCondition";

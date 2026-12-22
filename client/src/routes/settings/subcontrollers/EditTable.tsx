@@ -12,7 +12,7 @@ import { Fragment, useState } from "react";
 import {
   deleteSubcontrollerAsync,
   updateSubcontrollerAsync,
-} from "@sproot/sproot-client/src/requests/requests_v2";
+} from "../../../requests/subcontrollers";
 import { useDisclosure } from "@mantine/hooks";
 import { useForm } from "@mantine/form";
 import EditablesTable from "@sproot/sproot-client/src/routes/common/EditablesTable";

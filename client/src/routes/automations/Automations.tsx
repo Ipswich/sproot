@@ -23,10 +23,8 @@ import {
   IconSortDescending,
 } from "@tabler/icons-react";
 
-import {
-  getAutomationsAsync,
-  getOutputsAsync,
-} from "../../requests/requests_v2";
+import { getAutomationsAsync } from "../../requests/automations";
+import { getOutputsAsync } from "../../requests/outputs";
 import { IAutomation } from "@sproot/automation/IAutomation";
 import EditAutomationModal from "./EditAutomationModal";
 

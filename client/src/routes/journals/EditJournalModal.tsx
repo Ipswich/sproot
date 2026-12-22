@@ -23,7 +23,7 @@ import {
   getJournalsAsync,
   addTagToJournalAsync,
   removeTagFromJournalAsync,
-} from "@sproot/sproot-client/src/requests/requests_v2";
+} from "../../requests/journals";
 import { IconArchive, IconInbox } from "@tabler/icons-react";
 import { useForm } from "@mantine/form";
 import { useMutation, useQueryClient } from "@tanstack/react-query";

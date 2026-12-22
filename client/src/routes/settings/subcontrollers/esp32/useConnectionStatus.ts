@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { getSubcontrollerConnectionStatusAsync } from "@sproot/sproot-client/src/requests/requests_v2";
+import { getSubcontrollerConnectionStatusAsync } from "../../../../requests/subcontrollers";
 
 const STATUS_REFRESH_MS = 10000;
 

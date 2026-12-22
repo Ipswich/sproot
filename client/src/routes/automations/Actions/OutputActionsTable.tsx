@@ -3,7 +3,7 @@ import { SDBOutputAction } from "@sproot/database/SDBOutputAction";
 import {
   getOutputActionsByAutomationIdAsync,
   deleteOutputActionAsync,
-} from "../../../requests/requests_v2";
+} from "../../../requests/automations";
 import { Badge, Stack, Text, LoadingOverlay } from "@mantine/core";
 import { IOutputBase } from "@sproot/outputs/IOutputBase";
 import { Fragment } from "react/jsx-runtime";

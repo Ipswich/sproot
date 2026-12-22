@@ -2,7 +2,7 @@ import { Button, Card, Group, Stack, Text } from "@mantine/core";
 import {
   downloadTimelapse,
   getTimelapseDaysAsync,
-} from "@sproot/sproot-client/src/requests/requests_v2";
+} from "../../../requests/camera";
 import { TimelapseDay } from "@sproot/common/camera/TimelapseDay";
 import { SDBCameraSettings } from "@sproot/database/SDBCameraSettings";
 import { useQuery } from "@tanstack/react-query";

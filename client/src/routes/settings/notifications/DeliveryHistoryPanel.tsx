@@ -19,7 +19,7 @@ import {
 import {
   getNotificationDeliveriesAsync,
   getNotificationDestinationsAsync,
-} from "../../../requests/requests_v2";
+} from "../../../requests/notifications";
 import { formatDateForDisplay } from "@sproot/common/utility/DisplayFormats";
 
 const STATUS_COLORS: Record<NotificationDeliveryStatus, string> = {

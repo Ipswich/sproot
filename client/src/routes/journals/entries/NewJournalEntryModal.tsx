@@ -19,7 +19,7 @@ import {
   addJournalEntryAsync,
   getJournalsAsync,
   getJournalEntriesAsync,
-} from "@sproot/sproot-client/src/requests/requests_v2";
+} from "../../../requests/journals";
 import { SDBJournalEntry } from "@sproot/database/SDBJournalEntry";
 import { useMediaQuery } from "@mantine/hooks";
 

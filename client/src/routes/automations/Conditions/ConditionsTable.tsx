@@ -24,9 +24,9 @@ import {
   deleteSensorConditionAsync,
   deleteTimeConditionAsync,
   deleteWeekdayConditionAsync,
-  getApplicationSettingsAsync,
   getConditionsAsync,
-} from "../../../requests/requests_v2";
+} from "../../../requests/automations";
+import { getApplicationSettingsAsync } from "../../../requests/system";
 import RequestErrorAlert from "../../../components/RequestErrorAlert";
 import DeletablesTable from "../../common/DeletablesTable";
 import BuilderToggleIcon from "../BuilderToggleIcon";

@@ -27,9 +27,9 @@ import {
   addAutomationAsync,
   deleteAutomationAsync,
   getAutomationsAsync,
-  getOutputsAsync,
   updateAutomationAsync,
-} from "@sproot/sproot-client/src/requests/requests_v2";
+} from "../../requests/automations";
+import { getOutputsAsync } from "../../requests/outputs";
 import {
   AutomationOperator,
   IAutomation,

@@ -2,7 +2,7 @@ import { ControlMode, IOutputBase } from "@sproot/common/outputs/IOutputBase";
 import {
   setOutputControlModeAsync,
   setOutputManualStateAsync,
-} from "@sproot/sproot-client/src/requests/requests_v2";
+} from "../../../requests/outputs";
 import { Fragment, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {

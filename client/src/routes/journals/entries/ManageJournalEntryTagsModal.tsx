@@ -4,7 +4,7 @@ import {
   addJournalEntryTagAsync,
   updateJournalEntryTagAsync,
   deleteJournalEntryTagAsync,
-} from "@sproot/sproot-client/src/requests/requests_v2";
+} from "../../../requests/journals";
 import { SDBJournalEntryTag } from "@sproot/database/SDBJournalEntryTag";
 
 interface ManageJournalEntryTagsModalProps {

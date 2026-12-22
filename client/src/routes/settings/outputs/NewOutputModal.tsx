@@ -14,12 +14,9 @@ import {
   Text,
 } from "@mantine/core";
 import { IOutputBase } from "@sproot/common/outputs/IOutputBase";
-import {
-  addOutputAsync,
-  updateOutputAsync,
-  getDeviceZonesAsync,
-  getSubcontrollerAsync,
-} from "@sproot/sproot-client/src/requests/requests_v2";
+import { getDeviceZonesAsync } from "../../../requests/deviceZones";
+import { addOutputAsync, updateOutputAsync } from "../../../requests/outputs";
+import { getSubcontrollerAsync } from "../../../requests/subcontrollers";
 import { useForm } from "@mantine/form";
 import PCA9685Form from "@sproot/sproot-client/src/routes/settings/outputs/forms/PCA9685Form";
 import { OutputFormValues } from "@sproot/sproot-client/src/routes/settings/outputs/OutputSettings";

@@ -16,10 +16,8 @@ import {
 import { Accordion, Center, LoadingOverlay } from "@mantine/core";
 import { Fragment, memo, startTransition, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import {
-  getOutputsAsync,
-  getDeviceZonesAsync,
-} from "../../../requests/requests_v2";
+import { getDeviceZonesAsync } from "../../../requests/deviceZones";
+import { getOutputsAsync } from "../../../requests/outputs";
 import { SDBDeviceZone } from "@sproot/database/SDBDeviceZone";
 import {
   outputZoneOrderKey,

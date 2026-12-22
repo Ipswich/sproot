@@ -15,7 +15,7 @@ import {
 } from "@mantine/core";
 import { useQuery } from "@tanstack/react-query";
 import { IconCheck, IconCopy, IconEye, IconEyeOff } from "@tabler/icons-react";
-import { getSubcontrollerHotspotPasswordAsync } from "@sproot/sproot-client/src/requests/requests_v2";
+import { getSubcontrollerHotspotPasswordAsync } from "../../../requests/subcontrollers";
 import { useConnectionStatus } from "./esp32/useConnectionStatus";
 import { CONNECTION_STATE_PRESENTATION } from "./esp32/connectionStates";
 

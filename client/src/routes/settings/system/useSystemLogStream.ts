@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import {
   getSystemLogStreamUrl,
   type SystemLogEvent,
-} from "../../../requests/requests_v2";
+} from "../../../requests/system";
 
 const MAX_LOG_ENTRIES = 200;
 

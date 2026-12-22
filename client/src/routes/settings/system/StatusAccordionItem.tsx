@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { getSystemStatusAsync } from "../../../requests/requests_v2";
+import { getSystemStatusAsync } from "../../../requests/system";
 import { useEffect } from "react";
 import { Fragment } from "react/jsx-runtime";
 import { Accordion, Group, LoadingOverlay, Table, Title } from "@mantine/core";

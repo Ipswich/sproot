@@ -21,7 +21,7 @@ import {
   getNotificationDestinationsAsync,
   testNotificationDestinationAsync,
   updateNotificationDestinationAsync,
-} from "../../../requests/requests_v2";
+} from "../../../requests/notifications";
 import DestinationModal from "./DestinationModal";
 import { SEVERITY_COLORS } from "./severity";
 

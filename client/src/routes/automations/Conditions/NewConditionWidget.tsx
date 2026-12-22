@@ -10,10 +10,8 @@ import {
   Text,
 } from "@mantine/core";
 import { useState } from "react";
-import {
-  getOutputsAsync,
-  getSensorsAsync,
-} from "../../../requests/requests_v2";
+import { getOutputsAsync } from "../../../requests/outputs";
+import { getSensorsAsync } from "../../../requests/sensors";
 import { useQuery } from "@tanstack/react-query";
 import { ConditionGroupType } from "@sproot/automation/ConditionTypes";
 import { ReadingType } from "@sproot/sensors/ReadingType";
