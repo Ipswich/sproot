@@ -8,7 +8,7 @@ import { SDBCameraSettings } from "@sproot/database/SDBCameraSettings";
 import { useQuery } from "@tanstack/react-query";
 import dayjs from "dayjs";
 import { useState } from "react";
-import PopoverDatePickerInput from "../../../components/PopoverDatePickerInput";
+import DateRangePicker from "../../../components/DateRangePicker";
 
 const API_DATE_FORMAT = "YYYY-MM-DD";
 
@@ -58,13 +58,11 @@ export default function TimelapseDetails({
       </Card.Section>
       <Card.Section mx="xs" mb="xs">
         <Stack>
-          <PopoverDatePickerInput
+          <DateRangePicker
             label="Dates"
             placeholder="All days"
             value={dateRange}
             onChange={setDateRange}
-            allowSingleDateInRange
-            clearable
           />
           <Group grow>
             <Button

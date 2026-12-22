@@ -1,19 +1,33 @@
 import {
-  ComboboxItem,
   NumberInput,
   SegmentedControl,
   Select,
   SimpleGrid,
   Stack,
 } from "@mantine/core";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useState } from "react";
 import type { Aggregate } from "../../requests/queryTypes";
 import {
   CHART_AGGREGATE_OPTIONS,
   CHART_DOWNSAMPLE_OPTIONS,
   isOneMinuteDownsample,
 } from "../../requests/queryTypes";
-import PopoverDatePickerInput from "../../components/PopoverDatePickerInput";
+import DateRangePicker from "../../components/DateRangePicker";
+import {
+  DOWNSAMPLE_UNITS,
+  isPresetDownsample,
+  parseDownsample,
+} from "./customDownsample";
+
+const CUSTOM_RESOLUTION = "custom-resolution";
+const RESOLUTION_OPTIONS = [
+  ...CHART_DOWNSAMPLE_OPTIONS,
+  { value: CUSTOM_RESOLUTION, label: "Custom..." },
+];
+const UNIT_OPTIONS = DOWNSAMPLE_UNITS.map((unit) => ({
+  value: unit,
+  label: `${unit[0]?.toUpperCase()}${unit.slice(1)}`,
+}));
 
 export interface ChartQueryControlsProps {
   chartInterval: string;
@@ -44,86 +58,15 @@ export default function ChartQueryControls({
   percentile,
   onPercentileChange,
 }: ChartQueryControlsProps) {
-  const knownDownsampleValues = useMemo(
-    () =>
-      new Set<string>(CHART_DOWNSAMPLE_OPTIONS.map((option) => option.value)),
-    [],
+  const [isCustomResolution, setIsCustomResolution] = useState(
+    !isPresetDownsample(downsample),
   );
-  const usesCustomDownsample =
-    downsample !== "auto" && !knownDownsampleValues.has(downsample);
-  const [customDownsampleAmount, setCustomDownsampleAmount] = useState(15);
-  const [customDownsampleUnit, setCustomDownsampleUnit] = useState<
-    "minutes" | "hours" | "days"
-  >("minutes");
-  const [showCustomResolutionEditor, setShowCustomResolutionEditor] =
-    useState(usesCustomDownsample);
-
-  useEffect(() => {
-    if (customRange === null && rangeSelectionRef.current.hasClearedRef) {
-      onCustomRangeChange(null);
-    }
-    rangeSelectionRef.current.hasClearedRef = customRange === null;
-  }, [customRange, onCustomRangeChange]);
-
-  useEffect(() => {
-    setShowCustomResolutionEditor(usesCustomDownsample);
-  }, [usesCustomDownsample]);
-
-  useEffect(() => {
-    if (!usesCustomDownsample) {
-      return;
-    }
-
-    const match = downsample
-      .trim()
-      .toLowerCase()
-      .match(/^(\d+)\s*(minute(?:s)?|hour(?:s)?|day(?:s)?|m|h|d)$/);
-
-    if (!match) {
-      return;
-    }
-
-    setCustomDownsampleAmount(Number(match[1]));
-    const unit = match[2];
-    if (unit?.startsWith("hour") || unit === "h") {
-      setCustomDownsampleUnit("hours");
-      return;
-    }
-    if (unit?.startsWith("day") || unit === "d") {
-      setCustomDownsampleUnit("days");
-      return;
-    }
-    setCustomDownsampleUnit("minutes");
-  }, [downsample, usesCustomDownsample]);
-
-  const selectedPresetOrCustom = useCustomRange
-    ? "custom-range"
-    : chartInterval;
-  const resolutionOptions: ComboboxItem[] = [
-    ...CHART_DOWNSAMPLE_OPTIONS,
-    { value: "custom-resolution", label: "Custom..." },
-  ];
-
-  const selectedResolutionValue = usesCustomDownsample
-    ? "custom-resolution"
-    : downsample;
-
-  const rangeSelectionRef = useRef<{ hasClearedRef: boolean }>({
-    hasClearedRef: false,
-  });
-
-  function emitCustomDownsample(
-    amount: number,
-    unit: "minutes" | "hours" | "days",
-  ) {
-    const nextValue = `${amount} ${unit}`;
-    onDownsampleChange(nextValue);
-  }
+  const custom = parseDownsample(downsample);
 
   return (
     <Stack gap="0" mt="sm" mb="xs">
       <SegmentedControl
-        value={selectedPresetOrCustom}
+        value={useCustomRange ? "custom-range" : chartInterval}
         onChange={(value) => {
           if (value === "custom-range") {
             onUseCustomRangeChange(true);
@@ -133,7 +76,6 @@ export default function ChartQueryControls({
           onUseCustomRangeChange(false);
           onChartIntervalChange(value);
         }}
-        // color="blue"
         fullWidth
         size="xs"
         radius="md"
@@ -156,11 +98,7 @@ export default function ChartQueryControls({
           marginBottom: useCustomRange ? undefined : 0,
         }}
       >
-        <PopoverDatePickerInput
-          type="range"
-          allowSingleDateInRange
-          size="sm"
-          clearable
+        <DateRangePicker
           withTime
           commitOnClose
           placeholder="Select date range"
@@ -168,17 +106,9 @@ export default function ChartQueryControls({
           value={
             customRange ? [customRange.start, customRange.end] : [null, null]
           }
-          onChange={([start, end]) => {
-            if (start && end) {
-              onCustomRangeChange({ start, end });
-              return;
-            }
-
-            if (!start && !end) {
-              onCustomRangeChange(null);
-              return;
-            }
-          }}
+          onChange={([start, end]) =>
+            onCustomRangeChange(start && end ? { start, end } : null)
+          }
         />
       </div>
 
@@ -208,22 +138,17 @@ export default function ChartQueryControls({
           allowDeselect={false}
           searchable={false}
           styles={{ input: { cursor: "pointer", caretColor: "transparent" } }}
-          value={selectedResolutionValue}
-          data={resolutionOptions}
+          value={isCustomResolution ? CUSTOM_RESOLUTION : downsample}
+          data={RESOLUTION_OPTIONS}
           onChange={(value) => {
-            if (value) {
-              if (value === "custom-resolution") {
-                setShowCustomResolutionEditor(true);
-                emitCustomDownsample(
-                  customDownsampleAmount,
-                  customDownsampleUnit,
-                );
-                return;
-              }
-
-              setShowCustomResolutionEditor(false);
-              onDownsampleChange(value);
+            if (value === null) {
+              return;
             }
+            const isCustom = value === CUSTOM_RESOLUTION;
+            setIsCustomResolution(isCustom);
+            onDownsampleChange(
+              isCustom ? `${custom.amount} ${custom.unit}` : value,
+            );
           }}
         />
       </SimpleGrid>
@@ -231,10 +156,10 @@ export default function ChartQueryControls({
       <div
         style={{
           overflow: "hidden",
-          maxHeight: showCustomResolutionEditor ? "120px" : "0px",
-          opacity: showCustomResolutionEditor ? 1 : 0,
+          maxHeight: isCustomResolution ? "120px" : "0px",
+          opacity: isCustomResolution ? 1 : 0,
           transition: "max-height 0.2s ease, opacity 0.2s ease",
-          marginBottom: showCustomResolutionEditor ? undefined : 0,
+          marginBottom: isCustomResolution ? undefined : 0,
         }}
       >
         <SimpleGrid cols={{ base: 2 }} spacing="sm">
@@ -243,11 +168,10 @@ export default function ChartQueryControls({
             size="xs"
             min={1}
             autoComplete="off"
-            value={customDownsampleAmount}
+            value={custom.amount}
             onChange={(value) => {
               if (typeof value === "number" && Number.isFinite(value)) {
-                setCustomDownsampleAmount(value);
-                emitCustomDownsample(value, customDownsampleUnit);
+                onDownsampleChange(`${value} ${custom.unit}`);
               }
             }}
           />
@@ -257,22 +181,11 @@ export default function ChartQueryControls({
             searchable={false}
             allowDeselect={false}
             styles={{ input: { cursor: "pointer", caretColor: "transparent" } }}
-            value={customDownsampleUnit}
-            data={[
-              { value: "minutes", label: "Minutes" },
-              { value: "hours", label: "Hours" },
-              { value: "days", label: "Days" },
-            ]}
-            onChange={(value) => {
-              if (
-                value === "minutes" ||
-                value === "hours" ||
-                value === "days"
-              ) {
-                setCustomDownsampleUnit(value);
-                emitCustomDownsample(customDownsampleAmount, value);
-              }
-            }}
+            value={custom.unit}
+            data={UNIT_OPTIONS}
+            onChange={(unit) =>
+              unit && onDownsampleChange(`${custom.amount} ${unit}`)
+            }
           />
         </SimpleGrid>
       </div>

@@ -42,7 +42,7 @@ import {
   journalEntriesSortKey,
 } from "../../utility/LocalStorageKeys";
 import ManageJournalEntryTagsModal from "./ManageJournalEntryTagsModal";
-import PopoverDatePickerInput from "../../../components/PopoverDatePickerInput";
+import DateRangePicker from "../../../components/DateRangePicker";
 
 export default function JournalEntries() {
   const { journalId } = useParams();
@@ -413,37 +413,30 @@ export default function JournalEntries() {
                 </Group>
                 <Group>
                   <div style={{ flex: 1 }}>
-                    <PopoverDatePickerInput
-                      size="sm"
-                      type="range"
-                      allowSingleDateInRange
+                    <DateRangePicker
                       value={dateRangeExact}
                       ignoreYear={ignoreYear}
-                      onChange={(v: [Date | null, Date | null]) =>
-                        setDateRangeExact(v ?? [null, null])
-                      }
+                      onChange={setDateRangeExact}
                       placeholder="Filter by date range"
-                      clearable
-                      dropdownContent={
-                        <div
-                          style={{
-                            display: "flex",
-                            flexDirection: "column",
-                            alignItems: "center",
-                          }}
-                        >
-                          <Switch
-                            label="Ignore Year"
-                            checked={ignoreYear}
-                            withThumbIndicator={false}
-                            onChange={(e) =>
-                              setIgnoreYear(e.currentTarget.checked)
-                            }
-                            size="sm"
-                          />
-                        </div>
-                      }
-                    />
+                    >
+                      <div
+                        style={{
+                          display: "flex",
+                          flexDirection: "column",
+                          alignItems: "center",
+                        }}
+                      >
+                        <Switch
+                          label="Ignore Year"
+                          checked={ignoreYear}
+                          withThumbIndicator={false}
+                          onChange={(e) =>
+                            setIgnoreYear(e.currentTarget.checked)
+                          }
+                          size="sm"
+                        />
+                      </div>
+                    </DateRangePicker>
                   </div>
                 </Group>
               </Stack>
