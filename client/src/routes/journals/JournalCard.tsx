@@ -1,161 +1,49 @@
-import { SDBJournal } from "@sproot/database/SDBJournal";
-import { SDBJournalTag } from "@sproot/database/SDBJournalTag";
-import { Fragment, useState, useEffect, type ElementType } from "react";
+import { Badge, Box, Group, Stack, Text } from "@mantine/core";
 import { useNavigate } from "react-router-dom";
-import { Badge, Group, Text, Stack } from "@mantine/core";
-import { getIcon } from "./utils/getIcon";
-import { readableTextColor } from "./utils/readableTextColor";
+import type { JournalWithTags } from "../../requests/journals";
+import JournalIcon from "./JournalIcon";
 import CardWrapper from "./utils/cards/CardWrapper";
-import TagBadge from "./utils/tags/TagBadge";
+import TagList from "./utils/tags/TagList";
 
-export interface JournalCardProps {
-  journal: SDBJournal;
-  tags: SDBJournalTag[];
-  onSaved?: (updated: SDBJournal) => void;
-  onDeleted?: (id: number) => void;
-}
-
-export default function JournalCard({ journal, tags }: JournalCardProps) {
-  const [localTags, setLocalTags] = useState<SDBJournalTag[]>([]);
-
+export default function JournalCard({ journal, tags }: JournalWithTags) {
   const navigate = useNavigate();
 
-  useEffect(() => {
-    setLocalTags((tags ?? []).map((t) => ({ ...t })));
-  }, [tags]);
-
-  const bg = journal.color ?? "#f1f3f5";
-  const iconColor = readableTextColor(bg);
-  const IconComp = getIcon(journal.icon ?? "NullIcon") as ElementType | null;
-
   return (
-    <Fragment>
-      <CardWrapper onClick={() => navigate(`/journals/${journal.id}`)}>
-        <Stack style={{ gap: 6, width: "100%", minWidth: 0 }}>
-          <Group
-            wrap="nowrap"
-            style={{ alignItems: "center", gap: 10, minWidth: 0 }}
-          >
-            {journal.icon ? (
-              <div
-                style={{
-                  width: 40,
-                  height: 40,
-                  display: "grid",
-                  placeItems: "center",
-                  borderRadius: 8,
-                  background: bg,
-                  minWidth: 40,
-                  flexShrink: 0,
-                }}
-              >
-                {IconComp ? <IconComp size={20} color={iconColor} /> : null}
-              </div>
-            ) : null}
-
-            <div
-              style={{
-                minWidth: 0,
-                width: 0,
-                flex: 1,
-                display: "flex",
-                flexDirection: "column",
-                gap: 6,
-                maxWidth: "100%",
-                overflow: "hidden",
-              }}
+    <CardWrapper onClick={() => navigate(`/journals/${journal.id}`)}>
+      <Stack gap={6}>
+        <Group wrap="nowrap" gap={10}>
+          <JournalIcon journal={journal} size={40} />
+          <Box flex={1} miw={0}>
+            <Text fw={700} truncate>
+              {journal.title}
+            </Text>
+            <Text fz="sm" c="dimmed" truncate>
+              {journal.description}
+            </Text>
+          </Box>
+          {journal.archived ? (
+            <Badge
+              variant="dot"
+              color="lightgray"
+              radius="sm"
+              style={{ flexShrink: 0 }}
+              title={
+                journal.archivedAt
+                  ? `Archived ${new Date(journal.archivedAt).toLocaleString()}`
+                  : "Archived"
+              }
             >
-              <Text
-                fw={700}
-                lineClamp={1}
-                style={{
-                  lineHeight: 1.15,
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                  whiteSpace: "nowrap",
-                  display: "block",
-                  width: "100%",
-                  minWidth: 0,
-                  maxWidth: "100%",
-                }}
-              >
-                {journal.title}
-              </Text>
-              <Text
-                fz="sm"
-                c="dimmed"
-                lineClamp={1}
-                style={{
-                  marginTop: 0,
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                  whiteSpace: "nowrap",
-                  display: "block",
-                  width: "100%",
-                  minWidth: 0,
-                  maxWidth: "100%",
-                }}
-              >
-                {journal.description ?? ""}
-              </Text>
-            </div>
-
-            <div
-              style={{
-                marginLeft: "auto",
-                display: "flex",
-                alignItems: "center",
-                gap: 6,
-                flexShrink: 0,
-              }}
-            >
-              {journal.archived ? (
-                <Badge
-                  variant="dot"
-                  color="lightgray"
-                  style={{ borderRadius: 6, padding: "4px 8px" }}
-                  title={
-                    journal.archivedAt
-                      ? (() => {
-                          try {
-                            return `Archived ${new Date(journal.archivedAt).toLocaleString()}`;
-                          } catch {
-                            return "Archived";
-                          }
-                        })()
-                      : "Archived"
-                  }
-                >
-                  Archived
-                </Badge>
-              ) : null}
-            </div>
-          </Group>
-
-          {localTags && localTags.length > 0 ? (
-            <Group wrap="wrap">
-              {localTags.map((t) => (
-                <TagBadge key={t.id} tag={t} />
-              ))}
-            </Group>
+              Archived
+            </Badge>
           ) : null}
-
-          <div style={{ display: "flex", justifyContent: "flex-start" }}>
-            {journal.editedAt ? (
-              <Text fz="xs" c="dimmed" style={{ whiteSpace: "nowrap" }}>
-                {(() => {
-                  try {
-                    const d = new Date(journal.editedAt);
-                    return `Edited ${d.toLocaleString()}`;
-                  } catch {
-                    return "Edited";
-                  }
-                })()}
-              </Text>
-            ) : null}
-          </div>
-        </Stack>
-      </CardWrapper>
-    </Fragment>
+        </Group>
+        <TagList tags={tags} />
+        {journal.editedAt ? (
+          <Text fz="xs" c="dimmed">
+            Edited {new Date(journal.editedAt).toLocaleString()}
+          </Text>
+        ) : null}
+      </Stack>
+    </CardWrapper>
   );
 }

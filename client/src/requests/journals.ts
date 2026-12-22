@@ -1,366 +1,182 @@
-import { SuccessResponse } from "@sproot/common/api/v2/Responses";
-import { SDBJournal } from "@sproot/database/SDBJournal";
-import { SDBJournalTag } from "@sproot/database/SDBJournalTag";
-import { SDBJournalEntryTag } from "@sproot/database/SDBJournalEntryTag";
-import { SDBJournalEntry } from "@sproot/database/SDBJournalEntry";
-import { SERVER_URL, readDataAsync, queryBuilder } from "./api";
+import type { SDBJournal } from "@sproot/database/SDBJournal";
+import type { SDBJournalEntry } from "@sproot/database/SDBJournalEntry";
+import { queryOptions } from "@tanstack/react-query";
+import { requestAsync } from "./api";
 
-export async function getJournalsAsync(): Promise<
-  {
-    journal: SDBJournal;
-    tags: SDBJournalTag[];
-  }[]
-> {
-  const response = await fetch(`${SERVER_URL}/api/v2/journals`, {
-    method: "GET",
-    headers: {},
-    mode: "cors",
-    // credentials: "include",
-  });
-  if (!response.ok) {
-    console.error(`Error fetching journals: ${response}`);
-    return [];
-  }
-  const journals = await readDataAsync<
-    { journal: SDBJournal; tags: SDBJournalTag[] }[] | undefined
-  >(response);
-  return journals ?? [];
+/** A tag of a journal or of an entry. */
+export interface JournalTag {
+  id: number;
+  name: string;
+  color: string | null;
 }
 
-export async function getJournalTagsAsync(): Promise<SDBJournalTag[]> {
-  const response = await fetch(`${SERVER_URL}/api/v2/tags/journals`, {
-    method: "GET",
-    headers: {},
-    mode: "cors",
-    // credentials: "include",
-  });
-  if (!response.ok) {
-    console.error(`Error fetching journal tags: ${response}`);
-    return [];
-  }
-  return readDataAsync(response);
+export interface JournalWithTags {
+  journal: SDBJournal;
+  tags: JournalTag[];
 }
 
-export async function addJournalTagAsync(
-  name: string,
-  color: string | null = null,
-): Promise<SDBJournalTag | undefined> {
-  const response = await fetch(`${SERVER_URL}/api/v2/tags/journals`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name, color }),
-    mode: "cors",
-    // credentials: "include",
-  });
-  if (!response.ok) {
-    console.error(`Error adding journal tag: ${response}`);
-    return undefined;
-  }
-  const deserializedResponse = (await response.json()) as SuccessResponse;
-  return deserializedResponse.content?.data as SDBJournalTag;
+export interface EntryWithTags {
+  entry: SDBJournalEntry;
+  tags: JournalTag[];
 }
 
-export async function updateJournalTagAsync(
-  tag: SDBJournalTag,
-): Promise<SDBJournalTag | undefined> {
-  const response = await fetch(`${SERVER_URL}/api/v2/tags/journals/${tag.id}`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name: tag.name, color: tag.color }),
-    mode: "cors",
-    // credentials: "include",
-  });
-  if (!response.ok) {
-    console.error(`Error updating journal tag: ${response}`);
-    return undefined;
-  }
-  const deserializedResponse = (await response.json()) as SuccessResponse;
-  return deserializedResponse.content?.data as SDBJournalTag;
+export type JournalValues = Pick<
+  SDBJournal,
+  "title" | "description" | "icon" | "color" | "archived"
+>;
+
+export interface EntryValues {
+  title: string | null;
+  content: string;
 }
 
-export async function getJournalEntryTagsAsync(): Promise<
-  SDBJournalEntryTag[]
-> {
-  const response = await fetch(`${SERVER_URL}/api/v2/tags/entries`, {
-    method: "GET",
-    headers: {},
-    mode: "cors",
-    // credentials: "include",
-  });
-  if (!response.ok) {
-    console.error(`Error fetching journal entry tags: ${response}`);
-    return [];
-  }
-  const deserializedResponse = (await response.json()) as SuccessResponse;
-  return deserializedResponse.content?.data as SDBJournalEntryTag[];
-}
+/** The start of the key of every query below. Tags and journals show each other's data, so they reload together. */
+export const JOURNALS_KEY = ["journals"];
 
-export async function addJournalEntryTagAsync(
-  name: string,
-  color: string | null = null,
-): Promise<SDBJournalEntryTag | undefined> {
-  const response = await fetch(`${SERVER_URL}/api/v2/tags/entries`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name, color }),
-    mode: "cors",
-    // credentials: "include",
-  });
-  if (!response.ok) {
-    console.error(`Error adding journal entry tag: ${response}`);
-    return undefined;
-  }
-  const deserializedResponse = (await response.json()) as SuccessResponse;
-  return deserializedResponse.content?.data as SDBJournalEntryTag;
-}
+export const journalsQuery = queryOptions({
+  queryKey: [...JOURNALS_KEY, "list"],
+  queryFn: () =>
+    requestAsync<JournalWithTags[]>(
+      "GET",
+      "/journals",
+      "Error fetching the journals",
+    ),
+});
 
-export async function updateJournalEntryTagAsync(
-  tag: SDBJournalEntryTag,
-): Promise<SDBJournalEntryTag | undefined> {
-  const response = await fetch(`${SERVER_URL}/api/v2/tags/entries/${tag.id}`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name: tag.name, color: tag.color }),
-    mode: "cors",
-    // credentials: "include",
+/** The entries of a journal, without their content. */
+export const journalEntriesQuery = (journalId: number) =>
+  queryOptions({
+    queryKey: [...JOURNALS_KEY, "entries", journalId],
+    queryFn: () =>
+      requestAsync<EntryWithTags[]>(
+        "GET",
+        `/journals/${journalId}/entries?withContent=false`,
+        "Error fetching the journal entries",
+      ),
   });
-  if (!response.ok) {
-    console.error(`Error updating journal entry tag: ${response}`);
-    return undefined;
-  }
-  const deserializedResponse = (await response.json()) as SuccessResponse;
-  return deserializedResponse.content?.data as SDBJournalEntryTag;
-}
 
-export async function deleteJournalEntryTagAsync(id: number) {
-  const response = await fetch(`${SERVER_URL}/api/v2/tags/entries/${id}`, {
-    method: "DELETE",
-    headers: {},
-    mode: "cors",
-    // credentials: "include",
+export const journalEntryQuery = (entryId: number) =>
+  queryOptions({
+    queryKey: [...JOURNALS_KEY, "entry", entryId],
+    queryFn: async () => {
+      const [entry] = await requestAsync<EntryWithTags[]>(
+        "GET",
+        `/entries/${entryId}?withContent=true`,
+        "Error fetching the journal entry",
+      );
+      return entry ?? null;
+    },
   });
-  if (!response.ok) {
-    console.error(`Error deleting journal entry tag: ${response}`);
-  }
-}
 
-export async function deleteJournalTagAsync(id: number): Promise<void> {
-  const response = await fetch(`${SERVER_URL}/api/v2/tags/journals/${id}`, {
-    method: "DELETE",
-    headers: {},
-    mode: "cors",
-    // credentials: "include",
-  });
-  if (!response.ok) {
-    console.error(`Error deleting journal tag: ${response}`);
+/** Creates a journal, or updates the one with the ID, and returns its ID. */
+export async function saveJournalAsync(
+  id: number | undefined,
+  values: JournalValues,
+): Promise<number> {
+  if (id !== undefined) {
+    await requestAsync(
+      "PATCH",
+      `/journals/${id}`,
+      "Error updating the journal",
+      values,
+    );
+    return id;
   }
-}
-
-export async function addJournalAsync(
-  journal: Partial<SDBJournal>,
-): Promise<SDBJournal | undefined> {
-  const response = await fetch(`${SERVER_URL}/api/v2/journals`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(journal || {}),
-    mode: "cors",
-    // credentials: "include",
-  });
-  if (!response.ok) {
-    console.error(`Error adding journal: ${response}`);
-    return undefined;
-  }
-  const deserializedResponse = (await response.json()) as SuccessResponse;
-  return deserializedResponse.content?.data as SDBJournal;
-}
-
-export async function updateJournalAsync(
-  journal: SDBJournal,
-): Promise<SDBJournal | undefined> {
-  const response = await fetch(`${SERVER_URL}/api/v2/journals/${journal.id}`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ...journal, id: undefined }),
-    mode: "cors",
-    // credentials: "include",
-  });
-  if (!response.ok) {
-    console.error(`Error updating journal: ${response}`);
-    return undefined;
-  }
-  const deserializedResponse = (await response.json()) as SuccessResponse;
-  return deserializedResponse.content?.data as SDBJournal;
+  const created = await requestAsync<SDBJournal>(
+    "POST",
+    "/journals",
+    "Error adding the journal",
+    values,
+  );
+  return created.id;
 }
 
 export async function deleteJournalAsync(id: number): Promise<void> {
-  const response = await fetch(`${SERVER_URL}/api/v2/journals/${id}`, {
-    method: "DELETE",
-    headers: {},
-    mode: "cors",
-    // credentials: "include",
-  });
-  if (!response.ok) {
-    console.error(`Error deleting journal: ${response}`);
-  }
+  await requestAsync("DELETE", `/journals/${id}`, "Error deleting the journal");
 }
 
-export async function addTagToJournalEntryAsync(
-  entryId: number,
-  tagId: number,
-): Promise<void> {
-  const response = await fetch(`${SERVER_URL}/api/v2/entries/${entryId}/tags`, {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ tagId: String(tagId) }),
-    mode: "cors",
-  });
-  if (!response.ok) {
-    console.error(`Error adding tag to journal: ${response}`);
-  }
-}
-
-export async function addTagToJournalAsync(
+/** Adds an entry to a journal, or updates the one with the ID, and returns its ID. */
+export async function saveJournalEntryAsync(
   journalId: number,
-  tagId: number,
-): Promise<void> {
-  const response = await fetch(
-    `${SERVER_URL}/api/v2/journals/${journalId}/tags`,
-    {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ tagId: String(tagId) }),
-      mode: "cors",
-    },
+  id: number | undefined,
+  values: EntryValues,
+): Promise<number> {
+  if (id !== undefined) {
+    await requestAsync(
+      "PATCH",
+      `/entries/${id}`,
+      "Error updating the entry",
+      values,
+    );
+    return id;
+  }
+  const created = await requestAsync<SDBJournalEntry>(
+    "POST",
+    `/journals/${journalId}/entries`,
+    "Error adding the entry",
+    values,
   );
-  if (!response.ok) {
-    console.error(`Error adding tag to journal: ${response}`);
-  }
-}
-
-export async function removeTagFromJournalAsync(
-  journalId: number,
-  tagId: number,
-): Promise<void> {
-  const response = await fetch(
-    `${SERVER_URL}/api/v2/journals/${journalId}/tags/${tagId}`,
-    {
-      method: "DELETE",
-      headers: {},
-      mode: "cors",
-    },
-  );
-  if (!response.ok) {
-    console.error(`Error removing tag from journal: ${response}`);
-  }
-}
-
-export async function addJournalEntryAsync(
-  journalId: number,
-  entry: Partial<SDBJournalEntry>,
-): Promise<unknown | undefined> {
-  const response = await fetch(
-    `${SERVER_URL}/api/v2/journals/${journalId}/entries`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...entry }),
-      mode: "cors",
-    },
-  );
-  if (!response.ok) {
-    console.error(`Error adding journal entry: ${response}`);
-    return undefined;
-  }
-  return readDataAsync(response);
-}
-
-export async function getJournalEntryAsync(
-  entryId: number,
-  withContent = true,
-): Promise<
-  { entry: Partial<SDBJournalEntry>; tags: SDBJournalEntryTag[] } | undefined
-> {
-  const queryString = queryBuilder({ withContent });
-  const response = await fetch(
-    `${SERVER_URL}/api/v2/entries/${entryId}?${queryString}`,
-    {
-      method: "GET",
-      headers: {},
-      mode: "cors",
-    },
-  );
-  if (!response.ok) {
-    console.error(`Error fetching journal entry: ${response}`);
-    return undefined;
-  }
-  const entries = await readDataAsync<
-    | { entry: Partial<SDBJournalEntry>; tags: SDBJournalEntryTag[] }[]
-    | undefined
-  >(response);
-  return entries?.[0];
-}
-
-export async function getJournalEntriesAsync(
-  journalId: number,
-  withContent = false,
-): Promise<{ entry: Partial<SDBJournalEntry>; tags: SDBJournalEntryTag[] }[]> {
-  const queryString = queryBuilder({ withContent });
-  const response = await fetch(
-    `${SERVER_URL}/api/v2/journals/${journalId}/entries?${queryString}`,
-    {
-      method: "GET",
-      headers: {},
-      mode: "cors",
-    },
-  );
-  if (!response.ok) {
-    console.error(`Error fetching journal entries: ${response}`);
-    return [];
-  }
-  return readDataAsync(response);
-}
-
-export async function updateJournalEntryAsync(
-  entry: Partial<SDBJournalEntry>,
-): Promise<SDBJournalEntry | undefined> {
-  const response = await fetch(`${SERVER_URL}/api/v2/entries/${entry.id}`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ...entry, id: undefined }),
-    mode: "cors",
-  });
-  if (!response.ok) {
-    console.error(`Error updating journal entry: ${response}`);
-    return undefined;
-  }
-  const deserializedResponse = (await response.json()) as SuccessResponse;
-  return deserializedResponse.content?.data as SDBJournalEntry;
+  return created.id;
 }
 
 export async function deleteJournalEntryAsync(id: number): Promise<void> {
-  const response = await fetch(`${SERVER_URL}/api/v2/entries/${id}`, {
-    method: "DELETE",
-    headers: {},
-    mode: "cors",
-  });
-  if (!response.ok) {
-    console.error(`Error deleting journal entry: ${response}`);
-  }
+  await requestAsync("DELETE", `/entries/${id}`, "Error deleting the entry");
 }
 
-export async function removeTagFromJournalEntryAsync(
-  entryId: number,
-  tagId: number,
+/** The tags for journals and those for entries are separate, but work the same. */
+export type TagKind = "journals" | "entries";
+
+export const tagsQuery = (kind: TagKind) =>
+  queryOptions({
+    queryKey: [...JOURNALS_KEY, "tags", kind],
+    queryFn: () =>
+      requestAsync<JournalTag[]>(
+        "GET",
+        `/tags/${kind}`,
+        "Error fetching the tags",
+      ),
+  });
+
+export async function addTagAsync(
+  kind: TagKind,
+  tag: Omit<JournalTag, "id">,
 ): Promise<void> {
-  const response = await fetch(
-    `${SERVER_URL}/api/v2/entries/${entryId}/tags/${tagId}`,
-    {
-      method: "DELETE",
-      headers: {},
-      mode: "cors",
-    },
-  );
-  if (!response.ok) {
-    console.error(`Error removing tag from journal entry: ${response}`);
-  }
+  await requestAsync("POST", `/tags/${kind}`, "Error adding the tag", tag);
+}
+
+export async function updateTagAsync(
+  kind: TagKind,
+  { id, name, color }: JournalTag,
+): Promise<void> {
+  await requestAsync("PATCH", `/tags/${kind}/${id}`, "Error updating the tag", {
+    name,
+    color,
+  });
+}
+
+export async function deleteTagAsync(kind: TagKind, id: number): Promise<void> {
+  await requestAsync("DELETE", `/tags/${kind}/${id}`, "Error deleting the tag");
+}
+
+/** Gives a journal or an entry the selected tags, by adding and removing those that differ from the current ones. */
+export async function setTagsAsync(
+  kind: TagKind,
+  id: number,
+  currentIds: number[],
+  selectedIds: number[],
+): Promise<void> {
+  const path = `/${kind}/${id}/tags`;
+  const added = selectedIds.filter((tagId) => !currentIds.includes(tagId));
+  const removed = currentIds.filter((tagId) => !selectedIds.includes(tagId));
+
+  await Promise.all([
+    ...added.map((tagId) =>
+      requestAsync("PUT", path, "Error adding a tag", {
+        tagId: String(tagId),
+      }),
+    ),
+    ...removed.map((tagId) =>
+      requestAsync("DELETE", `${path}/${tagId}`, "Error removing a tag"),
+    ),
+  ]);
 }
