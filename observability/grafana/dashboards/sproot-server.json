@@ -1918,7 +1918,7 @@
     },
     {
       "type": "row",
-      "title": "Process, database and storage",
+      "title": "Process, database connections and storage",
       "id": 27,
       "collapsed": false,
       "gridPos": {
@@ -2191,64 +2191,6 @@
     },
     {
       "type": "timeseries",
-      "title": "Database size",
-      "description": "Size of Sproot's database on disk.",
-      "id": 32,
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${datasource}"
-      },
-      "gridPos": {
-        "h": 8,
-        "w": 8,
-        "x": 0,
-        "y": 105
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "bytes",
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 1,
-            "fillOpacity": 10,
-            "showPoints": "never",
-            "spanNulls": false,
-            "stacking": {
-              "mode": "none",
-              "group": "A"
-            }
-          },
-          "color": {
-            "mode": "palette-classic"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "expr": "max(sproot_database_size_bytes{job=~\"$service\"})",
-          "legendFormat": "database",
-          "refId": "A"
-        }
-      ]
-    },
-    {
-      "type": "timeseries",
       "title": "Timelapse images",
       "description": "Images kept for timelapses, and the space they use.",
       "id": 33,
@@ -2258,8 +2200,8 @@
       },
       "gridPos": {
         "h": 8,
-        "w": 16,
-        "x": 8,
+        "w": 12,
+        "x": 0,
         "y": 105
       },
       "fieldConfig": {
@@ -2523,8 +2465,8 @@
       "gridPos": {
         "h": 8,
         "w": 12,
-        "x": 0,
-        "y": 121
+        "x": 12,
+        "y": 105
       },
       "fieldConfig": {
         "defaults": {
@@ -2571,64 +2513,6 @@
       ]
     },
     {
-      "type": "timeseries",
-      "title": "Database job failures",
-      "description": "Failed runs of TimescaleDB's background jobs, which refresh the history aggregates and delete old data.",
-      "id": 36,
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${datasource}"
-      },
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 12,
-        "y": 121
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "custom": {
-            "drawStyle": "bars",
-            "lineWidth": 1,
-            "fillOpacity": 60,
-            "showPoints": "never",
-            "spanNulls": false,
-            "stacking": {
-              "mode": "normal",
-              "group": "A"
-            }
-          },
-          "color": {
-            "mode": "palette-classic"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "expr": "sum by (sproot_database_job_name, sproot_database_job_hypertable) ((sproot_database_job_runs_total{job=~\"$service\", sproot_outcome=\"failure\"} - last_over_time(sproot_database_job_runs_total{job=~\"$service\", sproot_outcome=\"failure\"}[1h] offset $__interval)) >= 0)",
-          "legendFormat": "{{sproot_database_job_name}} {{sproot_database_job_hypertable}}",
-          "refId": "A"
-        }
-      ]
-    },
-    {
       "type": "table",
       "title": "Recent startups",
       "description": "Each time the server started, and how long it took to start serving. Open a trace to see how long each step took, such as migrations, loading sensors and outputs, or connecting to the camera.",
@@ -2641,7 +2525,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 129
+        "y": 121
       },
       "fieldConfig": {
         "defaults": {},
@@ -2674,7 +2558,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 137
+        "y": 129
       },
       "panels": []
     },
@@ -2691,7 +2575,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 138
+        "y": 130
       },
       "fieldConfig": {
         "defaults": {
@@ -2759,7 +2643,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 138
+        "y": 130
       },
       "fieldConfig": {
         "defaults": {
@@ -2818,7 +2702,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 146
+        "y": 138
       },
       "fieldConfig": {
         "defaults": {
@@ -2877,7 +2761,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 146
+        "y": 138
       },
       "fieldConfig": {
         "defaults": {
@@ -2933,7 +2817,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 154
+        "y": 146
       },
       "panels": []
     },
@@ -2950,7 +2834,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 155
+        "y": 147
       },
       "fieldConfig": {
         "defaults": {
@@ -3017,7 +2901,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 155
+        "y": 147
       },
       "fieldConfig": {
         "defaults": {
@@ -3076,7 +2960,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 163
+        "y": 155
       },
       "fieldConfig": {
         "defaults": {
@@ -3134,7 +3018,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 163
+        "y": 155
       },
       "fieldConfig": {
         "defaults": {
@@ -3188,7 +3072,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 171
+        "y": 163
       },
       "panels": []
     },
@@ -3205,7 +3089,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 172
+        "y": 164
       },
       "fieldConfig": {
         "defaults": {

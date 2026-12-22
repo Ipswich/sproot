@@ -3,6 +3,7 @@ import { DeepStubbed, MockSprootDB } from "../../test/stubs";
 import { ISystemRepository } from "../../database/repositories/system/ISystemRepository";
 import { assert } from "chai";
 import sinon from "sinon";
+import { POSTGRES_IO_METRIC } from "../../telemetry/PostgresMetrics";
 import { SystemStatusMonitor } from "../StatusMonitor";
 import { CameraManager } from "../../camera/CameraManager";
 import winston from "winston";
@@ -42,6 +43,13 @@ describe("ServerStatsManager", () => {
     systemRepoMock = {
       getDatabaseSizeAsync: sinon.stub().resolves(12345),
       getDatabaseJobRunsAsync: sinon.stub().resolves([]),
+      getPostgresActivityAsync: sinon.stub().rejects(new Error("connection refused")),
+      getPostgresIoAsync: sinon
+        .stub()
+        .resolves([{ object: "wal", readBytes: 0, writtenBytes: 512 }]),
+      getPostgresMemoryAsync: sinon.stub().resolves(null),
+      getPostgresCpuAsync: sinon.stub().resolves(null),
+      getTableSizesAsync: sinon.stub().resolves([]),
     } as unknown as DeepStubbed<ISystemRepository>;
     knexConnectionMock = {
       client: {
@@ -119,7 +127,9 @@ describe("ServerStatsManager", () => {
         DB_CONNECTION_COUNT_METRIC,
         "db.client.connection.state",
       );
+      const [postgresIo] = await telemetry.getDataPointsAsync(POSTGRES_IO_METRIC);
       const readsBeforeDispose = systemRepoMock.getDatabaseSizeAsync.callCount;
+      const postgresReadsBeforeDispose = systemRepoMock.getPostgresIoAsync.callCount;
       monitor[Symbol.dispose]();
       await telemetry.getMetricsAsync();
 
@@ -136,6 +146,8 @@ describe("ServerStatsManager", () => {
         filesystem.every((point) => point.attributes["system.filesystem.mountpoint"] === "/"),
       );
       assert.equal(systemRepoMock.getDatabaseSizeAsync.callCount, readsBeforeDispose);
+      assert.equal(postgresIo?.attributes["sproot.postgres.io.object"], "wal");
+      assert.equal(systemRepoMock.getPostgresIoAsync.callCount, postgresReadsBeforeDispose);
     } finally {
       await telemetry.unregisterAsync();
     }

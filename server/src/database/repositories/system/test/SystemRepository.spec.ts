@@ -27,6 +27,37 @@ function createLogger() {
 }
 
 describe("SystemRepository", () => {
+  describe("getPostgresIoAsync", () => {
+    const io = [{ object: "wal", readBytes: 0, writtenBytes: 512 }];
+
+    function createVersionedRaw(version: number) {
+      const raw = sinon.stub().resolves({ rows: io });
+      return raw.onFirstCall().resolves({ rows: [{ version }] });
+    }
+
+    for (const [version, column] of [
+      [160004, "op_bytes"],
+      [170000, "op_bytes"],
+      [180000, "read_bytes"],
+    ] as const) {
+      it(`reads ${column} on version ${version}`, async () => {
+        const raw = createVersionedRaw(version);
+        const repository = new SystemRepository(createConnection(null, raw));
+
+        assert.deepEqual(await repository.getPostgresIoAsync(), io);
+        assert.include(raw.secondCall.args[0], column);
+      });
+    }
+
+    it("reports nothing before version 16", async () => {
+      const raw = createVersionedRaw(150008);
+      const repository = new SystemRepository(createConnection(null, raw));
+
+      assert.deepEqual(await repository.getPostgresIoAsync(), []);
+      sinon.assert.calledOnce(raw);
+    });
+  });
+
   describe("refreshAllAggregateTablesAsync", () => {
     let clock: sinon.SinonFakeTimers;
 
