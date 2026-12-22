@@ -1,4 +1,5 @@
 import express, { Request, Response } from "express";
+import { requireRole } from "../middleware/RequireRole";
 import { addAsync, deleteAsync, get, updateAsync } from "./handlers/SensorHandlers";
 import { supportedModelsHandler } from "./handlers/SupportedModelsHandlers";
 import { readingTypesHandler } from "./handlers/ReadingTypesHandler";
@@ -21,12 +22,16 @@ router.get("/supported-models", (_req: Request, res: Response) => {
   return;
 });
 
-router.get("/available-devices/:model", async (req: Request, res: Response) => {
-  const response = await getAvailableDevices(req, res);
+router.get(
+  "/available-devices/:model",
+  requireRole("admin"),
+  async (req: Request, res: Response) => {
+    const response = await getAvailableDevices(req, res);
 
-  res.status(response.statusCode).json(response);
-  return;
-});
+    res.status(response.statusCode).json(response);
+    return;
+  },
+);
 
 router.get("/", (req: Request, res: Response) => {
   const response = get(req, res);

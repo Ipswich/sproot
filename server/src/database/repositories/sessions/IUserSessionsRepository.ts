@@ -9,5 +9,7 @@ export interface IUserSessionsRepository {
   getActiveAsync(tokenHash: string, now: Date): Promise<ActiveSession | null>;
   extendAsync(tokenHash: string, expiresAt: Date): Promise<void>;
   deleteAsync(tokenHash: string): Promise<void>;
+  /** Ends a user's sessions, except the one to keep. */
+  deleteForUserAsync(userId: number, exceptTokenHash?: string): Promise<void>;
   deleteExpiredAsync(now: Date): Promise<void>;
 }

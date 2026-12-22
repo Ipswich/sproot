@@ -1,16 +1,17 @@
 import { NextFunction, Request, Response } from "express";
 import winston from "winston";
-import type { AuthenticationService } from "../../../authentication/AuthenticationService";
+import { AuthenticationService, hashToken } from "../../../authentication/AuthenticationService";
 import { DI_KEYS } from "../../../utils/DependencyInjectionConstants";
 import { readSessionToken, setSessionCookie } from "../authentication/SessionToken";
 import { error } from "../ResponseHelpers";
 
 export const REQUEST_HEADER = "X-Sproot-Request";
-const SAFE_METHODS = ["GET", "HEAD", "OPTIONS"];
+/** Methods that only read, so they need neither the request header nor a role that can write. */
+export const SAFE_METHODS = ["GET", "HEAD", "OPTIONS"];
 
 /**
  * Rejects requests without an active session while authentication is on, and puts the session's
- * user in `response.locals.user`.
+ * user in `response.locals.user`, with the token's hash in `response.locals.sessionTokenHash`.
  *
  * Changes made with the cookie also need the `X-Sproot-Request` header. Another origin can only
  * send a custom header after a CORS preflight, which this API never grants with credentials.
@@ -50,6 +51,7 @@ export async function authenticateMiddleware(
       }
     }
     response.locals["user"] = session.user;
+    response.locals["sessionTokenHash"] = hashToken(token);
   } catch (err) {
     (request.app.get(DI_KEYS.Logger) as winston.Logger).error("Could not check a session", { err });
     reject(request, response, 503, "Service Unavailable", "Could not check the session.");

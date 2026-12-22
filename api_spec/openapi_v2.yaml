@@ -10,6 +10,10 @@ info:
     interacting with the system, and is designed to be used by a web-based front-end. This specification
     can be used to generate client libraries, documentation, and other tools.
 
+
+    While authentication is enabled, every operation needs a session with at least the role in its `x-minimum-role`.
+    From least to most access, the roles are viewer, operator and admin.
+
 paths:
   /api/v2/authenticate/session:
     get:
@@ -444,8 +448,828 @@ paths:
                             example:
                               - "Database error."
 
+  /api/v2/users:
+    get:
+      x-minimum-role: admin
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Users"
+      summary: Get all users.
+      description: >
+        Returns all users in order of username.
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            type: array
+                            items:
+                              $ref: "#/components/schemas/User"
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 401
+                      error:
+                        properties:
+                          name:
+                            example: "Unauthorized"
+                          url:
+                            example: "/api/v2/users"
+                          details:
+                            example:
+                              - "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
+        501:
+          $ref: "#/components/responses/AuthenticationDisabled"
+        503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Service unavailable"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 503
+                      error:
+                        properties:
+                          name:
+                            example: "Service Unavailable"
+                          url:
+                            example: "/api/v2/users"
+                          details:
+                            example:
+                              - "Failed to retrieve users: Database connection failed."
+    post:
+      x-minimum-role: admin
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Users"
+      summary: Add a user.
+      description: >
+        Adds a user.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - username
+                - password
+                - role
+              properties:
+                username:
+                  type: string
+                  description: "1 to 32 characters. Case is ignored when logging in."
+                  example: "username"
+                password:
+                  type: string
+                  description: "At least 8 characters and at most 72 bytes."
+                  example: "correct horse"
+                email:
+                  type: string
+                  nullable: true
+                  example: "username@example.com"
+                role:
+                  type: string
+                  enum: ["viewer", "operator", "admin"]
+      responses:
+        201:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 201
+                      content:
+                        properties:
+                          data:
+                            $ref: "#/components/schemas/User"
+        400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Bad request"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 400
+                      error:
+                        properties:
+                          name:
+                            example: "Bad Request"
+                          url:
+                            example: "/api/v2/users"
+                          details:
+                            example:
+                              - "Missing required field: username"
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 401
+                      error:
+                        properties:
+                          name:
+                            example: "Unauthorized"
+                          url:
+                            example: "/api/v2/users"
+                          details:
+                            example:
+                              - "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
+        409:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Conflict"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 409
+                      error:
+                        properties:
+                          name:
+                            example: "Conflict"
+                          url:
+                            example: "/api/v2/users"
+                          details:
+                            example:
+                              - "The username username is already in use."
+        501:
+          $ref: "#/components/responses/AuthenticationDisabled"
+        503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Service unavailable"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 503
+                      error:
+                        properties:
+                          name:
+                            example: "Service Unavailable"
+                          url:
+                            example: "/api/v2/users"
+                          details:
+                            example:
+                              - "Failed to add user: Database connection failed."
+  /api/v2/users/{userId}:
+    get:
+      x-minimum-role: admin
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Users"
+      summary: Get a user.
+      description: >
+        Returns one user.
+      parameters:
+        - in: path
+          name: userId
+          required: true
+          description: "User Id"
+          schema:
+            type: string
+          example: "1"
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            $ref: "#/components/schemas/User"
+        400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Bad request"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 400
+                      error:
+                        properties:
+                          name:
+                            example: "Bad Request"
+                          url:
+                            example: "/api/v2/users/1"
+                          details:
+                            example:
+                              - "Invalid user Id."
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 401
+                      error:
+                        properties:
+                          name:
+                            example: "Unauthorized"
+                          url:
+                            example: "/api/v2/users/1"
+                          details:
+                            example:
+                              - "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
+        404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Not found"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 404
+                      error:
+                        properties:
+                          name:
+                            example: "Not Found"
+                          url:
+                            example: "/api/v2/users/1"
+                          details:
+                            example:
+                              - "User with Id 1 not found."
+        501:
+          $ref: "#/components/responses/AuthenticationDisabled"
+        503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Service unavailable"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 503
+                      error:
+                        properties:
+                          name:
+                            example: "Service Unavailable"
+                          url:
+                            example: "/api/v2/users/1"
+                          details:
+                            example:
+                              - "Failed to retrieve user: Database connection failed."
+    patch:
+      x-minimum-role: admin
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Users"
+      summary: Update a user.
+      description: >
+        Changes only the fields provided. A new password logs the user out everywhere, except in the session that made the request. A new role applies from the next request. The last admin cannot be given another role.
+      parameters:
+        - in: path
+          name: userId
+          required: true
+          description: "User Id"
+          schema:
+            type: string
+          example: "1"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                username:
+                  type: string
+                  description: "1 to 32 characters. Case is ignored when logging in."
+                  example: "username"
+                password:
+                  type: string
+                  description: "At least 8 characters and at most 72 bytes."
+                  example: "correct horse"
+                email:
+                  type: string
+                  nullable: true
+                  example: "username@example.com"
+                role:
+                  type: string
+                  enum: ["viewer", "operator", "admin"]
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            $ref: "#/components/schemas/User"
+        400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Bad request"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 400
+                      error:
+                        properties:
+                          name:
+                            example: "Bad Request"
+                          url:
+                            example: "/api/v2/users/1"
+                          details:
+                            example:
+                              - "role must be one of viewer, operator, admin"
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 401
+                      error:
+                        properties:
+                          name:
+                            example: "Unauthorized"
+                          url:
+                            example: "/api/v2/users/1"
+                          details:
+                            example:
+                              - "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
+        404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Not found"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 404
+                      error:
+                        properties:
+                          name:
+                            example: "Not Found"
+                          url:
+                            example: "/api/v2/users/1"
+                          details:
+                            example:
+                              - "User with Id 1 not found."
+        409:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Conflict"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 409
+                      error:
+                        properties:
+                          name:
+                            example: "Conflict"
+                          url:
+                            example: "/api/v2/users/1"
+                          details:
+                            example:
+                              - "At least one admin is required."
+        501:
+          $ref: "#/components/responses/AuthenticationDisabled"
+        503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Service unavailable"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 503
+                      error:
+                        properties:
+                          name:
+                            example: "Service Unavailable"
+                          url:
+                            example: "/api/v2/users/1"
+                          details:
+                            example:
+                              - "Failed to update user: Database connection failed."
+    delete:
+      x-minimum-role: admin
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Users"
+      summary: Delete a user.
+      description: >
+        Deletes a user and ends their sessions. The last admin cannot be deleted.
+      parameters:
+        - in: path
+          name: userId
+          required: true
+          description: "User Id"
+          schema:
+            type: string
+          example: "1"
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            type: string
+                            example: "User with Id 1 successfully deleted."
+        400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Bad request"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 400
+                      error:
+                        properties:
+                          name:
+                            example: "Bad Request"
+                          url:
+                            example: "/api/v2/users/1"
+                          details:
+                            example:
+                              - "Invalid user Id."
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 401
+                      error:
+                        properties:
+                          name:
+                            example: "Unauthorized"
+                          url:
+                            example: "/api/v2/users/1"
+                          details:
+                            example:
+                              - "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
+        404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Not found"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 404
+                      error:
+                        properties:
+                          name:
+                            example: "Not Found"
+                          url:
+                            example: "/api/v2/users/1"
+                          details:
+                            example:
+                              - "User with Id 1 not found."
+        409:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Conflict"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 409
+                      error:
+                        properties:
+                          name:
+                            example: "Conflict"
+                          url:
+                            example: "/api/v2/users/1"
+                          details:
+                            example:
+                              - "At least one admin is required."
+        501:
+          $ref: "#/components/responses/AuthenticationDisabled"
+        503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Service unavailable"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 503
+                      error:
+                        properties:
+                          name:
+                            example: "Service Unavailable"
+                          url:
+                            example: "/api/v2/users/1"
+                          details:
+                            example:
+                              - "Failed to delete user: Database connection failed."
+  /api/v2/users/me/password:
+    put:
+      x-minimum-role: viewer
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Users"
+      summary: Change your own password.
+      description: >
+        Changes the password of the logged-in user, and logs them out everywhere else.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - currentPassword
+                - newPassword
+              properties:
+                currentPassword:
+                  type: string
+                newPassword:
+                  type: string
+                  description: "At least 8 characters and at most 72 bytes."
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            type: string
+                            example: "Password changed."
+        400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Bad request"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 400
+                      error:
+                        properties:
+                          name:
+                            example: "Bad Request"
+                          url:
+                            example: "/api/v2/users/me/password"
+                          details:
+                            example:
+                              - "The current password is wrong."
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 401
+                      error:
+                        properties:
+                          name:
+                            example: "Unauthorized"
+                          url:
+                            example: "/api/v2/users/me/password"
+                          details:
+                            example:
+                              - "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
+        429:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            Retry-After:
+              description: "Seconds until another attempt is allowed."
+              schema:
+                type: integer
+          description: "Too many wrong passwords"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 429
+                      error:
+                        properties:
+                          name:
+                            example: "Too Many Requests"
+                          url:
+                            example: "/api/v2/users/me/password"
+                          details:
+                            example:
+                              - "Too many attempts. Try again later."
+        501:
+          $ref: "#/components/responses/AuthenticationDisabled"
+        503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Service unavailable"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 503
+                      error:
+                        properties:
+                          name:
+                            example: "Service Unavailable"
+                          url:
+                            example: "/api/v2/users/me/password"
+                          details:
+                            example:
+                              - "Failed to change password: Database connection failed."
+
   /api/v2/system/power-off:
     post:
+      x-minimum-role: admin
       tags:
         - "System"
       summary: "Power off the system."
@@ -471,6 +1295,8 @@ paths:
                         properties:
                           data:
                             example: "System is powering off."
+        403:
+          $ref: "#/components/responses/Forbidden"
         503:
           headers:
             X-Request-Id:
@@ -497,6 +1323,7 @@ paths:
                                 - "System is not available."
   /api/v2/system/status:
     get:
+      x-minimum-role: viewer
       tags:
         - "System"
       summary: Get system status.
@@ -524,6 +1351,8 @@ paths:
                             allOf:
                               - $ref: "#/components/schemas/SystemStatus"
 
+        403:
+          $ref: "#/components/responses/Forbidden"
         500:
           headers:
             X-Request-Id:
@@ -548,6 +1377,7 @@ paths:
                               example: "Failed to retrieve system status."
   /api/v2/system/backups:
     get:
+      x-minimum-role: admin
       tags:
         - "System"
       summary: List system backups.
@@ -574,6 +1404,8 @@ paths:
                             items:
                               type: string
                               example: "sproot-backup-2023-10-01-12-00-00.sproot"
+        403:
+          $ref: "#/components/responses/Forbidden"
         500:
           headers:
             X-Request-Id:
@@ -598,6 +1430,7 @@ paths:
                               example: "Failed to retrieve system backups."
   /api/v2/system/backups/download/{fileName}:
     get:
+      x-minimum-role: admin
       tags:
         - "System"
       summary: Download a system backup.
@@ -654,6 +1487,8 @@ paths:
                           details:
                             items:
                               example: "Invalid backup file name."
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -700,6 +1535,7 @@ paths:
                               example: "Failed to download backup."
   /api/v2/system/backups/restore:
     post:
+      x-minimum-role: admin
       tags:
         - "System"
       summary: Restore a system backup.
@@ -752,6 +1588,8 @@ paths:
                           details:
                             items:
                               example: "Invalid backup file."
+        403:
+          $ref: "#/components/responses/Forbidden"
         500:
           headers:
             X-Request-Id:
@@ -776,6 +1614,7 @@ paths:
                               example: "Failed to restore backup."
   /api/v2/system/backups/create:
     post:
+      x-minimum-role: admin
       tags:
         - "System"
       summary: Create a system backup.
@@ -799,6 +1638,8 @@ paths:
                         properties:
                           data:
                             example: "Backup creation queued."
+        403:
+          $ref: "#/components/responses/Forbidden"
         500:
           headers:
             X-Request-Id:
@@ -823,6 +1664,7 @@ paths:
                               example: "Failed to create backup."
   /api/v2/system/backups/create/status:
     get:
+      x-minimum-role: admin
       tags:
         - "System"
       summary: Get the status of the current backup creation.
@@ -849,6 +1691,8 @@ paths:
                               inProgress:
                                 type: boolean
                                 example: false
+        403:
+          $ref: "#/components/responses/Forbidden"
         500:
           headers:
             X-Request-Id:
@@ -873,6 +1717,7 @@ paths:
                               example: "Failed to retrieve backup status."
   /api/v2/system/logs/stream:
     get:
+      x-minimum-role: admin
       summary: Stream Winston logs via Server-Sent Events
       description: |
         Opens a persistent SSE connection. On connect, replays the last 200 log
@@ -914,8 +1759,11 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          $ref: "#/components/responses/Forbidden"
   /api/v2/subcontrollers:
     get:
+      x-minimum-role: viewer
       tags:
         - "Subcontrollers"
       summary: Get subcontrollers, and devices discovered via mDNS.
@@ -952,6 +1800,8 @@ paths:
                                     type: array
                                     items:
                                       $ref: "#/components/schemas/UnrecognizedSubcontrollers"
+        403:
+          $ref: "#/components/responses/Forbidden"
         500:
           headers:
             X-Request-Id:
@@ -975,6 +1825,7 @@ paths:
                             items:
                               example: "Failed to retrieve subcontrollers."
     post:
+      x-minimum-role: admin
       tags:
         - "Subcontrollers"
       summary: Add a new subcontroller.
@@ -1027,6 +1878,8 @@ paths:
                             example:
                               - "Missing required field: name"
                               - "Missing required field: address"
+        403:
+          $ref: "#/components/responses/Forbidden"
         500:
           headers:
             X-Request-Id:
@@ -1051,6 +1904,7 @@ paths:
                               example: "Failed to add subcontroller."
   /api/v2/subcontrollers/esp32/adopt:
     post:
+      x-minimum-role: admin
       tags:
         - "Subcontrollers"
       summary: Adopt an ESP32 set up over USB.
@@ -1151,6 +2005,8 @@ paths:
                           details:
                             example:
                               - "Unsupported protocol 2: this Sproot speaks protocol 1."
+        403:
+          $ref: "#/components/responses/Forbidden"
         409:
           headers:
             X-Request-Id:
@@ -1197,6 +2053,7 @@ paths:
                               example: "Failed to adopt subcontroller."
   /api/v2/subcontrollers/{deviceId}:
     patch:
+      x-minimum-role: admin
       tags:
         - "Subcontrollers"
       summary: Update a subcontroller.
@@ -1260,6 +2117,8 @@ paths:
                           details:
                             example:
                               - "Missing required field: name"
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -1305,6 +2164,7 @@ paths:
                             items:
                               example: "Failed to update subcontroller."
     delete:
+      x-minimum-role: admin
       tags:
         - "Subcontrollers"
       summary: Delete a subcontroller.
@@ -1336,6 +2196,8 @@ paths:
                         properties:
                           data:
                             example: "subcontroller successfully deleted."
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -1382,6 +2244,7 @@ paths:
                               example: "Failed to delete subcontroller."
   /api/v2/subcontrollers/{deviceId}/connection-status:
     get:
+      x-minimum-role: viewer
       tags:
         - "Subcontrollers"
       summary: Get subcontroller connection status.
@@ -1424,6 +2287,8 @@ paths:
                                 example: "1.0.0"
                               status:
                                 $ref: "#/components/schemas/ESP32ConnectionStatus"
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -1470,6 +2335,7 @@ paths:
                               example: "Database connection failed."
   /api/v2/subcontrollers/{deviceId}/esp32/provisioned:
     post:
+      x-minimum-role: admin
       tags:
         - "Subcontrollers"
       summary: Report that an ESP32 accepted the settings from adoption.
@@ -1543,6 +2409,8 @@ paths:
                           details:
                             items:
                               example: "Invalid or missing 'apPassword' field."
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -1599,6 +2467,7 @@ paths:
                         example: 500
   /api/v2/subcontrollers/{deviceId}/hotspot-password:
     get:
+      x-minimum-role: admin
       tags:
         - "Subcontrollers"
       summary: Get the password of a subcontroller's setup hotspot.
@@ -1658,6 +2527,8 @@ paths:
                           details:
                             items:
                               example: "Invalid 'id' parameter."
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -1704,6 +2575,7 @@ paths:
                               example: "Database connection failed."
   /api/v2/subcontrollers/firmware/esp32/manifest:
     get:
+      x-minimum-role: viewer
       tags:
         - "Subcontroller Firmware"
       summary: Get the ESP32 firmware manifest.
@@ -1727,8 +2599,11 @@ paths:
                         properties:
                           data:
                             $ref: "#/components/schemas/FirmwareManifest"
+        403:
+          $ref: "#/components/responses/Forbidden"
   /api/v2/subcontrollers/firmware/esp32/binary:
     get:
+      x-minimum-role: viewer
       tags:
         - "Subcontroller Firmware"
       summary: Get the ESP32 firmware binary.
@@ -1755,6 +2630,8 @@ paths:
               schema:
                 type: string
                 format: binary
+        403:
+          $ref: "#/components/responses/Forbidden"
         500:
           headers:
             X-Request-Id:
@@ -1779,6 +2656,7 @@ paths:
                               example: "Error retrieving firmware binary."
   /api/v2/subcontrollers/firmware/esp32/bootloader:
     get:
+      x-minimum-role: viewer
       tags:
         - "Subcontroller Firmware"
       summary: Get the ESP32 bootloader binary.
@@ -1805,6 +2683,8 @@ paths:
               schema:
                 type: string
                 format: binary
+        403:
+          $ref: "#/components/responses/Forbidden"
         500:
           headers:
             X-Request-Id:
@@ -1829,6 +2709,7 @@ paths:
                               example: "Error retrieving bootloader binary."
   /api/v2/subcontrollers/firmware/esp32/partitions:
     get:
+      x-minimum-role: viewer
       tags:
         - "Subcontroller Firmware"
       summary: Get the ESP32 partitions binary.
@@ -1855,6 +2736,8 @@ paths:
               schema:
                 type: string
                 format: binary
+        403:
+          $ref: "#/components/responses/Forbidden"
         500:
           headers:
             X-Request-Id:
@@ -1879,6 +2762,7 @@ paths:
                               example: "Error retrieving partitions binary."
   /api/v2/subcontrollers/firmware/esp32/application:
     get:
+      x-minimum-role: viewer
       tags:
         - "Subcontroller Firmware"
       summary: Get the ESP32 application binary.
@@ -1905,6 +2789,8 @@ paths:
               schema:
                 type: string
                 format: binary
+        403:
+          $ref: "#/components/responses/Forbidden"
         500:
           headers:
             X-Request-Id:
@@ -1929,6 +2815,7 @@ paths:
                               example: "Error retrieving application binary."
   /api/v2/subcontrollers/firmware/esp32/ota-update/{deviceId}:
     get:
+      x-minimum-role: viewer
       tags:
         - "Subcontroller Firmware"
       summary: Get the state of an ESP32's firmware update over the network.
@@ -1983,6 +2870,8 @@ paths:
                           details:
                             items:
                               example: "Subcontroller with id 1 is not an ESP32."
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -2028,6 +2917,7 @@ paths:
                             items:
                               example: "Database connection failed."
     post:
+      x-minimum-role: admin
       tags:
         - "Subcontroller Firmware"
       summary: Start a firmware update over the network on an ESP32 subcontroller.
@@ -2091,6 +2981,8 @@ paths:
                           details:
                             items:
                               example: "Subcontroller with id 1 is not an ESP32."
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -2252,6 +3144,7 @@ paths:
 
   /api/v2/outputs:
     get:
+      x-minimum-role: viewer
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -2302,7 +3195,10 @@ paths:
                           details:
                             items:
                               example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
     post:
+      x-minimum-role: admin
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -2384,6 +3280,8 @@ paths:
                             example: "/api/v2/outputs"
                           details:
                             example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         503:
           headers:
             X-Request-Id:
@@ -2411,6 +3309,7 @@ paths:
 
   /api/v2/outputs/{outputId}:
     get:
+      x-minimum-role: viewer
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -2469,6 +3368,8 @@ paths:
                           details:
                             items:
                               example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -2492,6 +3393,7 @@ paths:
                             items:
                               example: "Output with ID -1 not found."
     patch:
+      x-minimum-role: admin
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -2609,6 +3511,8 @@ paths:
                           details:
                             items:
                               example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -2656,6 +3560,7 @@ paths:
                                 - "Failed to update output in database."
                                 - "Database connection failed."
     delete:
+      x-minimum-role: admin
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -2734,6 +3639,8 @@ paths:
                           details:
                             items:
                               example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -2783,6 +3690,7 @@ paths:
 
   /api/v2/outputs/{id}/data:
     get:
+      x-minimum-role: viewer
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -2901,6 +3809,8 @@ paths:
                               example:
                                 - "timeRange.start is required and must be a string"
                                 - "downsample must be one of: 5m, 1h, 1d"
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -2969,6 +3879,7 @@ paths:
                               example: "Failed to query output data: database error"
   /api/v2/outputs/supported-models:
     get:
+      x-minimum-role: viewer
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -3023,8 +3934,11 @@ paths:
                           details:
                             items:
                               example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
   /api/v2/outputs/available-devices/{model}:
     get:
+      x-minimum-role: admin
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -3127,8 +4041,11 @@ paths:
                           details:
                             items:
                               example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
   /api/v2/outputs/{outputId}/control-mode:
     put:
+      x-minimum-role: operator
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -3219,6 +4136,8 @@ paths:
                           details:
                             items:
                               example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -3244,6 +4163,7 @@ paths:
 
   /api/v2/outputs/{outputId}/manual-state:
     put:
+      x-minimum-role: operator
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -3333,6 +4253,8 @@ paths:
                           details:
                             items:
                               example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -3358,6 +4280,7 @@ paths:
 
   /api/v2/automations:
     get:
+      x-minimum-role: viewer
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -3408,6 +4331,8 @@ paths:
                           details:
                             items:
                               example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         503:
           headers:
             X-Request-Id:
@@ -3433,6 +4358,7 @@ paths:
                                 - "Failed to retrieve automations from database."
                                 - "Database connection failed."
     post:
+      x-minimum-role: operator
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -3510,6 +4436,8 @@ paths:
                           details:
                             items:
                               example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         503:
           headers:
             X-Request-Id:
@@ -3537,6 +4465,7 @@ paths:
 
   /api/v2/automations/{automationId}:
     get:
+      x-minimum-role: viewer
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -3592,6 +4521,8 @@ paths:
                             example: "/api/v2/automations/1"
                           details:
                             example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -3639,6 +4570,7 @@ paths:
                                 - "Failed to retrieve automation from database."
                                 - "Database connection failed."
     delete:
+      x-minimum-role: operator
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -3716,6 +4648,8 @@ paths:
                             example: "/api/v2/automations/1"
                           details:
                             example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -3763,6 +4697,7 @@ paths:
                                 - "Failed to delete automation from database."
                                 - "Database connection failed."
     patch:
+      x-minimum-role: operator
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -3846,6 +4781,8 @@ paths:
                             example: "/api/v2/automations/1"
                           details:
                             example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -3894,6 +4831,7 @@ paths:
                                 - "Database connection failed."
   /api/v2/automations/{automationId}/conditions:
     get:
+      x-minimum-role: viewer
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -3951,6 +4889,8 @@ paths:
                             example: "/api/v2/automations/1/conditions"
                           details:
                             example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -3999,6 +4939,7 @@ paths:
                                 - "Database connection failed."
   /api/v2/automations/{automationId}/conditions/{type}:
     get:
+      x-minimum-role: viewer
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -4098,6 +5039,8 @@ paths:
                             example: "/api/v2/automations/1/conditions/sensor"
                           details:
                             example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -4145,6 +5088,7 @@ paths:
                                 - "Failed to get conditions from database."
                                 - "Database connection failed."
     post:
+      x-minimum-role: operator
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -4254,6 +5198,8 @@ paths:
                             example: "/api/v2/automations/1/conditions/sensor"
                           details:
                             example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -4302,6 +5248,7 @@ paths:
                                 - "Database connection failed."
   /api/v2/automations/{automationId}/conditions/{type}/{conditionId}:
     get:
+      x-minimum-role: viewer
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -4384,6 +5331,8 @@ paths:
                             example: "/api/v2/automations/1/conditions/sensor/1"
                           details:
                             example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -4431,6 +5380,7 @@ paths:
                                 - "Failed to get condition from database."
                                 - "Database connection failed."
     patch:
+      x-minimum-role: operator
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -4548,6 +5498,8 @@ paths:
                             example: "/api/v2/automations/1/conditions/sensor/1"
                           details:
                             example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -4595,6 +5547,7 @@ paths:
                                 - "Failed to update condition in database."
                                 - "Database connection failed."
     delete:
+      x-minimum-role: operator
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -4694,6 +5647,8 @@ paths:
                             example: "/api/v2/automations/1/conditions/sensor/1"
                           details:
                             example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -4743,6 +5698,7 @@ paths:
 
   /api/v2/output-actions:
     get:
+      x-minimum-role: viewer
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -4800,6 +5756,8 @@ paths:
                             example: "/api/v2/output-actions"
                           details:
                             example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         503:
           headers:
             X-Request-Id:
@@ -4825,6 +5783,7 @@ paths:
                                 - "Failed to get output actions from database."
                                 - "Database connection failed."
     post:
+      x-minimum-role: operator
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -4901,6 +5860,8 @@ paths:
                             example: "/api/v2/output-actions"
                           details:
                             example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -4950,6 +5911,7 @@ paths:
 
   /api/v2/output-actions/{outputActionId}:
     get:
+      x-minimum-role: viewer
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -5005,6 +5967,8 @@ paths:
                             example: "/api/v2/output-actions/1"
                           details:
                             example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -5053,6 +6017,7 @@ paths:
                                 - "Database connection failed."
 
     delete:
+      x-minimum-role: operator
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -5130,6 +6095,8 @@ paths:
                             example: "/api/v2/output-actions/1"
                           details:
                             example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -5179,6 +6146,7 @@ paths:
 
   /api/v2/notification-actions:
     get:
+      x-minimum-role: viewer
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -5236,6 +6204,8 @@ paths:
                             example: "/api/v2/notification-actions"
                           details:
                             example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         503:
           headers:
             X-Request-Id:
@@ -5261,6 +6231,7 @@ paths:
                                 - "Failed to get notification actions from database."
                                 - "Database connection failed."
     post:
+      x-minimum-role: operator
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -5338,6 +6309,8 @@ paths:
                             example: "/api/v2/notification-actions"
                           details:
                             example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -5387,6 +6360,7 @@ paths:
 
   /api/v2/notification-actions/placeholders:
     get:
+      x-minimum-role: viewer
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -5454,6 +6428,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -5474,6 +6450,7 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
   /api/v2/notification-actions/missing-placeholders:
     get:
+      x-minimum-role: viewer
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -5552,6 +6529,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -5572,6 +6551,7 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
   /api/v2/notification-actions/render:
     post:
+      x-minimum-role: operator
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -5695,6 +6675,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -5737,6 +6719,7 @@ paths:
                             example: "Service Unavailable"
   /api/v2/notification-actions/{notificationActionId}:
     get:
+      x-minimum-role: viewer
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -5792,6 +6775,8 @@ paths:
                             example: "/api/v2/notification-actions/1"
                           details:
                             example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -5840,6 +6825,7 @@ paths:
                                 - "Database connection failed."
 
     patch:
+      x-minimum-role: operator
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -5912,6 +6898,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -5953,6 +6941,7 @@ paths:
                           name:
                             example: "Service Unavailable"
     delete:
+      x-minimum-role: operator
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -6030,6 +7019,8 @@ paths:
                             example: "/api/v2/notification-actions/1"
                           details:
                             example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -6079,6 +7070,7 @@ paths:
 
   /api/v2/notification-actions/active:
     get:
+      x-minimum-role: viewer
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -6130,6 +7122,8 @@ paths:
                             example: "/api/v2/notification-actions/active"
                           details:
                             example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         503:
           headers:
             X-Request-Id:
@@ -6157,6 +7151,7 @@ paths:
 
   /api/v2/notification-destinations:
     get:
+      x-minimum-role: viewer
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -6208,6 +7203,8 @@ paths:
                             items:
                               example:
                                 - "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         503:
           headers:
             X-Request-Id:
@@ -6232,6 +7229,7 @@ paths:
                               example:
                                 - "Failed to retrieve notification destinations: Database connection failed."
     post:
+      x-minimum-role: admin
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -6311,6 +7309,8 @@ paths:
                             items:
                               example:
                                 - "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         503:
           headers:
             X-Request-Id:
@@ -6337,6 +7337,7 @@ paths:
 
   /api/v2/notification-destinations/{notificationDestinationId}:
     get:
+      x-minimum-role: viewer
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -6417,6 +7418,8 @@ paths:
                             items:
                               example:
                                 - "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -6464,6 +7467,7 @@ paths:
                               example:
                                 - "Failed to retrieve notification destination: Database connection failed."
     patch:
+      x-minimum-role: admin
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -6550,6 +7554,8 @@ paths:
                             items:
                               example:
                                 - "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -6597,6 +7603,7 @@ paths:
                               example:
                                 - "Failed to update notification destination: Database connection failed."
     delete:
+      x-minimum-role: admin
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -6678,6 +7685,8 @@ paths:
                             items:
                               example:
                                 - "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -6727,6 +7736,7 @@ paths:
 
   /api/v2/notification-destinations/{notificationDestinationId}/test:
     post:
+      x-minimum-role: admin
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -6811,6 +7821,8 @@ paths:
                             items:
                               example:
                                 - "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -6933,6 +7945,7 @@ paths:
 
   /api/v2/notification-episodes:
     get:
+      x-minimum-role: viewer
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -7016,6 +8029,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        403:
+          $ref: "#/components/responses/Forbidden"
         503:
           headers:
             X-Request-Id:
@@ -7036,6 +8051,7 @@ paths:
 
   /api/v2/notification-deliveries:
     get:
+      x-minimum-role: viewer
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -7119,6 +8135,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        403:
+          $ref: "#/components/responses/Forbidden"
         503:
           headers:
             X-Request-Id:
@@ -7139,6 +8157,7 @@ paths:
 
   /api/v2/notification-status:
     get:
+      x-minimum-role: viewer
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -7188,9 +8207,12 @@ paths:
                             items:
                               example:
                                 - "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
 
   /api/v2/sensors:
     get:
+      x-minimum-role: viewer
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -7241,7 +8263,10 @@ paths:
                           details:
                             items:
                               example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
     post:
+      x-minimum-role: admin
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -7321,6 +8346,8 @@ paths:
                           details:
                             items:
                               example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         503:
           headers:
             X-Request-Id:
@@ -7348,6 +8375,7 @@ paths:
 
   /api/v2/sensors/{sensorId}:
     get:
+      x-minimum-role: viewer
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -7407,6 +8435,8 @@ paths:
                             items:
                               example: "Not logged in."
 
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -7430,6 +8460,7 @@ paths:
                             items:
                               example: "Sensor with ID -1 not found."
     patch:
+      x-minimum-role: admin
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -7537,6 +8568,8 @@ paths:
                           details:
                             items:
                               example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -7584,6 +8617,7 @@ paths:
                                 - "Failed to update sensor in database."
                                 - "Database connection failed."
     delete:
+      x-minimum-role: admin
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -7663,6 +8697,8 @@ paths:
                           details:
                             items:
                               example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -7712,6 +8748,7 @@ paths:
 
   /api/v2/sensors/{id}/data:
     get:
+      x-minimum-role: viewer
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -7839,6 +8876,8 @@ paths:
                               example:
                                 - "timeRange.start is required and must be a string"
                                 - "downsample must be one of: 5m, 1h, 1d"
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -7907,6 +8946,7 @@ paths:
                               example: "Failed to query sensor data: database error"
   /api/v2/sensors/supported-models:
     get:
+      x-minimum-role: viewer
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -7963,9 +9003,12 @@ paths:
                           details:
                             items:
                               example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
 
   /api/v2/sensors/available-devices/{model}:
     get:
+      x-minimum-role: admin
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -8068,9 +9111,12 @@ paths:
                           details:
                             items:
                               example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
 
   /api/v2/sensors/reading-types:
     get:
+      x-minimum-role: viewer
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -8127,8 +9173,11 @@ paths:
                           details:
                             items:
                               example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
   /api/v2/device-zones:
     get:
+      x-minimum-role: viewer
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -8179,6 +9228,8 @@ paths:
                           details:
                             items:
                               example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         503:
           headers:
             X-Request-Id:
@@ -8204,6 +9255,7 @@ paths:
                                 - "Failed to get device zonse from database."
                                 - "Database connection failed."
     post:
+      x-minimum-role: admin
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -8281,6 +9333,8 @@ paths:
                           details:
                             items:
                               example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         503:
           headers:
             X-Request-Id:
@@ -8307,6 +9361,7 @@ paths:
                                 - "Database connection failed."
   /api/v2/device-zones/{deviceZoneId}:
     patch:
+      x-minimum-role: admin
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -8392,6 +9447,8 @@ paths:
                           details:
                             items:
                               example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -8439,6 +9496,7 @@ paths:
                                 - "Failed to update device zone in database."
                                 - "Database connection failed."
     delete:
+      x-minimum-role: admin
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -8517,6 +9575,8 @@ paths:
                           details:
                             items:
                               example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -8565,6 +9625,7 @@ paths:
                                 - "Database connection failed."
   /api/v2/camera:
     get:
+      x-minimum-role: viewer
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -8590,7 +9651,10 @@ paths:
                             type: array
                             items:
                               $ref: "#/components/schemas/CameraSettings"
+        403:
+          $ref: "#/components/responses/Forbidden"
     post:
+      x-minimum-role: admin
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -8629,6 +9693,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        403:
+          $ref: "#/components/responses/Forbidden"
         503:
           headers:
             X-Request-Id:
@@ -8641,6 +9707,7 @@ paths:
 
   /api/v2/camera/{cameraId}:
     delete:
+      x-minimum-role: admin
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -8675,6 +9742,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -8687,6 +9756,7 @@ paths:
 
   /api/v2/camera/{cameraId}/settings:
     get:
+      x-minimum-role: viewer
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -8727,6 +9797,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -8737,6 +9809,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
     patch:
+      x-minimum-role: admin
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -8783,6 +9856,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -8804,6 +9879,7 @@ paths:
 
   /api/v2/camera/{cameraId}/stream:
     get:
+      x-minimum-role: viewer
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -8839,6 +9915,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        403:
+          $ref: "#/components/responses/Forbidden"
         502:
           headers:
             X-Request-Id:
@@ -8851,6 +9929,7 @@ paths:
 
   /api/v2/camera/{cameraId}/latest-image:
     get:
+      x-minimum-role: viewer
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -8894,6 +9973,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -8915,6 +9996,7 @@ paths:
 
   /api/v2/camera/{cameraId}/timelapse/images:
     delete:
+      x-minimum-role: admin
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -8949,6 +10031,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        403:
+          $ref: "#/components/responses/Forbidden"
         409:
           headers:
             X-Request-Id:
@@ -8970,6 +10054,7 @@ paths:
 
   /api/v2/camera/{cameraId}/timelapse/archive:
     get:
+      x-minimum-role: viewer
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -9028,6 +10113,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -9058,6 +10145,7 @@ paths:
 
   /api/v2/camera/{cameraId}/timelapse/video:
     get:
+      x-minimum-role: viewer
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -9116,6 +10204,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -9146,6 +10236,7 @@ paths:
 
   /api/v2/camera/{cameraId}/timelapse/days:
     get:
+      x-minimum-role: viewer
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -9194,6 +10285,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -9215,6 +10308,7 @@ paths:
 
   /api/v2/camera/test/latest-image:
     get:
+      x-minimum-role: admin
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -9250,6 +10344,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        403:
+          $ref: "#/components/responses/Forbidden"
         502:
           headers:
             X-Request-Id:
@@ -9262,6 +10358,7 @@ paths:
 
   /api/v2/camera/test/stream:
     get:
+      x-minimum-role: admin
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -9297,6 +10394,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        403:
+          $ref: "#/components/responses/Forbidden"
         502:
           headers:
             X-Request-Id:
@@ -9309,6 +10408,7 @@ paths:
 
   /api/v2/camera/test/health:
     get:
+      x-minimum-role: admin
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -9361,6 +10461,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        403:
+          $ref: "#/components/responses/Forbidden"
         502:
           headers:
             X-Request-Id:
@@ -9372,6 +10474,7 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
   /api/v2/tags/journals:
     get:
+      x-minimum-role: viewer
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -9422,6 +10525,8 @@ paths:
                           details:
                             items:
                               example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         503:
           headers:
             X-Request-Id:
@@ -9447,6 +10552,7 @@ paths:
                                 - "Failed to get journal tags from database."
                                 - "Database connection failed."
     post:
+      x-minimum-role: operator
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -9524,6 +10630,8 @@ paths:
                           details:
                             items:
                               example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         503:
           headers:
             X-Request-Id:
@@ -9551,6 +10659,7 @@ paths:
 
   /api/v2/tags/journals/{tagId}:
     patch:
+      x-minimum-role: operator
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -9636,6 +10745,8 @@ paths:
                           details:
                             items:
                               example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -9683,6 +10794,7 @@ paths:
                                 - "Failed to update journal tag in database."
                                 - "Database connection failed."
     delete:
+      x-minimum-role: operator
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -9761,6 +10873,8 @@ paths:
                           details:
                             items:
                               example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -9809,6 +10923,7 @@ paths:
                                 - "Database connection failed."
   /api/v2/tags/entries:
     get:
+      x-minimum-role: viewer
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -9859,6 +10974,8 @@ paths:
                           details:
                             items:
                               example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         503:
           headers:
             X-Request-Id:
@@ -9884,6 +11001,7 @@ paths:
                                 - "Failed to get journal entry tags from database."
                                 - "Database connection failed."
     post:
+      x-minimum-role: operator
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -9961,6 +11079,8 @@ paths:
                           details:
                             items:
                               example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         503:
           headers:
             X-Request-Id:
@@ -9988,6 +11108,7 @@ paths:
   
   /api/v2/tags/entries/{tagId}:
     patch:
+      x-minimum-role: operator
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -10073,6 +11194,8 @@ paths:
                           details:
                             items:
                               example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -10120,6 +11243,7 @@ paths:
                                 - "Failed to update journal entry tag in database."
                                 - "Database connection failed."
     delete:
+      x-minimum-role: operator
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -10198,6 +11322,8 @@ paths:
                           details:
                             items:
                               example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -10244,6 +11370,7 @@ paths:
                               example: "Failed to delete journal entry tag: 1"
   /api/v2/journals:
     get:
+      x-minimum-role: viewer
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -10301,6 +11428,8 @@ paths:
                           details:
                             items:
                               example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         503:
           headers:
             X-Request-Id:
@@ -10326,6 +11455,7 @@ paths:
                                 - "Failed to get journals from database."
                                 - "Database connection failed."
     post:
+      x-minimum-role: operator
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -10403,6 +11533,8 @@ paths:
                           details:
                             items:
                               example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         503:
           headers:
             X-Request-Id:
@@ -10438,6 +11570,7 @@ paths:
           type: string
         example: "1"
     get:
+      x-minimum-role: viewer
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -10495,6 +11628,8 @@ paths:
                           details:
                             items:
                               example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -10542,6 +11677,7 @@ paths:
                                 - "Failed to get journal from database."
                                 - "Database connection failed."
     patch:
+      x-minimum-role: operator
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -10619,6 +11755,8 @@ paths:
                           details:
                             items:
                               example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -10666,6 +11804,7 @@ paths:
                                 - "Failed to update journal in database."
                                 - "Database connection failed."
     delete:
+      x-minimum-role: operator
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -10736,6 +11875,8 @@ paths:
                           details:
                             items:
                               example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -10784,6 +11925,7 @@ paths:
                                 - "Database connection failed."
   /api/v2/journals/{journalId}/tags:
     put:
+      x-minimum-role: operator
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -10875,6 +12017,8 @@ paths:
                           details:
                             items:
                               example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -10923,6 +12067,7 @@ paths:
                                 - "Database connection failed."
   /api/v2/journals/{journalId}/tags/{tagId}:
     delete:
+      x-minimum-role: operator
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -11010,6 +12155,8 @@ paths:
                           details:
                             items:
                               example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -11060,6 +12207,7 @@ paths:
   
   /api/v2/journals/{journalId}/entries:
     get:
+      x-minimum-role: viewer
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -11133,6 +12281,8 @@ paths:
                           details:
                             items:
                               example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -11180,6 +12330,7 @@ paths:
                                 - "Failed to get journal entries from database."
                                 - "Database connection failed."
     post:
+      x-minimum-role: operator
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -11265,6 +12416,8 @@ paths:
                           details:
                             items:
                               example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -11314,6 +12467,7 @@ paths:
   
   /api/v2/entries/{entryId}:
     get:
+      x-minimum-role: viewer
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -11408,6 +12562,8 @@ paths:
                           details:
                             items:
                               example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -11455,6 +12611,7 @@ paths:
                                 - "Failed to get journal entry from database."
                                 - "Database connection failed."
     patch:
+      x-minimum-role: operator
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -11540,6 +12697,8 @@ paths:
                           details:
                             items:
                               example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -11587,6 +12746,7 @@ paths:
                                 - "Failed to update journal entry in database."
                                 - "Database connection failed."
     delete:
+      x-minimum-role: operator
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -11665,6 +12825,8 @@ paths:
                           details:
                             items:
                               example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -11713,6 +12875,7 @@ paths:
                                 - "Database connection failed."
   /api/v2/entries/{entryId}/tags:
     put:
+      x-minimum-role: operator
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -11804,6 +12967,8 @@ paths:
                           details:
                             items:
                               example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -11853,6 +13018,7 @@ paths:
 
   /api/v2/entries/{entryId}/tags/{tagId}:
     delete:
+      x-minimum-role: operator
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -11940,6 +13106,8 @@ paths:
                           details:
                             items:
                               example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
         404:
           headers:
             X-Request-Id:
@@ -11965,6 +13133,7 @@ paths:
 
   /api/v2/settings:
     get:
+      x-minimum-role: viewer
       tags:
         - "Settings"
       summary: Get all application settings.
@@ -11989,6 +13158,8 @@ paths:
                         properties:
                           data:
                              $ref: "#/components/schemas/SettingsSchema"
+        403:
+          $ref: "#/components/responses/Forbidden"
         503:
           headers:
             X-Request-Id:
@@ -12012,6 +13183,7 @@ paths:
                             items:
                               example: "Failed to retrieve settings."
     patch:
+      x-minimum-role: admin
       tags:
         - "Settings"
       summary: Patch application settings.
@@ -12068,6 +13240,8 @@ paths:
                           details:
                             items:
                               example: "Unknown setting key: unknown.key"
+        403:
+          $ref: "#/components/responses/Forbidden"
         503:
           headers:
             X-Request-Id:
@@ -12094,6 +13268,49 @@ paths:
                               example: "Failed to update settings."
 
 components:
+  responses:
+    AuthenticationDisabled:
+      description: "Not available while authentication is off."
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/XRequestId"
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: "#/components/schemas/ErrorResponse"
+              - properties:
+                  statusCode:
+                    example: 501
+                  error:
+                    properties:
+                      name:
+                        example: "Not Implemented"
+                      details:
+                        example:
+                          - "Authentication is not enabled."
+    Forbidden:
+      description: >
+        The user's role is below the operation's `x-minimum-role`, or a change made with the session cookie has no
+        `X-Sproot-Request` header.
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/XRequestId"
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: "#/components/schemas/ErrorResponse"
+              - properties:
+                  statusCode:
+                    example: 403
+                  error:
+                    properties:
+                      name:
+                        example: "Forbidden"
+                      details:
+                        example:
+                          - "This needs the admin role."
   schemas:
     TimelapseDay:
       type: object

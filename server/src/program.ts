@@ -19,6 +19,7 @@ import type { IJournalRepository } from "./database/repositories/journals/IJourn
 import { SprootDB } from "./database/SprootDB";
 import { readAuthenticationConfig } from "./authentication/AuthenticationConfig";
 import { AuthenticationService } from "./authentication/AuthenticationService";
+import { UserService } from "./authentication/UserService";
 import { LoginRateLimiter } from "./authentication/LoginRateLimiter";
 import { SensorList } from "./sensors/list/SensorList";
 import { OutputList } from "./outputs/list/OutputList";
@@ -127,6 +128,7 @@ async function initializeServicesAsync(
     logger,
   );
   app.set(DI_KEYS.AuthenticationService, authenticationService);
+  app.set(DI_KEYS.UserService, new UserService(sprootDB));
   app.set(
     DI_KEYS.LoginRateLimiter,
     new LoginRateLimiter(Constants.LOGIN_ATTEMPT_LIMIT, Constants.LOGIN_ATTEMPT_WINDOW_MS),

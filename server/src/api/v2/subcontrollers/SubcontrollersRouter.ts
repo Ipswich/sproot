@@ -1,4 +1,5 @@
 import express, { Request, Response } from "express";
+import { requireRole } from "../middleware/RequireRole";
 
 import {
   getSubcontrollerHandlerAsync,
@@ -72,12 +73,16 @@ router.get("/:deviceId/connection-status", async (req: Request, res: Response) =
   return;
 });
 
-router.get("/:deviceId/hotspot-password", async (req: Request, res: Response) => {
-  const response = await getSubcontrollerHotspotPasswordAsync(req, res);
+router.get(
+  "/:deviceId/hotspot-password",
+  requireRole("admin"),
+  async (req: Request, res: Response) => {
+    const response = await getSubcontrollerHotspotPasswordAsync(req, res);
 
-  res.status(response.statusCode).json(response);
-  return;
-});
+    res.status(response.statusCode).json(response);
+    return;
+  },
+);
 
 router.get("/firmware/esp32/manifest", async (req: Request, res: Response) => {
   const response = await getESP32ManifestAsync(req, res);
