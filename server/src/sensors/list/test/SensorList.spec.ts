@@ -114,7 +114,7 @@ describe("SensorList.ts tests", function () {
     assert.equal(sensorList.sensors["2"]!.name, "2 rosnes tset");
   });
 
-  it("should replace a sensor whose model changed, and clear its host and pin", async function () {
+  it("should replace a sensor whose model changed", async function () {
     const hosted: SDBSensor = {
       id: 1,
       name: "probe",

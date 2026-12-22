@@ -2369,7 +2369,7 @@ paths:
                   type: string
                   example: "PCA9685"
                 subcontrollerId:
-                  description: "The host's id, or null for no host. An ESP32 model requires one."
+                  description: "The host's id. An ESP32 model requires one, and it is cleared for any other model."
                   nullable: true
                   type: number
                   example: 1
@@ -7307,7 +7307,7 @@ paths:
                   type: string
                   example: "BME280"
                 subcontrollerId:
-                  description: "The host's id, or null for no host. An ESP32 model requires one."
+                  description: "The host's id. An ESP32 model requires one, and it is cleared for any other model."
                   nullable: true
                   type: number
                   example: 1
@@ -7315,7 +7315,7 @@ paths:
                   type: string
                   example: "0x76"
                 pin:
-                  description: "The device's pin, or null for none. Models read from one pin require it."
+                  description: "The device's pin. A model read from one pin requires it, and it is cleared for any other model."
                   nullable: true
                   type: string
                   example: "0"

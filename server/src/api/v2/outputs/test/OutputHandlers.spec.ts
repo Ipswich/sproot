@@ -507,25 +507,40 @@ describe("OutputHandlers.ts tests", () => {
       assert.strictEqual(updated.pin, "2");
     });
 
-    it("should clear the host when null is sent", async () => {
+    it("should move the output to another host", async () => {
       sinon.stub(outputList, "outputData").value({ 1: existingHostedOutput() });
 
-      const success = (await updateAsync(
-        updateRequest({ model: Models.PCA9685, subcontrollerId: null }),
-        mockResponse,
-      )) as SuccessResponse;
+      const success = await updateAsync(updateRequest({ subcontrollerId: 8 }), mockResponse);
 
       assert.equal(success.statusCode, 200);
-      const expected = {
-        ...existingHostedOutput(),
-        model: Models.PCA9685,
-        subcontrollerId: null,
-      };
-      assert.deepEqual(success.content?.data, expected);
-      assert.deepEqual(outputList.updateOutputAsync.firstCall.args[0], expected);
+      assert.strictEqual(outputList.updateOutputAsync.firstCall.args[0].subcontrollerId, 8);
     });
 
-    it("should return a 400 when a required host or pin is cleared", async () => {
+    for (const [sent, host] of Object.entries({
+      "not sent": {},
+      "sent as null": { subcontrollerId: null },
+      "sent with its old value": { subcontrollerId: 7 },
+    })) {
+      it(`should drop a host the new model does not use when ${sent}`, async () => {
+        sinon.stub(outputList, "outputData").value({ 1: existingHostedOutput() });
+
+        const success = (await updateAsync(
+          updateRequest({ model: Models.PCA9685, ...host }),
+          mockResponse,
+        )) as SuccessResponse;
+
+        assert.equal(success.statusCode, 200);
+        const expected = {
+          ...existingHostedOutput(),
+          model: Models.PCA9685,
+          subcontrollerId: null,
+        };
+        assert.deepEqual(success.content?.data, expected);
+        assert.deepEqual(outputList.updateOutputAsync.firstCall.args[0], expected);
+      });
+    }
+
+    it("should return a 400 when null is sent for a host or pin the model needs", async () => {
       const existingOutput = existingHostedOutput();
       sinon.stub(outputList, "outputData").value({ 1: existingOutput });
 

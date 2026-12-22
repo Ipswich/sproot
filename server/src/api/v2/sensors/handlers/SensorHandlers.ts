@@ -209,11 +209,7 @@ export async function updateAsync(
   }
 
   const model = request.body["model"] ?? sensorData.model;
-  const subcontrollerId =
-    request.body["subcontrollerId"] === undefined
-      ? sensorData.subcontrollerId
-      : request.body["subcontrollerId"];
-  const pin = request.body["pin"] === undefined ? sensorData.pin : request.body["pin"];
+  const { subcontrollerId = sensorData.subcontrollerId, pin = sensorData.pin } = request.body;
   const address = request.body["address"] ?? sensorData.address;
   const deviceZoneId =
     request.body["deviceZoneId"] === undefined
@@ -253,10 +249,10 @@ export async function updateAsync(
 
   sensorData.name = request.body["name"] ?? sensorData.name;
   sensorData.model = model;
-  sensorData.subcontrollerId = subcontrollerId;
+  sensorData.subcontrollerId = isHostedModel(model) ? subcontrollerId : null;
   sensorData.address = address;
   sensorData.color = request.body["color"] ?? sensorData.color;
-  sensorData.pin = pin;
+  sensorData.pin = isPinnedModel(model) ? pin : null;
   sensorData.lowCalibrationPoint =
     request.body["lowCalibrationPoint"] ?? sensorData.lowCalibrationPoint;
   sensorData.highCalibrationPoint =

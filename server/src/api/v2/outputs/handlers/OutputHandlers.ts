@@ -200,11 +200,8 @@ export async function updateAsync(
   }
 
   const model = request.body["model"] ?? outputData.model;
-  const subcontrollerId =
-    request.body["subcontrollerId"] === undefined
-      ? outputData.subcontrollerId
-      : request.body["subcontrollerId"];
-  const pin = request.body["pin"] === undefined ? outputData.pin : request.body["pin"];
+  const { subcontrollerId = outputData.subcontrollerId, pin = outputData.pin } = request.body;
+  const isHosted = model === Models.ESP32_PCA9685;
   const address = request.body["address"] ?? outputData.address;
   const deviceZoneId =
     request.body["deviceZoneId"] === undefined
@@ -217,7 +214,7 @@ export async function updateAsync(
       `Invalid model: ${model}. Supported models are: ${Object.keys(Models).join(", ")}`,
     );
   }
-  if (model === Models.ESP32_PCA9685 && subcontrollerId == null) {
+  if (isHosted && subcontrollerId == null) {
     invalidFields.push("Missing required field: subcontrollerId");
   }
   if (pin == null) {
@@ -250,7 +247,7 @@ export async function updateAsync(
   }
 
   outputData.model = model;
-  outputData.subcontrollerId = subcontrollerId;
+  outputData.subcontrollerId = isHosted ? subcontrollerId : null;
   outputData.address = address;
   outputData.name = request.body["name"] ?? outputData.name;
   outputData.pin = pin;

@@ -164,10 +164,10 @@ describe("API Tests", function () {
               assert.equal(sensor.pin, "1");
             });
 
-            it("should clear them when null is sent with a local model", async () => {
+            it("should drop them when the new model does not use them", async () => {
               const response = await request(server)
                 .patch(`/api/v2/sensors/${sensorId}`)
-                .send({ model: "BME280", address: "0x77", subcontrollerId: null, pin: null })
+                .send({ model: "BME280", address: "0x77" })
                 .expect(200);
               validateMiddlewareValues(response);
               assert.isNull(response.body["content"].data.subcontrollerId);
@@ -188,7 +188,7 @@ describe("API Tests", function () {
               assert.isNull(stored.pin);
             });
 
-            it("should return 400 when the model needs them", async () => {
+            it("should return 400 when null is sent and the model needs them", async () => {
               const response = await request(server)
                 .patch(`/api/v2/sensors/${sensorId}`)
                 .send({ subcontrollerId: null, pin: null })

@@ -485,10 +485,10 @@ describe("API Tests", function () {
               assert.equal(output.subcontrollerId, subcontrollerId);
             });
 
-            it("should clear it when null is sent with a local model", async () => {
+            it("should drop it when the new model does not use it", async () => {
               const response = await request(server)
                 .patch(`/api/v2/outputs/${outputId}`)
-                .send({ model: "PCA9685", subcontrollerId: null })
+                .send({ model: "PCA9685" })
                 .expect(200);
               validateMiddlewareValues(response);
               assert.isNull(response.body["content"].data.subcontrollerId);
@@ -503,7 +503,7 @@ describe("API Tests", function () {
               assert.isNull(stored.subcontrollerId);
             });
 
-            it("should return 400 when the model needs it", async () => {
+            it("should return 400 when null is sent and the model needs it", async () => {
               const response = await request(server)
                 .patch(`/api/v2/outputs/${outputId}`)
                 .send({ subcontrollerId: null })

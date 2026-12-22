@@ -482,32 +482,74 @@ describe("SensorHandlers.ts tests", () => {
       assert.strictEqual(updated.pin, "2");
     });
 
-    it("should clear the host and pin when null is sent", async () => {
+    it("should move the sensor to another host and pin", async () => {
       sinon.stub(sensorList, "sensorData").value({ 1: existingHostedSensor() });
 
-      const success = (await updateAsync(
-        updateRequest({
+      const success = await updateAsync(
+        updateRequest({ subcontrollerId: 8, pin: "3" }),
+        mockResponse,
+      );
+
+      assert.equal(success.statusCode, 200);
+      const updated = sensorList.updateSensorAsync.firstCall.args[0];
+      assert.strictEqual(updated.subcontrollerId, 8);
+      assert.strictEqual(updated.pin, "3");
+    });
+
+    for (const [sent, hostAndPin] of Object.entries({
+      "not sent": {},
+      "sent as null": { subcontrollerId: null, pin: null },
+      "sent with their old values": { subcontrollerId: 7, pin: "2" },
+    })) {
+      it(`should drop a host and pin the new model does not use when ${sent}`, async () => {
+        sinon.stub(sensorList, "sensorData").value({ 1: existingHostedSensor() });
+
+        const success = (await updateAsync(
+          updateRequest({ model: Models.BME280, address: "0x76", ...hostAndPin }),
+          mockResponse,
+        )) as SuccessResponse;
+
+        assert.equal(success.statusCode, 200);
+        const expected = {
+          ...existingHostedSensor(),
           model: Models.BME280,
           address: "0x76",
           subcontrollerId: null,
           pin: null,
-        }),
-        mockResponse,
-      )) as SuccessResponse;
+        };
+        assert.deepEqual(success.content?.data, expected);
+        assert.deepEqual(sensorList.updateSensorAsync.firstCall.args[0], expected);
+      });
+    }
+
+    it("should drop only the host when the new model still uses a pin", async () => {
+      sinon.stub(sensorList, "sensorData").value({ 1: existingHostedSensor() });
+
+      const success = await updateAsync(updateRequest({ model: Models.ADS1115 }), mockResponse);
 
       assert.equal(success.statusCode, 200);
-      const expected = {
-        ...existingHostedSensor(),
-        model: Models.BME280,
-        address: "0x76",
-        subcontrollerId: null,
-        pin: null,
-      };
-      assert.deepEqual(success.content?.data, expected);
-      assert.deepEqual(sensorList.updateSensorAsync.firstCall.args[0], expected);
+      const updated = sensorList.updateSensorAsync.firstCall.args[0];
+      assert.isNull(updated.subcontrollerId);
+      assert.strictEqual(updated.pin, "2");
     });
 
-    it("should return a 400 when the model needs the host or pin that is cleared", async () => {
+    it("should return a 400 when the new model needs a host and pin that are not sent", async () => {
+      sinon.stub(sensorList, "sensorData").value({ 1: existingZonedSensor() });
+
+      const error = (await updateAsync(
+        updateRequest({ model: Models.ESP32_ADS1115 }),
+        mockResponse,
+      )) as ErrorResponse;
+
+      assert.equal(error.statusCode, 400);
+      assert.deepEqual(error.error["details"], [
+        "Missing required field: subcontrollerId",
+        "Missing required field: pin",
+      ]);
+      assert.isTrue(sensorList.updateSensorAsync.notCalled);
+    });
+
+    it("should return a 400 when null is sent for a host or pin the model needs", async () => {
       const existingSensor = existingHostedSensor();
       sinon.stub(sensorList, "sensorData").value({ 1: existingSensor });
 
