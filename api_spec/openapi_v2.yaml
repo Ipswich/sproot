@@ -187,7 +187,7 @@ paths:
                             example: "/api/v2/authenticate/token"
                           details:
                             example:
-                              - "Too many login attempts. Try again later."
+                              - "Too many login attempts. Try again in 5 minutes."
         501:
           headers:
             X-Request-Id:
@@ -354,7 +354,7 @@ paths:
                             example: "/api/v2/authenticate/login"
                           details:
                             example:
-                              - "Too many login attempts. Try again later."
+                              - "Too many login attempts. Try again in 5 minutes."
         501:
           headers:
             X-Request-Id:
@@ -1245,7 +1245,7 @@ paths:
                             example: "/api/v2/users/me/password"
                           details:
                             example:
-                              - "Too many attempts. Try again later."
+                              - "Too many attempts. Try again in 5 minutes."
         501:
           $ref: "#/components/responses/AuthenticationDisabled"
         503:

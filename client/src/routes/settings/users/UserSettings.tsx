@@ -15,13 +15,14 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { IUser } from "@sproot/common/authentication/IUser";
 import ConfirmDeleteButton from "../../../components/ConfirmDeleteButton";
 import { deleteUserAsync, getUsersAsync } from "../../../requests/users";
-import { useSession } from "../../../session/useSession";
+import { useHasRole, useSession } from "../../../session/useSession";
 import UserModal from "./UserModal";
 import { ROLE_COLORS } from "./roles";
 
 export default function UserSettings() {
   const queryClient = useQueryClient();
   const session = useSession();
+  const isAdmin = useHasRole("admin");
   const [modal, setModal] = useState<{ opened: boolean; user?: IUser }>({
     opened: false,
   });
@@ -29,7 +30,7 @@ export default function UserSettings() {
   const usersQuery = useQuery({
     queryKey: ["users"],
     queryFn: () => getUsersAsync(),
-    enabled: session.authenticationEnabled,
+    enabled: session.authenticationEnabled && isAdmin,
   });
 
   const onChanged = async (id?: number) => {
@@ -51,6 +52,15 @@ export default function UserSettings() {
         Anyone who can open Sproot has full access. Users can be managed once
         authentication is turned on for the Sproot server; the documentation
         explains how.
+      </Alert>
+    );
+  }
+
+  if (!isAdmin) {
+    return (
+      <Alert color="gray" variant="light" title="Admins only">
+        Only admins can manage users. To change your own password, use the
+        account button at the bottom of the menu.
       </Alert>
     );
   }

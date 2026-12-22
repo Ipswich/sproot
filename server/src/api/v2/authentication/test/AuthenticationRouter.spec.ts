@@ -119,6 +119,9 @@ describe("AuthenticationRouter", () => {
         await post("10.0.0.1").expect(401);
         const response = await post("10.0.0.1").expect(429);
         assert.equal(response.headers["retry-after"], "60");
+        assert.deepEqual(response.body.error.details, [
+          "Too many login attempts. Try again in 1 minute.",
+        ]);
         await post("10.0.0.2").expect(401);
       });
 
