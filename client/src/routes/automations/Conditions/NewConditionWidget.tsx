@@ -17,6 +17,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { ConditionGroupType } from "@sproot/automation/ConditionTypes";
 import { ReadingType } from "@sproot/sensors/ReadingType";
+import { GROUP_OPTIONS } from "./conditionOptions";
 import SensorCondition from "./ConditionTypes/SensorCondition";
 import OutputCondition from "./ConditionTypes/OutputCondition";
 import TimeCondition from "./ConditionTypes/TimeCondition";
@@ -91,14 +92,11 @@ export default function NewConditionWidget({
               onChange={(value) => setConditionType(value)}
             />
             <Select
+              allowDeselect={false}
               label="Condition Group"
               description="Determines how this condition combines with neighboring rules."
               value={groupType}
-              data={[
-                { value: "allOf", label: "All Of" },
-                { value: "anyOf", label: "Any Of" },
-                { value: "oneOf", label: "One Of" },
-              ]}
+              data={GROUP_OPTIONS}
               onChange={(value) => setGroupType(value)}
             />
           </SimpleGrid>

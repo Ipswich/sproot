@@ -416,7 +416,7 @@ export async function addSensorConditionAsync(
       // credentials: "include",
     },
   );
-  return readDataAsync(response);
+  return readDataOrThrowAsync(response, "Error adding sensor condition");
 }
 
 export async function deleteSensorConditionAsync(
@@ -461,7 +461,7 @@ export async function addOutputConditionAsync(
       // credentials: "include",
     },
   );
-  return readDataAsync(response);
+  return readDataOrThrowAsync(response, "Error adding output condition");
 }
 
 export async function deleteOutputConditionAsync(
@@ -506,19 +506,7 @@ export async function addTimeConditionAsync(
       // credentials: "include",
     },
   );
-  const deserializedResponse = (await response.json()) as
-    SuccessResponse | ErrorResponse;
-
-  if (!response.ok) {
-    throw new Error(
-      getErrorMessage(
-        deserializedResponse as ErrorResponse,
-        "Error adding time condition",
-      ),
-    );
-  }
-
-  return (deserializedResponse as SuccessResponse<void>).content?.data;
+  return readDataOrThrowAsync(response, "Error adding time condition");
 }
 
 export async function deleteTimeConditionAsync(
@@ -554,7 +542,7 @@ export async function addWeekdayConditionAsync(
       // credentials: "include",
     },
   );
-  return readDataAsync(response);
+  return readDataOrThrowAsync(response, "Error adding weekday condition");
 }
 
 export async function deleteWeekdayConditionAsync(
@@ -590,7 +578,7 @@ export async function addMonthConditionAsync(
       // credentials: "include",
     },
   );
-  return readDataAsync(response);
+  return readDataOrThrowAsync(response, "Error adding month condition");
 }
 
 export async function deleteMonthConditionAsync(
@@ -635,7 +623,7 @@ export async function addDateRangeConditionAsync(
       // credentials: "include",
     },
   );
-  return readDataAsync(response);
+  return readDataOrThrowAsync(response, "Error adding date range condition");
 }
 
 export async function deleteDateRangeConditionAsync(

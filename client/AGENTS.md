@@ -31,7 +31,9 @@ Tests run with Vitest in jsdom, configured in `vite.config.ts`: `npm test` once,
 
 - Logic tests are `*.spec.ts` and component tests `*.spec.tsx`, in a `test/` folder next to the code. Import `describe`, `it`, `expect` and `vi` from `vitest`; there are no globals.
 - Render components with `renderWithProviders` from `src/test/render.tsx`, which adds the Mantine and React Query providers. Find elements by role or label and click with `@testing-library/user-event`.
-- Replace the API by stubbing `fetch` with `vi.stubGlobal`, so the code in `requests_v2.tsx` runs too. `WeekdayCondition.spec.tsx` is an example. Stubbed globals are restored after each test.
+- Replace the API with `stubApi` from `src/test/api.ts`, which answers `fetch` and records the requests, so the code in `requests_v2.tsx` runs too.
+- Use `chooseOption` and `setNumber` from `src/test/forms.ts` for Mantine's `Select` and `NumberInput`. `automations/Conditions/ConditionTypes/test/` has examples of whole forms.
+- Keep rules such as validation, text and request building in plain functions outside the component, as `timeConditionForm.ts` does, and test their edge cases there. Component tests then only need to show that the form is wired to them.
 - `src/test/setup.ts` stands in for browser APIs that Mantine needs and jsdom lacks. Add to it when a component fails on a missing one.
 
 jsdom does no layout, so check how changes look in the browser through `npm run start:dev`. Run `npm run build` to type-check, tests included, and `npm run lint` to lint. The React Compiler rules `react-hooks/set-state-in-effect` and `react-hooks/preserve-manual-memoization` are off until component tests cover more of the client.
