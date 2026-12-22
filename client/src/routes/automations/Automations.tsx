@@ -10,8 +10,9 @@ import {
   Stack,
   Table,
   Text,
-  LoadingOverlay,
 } from "@mantine/core";
+import RequestErrorAlert from "../../components/RequestErrorAlert";
+import PageLoadingOverlay from "../../components/PageLoadingOverlay";
 import { useDisclosure } from "@mantine/hooks";
 import { useQuery } from "@tanstack/react-query";
 import { IconEdit, IconPlus, IconRefresh } from "@tabler/icons-react";
@@ -165,17 +166,12 @@ export default function Automations() {
             </Group>
           </Group>
         </Paper>
+        <RequestErrorAlert
+          title="Could not load the automations"
+          error={getAutomationsQuery.error}
+        />
         {getAutomationsQuery.isLoading ? (
-          <LoadingOverlay
-            style={{ height: "100%", pointerEvents: "none" }}
-            visible={getAutomationsQuery.isLoading}
-            zIndex={90}
-            overlayProps={{
-              backgroundOpacity: 0.92,
-              color: "var(--mantine-color-body)",
-            }}
-            loaderProps={{ color: "teal", type: "bars", size: "lg" }}
-          />
+          <PageLoadingOverlay />
         ) : (
           <Paper withBorder shadow="xs" radius="lg" p="md">
             <Table highlightOnHover style={{ tableLayout: "auto" }}>

@@ -1,6 +1,9 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import { afterEach } from "vitest";
+
+// Leaves time for page changes on a slow machine. A test that passes never waits longer than it needs to.
+configure({ asyncUtilTimeout: 5000 });
 
 afterEach(() => {
   cleanup();

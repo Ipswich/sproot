@@ -18,8 +18,8 @@ import {
   Divider,
   Box,
   ThemeIcon,
-  LoadingOverlay,
 } from "@mantine/core";
+import PageLoadingOverlay from "../../components/PageLoadingOverlay";
 import { useDisclosure, useMediaQuery } from "@mantine/hooks";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { type Dispatch, type SetStateAction, useEffect } from "react";
@@ -423,20 +423,7 @@ export default function EditAutomationModal({
                           </Group>
                           <Divider />
                           {getOutputsQuery.isLoading ? (
-                            <LoadingOverlay
-                              style={{ height: "100%", pointerEvents: "none" }}
-                              visible={getOutputsQuery.isLoading}
-                              zIndex={90}
-                              overlayProps={{
-                                backgroundOpacity: 0.92,
-                                color: "var(--mantine-color-body)",
-                              }}
-                              loaderProps={{
-                                color: "teal",
-                                type: "bars",
-                                size: "lg",
-                              }}
-                            />
+                            <PageLoadingOverlay />
                           ) : (
                             <OutputActionsTable
                               automationId={shownAutomation.id}

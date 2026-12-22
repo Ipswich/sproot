@@ -7,21 +7,16 @@ import type {
   SensorDataQueryRequest,
   SensorDataQueryResponse,
 } from "./queryTypes";
-import { SERVER_URL, readDataAsync, queryBuilder, requestAsync } from "./api";
+import { SERVER_URL, queryBuilder, requestAsync } from "./api";
 
 export async function getReadingTypesAsync(): Promise<
   Record<ReadingType, string>
 > {
-  const response = await fetch(`${SERVER_URL}/api/v2/sensors/reading-types`, {
-    method: "GET",
-    headers: {},
-    mode: "cors",
-    // credentials: "include",
-  });
-  if (!response.ok) {
-    console.error(`Error fetching reading types: ${response}`);
-  }
-  return readDataAsync(response);
+  return requestAsync(
+    "GET",
+    "/sensors/reading-types",
+    "Error fetching reading types",
+  );
 }
 
 export async function getSensorsAsync(): Promise<Record<string, ISensorBase>> {
