@@ -34,12 +34,15 @@ token for up to three hours.
 
 Telemetry is off unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set; the other standard `OTEL_*` variables
 also apply. The service is named `sproot-camera` unless `OTEL_SERVICE_NAME` says otherwise, and its
-version comes from `SPROOT_VERSION`, which release images set. Traces and log records go to the
+version comes from `SPROOT_VERSION`, which release images set. Traces, metrics and log records go to the
 endpoint; a log record written during a traced request carries its trace context.
 
 By default the service records a request only when it arrives with a sampled W3C `traceparent`
 header, so it joins traces that the Sproot server starts (such as a timelapse capture) and starts
 none of its own. `OTEL_TRACES_SAMPLER` replaces that default. `/stream.mjpg` is never traced.
+
+Metrics cover the camera (state, frames, capture times, recoveries, livestream connections and data
+sent) and the process (CPU time and memory). They are defined in `camera_metrics.py`.
 
 ## Health and Recovery
 
@@ -68,7 +71,7 @@ The tests run without camera hardware:
 ```bash
 cd camera
 pip install -r requirements-test.txt
-python3 -m unittest -v test_telemetry test_interservice_auth
+python3 -m unittest -v
 ```
 
 ## Local Run

@@ -1,4 +1,4 @@
-"""OpenTelemetry traces and logs for the camera service, on only when an OTLP endpoint is set."""
+"""OpenTelemetry traces, metrics and logs for the camera service, on only when an OTLP endpoint is set."""
 
 import logging
 import os
@@ -6,8 +6,9 @@ from dataclasses import dataclass
 from typing import Optional
 
 from fastapi import FastAPI
-from opentelemetry import trace
+from opentelemetry import metrics, trace
 from opentelemetry.exporter.otlp.proto.http.log_exporter import OTLPLogExporter
+from opentelemetry.exporter.otlp.proto.http.metric_exporter import OTLPMetricExporter
 from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
 from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 from opentelemetry.sdk.resources import (
@@ -19,6 +20,9 @@ from opentelemetry.sdk.resources import (
 from opentelemetry.instrumentation.logging.handler import LoggingHandler
 from opentelemetry.sdk.logs import LoggerProvider
 from opentelemetry.sdk.logs.export import BatchLogRecordProcessor, LogRecordExporter
+from opentelemetry.metrics import NoOpMeterProvider
+from opentelemetry.sdk.metrics import MeterProvider
+from opentelemetry.sdk.metrics.export import MetricReader, PeriodicExportingMetricReader
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor, SpanExporter
 from opentelemetry.sdk.trace.sampling import ALWAYS_OFF, ParentBased
@@ -67,11 +71,17 @@ def create_logger_provider(log_exporter: LogRecordExporter) -> LoggerProvider:
     return provider
 
 
+def create_meter_provider(reader: MetricReader) -> MeterProvider:
+    return MeterProvider(metric_readers=[reader], resource=create_resource())
+
+
 def instrument_app(app: FastAPI, provider: TracerProvider) -> None:
-    """Records a span per request, except for the livestream, without the per-message ASGI spans."""
+    """Records a span per request, except for the livestream, without the per-message ASGI spans or
+    the instrumentation's own request metrics."""
     FastAPIInstrumentor.instrument_app(
         app,
         tracer_provider=provider,
+        meter_provider=NoOpMeterProvider(),
         excluded_urls=UNTRACED_URLS,
         exclude_spans=["receive", "send"],
     )
@@ -81,6 +91,7 @@ def instrument_app(app: FastAPI, provider: TracerProvider) -> None:
 class Telemetry:
     tracer_provider: TracerProvider
     logger_provider: LoggerProvider
+    meter_provider: MeterProvider
 
     def create_logging_handler(self) -> logging.Handler:
         """A handler that sends log records, with the active trace context, to the OTLP endpoint."""
@@ -89,14 +100,19 @@ class Telemetry:
     def shutdown(self) -> None:
         self.tracer_provider.shutdown()
         self.logger_provider.shutdown()
+        self.meter_provider.shutdown()
 
 
 def start_telemetry(app: FastAPI) -> Optional[Telemetry]:
-    """Sends traces, and logs once a handler is attached, to the OTLP endpoint when telemetry is
-    enabled. Call before the app starts."""
+    """Sends traces and metrics, and logs once a handler is attached, to the OTLP endpoint when
+    telemetry is enabled. Call before the app starts."""
     if not is_telemetry_enabled():
         return None
     tracer_provider = create_tracer_provider(OTLPSpanExporter())
     trace.set_tracer_provider(tracer_provider)
     instrument_app(app, tracer_provider)
-    return Telemetry(tracer_provider, create_logger_provider(OTLPLogExporter()))
+    meter_provider = create_meter_provider(PeriodicExportingMetricReader(OTLPMetricExporter()))
+    metrics.set_meter_provider(meter_provider)
+    return Telemetry(
+        tracer_provider, create_logger_provider(OTLPLogExporter()), meter_provider
+    )

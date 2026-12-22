@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from opentelemetry.sdk.resources import SERVICE_NAME, SERVICE_VERSION
 from opentelemetry.sdk.logs.export import InMemoryLogRecordExporter
+from opentelemetry.sdk.metrics.export import InMemoryMetricReader
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
@@ -81,7 +82,7 @@ class StartTelemetryTests(unittest.TestCase):
         self.assertEqual(app.user_middleware, [])
 
 
-    def test_starts_traces_and_logs_when_enabled(self):
+    def test_starts_traces_metrics_and_logs_when_enabled(self):
         app = FastAPI()
         with clean_environment(OTEL_EXPORTER_OTLP_ENDPOINT="http://collector.invalid:4318"):
             started = telemetry.start_telemetry(app)
@@ -95,7 +96,9 @@ class LoggingHandlerTests(unittest.TestCase):
         with clean_environment(SPROOT_VERSION="0.5.0"):
             log_exporter = InMemoryLogRecordExporter()
             started = telemetry.Telemetry(
-                TracerProvider(), telemetry.create_logger_provider(log_exporter)
+                TracerProvider(),
+                telemetry.create_logger_provider(log_exporter),
+                telemetry.create_meter_provider(InMemoryMetricReader()),
             )
         self.addCleanup(started.shutdown)
         span_exporter = InMemorySpanExporter()

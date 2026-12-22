@@ -144,4 +144,4 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements-test.txt
       - name: Run tests
-        run: python -m unittest -v test_telemetry test_interservice_auth
+        run: python -m unittest -v

@@ -36,6 +36,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY ./camera/interservice_auth.py ./interservice_auth.py
 COPY ./camera/server.py ./server.py
 COPY ./camera/telemetry.py ./telemetry.py
+COPY ./camera/camera_metrics.py ./camera_metrics.py
 
 # Release builds pass the version, which telemetry reports as service.version.
 ARG SPROOT_VERSION=""
