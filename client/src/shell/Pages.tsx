@@ -32,6 +32,7 @@ export function getNavbarItems(
   readingTypes: ReadingType[],
   outputs: IOutputBase[],
   cameraSettings: SDBCameraSettings[],
+  isAdmin: boolean,
 ): Record<string, Page> {
   const pages = {} as Record<string, Page>;
 
@@ -103,6 +104,15 @@ export function getNavbarItems(
         headerText: "Notification Settings",
         href: "/settings/notifications",
       } as Page,
+      ...(isAdmin
+        ? [
+            {
+              navLinkText: "Users",
+              headerText: "Users",
+              href: "/settings/users",
+            } as Page,
+          ]
+        : []),
       {
         navLinkText: "System",
         headerText: "System Settings",

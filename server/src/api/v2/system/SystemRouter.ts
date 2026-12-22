@@ -1,4 +1,5 @@
 import express, { Request, Response } from "express";
+import { endStreamWithSession } from "../middleware/EndStreamWithSession";
 import { requireRole } from "../middleware/RequireRole";
 import { powerOffHandler } from "./PowerOffHandlers";
 import { systemStatusMonitorHandlerAsync } from "./StatusMonitorHandlers";
@@ -64,6 +65,6 @@ router.get("/backups/create/status", requireRole("admin"), async (_req: Request,
   return;
 });
 
-router.get("/logs/stream", requireRole("admin"), logStreamHandler);
+router.get("/logs/stream", requireRole("admin"), endStreamWithSession("admin"), logStreamHandler);
 
 export default router;

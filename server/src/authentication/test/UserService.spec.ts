@@ -26,6 +26,7 @@ describe("UserService", function () {
     users = {
       getAllAsync: sinon.stub(),
       getByIdAsync: sinon.stub().resolves(user),
+      getByUsernameAsync: sinon.stub().resolves(null),
       addAsync: sinon.stub().resolves(5),
       updateAsync: sinon.stub().resolves(),
       deleteAsync: sinon.stub().resolves(),
@@ -118,6 +119,20 @@ describe("UserService", function () {
     assert.isTrue(users["deleteAsync"]!.calledOnceWith(1));
     users["getByIdAsync"]!.resolves(null);
     assert.isFalse(await service.deleteAsync(9));
+  });
+
+  it("resets an existing user to an admin, or adds a missing one", async () => {
+    assert.equal(await service.resetAdminAsync("bob", "potatoes"), "created");
+    assert.deepInclude(users["addAsync"]!.firstCall.args[0], { username: "bob", role: "admin" });
+
+    users["getByUsernameAsync"]!.resolves({ ...user, role: "viewer" });
+    assert.equal(await service.resetAdminAsync("ada", "potatoes"), "reset");
+    const [id, changes] = users["updateAsync"]!.firstCall.args;
+    assert.equal(id, 1);
+    assert.equal(changes.role, "admin");
+    assert.isTrue(await verifyPasswordAsync("potatoes", changes.hash));
+    assert.isTrue(deleteForUserAsync.calledOnceWith(1, undefined));
+    assert.isTrue(users["addAsync"]!.calledOnce);
   });
 
   it("changes a user's own password only with the current one", async () => {

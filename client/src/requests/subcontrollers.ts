@@ -1,3 +1,4 @@
+import { apiFetch } from "./apiFetch";
 import { SDBSubcontroller } from "@sproot/database/SDBSubcontroller";
 import type {
   FirmwareManifest,
@@ -167,7 +168,7 @@ export type FirmwareFile =
 export async function getFirmwareFileAsync(
   file: FirmwareFile,
 ): Promise<Uint8Array> {
-  const response = await fetch(
+  const response = await apiFetch(
     `${SERVER_URL}/api/v2/subcontrollers/firmware/esp32/${file}`,
     { method: "GET", mode: "cors" },
   );

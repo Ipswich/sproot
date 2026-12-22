@@ -14,11 +14,13 @@ describe("requestAsync", () => {
     await requestAsync("DELETE", "/outputs/1", "Failed");
 
     const [post, remove] = vi.mocked(fetch).mock.calls.map(([, init]) => init);
-    expect(post).toMatchObject({
-      headers: { "Content-Type": "application/json" },
-      body: '{"name":"Pump"}',
-    });
-    expect(remove).toEqual({ method: "DELETE", headers: {}, mode: "cors" });
+    const contentType = (init?: RequestInit) =>
+      new Headers(init?.headers).get("Content-Type");
+    expect(contentType(post)).toBe("application/json");
+    expect(post?.body).toBe('{"name":"Pump"}');
+    expect(contentType(remove)).toBeNull();
+    expect(remove).toMatchObject({ method: "DELETE", mode: "cors" });
+    expect(remove).not.toHaveProperty("body");
   });
 
   it("throws the server's reasons and status when it refuses", async () => {

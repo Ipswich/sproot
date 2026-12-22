@@ -15,8 +15,10 @@ import { ConnectionStatusIndicator } from "./ConnectionStatusPanel";
 import SubcontrollerForm from "./SubcontrollerForm";
 import SetupESP32Modal from "./SetupESP32Modal";
 import type { SetupTarget } from "./setup/setupPlan";
+import { useHasRole } from "../../../session/useSession";
 
 export default function SubcontrollerSettings() {
+  const isAdmin = useHasRole("admin");
   const [setup, setSetup] = useState<{
     opened: boolean;
     target?: SetupTarget | undefined;
@@ -64,13 +66,15 @@ export default function SubcontrollerSettings() {
         title="Subcontroller Configuration"
         description="Set up ESP32 subcontrollers over USB, rename them, and check their connections."
       >
-        <Button
-          variant="light"
-          leftSection={<IconUsb size={18} />}
-          onClick={() => setSetup({ opened: true, flash: true })}
-        >
-          Set up ESP32
-        </Button>
+        {isAdmin ? (
+          <Button
+            variant="light"
+            leftSection={<IconUsb size={18} />}
+            onClick={() => setSetup({ opened: true, flash: true })}
+          >
+            Set up ESP32
+          </Button>
+        ) : null}
         <SortMenu
           options={[NAME_SORT, CREATED_SORT]}
           sort={sort}
@@ -85,10 +89,14 @@ export default function SubcontrollerSettings() {
         <EditablesTable
           editables={devicesQuery.data?.recognized ?? []}
           sort={sort}
-          onEditClick={(subcontroller) => {
-            setSelected(subcontroller);
-            form.open();
-          }}
+          onEditClick={
+            isAdmin
+              ? (subcontroller) => {
+                  setSelected(subcontroller);
+                  form.open();
+                }
+              : undefined
+          }
           renderLeft={({ id }) => <ConnectionStatusIndicator id={id} />}
         />
       </Paper>

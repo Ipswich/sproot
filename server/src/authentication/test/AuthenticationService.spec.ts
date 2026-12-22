@@ -87,6 +87,16 @@ describe("AuthenticationService", function () {
     assert.isTrue(sessions.addAsync.notCalled);
   });
 
+  it("names the only user, and nobody when there are none or several", async () => {
+    const { hash: _hash, ...listed } = user;
+    users.getAllAsync.resolves([listed]);
+    assert.equal(await service.getOnlyUsernameAsync(), "Ada");
+    users.getAllAsync.resolves([listed, { ...listed, id: 8, username: "Bob" }]);
+    assert.isNull(await service.getOnlyUsernameAsync());
+    users.getAllAsync.resolves([]);
+    assert.isNull(await service.getOnlyUsernameAsync());
+  });
+
   it("looks sessions up and ends them by the token's hash", async () => {
     sessions.getActiveAsync.resolves(null);
 

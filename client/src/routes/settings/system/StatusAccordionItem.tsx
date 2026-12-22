@@ -14,6 +14,7 @@ import RequestErrorAlert from "../../../components/RequestErrorAlert";
 import { getSystemStatusAsync } from "../../../requests/system";
 import LogStreamWithTerminal from "./LogStreamWithTerminal";
 import SettingsAccordionItem from "./SettingsAccordionItem";
+import { useHasRole } from "../../../session/useSession";
 
 interface StatusSection {
   title: string;
@@ -70,6 +71,7 @@ const getSections = ({
 ];
 
 export default function StatusAccordionItem() {
+  const isAdmin = useHasRole("admin");
   const statusQuery = useQuery({
     queryKey: ["systemStatus"],
     queryFn: () => getSystemStatusAsync(),
@@ -108,7 +110,7 @@ export default function StatusAccordionItem() {
                 </Accordion.Panel>
               </Accordion.Item>
             ))}
-            <LogStreamWithTerminal />
+            {isAdmin ? <LogStreamWithTerminal /> : null}
           </Accordion>
         ) : null}
       </Group>

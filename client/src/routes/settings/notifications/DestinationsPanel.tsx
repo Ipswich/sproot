@@ -1,3 +1,4 @@
+import { useHasRole } from "@sproot/sproot-client/src/session/useSession";
 import { useState } from "react";
 import {
   ActionIcon,
@@ -30,6 +31,7 @@ export default function DestinationsPanel({
 }: {
   deliveryEnabled: boolean;
 }) {
+  const isAdmin = useHasRole("admin");
   const queryClient = useQueryClient();
   const [modal, setModal] = useState<{
     opened: boolean;
@@ -98,13 +100,15 @@ export default function DestinationsPanel({
               phone, a chat, email or SMS.
             </Text>
           </Box>
-          <Button
-            variant="light"
-            leftSection={<IconPlus size={16} />}
-            onClick={() => setModal({ opened: true })}
-          >
-            Add destination
-          </Button>
+          {isAdmin ? (
+            <Button
+              variant="light"
+              leftSection={<IconPlus size={16} />}
+              onClick={() => setModal({ opened: true })}
+            >
+              Add destination
+            </Button>
+          ) : null}
         </Group>
 
         {destinationsQuery.isError ? (
@@ -162,63 +166,67 @@ export default function DestinationsPanel({
                         </Text>
                       ) : null}
                     </Stack>
-                    <Group gap="xs" wrap="nowrap">
-                      <Switch
-                        aria-label={`Enable ${destination.name}`}
-                        checked={destination.enabled}
-                        onChange={(event) =>
-                          enableMutation.mutate({
-                            id: destination.id,
-                            enabled: event.currentTarget.checked,
-                          })
-                        }
-                      />
-                      <Tooltip
-                        label={
-                          deliveryEnabled
-                            ? "Send a test notification"
-                            : "Outbound delivery is off"
-                        }
-                      >
+                    {isAdmin ? (
+                      <Group gap="xs" wrap="nowrap">
+                        <Switch
+                          aria-label={`Enable ${destination.name}`}
+                          checked={destination.enabled}
+                          onChange={(event) =>
+                            enableMutation.mutate({
+                              id: destination.id,
+                              enabled: event.currentTarget.checked,
+                            })
+                          }
+                        />
+                        <Tooltip
+                          label={
+                            deliveryEnabled
+                              ? "Send a test notification"
+                              : "Outbound delivery is off"
+                          }
+                        >
+                          <ActionIcon
+                            variant="light"
+                            size="lg"
+                            radius="xl"
+                            aria-label={`Send a test notification to ${destination.name}`}
+                            disabled={
+                              !deliveryEnabled ||
+                              destination.status === "needs_reentry"
+                            }
+                            loading={
+                              testMutation.isPending &&
+                              testMutation.variables === destination.id
+                            }
+                            onClick={() => testMutation.mutate(destination.id)}
+                          >
+                            <IconSend size={16} />
+                          </ActionIcon>
+                        </Tooltip>
                         <ActionIcon
                           variant="light"
                           size="lg"
                           radius="xl"
-                          aria-label={`Send a test notification to ${destination.name}`}
-                          disabled={
-                            !deliveryEnabled ||
-                            destination.status === "needs_reentry"
+                          aria-label={`Edit ${destination.name}`}
+                          onClick={() =>
+                            setModal({ opened: true, destination })
                           }
-                          loading={
-                            testMutation.isPending &&
-                            testMutation.variables === destination.id
-                          }
-                          onClick={() => testMutation.mutate(destination.id)}
                         >
-                          <IconSend size={16} />
+                          <IconPencil size={16} />
                         </ActionIcon>
-                      </Tooltip>
-                      <ActionIcon
-                        variant="light"
-                        size="lg"
-                        radius="xl"
-                        aria-label={`Edit ${destination.name}`}
-                        onClick={() => setModal({ opened: true, destination })}
-                      >
-                        <IconPencil size={16} />
-                      </ActionIcon>
-                      <ConfirmDeleteButton
-                        kind="icon"
-                        actionIconProps={{
-                          variant: "light",
-                          size: "lg",
-                          radius: "xl",
-                        }}
-                        onConfirm={() =>
-                          deleteMutation.mutateAsync(destination.id)
-                        }
-                      />
-                    </Group>
+                        <ConfirmDeleteButton
+                          kind="icon"
+                          actionIconProps={{
+                            variant: "light",
+                            size: "lg",
+                            radius: "xl",
+                          }}
+                          onConfirm={() =>
+                            deleteMutation.mutateAsync(destination.id)
+                          }
+                        />
+                      </Group>
+                    ) : null}
                   </Group>
                 </Paper>
               );

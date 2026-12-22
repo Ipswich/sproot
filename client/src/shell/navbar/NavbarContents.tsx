@@ -5,6 +5,7 @@ import classes from "./css/NavbarContents.module.css";
 import { Page } from "../Pages";
 import { useState } from "react";
 import ColorToggle from "../../ColorToggle";
+import AccountMenu from "./AccountMenu";
 
 interface NavbarContentsProps {
   closeNavbar: () => void;
@@ -51,7 +52,10 @@ export default function NavbarContents({
               Toggle light or dark theme
             </Text>
           </Stack> */}
-          <ColorToggle />
+          <Group gap="xs">
+            <ColorToggle />
+            <AccountMenu />
+          </Group>
           <Code fw={700}>{import.meta.env["VITE_VERSION"]}</Code>
         </Group>
       </div>

@@ -94,7 +94,11 @@ describe("Authentication", function () {
       validateMiddlewareValues(login);
       const session = await request(server).get("/api/v2/authenticate/session").expect(200);
       validateMiddlewareValues(session);
-      assert.deepEqual(session.body.content.data, { authenticationEnabled: false, user: null });
+      assert.deepEqual(session.body.content.data, {
+        authenticationEnabled: false,
+        user: null,
+        passwordOnly: false,
+      });
     });
   });
 
@@ -104,7 +108,7 @@ describe("Authentication", function () {
       const session = await request(authenticatedApp)
         .get("/api/v2/authenticate/session")
         .expect(200);
-      assert.deepEqual(session.body.content.data, { authenticationEnabled: true, user: null });
+      assert.deepInclude(session.body.content.data, { authenticationEnabled: true, user: null });
       const response = await request(authenticatedApp).get(ZONES).expect(401);
       validateMiddlewareValues(response);
     });
@@ -117,7 +121,11 @@ describe("Authentication", function () {
       assert.deepEqual(login.body.content.data, { user });
 
       const session = await agent.get("/api/v2/authenticate/session").expect(200);
-      assert.deepEqual(session.body.content.data, { authenticationEnabled: true, user });
+      assert.deepEqual(session.body.content.data, {
+        authenticationEnabled: true,
+        user,
+        passwordOnly: false,
+      });
       await agent.get(ZONES).expect(200);
 
       const rename = () => agent.patch(`${ZONES}/1`).send({ name: "Zone 1" });
@@ -127,6 +135,31 @@ describe("Authentication", function () {
       const cookie = login.headers["set-cookie"]![0]!.split(";")[0]!;
       await agent.post("/api/v2/authenticate/logout").expect(200);
       await request(authenticatedApp).get(ZONES).set("Cookie", cookie).expect(401);
+    });
+
+    it("asks only for a password while there is a single user", async () => {
+      const others = await knex("users").whereNot("id", userId);
+      await knex("users").whereNot("id", userId).delete();
+      const { password } = CREDENTIALS;
+      const isPasswordOnly = async () =>
+        (await request(authenticatedApp).get("/api/v2/authenticate/session").expect(200)).body
+          .content.data.passwordOnly;
+      const login = (body: object) =>
+        request(authenticatedApp).post("/api/v2/authenticate/login").send(body);
+      try {
+        assert.isTrue(await isPasswordOnly());
+        await login({ password }).expect(200);
+        await login({ password: "potato" }).expect(401);
+
+        await knex("users").insert({ username: "auth-spec-3", hash: "hash", role: "viewer" });
+        assert.isFalse(await isPasswordOnly());
+        await login({ password }).expect(400);
+      } finally {
+        await knex("users").where("username", "auth-spec-3").delete();
+        if (others.length > 0) {
+          await knex("users").insert(others);
+        }
+      }
     });
 
     it("gives a script a bearer token that logout revokes", async () => {

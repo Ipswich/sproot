@@ -79,11 +79,11 @@ paths:
             schema:
               type: object
               required:
-                - username
                 - password
               properties:
                 username:
                   type: string
+                  description: "Can be left out while there is only one user."
                   example: "username"
                 password:
                   type: string
@@ -245,11 +245,11 @@ paths:
             schema:
               type: object
               required:
-                - username
                 - password
               properties:
                 username:
                   type: string
+                  description: "Can be left out while there is only one user."
                   example: "username"
                 password:
                   type: string
@@ -13355,6 +13355,10 @@ components:
           nullable: true
           allOf:
             - $ref: "#/components/schemas/User"
+        passwordOnly:
+          type: boolean
+          description: "True when nobody is logged in and there is only one user, who can log in without a username."
+          example: false
     ApiResponse:
       description: >
         A generic response object that is returned by all API endpoints. Contains a status code, 

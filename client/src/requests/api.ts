@@ -1,3 +1,4 @@
+import { apiFetch } from "./apiFetch";
 import type {
   ErrorResponse,
   SuccessResponse,
@@ -43,7 +44,7 @@ export async function requestAsync<T>(
 ): Promise<T> {
   const isFile = body instanceof Blob;
   const contentType = isFile ? "application/octet-stream" : "application/json";
-  const response = await fetch(`${SERVER_URL}/api/v2${path}`, {
+  const response = await apiFetch(`${SERVER_URL}/api/v2${path}`, {
     method,
     headers: body === undefined ? {} : { "Content-Type": contentType },
     ...(body === undefined

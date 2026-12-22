@@ -1,4 +1,5 @@
 import express, { Request, Response } from "express";
+import { endStreamWithSession } from "../middleware/EndStreamWithSession";
 import { requireRole } from "../middleware/RequireRole";
 import {
   getLatestImageAsync,
@@ -52,17 +53,26 @@ router.get("/test/latest-image", requireRole("admin"), async (req: Request, res:
   await testLatestImageHandlerAsync(req, res);
 });
 
-router.get("/test/stream", requireRole("admin"), async (req: Request, res: Response) => {
-  await testStreamHandlerAsync(req, res);
-});
+router.get(
+  "/test/stream",
+  requireRole("admin"),
+  endStreamWithSession("admin"),
+  async (req: Request, res: Response) => {
+    await testStreamHandlerAsync(req, res);
+  },
+);
 
 router.get("/test/health", requireRole("admin"), async (req: Request, res: Response) => {
   await testHealthHandlerAsync(req, res);
 });
 
-router.get("/:cameraId/stream", async (req: Request, res: Response) => {
-  await streamHandlerAsync(req, res);
-});
+router.get(
+  "/:cameraId/stream",
+  endStreamWithSession("viewer"),
+  async (req: Request, res: Response) => {
+    await streamHandlerAsync(req, res);
+  },
+);
 
 router.get("/:cameraId/latest-image", async (req: Request, res: Response) => {
   await getLatestImageAsync(req, res);

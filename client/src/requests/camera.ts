@@ -1,3 +1,4 @@
+import { apiFetch } from "./apiFetch";
 import { queryOptions } from "@tanstack/react-query";
 import { SDBCameraSettings } from "@sproot/database/SDBCameraSettings";
 import { TimelapseDay } from "@sproot/common/camera/TimelapseDay";
@@ -33,7 +34,7 @@ export async function getLatestImageAsync(
     }
 
     const suffix = params.size > 0 ? `?${params.toString()}` : "";
-    const response = await fetch(
+    const response = await apiFetch(
       `${SERVER_URL}/api/v2/camera/${cameraId}/latest-image${suffix}`,
       {
         method: "GET",
@@ -56,7 +57,7 @@ export async function getLatestImageAsync(
 export async function testCameraLatestImageAsync(
   captureUrl: string,
 ): Promise<string> {
-  const response = await fetch(
+  const response = await apiFetch(
     `${SERVER_URL}/api/v2${cameraTestPath("latest-image", "captureUrl", captureUrl)}`,
     {
       method: "GET",

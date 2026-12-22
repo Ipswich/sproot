@@ -40,10 +40,12 @@ import TagList from "../utils/tags/TagList";
 import TagsPillsCombo from "../utils/tags/TagsPillsCombo";
 import JournalEntryCard from "./JournalEntryCard";
 import JournalEntryForm from "./JournalEntryForm";
+import { useHasRole } from "../../../session/useSession";
 
 const DEFAULT_SORT: EntrySort = { by: "createdAt", direction: "desc" };
 
 export default function JournalEntries() {
+  const canEdit = useHasRole("operator");
   const journalId = Number(useParams()["journalId"]);
   const navigate = useNavigate();
   const [editOpened, editModal] = useDisclosure(false);
@@ -58,7 +60,7 @@ export default function JournalEntries() {
       <PageHeader
         backTo="/journals"
         action={
-          current ? (
+          current && canEdit ? (
             <ActionIcon
               variant="light"
               onClick={editModal.open}

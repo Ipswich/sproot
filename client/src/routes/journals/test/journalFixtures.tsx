@@ -1,3 +1,4 @@
+import type { IAuthenticationSession } from "@sproot/common/authentication/IUser";
 import type { SDBJournal } from "@sproot/database/SDBJournal";
 import type { SDBJournalEntry } from "@sproot/database/SDBJournalEntry";
 import { screen } from "@testing-library/react";
@@ -110,7 +111,10 @@ export function stubJournals() {
   return { ...stubApi(responses), responses };
 }
 
-export function renderJournalPages(address: string): UserEvent {
+export function renderJournalPages(
+  address: string,
+  session?: IAuthenticationSession,
+): UserEvent {
   renderWithProviders(
     <Routes>
       <Route path="/" element={<Navigate to={address} />} />
@@ -121,6 +125,7 @@ export function renderJournalPages(address: string): UserEvent {
         element={<JournalEntryView />}
       />
     </Routes>,
+    session,
   );
   return userEvent.setup();
 }

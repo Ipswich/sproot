@@ -23,8 +23,10 @@ import {
 import ManualControl from "./ManualControl";
 import { StatsRing } from "./StatsRing";
 import { useOutputMutation } from "./useOutputMutation";
+import { useHasRole } from "../../../session/useSession";
 
 export default function StateCard({ output }: { output: IOutputBase }) {
+  const canControl = useHasRole("operator");
   const modeMutation = useOutputMutation((mode: ControlMode) =>
     setOutputControlModeAsync(output.id, mode),
   );
@@ -61,7 +63,7 @@ export default function StateCard({ output }: { output: IOutputBase }) {
                   { label: "Manual", value: ControlMode.manual },
                   { label: "Automatic", value: ControlMode.automatic },
                 ]}
-                disabled={modeMutation.isPending}
+                disabled={modeMutation.isPending || !canControl}
                 onChange={(mode) => modeMutation.mutate(mode as ControlMode)}
               />
               <Stack justify="space-around" flex={1}>
@@ -69,6 +71,7 @@ export default function StateCard({ output }: { output: IOutputBase }) {
                   <ManualControl
                     isPwm={output.isPwm}
                     value={manualValue}
+                    disabled={!canControl}
                     onChange={(value) =>
                       valueMutation.mutateAsync(value).catch(() => undefined)
                     }

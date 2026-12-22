@@ -10,6 +10,8 @@ React 19, React Router 7 (`createBrowserRouter` data routes, defined in `src/mai
 
 - `src/routes/`: one folder per page, plus `settings/` for the configuration pages. Route loaders fetch initial data.
 - `src/requests/`: every API call, in one file per domain (`outputs.ts`, `journals.ts` and so on). Add new calls there with `requestAsync` from `api.ts`, which throws an `ApiError` with the server's reason when a request is refused, rather than calling `fetch` from components.
+- `src/requests/apiFetch.ts`: the `fetch` those calls use. It sends the header that changes need, and opens the login page on a 401.
+- `src/session/useSession.ts`: the logged-in user. Hide or disable a control the user's role does not allow with `useHasRole`; the server is what enforces roles.
 - `src/components/`: shared components. `src/shell/`: header and navigation.
 
 ## Imports

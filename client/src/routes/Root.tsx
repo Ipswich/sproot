@@ -1,43 +1,32 @@
 import { Suspense } from "react";
 import { Outlet, useLoaderData } from "react-router-dom";
-import {
-  MantineProvider,
-  AppShell,
-  Center,
-  Loader,
-  createTheme,
-  localStorageColorSchemeManager,
-} from "@mantine/core";
+import { AppShell, Center, Loader } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
-// All packages except `@mantine/hooks` require styles imports
-import "@mantine/core/styles.css";
-import "@mantine/dates/styles.css";
 
+import AppTheme from "../shell/AppTheme";
 import { getNavbarItems } from "../shell/Pages";
 import HeaderContents from "../shell/header/HeaderContents";
 import NavbarContents from "../shell/navbar/NavbarContents";
 
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
-import { IOutputBase } from "@sproot/outputs/IOutputBase";
-import { SDBCameraSettings } from "@sproot/database/SDBCameraSettings";
-
-const colorSchemeManager = localStorageColorSchemeManager({
-  key: "sproot-color-scheme",
-});
+import { useHasRole } from "../session/useSession";
+import type { RootLoaderData } from "./utility/Loaders";
 
 export default function Root() {
-  const loaderData = useLoaderData() as {
-    readingTypes: Partial<Record<ReadingType, string>>;
-    outputs: Record<string, IOutputBase>;
-    cameraSettings: SDBCameraSettings[];
-  };
+  const loaderData = useLoaderData() as RootLoaderData;
+  const isAdmin = useHasRole("admin");
 
   const readingTypes = Object.keys(
     loaderData.readingTypes as Partial<Record<ReadingType, string>>,
   ) as ReadingType[];
   const outputs = Object.values(loaderData.outputs);
   const cameraSettings = loaderData.cameraSettings;
-  const navbarItems = getNavbarItems(readingTypes, outputs, cameraSettings);
+  const navbarItems = getNavbarItems(
+    readingTypes,
+    outputs,
+    cameraSettings,
+    isAdmin,
+  );
   const pages = Object.values(navbarItems);
   const [isNavbarOpened, setIsNavbarOpened] = useDisclosure(false);
 
@@ -45,56 +34,8 @@ export default function Root() {
     setIsNavbarOpened.close();
   }
 
-  // This prevents zoom on IOS when interacting with form elements.
-  const theme = createTheme({
-    defaultRadius: "md",
-    components: {
-      Input: {
-        defaultProps: {
-          autoComplete: "off",
-        },
-        styles: {
-          input: {
-            fontSize: "16px",
-          },
-        },
-      },
-      TextInput: {
-        defaultProps: {
-          autoComplete: "off",
-        },
-      },
-      Textarea: {
-        defaultProps: {
-          autoComplete: "off",
-        },
-      },
-      NumberInput: {
-        defaultProps: {
-          autoComplete: "off",
-        },
-      },
-      Select: {
-        defaultProps: {
-          autoComplete: "off",
-          comboboxProps: { withinPortal: false },
-        },
-      },
-      ColorInput: {
-        defaultProps: {
-          autoComplete: "off",
-          popoverProps: { withinPortal: false },
-        },
-      },
-    },
-  });
-
   return (
-    <MantineProvider
-      theme={theme}
-      colorSchemeManager={colorSchemeManager}
-      defaultColorScheme="light"
-    >
+    <AppTheme>
       <AppShell
         navbar={{
           width: 250,
@@ -153,6 +94,6 @@ export default function Root() {
           </>
         </AppShell.Main>
       </AppShell>
-    </MantineProvider>
+    </AppTheme>
   );
 }

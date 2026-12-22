@@ -18,8 +18,10 @@ import { journalEntryQuery, journalsQuery } from "../../../requests/journals";
 import PageHeader from "../PageHeader";
 import TagList from "../utils/tags/TagList";
 import JournalEntryForm from "./JournalEntryForm";
+import { useHasRole } from "../../../session/useSession";
 
 export default function JournalEntryView() {
+  const canEdit = useHasRole("operator");
   const params = useParams();
   const journalId = Number(params["journalId"]);
   const navigate = useNavigate();
@@ -53,9 +55,11 @@ export default function JournalEntryView() {
         <PageHeader
           backTo={journalAddress}
           action={
-            <ActionIcon variant="light" onClick={editModal.open} title="Edit">
-              <IconEdit />
-            </ActionIcon>
+            canEdit ? (
+              <ActionIcon variant="light" onClick={editModal.open} title="Edit">
+                <IconEdit />
+              </ActionIcon>
+            ) : null
           }
         >
           <Breadcrumbs>

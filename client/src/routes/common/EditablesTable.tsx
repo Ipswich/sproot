@@ -6,7 +6,8 @@ import { type NamedItem, type NamedItemSort, sortNamedItems } from "./sort";
 interface EditablesTableProps<T extends NamedItem> {
   editables: T[];
   sort: NamedItemSort;
-  onEditClick: (item: T) => void;
+  /** Leave out to hide the edit column. */
+  onEditClick?: ((item: T) => void) | undefined;
   /** Shown in a column of its own before the name. */
   renderLeft?: (item: T) => ReactNode;
 }
@@ -25,9 +26,11 @@ export default function EditablesTable<T extends NamedItem>({
           <Table.Th w="100%" ta="center">
             Name
           </Table.Th>
-          <Table.Th w="10%" miw={52} ta="center">
-            Edit
-          </Table.Th>
+          {onEditClick ? (
+            <Table.Th w="10%" miw={52} ta="center">
+              Edit
+            </Table.Th>
+          ) : null}
         </Table.Tr>
       </Table.Thead>
       <Table.Tbody>
@@ -43,17 +46,19 @@ export default function EditablesTable<T extends NamedItem>({
                 {editable.name}
               </Text>
             </Table.Td>
-            <Table.Td ta="center">
-              <Center>
-                <ActionIcon
-                  variant="light"
-                  aria-label={`Edit ${editable.name}`}
-                  onClick={() => onEditClick(editable)}
-                >
-                  <IconEdit size={18} />
-                </ActionIcon>
-              </Center>
-            </Table.Td>
+            {onEditClick ? (
+              <Table.Td ta="center">
+                <Center>
+                  <ActionIcon
+                    variant="light"
+                    aria-label={`Edit ${editable.name}`}
+                    onClick={() => onEditClick(editable)}
+                  >
+                    <IconEdit size={18} />
+                  </ActionIcon>
+                </Center>
+              </Table.Td>
+            ) : null}
           </Table.Tr>
         ))}
       </Table.Tbody>

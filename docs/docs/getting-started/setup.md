@@ -17,6 +17,10 @@ Once you've grabbed the docker compose file, you should update some of the value
 - `x-default-user-email: &default_user_email "dev-test@example.com"`
 - `x-default-user-password: &default_user_password "password"`
 
+### Authentication
+
+Out of the box, anyone who can reach Sproot on your network can use it. To make people log in instead, change `AUTHENTICATION_ENABLED` to `"true"` in the compose file. See [Users and login](/how-to/users) for the details.
+
 ### Notifications
 
 The compose file also runs [Apprise](https://github.com/caronc/apprise), which Sproot uses to send notifications to your phone, a chat, email or SMS. It works without any changes. To use an Apprise you already run on another machine instead, see [Running Apprise on another machine](/how-to/notifications#running-apprise-on-another-machine).
