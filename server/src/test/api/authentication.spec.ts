@@ -67,20 +67,22 @@ describe("Authentication", function () {
   }
 
   describe("while it is off", () => {
-    it("lets anyone manage users, so that a lost admin password can be replaced", async () => {
-      const list = await request(server).get("/api/v2/users").expect(200);
-      validateMiddlewareValues(list);
-      const user = { id: userId, username: "auth-spec", email: null, role: "admin" };
-      assert.deepInclude(list.body.content.data, user);
-      const response = await request(server)
-        .patch(`/api/v2/users/${userId}`)
-        .send({ password: CREDENTIALS.password })
-        .expect(200);
-      assert.deepEqual(response.body.content.data, user);
+    it("refuses to list or change users, who would still exist once it is on", async () => {
+      validateMiddlewareValues(await request(server).get("/api/v2/users").expect(501));
       await request(server)
         .post("/api/v2/users")
-        .send({ username: "AUTH-spec", password: "tomatoes", role: "viewer" })
-        .expect(409);
+        .send({ username: "auth-spec-4", password: "tomatoes", role: "admin" })
+        .expect(501);
+      await request(server)
+        .patch(`/api/v2/users/${userId}`)
+        .send({ password: "potatoes" })
+        .expect(501);
+      await request(server).delete(`/api/v2/users/${userId}`).expect(501);
+      const users = await knex("users").whereIn("username", ["auth-spec", "auth-spec-4"]);
+      assert.deepEqual(
+        users.map(({ id }) => id),
+        [userId],
+      );
     });
 
     it("serves the API without a session and refuses logins", async () => {
@@ -164,6 +166,11 @@ describe("Authentication", function () {
         .set("X-Sproot-Request", "1")
         .send({ username: "auth-spec-2", password: "tomatoes", role: "viewer" })
         .expect(201);
+      await admin
+        .post("/api/v2/users")
+        .set("X-Sproot-Request", "1")
+        .send({ username: "AUTH-spec-2", password: "tomatoes", role: "viewer" })
+        .expect(409);
       const url = `/api/v2/users/${added.body.content.data.id}`;
       const other = await loginAsync({ username: "auth-spec-2", password: "tomatoes" });
       const press = () =>

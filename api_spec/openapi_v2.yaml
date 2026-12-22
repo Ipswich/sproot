@@ -503,6 +503,8 @@ paths:
                               - "Not logged in."
         403:
           $ref: "#/components/responses/Forbidden"
+        501:
+          $ref: "#/components/responses/AuthenticationDisabled"
         503:
           headers:
             X-Request-Id:
@@ -534,7 +536,7 @@ paths:
         - "Users"
       summary: Add a user.
       description: >
-        Adds a user, who can log in while authentication is enabled.
+        Adds a user.
       requestBody:
         required: true
         content:
@@ -647,6 +649,8 @@ paths:
                           details:
                             example:
                               - "The username username is already in use."
+        501:
+          $ref: "#/components/responses/AuthenticationDisabled"
         503:
           headers:
             X-Request-Id:
@@ -774,6 +778,8 @@ paths:
                           details:
                             example:
                               - "User with Id 1 not found."
+        501:
+          $ref: "#/components/responses/AuthenticationDisabled"
         503:
           headers:
             X-Request-Id:
@@ -944,6 +950,8 @@ paths:
                           details:
                             example:
                               - "At least one admin is required."
+        501:
+          $ref: "#/components/responses/AuthenticationDisabled"
         503:
           headers:
             X-Request-Id:
@@ -1093,6 +1101,8 @@ paths:
                           details:
                             example:
                               - "At least one admin is required."
+        501:
+          $ref: "#/components/responses/AuthenticationDisabled"
         503:
           headers:
             X-Request-Id:
@@ -1233,27 +1243,7 @@ paths:
                             example:
                               - "Too many attempts. Try again later."
         501:
-          headers:
-            X-Request-Id:
-              $ref: "#/components/headers/XRequestId"
-          description: "Not Implemented"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 501
-                      error:
-                        properties:
-                          name:
-                            example: "Not Implemented"
-                          url:
-                            example: "/api/v2/users/me/password"
-                          details:
-                            example:
-                              - "Authentication is not enabled."
+          $ref: "#/components/responses/AuthenticationDisabled"
         503:
           headers:
             X-Request-Id:
@@ -13279,6 +13269,26 @@ paths:
 
 components:
   responses:
+    AuthenticationDisabled:
+      description: "Not available while authentication is off."
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/XRequestId"
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: "#/components/schemas/ErrorResponse"
+              - properties:
+                  statusCode:
+                    example: 501
+                  error:
+                    properties:
+                      name:
+                        example: "Not Implemented"
+                      details:
+                        example:
+                          - "Authentication is not enabled."
     Forbidden:
       description: >
         The user's role is below the operation's `x-minimum-role`, or a change made with the session cookie has no

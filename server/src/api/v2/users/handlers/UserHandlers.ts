@@ -1,7 +1,7 @@
 import { IUser } from "@sproot/common/authentication/IUser";
 import { ErrorResponse, SuccessResponse } from "@sproot/common/api/v2/Responses";
 import { Request, Response } from "express";
-import type { AuthenticationService } from "../../../../authentication/AuthenticationService";
+import winston from "winston";
 import type { LoginRateLimiter } from "../../../../authentication/LoginRateLimiter";
 import { LastAdminError, UserService } from "../../../../authentication/UserService";
 import { UsernameTakenError } from "../../../../database/repositories/users/IUsersRepository";
@@ -45,7 +45,9 @@ export async function addAsync(
     return badRequest(req, res, input.errors);
   }
   try {
-    return success(res, 201, await userService(req).addAsync(input.value));
+    const user = await userService(req).addAsync(input.value);
+    logAccountChange(req, res, "add_user", `added the user ${user.username} (${user.role})`);
+    return success(res, 201, user);
   } catch (err) {
     return conflict(req, res, err) ?? serviceUnavailable(req, res, "Failed to add user", err);
   }
@@ -69,7 +71,17 @@ export async function updateAsync(
       changes.value,
       res.locals["sessionTokenHash"],
     );
-    return user ? success(res, 200, user) : userNotFound(req, res, id);
+    if (!user) {
+      return userNotFound(req, res, id);
+    }
+    const fields = Object.keys(changes.value).join(", ") || "nothing";
+    logAccountChange(
+      req,
+      res,
+      "update_user",
+      `updated the user ${user.username} (${user.role}), setting ${fields}`,
+    );
+    return success(res, 200, user);
   } catch (err) {
     return conflict(req, res, err) ?? serviceUnavailable(req, res, "Failed to update user", err);
   }
@@ -85,9 +97,11 @@ export async function deleteAsync(
   }
   try {
     const deleted = await userService(req).deleteAsync(id);
-    return deleted
-      ? success(res, 200, `User with Id ${id} successfully deleted.`)
-      : userNotFound(req, res, id);
+    if (!deleted) {
+      return userNotFound(req, res, id);
+    }
+    logAccountChange(req, res, "delete_user", `deleted the user with Id ${id}`);
+    return success(res, 200, `User with Id ${id} successfully deleted.`);
   } catch (err) {
     return conflict(req, res, err) ?? serviceUnavailable(req, res, "Failed to delete user", err);
   }
@@ -98,9 +112,6 @@ export async function changeOwnPasswordAsync(
   req: Request,
   res: Response,
 ): Promise<SuccessResponse<string> | ErrorResponse> {
-  if (!(req.app.get(DI_KEYS.AuthenticationService) as AuthenticationService).enabled) {
-    return error(req, res, 501, "Not Implemented", ["Authentication is not enabled."]);
-  }
   const currentPassword: unknown = req.body?.currentPassword;
   const newPassword: unknown = req.body?.newPassword;
   const errors: string[] = [];
@@ -115,10 +126,10 @@ export async function changeOwnPasswordAsync(
     return badRequest(req, res, errors);
   }
 
-  const { id } = res.locals["user"] as IUser;
+  const { id, username } = res.locals["user"] as IUser;
   const limiter = req.app.get(DI_KEYS.LoginRateLimiter) as LoginRateLimiter;
   const limiterKey = `user:${id}`;
-  const retryAfterSeconds = limiter.tryAcquire(limiterKey);
+  const retryAfterSeconds = limiter.tryAcquire(limiterKey, username);
   if (retryAfterSeconds > 0) {
     res.setHeader("Retry-After", String(retryAfterSeconds));
     return error(req, res, 429, "Too Many Requests", ["Too many attempts. Try again later."]);
@@ -131,13 +142,31 @@ export async function changeOwnPasswordAsync(
       res.locals["sessionTokenHash"],
     );
     if (!changed) {
+      logger(req).warn(`${username} gave a wrong current password when changing it`, {
+        "client.address": req.ip,
+        "sproot.account.action": "change_password_failed",
+      });
       return badRequest(req, res, ["The current password is wrong."]);
     }
-    limiter.reset(limiterKey);
+    limiter.clear(limiterKey, username);
+    logAccountChange(req, res, "change_password", "changed their own password");
     return success(res, 200, "Password changed.");
   } catch (err) {
     return serviceUnavailable(req, res, "Failed to change password", err);
   }
+}
+
+/** Logs who made a change to the accounts, never the passwords or email addresses in it. */
+function logAccountChange(req: Request, res: Response, action: string, change: string): void {
+  const { username } = res.locals["user"] as IUser;
+  logger(req).info(`${username} ${change}`, {
+    "client.address": req.ip,
+    "sproot.account.action": action,
+  });
+}
+
+function logger(req: Request): winston.Logger {
+  return req.app.get(DI_KEYS.Logger) as winston.Logger;
 }
 
 function conflict(req: Request, res: Response, err: unknown): ErrorResponse | null {

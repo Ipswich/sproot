@@ -16,6 +16,7 @@ describe("UsersRouter", () => {
   let service: Record<string, sinon.SinonStub>;
   let authentication: { enabled: boolean };
   let role: string;
+  let logger: { info: sinon.SinonStub; warn: sinon.SinonStub };
   let app: express.Express;
 
   beforeEach(() => {
@@ -32,6 +33,8 @@ describe("UsersRouter", () => {
     app = express();
     app.set(DI_KEYS.AuthenticationService, authentication);
     app.set(DI_KEYS.UserService, service);
+    logger = { info: sinon.stub(), warn: sinon.stub() };
+    app.set(DI_KEYS.Logger, logger);
     app.set(DI_KEYS.LoginRateLimiter, new LoginRateLimiter(2, 60_000));
     app.use(express.json());
     app.use((_req: express.Request, res: express.Response, next: express.NextFunction) => {
@@ -55,6 +58,44 @@ describe("UsersRouter", () => {
     assert.isTrue(service["updateAsync"]!.calledOnceWith(3, { role: "admin" }, "current"));
     await request(app).delete("/3").expect(200);
     assert.isTrue(service["deleteAsync"]!.calledOnceWith(3));
+  });
+
+  it("logs who changed which user, without passwords or email addresses", async () => {
+    await request(app)
+      .post("/")
+      .send({ ...NEW_USER, email: "ada@example.com" })
+      .expect(201);
+    await request(app).patch("/3").send({ password: "potatoes", role: "viewer" }).expect(200);
+    await request(app).delete("/3").expect(200);
+    await request(app).put("/me/password").send(PASSWORDS).expect(200);
+    service["changeOwnPasswordAsync"]!.resolves(false);
+    await request(app).put("/me/password").send(PASSWORDS).expect(400);
+
+    assert.deepEqual(
+      logger.info.args.map(([message, attributes]) => [
+        attributes["sproot.account.action"],
+        message,
+      ]),
+      [
+        ["add_user", "ada added the user ada (viewer)"],
+        ["update_user", "ada updated the user ada (viewer), setting password, role"],
+        ["delete_user", "ada deleted the user with Id 3"],
+        ["change_password", "ada changed their own password"],
+      ],
+    );
+    assert.equal(logger.warn.firstCall.args[1]["sproot.account.action"], "change_password_failed");
+    const logged = JSON.stringify([...logger.info.args, ...logger.warn.args]);
+    assert.notMatch(logged, /tomatoes|potatoes|example\.com/);
+  });
+
+  it("logs nothing for a change that was refused", async () => {
+    service["addAsync"]!.rejects(new UsernameTakenError("ada"));
+    service["updateAsync"]!.resolves(null);
+    service["deleteAsync"]!.rejects(new LastAdminError());
+    await request(app).post("/").send(NEW_USER).expect(409);
+    await request(app).patch("/3").send({ role: "viewer" }).expect(404);
+    await request(app).delete("/3").expect(409);
+    sinon.assert.notCalled(logger.info);
   });
 
   it("returns 400 for invalid fields and Ids", async () => {
@@ -129,10 +170,18 @@ describe("UsersRouter", () => {
       await put().expect(400);
       assert.equal((await put().expect(429)).headers["retry-after"], "60");
     });
+  });
 
-    it("returns 501 while authentication is off", async () => {
-      authentication.enabled = false;
-      await request(app).put("/me/password").send(PASSWORDS).expect(501);
-    });
+  it("returns 501 for everything while authentication is off", async () => {
+    authentication.enabled = false;
+    await request(app).get("/").expect(501);
+    await request(app).get("/3").expect(501);
+    await request(app).post("/").send(NEW_USER).expect(501);
+    await request(app).patch("/3").send({ role: "admin" }).expect(501);
+    await request(app).delete("/3").expect(501);
+    await request(app).put("/me/password").send(PASSWORDS).expect(501);
+    for (const method of Object.values(service)) {
+      assert.isTrue(method.notCalled);
+    }
   });
 });
