@@ -47,9 +47,9 @@ async function valueOrNullAsync<T>(value: Promise<T>): Promise<T | null> {
  */
 export function observePostgres(source: PostgresSource): () => void {
   const meter = metrics.getMeter(SPROOT_SCOPE_NAME);
+  // Has no unit because Prometheus appends "_ratio" to the name of a gauge whose unit is "1".
   const up = meter.createObservableGauge(POSTGRES_UP_METRIC, {
     description: "Whether Postgres answered the server: 1 if it did, 0 if not.",
-    unit: "1",
   });
   const startTime = meter.createObservableGauge(POSTGRES_START_TIME_METRIC, {
     description: "When Postgres last started, as a Unix timestamp.",
