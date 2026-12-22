@@ -6,9 +6,7 @@ from concurrent.futures import TimeoutError as FuturesTimeoutError
 from contextlib import asynccontextmanager
 from copy import deepcopy
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
-import hashlib
-import hmac
+from datetime import datetime, timezone
 import io
 import logging
 import os
@@ -17,13 +15,14 @@ from threading import Condition, Lock, RLock
 from typing import Optional
 
 import uvicorn
-from fastapi import Depends, FastAPI, Header, HTTPException, Response
+from fastapi import FastAPI, HTTPException, Response
 from fastapi.responses import StreamingResponse
 from opentelemetry import trace
 from picamera2 import Picamera2
 from picamera2.encoders import MJPEGEncoder
 from picamera2.outputs import FileOutput
 
+from interservice_auth import InterserviceAuthMiddleware, load_key
 from telemetry import TRACER_NAME, start_telemetry
 
 
@@ -31,12 +30,12 @@ DEFAULT_VIDEO_RESOLUTION = "1280x960"
 DEFAULT_FPS = 30
 DEFAULT_PORT = 3002
 DEFAULT_DISABLE_STREAM = False
+DEFAULT_REQUIRE_AUTHENTICATION = False
 DEFAULT_SHUTDOWN_TIMEOUT_SECONDS = 10
 DEFAULT_STALL_TIMEOUT_SECONDS = 8
 DEFAULT_WATCHDOG_INTERVAL_SECONDS = 1
 DEFAULT_MAX_RECOVERY_FAILURES = 3
 FRAME_WAIT_TIMEOUT_SECONDS = 5
-HEADER_NAME = "X-Interservice-Authentication-Token"
 
 
 class CameraOperationTimeoutError(RuntimeError):
@@ -150,6 +149,18 @@ def build_argument_parser() -> argparse.ArgumentParser:
         help="Disable the MJPEG livestream and only keep still capture enabled.",
     )
     parser.add_argument(
+        "--requireAuthentication",
+        type=lambda value: parse_bool(value, "requireAuthentication"),
+        default=parse_bool(
+            get_env_or_default(
+                "CAMERA_REQUIRE_AUTHENTICATION",
+                str(DEFAULT_REQUIRE_AUTHENTICATION).lower(),
+            ),
+            "requireAuthentication",
+        ),
+        help="Answer only requests from a Sproot server with the same key.",
+    )
+    parser.add_argument(
         "--shutdownTimeoutSeconds",
         type=lambda value: parse_positive_int(
             value, "shutdownTimeoutSeconds", 1, 300
@@ -219,6 +230,7 @@ class CameraSettings:
     fps: int
     port: int
     disable_stream: bool
+    require_authentication: bool
     shutdown_timeout_seconds: int
     stall_timeout_seconds: int
     watchdog_interval_seconds: int
@@ -233,6 +245,7 @@ def load_settings() -> CameraSettings:
         fps=args.fps,
         port=args.port,
         disable_stream=args.disableStream,
+        require_authentication=args.requireAuthentication,
         shutdown_timeout_seconds=args.shutdownTimeoutSeconds,
         stall_timeout_seconds=args.stallTimeoutSeconds,
         watchdog_interval_seconds=args.watchdogIntervalSeconds,
@@ -290,28 +303,6 @@ class LatestFrameBuffer(io.BufferedIOBase):
                 return (last_frame_count, None, False)
 
             return (self.frame_count, self.frame, False)
-
-
-class InterserviceAuthentication:
-    def __init__(self, key: str) -> None:
-        self._key = key
-
-    def verify(self, token: Optional[str]) -> bool:
-        return True
-        if token is None:
-            return False
-
-        rounded_time_stamp = (
-            (datetime.now(timezone.utc) + timedelta(minutes=30))
-            .replace(minute=0, second=0, microsecond=0)
-            .strftime("%Y-%m-%dT%H:%M:%S.000Z")
-        )
-        digest = hmac.new(
-            self._key.encode("ascii"),
-            rounded_time_stamp.encode("ascii"),
-            hashlib.sha256,
-        )
-        return hmac.compare_digest(digest.hexdigest(), token)
 
 
 class CameraService:
@@ -663,7 +654,6 @@ class CameraService:
 
 
 settings = load_settings()
-auth = InterserviceAuthentication(os.environ.get("INTERSERVICE_AUTHENTICATION_KEY", ""))
 camera_service = CameraService(settings)
 
 
@@ -672,16 +662,6 @@ async def recover_camera(reason: str) -> bool:
     if not recovered and camera_service.should_terminate_process():
         camera_service.terminate_process()
     return recovered
-
-
-async def verify_auth(
-    x_interservice_authentication_token: Optional[str] = Header(None),
-) -> bool:
-    if not auth.verify(x_interservice_authentication_token):
-        raise HTTPException(
-            status_code=401, detail="Invalid Interservice Authentication Token"
-        )
-    return True
 
 
 async def camera_watchdog_loop() -> None:
@@ -724,6 +704,8 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Sproot Camera Service", lifespan=lifespan)
+if settings.require_authentication:
+    app.add_middleware(InterserviceAuthMiddleware, key=load_key())
 camera_telemetry = start_telemetry(app)
 tracer = trace.get_tracer(TRACER_NAME)
 
@@ -757,7 +739,7 @@ async def generate_mjpeg_stream():
 
 
 @app.get("/capture")
-async def capture(_authenticated: bool = Depends(verify_auth)):
+async def capture():
     try:
         with tracer.start_as_current_span("camera.capture") as span:
             image = await asyncio.to_thread(camera_service.capture_jpeg)
@@ -773,7 +755,7 @@ async def capture(_authenticated: bool = Depends(verify_auth)):
 
 
 @app.get("/stream.mjpg")
-async def stream(_authenticated: bool = Depends(verify_auth)):
+async def stream():
     if settings.disable_stream:
         raise HTTPException(status_code=404, detail="Livestream is disabled")
 
@@ -783,7 +765,7 @@ async def stream(_authenticated: bool = Depends(verify_auth)):
 
 
 @app.get("/health")
-async def health(_authenticated: bool = Depends(verify_auth)):
+async def health():
     return camera_service.get_health()
 
 

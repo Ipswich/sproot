@@ -19,6 +19,7 @@ services:
     environment:
       TZ: America/Los_Angeles
       INTERSERVICE_AUTHENTICATION_KEY: CHANGE ME #Change this to something long and unique
+      CAMERA_REQUIRE_AUTHENTICATION: "false"
       CAMERA_DISABLE_STREAM: "false"
       CAMERA_PORT: 3002
       CAMERA_VIDEO_RESOLUTION: 1280x960

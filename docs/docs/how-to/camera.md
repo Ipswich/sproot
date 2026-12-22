@@ -7,7 +7,7 @@ title: Camera
 
 Sometimes sensors and raw metrics can only get you so far. Maybe you're just curious about your plants and want to sneak a peak to see if your microgreens have greened up a bit since coming out of the dark. Maybe you want to see watch your strawberry leaves bob in the breeze of the fans. Or maybe you're worried your cat has parked itself in the middle of your shelf under the warm artificial sun.
 
-Sproot can integrate with a Raspberry Pi Camera Module (and other web cameras) for capturing images, livestreaming video, and archiving images together for timelapse generation. To get started, you'll need to have a web camera with endpoints for capturing and returning an image, and for streaming mjpeg. There's one built into Sproot - just run the `docker compose` "up" command with the `--profiles camera` option to launch it with the app. Then, you can connect to from Sproot with your device's IP address.
+Sproot can integrate with a Raspberry Pi Camera Module (and other web cameras) for capturing images, livestreaming video, and archiving images together for timelapse generation. To get started, you'll need to have a web camera with endpoints for capturing and returning an image, and for streaming mjpeg. There's one built into Sproot - just run the `docker compose` "up" command with the `--profile camera` option to launch it with the app. Then, you can connect to from Sproot with your device's IP address.
 
 ## Camera Settings
 
@@ -24,6 +24,21 @@ First, you'll need to make sure you have a Raspberry Pi Camera Module working on
 - If Sproot finds images that don't belong to any of your cameras, like ones left behind by a camera you deleted in an older version, it removes them after 30 days.
 
 Sproot takes an image once a minute. The default service uses a video quality of `1280x960 @ 30fps` to limit bandwidth and processor usage.
+
+### Protecting the built-in camera
+
+Out of the box, anyone on your network can open the built-in camera's address and see what it sees. That's handy if you want to use it with something else, like a 3D printer, and you can leave it that way. To only let Sproot use it:
+
+1. In your `docker-compose.yaml` file, set `x-interservice-authentication-key` to something long and unique. Sproot and the camera both use this key.
+2. In the same file, change `CAMERA_REQUIRE_AUTHENTICATION` to `"true"`.
+3. Run `docker compose --profile camera up -d` to apply the changes.
+
+There's nothing to change in Sproot's settings. A few things to know:
+
+- Once it's on, you can't open the camera's address in a browser or other apps anymore. You can still watch it in Sproot.
+- If your camera runs on a different device than Sproot, use the same key in both `docker-compose.yaml` files, and make sure both devices have the right time. Being in different time zones is fine.
+- If the camera stops working in Sproot, click `Check Health` in its settings. A status of `401` means that the keys don't match, or that the devices' clocks are more than an hour apart.
+- This doesn't encrypt anything. If your camera's address starts with `http://`, someone able to capture your network's traffic can still see the video.
 
 ### Timelapses
 

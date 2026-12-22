@@ -8,11 +8,18 @@ Standalone HTTP camera service for Picamera2/libcamera hardware.
 - `GET /capture`
 - `GET /health`
 
-All endpoints require the `X-Interservice-Authentication-Token` header.
+Every endpoint is open unless `CAMERA_REQUIRE_AUTHENTICATION` is `true`. With it on, a request needs an
+`Authorization: Bearer <token>` header, and gets `401` without a valid one. The token is the hex
+HMAC-SHA256 of the current UTC time, rounded to the nearest hour (`2026-01-01T10:00:00.000Z`), keyed
+with `INTERSERVICE_AUTHENTICATION_KEY`. The previous and next hour's tokens are also accepted, so the
+two clocks can be up to an hour apart. The token keeps the key off the network, but nothing is encrypted:
+over plain HTTP, someone able to capture the network's traffic can see the video, and can use a captured
+token for up to three hours.
 
 ## Configuration
 
-- `INTERSERVICE_AUTHENTICATION_KEY`
+- `CAMERA_REQUIRE_AUTHENTICATION` as `true` or `false`, `false` by default
+- `INTERSERVICE_AUTHENTICATION_KEY`, the same as the Sproot server's; required when authentication is on
 - `CAMERA_IMAGE_RESOLUTION` in `WIDTHxHEIGHT` format, optional
 - `CAMERA_VIDEO_RESOLUTION` in `WIDTHxHEIGHT` format
 - `CAMERA_FPS`
@@ -56,12 +63,12 @@ The container image intentionally uses the Raspberry Pi distribution camera pack
 
 ## Tests
 
-The telemetry tests run without camera hardware:
+The tests run without camera hardware:
 
 ```bash
 cd camera
 pip install -r requirements-test.txt
-python3 -m unittest -v test_telemetry
+python3 -m unittest -v test_telemetry test_interservice_auth
 ```
 
 ## Local Run
@@ -69,5 +76,5 @@ python3 -m unittest -v test_telemetry
 ```bash
 cd camera
 source ../.camera-venv/bin/activate
-INTERSERVICE_AUTHENTICATION_KEY=CHANGE_ME python3 server.py
+python3 server.py
 ```
