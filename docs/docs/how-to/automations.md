@@ -28,7 +28,8 @@ Examples:
 - Soil moisture is below 30%
 - Time is between 8:00am and 4:00pm
 - Day of the week is Tuesday
-  Each condition is evaluated independently and produces either true or false. Simple, but powerful when combined to create more complex expressions.
+
+Each condition is evaluated independently and produces either true or false. Simple, but powerful when combined to create more complex expressions.
 
 ### Condition Groups
 
@@ -83,7 +84,13 @@ One or more group must evaluate to true for the automation to evaluate as true. 
 
 Ultimately, when an automation evaluates to true, it triggers its events. Typically, this will be something like "Set lights to 60%" or "Turn on water valve 1."
 
-The caveat here is that if there is a collision where two events targeting the same output would trigger with different values, the events remain untriggered. This means that if you set one automation to turn an output on for a given set of conditions, and you have a second automation to turn that same output off for the same set of conditions, the output will remain off. As such, it's generally recommended to either limit an output event to a single automation, or pay extra attention to ensure that your conditions will not allow this to happen.
+#### When an Output Turns Off
+
+An output in `Automatic` is only on while an automation asks for it. Once none of its automations evaluate to true, Sproot turns it off, so you don't need a second automation to do that.
+
+#### Conflicts
+
+Two automations can ask the same output for different values at the same time. If one of the actions has a higher [precedence](#actions), it wins. If they have the same precedence, Sproot does neither, and the output keeps the value it already has: if it was on, it stays on. The automations involved show as `Conflict` in the list. As such, it's generally recommended to either limit an output event to a single automation, or pay extra attention to ensure that your conditions will not allow this to happen.
 
 ## Connecting the Pieces (examples)
 
@@ -143,11 +150,25 @@ Finally, you might want to have a system that ensures that you're only ever powe
   <img src="/docs/img/Automations.png" alt="Automations" style={{ width: '30%', maxWidth: '100%', height: 'auto' }} />
   <img src="/docs/img/AutomationsEdit.png" alt="New Automation" style={{ width: '30%', maxWidth: '100%', height: 'auto' }} />
 </p>
-Navigate to `Automations` from the nav bar. Click the big blue `Add Automation` button at the bottom, give your new automation a name, and click `Next`.
+Navigate to `Automations` from the nav bar. Click the `Add Automation` button at the top, give your new automation a name, and click `Next`.
+
+Each automation in the list shows its status:
+
+| Status    | Meaning                                                                                            |
+| --------- | -------------------------------------------------------------------------------------------------- |
+| Idle      | Its conditions aren't met right now.                                                               |
+| Triggered | Its conditions are met.                                                                            |
+| Conflict  | Its conditions are met, but it's in [conflict](#conflicts) with another automation over an output. |
+| Disabled  | It's turned off, so its conditions aren't checked.                                                 |
+
+Click an automation's name to look at it without changing anything, or its `Edit` icon to change it.
 
 ## Editing an Automation
 
 Once you've got your automation, you'll need to add conditions on which it will trigger, and then actions that it will take when triggered. You can also update the name of your automation here by editing the text and clicking the `Save` icon at the end of the input.
+
+- To turn an automation off without deleting it, switch `Active` to off.
+- To remove it for good, click `Delete` at the bottom.
 
 ### Automation Evaluation
 
@@ -155,10 +176,12 @@ As explained [above](#automation-evaluation), you must decide whether your autom
 
 ### Conditions
 
-You can add or remove conditions by expanding the `Conditions` accordion to reveal your conditions and the `Add Condition` button. To remove a condition, simply click the `Trashcan` icon next to the condition you wish to delete. To add a condition, click the `Add Condition` button. This will reveal two drop downs:
+You can add or remove conditions by expanding the `Conditions` accordion to reveal your conditions and the `Show Condition Builder` button. To remove a condition, simply click the `Trashcan` icon next to the condition you wish to delete. An automation without any conditions never triggers.
+
+To add a condition, click the `Show Condition Builder` button. This will reveal two drop downs:
 
 - Condition Type
-- Group
+- Condition Group
 
 The `Condition Type` drop down will give you the options for the variety of condition types that you can choose to define your logic with. These options include:
 
@@ -171,7 +194,7 @@ The `Condition Type` drop down will give you the options for the variety of cond
 - Month
   - Evaluates to true during the provided months.
 - Date Range
-  - Evaluates to true between the start date and end date.
+  - Evaluates to true between the start date and end date, every year.
 - Time
   - Supports continuous intervals, and periodically across an interval. Also dynamic time points, like `Sunrise` or `Moonset`.
   - Can evaluate to true between the start time and end time.
@@ -180,17 +203,17 @@ The `Condition Type` drop down will give you the options for the variety of cond
   - Can evaluate to true for the first N number of minutes in an M minute long interval.
     - Configurable period anchor allows you to run this "always" or "between" with consistent behavior using a fixed date and time or a daily time.
 
-The `Group` drop down will let you select which [condition group](#condition-groups) this particular condition will be added to.
+The `Condition Group` drop down will let you select which [condition group](#condition-groups) this particular condition will be added to.
 
 ### Actions
 
-You can add or remove actions by expanding the `Actions` accordion to reveal your actions and the `Add Action` button. To remove an action, simply click the `Trashcan` icon next to the action you wish to delete. To add an action, click the `Add Action` button. Currently, there are two types of actions:
+You can add or remove actions by expanding the `Actions` accordion to reveal your actions and the `Show Action Builder` button. To remove an action, simply click the `Trashcan` icon next to the action you wish to delete. To add an action, click the `Show Action Builder` button, fill in the action, and click `Save Action`. Currently, there are two types of actions:
 
 - Output Actions, used to trigger output changes
   - Selecting this action type will reveal a list of outputs to choose from.
-  - If the selected output supports PWM, you will also be able to enable PWM and set the desired level with the slider.
+  - If the selected output supports PWM, you can set the desired level with the slider.
   - Output actions also utilize "precedence".
-    - Precendence has three levels, `Normal`, `High`, and `Emergency`. The action with the highest precedence will take effect.
-    - When two output actions with the same precedence give an output conflicting instructions, neither action will take effect. Agreeing instructions will take effect.
+    - Precedence has three levels, `Normal`, `High`, and `Emergency`. The action with the highest precedence will take effect.
+    - When two output actions with the same precedence give an output conflicting instructions, neither action will take effect, and the output [keeps its current value](#conflicts). Agreeing instructions will take effect.
 - Notification Actions, used to send alerts
   - Selecting this action type will reveal the notification options so you can configure the alert that should be sent when the automation is triggered. Notifications appear in the app, and can also be sent to your phone, a chat, email or SMS. See [Notifications](/how-to/notifications) for the details.

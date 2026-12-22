@@ -158,7 +158,7 @@ Real sensors are noisy. A temperature hovering right at the threshold would othe
 
 - **Wait before notifying**: the conditions must hold this long before the notification triggers. Use it to ignore a brief dip.
 - **Quiet time between notifications**: after a notification triggers, another trigger within this time waits until it is over, and is then sent only if the conditions still hold.
-- **Notify when it resolves**: send a message when the conditions stop holding. A destination only gets it if it got the trigger, so a trigger held back by the hourly limit, or one that failed, isn't followed by a lone "Resolved".
+- **Notify when it resolves**: send a message when the conditions stop holding. A destination only gets it if it got the trigger, so a trigger held back by the hourly limit, or one that failed, isn't followed by a lone "Resolved". Turning the automation off ends its notifications without sending this message.
 - **Resolved once clear for**: the conditions must stay clear this long before the notification counts as resolved. A brief recovery doesn't end it. The resolve time recorded, and shown by `{{resolve.time}}`, is when the conditions stopped holding, not when the message was sent.
 - **Remind while it stays active**: send a "Still active" reminder at this interval for as long as the conditions hold.
 
@@ -186,7 +186,7 @@ For the first two minutes after Sproot starts, missing data is ignored, so a res
 
 ## Delivery history
 
-**Settings → Notifications → Delivery history** lists every message sent to a destination in the last 30 days, and older ones of notifications that are still active, newest first, and can be filtered by destination and status. Hover over a status to see what it means and, for a failure, why it failed.
+**Settings → Notifications → Delivery history** lists the latest 100 messages to your destinations, newest first. Filter by destination or status to find older ones. Sproot keeps messages for 30 days, and longer for notifications that are still active. Hover over a status to see what it means and, for a failure, why it failed.
 
 | Status     | Meaning                                                                                                                                     |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------- |

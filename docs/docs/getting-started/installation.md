@@ -13,10 +13,10 @@ To run Sproot as a docker container, go ahead and grab the `docker-compose.yaml`
 
 ## Build from source
 
-To build from source, you'll need to first pull the Github repo:
+To build from source, you'll need to first clone the Github repo:
 
 ```
-git pull https://github.com/Ipswich/sproot
+git clone https://github.com/Ipswich/sproot
 ```
 
 There are two docker compose files in here - one for [Production](#production), and one for [Development](#development).
