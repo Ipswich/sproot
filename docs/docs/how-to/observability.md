@@ -9,7 +9,7 @@ Sproot can send detailed telemetry to an [OpenTelemetry](https://opentelemetry.i
 
 When it is on, Sproot sends:
 
-- **Metrics**: API request rates and errors, sensor reads, output changes, ESP32 connections, requests and firmware versions, automation and scheduled job timings, backups, database and memory use, the CPU and memory used by the programs the server runs, and the camera's frame rate, capture times, restarts, CPU and memory.
+- **Metrics**: API request rates and errors, sensor reads, output changes, ESP32 connections, requests and firmware versions, automation and scheduled job timings, backups, database and memory use, the CPU and memory used by the programs the server runs, Postgres's connections, reads and writes, table sizes, CPU and memory, and the camera's frame rate, capture times, restarts, CPU and memory.
 - **Traces**: what happened during each API request, page load, automation run, timelapse capture and timelapse video, from your browser through the gateway and server to the database and camera, and errors in the browser.
 - **Logs**: the server's and camera's logs, linked to the trace of the request that wrote them.
 - **Profiles** (optional): where the server spends its CPU time and memory.
@@ -93,6 +93,22 @@ The **Recent startups** table, in the database and storage section, lists each t
 The **Sproot camera** dashboard is the camera service's own view of itself: whether the camera is healthy, how many frames it produces compared with the rate it is set to, how long still images take, how often it stopped responding and was restarted, and how much CPU and memory it uses. Its warnings and errors are listed at the bottom.
 
 The camera produces livestream frames whether or not anyone is watching. The Sproot server reads the livestream over one connection and passes it on to everyone watching, so **Stream connections** is normally 0 or 1; **Open streams** on the server's dashboard counts the viewers.
+
+### Sproot postgres
+
+The **Sproot postgres** dashboard is the database's own view of itself, in two sections:
+
+- **Postgres instance** covers everything that uses the same Postgres: CPU, memory, connections, data read and written, and lock waits.
+- **Sproot's database** covers only Sproot: transactions, rows changed, how often the cache has the data it needs, the size of each history table, and whether the background jobs run.
+
+Postgres cannot send metrics itself, so the Sproot server asks it for these values once a minute. When the Sproot server stops, this dashboard stops too.
+
+If you run your own Postgres instead of the one that comes with Sproot, some panels need more from it, and stay empty or incomplete without it:
+
+- **Connections**, **Lock waits** and **Longest transaction** include other users' connections only when Sproot's database user is a superuser or has the `pg_monitor` role.
+- **Data written** and **Data read** need Postgres 16 or newer.
+- **Memory** needs Postgres to run on Linux, and Sproot's database user to be a superuser or have both the `pg_read_server_files` role and permission to run `pg_read_file`.
+- **CPU** needs the same as **Memory**, and Postgres to run in a container.
 
 ### Why an automation did or didn't run
 

@@ -8,6 +8,7 @@ import { CameraManager } from "../camera/CameraManager";
 import { Knex } from "knex";
 import { Pool as TarnPool } from "tarn";
 import { observeChildProcessMemory } from "../telemetry/ChildProcesses";
+import { observePostgres } from "../telemetry/PostgresMetrics";
 import { FilesystemUsage, observeSystemStatus } from "../telemetry/SystemMetrics";
 
 const statfsAsync = promisify(statfs);
@@ -59,7 +60,9 @@ export class SystemStatusMonitor implements Disposable {
       getLatestBackupAsync: () => Backups.getLatestAsync(),
       getLastBackupGenerationSeconds: () => Backups.lastGenerationSeconds,
     });
+    const stopObservingPostgres = observePostgres(systemRepository);
     this.#stopObservingMetrics = () => {
+      stopObservingPostgres();
       stopObservingChildProcesses();
       stopObservingStatus();
     };
