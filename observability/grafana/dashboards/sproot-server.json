@@ -1917,6 +1917,64 @@
       ]
     },
     {
+      "type": "timeseries",
+      "title": "Notification deliveries",
+      "description": "Attempts to deliver notifications, by destination and outcome. A retry will be tried again. Failed and expired notifications were given up on, and cancelled ones had their destination disabled or deleted first.",
+      "id": 60,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 88
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 60,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (sproot_notification_destination_id, sproot_notification_outcome) (((sproot_notification_deliveries_total{job=~\"$service\"} - last_over_time(sproot_notification_deliveries_total{job=~\"$service\"}[1h] offset $__interval)) >= 0) or sproot_notification_deliveries_total{job=~\"$service\"})",
+          "legendFormat": "Destination #{{sproot_notification_destination_id}} {{sproot_notification_outcome}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
       "type": "row",
       "title": "Process, database connections and storage",
       "id": 27,
@@ -1925,7 +1983,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 88
+        "y": 96
       },
       "panels": []
     },
@@ -1942,7 +2000,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 89
+        "y": 97
       },
       "fieldConfig": {
         "defaults": {
@@ -2001,7 +2059,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 89
+        "y": 97
       },
       "fieldConfig": {
         "defaults": {
@@ -2068,7 +2126,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 97
+        "y": 105
       },
       "fieldConfig": {
         "defaults": {
@@ -2144,7 +2202,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 97
+        "y": 105
       },
       "fieldConfig": {
         "defaults": {
@@ -2202,7 +2260,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 105
+        "y": 113
       },
       "fieldConfig": {
         "defaults": {
@@ -2286,7 +2344,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 113
+        "y": 121
       },
       "fieldConfig": {
         "defaults": {
@@ -2344,7 +2402,7 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 113
+        "y": 121
       },
       "fieldConfig": {
         "defaults": {
@@ -2402,7 +2460,7 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 113
+        "y": 121
       },
       "fieldConfig": {
         "defaults": {
@@ -2466,7 +2524,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 105
+        "y": 113
       },
       "fieldConfig": {
         "defaults": {
@@ -2525,7 +2583,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 121
+        "y": 129
       },
       "fieldConfig": {
         "defaults": {},
@@ -2558,7 +2616,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 129
+        "y": 137
       },
       "panels": []
     },
@@ -2575,7 +2633,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 130
+        "y": 138
       },
       "fieldConfig": {
         "defaults": {
@@ -2643,7 +2701,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 130
+        "y": 138
       },
       "fieldConfig": {
         "defaults": {
@@ -2702,7 +2760,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 138
+        "y": 146
       },
       "fieldConfig": {
         "defaults": {
@@ -2761,7 +2819,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 138
+        "y": 146
       },
       "fieldConfig": {
         "defaults": {
@@ -2817,7 +2875,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 146
+        "y": 154
       },
       "panels": []
     },
@@ -2834,7 +2892,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 147
+        "y": 155
       },
       "fieldConfig": {
         "defaults": {
@@ -2901,7 +2959,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 147
+        "y": 155
       },
       "fieldConfig": {
         "defaults": {
@@ -2960,7 +3018,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 155
+        "y": 163
       },
       "fieldConfig": {
         "defaults": {
@@ -3018,7 +3076,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 155
+        "y": 163
       },
       "fieldConfig": {
         "defaults": {
@@ -3072,7 +3130,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 163
+        "y": 171
       },
       "panels": []
     },
@@ -3089,7 +3147,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 164
+        "y": 172
       },
       "fieldConfig": {
         "defaults": {
