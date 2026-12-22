@@ -4,8 +4,12 @@ import { validateMiddlewareValues, validateRequestIdHeader } from "../utils";
 import { app, server } from "../setup";
 import sinon from "sinon";
 import { createHash } from "node:crypto";
+import { Knex } from "knex";
+import { encrypt } from "@sproot/common/utility/Crypto";
 import { FakeDevice } from "../../esp32/test/FakeDevice";
 import { ESP32ConnectionRegistry } from "../../esp32/ESP32ConnectionRegistry";
+import { SensorList } from "../../sensors/list/SensorList";
+import { OutputList } from "../../outputs/list/OutputList";
 import { MdnsService } from "../../system/MdnsService";
 import { FirmwareManager } from "../../system/FirmwareManager";
 import { DI_KEYS } from "../../utils/DependencyInjectionConstants";
@@ -149,6 +153,71 @@ describe("API Tests", function () {
           validateMiddlewareValues(response);
         }
         assert.lengthOf(await app.get("sprootDB").subcontrollers.getAllAsync(), before);
+      });
+    });
+
+    describe("keys encrypted with another ENCRYPTION_KEY", async () => {
+      it("should load as not adopted and allow the device to be set up again", async () => {
+        const setup = { hostName: "sproot-unreadable-1", version: "1.0.0", protocol: 1 };
+        const adopted = await request(server)
+          .post("/api/v2/subcontrollers/esp32/adopt")
+          .send(setup)
+          .expect(201);
+        const { id } = adopted.body["content"].data;
+
+        try {
+          const knex = app.get(DI_KEYS.KnexConnection) as Knex;
+          await knex("subcontrollers")
+            .where("id", id)
+            .update({
+              deviceKey: encrypt("ab".repeat(32), "another secret"),
+              pendingDeviceKey: encrypt("cd".repeat(32), "another secret"),
+              hotspotPassword: encrypt("old-pass", "another secret"),
+              pendingHotspotPassword: encrypt("new-pass", "another secret"),
+            });
+
+          await (app.get(DI_KEYS.SensorList) as SensorList).regenerateAsync();
+          await (app.get(DI_KEYS.OutputList) as OutputList).regenerateAsync();
+          await (app.get(DI_KEYS.ESP32Connections) as ESP32ConnectionRegistry).rebuildAsync(id);
+
+          const status = await request(server)
+            .get(`/api/v2/subcontrollers/${id}/connection-status`)
+            .expect(200);
+          assert.equal(status.body["content"].data["status"]["state"], "notAdopted");
+          const password = await request(server)
+            .get(`/api/v2/subcontrollers/${id}/hotspot-password`)
+            .expect(200);
+          assert.deepEqual(password.body["content"].data, { hotspotPassword: null });
+          await request(server)
+            .post(`/api/v2/subcontrollers/${id}/esp32/provisioned`)
+            .send({ apPassword: "new-pass" })
+            .expect(409);
+
+          const readopted = await request(server)
+            .post("/api/v2/subcontrollers/esp32/adopt")
+            .send(setup)
+            .expect(200);
+          const { id: readoptedId, key, apPassword } = readopted.body["content"].data;
+          assert.equal(readoptedId, id);
+          await request(server)
+            .post(`/api/v2/subcontrollers/${id}/esp32/provisioned`)
+            .send({ apPassword })
+            .expect(200);
+
+          const subcontrollers = app.get("sprootDB").subcontrollers;
+          assert.equal(await subcontrollers.promotePendingDeviceKeyAsync(id, key), 1);
+          const row = (await subcontrollers.getAllAsync()).find(
+            (device: { id: number }) => device.id === id,
+          );
+          assert.deepInclude(row, {
+            deviceKey: key,
+            pendingDeviceKey: null,
+            hotspotPassword: apPassword,
+            pendingHotspotPassword: null,
+          });
+        } finally {
+          await request(server).delete(`/api/v2/subcontrollers/${id}`).expect(200);
+        }
       });
     });
 

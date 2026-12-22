@@ -200,14 +200,14 @@ describe("SettingsRepository", () => {
   describe("secret settings", () => {
     let savedSecret: string | undefined;
     before(() => {
-      savedSecret = process.env["JWT_SECRET"];
-      process.env["JWT_SECRET"] = "settings test secret";
+      savedSecret = process.env["ENCRYPTION_KEY"];
+      process.env["ENCRYPTION_KEY"] = "settings test secret";
     });
     after(() => {
       if (savedSecret === undefined) {
-        delete process.env["JWT_SECRET"];
+        delete process.env["ENCRYPTION_KEY"];
       } else {
-        process.env["JWT_SECRET"] = savedSecret;
+        process.env["ENCRYPTION_KEY"] = savedSecret;
       }
     });
 
@@ -219,7 +219,7 @@ describe("SettingsRepository", () => {
 
       const stored = JSON.parse(knex("settings").insert.firstCall.args[0].value) as string;
       assert.notInclude(stored, "secret");
-      assert.equal(decrypt(stored, process.env["JWT_SECRET"]!), "https://hc-ping.com/secret");
+      assert.equal(decrypt(stored, process.env["ENCRYPTION_KEY"]!), "https://hc-ping.com/secret");
 
       const reader = new SettingsRepository(
         createKnexStub([

@@ -60,7 +60,7 @@ Once saved, press the paper plane next to a destination to send it a test messag
 
 Sproot never shows a destination's full address again after you save it, since it usually contains a password or token. The list shows only the service and the start of the address. To change the address, edit the destination and turn on **Replace**.
 
-If a destination shows **Re-enter address**, Sproot can no longer read the address it stored. Addresses are encrypted with the server's `JWT_SECRET`, so this happens when that value changes. Nothing is sent to it until you edit the destination and enter the address again.
+If a destination shows **Re-enter address**, Sproot can no longer read the address it stored. Addresses are encrypted with the server's `ENCRYPTION_KEY`, so this happens when that value changes. Nothing is sent to it until you edit the destination and enter the address again.
 
 ### Pushover
 

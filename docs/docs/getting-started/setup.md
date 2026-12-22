@@ -11,7 +11,7 @@ Once you've grabbed the docker compose file, you should update some of the value
 
 - `x-database-password: &db_password "root"`
 - `x-pgadmin-password: &pgadmin_password "root"`
-- `x-jwt-secret: &jwt_secret "CHANGE ME"`
+- `x-encryption-key: &encryption_key "CHANGE ME"`
 - `x-interservice-authentication-key: &interservice_authentication_key "CHANGE ME"`
 - `x-default-user-name: &default_user_name "dev-test"`
 - `x-default-user-email: &default_user_email "dev-test@example.com"`

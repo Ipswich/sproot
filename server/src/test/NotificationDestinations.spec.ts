@@ -60,7 +60,7 @@ describe("Notification destinations", function () {
     const [row] = await knex("notification_destinations")
       .insert({
         name: "Defaults",
-        apprise_url: encrypt(URL, process.env["JWT_SECRET"]!),
+        apprise_url: encrypt(URL, process.env["ENCRYPTION_KEY"]!),
         scheme: "pover",
       })
       .returning("id");

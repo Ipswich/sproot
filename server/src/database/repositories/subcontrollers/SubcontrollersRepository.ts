@@ -2,6 +2,7 @@ import type { ISubcontrollersRepository } from "./ISubcontrollersRepository";
 import { SDBSubcontroller } from "@sproot/common/database/SDBSubcontroller";
 import { encrypt, decrypt } from "@sproot/common/utility/Crypto";
 import { Knex } from "knex";
+import { getEncryptionKey } from "../../../utils/encryptionKey";
 import { BaseKnexRepository } from "../utils/BaseKnexRepository";
 
 const SECRET_COLUMNS = [
@@ -11,16 +12,20 @@ const SECRET_COLUMNS = [
   "pendingHotspotPassword",
 ] as const;
 
-function secret(): string {
-  return process.env["JWT_SECRET"]!;
-}
-
 function encryptOrNull(value: string | null | undefined): string | null {
-  return value == null ? null : encrypt(value, secret());
+  return value == null ? null : encrypt(value, getEncryptionKey());
 }
 
+/** Decrypts a stored secret, or returns null when there is none or it cannot be decrypted. */
 function decryptOrNull(value: string | null | undefined): string | null {
-  return value == null ? null : decrypt(value, secret());
+  if (value == null) {
+    return null;
+  }
+  try {
+    return decrypt(value, getEncryptionKey());
+  } catch {
+    return null;
+  }
 }
 
 export class SubcontrollersRepository
@@ -84,10 +89,7 @@ export class SubcontrollersRepository
     const [row] = await this.connection("subcontrollers")
       .where("id", id)
       .select("pendingDeviceKey", "pendingHotspotPassword");
-    if (
-      row?.pendingDeviceKey == null ||
-      decrypt(row.pendingDeviceKey, secret()) !== pendingDeviceKey
-    ) {
+    if (row?.pendingDeviceKey == null || decryptOrNull(row.pendingDeviceKey) !== pendingDeviceKey) {
       return 0;
     }
     return this.connection("subcontrollers")
@@ -110,7 +112,7 @@ export class SubcontrollersRepository
       .select("pendingHotspotPassword");
     if (
       row?.pendingHotspotPassword == null ||
-      decrypt(row.pendingHotspotPassword, secret()) !== pendingHotspotPassword
+      decryptOrNull(row.pendingHotspotPassword) !== pendingHotspotPassword
     ) {
       return 0;
     }

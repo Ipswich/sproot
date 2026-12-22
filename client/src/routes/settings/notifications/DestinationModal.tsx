@@ -183,7 +183,7 @@ function DestinationForm({
             {destination.status === "needs_reentry" ? (
               <Alert color="orange" variant="light">
                 This address can no longer be read, so it must be entered again.
-                This happens when JWT_SECRET changes or a backup is restored
+                This happens when ENCRYPTION_KEY changes or a backup is restored
                 onto another install.
               </Alert>
             ) : null}

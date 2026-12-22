@@ -5,6 +5,7 @@ import { SECRET_SETTINGS, SETTINGS } from "./SettingsSchema";
 import { DEFAULTS } from "./SettingsDefaults";
 import { BaseKnexRepository } from "../repositories/utils/BaseKnexRepository";
 import { Knex } from "knex";
+import { getEncryptionKey } from "../../utils/encryptionKey";
 
 interface SettingsRow {
   key: string;
@@ -22,7 +23,7 @@ export class SettingsRepository extends BaseKnexRepository implements ISettingsR
       return value;
     }
     try {
-      return decrypt(value, process.env["JWT_SECRET"]!);
+      return decrypt(value, getEncryptionKey());
     } catch {
       return null;
     }
@@ -30,7 +31,7 @@ export class SettingsRepository extends BaseKnexRepository implements ISettingsR
 
   private encodeValue(value: unknown, key?: string): unknown {
     if (key != null && SECRET_SETTINGS.has(key) && typeof value === "string") {
-      return JSON.stringify(encrypt(value, process.env["JWT_SECRET"]!));
+      return JSON.stringify(encrypt(value, getEncryptionKey()));
     }
     if (value !== null) {
       return typeof value === "string" ? JSON.stringify(value) : value;
