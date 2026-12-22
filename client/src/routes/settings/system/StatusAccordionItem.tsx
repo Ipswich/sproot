@@ -1,8 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
-import { getSystemStatusAsync } from "../../../requests/system";
-import { useEffect } from "react";
-import { Fragment } from "react/jsx-runtime";
-import { Accordion, Group, LoadingOverlay, Table, Title } from "@mantine/core";
+import { Accordion, Group, Table } from "@mantine/core";
+import type { SystemStatus } from "@sproot/system/SystemStatus";
 import {
   IconCpu,
   IconDatabase,
@@ -10,220 +7,111 @@ import {
   IconLibraryPhoto,
   IconStack,
 } from "@tabler/icons-react";
+import { useQuery } from "@tanstack/react-query";
+import type { ReactNode } from "react";
+import PageLoadingOverlay from "../../../components/PageLoadingOverlay";
+import RequestErrorAlert from "../../../components/RequestErrorAlert";
+import { getSystemStatusAsync } from "../../../requests/system";
 import LogStreamWithTerminal from "./LogStreamWithTerminal";
+import SettingsAccordionItem from "./SettingsAccordionItem";
+
+interface StatusSection {
+  title: string;
+  icon: ReactNode;
+  rows: Record<string, ReactNode>;
+}
+
+const amount = (value: number | null | undefined, unit: string) =>
+  `${(value ?? 0).toFixed(2)} ${unit}`;
+
+const getSections = ({
+  process,
+  system,
+  database,
+  timelapse,
+}: SystemStatus): StatusSection[] => [
+  {
+    title: "Process",
+    icon: <IconCpu />,
+    rows: {
+      Uptime: amount(process.uptime / 3600, "hours"),
+      "Memory Usage": amount(process.memoryUsage, "MB"),
+      "Heap Usage": amount(process.heapUsage, "MB"),
+      "CPU Usage": amount(process.cpuUsage, "%"),
+    },
+  },
+  {
+    title: "System",
+    icon: <IconStack />,
+    rows: {
+      "Total Disk Size": amount(system.totalDiskSize / 1024, "GB"),
+      "Free Disk Size": amount(system.freeDiskSize / 1024, "GB"),
+    },
+  },
+  {
+    title: "Database",
+    icon: <IconDatabase />,
+    rows: {
+      "Database Size": amount(database.size, "MB"),
+      "Connections Free": database.connectionsFree,
+      "Connections Used": database.connectionsUsed,
+      "Pending Acquires": database.pendingAcquires,
+      "Pending Creates": database.pendingCreates,
+    },
+  },
+  {
+    title: "Timelapse",
+    icon: <IconLibraryPhoto />,
+    rows: {
+      "Image Count": timelapse.imageCount,
+      "Total Image Size": amount(timelapse.directorySize, "MB"),
+    },
+  },
+];
 
 export default function StatusAccordionItem() {
-  const systemStatusQuery = useQuery({
+  const statusQuery = useQuery({
     queryKey: ["systemStatus"],
-    queryFn: () => {
-      return getSystemStatusAsync();
-    },
+    queryFn: () => getSystemStatusAsync(),
+    refetchInterval: 10000,
   });
 
-  useEffect(() => {
-    const interval = setInterval(() => {
-      systemStatusQuery.refetch();
-    }, 10000);
-
-    return () => clearInterval(interval);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   return (
-    <Fragment>
-      <Accordion.Item value="status">
-        <Accordion.Control>
-          <Group pl={"xl"}>
-            <IconGauge />
-            <Title order={3} fw={450}>
-              Status
-            </Title>
-          </Group>
-        </Accordion.Control>
-        <Accordion.Panel>
-          <Group justify="center">
-            {systemStatusQuery.isLoading && (
-              <LoadingOverlay
-                style={{ height: "100%", pointerEvents: "none" }}
-                visible={systemStatusQuery.isLoading}
-                zIndex={90}
-                overlayProps={{
-                  backgroundOpacity: 0.92,
-                  color: "var(--mantine-color-body)",
-                }}
-                loaderProps={{ color: "teal", type: "bars", size: "lg" }}
-              />
-            )}
-            {systemStatusQuery.isError && <p>Error loading system status.</p>}
-            {systemStatusQuery.data && (
-              <Accordion w="90%" multiple={true}>
-                <Accordion.Item value="process">
-                  <Accordion.Control icon={<IconCpu />}>
-                    Process
-                  </Accordion.Control>
-                  <Accordion.Panel>
-                    <Table
-                      variant="vertical"
-                      layout="fixed"
-                      withTableBorder
-                      highlightOnHover
-                    >
-                      <Table.Tbody>
-                        <Table.Tr>
-                          <Table.Th w={130}>Uptime</Table.Th>
-                          <Table.Td>
-                            {(
-                              systemStatusQuery.data.process.uptime / 3600
-                            ).toFixed(2)}{" "}
-                            hours
-                          </Table.Td>
+    <SettingsAccordionItem value="status" title="Status" icon={<IconGauge />}>
+      <Group justify="center">
+        {statusQuery.isLoading ? <PageLoadingOverlay /> : null}
+        <RequestErrorAlert
+          title="Could not load the system status"
+          error={statusQuery.error}
+        />
+        {statusQuery.data ? (
+          <Accordion w="90%" multiple>
+            {getSections(statusQuery.data).map(({ title, icon, rows }) => (
+              <Accordion.Item key={title} value={title}>
+                <Accordion.Control icon={icon}>{title}</Accordion.Control>
+                <Accordion.Panel>
+                  <Table
+                    variant="vertical"
+                    layout="fixed"
+                    withTableBorder
+                    highlightOnHover
+                  >
+                    <Table.Tbody>
+                      {Object.entries(rows).map(([label, value]) => (
+                        <Table.Tr key={label}>
+                          <Table.Th>{label}</Table.Th>
+                          <Table.Td>{value}</Table.Td>
                         </Table.Tr>
-                        <Table.Tr>
-                          <Table.Th>Memory Usage</Table.Th>
-                          <Table.Td>
-                            {systemStatusQuery.data.process.memoryUsage.toFixed(
-                              2,
-                            )}{" "}
-                            MB
-                          </Table.Td>
-                        </Table.Tr>
-                        <Table.Tr>
-                          <Table.Th>Heap Usage</Table.Th>
-                          <Table.Td>
-                            {systemStatusQuery.data.process.heapUsage.toFixed(
-                              2,
-                            )}{" "}
-                            MB
-                          </Table.Td>
-                        </Table.Tr>
-                        <Table.Tr>
-                          <Table.Th>CPU Usage</Table.Th>
-                          <Table.Td>
-                            {systemStatusQuery.data.process.cpuUsage.toFixed(2)}{" "}
-                            %
-                          </Table.Td>
-                        </Table.Tr>
-                      </Table.Tbody>
-                    </Table>
-                  </Accordion.Panel>
-                </Accordion.Item>
-                <Accordion.Item value="system">
-                  <Accordion.Control icon={<IconStack />}>
-                    System
-                  </Accordion.Control>
-                  <Accordion.Panel>
-                    <Table
-                      variant="vertical"
-                      layout="fixed"
-                      withTableBorder
-                      highlightOnHover
-                    >
-                      <Table.Tbody>
-                        <Table.Tr>
-                          <Table.Th>Total Disk Size</Table.Th>
-                          <Table.Td>
-                            {(
-                              systemStatusQuery.data.system.totalDiskSize / 1024
-                            ).toFixed(2)}{" "}
-                            GB
-                          </Table.Td>
-                        </Table.Tr>
-                        <Table.Tr>
-                          <Table.Th>Free Disk Size</Table.Th>
-                          <Table.Td>
-                            {(
-                              systemStatusQuery.data.system.freeDiskSize / 1024
-                            ).toFixed(2)}{" "}
-                            GB
-                          </Table.Td>
-                        </Table.Tr>
-                      </Table.Tbody>
-                    </Table>
-                  </Accordion.Panel>
-                </Accordion.Item>
-                <Accordion.Item value="database">
-                  <Accordion.Control icon={<IconDatabase />}>
-                    Database
-                  </Accordion.Control>
-                  <Accordion.Panel>
-                    <Table
-                      variant="vertical"
-                      layout="fixed"
-                      withTableBorder
-                      highlightOnHover
-                    >
-                      <Table.Tbody>
-                        <Table.Tr>
-                          <Table.Th>Database Size</Table.Th>
-                          <Table.Td>
-                            {systemStatusQuery.data.database.size.toFixed(2)} MB
-                          </Table.Td>
-                        </Table.Tr>
-                        <Table.Tr>
-                          <Table.Th>Connections Free</Table.Th>
-                          <Table.Td>
-                            {systemStatusQuery.data.database.connectionsFree}
-                          </Table.Td>
-                        </Table.Tr>
-                        <Table.Tr>
-                          <Table.Th>Connections Used</Table.Th>
-                          <Table.Td>
-                            {systemStatusQuery.data.database.connectionsUsed}
-                          </Table.Td>
-                        </Table.Tr>
-                        <Table.Tr>
-                          <Table.Th>Pending Acquires</Table.Th>
-                          <Table.Td>
-                            {systemStatusQuery.data.database.pendingAcquires}
-                          </Table.Td>
-                        </Table.Tr>
-                        <Table.Tr>
-                          <Table.Th>Pending Creates</Table.Th>
-                          <Table.Td>
-                            {systemStatusQuery.data.database.pendingCreates}
-                          </Table.Td>
-                        </Table.Tr>
-                      </Table.Tbody>
-                    </Table>
-                  </Accordion.Panel>
-                </Accordion.Item>
-                <Accordion.Item value="timelapse">
-                  <Accordion.Control icon={<IconLibraryPhoto />}>
-                    Timelapse
-                  </Accordion.Control>
-                  <Accordion.Panel>
-                    <Table
-                      variant="vertical"
-                      layout="fixed"
-                      withTableBorder
-                      highlightOnHover
-                    >
-                      <Table.Tbody>
-                        <Table.Tr>
-                          <Table.Th>Image Count</Table.Th>
-                          <Table.Td>
-                            {systemStatusQuery.data.timelapse.imageCount ?? 0}
-                          </Table.Td>
-                        </Table.Tr>
-                        <Table.Tr>
-                          <Table.Th>Total Image Size</Table.Th>
-                          <Table.Td>
-                            {systemStatusQuery.data.timelapse.directorySize.toFixed(
-                              2,
-                            )}{" "}
-                            MB
-                          </Table.Td>
-                        </Table.Tr>
-                      </Table.Tbody>
-                    </Table>
-                  </Accordion.Panel>
-                </Accordion.Item>
-                <LogStreamWithTerminal />
-              </Accordion>
-            )}
-          </Group>
-        </Accordion.Panel>
-      </Accordion.Item>
-    </Fragment>
+                      ))}
+                    </Table.Tbody>
+                  </Table>
+                </Accordion.Panel>
+              </Accordion.Item>
+            ))}
+            <LogStreamWithTerminal />
+          </Accordion>
+        ) : null}
+      </Group>
+    </SettingsAccordionItem>
   );
 }

@@ -16,7 +16,7 @@ import {
 import { useForm, type UseFormReturnType } from "@mantine/form";
 import { useQuery } from "@tanstack/react-query";
 import { addTimeConditionAsync } from "../../../../requests/automations";
-import { getApplicationSettingsAsync } from "../../../../requests/system";
+import { applicationSettingsQuery } from "../../../../requests/system";
 import ConditionForm, { type ConditionFormProps } from "./ConditionForm";
 import {
   type AnchorType,
@@ -41,10 +41,7 @@ export default function TimeCondition({
   automationId,
   groupType,
 }: ConditionFormProps) {
-  const settingsQuery = useQuery({
-    queryKey: ["applicationSettings"],
-    queryFn: () => getApplicationSettingsAsync(),
-  });
+  const settingsQuery = useQuery(applicationSettingsQuery);
   const latitude = settingsQuery.data?.["system.latitude"] ?? null;
   const longitude = settingsQuery.data?.["system.longitude"] ?? null;
   const dynamicEnabled = latitude !== null && longitude !== null;

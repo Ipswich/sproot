@@ -3,6 +3,7 @@ import { vi } from "vitest";
 export interface ApiRequest {
   method: string;
   path: string;
+  /** The parsed JSON, or the file that was sent. */
   body: unknown;
 }
 
@@ -29,7 +30,8 @@ export function stubApi(responses: Record<string, unknown> = {}) {
       requests.push({
         method,
         path,
-        body: init?.body ? JSON.parse(String(init.body)) : undefined,
+        body:
+          typeof init?.body === "string" ? JSON.parse(init.body) : init?.body,
       });
 
       const failure =
@@ -52,5 +54,6 @@ export function stubApi(responses: Record<string, unknown> = {}) {
     /** The requests that change something, which leaves out every GET. */
     changes: () => requests.filter(({ method }) => method !== "GET"),
     fail: (route: string, failure: ApiFailure) => failures.set(route, failure),
+    stopFailing: (route: string) => failures.delete(route),
   };
 }

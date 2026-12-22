@@ -1,79 +1,59 @@
-import { Fragment } from "react/jsx-runtime";
-import { Stack, Modal, Group, Loader, Accordion } from "@mantine/core";
-import { useEffect, useState } from "react";
+import { Accordion, Group, Loader, Modal, Stack } from "@mantine/core";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { pingAsync } from "../../../requests/system";
-import { useQuery } from "@tanstack/react-query";
+import ApplicationSettingsAccordionItem from "./ApplicationSettingsAccordionItem";
+import BackupsAccordionItem from "./BackupsAccordionItem";
+import CameraSettingsAccordionItem from "./CameraSettingsAccordionItem";
 import RestartButton from "./RestartButton";
 import StatusAccordionItem from "./StatusAccordionItem";
-import BackupsAccordionItem from "./BackupsAccordionItem";
-import ApplicationSettingsAccordionItem from "./ApplicationSettingsAccordionItem";
-import CameraSettingsAccordionItem from "./CameraSettingsAccordionItem";
 
 export default function SystemSettings() {
-  const [serverIsOnline, setServerIsOnline] = useState(true);
-  const pingQuery = useQuery({
+  const queryClient = useQueryClient();
+  const { data: isOnline = true, refetch } = useQuery({
     queryKey: ["ping"],
-    queryFn: () => {
-      return pingAsync();
-    },
+    queryFn: () => pingAsync(),
+    refetchInterval: 2000,
   });
 
-  const updateServerStatusAsync = async () => {
-    const response = await pingQuery.refetch();
-    setServerIsOnline(response.data!);
-  };
-
   useEffect(() => {
-    const interval = setInterval(() => {
-      updateServerStatusAsync();
-    }, 2000);
-
-    return () => clearInterval(interval);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (!isOnline) {
+      return () => {
+        void queryClient.invalidateQueries({
+          predicate: ({ queryKey }) => queryKey[0] !== "ping",
+        });
+      };
+    }
+    return undefined;
+  }, [isOnline, queryClient]);
 
   return (
-    <Fragment>
-      <Stack align="center">
-        {!serverIsOnline ? (
-          <Modal
-            overlayProps={{
-              backgroundOpacity: 0.55,
-              blur: 3,
-            }}
-            centered
-            size="xs"
-            opened={true}
-            onClose={() => {
-              pingQuery.refetch();
-            }}
-            withCloseButton={false}
-          >
-            <Stack justify="center" style={{ textAlign: "center" }}>
-              <h2>Server is offline</h2>
-              {/* <br/> */}
-              <Group justify="center">
-                <Loader color="teal" type="bars" />
-              </Group>
-              <h5>(This will disappear when we're back!) </h5>
-            </Stack>
-          </Modal>
-        ) : (
-          <Fragment>
-            <Accordion
-              w={"100%"}
-              // multiple
-              // defaultValue={["application-settings"]}
-            >
-              <StatusAccordionItem />
-              <ApplicationSettingsAccordionItem />
-              <CameraSettingsAccordionItem />
-              <BackupsAccordionItem />
-            </Accordion>
-            <RestartButton />
-          </Fragment>
-        )}
-      </Stack>
-    </Fragment>
+    <Stack align="center">
+      <Modal
+        overlayProps={{ backgroundOpacity: 0.55, blur: 3 }}
+        centered
+        size="xs"
+        opened={!isOnline}
+        onClose={() => refetch()}
+        withCloseButton={false}
+      >
+        <Stack justify="center" style={{ textAlign: "center" }}>
+          <h2>Server is offline</h2>
+          {/* <br/> */}
+          <Group justify="center">
+            <Loader color="teal" type="bars" />
+          </Group>
+          <h5>(This will disappear when we're back!) </h5>
+        </Stack>
+      </Modal>
+      <Accordion w="100%">
+        {/* Unmounted while offline, since a log stream that the gateway refused does not reconnect by itself. */}
+        {isOnline ? <StatusAccordionItem /> : null}
+        <ApplicationSettingsAccordionItem />
+        <CameraSettingsAccordionItem />
+        <BackupsAccordionItem />
+      </Accordion>
+      <RestartButton />
+    </Stack>
   );
 }

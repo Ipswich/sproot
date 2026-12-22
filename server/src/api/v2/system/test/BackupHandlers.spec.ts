@@ -178,6 +178,16 @@ describe("BackupHandlers.ts", () => {
   });
 
   describe("systemBackupRestoreHandlerAsync", () => {
+    let clock: sinon.SinonFakeTimers;
+
+    beforeEach(() => {
+      clock = sinon.useFakeTimers({ toFake: ["setTimeout"] });
+    });
+
+    afterEach(() => {
+      clock.restore();
+    });
+
     it("should return a 202 when restore is initiated", async () => {
       const sprootDBMock = {
         system: {
@@ -267,7 +277,7 @@ describe("BackupHandlers.ts", () => {
       assert.isTrue(gracefulHaltSpy.notCalled);
     });
 
-    it("should invoke the restore after shutdown with a validated backup", async () => {
+    it("should shut down and restore a validated backup once the response had time to be sent", async () => {
       const sprootDBMock = {
         system: {
           validateBackupArchiveAsync: sinon.stub().resolves(),
@@ -301,6 +311,8 @@ describe("BackupHandlers.ts", () => {
         },
       }) as unknown as Request;
       const result = (await systemBackupRestoreHandlerAsync(request, response)) as SuccessResponse;
+      assert.isTrue(sprootDBMock.system.swapRestoreDatabaseAsync.notCalled);
+      clock.tick(3000);
       await new Promise((resolve) => setImmediate(resolve));
       assert.equal(result.statusCode, 202);
       assert.equal(result.timestamp, response.locals["defaultProperties"]["timestamp"]);
@@ -335,6 +347,7 @@ describe("BackupHandlers.ts", () => {
         const response = { locals: { defaultProperties: {} } } as unknown as Response;
         try {
           await systemBackupRestoreHandlerAsync(request, response);
+          clock.tick(3000);
           await afterHalt!();
 
           assert.deepEqual(

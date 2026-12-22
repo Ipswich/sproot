@@ -33,7 +33,7 @@ export function getErrorMessage(
 
 /**
  * Sends a request to a path under `/api/v2` and returns its `content.data`, or throws an `ApiError` with the
- * server's error details.
+ * server's error details. The body is sent as JSON, or as it is when it is a file.
  */
 export async function requestAsync<T>(
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
@@ -41,10 +41,14 @@ export async function requestAsync<T>(
   fallbackMessage: string,
   body?: unknown,
 ): Promise<T> {
+  const isFile = body instanceof Blob;
+  const contentType = isFile ? "application/octet-stream" : "application/json";
   const response = await fetch(`${SERVER_URL}/api/v2${path}`, {
     method,
-    headers: body === undefined ? {} : { "Content-Type": "application/json" },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    headers: body === undefined ? {} : { "Content-Type": contentType },
+    ...(body === undefined
+      ? {}
+      : { body: isFile ? body : JSON.stringify(body) }),
     mode: "cors",
   });
 

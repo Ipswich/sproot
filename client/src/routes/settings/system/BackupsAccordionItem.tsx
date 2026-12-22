@@ -1,255 +1,183 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
 import {
-  getBackupsListAsync,
-  downloadBackupAsync,
-  createBackupAsync,
-  getBackupCreationStatusAsync,
-  uploadAndRestoreBackupAsync,
-} from "../../../requests/system";
-
-import {
-  Text,
   Button,
+  FileInput,
+  Group,
   Paper,
   ScrollArea,
   Stack,
-  Title,
   Table,
-  FileInput,
-  Accordion,
-  Group,
-  Modal,
-  LoadingOverlay,
+  Text,
 } from "@mantine/core";
-import { useState, Fragment, useEffect } from "react";
-import { IconDatabaseExport } from "@tabler/icons-react";
 import { useDisclosure } from "@mantine/hooks";
+import { IconDatabaseExport } from "@tabler/icons-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import ConfirmModal from "../../../components/ConfirmModal";
+import PageLoadingOverlay from "../../../components/PageLoadingOverlay";
+import RequestErrorAlert from "../../../components/RequestErrorAlert";
+import {
+  createBackupAsync,
+  downloadBackup,
+  getBackupCreationStatusAsync,
+  getBackupsListAsync,
+  uploadAndRestoreBackupAsync,
+} from "../../../requests/system";
+import SettingsAccordionItem from "./SettingsAccordionItem";
+
+const LIST_KEY = ["backupsList"];
+const CREATION_STATUS_KEY = ["backupCreationStatus"];
 
 export default function BackupsAccordionItem() {
-  const [downloadFile, setDownloadFile] = useState<string | null>(null);
-  const [uploadFile, setUploadFile] = useState<File | null>(null);
+  return (
+    <SettingsAccordionItem
+      value="backups"
+      title="Backups"
+      icon={<IconDatabaseExport />}
+    >
+      <Group justify="center">
+        <Paper radius="sm" withBorder p="sm" w="90%" mt="md">
+          <Stack justify="space-evenly">
+            <DownloadBackup />
+            <CreateBackup />
+            <RestoreBackup />
+          </Stack>
+        </Paper>
+      </Group>
+    </SettingsAccordionItem>
+  );
+}
 
-  const [
-    uploadWarning,
-    { open: openUploadWarning, close: closeUploadWarning },
-  ] = useDisclosure(false);
+function DownloadBackup() {
+  const [selected, setSelected] = useState<string | null>(null);
+  const backupsQuery = useQuery({
+    queryKey: LIST_KEY,
+    queryFn: () => getBackupsListAsync(),
+  });
+  const backups = backupsQuery.data ?? [];
 
-  const backupsListQuery = useQuery({
-    queryKey: ["backupsList"],
-    queryFn: () => {
-      return getBackupsListAsync();
-    },
+  return (
+    <>
+      {backupsQuery.isLoading ? <PageLoadingOverlay /> : null}
+      <RequestErrorAlert
+        title="Could not load the backups"
+        error={backupsQuery.error}
+      />
+      <ScrollArea.Autosize mah={240}>
+        {backups.length > 0 ? (
+          <Table verticalSpacing="sm" fz="0.9rem" highlightOnHover>
+            <Table.Tbody>
+              {backups.map((name) => (
+                <Table.Tr
+                  key={name}
+                  onClick={() => setSelected(name)}
+                  style={{
+                    cursor: "pointer",
+                    background:
+                      selected === name ? "rgba(34,139,230,0.08)" : undefined,
+                  }}
+                >
+                  <Table.Td p={8} ta="center" title={name}>
+                    <Text size="sm" truncate>
+                      {name}
+                    </Text>
+                  </Table.Td>
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          </Table>
+        ) : backupsQuery.isSuccess ? (
+          <Text size="sm">No backups found.</Text>
+        ) : null}
+      </ScrollArea.Autosize>
+      <Button
+        variant="light"
+        disabled={!selected}
+        mt="md"
+        onClick={() => selected && downloadBackup(selected)}
+      >
+        Download
+      </Button>
+    </>
+  );
+}
+
+function CreateBackup() {
+  const queryClient = useQueryClient();
+  const statusQuery = useQuery({
+    queryKey: CREATION_STATUS_KEY,
+    queryFn: () => getBackupCreationStatusAsync(),
+    refetchInterval: ({ state }) =>
+      state.data?.isGeneratingBackup ? 2000 : false,
+  });
+  const isGenerating = statusQuery.data?.isGeneratingBackup === true;
+  const create = useMutation({
+    mutationFn: () => createBackupAsync(),
+    onSuccess: () =>
+      Promise.all(
+        [CREATION_STATUS_KEY, LIST_KEY].map((queryKey) =>
+          queryClient.invalidateQueries({ queryKey }),
+        ),
+      ),
   });
 
-  const [isBackupPollingEnabled, setIsBackupPollingEnabled] = useState(false);
-
-  const backupsCreationStatusQuery = useQuery({
-    queryKey: ["backupCreationStatus"],
-    queryFn: async () => {
-      return await getBackupCreationStatusAsync();
-    },
-    // run once on first mount, and enable repeating polls only when flag is true
-    enabled: true,
-    refetchInterval: isBackupPollingEnabled ? 2000 : false,
-  });
-
-  // stop polling automatically when generation finished
   useEffect(() => {
-    if (!backupsCreationStatusQuery.data?.isGeneratingBackup) {
-      setIsBackupPollingEnabled(false);
-      backupsListQuery.refetch();
+    if (!isGenerating) {
+      return undefined;
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [backupsCreationStatusQuery.data?.isGeneratingBackup]);
+    return () => {
+      void queryClient.invalidateQueries({ queryKey: LIST_KEY });
+    };
+  }, [isGenerating, queryClient]);
 
-  const createBackupMutation = useMutation({
+  return (
+    <>
+      <Button
+        variant="light"
+        color="green"
+        loading={isGenerating || create.isPending}
+        onClick={() => create.mutate()}
+      >
+        Create
+      </Button>
+      <RequestErrorAlert
+        title="Could not create a backup"
+        error={create.error}
+      />
+    </>
+  );
+}
+
+function RestoreBackup() {
+  const [file, setFile] = useState<File | null>(null);
+  const [opened, confirmation] = useDisclosure(false);
+  const restore = useMutation({
     mutationFn: async () => {
-      return await createBackupAsync();
+      if (file) {
+        await uploadAndRestoreBackupAsync(file);
+      }
     },
+    onSuccess: () => setFile(null),
   });
 
   return (
-    <Fragment>
-      <Modal
-        radius="md"
-        overlayProps={{
-          backgroundOpacity: 0.55,
-          blur: 3,
-        }}
-        scrollAreaComponent={ScrollArea.Autosize}
-        centered
+    <>
+      <ConfirmModal
         title="Restore from backup?"
-        opened={uploadWarning}
-        onClose={closeUploadWarning}
-      >
-        <Group mt="md" justify="space-between">
-          <Button variant="light" color="red" onClick={closeUploadWarning}>
-            Cancel
-          </Button>
-          <Button
-            variant="light"
-            color="grape"
-            onClick={async () => {
-              if (!uploadFile) return;
-              try {
-                await uploadAndRestoreBackupAsync(uploadFile);
-                await backupsListQuery.refetch();
-                setUploadFile(null);
-                const input = document.getElementById(
-                  "backup-upload-input",
-                ) as HTMLInputElement | null;
-                if (input) input.value = "";
-              } catch (err) {
-                console.error("Upload failed:", err);
-              }
-              closeUploadWarning();
-            }}
-          >
-            Confirm
-          </Button>
-        </Group>
-      </Modal>
-      <Accordion.Item value="backups">
-        <Accordion.Control>
-          <Group pl="xl">
-            <IconDatabaseExport />
-            <Title order={3} fw={450}>
-              Backups
-            </Title>
-          </Group>
-        </Accordion.Control>
-        <Accordion.Panel>
-          <Group justify="center">
-            {backupsListQuery.isLoading && (
-              <LoadingOverlay
-                style={{ height: "100%", pointerEvents: "none" }}
-                visible={backupsListQuery.isLoading}
-                zIndex={90}
-                overlayProps={{
-                  backgroundOpacity: 0.92,
-                  color: "var(--mantine-color-body)",
-                }}
-                loaderProps={{ color: "teal", type: "bars", size: "lg" }}
-              />
-            )}
-            {backupsListQuery.isError && <p>Error loading backups list.</p>}
-            <Paper
-              radius="sm"
-              withBorder
-              p="sm"
-              w={"90%"}
-              style={{ marginTop: 16 }}
-            >
-              <Stack justify="space-evenly">
-                <ScrollArea.Autosize mah={"240px"}>
-                  {backupsListQuery.data && backupsListQuery.data.length > 0 ? (
-                    <Table
-                      verticalSpacing="sm"
-                      style={{ width: "100%", fontSize: "0.9rem" }}
-                      highlightOnHover
-                    >
-                      <Table.Tbody>
-                        {backupsListQuery.data.map((name: string) => (
-                          <Table.Tr
-                            key={name}
-                            onClick={() => setDownloadFile(name)}
-                            style={{
-                              cursor: "pointer",
-                              background:
-                                downloadFile === name
-                                  ? "rgba(34,139,230,0.08)"
-                                  : undefined,
-                            }}
-                          >
-                            <Table.Td
-                              p={8}
-                              maw={"100%"}
-                              align="center"
-                              style={{
-                                overflow: "hidden",
-                                textOverflow: "ellipsis",
-                                whiteSpace: "nowrap",
-                              }}
-                              title={name}
-                            >
-                              <Text size="sm">{name}</Text>
-                            </Table.Td>
-                          </Table.Tr>
-                        ))}
-                      </Table.Tbody>
-                    </Table>
-                  ) : (
-                    <Text size="sm">No backups found.</Text>
-                  )}
-                </ScrollArea.Autosize>
-                <Button
-                  variant="light"
-                  disabled={!downloadFile}
-                  mt="md"
-                  onClick={async () => {
-                    if (downloadFile) {
-                      try {
-                        await downloadBackupAsync(downloadFile);
-                      } catch (error) {
-                        console.error("Failed to download backup:", error);
-                      }
-                    }
-                  }}
-                >
-                  Download
-                </Button>
-                <Button
-                  variant="light"
-                  color="green"
-                  disabled={
-                    backupsCreationStatusQuery.data?.isGeneratingBackup === true
-                  }
-                  loading={
-                    backupsCreationStatusQuery.data?.isGeneratingBackup === true
-                  }
-                  onClick={async () => {
-                    createBackupMutation.mutate();
-                    await backupsCreationStatusQuery.refetch();
-                    setIsBackupPollingEnabled(true);
-                  }}
-                >
-                  Create
-                </Button>
-                <input
-                  id="backup-upload-input"
-                  type="file"
-                  style={{ display: "none" }}
-                  onChange={(e) => {
-                    const file = (e.target as HTMLInputElement).files?.[0];
-                    setUploadFile(file ? file : null);
-                  }}
-                />
-                <Stack>
-                  <FileInput
-                    placeholder="Select restore file"
-                    label="Restore"
-                    onChange={(file: File | null) => setUploadFile(file)}
-                    clearable
-                    accept="*/*"
-                  />
-                  <div style={{ display: "flex", gap: 8 }}>
-                    <Button
-                      color="grape"
-                      disabled={!uploadFile}
-                      w={"100%"}
-                      onClick={async () => {
-                        openUploadWarning();
-                      }}
-                    >
-                      Upload
-                    </Button>
-                  </div>
-                </Stack>
-              </Stack>
-            </Paper>
-          </Group>
-        </Accordion.Panel>
-      </Accordion.Item>
-    </Fragment>
+        errorTitle="Could not restore the backup"
+        opened={opened}
+        mutation={restore}
+        onClose={confirmation.close}
+      />
+      <FileInput
+        placeholder="Select restore file"
+        label="Restore"
+        value={file}
+        onChange={setFile}
+        clearable
+      />
+      <Button color="grape" disabled={!file} onClick={confirmation.open}>
+        Upload
+      </Button>
+    </>
   );
 }

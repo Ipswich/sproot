@@ -16,7 +16,7 @@ import { IconDeviceFloppy } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ApplicationSettings,
-  getApplicationSettingsAsync,
+  applicationSettingsQuery,
   patchApplicationSettingsAsync,
 } from "../../../requests/system";
 
@@ -74,10 +74,7 @@ function pick(settings: ApplicationSettings): NotificationSettings {
 }
 
 export default function NotificationPreferencesPanel() {
-  const settingsQuery = useQuery({
-    queryKey: ["applicationSettings"],
-    queryFn: () => getApplicationSettingsAsync(),
-  });
+  const settingsQuery = useQuery(applicationSettingsQuery);
   return settingsQuery.data == null ? (
     <Paper withBorder shadow="xs" radius="lg" p="lg">
       <Text c={settingsQuery.isError ? "red" : "dimmed"} size="sm">
@@ -125,7 +122,7 @@ function PreferencesForm({ saved }: { saved: NotificationSettings }) {
     onSuccess: async () => {
       setMessage({ ok: true, text: "Notification settings saved." });
       await queryClient.invalidateQueries({
-        queryKey: ["applicationSettings"],
+        queryKey: applicationSettingsQuery.queryKey,
       });
     },
     onError: (error) =>

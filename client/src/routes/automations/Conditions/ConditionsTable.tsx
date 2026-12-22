@@ -26,7 +26,7 @@ import {
   deleteWeekdayConditionAsync,
   getConditionsAsync,
 } from "../../../requests/automations";
-import { getApplicationSettingsAsync } from "../../../requests/system";
+import { applicationSettingsQuery } from "../../../requests/system";
 import RequestErrorAlert from "../../../components/RequestErrorAlert";
 import DeletablesTable from "../../common/DeletablesTable";
 import BuilderToggleIcon from "../BuilderToggleIcon";
@@ -115,10 +115,7 @@ export default function ConditionsTable({
 }: ConditionsTableProps) {
   const [addNewConditionOpened, { toggle: toggleAddNewCondition }] =
     useDisclosure(false);
-  const settingsQuery = useQuery({
-    queryKey: ["applicationSettings"],
-    queryFn: () => getApplicationSettingsAsync(),
-  });
+  const settingsQuery = useQuery(applicationSettingsQuery);
   const solarLunarTimes = useSolarLunarTimes(
     settingsQuery.data?.["system.latitude"] ?? null,
     settingsQuery.data?.["system.longitude"] ?? null,

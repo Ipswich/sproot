@@ -103,8 +103,10 @@ export async function systemBackupRestoreHandlerAsync(
     };
   }
 
-  try {
-    request.app.get("gracefulHaltAsync")(async (): Promise<void> => {
+  logger.info("Backup restore queued! System is restarting in 3 seconds.");
+  // Halting drops every open connection, so the response has to be sent first.
+  setTimeout(() => {
+    void request.app.get("gracefulHaltAsync")(async (): Promise<void> => {
       logger.info(`Restoring from backup file ${tempFile}`);
       const restored = await Backups.restoreAsync(tempFile, systemRepository, logger);
       if (restored) {
@@ -113,23 +115,13 @@ export async function systemBackupRestoreHandlerAsync(
         logger.warn(`Restore failed! System exiting now!`);
       }
     });
+  }, 3000);
 
-    return {
-      statusCode: 202,
-      content: { data: "Backup restore queued." },
-      ...response.locals["defaultProperties"],
-    };
-  } catch (err) {
-    return {
-      statusCode: 400,
-      error: {
-        name: "Bad Request",
-        url: request.originalUrl,
-        details: [`Invalid backup file: ${(err as Error).message}`],
-      },
-      ...response.locals["defaultProperties"],
-    };
-  }
+  return {
+    statusCode: 202,
+    content: { data: "Backup restore queued." },
+    ...response.locals["defaultProperties"],
+  };
 }
 
 export async function systemBackupCreateHandlerAsync(

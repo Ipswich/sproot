@@ -1,61 +1,30 @@
-import { Button, rem, Modal, Group } from "@mantine/core";
+import { Button, rem } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
-import { powerOffAsync } from "../../../requests/system";
 import { useMutation } from "@tanstack/react-query";
-import { Fragment } from "react/jsx-runtime";
+import ConfirmModal from "../../../components/ConfirmModal";
+import { powerOffAsync } from "../../../requests/system";
 
 export default function RestartButton() {
-  const powerOffQuery = useMutation({
-    mutationFn: () => {
-      return powerOffAsync();
-    },
-  });
-
-  const [
-    confirmModalOpened,
-    { open: openConfirmModal, close: closeConfirmModal },
-  ] = useDisclosure(false);
+  const [opened, confirmation] = useDisclosure(false);
+  const restart = useMutation({ mutationFn: () => powerOffAsync() });
 
   return (
-    <Fragment>
+    <>
       <Button
         variant="light"
         size="xl"
         w={rem(300)}
-        onClick={() => {
-          openConfirmModal();
-        }}
+        onClick={confirmation.open}
       >
         Restart
       </Button>
-
-      <Modal
-        overlayProps={{
-          backgroundOpacity: 0.55,
-          blur: 3,
-        }}
-        centered
-        size="xs"
-        opened={confirmModalOpened}
-        onClose={closeConfirmModal}
+      <ConfirmModal
         title="Restart System?"
-      >
-        <Group justify="space-between">
-          <Button onClick={closeConfirmModal} color="red">
-            Cancel
-          </Button>
-          <Button
-            color="grape"
-            loading={powerOffQuery.isPending}
-            onClick={() => {
-              closeConfirmModal();
-              powerOffQuery.mutate();
-            }}
-          >
-            Confirm
-          </Button>
-        </Group>
-      </Modal>
-    </Fragment>
+        errorTitle="Could not restart"
+        opened={opened}
+        mutation={restart}
+        onClose={confirmation.close}
+      />
+    </>
   );
 }
