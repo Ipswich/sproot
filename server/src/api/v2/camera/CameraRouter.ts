@@ -19,6 +19,7 @@ import {
 import {
   getTimelapseArchiveAsync,
   getTimelapseDaysAsync,
+  getTimelapseDayVideoAsync,
   getTimelapseVideoAsync,
 } from "./handlers/TimelapseHandlers";
 
@@ -88,6 +89,10 @@ router.get("/:cameraId/timelapse/video", async (req: Request, res: Response) => 
 
 router.get("/:cameraId/timelapse/days", async (req: Request, res: Response) => {
   await getTimelapseDaysAsync(req, res);
+});
+
+router.get("/:cameraId/timelapse/days/:day/video", async (req: Request, res: Response) => {
+  await getTimelapseDayVideoAsync(req, res);
 });
 
 router.delete(

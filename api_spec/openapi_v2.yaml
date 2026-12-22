@@ -10310,6 +10310,106 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /api/v2/camera/{cameraId}/timelapse/days/{day}/video:
+    get:
+      x-minimum-role: viewer
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Camera"
+      summary: Play one day's timelapse video.
+      description: >
+        Sends the finished video of one day, for playing in a browser. Accepts a `Range` header, which
+        players use to seek.
+      parameters:
+        - in: path
+          name: cameraId
+          required: true
+          description: "Camera Id"
+          schema:
+            type: integer
+            minimum: 1
+        - in: path
+          name: day
+          required: true
+          description: "The day (YYYY-MM-DD), as listed by `/api/v2/camera/{cameraId}/timelapse/days`."
+          schema:
+            type: string
+            pattern: '^\d{4}-\d{2}-\d{2}$'
+            example: "2026-03-01"
+        - in: header
+          name: Range
+          required: false
+          description: "The part of the video to send."
+          schema:
+            type: string
+            example: "bytes=0-1023"
+      responses:
+        200:
+          description: "Success"
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          content:
+            video/mp4:
+              schema:
+                type: string
+                format: binary
+        206:
+          description: "The requested part of the video"
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            Content-Range:
+              description: "The part of the video that was sent, and its full size."
+              schema:
+                type: string
+                example: "bytes 0-1023/4096"
+          content:
+            video/mp4:
+              schema:
+                type: string
+                format: binary
+        400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Bad request"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        403:
+          $ref: "#/components/responses/Forbidden"
+        404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "No such camera, or the day has no finished video"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        416:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "The requested range is outside the video"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        500:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Internal server error"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /api/v2/camera/test/latest-image:
     get:
       x-minimum-role: admin

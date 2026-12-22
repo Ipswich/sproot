@@ -84,12 +84,13 @@ There's also a button labeled `Clear Timelapse Images` that will delete all of y
 <p style={{ textAlign: 'center' }}>
   <img src="/docs/img/LiveView.png" alt="Live View" style={{ width: '30%', maxWidth: '100%', height: 'auto' }} />
 </p>
-Navigate to the `Live View` tab from the navbar. There will be a dropdown where you can navigate between any cameras you've configured. Below the view port of your lovely camera, you'll find a section labeled with your camera's name and `Timelapse`. Click `Download Video` to get a video of your timelapse, or `Download Images` to get an archive of the images themselves. Pick a range of `Dates` first to only get those days.
+Navigate to the `Live View` tab from the navbar. There will be a dropdown where you can navigate between any cameras you've configured. Below the view port of your lovely camera, you'll find a section labeled with your camera's name and `Timelapse`. Click `Watch Video` to play your timelapse right there, `Download Video` to get a video of your timelapse, or `Download Images` to get an archive of the images themselves. Pick a range of `Dates` first to only watch or get those days.
 
 ### Videos
 
 Sproot makes a video for each day shortly after your timelapse's end time, and joins the days you've picked when you download them. If your timelapse runs all day, each day's video is made after midnight.
 
+- `Watch Video` plays the days you've picked one after another. Use the arrows under the video to skip between days.
 - The current day isn't included until it's finished. The text under the buttons tells you how many days are ready.
 - If you already have images from before Sproot made videos, it'll work through them one day at a time, newest first. On a Raspberry Pi, expect this to take about a minute for every 200 images.
 - Videos play at 30 images per second, and are at most 1920x1080.

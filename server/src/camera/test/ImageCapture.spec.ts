@@ -13,6 +13,7 @@ import {
   getCameraLatestImagePath,
   getCameraTimelapseDayDirectory,
   getCameraTimelapseDirectory,
+  getCameraVideoDirectory,
 } from "../CameraPaths";
 import { CAMERA_IMAGE_CAPTURES_METRIC } from "../../telemetry/Metrics";
 import { InMemoryTelemetry } from "../../telemetry/test/InMemoryTelemetry";
@@ -306,6 +307,25 @@ describe("ImageCapture.ts tests", () => {
       assert.strictEqual(await clear, true);
 
       assert.deepStrictEqual(await imageCapture.openTimelapseArchiveAsync(), { status: "empty" });
+    });
+
+    it("finds a day's finished video, but not while the day still gets images", async () => {
+      const day = "2026-03-01";
+      await addImageAsync("a.jpg", "1234");
+      const video = path.resolve(getCameraVideoDirectory(1), `${day}.mp4`);
+      await fs.promises.mkdir(path.dirname(video), { recursive: true });
+      await fs.promises.writeFile(video, "video");
+      const { mtime } = await fs.promises.stat(getCameraTimelapseDayDirectory(1, day));
+      await fs.promises.utimes(video, mtime, mtime);
+
+      assert.strictEqual(await imageCapture.getTimelapseDayVideoPathAsync(day), video);
+
+      const openDay = sinon.stub(imageCapture, "getOpenTimelapseDay").returns(day);
+      try {
+        assert.strictEqual(await imageCapture.getTimelapseDayVideoPathAsync(day), null);
+      } finally {
+        openDay.restore();
+      }
     });
 
     it("can clear images again after clearing fails", async () => {

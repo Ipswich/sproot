@@ -591,6 +591,64 @@ describe("API Tests", function () {
       });
     });
 
+    describe("Day video", () => {
+      describe("GET", () => {
+        const day = "2026-03-01";
+        const dayVideoUrl = `/api/v2/camera/1/timelapse/days/${day}/video`;
+        const imageDirectory = `images/1/timelapse/${day}`;
+        const videoPath = `images/1/videos/${day}.mp4`;
+
+        beforeEach(async () => {
+          await fs.promises.mkdir(imageDirectory, { recursive: true });
+          await fs.promises.mkdir("images/1/videos", { recursive: true });
+          await fs.promises.writeFile(`${imageDirectory}/a.jpg`, "image");
+          await fs.promises.writeFile(videoPath, "0123456789");
+          const { mtime } = await fs.promises.stat(imageDirectory);
+          await fs.promises.utimes(videoPath, mtime, mtime);
+        });
+        afterEach(async () => {
+          await fs.promises.rm(imageDirectory, { recursive: true, force: true });
+          await fs.promises.rm(videoPath, { force: true });
+        });
+
+        it("should return 200 and the video of the day", async () => {
+          const response = await request(server)
+            .get(dayVideoUrl)
+            .expect(200)
+            .expect("Content-Type", "video/mp4");
+
+          validateRequestIdHeader(response);
+          assert.equal((response.body as Buffer).toString(), "0123456789");
+        });
+
+        it("should return 206 and the requested part of the video", async () => {
+          const response = await request(server)
+            .get(dayVideoUrl)
+            .set("Range", "bytes=0-3")
+            .expect(206)
+            .expect("Content-Range", "bytes 0-3/10");
+
+          assert.equal((response.body as Buffer).toString(), "0123");
+        });
+
+        it("should return 416 when the requested part is outside the video", async () => {
+          await request(server).get(dayVideoUrl).set("Range", "bytes=50-60").expect(416);
+        });
+
+        it("should return 400 for an invalid camera or day", async () => {
+          await request(server).get(`/api/v2/camera/zero/timelapse/days/${day}/video`).expect(400);
+          await request(server).get("/api/v2/camera/1/timelapse/days/2026-02-30/video").expect(400);
+        });
+
+        it("should return 404 for an unknown camera or a day without a video", async () => {
+          await request(server)
+            .get(`/api/v2/camera/999999/timelapse/days/${day}/video`)
+            .expect(404);
+          await request(server).get("/api/v2/camera/1/timelapse/days/1999-01-01/video").expect(404);
+        });
+      });
+    });
+
     describe("Clear All Images", () => {
       describe("DELETE", () => {
         it("should return 200 and clear all timelapse images", async () => {

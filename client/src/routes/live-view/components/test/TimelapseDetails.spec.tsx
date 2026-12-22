@@ -1,5 +1,5 @@
 import type { SDBCameraSettings } from "@sproot/database/SDBCameraSettings";
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { stubApi } from "../../../../test/api";
@@ -24,6 +24,7 @@ function renderDetails(camera = CAMERA) {
   return { api, user: userEvent.setup() };
 }
 
+const player = () => document.querySelector("video");
 const downloadFrame = () => document.querySelector("iframe");
 
 describe("TimelapseDetails", () => {
@@ -66,6 +67,38 @@ describe("TimelapseDetails", () => {
     expect(downloadFrame()?.src).toMatch(
       /\/timelapse\/video\?from=2026-03-11&to=2026-03-12$/,
     );
+  });
+
+  it("plays only the picked days, once asked to", async () => {
+    const { user } = renderDetails();
+    const watch = await screen.findByRole("button", { name: "Watch Video" });
+    await waitFor(() => expect(watch).toBeEnabled());
+    expect(player()).toBeNull();
+
+    await user.click(watch);
+    expect(player()?.src).toMatch(/\/timelapse\/days\/2026-03-10\/video$/);
+    expect(screen.getByText("10 March 2026 (1 of 2)")).toBeVisible();
+
+    await user.click(screen.getByLabelText("Dates"));
+    await user.click(
+      await screen.findByRole("button", { name: "11 March 2026" }),
+    );
+    await user.click(
+      await screen.findByRole("button", { name: "12 March 2026" }),
+    );
+    expect(player()?.src).toMatch(/\/timelapse\/days\/2026-03-12\/video$/);
+
+    await user.click(screen.getByRole("button", { name: "Hide Video" }));
+    expect(player()).toBeNull();
+  });
+
+  it("cannot play when no day has a video", async () => {
+    stubApi({
+      "GET /camera/1/timelapse/days": [{ day: "2026-03-11", video: "pending" }],
+    });
+    renderWithProviders(<TimelapseDetails camera={CAMERA} />);
+    await screen.findByText(/Video ready for 0 of 1 day/);
+    expect(screen.getByRole("button", { name: "Watch Video" })).toBeDisabled();
   });
 
   it("says why a download was refused", async () => {

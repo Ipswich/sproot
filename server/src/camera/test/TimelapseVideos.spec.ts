@@ -119,6 +119,21 @@ describe("TimelapseVideos.ts tests", function () {
     assert.isTrue(video.equals(Buffer.concat(images)));
   });
 
+  it("finds a day's video only when it is finished and up to date", async function () {
+    addVideoOf("2026-03-01", "video");
+    addImage("2026-03-02", "a.jpg");
+    const video = path.resolve(directory(), "2026-03-01.mp4");
+
+    assert.equal(await videos.getReadyVideoPathAsync("2026-03-01", null), video);
+    assert.isNull(await videos.getReadyVideoPathAsync("2026-03-01", "2026-03-01"));
+    assert.isNull(await videos.getReadyVideoPathAsync("2026-03-02", null));
+    assert.isNull(await videos.getReadyVideoPathAsync("2026-03-03", null));
+
+    const later = new Date(Date.now() + 60_000);
+    fs.utimesSync(getCameraTimelapseDayDirectory(1, "2026-03-01"), later, later);
+    assert.isNull(await videos.getReadyVideoPathAsync("2026-03-01", null));
+  });
+
   it("encodes without B-frames, which would make a very short day impossible to join", async function () {
     addImage("2026-03-01", "a.jpg");
 

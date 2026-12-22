@@ -90,6 +90,8 @@ To dig into a slow request or a failure, open **Explore** in Grafana, choose the
 
 The **Backup size**, **Backup generation time** and **Time since last backup** panels, in the same section as the database, cover both nightly backups and ones you create yourself.
 
+The **Timelapse images** and **Timelapse image size** panels, in the same section, show how many timelapse images Sproot keeps and how much space they use, across all of your cameras. Timelapse videos aren't included.
+
 The **Child processes** section covers the separate programs the server runs, which **Sproot CPU** and **Sproot memory** leave out: `ffmpeg` for timelapse videos, `tar` for timelapse downloads, and `pg_dump`, `pg_restore` and `psql` for backups and restores. It shows how much CPU and memory each uses, how long it runs, and whether it succeeded. The work PostgreSQL does during a backup is in the database's container, so it is not included.
 
 The **Notification deliveries** and **Heartbeat pings** panels, in the automations and scheduled jobs section, show whether notifications reached their destinations and whether Sproot's outside watchdog is being pinged.
@@ -101,6 +103,8 @@ The **Recent startups** table, in the database and storage section, lists each t
 ### Sproot camera
 
 The **Sproot camera** dashboard is the camera service's own view of itself: whether the camera is healthy, how many frames it produces compared with the rate it is set to, how long still images take, how often it stopped responding and was restarted, and how much CPU and memory it uses. Its warnings and errors are listed at the bottom.
+
+If several cameras report to the same backend, each one gets its own row of headline numbers and its own lines in the panels below. Pick one or more from the **Camera** menu at the top to only see those. Cameras are named after their device's host name and port, such as `greenhouse-pi:3002`. To choose a name yourself, add `OTEL_RESOURCE_ATTRIBUTES: "service.instance.id=Greenhouse"` to the camera's `environment` in `docker-compose.yaml`, with a different name for each camera.
 
 The camera produces livestream frames whether or not anyone is watching. The Sproot server reads the livestream over one connection and passes it on to everyone watching, so **Stream connections** is normally 0 or 1; **Open streams** on the server's dashboard counts the viewers.
 

@@ -84,6 +84,13 @@ class TimelapseVideos {
     }
   }
 
+  /** The file of a day's finished video, or null when there is none. */
+  async getReadyVideoPathAsync(day: string, openDay: string | null): Promise<string | null> {
+    return day !== openDay && (await this.#isCurrentAsync(day))
+      ? path.resolve(this.#getVideoPath(day))
+      : null;
+  }
+
   /** Joins the finished videos in the range. Days without one are left out. */
   async openAsync(
     range: TimelapseDateRange,
