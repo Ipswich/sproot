@@ -8,7 +8,6 @@ import { SDBTimeCondition } from "@sproot/database/SDBTimeCondition";
 import { SDBWeekdayCondition } from "@sproot/database/SDBWeekdayCondition";
 import { SDBOutputAction } from "@sproot/database/SDBOutputAction";
 import { ReadingType } from "@sproot/sensors/ReadingType";
-import { SuccessResponse } from "@sproot/common/api/v2/Responses";
 import {
   ConditionGroupType,
   ConditionOperator,
@@ -17,20 +16,10 @@ import { SDBMonthCondition } from "@sproot/database/SDBMonthCondition";
 import { SDBDateRangeCondition } from "@sproot/database/SDBDateRangeCondition";
 import { SDBNotificationAction } from "@sproot/database/SDBNotificationAction";
 import type { OutputActionPrecedence } from "@sproot/common/automation/OutputActionPrecedence";
-import { SERVER_URL, readDataAsync, requestAsync } from "./api";
+import { requestAsync } from "./api";
 
 export async function getAutomationsAsync(): Promise<IAutomation[]> {
-  const response = await fetch(`${SERVER_URL}/api/v2/automations`, {
-    method: "GET",
-    headers: {},
-    mode: "cors",
-    // credentials: "include",
-  });
-  if (!response.ok) {
-    console.error(`Error fetching automations: ${response}`);
-    return [];
-  }
-  return readDataAsync(response);
+  return requestAsync("GET", "/automations", "Error fetching automations");
 }
 
 export async function addAutomationAsync(
@@ -97,19 +86,11 @@ export async function getConditionsAsync(automationId: number): Promise<{
     oneOf: SDBDateRangeCondition[];
   };
 }> {
-  const response = await fetch(
-    `${SERVER_URL}/api/v2/automations/${automationId}/conditions`,
-    {
-      method: "GET",
-      headers: {},
-      mode: "cors",
-      // credentials: "include",
-    },
+  return requestAsync(
+    "GET",
+    `/automations/${automationId}/conditions`,
+    "Error fetching conditions",
   );
-  if (!response.ok) {
-    console.error(`Error fetching sensor conditions: ${response}`);
-  }
-  return readDataAsync(response);
 }
 
 export async function addSensorConditionAsync(
@@ -297,19 +278,11 @@ export async function deleteDateRangeConditionAsync(
 export async function getOutputActionsByAutomationIdAsync(
   automationId: number,
 ): Promise<SDBOutputAction[]> {
-  const response = await fetch(
-    `${SERVER_URL}/api/v2/output-actions?automationId=${automationId}`,
-    {
-      method: "GET",
-      headers: {},
-      mode: "cors",
-      // credentials: "include",
-    },
+  return requestAsync(
+    "GET",
+    `/output-actions?automationId=${automationId}`,
+    "Error fetching output actions",
   );
-  if (!response.ok) {
-    console.error(`Error fetching output actions: ${response}`);
-  }
-  return readDataAsync(response);
 }
 
 export async function addOutputActionAsync(
@@ -337,19 +310,9 @@ export async function deleteOutputActionAsync(id: number): Promise<void> {
 export async function getNotificationActionsByAutomationIdAsync(
   automationId: number,
 ): Promise<SDBNotificationAction[]> {
-  const response = await fetch(
-    `${SERVER_URL}/api/v2/notification-actions?automationId=${automationId}`,
-    {
-      method: "GET",
-      headers: {},
-      mode: "cors",
-      // credentials: "include",
-    },
+  return requestAsync(
+    "GET",
+    `/notification-actions?automationId=${automationId}`,
+    "Error fetching notification actions",
   );
-  if (!response.ok) {
-    console.error(`Error fetching notification actions: ${response}`);
-    return [];
-  }
-  const deserializedResponse = (await response.json()) as SuccessResponse;
-  return deserializedResponse.content?.data as SDBNotificationAction[];
 }

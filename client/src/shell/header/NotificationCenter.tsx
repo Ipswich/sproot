@@ -5,7 +5,6 @@ import {
   Divider,
   Group,
   Modal,
-  LoadingOverlay,
   Popover,
   ScrollArea,
   Stack,
@@ -13,6 +12,7 @@ import {
   Title,
   UnstyledButton,
 } from "@mantine/core";
+import PageLoadingOverlay from "../../components/PageLoadingOverlay";
 import { IconBell, IconBellRinging, IconX } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
@@ -173,16 +173,7 @@ export default function NotificationCenter() {
             <Divider />
             <ScrollArea.Autosize mah={360} type="scroll">
               {activeNotificationsQuery.isLoading ? (
-                <LoadingOverlay
-                  style={{ height: "100%", pointerEvents: "none" }}
-                  visible={activeNotificationsQuery.isLoading}
-                  zIndex={90}
-                  overlayProps={{
-                    backgroundOpacity: 0.92,
-                    color: "var(--mantine-color-body)",
-                  }}
-                  loaderProps={{ color: "teal", type: "bars", size: "lg" }}
-                />
+                <PageLoadingOverlay />
               ) : activeNotificationsQuery.isError ? (
                 <Text p="sm" c="red">
                   Unable to load notifications.

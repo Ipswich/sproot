@@ -4,7 +4,8 @@ import {
   getOutputActionsByAutomationIdAsync,
   deleteOutputActionAsync,
 } from "../../../requests/automations";
-import { Badge, Stack, Text, LoadingOverlay } from "@mantine/core";
+import { Badge, Stack, Text } from "@mantine/core";
+import PageLoadingOverlay from "../../../components/PageLoadingOverlay";
 import { IOutputBase } from "@sproot/outputs/IOutputBase";
 import { Fragment } from "react/jsx-runtime";
 import RequestErrorAlert from "../../../components/RequestErrorAlert";
@@ -98,23 +99,18 @@ export default function OutputActionsTable({
   return (
     <Fragment>
       {outputActionsQueryFn.isLoading ? (
-        <LoadingOverlay
-          style={{ height: "100%", pointerEvents: "none" }}
-          visible={outputActionsQueryFn.isLoading}
-          zIndex={90}
-          overlayProps={{
-            backgroundOpacity: 0.92,
-            color: "var(--mantine-color-body)",
-          }}
-          loaderProps={{ color: "teal", type: "bars", size: "lg" }}
-        />
+        <PageLoadingOverlay />
       ) : (
         <Stack gap="sm">
           <RequestErrorAlert
             title="Unable to delete action"
             error={deleteOutputActionMutation.error}
           />
-          {outputActionRows.length === 0 ? (
+          <RequestErrorAlert
+            title="Could not load the actions"
+            error={outputActionsQueryFn.error}
+          />
+          {outputActionsQueryFn.isSuccess && outputActionRows.length === 0 ? (
             <Text c="dimmed">None</Text>
           ) : (
             <DeletablesTable

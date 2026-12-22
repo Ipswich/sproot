@@ -1,12 +1,5 @@
-import {
-  ActionIcon,
-  Badge,
-  Group,
-  LoadingOverlay,
-  Paper,
-  Stack,
-  Text,
-} from "@mantine/core";
+import { ActionIcon, Badge, Group, Paper, Stack, Text } from "@mantine/core";
+import PageLoadingOverlay from "../../../components/PageLoadingOverlay";
 import { IconPencil } from "@tabler/icons-react";
 import { SDBNotificationAction } from "@sproot/database/SDBNotificationAction";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -75,16 +68,14 @@ export default function NotificationActionsTable({
   );
 
   if (notificationActionsQuery.isLoading) {
+    return <PageLoadingOverlay />;
+  }
+
+  if (notificationActionsQuery.error) {
     return (
-      <LoadingOverlay
-        style={{ height: "100%", pointerEvents: "none" }}
-        visible
-        zIndex={90}
-        overlayProps={{
-          backgroundOpacity: 0.92,
-          color: "var(--mantine-color-body)",
-        }}
-        loaderProps={{ color: "teal", type: "bars", size: "lg" }}
+      <RequestErrorAlert
+        title="Could not load the actions"
+        error={notificationActionsQuery.error}
       />
     );
   }

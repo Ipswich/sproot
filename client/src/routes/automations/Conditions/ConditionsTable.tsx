@@ -4,7 +4,6 @@ import {
   Button,
   Collapse,
   Group,
-  LoadingOverlay,
   Paper,
   Space,
   Stack,
@@ -12,6 +11,7 @@ import {
   ThemeIcon,
   Title,
 } from "@mantine/core";
+import PageLoadingOverlay from "../../../components/PageLoadingOverlay";
 import { useDisclosure } from "@mantine/hooks";
 import type { ConditionGroupType } from "@sproot/common/automation/ConditionTypes";
 import { IconLogicAnd, IconLogicOr, IconLogicXor } from "@tabler/icons-react";
@@ -142,18 +142,13 @@ export default function ConditionsTable({
   return (
     <Fragment>
       {conditionsQuery.isLoading ? (
-        <LoadingOverlay
-          style={{ height: "100%", pointerEvents: "none" }}
-          visible={conditionsQuery.isLoading}
-          zIndex={90}
-          overlayProps={{
-            backgroundOpacity: 0.92,
-            color: "var(--mantine-color-body)",
-          }}
-          loaderProps={{ color: "teal", type: "bars", size: "lg" }}
-        />
+        <PageLoadingOverlay />
       ) : (
         <Stack gap="xs">
+          <RequestErrorAlert
+            title="Could not load the conditions"
+            error={conditionsQuery.error}
+          />
           <RequestErrorAlert
             title="Unable to delete condition"
             error={deleteMutation.error}
