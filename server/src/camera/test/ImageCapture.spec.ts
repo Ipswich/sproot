@@ -236,5 +236,27 @@ describe("ImageCapture.ts tests", () => {
       assert.strictEqual(await imageCapture.clearAllImagesAsync(), false);
       await retention;
     });
+
+    it("does not open an archive while images are being cleared", async () => {
+      await addImageAsync("a.jpg", "1234");
+
+      const clear = imageCapture.clearAllImagesAsync();
+      assert.deepStrictEqual(await imageCapture.openTimelapseArchiveAsync(), { status: "busy" });
+      assert.strictEqual(await clear, true);
+
+      assert.deepStrictEqual(await imageCapture.openTimelapseArchiveAsync(), { status: "empty" });
+    });
+
+    it("can clear images again after clearing fails", async () => {
+      await addImageAsync("a.jpg", "1234");
+      const readdir = sinon.stub(fs.promises, "readdir").rejects(new Error("disk error"));
+      try {
+        await assert.rejects(imageCapture.clearAllImagesAsync(), /disk error/);
+      } finally {
+        readdir.restore();
+      }
+
+      assert.strictEqual(await imageCapture.clearAllImagesAsync(), true);
+    });
   });
 });

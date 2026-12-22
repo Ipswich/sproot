@@ -18,7 +18,7 @@ class ImageCapture {
   #archive: TimelapseArchive;
   #storage: TimelapseStorage;
   #logger: winston.Logger;
-  #isRunningImageRetention: boolean = false;
+  #isRemovingImages: boolean = false;
 
   constructor(
     cameraIdOrLogger: number | winston.Logger,
@@ -137,18 +137,23 @@ class ImageCapture {
   }
 
   async openTimelapseArchiveAsync(range?: TimelapseDateRange): Promise<TimelapseArchiveResult> {
-    if (this.#isRunningImageRetention) {
+    if (this.#isRemovingImages) {
       return { status: "busy" };
     }
     return this.#archive.openAsync(range);
   }
 
   async clearAllImagesAsync(): Promise<boolean> {
-    if (this.#archive.isStreaming || this.#isRunningImageRetention) {
+    if (this.#archive.isStreaming || this.#isRemovingImages) {
       return false;
     }
 
-    await this.#storage.clearAsync();
+    this.#isRemovingImages = true;
+    try {
+      await this.#storage.clearAsync();
+    } finally {
+      this.#isRemovingImages = false;
+    }
     this.#logger.info("All timelapse images cleared", { "sproot.camera.id": this.#cameraId });
     return true;
   }
@@ -158,15 +163,15 @@ class ImageCapture {
     retentionDays: number | null,
     now = new Date(),
   ): Promise<void> {
-    if (this.#isRunningImageRetention || this.#archive.isStreaming) {
+    if (this.#isRemovingImages || this.#archive.isStreaming) {
       return;
     }
 
-    this.#isRunningImageRetention = true;
+    this.#isRemovingImages = true;
     try {
       await this.#storage.applyRetentionAsync(retentionSize ?? Infinity, retentionDays ?? 0, now);
     } finally {
-      this.#isRunningImageRetention = false;
+      this.#isRemovingImages = false;
     }
   }
 
