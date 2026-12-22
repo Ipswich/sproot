@@ -9,7 +9,7 @@ import {
   Text,
 } from "@mantine/core";
 import { IconActivityHeartbeat } from "@tabler/icons-react";
-import type { SystemLogEvent } from "../../../requests/requests_v2";
+import type { SystemLogEvent } from "../../../requests/system";
 import {
   formatLogTimestamp,
   getConnectionBadgeColor,

@@ -12,7 +12,7 @@ import { Fragment, useEffect, useState, useMemo } from "react";
 import { OutputFormValues } from "../OutputSettings";
 import { SDBSubcontroller } from "@sproot/common/database/SDBSubcontroller";
 import { useQuery } from "@tanstack/react-query";
-import { getAvailableDevicesAsync } from "../../../../requests/requests_v2";
+import { getAvailableDevicesAsync } from "../../../../requests/outputs";
 
 interface ESP32_PCA9685FormProps {
   selectedOutput?: IOutputBase;

@@ -18,10 +18,8 @@ import { ISensorBase } from "@sproot/common/sensors/ISensorBase";
 import { Fragment, memo, startTransition, useEffect, useState } from "react";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import { useQuery } from "@tanstack/react-query";
-import {
-  getSensorsAsync,
-  getDeviceZonesAsync,
-} from "../../../requests/requests_v2";
+import { getDeviceZonesAsync } from "../../../requests/deviceZones";
+import { getSensorsAsync } from "../../../requests/sensors";
 import { SDBDeviceZone } from "@sproot/database/SDBDeviceZone";
 import SortableAccordionItem from "./SortableAccordionItem";
 import {

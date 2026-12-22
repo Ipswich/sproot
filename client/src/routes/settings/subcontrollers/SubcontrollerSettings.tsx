@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { getSubcontrollerAsync } from "@sproot/sproot-client/src/requests/requests_v2";
+import { getSubcontrollerAsync } from "../../../requests/subcontrollers";
 import {
   ActionIcon,
   Box,

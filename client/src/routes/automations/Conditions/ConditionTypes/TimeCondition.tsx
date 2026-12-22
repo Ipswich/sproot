@@ -15,10 +15,8 @@ import {
 } from "@mantine/core";
 import { useForm, type UseFormReturnType } from "@mantine/form";
 import { useQuery } from "@tanstack/react-query";
-import {
-  addTimeConditionAsync,
-  getApplicationSettingsAsync,
-} from "../../../../requests/requests_v2";
+import { addTimeConditionAsync } from "../../../../requests/automations";
+import { getApplicationSettingsAsync } from "../../../../requests/system";
 import ConditionForm, { type ConditionFormProps } from "./ConditionForm";
 import {
   type AnchorType,

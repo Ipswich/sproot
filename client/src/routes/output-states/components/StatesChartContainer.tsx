@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Box, Text } from "@mantine/core";
-import { getOutputsAsync } from "../../../requests/requests_v2";
-import { fetchOutputDataAsync } from "../../../requests/requests_v2";
+import { getOutputsAsync } from "../../../requests/outputs";
+import { fetchOutputDataAsync } from "../../../requests/outputs";
 import { useMemo } from "react";
 import {
   getQueryPointLimit,

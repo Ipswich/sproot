@@ -16,7 +16,7 @@ import {
 import { IconBell, IconBellRinging, IconX } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
-import { getActiveNotificationsAsync } from "../../requests/requests_v2";
+import { getActiveNotificationsAsync } from "../../requests/notifications";
 import { IActiveNotification } from "@sproot/automation/IActiveNotification";
 import { formatDateForDisplay } from "@sproot/common/utility/DisplayFormats";
 

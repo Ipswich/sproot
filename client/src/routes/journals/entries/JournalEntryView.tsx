@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   getJournalEntryAsync,
   getJournalsAsync,
-} from "@sproot/sproot-client/src/requests/requests_v2";
+} from "../../../requests/journals";
 import {
   Card,
   Text,

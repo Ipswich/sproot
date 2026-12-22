@@ -12,11 +12,9 @@ import {
   Text,
 } from "@mantine/core";
 import { ISensorBase } from "@sproot/common/sensors/ISensorBase";
-import {
-  addSensorAsync,
-  getDeviceZonesAsync,
-  getSubcontrollerAsync,
-} from "@sproot/sproot-client/src/requests/requests_v2";
+import { getDeviceZonesAsync } from "../../../requests/deviceZones";
+import { addSensorAsync } from "../../../requests/sensors";
+import { getSubcontrollerAsync } from "../../../requests/subcontrollers";
 import { useForm } from "@mantine/form";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { DefaultColors } from "@sproot/common/utility/Constants";

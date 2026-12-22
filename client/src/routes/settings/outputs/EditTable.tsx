@@ -14,12 +14,12 @@ import {
   Text,
 } from "@mantine/core";
 import { Fragment, useState } from "react";
+import { getDeviceZonesAsync } from "../../../requests/deviceZones";
 import {
   deleteOutputAsync,
-  getSubcontrollerAsync,
   updateOutputAsync,
-  getDeviceZonesAsync,
-} from "@sproot/sproot-client/src/requests/requests_v2";
+} from "../../../requests/outputs";
+import { getSubcontrollerAsync } from "../../../requests/subcontrollers";
 import { useDisclosure } from "@mantine/hooks";
 import { useForm } from "@mantine/form";
 import EditablesTable from "@sproot/sproot-client/src/routes/common/EditablesTable";

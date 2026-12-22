@@ -11,7 +11,7 @@ import {
   getFirmwareManifestAsync,
   getSubcontrollerFirmwareUpdateStatusAsync,
   triggerSubcontrollerFirmwareUpdateAsync,
-} from "@sproot/sproot-client/src/requests/requests_v2";
+} from "../../../requests/subcontrollers";
 import {
   FirmwareUpdateStatus,
   isNewerFirmwareVersion,

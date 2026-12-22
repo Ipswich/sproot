@@ -16,7 +16,7 @@ import {
 } from "@sproot/common/automation/OutputActionPrecedence";
 import { IOutputBase } from "@sproot/outputs/IOutputBase";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { addOutputActionAsync } from "../../../requests/requests_v2";
+import { addOutputActionAsync } from "../../../requests/automations";
 import { useState } from "react";
 import RequestErrorAlert from "../../../components/RequestErrorAlert";
 import NotificationActionForm from "./NotificationActionForm";

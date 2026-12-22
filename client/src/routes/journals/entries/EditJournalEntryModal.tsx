@@ -23,7 +23,7 @@ import {
   removeTagFromJournalEntryAsync,
   getJournalEntriesAsync,
   getJournalsAsync,
-} from "@sproot/sproot-client/src/requests/requests_v2";
+} from "../../../requests/journals";
 
 import { computeTagPillDiffs } from "../utils/tags/tagPillHelpers";
 import ConfirmDeleteButton from "../../../components/ConfirmDeleteButton";

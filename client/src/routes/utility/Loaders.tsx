@@ -1,9 +1,7 @@
 import { ReadingType } from "@sproot/sensors/ReadingType";
-import {
-  getCameraSettingsListAsync,
-  getOutputsAsync,
-  getReadingTypesAsync,
-} from "../../requests/requests_v2";
+import { getCameraSettingsListAsync } from "../../requests/camera";
+import { getOutputsAsync } from "../../requests/outputs";
+import { getReadingTypesAsync } from "../../requests/sensors";
 import { Params } from "react-router-dom";
 import { IOutputBase } from "@sproot/outputs/IOutputBase";
 import { SDBCameraSettings } from "@sproot/database/SDBCameraSettings";

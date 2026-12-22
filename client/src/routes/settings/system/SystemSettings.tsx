@@ -1,7 +1,7 @@
 import { Fragment } from "react/jsx-runtime";
 import { Stack, Modal, Group, Loader, Accordion } from "@mantine/core";
 import { useEffect, useState } from "react";
-import { pingAsync } from "../../../requests/requests_v2";
+import { pingAsync } from "../../../requests/system";
 import { useQuery } from "@tanstack/react-query";
 import RestartButton from "./RestartButton";
 import StatusAccordionItem from "./StatusAccordionItem";

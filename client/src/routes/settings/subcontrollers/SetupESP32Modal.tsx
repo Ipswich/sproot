@@ -21,7 +21,7 @@ import {
 } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { getFirmwareManifestAsync } from "@sproot/sproot-client/src/requests/requests_v2";
+import { getFirmwareManifestAsync } from "../../../requests/subcontrollers";
 import { IconCheck, IconCircle, IconCopy, IconX } from "@tabler/icons-react";
 import { ConnectionStatus } from "@sproot/common/esp32/ConnectionStatus";
 import { PROTOCOL_VERSION } from "@sproot/common/esp32/Protocol";

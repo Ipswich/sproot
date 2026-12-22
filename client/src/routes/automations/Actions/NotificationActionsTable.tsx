@@ -13,12 +13,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useState } from "react";
 import ConfirmDeleteButton from "../../../components/ConfirmDeleteButton";
 import RequestErrorAlert from "../../../components/RequestErrorAlert";
+import { getNotificationActionsByAutomationIdAsync } from "../../../requests/automations";
 import {
   deleteNotificationActionAsync,
-  getNotificationActionsByAutomationIdAsync,
   getMissingNotificationPlaceholdersAsync,
   getNotificationDestinationsAsync,
-} from "../../../requests/requests_v2";
+} from "../../../requests/notifications";
 import { SEVERITY_COLORS } from "../../settings/notifications/severity";
 import NotificationActionForm from "./NotificationActionForm";
 import { MissingPlaceholdersBadge } from "./MissingPlaceholders";

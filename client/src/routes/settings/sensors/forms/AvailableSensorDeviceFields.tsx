@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ISensorBase } from "@sproot/common/sensors/ISensorBase";
 import { Models } from "@sproot/common/sensors/Models";
 import { useEffect, useMemo } from "react";
-import { getAvailableSensorDevicesAsync } from "../../../../requests/requests_v2";
+import { getAvailableSensorDevicesAsync } from "../../../../requests/sensors";
 
 /** The parts of a sensor form that the device fields read and set. */
 interface SensorDeviceForm {

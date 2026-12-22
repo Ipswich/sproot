@@ -1,4 +1,4 @@
-import { addMonthConditionAsync } from "../../../../requests/requests_v2";
+import { addMonthConditionAsync } from "../../../../requests/automations";
 import { MONTHS } from "../conditionOptions";
 import BitmaskCondition from "./BitmaskCondition";
 import type { ConditionFormProps } from "./ConditionForm";

@@ -9,7 +9,7 @@ React 19, React Router 7 (`createBrowserRouter` data routes, defined in `src/mai
 ## Where things are
 
 - `src/routes/`: one folder per page, plus `settings/` for the configuration pages. Route loaders fetch initial data.
-- `src/requests/requests_v2.tsx`: every API call. Add new calls here rather than calling `fetch` from components.
+- `src/requests/`: every API call, in one file per domain (`outputs.ts`, `journals.ts` and so on). Add new calls there with `requestAsync` from `api.ts`, which throws an `ApiError` with the server's reason when a request is refused, rather than calling `fetch` from components.
 - `src/components/`: shared components. `src/shell/`: header and navigation.
 
 ## Imports
@@ -31,7 +31,7 @@ Tests run with Vitest in jsdom, configured in `vite.config.ts`: `npm test` once,
 
 - Logic tests are `*.spec.ts` and component tests `*.spec.tsx`, in a `test/` folder next to the code. Import `describe`, `it`, `expect` and `vi` from `vitest`; there are no globals.
 - Render components with `renderWithProviders` from `src/test/render.tsx`, which adds the Mantine, React Query and router providers. Find elements by role or label and click with `@testing-library/user-event`.
-- Replace the API with `stubApi` from `src/test/api.ts`, which answers `fetch` and records the requests, so the code in `requests_v2.tsx` runs too.
+- Replace the API with `stubApi` from `src/test/api.ts`, which answers `fetch` and records the requests, so the code in `src/requests/` runs too.
 - Use `chooseOption` and `setNumber` from `src/test/forms.ts` for Mantine's `Select` and `NumberInput`, and `confirmDelete` for a `ConfirmDeleteButton`. `automations/Conditions/ConditionTypes/test/` has examples of whole forms.
 - Keep rules such as validation, text and request building in plain functions outside the component, as `timeConditionForm.ts` does, and test their edge cases there. Component tests then only need to show that the form is wired to them.
 - `src/test/setup.ts` stands in for browser APIs that Mantine needs and jsdom lacks. Add to it when a component fails on a missing one.

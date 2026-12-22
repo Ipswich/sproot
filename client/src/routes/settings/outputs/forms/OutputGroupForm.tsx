@@ -2,7 +2,7 @@ import { UseFormReturnType } from "@mantine/form";
 import { IOutputBase } from "@sproot/common/outputs/IOutputBase";
 import { Fragment, useEffect } from "react";
 import { OutputFormValues } from "../OutputSettings";
-import { getOutputsAsync } from "../../../../requests/requests_v2";
+import { getOutputsAsync } from "../../../../requests/outputs";
 import { useQuery } from "@tanstack/react-query";
 import { Checkbox, SimpleGrid, Paper, ScrollArea, Stack } from "@mantine/core";
 import { Models } from "@sproot/common/outputs/Models";

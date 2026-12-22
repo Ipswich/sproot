@@ -1,7 +1,7 @@
 import { Select, Slider, Stack, Text } from "@mantine/core";
 import { useForm } from "@mantine/form";
 import type { ConditionOperator } from "@sproot/common/automation/ConditionTypes";
-import { addOutputConditionAsync } from "../../../../requests/requests_v2";
+import { addOutputConditionAsync } from "../../../../requests/automations";
 import { holdTimeError } from "../conditionOptions";
 import { HoldTimeInput, OperatorSelect } from "./comparisonFields";
 import ConditionForm, { type ConditionFormProps } from "./ConditionForm";

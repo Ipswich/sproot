@@ -15,7 +15,7 @@ import {
   NOTIFICATION_PLACEHOLDER_GROUPS,
   NotificationPlaceholderGroup,
 } from "@sproot/common/notifications/NotificationPlaceholder";
-import { getNotificationPlaceholdersAsync } from "../../../requests/requests_v2";
+import { getNotificationPlaceholdersAsync } from "../../../requests/notifications";
 
 const GROUP_LABELS: Record<NotificationPlaceholderGroup, string> = {
   message: "Message",

@@ -19,7 +19,7 @@ import {
   getJournalTagsAsync,
   addTagToJournalAsync,
   getJournalsAsync,
-} from "@sproot/sproot-client/src/requests/requests_v2";
+} from "../../requests/journals";
 import { SDBJournal } from "@sproot/database/SDBJournal";
 import { DefaultColors } from "@sproot/common/utility/Constants";
 import { randomDefaultColor } from "../../utils/randomDefaultColor";

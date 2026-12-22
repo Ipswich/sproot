@@ -2,7 +2,7 @@ import { ActionIcon, Box, Center, Loader, Text } from "@mantine/core";
 import {
   getLatestImageAsync,
   getLivestreamAsync,
-} from "@sproot/sproot-client/src/requests/requests_v2";
+} from "../../../requests/camera";
 import { SDBCameraSettings } from "@sproot/database/SDBCameraSettings";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment } from "react/jsx-runtime";

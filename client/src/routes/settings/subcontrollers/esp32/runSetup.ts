@@ -1,11 +1,11 @@
 import { PROTOCOL_VERSION } from "@sproot/common/esp32/Protocol";
 import { ConnectionStatus } from "@sproot/common/esp32/ConnectionStatus";
+import { ApiError } from "../../../../requests/api";
 import {
   adoptESP32Async,
-  ApiError,
   confirmESP32ProvisionedAsync,
   getSubcontrollerConnectionStatusAsync,
-} from "@sproot/sproot-client/src/requests/requests_v2";
+} from "../../../../requests/subcontrollers";
 import { SerialLink, WebSerialPort } from "./SerialLink";
 
 export const SETUP_STEPS = [

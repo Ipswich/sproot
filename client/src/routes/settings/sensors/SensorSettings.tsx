@@ -2,7 +2,7 @@ import { Fragment, useEffect, useState } from "react";
 import {
   getSensorsAsync,
   getSupportedSensorModelsAsync,
-} from "@sproot/sproot-client/src/requests/requests_v2";
+} from "../../../requests/sensors";
 import { ISensorBase } from "@sproot/common/sensors/ISensorBase";
 import { Box, Button, Group, Paper, Stack, Text } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";

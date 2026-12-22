@@ -4,7 +4,7 @@ import { IOutputBase } from "@sproot/common/outputs/IOutputBase";
 import { Fragment, useEffect, useState, useMemo } from "react";
 import { OutputFormValues } from "../OutputSettings";
 import { useQuery } from "@tanstack/react-query";
-import { getAvailableDevicesAsync } from "../../../../requests/requests_v2";
+import { getAvailableDevicesAsync } from "../../../../requests/outputs";
 
 interface PCA9685FormProps {
   selectedOutput?: IOutputBase;
