@@ -1,14 +1,12 @@
-import { isDynamicTimePoint } from "@sproot/common/automation/TimeConditionTimePoints";
+import {
+  EMPTY_TIME,
+  isTimeOfDay,
+  offsetSecondsOf,
+  type TimeExpression,
+} from "../../../common/timeExpression";
 
 export type TimeWindowType = "Once" | "Between" | "Always";
 export type AnchorType = "window" | "clock" | "fixed";
-
-/** A time of day: a clock time, or a solar or lunar event with an offset from it. */
-export interface TimeExpression {
-  mode: "clock" | "dynamic";
-  value: string;
-  offsetMinutes: number | "";
-}
 
 export interface TimeConditionValues {
   windowType: TimeWindowType;
@@ -35,12 +33,6 @@ export interface TimeConditionRequest {
   phaseAnchorValue: string | null;
 }
 
-const EMPTY_TIME: TimeExpression = {
-  mode: "clock",
-  value: "",
-  offsetMinutes: "",
-};
-
 export const INITIAL_VALUES: TimeConditionValues = {
   windowType: "Between",
   start: EMPTY_TIME,
@@ -53,8 +45,6 @@ export const INITIAL_VALUES: TimeConditionValues = {
   fixedAnchor: "",
 };
 
-const CLOCK_TIME = /^([01][0-9]|2[0-3]):([0-5][0-9])$/;
-
 const isPositiveInteger = (value: number | ""): value is number =>
   value !== "" && Number.isInteger(value) && value > 0;
 
@@ -66,7 +56,7 @@ function timeError({ value }: TimeExpression, name: string): string | null {
   if (value === "") {
     return `${name} is required`;
   }
-  return CLOCK_TIME.test(value) || isDynamicTimePoint(value)
+  return isTimeOfDay(value)
     ? null
     : `${name} must be HH:MM or a supported solar/lunar point`;
 }
@@ -111,11 +101,6 @@ export function validateTimeCondition(
         ? "Fixed anchor must be a valid date and time"
         : null,
   };
-}
-
-/** Only a solar or lunar event has an offset. */
-function offsetSecondsOf({ value, offsetMinutes }: TimeExpression) {
-  return isDynamicTimePoint(value) && offsetMinutes ? offsetMinutes * 60 : null;
 }
 
 function anchorValueOf(values: TimeConditionValues): string | null {

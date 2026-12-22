@@ -9,7 +9,8 @@ import {
   formatMilitaryTime,
 } from "@sproot/common/utility/TimeMethods";
 import { formatOrdinal, MONTHS } from "./conditionOptions";
-import type { SolarLunarTimesMap } from "./ConditionTypes/useSolarLunarTimes";
+import { formatTimeOfDay } from "../../common/timeExpression";
+import type { SolarLunarTimesMap } from "../../common/useSolarLunarTimes";
 
 /** Joins names as "a", "a or b" or "a, b, or c". */
 export function joinWithOr(names: string[]): string {
@@ -17,12 +18,6 @@ export function joinWithOr(names: string[]): string {
     return names.join(" or ");
   }
   return `${names.slice(0, -1).join(", ")}, or ${names.at(-1)}`;
-}
-
-export function formatTimeOfDay(date: Date): string {
-  const hours = String(date.getHours()).padStart(2, "0");
-  const minutes = String(date.getMinutes()).padStart(2, "0");
-  return formatMilitaryTime(`${hours}:${minutes}`) ?? "";
 }
 
 /** Describes an offset from an event, such as "1h 30m before", or returns an empty string when there is none. */

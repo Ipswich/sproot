@@ -14,22 +14,20 @@ import {
   TextInput,
 } from "@mantine/core";
 import { useForm, type UseFormReturnType } from "@mantine/form";
-import { useQuery } from "@tanstack/react-query";
 import { addTimeConditionAsync } from "../../../../requests/automations";
-import { applicationSettingsQuery } from "../../../../requests/system";
 import ConditionForm, { type ConditionFormProps } from "./ConditionForm";
 import {
   type AnchorType,
   INITIAL_VALUES,
   type TimeConditionRequest,
   type TimeConditionValues,
-  type TimeExpression,
   toTimeConditionRequest,
   validateTimeCondition,
 } from "./timeConditionForm";
-import TimeExpressionField from "./TimeExpressionField";
+import type { TimeExpression } from "../../../common/timeExpression";
+import TimeExpressionField from "../../../common/TimeExpressionField";
 import { useAddCondition } from "./useAddCondition";
-import { useSolarLunarTimes } from "./useSolarLunarTimes";
+import { useSolarLunarTimes } from "../../../common/useSolarLunarTimes";
 
 const COLLAPSE_TRANSITION = {
   transitionDuration: 220,
@@ -41,11 +39,7 @@ export default function TimeCondition({
   automationId,
   groupType,
 }: ConditionFormProps) {
-  const settingsQuery = useQuery(applicationSettingsQuery);
-  const latitude = settingsQuery.data?.["system.latitude"] ?? null;
-  const longitude = settingsQuery.data?.["system.longitude"] ?? null;
-  const dynamicEnabled = latitude !== null && longitude !== null;
-  const solarLunarTimes = useSolarLunarTimes(latitude, longitude);
+  const solarLunarTimes = useSolarLunarTimes();
 
   const mutation = useAddCondition(
     automationId,
@@ -61,7 +55,6 @@ export default function TimeCondition({
     value: form.values[name],
     onChange: (value: TimeExpression) => form.setFieldValue(name, value),
     error: form.errors[name],
-    dynamicEnabled,
     solarLunarTimes,
   });
 
@@ -79,7 +72,7 @@ export default function TimeCondition({
       description="Set a time window, then decide whether the action runs continuously or on a repeating schedule."
       header={
         <>
-          {!dynamicEnabled && (
+          {!solarLunarTimes && (
             <Alert color="yellow" title="Dynamic time points are unavailable">
               Set latitude and longitude in System Settings to unlock solar and
               lunar events.

@@ -12,8 +12,7 @@ import {
   type DynamicTimePoint,
 } from "@sproot/common/automation/TimeConditionTimePoints";
 import type { ReactNode } from "react";
-import { formatTimeOfDay } from "../conditionText";
-import type { TimeExpression } from "./timeConditionForm";
+import { formatTimeOfDay, type TimeExpression } from "./timeExpression";
 import type { SolarLunarTimesMap } from "./useSolarLunarTimes";
 
 interface TimeExpressionFieldProps {
@@ -24,7 +23,7 @@ interface TimeExpressionFieldProps {
   required?: boolean;
   /** Whether an event can have an offset. */
   withOffset?: boolean;
-  dynamicEnabled: boolean;
+  /** When each event is today, or null when that is not known and events cannot be picked. */
   solarLunarTimes: SolarLunarTimesMap | null;
 }
 
@@ -36,7 +35,6 @@ export default function TimeExpressionField({
   error,
   required = false,
   withOffset = true,
-  dynamicEnabled,
   solarLunarTimes,
 }: TimeExpressionFieldProps) {
   return (
@@ -50,7 +48,7 @@ export default function TimeExpressionField({
           {
             label: "Solar/Lunar",
             value: "dynamic",
-            disabled: !dynamicEnabled,
+            disabled: !solarLunarTimes,
           },
         ]}
       />
