@@ -110,6 +110,16 @@ If you run your own Postgres instead of the one that comes with Sproot, some pan
 - **Memory** needs Postgres to run on Linux, and Sproot's database user to be a superuser or have both the `pg_read_server_files` role and permission to run `pg_read_file`.
 - **CPU** needs the same as **Memory**, and Postgres to run in a container.
 
+### Sproot client
+
+The **Sproot client** dashboard shows how Sproot performs in the browsers people use it from: how quickly pages appear and respond, how long API requests take with the network included, and errors in the browser. The tables of failed requests, slow requests and errors link to their traces, so you can follow a request from the browser to the database.
+
+It is drawn from traces instead of metrics, so it works differently from the other dashboards:
+
+- It needs a Tempo data source, and shows up to 24 hours at a time, which is Tempo's default limit.
+- New activity takes a minute or two to appear.
+- It is empty for times when nobody had Sproot open.
+
 ### Why an automation did or didn't run
 
 Sproot checks its automations every second, but only records a trace when an automation's conditions become met or stop being met, so the traces stay few. The dashboard's **Recent automation state changes** table lists them; click one to open it. In Explore, the Tempo search `{ name = "automation.state.change" && span.sproot.automation.id = 3 }` finds the changes of automation 3.
