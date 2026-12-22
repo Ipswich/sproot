@@ -2,6 +2,7 @@
 x-database-password: &db_password "root"
 x-pgadmin-password: &pgadmin_password "root"
 x-jwt-secret: &jwt_secret "CHANGE ME"
+# Shared by the server and the camera, which checks it when CAMERA_REQUIRE_AUTHENTICATION is "true" below.
 x-interservice-authentication-key: &interservice_authentication_key "CHANGE ME"
 
 # Update these variables to your desired defaults. The username stuff isn't exactly "implemented"
@@ -58,6 +59,8 @@ x-camera-environment: &camera_env
   <<:
     - *base_env
   INTERSERVICE_AUTHENTICATION_KEY: *interservice_authentication_key
+  # When "true", only a Sproot server with the same key can use the camera. When "false", anyone on the network can.
+  CAMERA_REQUIRE_AUTHENTICATION: "false"
   CAMERA_DISABLE_STREAM: "false"
   CAMERA_PORT: "3002"
   CAMERA_VIDEO_RESOLUTION: "1280x960"

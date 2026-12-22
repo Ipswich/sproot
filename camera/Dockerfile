@@ -33,6 +33,7 @@ WORKDIR /srv/camera
 COPY ./camera/requirements.txt ./requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
 
+COPY ./camera/interservice_auth.py ./interservice_auth.py
 COPY ./camera/server.py ./server.py
 COPY ./camera/telemetry.py ./telemetry.py
 

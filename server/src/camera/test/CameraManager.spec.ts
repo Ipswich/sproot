@@ -8,6 +8,7 @@ import type { SinonFakeTimers } from "sinon";
 import winston from "winston";
 import { CameraManager } from "../CameraManager";
 import ImageCapture from "../ImageCapture";
+import { createCameraRequestHeaders } from "../CameraRequestHeaders";
 import CameraFileCleanup from "../CameraFileCleanup";
 import { SDBCameraSettings } from "@sproot/database/SDBCameraSettings";
 import { ICameraRepository } from "../../database/repositories/camera/ICameraRepository";
@@ -80,6 +81,7 @@ describe("CameraManager", () => {
     sandbox = sinon.createSandbox();
     clock = null;
     logger = winston.createLogger({ silent: true });
+    sandbox.stub(process, "env").value({ ...process.env, INTERSERVICE_AUTHENTICATION_KEY: "key" });
     createdManagers = [];
     sandbox.stub(ImageCapture.prototype, "captureLatestImageAsync").resolves();
     sandbox.stub(ImageCapture.prototype, "runImageRetentionAsync").resolves();
@@ -104,6 +106,21 @@ describe("CameraManager", () => {
     const manager = (await createManager([cameraSettings])).manager;
 
     assert.deepEqual(manager.cameraSettings, [cameraSettings]);
+  });
+
+  it("sends the token when fetching the stream and health", async () => {
+    const { manager } = await createManager([cameraSettings]);
+    const fetchStub = sandbox.stub(globalThis, "fetch").resolves(new Response("ok"));
+
+    await manager.fetchStreamAsync(1);
+    await manager.fetchHealthAsync(1);
+
+    const headers = createCameraRequestHeaders();
+    assert.match(headers["Authorization"]!, /^Bearer [0-9a-f]{64}$/);
+    assert.deepEqual(fetchStub.args, [
+      [cameraSettings.streamUrl, { method: "GET", headers }],
+      [cameraSettings.healthUrl, { method: "GET", headers }],
+    ]);
   });
 
   it("schedules timelapse captures outside the trace of the request that changed the settings", async () => {
@@ -158,7 +175,12 @@ describe("CameraManager", () => {
     const manager = (await createManager([cameraSettings])).manager;
 
     assert.equal(await manager.captureLatestImageAsync(1), latestImage);
-    assert.isTrue(captureLatestImageAsyncStub.calledWithExactly(cameraSettings.captureUrl, {}));
+    assert.isTrue(
+      captureLatestImageAsyncStub.calledWithExactly(
+        cameraSettings.captureUrl,
+        createCameraRequestHeaders(),
+      ),
+    );
     assert.isTrue(getLatestImageAsyncStub.called);
   });
 
@@ -292,7 +314,10 @@ describe("CameraManager", () => {
     await clock.tickAsync(1_000);
     assert.equal(captureLatestImageAsyncStub.callCount, 1);
     assert.isTrue(
-      captureLatestImageAsyncStub.firstCall.calledWithExactly(cameraOne.captureUrl, {}),
+      captureLatestImageAsyncStub.firstCall.calledWithExactly(
+        cameraOne.captureUrl,
+        createCameraRequestHeaders(),
+      ),
     );
 
     await clock.tickAsync(55_000);

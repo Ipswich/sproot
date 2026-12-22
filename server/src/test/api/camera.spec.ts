@@ -9,6 +9,7 @@ import { app, server, baseUrl } from "../setup";
 import fs from "fs";
 import { PassThrough, Readable } from "stream";
 import { CameraManager } from "../../camera/CameraManager";
+import { createCameraRequestHeaders } from "../../camera/CameraRequestHeaders";
 
 describe("API Tests", function () {
   this.timeout(5000);
@@ -337,7 +338,10 @@ describe("API Tests", function () {
           validateRequestIdHeader(response);
           assert.equal(response.headers["content-type"], "image/jpeg");
           assert.isTrue(
-            fetchStub.calledOnceWithExactly("http://camera:3002/capture", { method: "GET" }),
+            fetchStub.calledOnceWithExactly("http://camera:3002/capture", {
+              method: "GET",
+              headers: createCameraRequestHeaders(),
+            }),
           );
         } finally {
           fetchStub.restore();
@@ -366,7 +370,10 @@ describe("API Tests", function () {
           assert.isTrue(response.body["content"].data.ok);
           assert.equal(response.body["content"].data.statusCode, 200);
           assert.isTrue(
-            fetchStub.calledOnceWithExactly("http://camera:3002/health", { method: "GET" }),
+            fetchStub.calledOnceWithExactly("http://camera:3002/health", {
+              method: "GET",
+              headers: createCameraRequestHeaders(),
+            }),
           );
         } finally {
           fetchStub.restore();
