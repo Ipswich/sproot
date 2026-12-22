@@ -200,7 +200,7 @@ describe("CronJobs", () => {
       await clock.tickAsync(31_000);
       await job.stop();
 
-      assert.isTrue(outputUpdateAsync.notCalled);
+      assert.isTrue(outputUpdateAsync.calledOnce);
       const [span] = await telemetry.getFinishedSpansAsync("cron database-update");
       assert.equal(span!.status.code, SpanStatusCode.ERROR);
       assert.isTrue(

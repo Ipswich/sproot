@@ -15,6 +15,7 @@ import { OutputGroup } from "../OutputGroup";
 import { IEventBus } from "../../eventbus/IEventBus";
 import { Events } from "../../eventbus/events/Events";
 import { OutputModifiedEvent } from "../../eventbus/events/outputs/OutputModifiedEvent";
+import { settleAllAsync } from "../../utils/settleAll";
 
 class OutputList implements AsyncDisposable {
   #eventBus: IEventBus;
@@ -381,7 +382,10 @@ class OutputList implements AsyncDisposable {
   }
 
   async updateDataStoresAsync(): Promise<void> {
-    await this.#touchAllOutputsAsync((output) => output.updateDataStoresAsync());
+    await settleAllAsync(
+      Object.values(this.#outputs).map((output) => output.updateDataStoresAsync()),
+      "Could not save the state of every output",
+    );
   }
 
   async addOutputAsync(output: Omit<SDBOutput, "id">): Promise<number> {
@@ -398,19 +402,6 @@ class OutputList implements AsyncDisposable {
   async deleteOutputAsync(outputId: number): Promise<void> {
     await this.#outputsRepository.deleteAsync(outputId);
     await this.#eventBus.publishAsync(new OutputModifiedEvent({}));
-  }
-
-  async #touchAllOutputsAsync(fn: (arg0: OutputBase) => Promise<void>): Promise<void> {
-    const promises = [];
-
-    for (const key in this.#outputs) {
-      promises.push(
-        fn(this.#outputs[key] as OutputBase).catch((err) => {
-          this.#logger.error("Output operation failed", { ...this.#outputs[key]?.logFields, err });
-        }),
-      );
-    }
-    await Promise.allSettled(promises);
   }
 
   async #createOutputAsync(output: SDBOutput): Promise<void> {
