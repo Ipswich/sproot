@@ -19,7 +19,7 @@ Sproot creates that user as an admin the first time it starts with authenticatio
 
 Users can't be added, changed or even listed while authentication is off. Otherwise, anyone on your network could add an admin for later.
 
-You stay logged in on a device as long as you open Sproot there at least once every 3 days. To change that, set `SESSION_DURATION_MS` to a number of milliseconds.
+A login lasts 3 days. Using Sproot during the second half of that time starts the 3 days over, so you stay logged in on a device if you open Sproot there every day. If you don't, you're logged out between a day and a half and 3 days after you last used it. To change how long a login lasts, set `SESSION_DURATION_MS` to a number of milliseconds.
 
 ## Logging in
 
@@ -66,3 +66,5 @@ A backup contains the users and passwords from when it was made, and restoring i
 ## Scripts
 
 Scripts can log in as well. Send a username and password to `/api/v2/authenticate/token`, and use the token it returns as a bearer token. A token lasts for the session duration and then expires, however much it is used. The API is documented at `/api/v2/docs` on your Sproot.
+
+Use the same address you open Sproot at in your browser, on port 80 (HTTP) or 443 (HTTPS). The server's own port, 3000, only accepts connections from the computer Sproot runs on.

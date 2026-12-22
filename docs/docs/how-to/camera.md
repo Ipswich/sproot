@@ -7,7 +7,7 @@ title: Camera
 
 Sometimes sensors and raw metrics can only get you so far. Maybe you're just curious about your plants and want to sneak a peak to see if your microgreens have greened up a bit since coming out of the dark. Maybe you want to see watch your strawberry leaves bob in the breeze of the fans. Or maybe you're worried your cat has parked itself in the middle of your shelf under the warm artificial sun.
 
-Sproot can integrate with a Raspberry Pi Camera Module (and other web cameras) for capturing images, livestreaming video, and archiving images together for timelapse generation. To get started, you'll need to have a web camera with endpoints for capturing and returning an image, and for streaming mjpeg. There's one built into Sproot - just run the `docker compose` "up" command with the `--profile camera` option to launch it with the app. Then, you can connect to from Sproot with your device's IP address.
+Sproot can integrate with a Raspberry Pi Camera Module (and other web cameras) for capturing images, livestreaming video, and archiving images together for timelapse generation. To get started, you'll need to have a web camera with endpoints for capturing and returning an image, and for streaming mjpeg. There's one built into Sproot - just run the `docker compose` "up" command with the `--profile camera` option to launch it with the app. Then, you can connect to it from Sproot with your device's IP address, as described [below](#enabling-the-camera).
 
 ## Camera Settings
 
@@ -17,13 +17,23 @@ Sproot can integrate with a Raspberry Pi Camera Module (and other web cameras) f
 
 ### Enabling the camera
 
-First, you'll need to make sure you have a Raspberry Pi Camera Module working on your Raspberry Pi. Once that's working, navigate to `Settings -> System` and look for the `Camera Settings` accordion. Update the endpoints with your configuration, turn the `Enable Camera` slider to on, and save your settings. You can also change the name of the camera if you want. Once this is done, click `Save` at the top and you should see `Live View` appear in the nav bar. You can configure additional cameras if you want.
+First, you'll need to make sure you have a Raspberry Pi Camera Module working on your Raspberry Pi. Once that's working, navigate to `Settings -> System` and look for the `Camera Settings` accordion. Open your camera, or click `Add Camera` if there isn't one yet, and fill in its addresses. For the camera that's built into Sproot, use the IP address of the device it runs on:
 
-- To disable the camera, just move the `Enable Camera` slider to off and click `Save`. Sproot stops taking images, but keeps the timelapse you already have, even past its retention limits. The limits apply again once you turn the camera back on.
+| Setting       | Address                                | Used for                    |
+| ------------- | -------------------------------------- | --------------------------- |
+| `Capture URL` | `http://<ip-address>:3002/capture`     | Still images and timelapses |
+| `Stream URL`  | `http://<ip-address>:3002/stream.mjpg` | Live video                  |
+| `Health URL`  | `http://<ip-address>:3002/health`      | The `Check Health` button   |
+
+A camera needs a capture or a stream address, and timelapses need the capture address. The health address is optional.
+
+Then turn `Enabled` on, and click `Save` at the top. You should see `Live View` appear in the nav bar. You can also change the name of the camera, or configure additional cameras if you want.
+
+- To disable the camera, just turn `Enabled` off and click `Save`. Sproot stops taking images, but keeps the timelapse you already have, even past its retention limits. The limits apply again once you turn the camera back on.
 - To fully remove a camera, click `Delete`. This also deletes all of its images and timelapse videos, so download anything you want to keep first.
 - If Sproot finds images that don't belong to any of your cameras, like ones left behind by a camera you deleted in an older version, it removes them after 30 days.
 
-Sproot takes an image once a minute. The default service uses a video quality of `1280x960 @ 30fps` to limit bandwidth and processor usage.
+Sproot takes an image once a minute by default. You can change this with `Image Capture Interval (seconds)`, from 1 to 60 seconds. The default service uses a video quality of `1280x960 @ 30fps` to limit bandwidth and processor usage.
 
 ### Protecting the built-in camera
 
@@ -37,29 +47,32 @@ There's nothing to change in Sproot's settings. A few things to know:
 
 - Once it's on, you can't open the camera's address in a browser or other apps anymore. You can still watch it in Sproot.
 - If your camera runs on a different device than Sproot, use the same key in both `docker-compose.yaml` files, and make sure both devices have the right time. Being in different time zones is fine.
-- If the camera stops working in Sproot, click `Check Health` in its settings. A status of `401` means that the keys don't match, or that the devices' clocks are more than an hour apart.
+- If the camera stops working in Sproot, click `Check Health` in its settings. This needs the `Health URL` to be filled in. A status of `401` means that the keys don't match, or that the devices' clocks are more than an hour apart.
 - This doesn't encrypt anything. If your camera's address starts with `http://`, someone able to capture your network's traffic can still see the video.
 
 ### Timelapses
 
-You'll need to have your camera enabled before you can enable timelapses. Navigate to `Settings -> Camera` and turn the `Enable Timelapse` slider to on. This will enable the rest of the form, which you can use to configure your timelapse options. Once you've configured those, click `Save` to save your changes.
+You'll need to have your camera enabled before you can enable timelapses. Navigate to `Settings -> System -> Camera Settings` and turn `Timelapse Enabled` on. This will enable the rest of the form, which you can use to configure your timelapse options. Once you've configured those, click `Save` to save your changes.
 
 #### Timelapse Interval
 
 This setting determines how frequently Sproot will add an image to be archived into the timelapse.
 
-- If you want more frames per second in a video, you'll want to increase this value.
+- Videos always play at 30 images per second, so a shorter interval gives you a longer, smoother video, and a longer interval gives you a shorter one. At every 5 minutes, a full day is about 10 seconds of video.
 
 #### Start and End Times
 
 These settings determine when Sproot will add images to be archived.
 
+- Leave both empty to take images all day.
+- Besides a time of day, you can pick a solar or lunar event, like `Sunrise`. These need your [latitude and longitude](/how-to/application-settings#solar-and-lunar-timing).
 - Sproot groups images by the day they started on. If you're running overnight, say from 9:00pm to 9:00am, all of the images from that night belong to the day it started, even the ones taken after midnight.
 
 #### Image Retention Limits
 
 These settings effectively determine how many images will go into an archive (at most). Sproot checks them every hour, whenever you save your camera settings, and right before you download a timelapse. Images are removed a whole day at a time, once the last image from that day is past the limit. If you run into the size limit, the oldest days are removed first. Depending on your camera's resolution, these files can take up quite a bit of space. For reference, the Pi Camera 2 images are around 1MB. If you're taking images every 5 minutes for 8 hours a day, that's about 96MB a day.
 
+- Set `Image Retention Days` to `0` to keep images no matter how old they are. Don't set `Image Retention Size (MB)` to `0`: that isn't "no limit", and Sproot removes every image.
 - You can check how much storage space your device has and how big your timelapses are by looking here:
   - [System](system-status/#system)
   - [Timelapse](system-status/#timelapse)

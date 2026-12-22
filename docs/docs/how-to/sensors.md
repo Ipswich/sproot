@@ -22,13 +22,17 @@ Currently, Sproot integrates with these sensors:
 - ADS1115
 - Capacitive Moisture Sensors
 
-To add an I2C device, simply note the I2C device of the sensor and connect the relevant pins between the devices.
+To add an I2C device, simply note the I2C address of the sensor and connect the relevant pins between the devices.
 
 ### OneWire Devices
 
 - DS18B20
 
-Since these are discoverable, you'll only need to wire the relevant pins between the devices and you should be set. Sproot will automatically detect and add these as they are discovered. You'll probably want to update the name, color, and maybe zone.
+Each of these has its own unique address, so you'll only need to wire the relevant pins between the devices. Sproot finds the connected sensors for you, but doesn't add them by itself: [add a sensor](#adding-or-editing-a-device), pick the `DS18B20` model, and choose the sensor from the `Address` list. The list leaves out sensors you've already added.
+
+### Devices on a Subcontroller
+
+All of these sensors can also be connected to an ESP32 [subcontroller](/how-to/subcontrollers) instead of the Raspberry Pi. Wire them to the ESP32 in the same way, then pick the model that starts with `ESP32`, such as `ESP32 BME280`, when you add the sensor.
 
 ## Adding or Editing a Device
 
@@ -62,6 +66,8 @@ This organizes zoned devices into a common display category. Think "Zone". If yo
 #### Model Specific Settings
 
 All of these devices require an address, but some may also require a pin. As ADS1115 (and Capacitive Moisture Sensor, by extension) is an I2C expander board, to reference the connected device you'll need to specify the pin the actual sensor is connected to.
+
+Models that start with `ESP32` also have a `Host` field. This is the subcontroller the sensor is connected to.
 
 ## Viewing Your Sensor Data
 
@@ -131,4 +137,4 @@ This table contains each sensor you have configured, grouped according to their 
 - Virtually everything in this table is reorderable. If there's a more significant zone, or a more significant sensor, drag it to the top!
 - If you collapse or expand a zone, it'll automatically hide or show its data on the chart. Display only the data you care about!
 - Each sensor row has a toggle switch to show or hide that individual sensor's line on the chart.
-- Sensor order is persisted per reading type, as is zone order and per-zone sensor order.
+- Sensor order is saved per reading type, as is zone order and per-zone sensor order. It's saved in your browser, so each device you use Sproot on has its own order.

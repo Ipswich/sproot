@@ -28,6 +28,8 @@ These are effectively the same instructions for integrating with a [subcontrolle
 
 You'll need to go through setting up your TP-Link Smart Plug through the Kasa Home App so that it's connected and visible on the network. From there, Sproot should be able to see it, so long as your networking rules allow this.
 
+Sproot only finds TP-Link devices with more than one outlet, like the ones listed above. Plugs with a single outlet don't show up.
+
 ## Adding or Editing a Device
 
 <p style={{ textAlign: 'center' }}>
@@ -86,7 +88,7 @@ ESP32 outputs also have a `Failsafe` setting: what the output does when the subc
 
 The failsafe takes effect after the subcontroller hears nothing from Sproot for 60 seconds: Sproot crashed or lost power, the network is down, or the subcontroller dropped off Wi-Fi. The subcontroller remembers each output's failsafe setting, so the failsafe still takes effect if the subcontroller itself restarts while Sproot is unreachable. Once Sproot reconnects, it puts every output back to the value it should have and sends the failsafe settings again, so an output you deleted or moved while the subcontroller was out of reach no longer has a failsafe on its old channel.
 
-When Sproot shuts down normally, or you delete the output, the output turns off, like every other kind of output.
+When Sproot shuts down normally, or you delete the output, the output turns off. Other kinds of outputs do the same, except TP-Link Smart Plugs: they turn off if they're set to `Automatic`, and stay as they are if they're set to `Manual`.
 
 Sproot also notices when a PCA9685 on a subcontroller loses power or resets on its own, which turns all of its outputs off, and sets them back as soon as the subcontroller reports it. Both of these need subcontroller firmware `v0.0.7` or later.
 
@@ -164,11 +166,11 @@ This table contains each output you have configured, zoned according to their de
 
 - Virtually everything in this table is reorderable. If there's a more significant zone, or a more significant output, drag it to the top!
 - If you collapse or expand a zone, it'll automatically hide or show its data on the chart. Display only the data you care about!
-- Output order is persisted per zone, and zone order is persisted globally.
+- Output order is saved per zone, and so is the order of the zones. It's saved in your browser, so each device you use Sproot on has its own order.
 
 If you expand an output, you'll be greeted by a toggleable control for `Manual` and `Automatic` and some information about the current state of the output next to it.
 
 - When set to `Manual`, Sproot will override any automations with the values you have set in the neighboring control.
-- When set to `Automatic`, Sproot will keep this output in sync with any automations that you have configured for it. The neighboring control will display the current state of the output.
+- When set to `Automatic`, Sproot will keep this output in sync with any automations that you have configured for it, and turn it off when [none of them ask for it](/how-to/automations#when-an-output-turns-off). The neighboring control will display the current state of the output.
 
 Automations still run in the background, even if an output is in `Manual`. This ensures that Sproot never "loses state" just because you were controlling things.

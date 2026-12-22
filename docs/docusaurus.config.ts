@@ -88,6 +88,11 @@ const config: Config = {
             },
             {
               type: "doc",
+              label: "Updating",
+              docId: "getting-started/updating",
+            },
+            {
+              type: "doc",
               label: "Features",
               docId: "getting-started/features",
             },
@@ -120,6 +125,11 @@ const config: Config = {
             },
             {
               type: "doc",
+              label: "Notifications",
+              docId: "how-to/notifications",
+            },
+            {
+              type: "doc",
               label: "Journals",
               docId: "how-to/journals",
             },
@@ -140,13 +150,28 @@ const config: Config = {
             },
             {
               type: "doc",
-              label: "Data Retention",
+              label: "Application Settings",
               docId: "how-to/application-settings",
             },
             {
               type: "doc",
               label: "Backups",
               docId: "how-to/backups",
+            },
+            {
+              type: "doc",
+              label: "Observability",
+              docId: "how-to/observability",
+            },
+            {
+              type: "doc",
+              label: "Users and Login",
+              docId: "how-to/users",
+            },
+            {
+              type: "doc",
+              label: "Database Access",
+              docId: "how-to/database-access",
             },
           ],
         },

@@ -19,7 +19,7 @@ Sproot sets up an ESP32 over a USB cable. Over the cable it flashes the firmware
 
 You'll need:
 
-- An ESP32 development board and a USB cable that carries data (some cables only charge).
+- An ESP32 development board with the original ESP32 chip, and a USB cable that carries data (some cables only charge).
 - A computer with Chrome or Edge. Setup uses Web Serial, which other browsers don't support. Open Sproot over HTTPS or on `localhost`; browsers turn Web Serial off on other plain HTTP pages.
 - For a new device, the name and password of the Wi-Fi network Sproot is on. ESP32s only join 2.4 GHz networks.
 
@@ -29,7 +29,7 @@ To set up a device:
 2. Click `Set up ESP32`.
 3. Click `Select device` and pick the ESP32 in the list your browser shows. Sproot reads the board's host name, firmware version and saved Wi-Fi network without changing anything, which can take up to a minute. If the board has no saved Wi-Fi network, Sproot selects `Enter new Wi-Fi credentials` for you. If its firmware doesn't match, or the board doesn't answer because it's new or runs older firmware, Sproot ticks `Flash firmware` and keeps it ticked, since setup needs this Sproot's firmware. If the board already runs the firmware this Sproot serves, `Flash firmware` is unticked and disabled, unless you tick `Factory reset (erase everything)`. `Flash` and `Erase Wi-Fi and key` stay disabled until you select a device, and then use the same port.
 4. Choose the Wi-Fi credentials. `Keep the device's saved Wi-Fi credentials` is the default: a device that has joined Wi-Fi before keeps its network, and Sproot asks for one only if the device has none saved. Choose `Enter new Wi-Fi credentials` to move the device to another network; leave the password empty for an open network. You can also give a new device a name; otherwise it's named after its host name.
-5. Leave `Flash firmware` ticked for a new board, or one that needs new firmware. Tick `Factory reset (erase everything)` to start from a blank board; it always flashes the firmware. Flashing without a factory reset keeps the device's saved settings, including its Wi-Fi credentials. Untick it to configure a device that already runs Sproot's current firmware without flashing it, for example to move it to another Wi-Fi network; the button then reads `Configure`.
+5. Leave `Flash firmware` ticked for a new board, or one that needs new firmware. Tick `Factory reset (erase everything)` to start from a blank board; it always flashes the firmware. Flashing without a factory reset keeps the device's saved settings, including its Wi-Fi credentials. If the device already runs Sproot's current firmware, `Flash firmware` is unticked and the button reads `Configure`: use it to change the device's settings, for example to move it to another Wi-Fi network.
 6. Click `Flash`, or `Configure` if you aren't flashing.
 
 Sproot then works through these steps, and shows the device's log as it goes:
@@ -76,14 +76,14 @@ The device keeps its place in Sproot, along with its sensors and outputs, becaus
 
 Each device in `Settings -> Subcontrollers` shows the state of its connection. Open a device to see more detail, including when it entered that state.
 
-| Status           | What it means                                                                           | What to do                                                                                                                  |
-| ---------------- | --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Connected        | Sproot has an encrypted connection to the device.                                       | Nothing.                                                                                                                    |
-| Connecting       | Sproot is opening the connection, or reconnecting after it dropped.                     | Wait a moment.                                                                                                              |
-| Unreachable      | Sproot can't find or reach the device on the network.                                   | Check that it has power and is in range of Wi-Fi. If it can't join Wi-Fi, it opens its [setup hotspot](#the-setup-hotspot). |
-| Handshake failed | The device refused Sproot's key. It may have been reset, or set up by another Sproot.   | Set it up again over USB.                                                                                                   |
-| Old firmware     | The device runs firmware from before encrypted connections.                             | [Reflash it over USB](#upgrading-from-earlier-versions).                                                                    |
-| Not adopted      | Sproot has no key for this device, for example one added before this version of Sproot. | [Set it up over USB](#upgrading-from-earlier-versions).                                                                     |
+| Status           | What it means                                                                                                                | What to do                                                                                                                  |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Connected        | Sproot has an encrypted connection to the device.                                                                            | Nothing.                                                                                                                    |
+| Connecting       | Sproot is opening the connection, or reconnecting after it dropped.                                                          | Wait a moment.                                                                                                              |
+| Unreachable      | Sproot can't find or reach the device on the network.                                                                        | Check that it has power and is in range of Wi-Fi. If it can't join Wi-Fi, it opens its [setup hotspot](#the-setup-hotspot). |
+| Handshake failed | The device refused Sproot's key. It may have been reset, or set up by another Sproot.                                        | Set it up again over USB.                                                                                                   |
+| Old firmware     | The device runs firmware from before encrypted connections.                                                                  | [Reflash it over USB](#upgrading-from-earlier-versions).                                                                    |
+| Not adopted      | Sproot has no key for this device, for example one added before this version of Sproot, or because `ENCRYPTION_KEY` changed. | [Set it up over USB](#upgrading-from-earlier-versions).                                                                     |
 
 For `Not adopted`, `Old firmware` and `Handshake failed`, open the device and click its setup button. Setting up a `Not adopted` or `Old firmware` device starts with `Flash firmware` ticked.
 
