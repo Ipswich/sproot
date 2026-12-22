@@ -93,6 +93,17 @@ describe("observePostgres", () => {
     }
   });
 
+  it("uses no unit that makes Prometheus rename a metric to a ratio", async () => {
+    stopObserving = observePostgres(createSource());
+
+    const collected = await telemetry.getMetricsAsync();
+
+    assert.isNotEmpty(collected);
+    for (const { descriptor } of collected) {
+      assert.notEqual(descriptor.unit, "1", descriptor.name);
+    }
+  });
+
   it("leaves out memory and CPU when Postgres cannot report them", async () => {
     stopObserving = observePostgres(
       createSource({
