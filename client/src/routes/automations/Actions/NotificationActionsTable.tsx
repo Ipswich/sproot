@@ -12,6 +12,7 @@ import { SDBNotificationAction } from "@sproot/database/SDBNotificationAction";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useState } from "react";
 import ConfirmDeleteButton from "../../../components/ConfirmDeleteButton";
+import RequestErrorAlert from "../../../components/RequestErrorAlert";
 import {
   deleteNotificationActionAsync,
   getNotificationActionsByAutomationIdAsync,
@@ -94,6 +95,10 @@ export default function NotificationActionsTable({
 
   return (
     <Stack gap="sm">
+      <RequestErrorAlert
+        title="Unable to delete action"
+        error={deleteNotificationActionMutation.error}
+      />
       {actions.map((action) => (
         <Paper key={action.id} withBorder radius="md" p="sm">
           {editingId === action.id ? (
@@ -131,7 +136,7 @@ export default function NotificationActionsTable({
                       radius: "xl",
                     }}
                     onConfirm={() =>
-                      deleteNotificationActionMutation.mutateAsync(action.id)
+                      deleteNotificationActionMutation.mutate(action.id)
                     }
                   />
                 </Group>

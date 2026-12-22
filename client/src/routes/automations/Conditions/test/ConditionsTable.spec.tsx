@@ -5,9 +5,11 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { stubApi } from "../../../../test/api";
+import { confirmDelete } from "../../../../test/forms";
 import { renderWithProviders } from "../../../../test/render";
 import ConditionsTable from "../ConditionsTable";
 
@@ -174,5 +176,21 @@ describe("ConditionsTable", () => {
         },
       ]),
     );
+  });
+
+  it("says why when deleting fails", async () => {
+    const api = renderTable({ weekday: { allOf: [WEEKDAY] } }, false);
+    api.fail("DELETE /automations/7/conditions/weekday/1", {
+      status: 500,
+      details: ["Refused by test"],
+    });
+    await confirmDelete(
+      userEvent.setup(),
+      (
+        await screen.findByRole("heading", { name: "All Of" })
+      ).closest<HTMLElement>(".mantine-Paper-root")!,
+    );
+
+    expect(await screen.findByText("Refused by test")).toBeVisible();
   });
 });

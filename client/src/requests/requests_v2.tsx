@@ -307,10 +307,7 @@ export async function addAutomationAsync(
     body: JSON.stringify({ name, operator }),
     // credentials: "include",
   });
-  if (!response.ok) {
-    console.error(`Error adding automation: ${response}`);
-  }
-  return (await response.json()).content.data;
+  return readDataOrThrowAsync(response, "Error adding automation");
 }
 
 export async function updateAutomationAsync(
@@ -326,9 +323,7 @@ export async function updateAutomationAsync(
     body: JSON.stringify({ name, operator, enabled }),
     // credentials: "include",
   });
-  if (!response.ok) {
-    console.error(`Error updating automation: ${response}`);
-  }
+  return readDataOrThrowAsync(response, "Error updating automation");
 }
 
 export async function deleteAutomationAsync(id: number): Promise<void> {
@@ -338,9 +333,7 @@ export async function deleteAutomationAsync(id: number): Promise<void> {
     mode: "cors",
     // credentials: "include",
   });
-  if (!response.ok) {
-    console.error(`Error deleting automation: ${response}`);
-  }
+  return readDataOrThrowAsync(response, "Error deleting automation");
 }
 
 export async function getConditionsAsync(automationId: number): Promise<{
@@ -432,9 +425,7 @@ export async function deleteSensorConditionAsync(
       // credentials: "include",
     },
   );
-  if (!response.ok) {
-    console.error(`Error deleting sensor condition: ${response}`);
-  }
+  return readDataOrThrowAsync(response, "Error deleting sensor condition");
 }
 
 export async function addOutputConditionAsync(
@@ -477,9 +468,7 @@ export async function deleteOutputConditionAsync(
       // credentials: "include",
     },
   );
-  if (!response.ok) {
-    console.error(`Error deleting output condition: ${response}`);
-  }
+  return readDataOrThrowAsync(response, "Error deleting output condition");
 }
 
 export async function addTimeConditionAsync(
@@ -522,9 +511,7 @@ export async function deleteTimeConditionAsync(
       // credentials: "include",
     },
   );
-  if (!response.ok) {
-    console.error(`Error deleting time condition: ${response}`);
-  }
+  return readDataOrThrowAsync(response, "Error deleting time condition");
 }
 
 export async function addWeekdayConditionAsync(
@@ -558,9 +545,7 @@ export async function deleteWeekdayConditionAsync(
       // credentials: "include",
     },
   );
-  if (!response.ok) {
-    console.error(`Error deleting weekday condition: ${response}`);
-  }
+  return readDataOrThrowAsync(response, "Error deleting weekday condition");
 }
 
 export async function addMonthConditionAsync(
@@ -594,9 +579,7 @@ export async function deleteMonthConditionAsync(
       // credentials: "include",
     },
   );
-  if (!response.ok) {
-    console.error(`Error deleting month condition: ${response}`);
-  }
+  return readDataOrThrowAsync(response, "Error deleting month condition");
 }
 
 export async function addDateRangeConditionAsync(
@@ -639,9 +622,7 @@ export async function deleteDateRangeConditionAsync(
       // credentials: "include",
     },
   );
-  if (!response.ok) {
-    console.error(`Error deleting month condition: ${response}`);
-  }
+  return readDataOrThrowAsync(response, "Error deleting date range condition");
 }
 
 export async function getOutputActionsByAutomationIdAsync(
@@ -667,7 +648,7 @@ export async function addOutputActionAsync(
   outputId: number,
   value: number,
   precedence: OutputActionPrecedence,
-) {
+): Promise<void> {
   const response = await fetch(`${SERVER_URL}/api/v2/output-actions`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -675,9 +656,7 @@ export async function addOutputActionAsync(
     mode: "cors",
     // credentials: "include",
   });
-  if (!response.ok) {
-    console.error(`Error adding output action: ${response}`);
-  }
+  return readDataOrThrowAsync(response, "Error adding output action");
 }
 
 export async function deleteOutputActionAsync(id: number): Promise<void> {
@@ -687,9 +666,7 @@ export async function deleteOutputActionAsync(id: number): Promise<void> {
     mode: "cors",
     // credentials: "include",
   });
-  if (!response.ok) {
-    console.error(`Error deleting output action: ${response}`);
-  }
+  return readDataOrThrowAsync(response, "Error deleting output action");
 }
 
 export async function getNotificationActionsByAutomationIdAsync(
@@ -901,9 +878,7 @@ export async function deleteNotificationActionAsync(id: number): Promise<void> {
       // credentials: "include",
     },
   );
-  if (!response.ok) {
-    console.error(`Error deleting notification action: ${response}`);
-  }
+  return readDataOrThrowAsync(response, "Error deleting notification action");
 }
 
 export async function getActiveNotificationsAsync(): Promise<IActiveNotificationsResponse> {

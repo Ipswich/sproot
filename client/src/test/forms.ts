@@ -1,5 +1,6 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
+import { expect } from "vitest";
 
 /** Opens a Mantine `Select` and picks one of its options. */
 export async function chooseOption(
@@ -19,4 +20,13 @@ export function setNumber(label: string, value: string) {
   fireEvent.change(screen.getByRole("textbox", { name: label }), {
     target: { value },
   });
+}
+
+/** Clicks a `ConfirmDeleteButton` in this element twice, waiting out the cooldown between the clicks. */
+export async function confirmDelete(user: UserEvent, element: HTMLElement) {
+  const { findByRole, getByRole } = within(element);
+  await user.click(getByRole("button", { name: "Delete" }));
+  const confirm = await findByRole("button", { name: /^Confirm/ });
+  await waitFor(() => expect(confirm).toBeEnabled(), { timeout: 3000 });
+  await user.click(confirm);
 }

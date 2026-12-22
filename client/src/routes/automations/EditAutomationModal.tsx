@@ -22,7 +22,7 @@ import {
 } from "@mantine/core";
 import { useDisclosure, useMediaQuery } from "@mantine/hooks";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { type Dispatch, type SetStateAction, useEffect } from "react";
 import {
   addAutomationAsync,
   deleteAutomationAsync,
@@ -40,21 +40,24 @@ import ConditionsTable from "./Conditions/ConditionsTable";
 import AddActionWidget from "./Actions/AddActionWidget";
 import OutputActionsTable from "./Actions/OutputActionsTable";
 import NotificationActionsTable from "./Actions/NotificationActionsTable";
-import { useEffect } from "react";
 import {
   IconBolt,
   IconDeviceFloppy,
-  IconPlus,
   IconSparkles,
   IconVectorBezier2,
   IconWaveSine,
-  IconX,
 } from "@tabler/icons-react";
 import ConfirmDeleteButton from "../../components/ConfirmDeleteButton";
+import RequestErrorAlert from "../../components/RequestErrorAlert";
+import BuilderToggleIcon from "./BuilderToggleIcon";
+
+type AutomationChanges = Partial<
+  Pick<IAutomation, "name" | "operator" | "enabled">
+>;
 
 interface EditAutomationModalProps {
   editAutomation: IAutomation | null;
-  setTargetAutomation: (automation: IAutomation | null) => void;
+  setTargetAutomation: Dispatch<SetStateAction<IAutomation | null>>;
   modalOpened: boolean;
   closeModal: () => void;
   readOnly?: boolean;
@@ -72,42 +75,30 @@ export default function EditAutomationModal({
   const isMobile = useMediaQuery("(max-width: 48em)");
   const [addActionOpened, { toggle: toggleAddAction, close: closeAddAction }] =
     useDisclosure(false);
-  const [enabled, setEnabled] = useState(targetAutomation?.enabled ?? true);
   const mutateAutomationForm = useForm({
     initialValues: {
       name: targetAutomation?.name ?? "",
-      operator: targetAutomation?.operator ?? "or",
     },
     validate: {
       name: (value: string) =>
-        value.length > 0 && value.length <= 64
+        value.trim().length > 0 && value.length <= 64
           ? null
           : "Name must be between 1 and 64 characters",
-      operator: (value: string) =>
-        value === "or" || value === "and"
-          ? null
-          : "Operator must be either 'or' or 'and'",
     },
   });
 
   useEffect(() => {
-    setTargetAutomation(targetAutomation);
     closeAddAction();
-    setEnabled(targetAutomation?.enabled ?? true);
-    mutateAutomationForm.setValues({
-      name: targetAutomation?.name ?? "",
-      operator: targetAutomation?.operator ?? "or",
-    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [targetAutomation]);
+  }, [targetAutomation?.id]);
+
+  useEffect(() => {
+    mutateAutomationForm.setValues({ name: targetAutomation?.name ?? "" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [targetAutomation?.id, targetAutomation?.name]);
 
   const addAutomationMutation = useMutation({
-    mutationFn: (newAutomationValues: IAutomation) => {
-      return addAutomationAsync(
-        newAutomationValues.name,
-        newAutomationValues.operator,
-      );
-    },
+    mutationFn: (name: string) => addAutomationAsync(name, "or"),
     onSuccess: (data) => {
       getAutomationsQuery.refetch();
       setTargetAutomation(data);
@@ -115,27 +106,17 @@ export default function EditAutomationModal({
   });
 
   const updateAutomationMutation = useMutation({
-    mutationFn: (updatedAutomationValues: IAutomation) => {
-      return updateAutomationAsync(
-        updatedAutomationValues.id,
-        updatedAutomationValues.name,
-        updatedAutomationValues.operator,
+    mutationFn: ({ id, changes }: { id: number; changes: AutomationChanges }) =>
+      updateAutomationAsync(
+        id,
+        changes.name,
+        changes.operator,
+        changes.enabled,
+      ),
+    onSuccess: (_data, { id, changes }) => {
+      setTargetAutomation((current) =>
+        current?.id === id ? { ...current, ...changes } : current,
       );
-    },
-    onSuccess: (_data, variables) => {
-      setTargetAutomation({
-        ...(targetAutomation ?? ({} as IAutomation)),
-        ...variables,
-      });
-    },
-    onSettled: () => {
-      getAutomationsQuery.refetch();
-    },
-  });
-
-  const updateAutomationEnabledMutation = useMutation({
-    mutationFn: ({ id, enabled }: { id: number; enabled: boolean }) => {
-      return updateAutomationAsync(id, undefined, undefined, enabled);
     },
     onSettled: () => {
       getAutomationsQuery.refetch();
@@ -144,15 +125,30 @@ export default function EditAutomationModal({
   });
 
   const deleteAutomationMutation = useMutation({
-    mutationFn: (id: number) => {
-      return deleteAutomationAsync(id);
-    },
-    onSettled: () => {
+    mutationFn: (id: number) => deleteAutomationAsync(id),
+    onSuccess: () => {
       setTargetAutomation(null);
-      getAutomationsQuery.refetch();
       closeModal();
     },
+    onSettled: () => {
+      getAutomationsQuery.refetch();
+      getOutputsQuery.refetch();
+    },
   });
+
+  const shownAutomation = targetAutomation && {
+    ...targetAutomation,
+    ...(updateAutomationMutation.isPending
+      ? {
+          enabled:
+            updateAutomationMutation.variables.changes.enabled ??
+            targetAutomation.enabled,
+          operator:
+            updateAutomationMutation.variables.changes.operator ??
+            targetAutomation.operator,
+        }
+      : {}),
+  };
 
   const getAutomationsQuery = useQuery({
     queryKey: ["automations"],
@@ -183,8 +179,10 @@ export default function EditAutomationModal({
           closeAddAction();
           mutateAutomationForm.setValues({
             name: targetAutomation?.name ?? "",
-            operator: targetAutomation?.operator ?? "or",
           });
+          addAutomationMutation.reset();
+          updateAutomationMutation.reset();
+          deleteAutomationMutation.reset();
           onClose?.();
         }}
         title={
@@ -220,7 +218,7 @@ export default function EditAutomationModal({
                         : "Start with a name. Once created, you can add conditions and actions."}
                   </Text>
                 </Box>
-                {targetAutomation && !readOnly ? (
+                {shownAutomation && !readOnly ? (
                   <Stack>
                     <Paper withBorder radius="md" px="sm" py="xs">
                       <Group gap="sm" wrap="nowrap">
@@ -229,31 +227,22 @@ export default function EditAutomationModal({
                         </Text>
                         <Switch
                           size="md"
-                          checked={enabled}
+                          aria-label="Active"
+                          checked={shownAutomation.enabled}
                           onLabel="On"
                           offLabel="Off"
                           withThumbIndicator={false}
                           onChange={(
                             event: React.ChangeEvent<HTMLInputElement>,
                           ) => {
-                            const newEnabled = event.currentTarget.checked;
-                            setEnabled(newEnabled);
-                            updateAutomationEnabledMutation.mutate({
-                              id: targetAutomation.id,
-                              enabled: newEnabled,
+                            updateAutomationMutation.mutate({
+                              id: shownAutomation.id,
+                              changes: { enabled: event.currentTarget.checked },
                             });
                           }}
                         />
                       </Group>
                     </Paper>
-
-                    {/* <Badge
-                      color={enabled ? "green" : "gray"}
-                      variant="light"
-                      radius="sm"
-                    >
-                      {enabled ? "Enabled" : "Disabled"}
-                    </Badge> */}
                   </Stack>
                 ) : null}
               </Group>
@@ -262,7 +251,7 @@ export default function EditAutomationModal({
                 <form
                   id="add-automation-form"
                   onSubmit={mutateAutomationForm.onSubmit((values) => {
-                    addAutomationMutation.mutate(values as IAutomation);
+                    addAutomationMutation.mutate(values.name);
                   })}
                 >
                   <Stack gap="xs">
@@ -277,12 +266,19 @@ export default function EditAutomationModal({
                           <ActionIcon
                             variant="light"
                             radius="xl"
+                            aria-label="Save name"
                             onClick={() => {
+                              if (
+                                mutateAutomationForm.validateField("name")
+                                  .hasError
+                              ) {
+                                return;
+                              }
                               updateAutomationMutation.mutate({
                                 id: targetAutomation.id,
-                                operator: targetAutomation.operator,
-                                name: mutateAutomationForm.values.name,
-                                enabled: targetAutomation.enabled,
+                                changes: {
+                                  name: mutateAutomationForm.values.name,
+                                },
                               });
                             }}
                           >
@@ -291,6 +287,7 @@ export default function EditAutomationModal({
                         )
                       }
                       maxLength={64}
+                      aria-label="Automation name"
                       placeholder="Example: Vent fan on hot afternoons"
                       required
                       {...mutateAutomationForm.getInputProps("name")}
@@ -309,10 +306,16 @@ export default function EditAutomationModal({
                   </Stack>
                 </form>
               )}
+              <RequestErrorAlert
+                title="Unable to save automation"
+                error={
+                  addAutomationMutation.error ?? updateAutomationMutation.error
+                }
+              />
             </Stack>
           </Paper>
 
-          {targetAutomation != null ? (
+          {shownAutomation != null ? (
             <Fragment>
               <Accordion
                 defaultValue={
@@ -332,7 +335,7 @@ export default function EditAutomationModal({
                         <Text fw={600}>Conditions</Text>
                         <Text size="sm" c="dimmed">
                           {readOnly
-                            ? targetAutomation.operator == "or"
+                            ? shownAutomation.operator == "or"
                               ? "Triggers when any condition group matches."
                               : "Triggers when all condition groups match."
                             : "Manage the logic that decides when this automation runs."}
@@ -360,27 +363,21 @@ export default function EditAutomationModal({
                                 { value: "or", label: "Match Any Group" },
                                 { value: "and", label: "Match All Groups" },
                               ]}
-                              {...mutateAutomationForm.getInputProps(
-                                "operator",
-                              )}
-                              onChange={(value) => {
+                              value={shownAutomation.operator}
+                              onChange={(value) =>
                                 updateAutomationMutation.mutate({
-                                  id: targetAutomation.id,
-                                  operator: value as AutomationOperator,
-                                  name: targetAutomation.name,
-                                  enabled: targetAutomation.enabled,
-                                });
-                                mutateAutomationForm.setFieldValue(
-                                  "operator",
-                                  value as AutomationOperator,
-                                );
-                              }}
+                                  id: shownAutomation.id,
+                                  changes: {
+                                    operator: value as AutomationOperator,
+                                  },
+                                })
+                              }
                             />
                           </Stack>
                         </Paper>
                       )}
                       <ConditionsTable
-                        automationId={targetAutomation.id}
+                        automationId={shownAutomation.id}
                         readOnly={readOnly}
                       />
                     </Stack>
@@ -443,7 +440,7 @@ export default function EditAutomationModal({
                             />
                           ) : (
                             <OutputActionsTable
-                              automationId={targetAutomation.id}
+                              automationId={shownAutomation.id}
                               outputs={Object.values(
                                 getOutputsQuery.data ?? {},
                               )}
@@ -472,7 +469,7 @@ export default function EditAutomationModal({
                           </Group>
                           <Divider />
                           <NotificationActionsTable
-                            automationId={targetAutomation.id}
+                            automationId={shownAutomation.id}
                             readOnly={readOnly}
                           />
                         </Stack>
@@ -498,7 +495,7 @@ export default function EditAutomationModal({
                             >
                               <Space h={12} />
                               <AddActionWidget
-                                automationId={targetAutomation.id}
+                                automationId={shownAutomation.id}
                                 outputs={Object.values(
                                   getOutputsQuery.data ?? {},
                                 ).map((output) => ({
@@ -520,47 +517,26 @@ export default function EditAutomationModal({
               </Accordion>
 
               {readOnly ? null : (
-                <Group justify="space-between" mt="sm">
-                  <ConfirmDeleteButton
-                    onConfirm={() => {
-                      deleteAutomationMutation.mutate(targetAutomation.id);
-                      closeModal();
-                    }}
-                    buttonProps={{ variant: "light" }}
+                <Stack gap="sm" mt="sm">
+                  <RequestErrorAlert
+                    title="Unable to delete automation"
+                    error={deleteAutomationMutation.error}
                   />
-                </Group>
+                  <Group justify="space-between">
+                    <ConfirmDeleteButton
+                      onConfirm={() =>
+                        deleteAutomationMutation.mutate(shownAutomation.id)
+                      }
+                      loading={deleteAutomationMutation.isPending}
+                      buttonProps={{ variant: "light" }}
+                    />
+                  </Group>
+                </Stack>
               )}
             </Fragment>
           ) : null}
         </Stack>
       </Modal>
     </Fragment>
-  );
-}
-
-function BuilderToggleIcon({ opened }: { opened: boolean }) {
-  return (
-    <Box style={{ position: "relative", width: 16, height: 16 }}>
-      <IconPlus
-        size={16}
-        style={{
-          position: "absolute",
-          inset: 0,
-          opacity: opened ? 0 : 1,
-          transform: `rotate(${opened ? 90 : 0}deg) scale(${opened ? 0.7 : 1})`,
-          transition: "opacity 150ms ease, transform 150ms ease",
-        }}
-      />
-      <IconX
-        size={16}
-        style={{
-          position: "absolute",
-          inset: 0,
-          opacity: opened ? 1 : 0,
-          transform: `rotate(${opened ? 0 : -90}deg) scale(${opened ? 1 : 0.7})`,
-          transition: "opacity 150ms ease, transform 150ms ease",
-        }}
-      />
-    </Box>
   );
 }

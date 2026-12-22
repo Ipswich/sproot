@@ -1,0 +1,158 @@
+import { fireEvent, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { IOutputBase } from "@sproot/common/outputs/IOutputBase";
+import { describe, expect, it, vi } from "vitest";
+import { stubApi } from "../../../../test/api";
+import { chooseOption } from "../../../../test/forms";
+import { renderWithProviders } from "../../../../test/render";
+import AddActionWidget from "../AddActionWidget";
+import { testOutput } from "./outputs";
+
+const DIMMER = testOutput({ id: 3, name: "Dimmer", isPwm: true });
+const PUMP = testOutput({
+  id: 4,
+  name: "Pump",
+  actionWarnings: [
+    {
+      precedence: "High",
+      actions: [
+        { automationId: 7, automationName: "This automation" },
+        { automationId: 8, automationName: "Night watering" },
+      ],
+    },
+  ],
+});
+const DIMMER_CHANNEL = testOutput({ id: 5, name: "Red", parentOutputId: 3 });
+
+function renderWidget(outputs: IOutputBase[] = [DIMMER, PUMP, DIMMER_CHANNEL]) {
+  const api = stubApi({
+    "POST /output-actions": {},
+    "GET /notification-destinations": [],
+    "GET /notification-status": { enabled: true },
+  });
+  const onSaved = vi.fn();
+  const widget = (current: IOutputBase[]) => (
+    <AddActionWidget automationId={7} outputs={current} onSaved={onSaved} />
+  );
+  const { rerender } = renderWithProviders(widget(outputs));
+  const user = userEvent.setup();
+  const save = () =>
+    user.click(screen.getByRole("button", { name: "Save Action" }));
+
+  return {
+    api,
+    user,
+    onSaved,
+    save,
+    setOutputs: (current: IOutputBase[]) => rerender(widget(current)),
+    async expectSaved(action: object) {
+      await save();
+      await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+      expect(api.changes()).toEqual([
+        {
+          method: "POST",
+          path: "/output-actions",
+          body: { automationId: 7, ...action },
+        },
+      ]);
+    },
+  };
+}
+
+describe("AddActionWidget", () => {
+  it("starts a dimmable output at half", async () => {
+    await renderWidget().expectSaved({
+      outputId: 3,
+      value: 50,
+      precedence: "Normal",
+    });
+  });
+
+  it("saves the chosen level and precedence", async () => {
+    const widget = renderWidget();
+    fireEvent.keyDown(screen.getByRole("slider"), { key: "End" });
+    await chooseOption(widget.user, "Precedence", "Emergency");
+
+    await widget.expectSaved({
+      outputId: 3,
+      value: 100,
+      precedence: "Emergency",
+    });
+  });
+
+  it("starts a switched output on", async () => {
+    const widget = renderWidget();
+    await chooseOption(widget.user, "Output", "Pump");
+
+    await widget.expectSaved({ outputId: 4, value: 100, precedence: "Normal" });
+  });
+
+  it("turns a switched output off", async () => {
+    const widget = renderWidget();
+    await chooseOption(widget.user, "Output", "Pump");
+    await widget.user.click(
+      screen.getByRole("switch", { name: "Power state" }),
+    );
+
+    await widget.expectSaved({ outputId: 4, value: 0, precedence: "Normal" });
+  });
+
+  it("offers only outputs that are not part of another", async () => {
+    const { user } = renderWidget();
+    await user.click(screen.getByRole("combobox", { name: "Output" }));
+
+    const options = await screen.findAllByRole("option");
+    expect(options.map((option) => option.textContent)).toEqual([
+      "Dimmer",
+      "Pump",
+    ]);
+  });
+
+  it("warns about other automations at the same precedence", async () => {
+    const { user } = renderWidget();
+    await chooseOption(user, "Output", "Pump");
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    await chooseOption(user, "Precedence", "High");
+    expect(screen.getByRole("alert")).toHaveTextContent("Night watering");
+    expect(screen.getByRole("alert")).not.toHaveTextContent("This automation");
+  });
+
+  it("keeps the output and precedence when they are picked again", async () => {
+    const widget = renderWidget();
+    await chooseOption(widget.user, "Output", "Dimmer");
+    await chooseOption(widget.user, "Precedence", "Normal");
+
+    await widget.expectSaved({ outputId: 3, value: 50, precedence: "Normal" });
+  });
+
+  it("chooses the first output once the outputs load", async () => {
+    const widget = renderWidget([]);
+    widget.setOutputs([DIMMER, PUMP]);
+
+    await widget.expectSaved({ outputId: 3, value: 50, precedence: "Normal" });
+  });
+
+  it("offers nothing to save without outputs", () => {
+    renderWidget([]);
+
+    expect(screen.getByText(/^No outputs are available/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Save Action" })).toBeNull();
+  });
+
+  it("stays open and shows why when saving fails", async () => {
+    const { api, save, onSaved } = renderWidget();
+    api.fail("POST /output-actions", { status: 400, details: ["Refused"] });
+    await save();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Refused");
+    expect(onSaved).not.toHaveBeenCalled();
+  });
+
+  it("switches to the notification form", async () => {
+    const { user } = renderWidget();
+    await user.click(screen.getByRole("radio", { name: "Notification" }));
+
+    expect(screen.getByRole("textbox", { name: "Subject" })).toBeVisible();
+  });
+});
