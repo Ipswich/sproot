@@ -212,10 +212,31 @@ export function observeSubcontrollerConnections(
 }
 
 /**
+ * Remembers every text value each id has had, so that a gauge can report a value an id no longer
+ * has as 0. An observable keeps exporting each series it has seen.
+ */
+export class CurrentValueSeries {
+  readonly #seen = new Map<number, Set<string>>();
+
+  update(
+    entries: Iterable<[id: number, value: string | null]>,
+  ): { id: number; value: string; isCurrent: boolean }[] {
+    const current = new Map(entries);
+    for (const [id, value] of current) {
+      if (value != null) {
+        this.#seen.set(id, (this.#seen.get(id) ?? new Set()).add(value));
+      }
+    }
+    return [...this.#seen].flatMap(([id, values]) =>
+      [...values].map((value) => ({ id, value, isCurrent: current.get(id) === value })),
+    );
+  }
+}
+
+/**
  * Observes the firmware version of each ESP32 subcontroller each time metrics are collected, as 1
  * for the version it runs now. A version it ran before, or any version of a subcontroller that is
- * gone, is reported as 0 from then on, since an observable keeps exporting each series it has seen.
- * Returns a function that stops observing.
+ * gone, is reported as 0 from then on. Returns a function that stops observing.
  */
 export function observeSubcontrollerFirmware(
   getVersions: () => Iterable<[subcontrollerId: number, version: string | null]>,
@@ -225,21 +246,13 @@ export function observeSubcontrollerFirmware(
     description: "The firmware version an ESP32 subcontroller runs: 1 for its current version.",
     unit: "{subcontroller}",
   });
-  const reported = new Map<number, Set<string>>();
+  const series = new CurrentValueSeries();
   const callback = (result: ObservableResult) => {
-    const current = new Map(getVersions());
-    for (const [subcontrollerId, version] of current) {
-      if (version != null) {
-        reported.set(subcontrollerId, (reported.get(subcontrollerId) ?? new Set()).add(version));
-      }
-    }
-    for (const [subcontrollerId, versions] of reported) {
-      for (const version of versions) {
-        result.observe(current.get(subcontrollerId) === version ? 1 : 0, {
-          "sproot.subcontroller.id": subcontrollerId,
-          "sproot.esp32.firmware.version": version,
-        });
-      }
+    for (const { id, value, isCurrent } of series.update(getVersions())) {
+      result.observe(isCurrent ? 1 : 0, {
+        "sproot.subcontroller.id": id,
+        "sproot.esp32.firmware.version": value,
+      });
     }
   };
   firmware.addCallback(callback);

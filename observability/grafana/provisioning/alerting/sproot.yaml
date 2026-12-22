@@ -1,6 +1,8 @@
 # Alert rules for the Sproot server. Most queries return only the series that should alert, so a
 # missing series means healthy. The disk rule compares in its threshold instead, so that a full disk,
-# with a free ratio of 0, still alerts. The queries read the Prometheus datasource with the uid
+# with a free ratio of 0, still alerts. A counter's series starts at its first event, which increase()
+# does not count, so the queries for failures add the value of a series that is new in the window.
+# The queries read the Prometheus datasource with the uid
 # below.
 apiVersion: 1
 
@@ -91,7 +93,7 @@ groups:
               refId: A
               instant: true
               expr: |-
-                sum by (sproot_output_id, sproot_output_model) (increase(sproot_output_state_changes_total{job="sproot-server", sproot_outcome="failure"}[10m])) > 0
+                sum by (sproot_output_id, sproot_output_model) ((sproot_output_state_changes_total{job="sproot-server", sproot_outcome="failure"} unless sproot_output_state_changes_total{job="sproot-server", sproot_outcome="failure"} offset 10m) or increase(sproot_output_state_changes_total{job="sproot-server", sproot_outcome="failure"}[10m])) > 0
           - refId: B
             datasourceUid: __expr__
             model:
@@ -194,7 +196,7 @@ groups:
               refId: A
               instant: true
               expr: |-
-                sum by (sproot_cron_job) (increase(sproot_cron_skips_total{job="sproot-server"}[10m])) > 0
+                sum by (sproot_cron_job) ((sproot_cron_skips_total{job="sproot-server"} unless sproot_cron_skips_total{job="sproot-server"} offset 10m) or increase(sproot_cron_skips_total{job="sproot-server"}[10m])) > 0
           - refId: B
             datasourceUid: __expr__
             model:
@@ -227,7 +229,7 @@ groups:
               refId: A
               instant: true
               expr: |-
-                sum by (sproot_cron_job) (increase(sproot_cron_run_duration_seconds_count{job="sproot-server", sproot_outcome="failure"}[15m])) > 0
+                sum by (sproot_cron_job) ((sproot_cron_run_duration_seconds_count{job="sproot-server", sproot_outcome="failure"} unless sproot_cron_run_duration_seconds_count{job="sproot-server", sproot_outcome="failure"} offset 15m) or increase(sproot_cron_run_duration_seconds_count{job="sproot-server", sproot_outcome="failure"}[15m])) > 0
           - refId: B
             datasourceUid: __expr__
             model:
@@ -260,7 +262,7 @@ groups:
               refId: A
               instant: true
               expr: |-
-                sum by (sproot_event_type) (increase(sproot_event_bus_handler_duration_seconds_count{job="sproot-server", sproot_outcome="failure"}[15m])) > 0
+                sum by (sproot_event_type) ((sproot_event_bus_handler_duration_seconds_count{job="sproot-server", sproot_outcome="failure"} unless sproot_event_bus_handler_duration_seconds_count{job="sproot-server", sproot_outcome="failure"} offset 15m) or increase(sproot_event_bus_handler_duration_seconds_count{job="sproot-server", sproot_outcome="failure"}[15m])) > 0
           - refId: B
             datasourceUid: __expr__
             model:
@@ -428,7 +430,7 @@ groups:
               refId: A
               instant: true
               expr: |-
-                sum by (sproot_notification_destination_id) (increase(sproot_notification_deliveries_total{job="sproot-server", sproot_notification_outcome=~"failed|expired"}[15m])) > 0
+                sum by (sproot_notification_destination_id) ((sproot_notification_deliveries_total{job="sproot-server", sproot_notification_outcome=~"failed|expired"} unless sproot_notification_deliveries_total{job="sproot-server", sproot_notification_outcome=~"failed|expired"} offset 15m) or increase(sproot_notification_deliveries_total{job="sproot-server", sproot_notification_outcome=~"failed|expired"}[15m])) > 0
           - refId: B
             datasourceUid: __expr__
             model:
@@ -461,7 +463,7 @@ groups:
               refId: A
               instant: true
               expr: |-
-                sum(increase(sproot_notification_heartbeats_total{job="sproot-server", sproot_notification_outcome=~"failed|stalled"}[10m])) >= 3
+                sum((sproot_notification_heartbeats_total{job="sproot-server", sproot_notification_outcome=~"failed|stalled"} unless sproot_notification_heartbeats_total{job="sproot-server", sproot_notification_outcome=~"failed|stalled"} offset 10m) or increase(sproot_notification_heartbeats_total{job="sproot-server", sproot_notification_outcome=~"failed|stalled"}[10m])) >= 3
           - refId: B
             datasourceUid: __expr__
             model:

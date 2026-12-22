@@ -72,6 +72,10 @@ The **Sproot server** dashboard, in the Sproot folder, starts with a row of head
 
 The ESP32 panels in the sensors and outputs section show each subcontroller's connection state, how long requests to it take, the requests that failed and why, and how often its host name failed to resolve over mDNS. The **ESP32 firmware versions** table lists the firmware each subcontroller reported when it last connected, so you can see which ones still need an update.
 
+Sensors, outputs, ESP32s and automations are listed by name, with their ID after it. If you rename one, the dashboard shows each name for the time it was in use. Data from before Sproot sent names shows only the ID.
+
+The **Automations met** panel shows when each automation's conditions were met. It is updated once a minute, so it can miss an automation that is met only briefly; **Automation triggers** counts every time an automation's conditions became met.
+
 To dig into a slow request or a failure, open **Explore** in Grafana, choose the Tempo data source and search for the `sproot-server` or `sproot-client` service. Errors in the browser appear there too, as `browser.exception` spans from `sproot-client`. The server's and camera's logs are in the Loki data source, under `sproot-server` and `sproot-camera`. The gateway sends traces but not logs; its access log is in its container's output, which `docker compose logs gateway` shows.
 
 The **Backup size**, **Backup generation time** and **Time since last backup** panels, in the same section as the database, cover both nightly backups and ones you create yourself.
