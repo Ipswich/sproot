@@ -9,9 +9,10 @@ import type {
   ISubcontrollerConnectionStatus,
   ISubcontrollerHotspotPassword,
 } from "@sproot/common/system/ISubcontroller";
+import { queryOptions } from "@tanstack/react-query";
 import { SERVER_URL, readDataAsync, requestAsync } from "./api";
 
-export async function getSubcontrollerAsync(): Promise<{
+export async function getSubcontrollersAsync(): Promise<{
   recognized: SDBSubcontroller[];
   unrecognized: {
     name: string;
@@ -19,17 +20,17 @@ export async function getSubcontrollerAsync(): Promise<{
     address: string | string[];
   }[];
 }> {
-  const response = await fetch(`${SERVER_URL}/api/v2/subcontrollers`, {
-    method: "GET",
-    headers: {},
-    mode: "cors",
-    // credentials: "include",
-  });
-  if (!response.ok) {
-    console.error(`Error fetching subcontrollers: ${response}`);
-  }
-  return readDataAsync(response);
+  return requestAsync(
+    "GET",
+    "/subcontrollers",
+    "Error fetching subcontrollers",
+  );
 }
+
+export const subcontrollersQuery = queryOptions({
+  queryKey: ["subcontrollers"],
+  queryFn: () => getSubcontrollersAsync(),
+});
 
 export async function getSubcontrollerConnectionStatusAsync(
   id: number,

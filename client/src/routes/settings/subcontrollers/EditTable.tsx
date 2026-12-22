@@ -17,6 +17,7 @@ import { useDisclosure } from "@mantine/hooks";
 import { useForm } from "@mantine/form";
 import EditablesTable from "@sproot/sproot-client/src/routes/common/EditablesTable";
 import { ISubcontroller } from "@sproot/common/system/ISubcontroller";
+import type { NamedItemSort } from "../../common/sort";
 import { useMutation } from "@tanstack/react-query";
 import { useRevalidator } from "react-router-dom";
 import UpdateFirmwareContainer from "./UpdateFirmwareContainer";
@@ -35,17 +36,15 @@ interface SubcontrollerFormValues {
 
 interface EditTableProps {
   subcontrollers: ISubcontroller[];
-  setIsStale: (isStale: boolean) => void;
-  sortBy?: "name" | "id";
-  sortDir?: "asc" | "desc";
+  onChanged: () => void;
+  sort: NamedItemSort;
   onSetUp: (device: ISubcontroller, options: { flash: boolean }) => void;
 }
 
 export default function EditTable({
-  subcontrollers: subcontrollers,
-  setIsStale,
-  sortBy,
-  sortDir,
+  subcontrollers,
+  onChanged,
+  sort,
   onSetUp,
 }: EditTableProps) {
   const isMobile = useMediaQuery("(max-width: 48em)");
@@ -68,7 +67,7 @@ export default function EditTable({
     },
     onSettled: () => {
       revalidator.revalidate();
-      setIsStale(true);
+      onChanged();
     },
   });
 
@@ -78,7 +77,7 @@ export default function EditTable({
     },
     onSettled: () => {
       revalidator.revalidate();
-      setIsStale(true);
+      onChanged();
     },
   });
 
@@ -223,26 +222,12 @@ export default function EditTable({
           </Stack>
         </form>
       </Modal>
-      {
-        <Fragment>
-          <EditablesTable
-            editables={subcontrollers}
-            onEditClick={(item) => {
-              editTableOnClick(item as ISubcontroller);
-            }}
-            sortBy={sortBy}
-            sortDir={sortDir}
-            showSortControl={false}
-            tableLeftComponent={{
-              label: "",
-              Component: (editable: unknown) => {
-                const device = editable as ISubcontroller;
-                return <ConnectionStatusIndicator id={device.id} />;
-              },
-            }}
-          />
-        </Fragment>
-      }
+      <EditablesTable
+        editables={subcontrollers}
+        onEditClick={editTableOnClick}
+        sort={sort}
+        renderLeft={({ id }) => <ConnectionStatusIndicator id={id} />}
+      />
     </Fragment>
   );
 }

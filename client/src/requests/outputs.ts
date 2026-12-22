@@ -9,7 +9,7 @@ import type {
   OutputDataQueryRequest,
   OutputDataQueryResponse,
 } from "./queryTypes";
-import { SERVER_URL, readDataAsync, queryBuilder, requestAsync } from "./api";
+import { SERVER_URL, queryBuilder, requestAsync } from "./api";
 
 export async function getOutputsAsync(): Promise<Record<string, IOutputBase>> {
   return requestAsync("GET", "/outputs", "Error fetching outputs");
@@ -23,67 +23,55 @@ export const outputsQuery = queryOptions({
 export async function getSupportedOutputModelsAsync(): Promise<
   Record<string, string>
 > {
-  const response = await fetch(
-    `${SERVER_URL}/api/v2/outputs/supported-models`,
-    {
-      method: "GET",
-      headers: {},
-      mode: "cors",
-      // credentials: "include",
-    },
+  return requestAsync(
+    "GET",
+    "/outputs/supported-models",
+    "Error fetching supported output models",
   );
-  if (!response.ok) {
-    console.error(`Error fetching supported output models: ${response}`);
-  }
-  return readDataAsync(response);
 }
+
+export const supportedOutputModelsQuery = queryOptions({
+  queryKey: ["supported-output-models"],
+  queryFn: () => getSupportedOutputModelsAsync(),
+});
+
+/** The settings of an output that can be saved. */
+export type OutputSettingValues = Pick<
+  IOutputBase,
+  | "name"
+  | "color"
+  | "model"
+  | "subcontrollerId"
+  | "address"
+  | "pin"
+  | "deviceZoneId"
+  | "isPwm"
+  | "isInvertedPwm"
+  | "automationTimeout"
+  | "failsafeValue"
+>;
 
 export async function addOutputAsync(
-  output: IOutputBase,
-): Promise<IOutputBase | undefined> {
-  const response = await fetch(`${SERVER_URL}/api/v2/outputs`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(output),
-    mode: "cors",
-    // credentials: "include",
-  });
-  if (!response.ok) {
-    console.error(`Error adding output: ${response}`);
-    return;
-  }
-  const deserializedResponse = (await response.json()) as SuccessResponse;
-  return deserializedResponse.content?.data as IOutputBase | undefined;
+  output: OutputSettingValues,
+): Promise<{ id: number }> {
+  return requestAsync("POST", "/outputs", "Error adding output", output);
 }
 
+/** Saves the given settings of an output and leaves its other ones as they are. */
 export async function updateOutputAsync(
-  output: IOutputBase,
-): Promise<IOutputBase | undefined> {
-  const response = await fetch(`${SERVER_URL}/api/v2/outputs/${output.id}`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(output),
-    mode: "cors",
-    // credentials: "include",
-  });
-  if (!response.ok) {
-    console.error(`Error updating output: ${response}`);
-    return;
-  }
-  const deserializedResponse = (await response.json()) as SuccessResponse;
-  return deserializedResponse.content?.data as IOutputBase | undefined;
+  id: number,
+  changes: Partial<OutputSettingValues & Pick<IOutputBase, "parentOutputId">>,
+): Promise<void> {
+  return requestAsync(
+    "PATCH",
+    `/outputs/${id}`,
+    "Error updating output",
+    changes,
+  );
 }
 
 export async function deleteOutputAsync(id: number): Promise<void> {
-  const response = await fetch(`${SERVER_URL}/api/v2/outputs/${id}`, {
-    method: "DELETE",
-    headers: {},
-    mode: "cors",
-    // credentials: "include",
-  });
-  if (!response.ok) {
-    console.error(`Error deleting output: ${response}`);
-  }
+  return requestAsync("DELETE", `/outputs/${id}`, "Error deleting output");
 }
 
 export async function setOutputControlModeAsync(
@@ -110,29 +98,36 @@ export async function setOutputManualStateAsync(
   );
 }
 
-export async function getAvailableDevicesAsync(
+export async function getAvailableOutputDevicesAsync(
   model: string,
-  address?: string,
-  filterUsed = true,
+  filterUsed: boolean,
   subcontrollerId?: number,
 ): Promise<AvailableDevice[]> {
-  const queryString = queryBuilder({ address, filterUsed, subcontrollerId });
-  try {
-    const response = await fetch(
-      `${SERVER_URL}/api/v2/outputs/available-devices/${model}/?${queryString}`,
-      {
-        method: "GET",
-        headers: {},
-        mode: "cors",
-        // credentials: "include",
-      },
-    );
-    return await readDataAsync<AvailableDevice[]>(response);
-  } catch (e) {
-    console.error(`Error fetching children for ${model}: ${e}`);
-    return [];
-  }
+  const query = queryBuilder({ filterUsed, subcontrollerId });
+  return requestAsync(
+    "GET",
+    `/outputs/available-devices/${model}/?${query}`,
+    "Error fetching available devices",
+  );
 }
+
+/** The hardware that an output of this model can use, which is loaded again each time it is needed. */
+export const availableOutputDevicesQuery = (
+  model: string,
+  filterUsed: boolean,
+  subcontrollerId?: number,
+) =>
+  queryOptions({
+    queryKey: [
+      "availableOutputDevicesQuery",
+      model,
+      filterUsed,
+      subcontrollerId,
+    ],
+    queryFn: () =>
+      getAvailableOutputDevicesAsync(model, filterUsed, subcontrollerId),
+    gcTime: 0,
+  });
 
 export async function fetchOutputDataAsync(
   request: OutputDataQueryRequest,
