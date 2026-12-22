@@ -1,9 +1,12 @@
 import { Request, Response } from "express";
+import { Readable } from "stream";
 import { pipeline } from "stream/promises";
 import winston from "winston";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
 import { CameraManager } from "../../../../camera/CameraManager";
-import { TimelapseArchiveResult } from "../../../../camera/TimelapseArchive";
+import { TimelapseArchiveResult, TimelapseDateRange } from "../../../../camera/TimelapseArchive";
+import { TimelapseDay } from "@sproot/common/camera/TimelapseDay";
+import { TimelapseVideoResult } from "../../../../camera/TimelapseVideos";
 
 function getCameraId(request: Request): number | null {
   const rawCameraId = request.params["cameraId"];
@@ -28,18 +31,25 @@ function parseDate(value: unknown): string | undefined | null {
   return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value) ? value : null;
 }
 
-export async function getTimelapseArchiveAsync(
+function sendError(
   request: Request,
   response: Response,
-): Promise<void> {
-  const sendError = (statusCode: number, name: string, details: string[]) => {
-    response.status(statusCode).json({
-      statusCode,
-      error: { name, url: request.originalUrl, details },
-      ...response.locals["defaultProperties"],
-    });
-  };
+  statusCode: number,
+  name: string,
+  details: string[],
+): void {
+  response.status(statusCode).json({
+    statusCode,
+    error: { name, url: request.originalUrl, details },
+    ...response.locals["defaultProperties"],
+  });
+}
 
+/** Reads the camera id and date range of a download, or sends a 400 and returns null. */
+function readDownloadRequest(
+  request: Request,
+  response: Response,
+): { cameraId: number; range: TimelapseDateRange } | null {
   const cameraId = getCameraId(request);
   const from = parseDate(request.query["from"]);
   const to = parseDate(request.query["to"]);
@@ -57,47 +67,145 @@ export async function getTimelapseArchiveAsync(
     problems.push("from must not be after to");
   }
   if (cameraId === null || from === null || to === null || problems.length > 0) {
-    sendError(400, "Bad Request", problems);
+    sendError(request, response, 400, "Bad Request", problems);
+    return null;
+  }
+
+  return {
+    cameraId,
+    range: { ...(from !== undefined && { from }), ...(to !== undefined && { to }) },
+  };
+}
+
+/** A download that fails part way drops the connection, so a partial file is not kept as complete. */
+async function sendDownloadAsync(
+  request: Request,
+  response: Response,
+  cameraId: number,
+  stream: Readable,
+  headers: Record<string, string>,
+): Promise<void> {
+  const logger = request.app.get(DI_KEYS.Logger) as winston.Logger;
+  response.status(200);
+  // Without this, nginx spools up to 1 GB of the download to disk for a slow client.
+  response.setHeader("X-Accel-Buffering", "no");
+  for (const [name, value] of Object.entries(headers)) {
+    response.setHeader(name, value);
+  }
+  try {
+    await pipeline(stream, response);
+  } catch (e) {
+    logger.debug("Timelapse download ended early", { "sproot.camera.id": cameraId, err: e });
+  }
+}
+
+export async function getTimelapseArchiveAsync(
+  request: Request,
+  response: Response,
+): Promise<void> {
+  const download = readDownloadRequest(request, response);
+  if (!download) {
     return;
   }
 
+  const { cameraId, range } = download;
   const cameraManager = request.app.get(DI_KEYS.CameraManager) as CameraManager;
   const logger = request.app.get(DI_KEYS.Logger) as winston.Logger;
   let archive: TimelapseArchiveResult;
   try {
-    archive = await cameraManager.openTimelapseArchiveAsync(cameraId, {
-      ...(from !== undefined && { from }),
-      ...(to !== undefined && { to }),
-    });
+    archive = await cameraManager.openTimelapseArchiveAsync(cameraId, range);
   } catch (e) {
     logger.error("Error opening timelapse archive", { "sproot.camera.id": cameraId, err: e });
-    sendError(500, "Internal Server Error", ["Could not create the timelapse archive"]);
+    sendError(request, response, 500, "Internal Server Error", [
+      "Could not create the timelapse archive",
+    ]);
     return;
   }
 
   if (archive.status === "empty") {
-    sendError(404, "Not Found", ["No timelapse images available"]);
+    sendError(request, response, 404, "Not Found", ["No timelapse images available"]);
     return;
   }
   if (archive.status === "busy") {
-    sendError(409, "Conflict", [
+    sendError(request, response, 409, "Conflict", [
       "This camera's timelapse images are already being downloaded or cleaned up. Please try again later.",
     ]);
     return;
   }
 
-  response.status(200);
-  response.setHeader("Content-Type", "application/x-tar");
-  response.setHeader("Content-Disposition", "attachment; filename=timelapse.tar");
-  // Without this, nginx spools up to 1 GB of the archive to disk for a slow client.
-  response.setHeader("X-Accel-Buffering", "no");
-  try {
-    // A failed archive drops the connection, so the client does not keep a partial file as complete.
-    await pipeline(archive.stream, response);
-  } catch (e) {
-    logger.debug("Timelapse archive download ended early", {
-      "sproot.camera.id": cameraId,
-      err: e,
-    });
+  await sendDownloadAsync(request, response, cameraId, archive.stream, {
+    "Content-Type": "application/x-tar",
+    "Content-Disposition": "attachment; filename=timelapse.tar",
+  });
+}
+
+export async function getTimelapseVideoAsync(request: Request, response: Response): Promise<void> {
+  const download = readDownloadRequest(request, response);
+  if (!download) {
+    return;
   }
+
+  const { cameraId, range } = download;
+  const cameraManager = request.app.get(DI_KEYS.CameraManager) as CameraManager;
+  const logger = request.app.get(DI_KEYS.Logger) as winston.Logger;
+  let video: TimelapseVideoResult;
+  try {
+    video = await cameraManager.openTimelapseVideoAsync(cameraId, range);
+  } catch (e) {
+    logger.error("Error opening timelapse video", { "sproot.camera.id": cameraId, err: e });
+    sendError(request, response, 500, "Internal Server Error", [
+      "Could not create the timelapse video",
+    ]);
+    return;
+  }
+
+  if (video.status === "empty") {
+    sendError(request, response, 404, "Not Found", ["No timelapse videos available"]);
+    return;
+  }
+  if (video.status === "busy") {
+    sendError(request, response, 409, "Conflict", [
+      "This camera's timelapse video is already being prepared or cleaned up. Please try again later.",
+    ]);
+    return;
+  }
+
+  const { firstDay, lastDay } = video;
+  const days = firstDay === lastDay ? firstDay : `${firstDay}_${lastDay}`;
+  await sendDownloadAsync(request, response, cameraId, video.stream, {
+    "Content-Type": "video/mp4",
+    "Content-Length": String(video.bytes),
+    "Content-Disposition": `attachment; filename=timelapse_${days}.mp4`,
+  });
+}
+
+export async function getTimelapseDaysAsync(request: Request, response: Response): Promise<void> {
+  const cameraId = getCameraId(request);
+  if (cameraId === null) {
+    sendError(request, response, 400, "Bad Request", ["cameraId must be a positive integer"]);
+    return;
+  }
+
+  const cameraManager = request.app.get(DI_KEYS.CameraManager) as CameraManager;
+  let days: TimelapseDay[] | null;
+  try {
+    days = await cameraManager.getTimelapseDaysAsync(cameraId);
+  } catch (e) {
+    const logger = request.app.get(DI_KEYS.Logger) as winston.Logger;
+    logger.error("Error listing timelapse days", { "sproot.camera.id": cameraId, err: e });
+    sendError(request, response, 500, "Internal Server Error", [
+      "Could not list the timelapse days",
+    ]);
+    return;
+  }
+  if (days === null) {
+    sendError(request, response, 404, "Not Found", [`Camera with ID ${cameraId} not found`]);
+    return;
+  }
+
+  response.status(200).json({
+    statusCode: 200,
+    content: { data: days },
+    ...response.locals["defaultProperties"],
+  });
 }

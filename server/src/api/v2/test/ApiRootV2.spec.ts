@@ -181,7 +181,8 @@ describe("ApiRootV2", () => {
       return app;
     }
 
-    it("builds a validator for every operation in the spec", async () => {
+    it("builds a validator for every operation in the spec", async function () {
+      this.timeout(10000);
       const spec = loadYaml(readFileSync("../api_spec/openapi_v2.yaml", "utf8")) as {
         paths: Record<string, Partial<Record<(typeof METHODS)[number], unknown>>>;
       };

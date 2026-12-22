@@ -52,6 +52,28 @@ describe("TimelapseStorage.ts tests", function () {
       .sort();
   }
 
+  describe("getDaysWithImagesAsync", function () {
+    it("leaves out a day that is removed while the days are read", async function () {
+      addImage("2026-03-01/a.jpg");
+      addImage("2026-03-02/a.jpg");
+      sinon.stub(storage, "getDayNamesAsync").callsFake(async () => {
+        fs.rmSync(path.join(root, "2026-03-01"), { recursive: true });
+        return ["2026-03-01", "2026-03-02"];
+      });
+
+      assert.deepEqual(await storage.getDaysWithImagesAsync(), ["2026-03-02"]);
+    });
+
+    it("fails when a day cannot be read for another reason", async function () {
+      addImage("2026-03-01");
+      sinon.stub(storage, "getDayNamesAsync").resolves(["2026-03-01"]);
+
+      const error = await storage.getDaysWithImagesAsync().catch((e: Error) => e);
+
+      assert.instanceOf(error, Error);
+    });
+  });
+
   describe("initializeAsync", function () {
     it("does nothing before the first image", async function () {
       await storage.initializeAsync();

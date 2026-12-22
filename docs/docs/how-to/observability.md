@@ -10,7 +10,7 @@ Sproot can send detailed telemetry to an [OpenTelemetry](https://opentelemetry.i
 When it is on, Sproot sends:
 
 - **Metrics**: API request rates and errors, sensor reads, output changes, ESP32 connections, requests and firmware versions, automation and scheduled job timings, backups, database and memory use.
-- **Traces**: what happened during each API request, page load, automation run and timelapse capture, from your browser through the gateway and server to the database and camera, and errors in the browser.
+- **Traces**: what happened during each API request, page load, automation run, timelapse capture and timelapse video, from your browser through the gateway and server to the database and camera, and errors in the browser.
 - **Logs**: the server's and camera's logs, linked to the trace of the request that wrote them.
 - **Profiles** (optional): where the server spends its CPU time and memory.
 

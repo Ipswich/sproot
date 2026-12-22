@@ -41,7 +41,7 @@ These settings determine when Sproot will add images to be archived.
 
 #### Image Retention Limits
 
-These settings effectively determine how many images will go into an archive (at most). Sproot checks them every hour, whenever you save your camera settings, and right before you download an archive. Images are removed a whole day at a time, once the last image from that day is past the limit. If you run into the size limit, the oldest days are removed first. Depending on your camera's resolution, these files can take up quite a bit of space. For reference, the Pi Camera 2 images are around 1MB. If you're taking images every 5 minutes for 8 hours a day, that's about 96MB a day.
+These settings effectively determine how many images will go into an archive (at most). Sproot checks them every hour, whenever you save your camera settings, and right before you download a timelapse. Images are removed a whole day at a time, once the last image from that day is past the limit. If you run into the size limit, the oldest days are removed first. Depending on your camera's resolution, these files can take up quite a bit of space. For reference, the Pi Camera 2 images are around 1MB. If you're taking images every 5 minutes for 8 hours a day, that's about 96MB a day.
 
 - You can check how much storage space your device has and how big your timelapses are by looking here:
   - [System](system-status/#system)
@@ -54,7 +54,19 @@ There's also a button labeled `Delete All Images` that will delete all of your e
 <p style={{ textAlign: 'center' }}>
   <img src="/docs/img/LiveView.png" alt="Live View" style={{ width: '30%', maxWidth: '100%', height: 'auto' }} />
 </p>
-Navigate to the `Live View` tab from the navbar. There will be a dropdown where you can navigate between any cameras you've configured. Below the view port of your lovely camera, you'll find a section labeled `Timelapse Archive`. Click `Download` to get an archive of all of your images, or pick a range of `Dates` first to only get the images from those days.
+Navigate to the `Live View` tab from the navbar. There will be a dropdown where you can navigate between any cameras you've configured. Below the view port of your lovely camera, you'll find a section labeled with your camera's name and `Timelapse`. Click `Download Video` to get a video of your timelapse, or `Download Images` to get an archive of the images themselves. Pick a range of `Dates` first to only get those days.
+
+### Videos
+
+Sproot makes a video for each day shortly after your timelapse's end time, and joins the days you've picked when you download them. If your timelapse runs all day, each day's video is made after midnight.
+
+- The current day isn't included until it's finished. The text under the buttons tells you how many days are ready.
+- If you already have images from before Sproot made videos, it'll work through them one day at a time, newest first. On a Raspberry Pi, expect this to take about a minute for every 200 images.
+- Videos play at 30 images per second, and are at most 1920x1080.
+- A day's video is removed along with its images. Videos don't count towards your size limit, but they're much smaller than the images they're made from.
+- Joining a video briefly needs as much free storage space as the video you're downloading.
+
+### Images
 
 - The archive is put together while it downloads, so it always includes your latest images and doesn't take up any extra storage space. Large archives can take a while to download, so picking a range of dates is a good idea for longer timelapses.
 - Each camera can only have one download running at a time. Old images aren't removed, and `Delete All Images` won't work, until it finishes.

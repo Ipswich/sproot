@@ -17,6 +17,10 @@ export function getCameraTimelapseDayDirectory(cameraId: number, day: string): s
   return path.join(getCameraTimelapseDirectory(cameraId), day);
 }
 
+export function getCameraVideoDirectory(cameraId: number): string {
+  return path.join(getCameraImageDirectory(cameraId), "videos");
+}
+
 export function getCameraArchiveDirectory(cameraId: number): string {
   return path.join(getCameraImageDirectory(cameraId), "archive");
 }

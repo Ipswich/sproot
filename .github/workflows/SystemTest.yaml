@@ -24,5 +24,7 @@ jobs:
         run: docker compose up -d
       - name: Check Apprise answers
         run: curl --fail --silent --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:3003/status
+      - name: Check the server image can run ffmpeg
+        run: docker compose run --rm --no-deps --entrypoint ffmpeg server -version
       - name: Stop containers
         run: docker compose down

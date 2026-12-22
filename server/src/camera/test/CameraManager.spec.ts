@@ -1,3 +1,6 @@
+import fs from "fs";
+import os from "os";
+import path from "path";
 import { assert } from "chai";
 import { describe, it, beforeEach, afterEach } from "mocha";
 import sinon, { type SinonSandbox } from "sinon";
@@ -78,6 +81,7 @@ describe("CameraManager", () => {
     sandbox.stub(ImageCapture.prototype, "runImageRetentionAsync").resolves();
     sandbox.stub(ImageCapture.prototype, "initializeAsync").resolves();
     sandbox.stub(ImageCapture.prototype, "updateTimelapseSettings");
+    sandbox.stub(ImageCapture.prototype, "getTimelapseDaysAsync").resolves([]);
   });
 
   afterEach(async () => {
@@ -362,5 +366,201 @@ describe("CameraManager", () => {
 
     await manager.regenerateAsync();
     assert.equal(runImageRetentionAsyncStub.callCount, 2);
+  });
+
+  describe("timelapse videos", () => {
+    const originalPath = process.env["PATH"];
+    let binDirectory: string;
+
+    beforeEach(() => {
+      binDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "camera-manager-test-"));
+      fs.writeFileSync(path.join(binDirectory, "ffmpeg"), "#!/bin/sh\n", { mode: 0o755 });
+      process.env["PATH"] = `${binDirectory}:${originalPath}`;
+    });
+
+    afterEach(() => {
+      process.env["PATH"] = originalPath;
+      fs.rmSync(binDirectory, { recursive: true, force: true });
+    });
+
+    /** Gives each camera pending days, which become ready once encoded unless they are in `failing`. */
+    function stubPendingDays(pending: Record<number, string[]>, failing: string[] = []) {
+      const encoded: string[] = [];
+      let running = 0;
+      let mostRunning = 0;
+      const captures: ImageCapture[] = [];
+      const getCameraId = (capture: ImageCapture) => {
+        if (!captures.includes(capture)) {
+          captures.push(capture);
+        }
+        return captures.indexOf(capture) + 1;
+      };
+      (ImageCapture.prototype.getTimelapseDaysAsync as sinon.SinonStub).callsFake(async function (
+        this: ImageCapture,
+      ) {
+        const id = getCameraId(this);
+        return (pending[id] ?? []).map((day) => ({
+          day,
+          video: encoded.includes(`${id}/${day}`) ? "ready" : "pending",
+        }));
+      });
+      const encode = sandbox
+        .stub(ImageCapture.prototype, "encodeTimelapseVideoAsync")
+        .callsFake(async function (this: ImageCapture, day: string) {
+          mostRunning = Math.max(mostRunning, ++running);
+          await new Promise((resolve) => setImmediate(resolve));
+          running--;
+          if (failing.includes(day)) {
+            throw new Error("encoding failed");
+          }
+          encoded.push(`${getCameraId(this)}/${day}`);
+        });
+      return { encode, encoded, getMostRunning: () => mostRunning };
+    }
+
+    async function waitUntilAsync(condition: () => boolean): Promise<void> {
+      const deadline = performance.now() + 1500;
+      while (!condition() && performance.now() < deadline) {
+        await new Promise((resolve) => setImmediate(resolve));
+      }
+      assert.isTrue(condition());
+    }
+
+    it("encodes every camera's pending days one at a time, newest first", async () => {
+      const { encoded, getMostRunning } = stubPendingDays({
+        1: ["2026-01-01", "2026-01-03"],
+        2: ["2026-01-02"],
+      });
+
+      await createManager([cameraSettings, { ...cameraSettings, id: 2 }]);
+      await waitUntilAsync(() => encoded.length === 3);
+
+      assert.deepEqual(encoded, ["1/2026-01-03", "2/2026-01-02", "1/2026-01-01"]);
+      assert.equal(getMostRunning(), 1);
+    });
+
+    it("moves on from a day that fails, and tries it again in the next run", async () => {
+      const { encode, encoded } = stubPendingDays({ 1: ["2026-01-01", "2026-01-02"] }, [
+        "2026-01-02",
+      ]);
+      const errorSpy = sandbox.spy(logger, "error");
+
+      const { manager } = await createManager([cameraSettings]);
+      await waitUntilAsync(() => encoded.length === 1);
+      assert.deepEqual(
+        encode.args.map(([day]) => day),
+        ["2026-01-02", "2026-01-01"],
+      );
+      assert.isTrue(errorSpy.calledOnce);
+
+      await waitUntilAsync(() => {
+        void manager.regenerateAsync();
+        return encode.callCount === 3;
+      });
+      assert.equal(encode.lastCall.args[0], "2026-01-02");
+    });
+
+    it("does not encode for a disabled camera", async () => {
+      const { encode } = stubPendingDays({ 1: ["2026-01-01"] });
+
+      await createManager([{ ...cameraSettings, enabled: false }]);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+
+      assert.equal(encode.callCount, 0);
+    });
+
+    it("warns once and does not encode when ffmpeg is not installed", async () => {
+      process.env["PATH"] = path.join(binDirectory, "missing");
+      const { encode } = stubPendingDays({ 1: ["2026-01-01"] });
+      const warnSpy = sandbox.spy(logger, "warn");
+      const getWarnings = () =>
+        warnSpy.args.filter(([message]) => String(message).includes("ffmpeg is not installed"));
+
+      const { manager } = await createManager([cameraSettings]);
+      await waitUntilAsync(() => getWarnings().length === 1);
+      await manager.regenerateAsync();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+
+      assert.lengthOf(getWarnings(), 1);
+      assert.equal(encode.callCount, 0);
+    });
+
+    it("stops an encode in progress when disposed", async () => {
+      stubPendingDays({ 1: ["2026-01-01"] });
+      let signal: AbortSignal | undefined;
+      (ImageCapture.prototype.encodeTimelapseVideoAsync as sinon.SinonStub).callsFake(
+        (_day: string, encodeSignal: AbortSignal) =>
+          new Promise<void>((_resolve, reject) => {
+            signal = encodeSignal;
+            encodeSignal.addEventListener("abort", () => reject(new Error("aborted")));
+          }),
+      );
+      const { manager } = await createManager([cameraSettings]);
+      await waitUntilAsync(() => signal !== undefined);
+
+      await manager[Symbol.asyncDispose]();
+
+      assert.isTrue(signal?.aborted);
+    });
+
+    it("runs maintenance within a minute of a camera's window closing", async () => {
+      clock = sinon.useFakeTimers({
+        now: new Date("2026-01-01T00:10:30.000Z"),
+        toFake: ["Date", "setTimeout", "clearTimeout", "setInterval", "clearInterval"],
+      });
+      const openDay = sandbox
+        .stub(ImageCapture.prototype, "getOpenTimelapseDay")
+        .returns("2026-01-01");
+      const retention = ImageCapture.prototype.runImageRetentionAsync as sinon.SinonStub;
+      await createManager([cameraSettings]);
+      retention.resetHistory();
+
+      await clock.tickAsync(60 * 1000);
+      assert.equal(retention.callCount, 0);
+
+      openDay.returns(null);
+      await clock.tickAsync(60 * 1000);
+      assert.equal(retention.callCount, 1);
+
+      await clock.tickAsync(60 * 1000);
+      assert.equal(retention.callCount, 1);
+    });
+
+    it("checks for closed windows between whole minutes, when no hourly maintenance starts", async () => {
+      clock = sinon.useFakeTimers({
+        now: new Date("2026-01-01T00:30:50.000Z"),
+        toFake: ["Date", "setTimeout", "clearTimeout", "setInterval", "clearInterval"],
+      });
+      const openDay = sandbox
+        .stub(ImageCapture.prototype, "getOpenTimelapseDay")
+        .returns("2026-01-01");
+      const retention = ImageCapture.prototype.runImageRetentionAsync as sinon.SinonStub;
+      await createManager([cameraSettings]);
+      retention.resetHistory();
+      openDay.returns(null);
+
+      await clock.tickAsync(30 * 1000);
+      assert.equal(retention.callCount, 0);
+
+      await clock.tickAsync(30 * 1000);
+      assert.equal(retention.callCount, 1);
+    });
+
+    it("applies image retention before opening a video, and has none for an unknown camera", async () => {
+      const openStub = sandbox
+        .stub(ImageCapture.prototype, "openTimelapseVideoAsync")
+        .resolves({ status: "busy" });
+      const retention = ImageCapture.prototype.runImageRetentionAsync as sinon.SinonStub;
+      const { manager } = await createManager([cameraSettings]);
+      retention.resetHistory();
+
+      assert.deepEqual(await manager.openTimelapseVideoAsync(1, { from: "2026-01-01" }), {
+        status: "busy",
+      });
+      assert.isTrue(retention.calledOnceWithExactly(1024, 7));
+      assert.isTrue(retention.calledBefore(openStub));
+      assert.deepEqual(await manager.openTimelapseVideoAsync(9), { status: "empty" });
+      assert.isNull(await manager.getTimelapseDaysAsync(9));
+    });
   });
 });

@@ -14,7 +14,11 @@ import {
   listCameraSettingsAsync,
   updateCameraSettingsAsync,
 } from "./handlers/CameraSettingsHandlers";
-import { getTimelapseArchiveAsync } from "./handlers/TimelapseHandlers";
+import {
+  getTimelapseArchiveAsync,
+  getTimelapseDaysAsync,
+  getTimelapseVideoAsync,
+} from "./handlers/TimelapseHandlers";
 
 const router = express.Router();
 
@@ -65,6 +69,14 @@ router.get("/:cameraId/latest-image", async (req: Request, res: Response) => {
 
 router.get("/:cameraId/timelapse/archive", async (req: Request, res: Response) => {
   await getTimelapseArchiveAsync(req, res);
+});
+
+router.get("/:cameraId/timelapse/video", async (req: Request, res: Response) => {
+  await getTimelapseVideoAsync(req, res);
+});
+
+router.get("/:cameraId/timelapse/days", async (req: Request, res: Response) => {
+  await getTimelapseDaysAsync(req, res);
 });
 
 router.delete("/:cameraId/timelapse/images", async (req: Request, res: Response) => {

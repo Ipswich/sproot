@@ -12,13 +12,22 @@ import { IEventBus } from "../eventbus/IEventBus";
 import { CameraSettingsModifiedEvent } from "../eventbus/events/camera/CameraSettingsModifiedEvent";
 import { Events } from "../eventbus/events/Events";
 import { TimelapseArchiveResult, TimelapseDateRange } from "./TimelapseArchive";
+import { TimelapseVideoResult } from "./TimelapseVideos";
+import { isFfmpegInstalledAsync } from "./Ffmpeg";
+import { TimelapseDay } from "@sproot/common/camera/TimelapseDay";
 import { TimeExpressionResolver } from "../automation/conditions/TimeExpressionResolver";
+
+/** Second 45 of every minute, away from the hourly maintenance at second 0. */
+const CLOSED_WINDOW_SCHEDULE = "45 * * * * *";
 
 type ManagedCamera = {
   settings: SDBCameraSettings;
   imageCapture: ImageCapture;
   lastLatestImageRefreshAt: number | null;
+  openTimelapseDay: string | null;
 };
+
+type PendingVideo = { cameraId: number; day: string; imageCapture: ImageCapture };
 
 class CameraManager {
   #eventBus: IEventBus;
@@ -29,6 +38,10 @@ class CameraManager {
   #isUpdating: boolean = false;
   #latestImageCronJob: CronJob;
   #cameraMaintenanceCronJob: CronJob;
+  #closedWindowCronJob: CronJob;
+  #videoEncoding: Promise<void> | null = null;
+  #videoEncodingAbort = new AbortController();
+  #hasWarnedAboutFfmpeg: boolean = false;
   #isRefreshingLatestImages: boolean = false;
   #isRunningCameraMaintenance: boolean = false;
   #disposed: boolean = false;
@@ -90,6 +103,22 @@ class CameraManager {
       (err: unknown) => this.#logger.error("Camera maintenance cron error", { err }),
     );
 
+    this.#closedWindowCronJob = new CronJob(
+      CLOSED_WINDOW_SCHEDULE,
+      async () => {
+        await this.runMaintenanceAfterClosedWindowsAsync();
+      },
+      undefined,
+      true,
+      undefined,
+      null,
+      true,
+      undefined,
+      undefined,
+      undefined,
+      (err: unknown) => this.#logger.error("Timelapse window cron error", { err }),
+    );
+
     const cameraSettingsModifiedListener = async (_event: CameraSettingsModifiedEvent) => {
       await this.regenerateAsync();
     };
@@ -147,19 +176,22 @@ class CameraManager {
     cameraId: number,
     range?: TimelapseDateRange,
   ): Promise<TimelapseArchiveResult> {
-    const camera = this.#managedCameras.get(cameraId);
-    if (!camera) {
-      return { status: "empty" };
-    }
+    const imageCapture = await this.#getWithRetentionAppliedAsync(cameraId);
+    return imageCapture?.openTimelapseArchiveAsync(range) ?? { status: "empty" };
+  }
 
-    const { settings, imageCapture } = camera;
-    if (settings.enabled) {
-      await imageCapture.runImageRetentionAsync(
-        settings.imageRetentionSize,
-        settings.imageRetentionDays,
-      );
-    }
-    return imageCapture.openTimelapseArchiveAsync(range);
+  /** Applies image retention first, so the video has no days past the camera's limits. */
+  async openTimelapseVideoAsync(
+    cameraId: number,
+    range?: TimelapseDateRange,
+  ): Promise<TimelapseVideoResult> {
+    const imageCapture = await this.#getWithRetentionAppliedAsync(cameraId);
+    return imageCapture?.openTimelapseVideoAsync(range) ?? { status: "empty" };
+  }
+
+  /** The camera's days with timelapse images, or null when there is no such camera. */
+  async getTimelapseDaysAsync(cameraId: number): Promise<TimelapseDay[] | null> {
+    return (await this.#managedCameras.get(cameraId)?.imageCapture.getTimelapseDaysAsync()) ?? null;
   }
 
   getTimelapseImageCount(): number {
@@ -287,6 +319,7 @@ class CameraManager {
           settings: cameraSettings,
           imageCapture,
           lastLatestImageRefreshAt: existingCamera?.lastLatestImageRefreshAt ?? null,
+          openTimelapseDay: imageCapture.getOpenTimelapseDay(),
         });
       }
 
@@ -310,6 +343,9 @@ class CameraManager {
     this.#listenerCleanupFunction();
     await this.#latestImageCronJob.stop();
     await this.#cameraMaintenanceCronJob.stop();
+    await this.#closedWindowCronJob.stop();
+    this.#videoEncodingAbort.abort();
+    await this.#videoEncoding;
 
     for (const managedCamera of this.#managedCameras.values()) {
       managedCamera.imageCapture[Symbol.dispose]();
@@ -383,7 +419,106 @@ class CameraManager {
     } finally {
       this.#isRunningCameraMaintenance = false;
     }
+
+    this.#startEncodingVideos();
   }
+
+  /** Runs maintenance as soon as a camera's day is complete, instead of at the next hour. */
+  private async runMaintenanceAfterClosedWindowsAsync(): Promise<void> {
+    let hasClosedWindow = false;
+    for (const camera of this.#managedCameras.values()) {
+      const openDay = camera.imageCapture.getOpenTimelapseDay();
+      if (camera.openTimelapseDay !== null && camera.openTimelapseDay !== openDay) {
+        hasClosedWindow = true;
+      }
+      camera.openTimelapseDay = openDay;
+    }
+
+    if (hasClosedWindow) {
+      await this.runCameraMaintenanceAsync();
+    }
+  }
+
+  async #getWithRetentionAppliedAsync(cameraId: number): Promise<ImageCapture | null> {
+    const camera = this.#managedCameras.get(cameraId);
+    if (!camera) {
+      return null;
+    }
+
+    const { settings, imageCapture } = camera;
+    if (settings.enabled) {
+      await imageCapture.runImageRetentionAsync(
+        settings.imageRetentionSize,
+        settings.imageRetentionDays,
+      );
+    }
+    return imageCapture;
+  }
+
+  /** Encodes in the background. A run in progress also picks up days that finish meanwhile. */
+  #startEncodingVideos(): void {
+    if (this.#videoEncoding || this.#disposed) {
+      return;
+    }
+    this.#videoEncoding = detachFromTrace(() => this.#encodePendingVideosAsync())
+      .catch((err: unknown) => {
+        this.#logger.error("Timelapse video encoding error", { err });
+      })
+      .finally(() => {
+        this.#videoEncoding = null;
+      });
+  }
+
+  /** Encodes one video at a time across all cameras, trying each day at most once per run. */
+  async #encodePendingVideosAsync(): Promise<void> {
+    const { signal } = this.#videoEncodingAbort;
+    const attempted = new Set<string>();
+    let next = await this.#getNextPendingVideoAsync(attempted);
+    if (next && !(await isFfmpegInstalledAsync())) {
+      if (!this.#hasWarnedAboutFfmpeg) {
+        this.#logger.warn("Timelapse videos are not generated because ffmpeg is not installed");
+        this.#hasWarnedAboutFfmpeg = true;
+      }
+      return;
+    }
+
+    while (next && !signal.aborted) {
+      const { cameraId, day, imageCapture } = next;
+      attempted.add(getVideoKey(cameraId, day));
+      try {
+        await imageCapture.encodeTimelapseVideoAsync(day, signal);
+      } catch (err) {
+        if (!signal.aborted) {
+          this.#logger.error(`Failed to encode timelapse video for ${day}`, {
+            "sproot.camera.id": cameraId,
+            err,
+          });
+        }
+      }
+      next = await this.#getNextPendingVideoAsync(attempted);
+    }
+  }
+
+  /** The most recent day without a video, so a new day does not wait for a backlog of old ones. */
+  async #getNextPendingVideoAsync(attempted: Set<string>): Promise<PendingVideo | null> {
+    let latest: PendingVideo | null = null;
+    for (const [cameraId, { settings, imageCapture }] of this.#managedCameras) {
+      if (!settings.enabled) {
+        continue;
+      }
+      for (const { day, video } of await imageCapture.getTimelapseDaysAsync()) {
+        const isCandidate = video === "pending" && !attempted.has(getVideoKey(cameraId, day));
+        if (isCandidate && (latest === null || day > latest.day)) {
+          latest = { cameraId, day, imageCapture };
+        }
+      }
+    }
+    return latest;
+  }
+}
+
+function getVideoKey(cameraId: number, day: string): string {
+  return `${cameraId}/${day}`;
 }
 
 export { CameraManager };

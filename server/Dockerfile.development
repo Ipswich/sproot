@@ -1,3 +1,9 @@
+# Runs on the build machine's architecture and compiles for the image's.
+FROM --platform=$BUILDPLATFORM debian:trixie-slim AS ffmpeg
+ARG TARGETARCH
+COPY server/scripts/build-ffmpeg.sh /build-ffmpeg.sh
+RUN sh /build-ffmpeg.sh "$TARGETARCH"
+
 FROM node:26.15.1-trixie-slim
 
 ENV DEBIAN_FRONTEND=noninteractive
@@ -26,6 +32,8 @@ RUN set -eux; \
   /opt/platformio/bin/pip install --no-cache-dir "platformio==${PLATFORMIO_VERSION}"; \
   ln -s /opt/platformio/bin/pio /usr/local/bin/pio; \
   ln -s /opt/platformio/bin/platformio /usr/local/bin/platformio
+
+COPY --from=ffmpeg /ffmpeg /usr/local/bin/ffmpeg
 
 # Copy project
 COPY . /sproot
