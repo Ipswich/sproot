@@ -2,6 +2,7 @@ import { MantineProvider } from "@mantine/core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render } from "@testing-library/react";
 import type { ReactElement } from "react";
+import { MemoryRouter } from "react-router-dom";
 
 /** Renders a component inside the providers the app gives it, with a query cache of its own and no retries. */
 export function renderWithProviders(element: ReactElement) {
@@ -12,7 +13,9 @@ export function renderWithProviders(element: ReactElement) {
   return render(element, {
     wrapper: ({ children }) => (
       <QueryClientProvider client={queryClient}>
-        <MantineProvider env="test">{children}</MantineProvider>
+        <MantineProvider env="test">
+          <MemoryRouter>{children}</MemoryRouter>
+        </MantineProvider>
       </QueryClientProvider>
     ),
   });

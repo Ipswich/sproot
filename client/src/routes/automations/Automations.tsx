@@ -148,6 +148,7 @@ export default function Automations() {
               <ActionIcon
                 size="lg"
                 variant="light"
+                aria-label="Refresh"
                 onClick={() =>
                   Promise.all([
                     getAutomationsQuery.refetch(),
@@ -162,7 +163,7 @@ export default function Automations() {
               </ActionIcon>
               <Menu withinPortal={false} position="bottom-end">
                 <Menu.Target>
-                  <ActionIcon size="lg" variant="light">
+                  <ActionIcon size="lg" variant="light" aria-label="Sort">
                     {sortDir === "asc" ? (
                       <IconSortAscending size={16} />
                     ) : (
@@ -284,6 +285,7 @@ export default function Automations() {
                         <Center>
                           <ActionIcon
                             variant="light"
+                            aria-label={`Edit ${automation.name}`}
                             onClick={() => {
                               setEditAutomation(automation);
                               editAutomationModal();

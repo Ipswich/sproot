@@ -1,7 +1,6 @@
 import {
   Alert,
   Badge,
-  Box,
   Button,
   Collapse,
   Group,
@@ -15,13 +14,7 @@ import {
 } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import type { ConditionGroupType } from "@sproot/common/automation/ConditionTypes";
-import {
-  IconLogicAnd,
-  IconLogicOr,
-  IconLogicXor,
-  IconPlus,
-  IconX,
-} from "@tabler/icons-react";
+import { IconLogicAnd, IconLogicOr, IconLogicXor } from "@tabler/icons-react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Fragment, type ReactNode, useEffect } from "react";
 import {
@@ -34,7 +27,9 @@ import {
   getApplicationSettingsAsync,
   getConditionsAsync,
 } from "../../../requests/requests_v2";
+import RequestErrorAlert from "../../../components/RequestErrorAlert";
 import DeletablesTable from "../../common/DeletablesTable";
+import BuilderToggleIcon from "../BuilderToggleIcon";
 import ConditionRow, {
   type ConditionsByType,
   type ConditionType,
@@ -167,13 +162,17 @@ export default function ConditionsTable({
         />
       ) : (
         <Stack gap="xs">
+          <RequestErrorAlert
+            title="Unable to delete condition"
+            error={deleteMutation.error}
+          />
           {groups.map((group) => (
             <ConditionGroup
               key={group.type}
               {...group}
               solarLunarTimes={solarLunarTimes}
               readOnly={readOnly}
-              onDelete={(type, id) => deleteMutation.mutateAsync({ type, id })}
+              onDelete={(type, id) => deleteMutation.mutate({ type, id })}
             />
           ))}
           {groups.length === 0 && (
@@ -221,33 +220,6 @@ export default function ConditionsTable({
   );
 }
 
-function BuilderToggleIcon({ opened }: { opened: boolean }) {
-  return (
-    <Box style={{ position: "relative", width: 16, height: 16 }}>
-      <IconPlus
-        size={16}
-        style={{
-          position: "absolute",
-          inset: 0,
-          opacity: opened ? 0 : 1,
-          transform: `rotate(${opened ? 90 : 0}deg) scale(${opened ? 0.7 : 1})`,
-          transition: "opacity 300ms ease, transform 300ms ease",
-        }}
-      />
-      <IconX
-        size={16}
-        style={{
-          position: "absolute",
-          inset: 0,
-          opacity: opened ? 1 : 0,
-          transform: `rotate(${opened ? 0 : -90}deg) scale(${opened ? 1 : 0.7})`,
-          transition: "opacity 150ms ease, transform 150ms ease",
-        }}
-      />
-    </Box>
-  );
-}
-
 function ConditionGroup({
   title,
   description,
@@ -265,7 +237,7 @@ function ConditionGroup({
   conditions: TypedCondition[];
   solarLunarTimes: SolarLunarTimesMap | null;
   readOnly: boolean;
-  onDelete: (type: ConditionType, id: number) => Promise<void>;
+  onDelete: (type: ConditionType, id: number) => void;
 }) {
   return (
     <Paper withBorder radius="md" py="md" p="xs">

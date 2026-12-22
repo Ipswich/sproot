@@ -4,26 +4,13 @@ import {
   getOutputActionsByAutomationIdAsync,
   deleteOutputActionAsync,
 } from "../../../requests/requests_v2";
-import {
-  Alert,
-  Badge,
-  Group,
-  Stack,
-  Text,
-  LoadingOverlay,
-} from "@mantine/core";
+import { Badge, Stack, Text, LoadingOverlay } from "@mantine/core";
 import { IOutputBase } from "@sproot/outputs/IOutputBase";
 import { Fragment } from "react/jsx-runtime";
+import RequestErrorAlert from "../../../components/RequestErrorAlert";
+import PrecedenceConflictAlert from "./PrecedenceConflictAlert";
 import DeletablesTable from "../../common/DeletablesTable";
 import { getOutputActionPrecedenceColor } from "@sproot/common/automation/OutputActionPrecedence";
-
-function PrecedenceText({ precedence }: { precedence: string }) {
-  return (
-    <Text inherit c={getOutputActionPrecedenceColor(precedence)} span fw={600}>
-      {precedence}
-    </Text>
-  );
-}
 
 function ActionLabel({
   output,
@@ -32,34 +19,15 @@ function ActionLabel({
   output: IOutputBase;
   outputAction: SDBOutputAction;
 }) {
-  const outputName = output?.name ?? `Output Id: ${output.id}`;
-  if (output?.isPwm) {
-    return (
-      <Stack gap={4}>
-        <Text fw={500} ta="left">
-          {outputName}
-        </Text>
-        <Text ta="left" size="sm">
-          Set level to {String(outputAction.value)}%
-        </Text>
-        <Badge
-          variant="light"
-          color={getOutputActionPrecedenceColor(outputAction.precedence)}
-          radius="sm"
-          w="fit-content"
-        >
-          {outputAction.precedence} precedence
-        </Badge>
-      </Stack>
-    );
-  }
   return (
     <Stack gap={4}>
       <Text fw={500} ta="left">
-        {outputName}
+        {output.name ?? `Output Id: ${output.id}`}
       </Text>
       <Text ta="left" size="sm">
-        Turn {outputAction.value == 100 ? "On" : "Off"}
+        {output.isPwm
+          ? `Set level to ${outputAction.value}%`
+          : `Turn ${outputAction.value == 100 ? "On" : "Off"}`}
       </Text>
       <Badge
         variant="light"
@@ -104,23 +72,28 @@ export default function OutputActionsTable({
     },
   });
 
-  const outputActionRows = Object.values(outputActionsQueryFn.data ?? {})
-    .filter(
-      (outputAction) =>
-        outputs.find((output) => output.id == outputAction.outputId)
-          ?.parentOutputId === null,
-    )
-    .map((outputAction) => {
+  const outputActionRows = (outputActionsQueryFn.data ?? []).flatMap(
+    (outputAction) => {
+      const output = outputs.find(({ id }) => id == outputAction.outputId);
+      if (output?.parentOutputId !== null) {
+        return [];
+      }
       return {
-        displayLabel: OutputActionRow(
-          outputAction,
-          outputs.find((output) => output.id == outputAction.outputId)!,
-          automationId,
-        ),
         id: outputAction.id,
-        deleteFn: (id: number) => deleteOutputActionMutation.mutateAsync(id),
+        displayLabel: (
+          <>
+            <ActionLabel output={output} outputAction={outputAction} />
+            <PrecedenceConflictAlert
+              automationId={automationId}
+              output={output}
+              precedence={outputAction.precedence}
+            />
+          </>
+        ),
+        deleteFn: (id: number) => deleteOutputActionMutation.mutate(id),
       };
-    });
+    },
+  );
 
   return (
     <Fragment>
@@ -136,7 +109,11 @@ export default function OutputActionsTable({
           loaderProps={{ color: "teal", type: "bars", size: "lg" }}
         />
       ) : (
-        <Fragment>
+        <Stack gap="sm">
+          <RequestErrorAlert
+            title="Unable to delete action"
+            error={deleteOutputActionMutation.error}
+          />
           {outputActionRows.length === 0 ? (
             <Text c="dimmed">None</Text>
           ) : (
@@ -145,72 +122,8 @@ export default function OutputActionsTable({
               readOnly={readOnly}
             />
           )}
-        </Fragment>
+        </Stack>
       )}
     </Fragment>
-  );
-}
-
-function OutputActionRow(
-  outputAction: SDBOutputAction,
-  output: IOutputBase,
-  automationId: number,
-) {
-  const matchingWarning = output.actionWarnings.find(
-    (warning) => warning.precedence === outputAction.precedence,
-  );
-  const conflictingAutomations = (matchingWarning?.actions ?? []).filter(
-    (action) => action.automationId !== automationId,
-  );
-
-  return (
-    <>
-      <Stack gap="xs">
-        <ActionLabel output={output} outputAction={outputAction} />
-      </Stack>
-      {conflictingAutomations.length > 0 ? (
-        <Alert
-          color="yellow"
-          variant="light"
-          title="Potential precedence conflict"
-          mt="xs"
-        >
-          <Stack gap={4} ta="left">
-            <Text size="sm">
-              {conflictingAutomations.length === 1 ? (
-                <>
-                  Another automation also controls{" "}
-                  {output?.name ?? "this output"} at{" "}
-                  <PrecedenceText precedence={outputAction.precedence} />{" "}
-                  precedence.
-                </>
-              ) : (
-                <>
-                  Other automations also control {output?.name ?? "this output"}{" "}
-                  at <PrecedenceText precedence={outputAction.precedence} />{" "}
-                  precedence.
-                </>
-              )}
-            </Text>
-            <Group gap="xs">
-              {conflictingAutomations.map((action) => (
-                <Badge
-                  key={action.automationId}
-                  variant="outline"
-                  color="yellow"
-                  radius="sm"
-                >
-                  {action.automationName}
-                </Badge>
-              ))}
-            </Group>
-            <Text size="sm">
-              If both automations request different states, neither action will
-              be applied.
-            </Text>
-          </Stack>
-        </Alert>
-      ) : null}
-    </>
   );
 }

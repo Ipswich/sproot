@@ -8,7 +8,7 @@ interface DeletablesTableProps {
     key?: string;
     displayLabel: ReactNode;
     id: number;
-    deleteFn: (id: number) => Promise<void>;
+    deleteFn: (id: number) => void;
   }[];
   readOnly?: boolean;
 }

@@ -23,3 +23,5 @@ window.ResizeObserver = class {
 };
 
 Element.prototype.scrollIntoView = () => {};
+
+Object.defineProperty(document, "fonts", { value: new EventTarget() });

@@ -1,7 +1,8 @@
-import { Alert, Button, Paper, Stack, Text } from "@mantine/core";
+import { Button, Paper, Stack, Text } from "@mantine/core";
 import type { ConditionGroupType } from "@sproot/common/automation/ConditionTypes";
 import type { UseMutationResult } from "@tanstack/react-query";
 import type { ReactNode, SubmitEvent } from "react";
+import RequestErrorAlert from "../../../../components/RequestErrorAlert";
 
 /** The props every condition form takes. */
 export interface ConditionFormProps {
@@ -35,11 +36,10 @@ export default function ConditionForm({
   return (
     <form onSubmit={onSubmit}>
       <Stack gap="md">
-        {mutation.error ? (
-          <Alert color="red" title="Unable to save condition">
-            {mutation.error.message}
-          </Alert>
-        ) : null}
+        <RequestErrorAlert
+          title="Unable to save condition"
+          error={mutation.error}
+        />
         {header}
         <Paper withBorder radius="md" p="md">
           <Stack gap="md">

@@ -254,9 +254,13 @@ export default function NotificationActionForm({
             <Checkbox
               label="Write a separate message for when it resolves"
               checked={values.resolveContent != null}
-              onChange={(event) =>
-                set("resolveContent", event.currentTarget.checked ? "" : null)
-              }
+              onChange={(event) => {
+                set("resolveContent", event.currentTarget.checked ? "" : null);
+                cursors.current.resolveContent = null;
+                if (lastField.current === "resolveContent") {
+                  lastField.current = "content";
+                }
+              }}
             />
             {values.resolveContent != null ? (
               <Textarea
