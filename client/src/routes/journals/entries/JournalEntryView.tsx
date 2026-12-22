@@ -1,204 +1,107 @@
-import { useParams, useNavigate } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
 import {
-  getJournalEntryAsync,
-  getJournalsAsync,
-} from "../../../requests/journals";
-import {
-  Card,
-  Text,
-  Group,
-  Badge,
   ActionIcon,
-  Box,
-  LoadingOverlay,
-  Breadcrumbs,
   Anchor,
+  Box,
+  Breadcrumbs,
+  Card,
+  Stack,
+  Text,
 } from "@mantine/core";
-import { IconArrowLeft, IconEdit } from "@tabler/icons-react";
-import { SDBJournalEntry } from "@sproot/database/SDBJournalEntry";
-import { SDBJournalEntryTag } from "@sproot/database/SDBJournalEntryTag";
-import { Fragment, useState } from "react";
-import EditJournalEntryModal from "./EditJournalEntryModal";
+import { useDisclosure } from "@mantine/hooks";
+import { IconEdit } from "@tabler/icons-react";
+import { useQuery } from "@tanstack/react-query";
+import { useNavigate, useParams } from "react-router-dom";
+import FormModal from "../../../components/FormModal";
+import PageLoadingOverlay from "../../../components/PageLoadingOverlay";
+import RequestErrorAlert from "../../../components/RequestErrorAlert";
+import { journalEntryQuery, journalsQuery } from "../../../requests/journals";
+import PageHeader from "../PageHeader";
+import TagList from "../utils/tags/TagList";
+import JournalEntryForm from "./JournalEntryForm";
 
 export default function JournalEntryView() {
-  const { journalId, entryId } = useParams();
-  const [editOpen, setEditOpen] = useState(false);
+  const params = useParams();
+  const journalId = Number(params["journalId"]);
   const navigate = useNavigate();
+  const [editOpened, editModal] = useDisclosure(false);
+  const journals = useQuery(journalsQuery);
+  const {
+    data: current,
+    isLoading,
+    error,
+  } = useQuery(journalEntryQuery(Number(params["entryId"])));
 
-  const entryQuery = useQuery({
-    queryKey: ["journal-entry", Number(entryId ?? 0)],
-    queryFn: () => getJournalEntryAsync(Number(entryId ?? 0)),
-    enabled: Boolean(entryId) && !isNaN(Number(entryId)),
-  });
+  const journalAddress = `/journals/${journalId}`;
+  const journalTitle = journals.data?.find(
+    ({ journal }) => journal.id === journalId,
+  )?.journal.title;
 
-  const journalsQuery = useQuery({
-    queryKey: ["journals"],
-    queryFn: () => getJournalsAsync(),
-  });
-
-  if (entryQuery.isLoading)
+  if (!current) {
     return (
-      <Box pt={20} px={20} style={{ position: "relative" }}>
-        <LoadingOverlay
-          visible
-          zIndex={1000}
-          loaderProps={{ color: "teal", type: "bars", size: "lg" }}
-        />
-        <Box style={{ height: 180 }} />
+      <Box p={20} pos="relative" mih={180}>
+        {isLoading ? <PageLoadingOverlay /> : null}
+        <RequestErrorAlert title="Could not load the entry" error={error} />
+        {isLoading || error ? null : "Entry not found"}
       </Box>
     );
-
-  const row = entryQuery.data;
-
-  if (!row) return <div>Entry not found</div>;
-
-  const entry: Partial<SDBJournalEntry> = row.entry;
-  const tags: SDBJournalEntryTag[] = row.tags ?? [];
-
-  const journalRow = (journalsQuery.data ?? []).find(
-    (j) => String(j.journal.id) === String(journalId),
-  );
-  const journalTitle = journalRow ? journalRow.journal.title : undefined;
+  }
+  const { entry, tags } = current;
 
   return (
-    <Fragment>
+    <>
       <Box pt={20} px={20}>
-        <Group
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            marginBottom: 12,
-          }}
-        >
-          <Group
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 12,
-              marginBottom: 12,
-              flex: 1,
-              minWidth: 0,
-            }}
-          >
-            <ActionIcon
-              variant="light"
-              onClick={() => navigate(`/journals/${journalId ?? ""}`)}
-              title="Back"
-            >
-              <IconArrowLeft />
+        <PageHeader
+          backTo={journalAddress}
+          action={
+            <ActionIcon variant="light" onClick={editModal.open} title="Edit">
+              <IconEdit />
             </ActionIcon>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <Breadcrumbs>
-                {journalTitle ? (
-                  <Anchor
-                    component="button"
-                    onClick={() => navigate(`/journals/${journalId}`)}
-                    style={{
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
-                      whiteSpace: "nowrap",
-                      display: "block",
-                      textDecoration: "none",
-                    }}
-                  >
-                    {journalTitle}
-                  </Anchor>
-                ) : (
-                  <Text
-                    style={{
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
-                      whiteSpace: "nowrap",
-                      display: "block",
-                    }}
-                  >
-                    Journals
-                  </Text>
-                )}
-                <Text
-                  fw={700}
-                  style={{
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    whiteSpace: "nowrap",
-                    display: "block",
-                    maxWidth: "100%",
-                  }}
-                >
-                  {entry.title ?? "Untitled"}
-                </Text>
-              </Breadcrumbs>
-            </div>
-          </Group>
-          <ActionIcon
-            variant="light"
-            onClick={() => setEditOpen(true)}
-            title="Edit"
-          >
-            <IconEdit />
-          </ActionIcon>
-        </Group>
+          }
+        >
+          <Breadcrumbs>
+            {journalTitle ? (
+              <Anchor
+                component="button"
+                underline="never"
+                truncate
+                onClick={() => navigate(journalAddress)}
+              >
+                {journalTitle}
+              </Anchor>
+            ) : (
+              <Text truncate>Journals</Text>
+            )}
+            <Text fw={700} truncate>
+              {entry.title || "Untitled"}
+            </Text>
+          </Breadcrumbs>
+        </PageHeader>
       </Box>
 
-      <Card shadow="sm" px="md" py="xs" radius="md" withBorder>
-        <div style={{ marginTop: 8 }}>
-          <Text
-            size="sm"
-            // color="dimmed"
-            style={{ whiteSpace: "pre-wrap", marginBottom: 12 }}
-          >
-            {entry.content ?? ""}
+      <Card shadow="sm" px="md" py="md" radius="md" withBorder>
+        <Stack gap={12}>
+          <Text size="sm" style={{ whiteSpace: "pre-wrap" }}>
+            {entry.content}
           </Text>
-
-          {tags.length > 0 ? (
-            <div style={{ marginBottom: 12 }}>
-              <Group wrap="wrap" style={{ gap: 8 }}>
-                {tags.map((t) => (
-                  <Badge key={t.id} color={t.color ?? "gray"} radius="sm">
-                    {t.name}
-                  </Badge>
-                ))}
-              </Group>
-            </div>
-          ) : null}
-
-          {entry.createdAt ? (
-            <Text size="xs" color="dimmed">
-              {(() => {
-                try {
-                  return `Created ${new Date(entry.createdAt).toLocaleString()}`;
-                } catch {
-                  return "Created";
-                }
-              })()}
-            </Text>
-          ) : null}
-        </div>
+          <TagList tags={tags} />
+          <Text size="xs" c="dimmed">
+            Created {new Date(entry.createdAt).toLocaleString()}
+          </Text>
+        </Stack>
       </Card>
-      <EditJournalEntryModal
-        modalOpened={editOpen}
-        closeModal={() => setEditOpen(false)}
-        journalId={Number(journalId ?? 0)}
-        entry={entry}
-        tags={tags}
-        onSaved={async () => {
-          try {
-            await entryQuery.refetch();
-          } catch {
-            // ignore
-          }
-        }}
-        onDeleted={async () => {
-          try {
-            await entryQuery.refetch();
-          } catch {
-            // ignore
-          }
-          navigate(`/journals/${journalId ?? ""}`);
-        }}
-      />
-    </Fragment>
+      <FormModal
+        opened={editOpened}
+        onClose={editModal.close}
+        title="Edit Entry"
+        size="sm"
+      >
+        <JournalEntryForm
+          journalId={journalId}
+          current={current}
+          onSaved={editModal.close}
+          onDeleted={() => navigate(journalAddress)}
+        />
+      </FormModal>
+    </>
   );
 }

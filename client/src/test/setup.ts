@@ -9,7 +9,8 @@ afterEach(() => {
 
 // Mantine calls these browser APIs, which jsdom does not implement.
 window.matchMedia = (query) => ({
-  matches: false,
+  // With reduced motion, sections open at once instead of over several frames.
+  matches: query === "(prefers-reduced-motion: reduce)",
   media: query,
   onchange: null,
   addListener: () => {},

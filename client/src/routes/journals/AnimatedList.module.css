@@ -1,0 +1,23 @@
+.item {
+  margin-bottom: 12px;
+  animation: appear 300ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+
+.leaving {
+  pointer-events: none;
+  animation: disappear 300ms ease forwards;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes disappear {
+  to {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}

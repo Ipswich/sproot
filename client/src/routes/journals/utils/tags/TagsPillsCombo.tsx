@@ -10,18 +10,14 @@ import {
   ActionIcon,
 } from "@mantine/core";
 import { IconX } from "@tabler/icons-react";
+import type { JournalTag } from "../../../../requests/journals";
 import { readableTextColor } from "../readableTextColor";
 
-type Tag = {
-  id: number;
-  name?: string | null | undefined;
-  color?: string | null | undefined;
-};
-
 type Props = {
-  allTags: Tag[];
-  value: string[];
-  onChange: (vals: string[]) => void;
+  allTags: JournalTag[];
+  /** The IDs of the selected tags. */
+  value: number[];
+  onChange: (ids: number[]) => void;
   placeholder?: string;
 };
 
@@ -39,22 +35,22 @@ export default function TagsPillsCombo({
   const [search, setSearch] = useState("");
 
   const optionsRaw = allTags.map((t) => ({
-    value: `tag:${t.id}`,
-    label: t.name ?? "",
+    value: t.id,
+    label: t.name,
     color: t.color ?? "gray",
   }));
 
-  const handleValueSelect = (val: string) =>
+  const handleValueSelect = (val: number) =>
     onChange(
       value.includes(val) ? value.filter((v) => v !== val) : [...value, val],
     );
 
-  const handleValueRemove = (val: string) =>
+  const handleValueRemove = (val: number) =>
     onChange(value.filter((v) => v !== val));
 
   const values = value.map((item) => {
     const opt = optionsRaw.find((o) => o.value === item);
-    const label = opt?.label ?? item;
+    const label = opt?.label ?? "Unknown";
     const color = opt?.color ?? "gray";
     const fg = readableTextColor(color);
     return (
@@ -65,6 +61,7 @@ export default function TagsPillsCombo({
         radius="sm"
         rightSection={
           <ActionIcon
+            aria-label={`Remove ${label}`}
             onClick={() => handleValueRemove(item)}
             size="xs"
             variant="transparent"
@@ -83,7 +80,7 @@ export default function TagsPillsCombo({
     .filter((o) => o.label.toLowerCase().includes(search.trim().toLowerCase()))
     .map((o) => (
       <Combobox.Option
-        value={o.value}
+        value={String(o.value)}
         key={o.value}
         active={value.includes(o.value)}
       >
@@ -99,7 +96,7 @@ export default function TagsPillsCombo({
   return (
     <Combobox
       store={combobox}
-      onOptionSubmit={handleValueSelect}
+      onOptionSubmit={(id) => handleValueSelect(Number(id))}
       withinPortal={false}
       position="bottom-start"
       middlewares={{ flip: true, shift: true }}
@@ -128,7 +125,7 @@ export default function TagsPillsCombo({
                   ) {
                     event.preventDefault();
                     const last = value[value.length - 1];
-                    if (last) handleValueRemove(last);
+                    if (last !== undefined) handleValueRemove(last);
                   }
                 }}
               />
