@@ -106,8 +106,12 @@ export async function systemBackupRestoreHandlerAsync(
   try {
     request.app.get("gracefulHaltAsync")(async (): Promise<void> => {
       logger.info(`Restoring from backup file ${tempFile}`);
-      await Backups.restoreAsync(tempFile, systemRepository, logger);
-      logger.info(`Restore complete! System exiting now!`);
+      const restored = await Backups.restoreAsync(tempFile, systemRepository, logger);
+      if (restored) {
+        logger.info(`Restore complete! System exiting now!`);
+      } else {
+        logger.warn(`Restore failed! System exiting now!`);
+      }
     });
 
     return {

@@ -51,7 +51,7 @@ describe("SystemRepository backupDatabaseAsync", () => {
     assert.isFalse(fs.existsSync(`${outputFile}.partial`));
   });
 
-  it("runs pg_dump at the lowest priority with zstd compression", async () => {
+  it("runs pg_dump at the lowest CPU priority with zstd compression", async () => {
     await writeToolAsync("pg_dump", 'nice; echo "$PGPASSWORD"; printf "%s\\n" "$@"');
 
     assert.isNull(await backUpAsync());

@@ -551,7 +551,7 @@ paths:
         - "System"
       summary: Restore a system backup.
       description: >
-        Restores a system backup from an uploaded gzip-compressed SQL dump file.
+        Restores a system backup from an uploaded PostgreSQL custom-format archive, such as a downloaded backup.
       requestBody:
         required: true
         content:
@@ -627,7 +627,7 @@ paths:
         - "System"
       summary: Create a system backup.
       description: >
-        Creates a new system backup and stores it as a gzip-compressed SQL dump file.
+        Creates a new system backup and stores it as a PostgreSQL custom-format archive compressed with zstd.
       responses:
         202:
           headers:

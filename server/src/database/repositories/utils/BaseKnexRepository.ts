@@ -470,7 +470,7 @@ export abstract class BaseKnexRepository {
     }
   }
 
-  /** Runs pg_dump at the lowest CPU and disk priority and rests it between bursts of work. */
+  /** Runs pg_dump at the lowest CPU priority and rests it between bursts of work. */
   private async dumpDatabaseAsync(
     host: string,
     port: number,
@@ -484,9 +484,6 @@ export abstract class BaseKnexRepository {
       [
         "-n",
         "19",
-        "ionice",
-        "-c",
-        "3",
         "pg_dump",
         `--host=${host}`,
         `--port=${port}`,

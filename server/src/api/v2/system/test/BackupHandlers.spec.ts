@@ -309,6 +309,44 @@ describe("BackupHandlers.ts", () => {
       assert.isTrue(sprootDBMock.system.swapRestoreDatabaseAsync.calledOnce);
     });
 
+    for (const { outcome, restored, expected } of [
+      { outcome: "succeeds", restored: true, expected: "Restore complete! System exiting now!" },
+      { outcome: "fails", restored: false, expected: "Restore failed! System exiting now!" },
+    ]) {
+      it(`should log the outcome when the restore ${outcome}`, async () => {
+        const restoreStub = sinon.stub(Backups, "restoreAsync").resolves(restored);
+        const messages: string[] = [];
+        const record = (message: string) => messages.push(message);
+        let afterHalt: (() => Promise<void>) | undefined;
+        const dependencies: Record<string, unknown> = {
+          gracefulHaltAsync: (fn: () => Promise<void>) => (afterHalt = fn),
+          logger: { info: record, warn: record },
+        };
+        const requestStream = new PassThrough();
+        requestStream.end(Buffer.from("VALID BACKUP DATA"));
+        const request = Object.assign(requestStream, {
+          app: {
+            get: (dependency: string) =>
+              dependencies[dependency] ?? {
+                system: { validateBackupArchiveAsync: sinon.stub().resolves() },
+              },
+          },
+        }) as unknown as Request;
+        const response = { locals: { defaultProperties: {} } } as unknown as Response;
+        try {
+          await systemBackupRestoreHandlerAsync(request, response);
+          await afterHalt!();
+
+          assert.deepEqual(
+            messages.filter((message) => message.includes("exiting now")),
+            [expected],
+          );
+        } finally {
+          restoreStub.restore();
+        }
+      });
+    }
+
     it("should return a 500 if an exception occurs during restore", async () => {
       const requestStream = Readable.from(
         // eslint-disable-next-line require-yield -- The stream fails on its first read without producing data.
