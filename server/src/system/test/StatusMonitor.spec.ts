@@ -43,7 +43,10 @@ describe("ServerStatsManager", () => {
     systemRepoMock = {
       getDatabaseSizeAsync: sinon.stub().resolves(12345),
       getDatabaseJobRunsAsync: sinon.stub().resolves([]),
-      getPostgresActivityAsync: sinon.stub().rejects(new Error("connection refused")),
+      getPostgresActivityAsync: sinon.stub().resolves({
+        startedAt: new Date(0),
+        connections: {},
+      }),
       getPostgresIoAsync: sinon
         .stub()
         .resolves([{ object: "wal", readBytes: 0, writtenBytes: 512 }]),

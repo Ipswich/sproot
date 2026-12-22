@@ -88,7 +88,7 @@
     {
       "type": "stat",
       "title": "Reporting",
-      "description": "Whether Postgres has answered the Sproot server in the last 5 minutes. The server collects these values, so they also stop when the server does.",
+      "description": "Whether Postgres answered the Sproot server when last asked. When it does not, the rest of this dashboard keeps the values from before. The server collects these values, so this also shows 0 when the server stops.",
       "id": 2,
       "datasource": {
         "type": "prometheus",
@@ -142,7 +142,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "count(group by (job) (last_over_time(sproot_postgres_start_time_seconds{job=~\"$service\"}[5m]))) or vector(0)",
+          "expr": "max(last_over_time(sproot_postgres_up{job=~\"$service\"}[5m])) or vector(0)",
           "legendFormat": "__auto",
           "refId": "A",
           "instant": true

@@ -8,6 +8,7 @@ import type {
 } from "../database/repositories/system/ISystemRepository";
 import { SPROOT_SCOPE_NAME } from "./Spans";
 
+export const POSTGRES_UP_METRIC = "sproot.postgres.up";
 export const POSTGRES_START_TIME_METRIC = "sproot.postgres.start_time";
 export const POSTGRES_CONNECTIONS_METRIC = "sproot.postgres.connections";
 export const POSTGRES_CONNECTION_LIMIT_METRIC = "sproot.postgres.connection.limit";
@@ -41,11 +42,15 @@ async function valueOrNullAsync<T>(value: Promise<T>): Promise<T | null> {
 
 /**
  * Observes what Postgres reports about itself each time metrics are collected. Returns a function
- * that stops observing. A value that fails to load is left out of that collection; the others are
- * still sent.
+ * that stops observing. When Postgres does not answer, only that is observed. An observable keeps
+ * exporting its last value, so the other metrics then stay as they were.
  */
 export function observePostgres(source: PostgresSource): () => void {
   const meter = metrics.getMeter(SPROOT_SCOPE_NAME);
+  const up = meter.createObservableGauge(POSTGRES_UP_METRIC, {
+    description: "Whether Postgres answered the server: 1 if it did, 0 if not.",
+    unit: "1",
+  });
   const startTime = meter.createObservableGauge(POSTGRES_START_TIME_METRIC, {
     description: "When Postgres last started, as a Unix timestamp.",
     unit: "s",
@@ -104,6 +109,7 @@ export function observePostgres(source: PostgresSource): () => void {
   });
 
   const observables = [
+    up,
     startTime,
     connections,
     connectionLimit,
@@ -156,9 +162,11 @@ export function observePostgres(source: PostgresSource): () => void {
   // One query at a time, so that collecting metrics holds a single pool connection.
   const callback = async (result: BatchObservableResult) => {
     const activity = await valueOrNullAsync(source.getPostgresActivityAsync());
-    if (activity != null) {
-      observeActivity(result, activity);
+    result.observe(up, activity == null ? 0 : 1);
+    if (activity == null) {
+      return;
     }
+    observeActivity(result, activity);
     for (const files of (await valueOrNullAsync(source.getPostgresIoAsync())) ?? []) {
       const object = { "sproot.postgres.io.object": files.object };
       result.observe(io, files.readBytes, { ...object, "sproot.postgres.io.direction": "read" });

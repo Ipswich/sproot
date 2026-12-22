@@ -2098,7 +2098,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum(process_memory_usage{job=~\"$service\"})",
+          "expr": "max(process_memory_usage{job=~\"$service\"})",
           "legendFormat": "resident",
           "refId": "A"
         },
@@ -3123,7 +3123,7 @@
     },
     {
       "type": "row",
-      "title": "Live streams",
+      "title": "Live streams and camera images",
       "id": 42,
       "collapsed": false,
       "gridPos": {
@@ -3145,7 +3145,7 @@
       },
       "gridPos": {
         "h": 8,
-        "w": 24,
+        "w": 12,
         "x": 0,
         "y": 172
       },
@@ -3189,6 +3189,64 @@
           },
           "expr": "sum by (sproot_stream_type) (sproot_streams_open{job=~\"$service\"})",
           "legendFormat": "{{sproot_stream_type}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Camera images",
+      "description": "Still images the server requested from each camera, by outcome. A failure means the camera did not answer or returned an error.",
+      "id": 61,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 172
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 60,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (sproot_camera_id, sproot_outcome) (((sproot_camera_image_captures_total{job=~\"$service\"} - last_over_time(sproot_camera_image_captures_total{job=~\"$service\"}[1h] offset $__interval)) >= 0) or sproot_camera_image_captures_total{job=~\"$service\"})",
+          "legendFormat": "Camera #{{sproot_camera_id}} {{sproot_outcome}}",
           "refId": "A"
         }
       ]

@@ -67,6 +67,7 @@ describe("observePostgres", () => {
     stopObserving = observePostgres(createSource());
 
     const expected: Record<string, Record<string, number>> = {
+      [PostgresMetrics.POSTGRES_UP_METRIC]: { "": 1 },
       [PostgresMetrics.POSTGRES_START_TIME_METRIC]: { "": 1_700_000_000 },
       [PostgresMetrics.POSTGRES_CONNECTIONS_METRIC]: { active: 1, idle: 4, idle_in_transaction: 2 },
       [PostgresMetrics.POSTGRES_CONNECTION_LIMIT_METRIC]: { "": 100 },
@@ -105,8 +106,21 @@ describe("observePostgres", () => {
     assert.deepEqual(await getValuesAsync(PostgresMetrics.POSTGRES_DEADLOCKS_METRIC), { "": 6 });
   });
 
-  const metricsBySource: Record<keyof PostgresSource, string> = {
-    getPostgresActivityAsync: PostgresMetrics.POSTGRES_CONNECTIONS_METRIC,
+  it("reports that Postgres stopped answering, and runs no other query", async () => {
+    const source = createSource();
+    stopObserving = observePostgres(source);
+    assert.deepEqual(await getValuesAsync(PostgresMetrics.POSTGRES_UP_METRIC), { "": 1 });
+    source.getPostgresActivityAsync.rejects(new Error("connection refused"));
+    source.getPostgresIoAsync.resetHistory();
+
+    assert.deepEqual(await getValuesAsync(PostgresMetrics.POSTGRES_UP_METRIC), { "": 0 });
+    sinon.assert.notCalled(source.getPostgresIoAsync);
+  });
+
+  const metricsBySource: Record<
+    Exclude<keyof PostgresSource, "getPostgresActivityAsync">,
+    string
+  > = {
     getPostgresIoAsync: PostgresMetrics.POSTGRES_IO_METRIC,
     getPostgresMemoryAsync: PostgresMetrics.POSTGRES_MEMORY_METRIC,
     getPostgresCpuAsync: PostgresMetrics.POSTGRES_CPU_TIME_METRIC,

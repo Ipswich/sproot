@@ -101,7 +101,7 @@ The **Sproot postgres** dashboard is the database's own view of itself, in two s
 - **Postgres instance** covers everything that uses the same Postgres: CPU, memory, connections, data read and written, and lock waits.
 - **Sproot's database** covers only Sproot: transactions, rows changed, how often the cache has the data it needs, the size of each history table, and whether the background jobs run.
 
-Postgres cannot send metrics itself, so the Sproot server asks it for these values once a minute. When the Sproot server stops, this dashboard stops too.
+Postgres cannot send metrics itself, so the Sproot server asks it for these values once a minute. When the Sproot server stops, this dashboard stops too. When Postgres stops answering, **Reporting** turns red and the other panels keep their last values.
 
 If you run your own Postgres instead of the one that comes with Sproot, some panels need more from it, and stay empty or incomplete without it:
 
@@ -140,20 +140,25 @@ An output that is set when its timeout runs out records an `applied` span of its
 
 The alert rules, also in the Sproot folder, each watch for something you would notice in the greenhouse:
 
-| Alert                               | Fires when                                                                                                       |
-| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Sproot server is not reporting      | No telemetry has arrived for about 5 minutes.                                                                    |
-| Sensor is not reading               | A sensor has not produced a reading for 15 minutes.                                                              |
-| Output is not switching             | An output failed to change state.                                                                                |
-| ESP32 subcontroller is disconnected | A subcontroller has been disconnected for 5 minutes.                                                             |
-| ESP32 requests are failing          | More than 10% of a subcontroller's requests timed out or lost the connection over 15 minutes.                    |
-| Scheduled job is overrunning        | A job, such as the automation check, is taking longer than its schedule allows.                                  |
-| Scheduled job is failing            | A scheduled job failed.                                                                                          |
-| Event handler is failing            | A service failed to react to a change inside Sproot, such as an automation action or a settings update.          |
-| API is returning server errors      | More than 5% of API requests have failed for 5 minutes.                                                          |
-| Database job is failing             | One of the database's background jobs, which keep the history charts up to date and delete old readings, failed. |
-| Backup is overdue                   | No backup has been completed for 26 hours. It stays quiet until the first backup exists.                         |
-| Disk is almost full                 | Less than 10% of the disk Sproot stores its data on has been free for 15 minutes.                                |
+| Alert                                  | Fires when                                                                                                       |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Sproot server is not reporting         | No telemetry has arrived for about 5 minutes.                                                                    |
+| Sensor is not reading                  | A sensor has not produced a reading for 15 minutes.                                                              |
+| Output is not switching                | An output failed to change state.                                                                                |
+| ESP32 subcontroller is disconnected    | A subcontroller has been disconnected for 5 minutes.                                                             |
+| ESP32 requests are failing             | More than 10% of a subcontroller's requests timed out or lost the connection over 15 minutes.                    |
+| Scheduled job is overrunning           | A job, such as the automation check, is taking longer than its schedule allows.                                  |
+| Scheduled job is failing               | A scheduled job failed.                                                                                          |
+| Event handler is failing               | A service failed to react to a change inside Sproot, such as an automation action or a settings update.          |
+| API is returning server errors         | More than 5% of API requests have failed for 5 minutes.                                                          |
+| Database job is failing                | One of the database's background jobs, which keep the history charts up to date and delete old readings, failed. |
+| Backup is overdue                      | No backup has been completed for 26 hours. It stays quiet until the first backup exists.                         |
+| Disk is almost full                    | Less than 10% of the disk Sproot stores its data on has been free for 15 minutes.                                |
+| Camera is not taking images            | Sproot has asked a camera for images for 15 minutes and received none.                                           |
+| Postgres is not answering              | The database has not answered the server for several minutes.                                                    |
+| Postgres is running out of connections | More than 80% of the connections Postgres accepts have been in use for 5 minutes.                                |
+| Notifications are not being delivered  | A notification to one of your destinations failed or expired.                                                    |
+| Heartbeat pings are failing            | At least 3 of Sproot's pings to its outside watchdog failed or were held back within 10 minutes.                 |
 
 Firing alerts show under **Alerting** in Grafana. To be notified, add a contact point (email, Discord, a phone app and so on) under **Alerting → Contact points** and point the default notification policy at it.
 

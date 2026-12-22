@@ -537,7 +537,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum(process_memory_usage_bytes{job=~\"$service\"})",
+          "expr": "max(process_memory_usage_bytes{job=~\"$service\"})",
           "legendFormat": "__auto",
           "refId": "A",
           "instant": true
@@ -1200,7 +1200,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum(process_memory_usage_bytes{job=~\"$service\"})",
+          "expr": "max(process_memory_usage_bytes{job=~\"$service\"})",
           "legendFormat": "memory",
           "refId": "A"
         }
