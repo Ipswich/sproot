@@ -6,7 +6,14 @@ import ImageCapture from "../ImageCapture";
 import * as Constants from "@sproot/common/utility/Constants";
 import winston from "winston";
 import os from "os";
-import { getCameraImageDirectory, getCameraLatestImagePath } from "../CameraPaths";
+import { buffer } from "stream/consumers";
+import { SDBCameraSettings } from "@sproot/common/database/SDBCameraSettings";
+import {
+  getCameraImageDirectory,
+  getCameraLatestImagePath,
+  getCameraTimelapseDayDirectory,
+  getCameraTimelapseDirectory,
+} from "../CameraPaths";
 
 describe("ImageCapture.ts tests", () => {
   let imageCapture: ImageCapture;
@@ -134,65 +141,122 @@ describe("ImageCapture.ts tests", () => {
     });
   });
 
-  describe("runImageRetentionAsync", () => {
-    it("should remove old files when they exceed retention days", async () => {
-      const oldFile = path.join(tempDir, "old.jpg");
-      const recentFile = path.join(tempDir, "recent.jpg");
+  describe("timelapse images", () => {
+    const addImageAsync = async (name: string, contents: string) => {
+      const directory = getCameraTimelapseDayDirectory(1, "2026-03-01");
+      await fs.promises.mkdir(directory, { recursive: true });
+      await fs.promises.writeFile(path.join(directory, name), contents);
+    };
 
-      await fs.promises.writeFile(oldFile, "old content");
-      await fs.promises.writeFile(recentFile, "recent content");
+    it("counts the images on disk at startup and after they are cleared", async () => {
+      await addImageAsync("a.jpg", "1234");
+      await addImageAsync("b.jpg", "123456");
 
-      const now = new Date();
-      const oldDate = new Date(now.getTime() - 10 * 24 * 60 * 60 * 1000); // 10 days old
-      const recentDate = new Date(now.getTime() - 1 * 24 * 60 * 60 * 1000); // 1 day old
+      await imageCapture.initializeAsync();
+      assert.strictEqual(imageCapture.getTimelapseImageCount(), 2);
+      assert.strictEqual(imageCapture.getTimelapseImageBytes(), 10);
 
-      await fs.promises.utimes(oldFile, oldDate, oldDate);
-      await fs.promises.utimes(recentFile, recentDate, recentDate);
-
-      await imageCapture.runImageRetentionAsync(10, 5, now, tempDir); // 10MB, 5-day retention
-
-      assert.strictEqual(fs.existsSync(oldFile), false);
-      assert.strictEqual(fs.existsSync(recentFile), true);
+      assert.strictEqual(await imageCapture.clearAllImagesAsync(), true);
+      assert.strictEqual(imageCapture.getTimelapseImageCount(), 0);
+      assert.strictEqual(imageCapture.getTimelapseImageBytes(), 0);
     });
 
-    it("should remove files when exceeding size limit", async () => {
-      const maxSize = 1.5;
-      // Create files with 1MB of data each, 1 second apart
-      for (let i = 0; i < 3; i++) {
-        const filePath = path.join(tempDir, `file${i}.jpg`);
-        const buffer = Buffer.alloc(1024 * 1024, i.toString());
-        await fs.promises.writeFile(filePath, buffer);
+    it("counts each captured image, but not a failed capture", async () => {
+      const clock = sinon.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      let shouldFail = false;
+      const capture = new ImageCapture(
+        2,
+        async (name, directory) => {
+          if (!shouldFail) {
+            await fs.promises.writeFile(path.join(directory, name), "1234");
+          }
+        },
+        mockLogger,
+      );
+      const waitForCaptureAsync = async () => {
+        await clock.tickAsync(60 * 1000);
+        await new Promise((resolve) => setImmediate(resolve));
+        const deadline = performance.now() + 1500;
+        while (clock.countTimers() === 0 && performance.now() < deadline) {
+          await new Promise((resolve) => setImmediate(resolve));
+        }
+      };
 
-        const fileDate = new Date(Date.now() - (3 - i) * 1000);
-        await fs.promises.utimes(filePath, fileDate, fileDate);
+      try {
+        capture.updateTimelapseSettings({
+          id: 2,
+          name: "cam",
+          timelapseEnabled: true,
+          timelapseInterval: 1,
+          timelapseStartTime: null,
+          timelapseEndTime: null,
+        } as SDBCameraSettings);
+        await waitForCaptureAsync();
+        assert.strictEqual(capture.getTimelapseImageCount(), 1);
+        assert.strictEqual(capture.getTimelapseImageBytes(), 4);
+
+        await fs.promises.rm(getCameraTimelapseDirectory(2), { recursive: true });
+        shouldFail = true;
+        await waitForCaptureAsync();
+        assert.strictEqual(capture.getTimelapseImageCount(), 1);
+      } finally {
+        capture[Symbol.dispose]();
+        clock.restore();
+      }
+    });
+
+    it("keeps every image while an archive is being downloaded", async () => {
+      await addImageAsync("a.jpg", "1234");
+      await imageCapture.initializeAsync();
+      const archive = await imageCapture.openTimelapseArchiveAsync();
+      assert.ok(archive.status === "ready");
+
+      assert.strictEqual(await imageCapture.clearAllImagesAsync(), false);
+      await imageCapture.runImageRetentionAsync(0, 1);
+      assert.strictEqual(imageCapture.getTimelapseImageCount(), 1);
+
+      await buffer(archive.stream);
+      await imageCapture.runImageRetentionAsync(0, 1);
+      assert.strictEqual(imageCapture.getTimelapseImageCount(), 0);
+    });
+
+    it("does not limit the size or age when the limits are not set", async () => {
+      await addImageAsync("a.jpg", "1234");
+
+      await imageCapture.runImageRetentionAsync(null, null, new Date(2100, 0, 1));
+
+      assert.strictEqual(imageCapture.getTimelapseImageCount(), 1);
+    });
+
+    it("does not open an archive or clear images while retention is removing them", async () => {
+      await addImageAsync("a.jpg", "1234");
+
+      const retention = imageCapture.runImageRetentionAsync(100, 1);
+      assert.deepStrictEqual(await imageCapture.openTimelapseArchiveAsync(), { status: "busy" });
+      assert.strictEqual(await imageCapture.clearAllImagesAsync(), false);
+      await retention;
+    });
+
+    it("does not open an archive while images are being cleared", async () => {
+      await addImageAsync("a.jpg", "1234");
+
+      const clear = imageCapture.clearAllImagesAsync();
+      assert.deepStrictEqual(await imageCapture.openTimelapseArchiveAsync(), { status: "busy" });
+      assert.strictEqual(await clear, true);
+
+      assert.deepStrictEqual(await imageCapture.openTimelapseArchiveAsync(), { status: "empty" });
+    });
+
+    it("can clear images again after clearing fails", async () => {
+      await addImageAsync("a.jpg", "1234");
+      const readdir = sinon.stub(fs.promises, "readdir").rejects(new Error("disk error"));
+      try {
+        await assert.rejects(imageCapture.clearAllImagesAsync(), /disk error/);
+      } finally {
+        readdir.restore();
       }
 
-      await imageCapture.runImageRetentionAsync(maxSize, 30, new Date(), tempDir); // 1.5MB, 30-day retention
-
-      assert.strictEqual(fs.existsSync(path.join(tempDir, "file0.jpg")), false);
-      assert.strictEqual(fs.existsSync(path.join(tempDir, "file1.jpg")), false);
-      assert.strictEqual(fs.existsSync(path.join(tempDir, "file2.jpg")), true);
-
-      // Check that size is under the limit
-      const files = fs.readdirSync(tempDir);
-      const totalSize = files.reduce((acc, file) => {
-        const stats = fs.statSync(path.join(tempDir, file));
-        return acc + stats.size;
-      }, 0);
-      assert.strictEqual(totalSize / (1024 * 1024) <= maxSize, true);
-    });
-
-    it("should not delete files when within limits", async () => {
-      const file1 = path.join(tempDir, "file1.jpg");
-      const file2 = path.join(tempDir, "file2.jpg");
-
-      await fs.promises.writeFile(file1, "content 1");
-      await fs.promises.writeFile(file2, "content 2");
-
-      await imageCapture.runImageRetentionAsync(100, 100, new Date(), tempDir); // 100MB, 100-day retention
-
-      assert.strictEqual(fs.existsSync(file1), true);
-      assert.strictEqual(fs.existsSync(file2), true);
+      assert.strictEqual(await imageCapture.clearAllImagesAsync(), true);
     });
   });
 });

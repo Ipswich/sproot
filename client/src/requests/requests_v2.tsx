@@ -1552,61 +1552,40 @@ export async function testCameraHealthAsync(
   return (json as SuccessResponse).content?.data as CameraHealthTestResult;
 }
 
-export async function getTimelapseArchiveAsync(cameraId: number) {
-  try {
-    const downloadUrl = `${SERVER_URL}/api/v2/camera/${cameraId}/timelapse/archive`;
-    const iframe = document.createElement("iframe");
-    iframe.style.display = "none";
-    document.body.appendChild(iframe);
-    iframe.src = downloadUrl;
-    setTimeout(() => {
-      document.body.removeChild(iframe);
-    }, 5000);
+const ARCHIVE_FRAME_LIFETIME_MS = 10 * 60 * 1000;
 
-    return { success: true };
-  } catch (e) {
-    console.error(`Error downloading timelapse archive:`, e);
-    throw e;
-  }
-}
-
-export async function getTimelapseArchiveStatusAsync(
+/**
+ * Starts a timelapse archive download in a hidden frame. A download never loads a document into the
+ * frame, so a load event means the server answered with an error, which is passed to `onError`.
+ */
+export function downloadTimelapseArchive(
   cameraId: number,
-): Promise<{
-  isGenerating: boolean;
-  archiveProgress: number;
-}> {
-  const response = await fetch(
-    `${SERVER_URL}/api/v2/camera/${cameraId}/timelapse/archive/status`,
-    {
-      method: "GET",
-      headers: {},
-      mode: "cors",
-      // credentials: "include",
-    },
-  );
-  if (!response.ok) {
-    console.error(`Error fetching timelapse archive status: ${response}`);
-  }
-  return readDataAsync(response);
-}
+  range: { from?: string; to?: string },
+  onError: (message: string) => void,
+) {
+  const query = new URLSearchParams(range).toString();
+  const iframe = document.createElement("iframe");
+  iframe.style.display = "none";
+  iframe.src = `${SERVER_URL}/api/v2/camera/${cameraId}/timelapse/archive${query ? `?${query}` : ""}`;
 
-export async function regenerateTimelapseArchiveAsync(
-  cameraId: number,
-): Promise<void> {
-  const response = await fetch(
-    `${SERVER_URL}/api/v2/camera/${cameraId}/timelapse/archive/regenerate`,
-    {
-      method: "POST",
-      headers: {},
-      mode: "cors",
-      // credentials: "include",
-    },
+  const removalTimer = setTimeout(
+    () => iframe.remove(),
+    ARCHIVE_FRAME_LIFETIME_MS,
   );
-  if (!response.ok) {
-    console.error(`Error regenerating timelapse archive: ${response}`);
-  }
-  return readDataAsync(response);
+  iframe.onload = () => {
+    const fallback = "Failed to download the timelapse archive.";
+    let message = fallback;
+    try {
+      const text = iframe.contentDocument?.body.textContent ?? "";
+      message = getErrorMessage(JSON.parse(text) as ErrorResponse, fallback);
+    } catch {
+      // The gateway answers with an HTML page when the server is unreachable.
+    }
+    clearTimeout(removalTimer);
+    iframe.remove();
+    onError(message);
+  };
+  document.body.appendChild(iframe);
 }
 
 export async function getLivestreamAsync(cameraId: number) {

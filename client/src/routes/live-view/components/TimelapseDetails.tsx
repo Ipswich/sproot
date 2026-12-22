@@ -1,112 +1,68 @@
-import { Button, Card, Group, Progress, Stack, Text } from "@mantine/core";
-import {
-  getTimelapseArchiveAsync,
-  getTimelapseArchiveStatusAsync,
-  regenerateTimelapseArchiveAsync,
-} from "@sproot/sproot-client/src/requests/requests_v2";
-import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
-import { Fragment } from "react/jsx-runtime";
+import { Button, Card, Group, Stack, Text } from "@mantine/core";
+import { downloadTimelapseArchive } from "@sproot/sproot-client/src/requests/requests_v2";
 import { SDBCameraSettings } from "@sproot/database/SDBCameraSettings";
+import dayjs from "dayjs";
+import { useState } from "react";
+import PopoverDatePickerInput from "../../../components/PopoverDatePickerInput";
+
+const API_DATE_FORMAT = "YYYY-MM-DD";
 
 export default function TimelapseDetails({
   camera,
 }: {
   camera: SDBCameraSettings;
 }) {
-  const [statusRefetchInterval, setStatusRefetchInterval] = useState(60000);
+  const [dateRange, setDateRange] = useState<[Date | null, Date | null]>([
+    null,
+    null,
+  ]);
+  const [error, setError] = useState<string | null>(null);
 
-  const timelapseArchiveStatusQuery = useQuery({
-    queryKey: ["timelapse-archive-status", camera.id],
-    queryFn: () => getTimelapseArchiveStatusAsync(camera.id),
-    refetchInterval: statusRefetchInterval,
-    enabled: camera.timelapseEnabled,
-  });
+  if (!camera.timelapseEnabled) {
+    return null;
+  }
 
-  useEffect(() => {
-    const data = timelapseArchiveStatusQuery.data;
-    if (data) {
-      if (data.isGenerating) {
-        setStatusRefetchInterval(1000); // 1 second
-      } else {
-        setStatusRefetchInterval(60000); // 60 seconds
-      }
-    }
-  }, [timelapseArchiveStatusQuery.data]);
-
+  const [from, to] = dateRange;
   return (
-    <Fragment>
-      {camera.timelapseEnabled && (
-        <Card withBorder shadow="sm" radius="md">
-          <Card.Section inheritPadding py="sm">
-            <Group justify="center">
-              <Text fw={500}>{camera.name} Timelapse Archive</Text>
-            </Group>
-          </Card.Section>
-          <Card.Section mx="xs" mb="xs">
-            <Stack>
-              <Button
-                variant="light"
-                onClick={async () => {
-                  try {
-                    await getTimelapseArchiveAsync(camera.id);
-                  } catch (error) {
-                    console.error(
-                      "Failed to download timelapse archive:",
-                      error,
-                    );
-                  }
-                }}
-              >
-                Download
-              </Button>
-              <Button
-                variant="light"
-                color="green"
-                onClick={async () => {
-                  try {
-                    await regenerateTimelapseArchiveAsync(camera.id);
-                    timelapseArchiveStatusQuery.refetch();
-                  } catch (error) {
-                    console.error(
-                      "Failed to regenerate timelapse archive:",
-                      error,
-                    );
-                  }
-                }}
-              >
-                Regenerate
-              </Button>
-              {timelapseArchiveStatusQuery.data && (
-                <Progress
-                  value={(function () {
-                    if (timelapseArchiveStatusQuery.data.isGenerating) {
-                      return timelapseArchiveStatusQuery.data.archiveProgress;
-                    }
-                    return 100;
-                  })()}
-                  color={(function () {
-                    switch (timelapseArchiveStatusQuery.data.archiveProgress) {
-                      case -1:
-                        return "red";
-                      case 0:
-                        return "blue";
-                      case 100:
-                        return "blue";
-                      default:
-                        return "green";
-                    }
-                  })()}
-                  animated={
-                    timelapseArchiveStatusQuery.data.archiveProgress < 100 &&
-                    timelapseArchiveStatusQuery.data.archiveProgress > 0
-                  }
-                />
-              )}
-            </Stack>
-          </Card.Section>
-        </Card>
-      )}
-    </Fragment>
+    <Card withBorder shadow="sm" radius="md">
+      <Card.Section inheritPadding py="sm">
+        <Group justify="center">
+          <Text fw={500}>{camera.name} Timelapse Archive</Text>
+        </Group>
+      </Card.Section>
+      <Card.Section mx="xs" mb="xs">
+        <Stack>
+          <PopoverDatePickerInput
+            label="Dates"
+            placeholder="All images"
+            value={dateRange}
+            onChange={setDateRange}
+            allowSingleDateInRange
+            clearable
+          />
+          <Button
+            variant="light"
+            onClick={() => {
+              setError(null);
+              downloadTimelapseArchive(
+                camera.id,
+                {
+                  ...(from && { from: dayjs(from).format(API_DATE_FORMAT) }),
+                  ...(to && { to: dayjs(to).format(API_DATE_FORMAT) }),
+                },
+                setError,
+              );
+            }}
+          >
+            Download
+          </Button>
+          {error && (
+            <Text c="red" size="sm" role="alert">
+              {error}
+            </Text>
+          )}
+        </Stack>
+      </Card.Section>
+    </Card>
   );
 }

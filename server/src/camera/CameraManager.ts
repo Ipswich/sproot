@@ -1,7 +1,6 @@
 import { SDBCameraSettings } from "@sproot/database/SDBCameraSettings";
 import {
   CAMERA_LATEST_IMAGE_REFRESH_INTERVAL_SECONDS_DEFAULT,
-  CAMERA_MAINTENANCE_INTERVAL_SECONDS,
   CRON,
 } from "@sproot/common/utility/Constants";
 import { ICameraRepository } from "../database/repositories/camera/ICameraRepository";
@@ -12,7 +11,7 @@ import ImageCapture from "./ImageCapture";
 import { IEventBus } from "../eventbus/IEventBus";
 import { CameraSettingsModifiedEvent } from "../eventbus/events/camera/CameraSettingsModifiedEvent";
 import { Events } from "../eventbus/events/Events";
-import { PromiseQueue } from "./PromiseQueue";
+import { TimelapseArchiveResult, TimelapseDateRange } from "./TimelapseArchive";
 import { TimeExpressionResolver } from "../automation/conditions/TimeExpressionResolver";
 
 type ManagedCamera = {
@@ -27,7 +26,6 @@ class CameraManager {
   #logger: winston.Logger;
   #timeExpressionResolver: TimeExpressionResolver;
   #managedCameras = new Map<number, ManagedCamera>();
-  #archiveQueue = new PromiseQueue();
   #isUpdating: boolean = false;
   #latestImageCronJob: CronJob;
   #cameraMaintenanceCronJob: CronJob;
@@ -77,7 +75,7 @@ class CameraManager {
       (err: unknown) => this.#logger.error("Latest image cron error", { err }),
     );
     this.#cameraMaintenanceCronJob = new CronJob(
-      `*/${CAMERA_MAINTENANCE_INTERVAL_SECONDS} * * * * *`,
+      CRON.EVERY_HOUR,
       async () => {
         await this.runCameraMaintenanceAsync();
       },
@@ -144,56 +142,42 @@ class CameraManager {
     return camera.imageCapture.getLatestImageAsync();
   }
 
-  getTimelapseArchiveProgress(cameraId: number) {
-    return (
-      this.#managedCameras.get(cameraId)?.imageCapture.getTimelapseGenerationStatus() ?? {
-        isGenerating: false,
-        archiveProgress: 0,
-      }
-    );
-  }
-
-  getTimelapseArchiveAsync(cameraId: number) {
-    return (
-      this.#managedCameras.get(cameraId)?.imageCapture.getTimelapseArchiveAsync() ??
-      Promise.resolve(null)
-    );
-  }
-
-  getTimelapseImageCount() {
-    return Array.from(this.#managedCameras.values()).reduce((total, camera) => {
-      return total + camera.imageCapture.getTimelapseImageCount();
-    }, 0);
-  }
-
-  async getTimelapseArchiveSizeAsync() {
-    const sizes = await Promise.all(
-      Array.from(this.#managedCameras.values()).map((camera) => {
-        return camera.imageCapture.getTimelapseArchiveSizeAsync();
-      }),
-    );
-
-    return sizes.reduce<number>((total, size) => total + (size ?? 0), 0);
-  }
-
-  getLastTimelapseGenerationDuration() {
-    const durations = Array.from(this.#managedCameras.values())
-      .map((camera) => camera.imageCapture.getLastTimelapseGenerationDuration())
-      .filter((duration): duration is number => duration !== null);
-
-    if (durations.length === 0) {
-      return null;
+  /** Applies image retention first, so the archive has no images past the camera's limits. */
+  async openTimelapseArchiveAsync(
+    cameraId: number,
+    range?: TimelapseDateRange,
+  ): Promise<TimelapseArchiveResult> {
+    const camera = this.#managedCameras.get(cameraId);
+    if (!camera) {
+      return { status: "empty" };
     }
 
-    return Math.max(...durations);
+    const { settings, imageCapture } = camera;
+    if (settings.enabled) {
+      await imageCapture.runImageRetentionAsync(
+        settings.imageRetentionSize,
+        settings.imageRetentionDays,
+      );
+    }
+    return imageCapture.openTimelapseArchiveAsync(range);
+  }
+
+  getTimelapseImageCount(): number {
+    return Array.from(this.#managedCameras.values()).reduce(
+      (total, camera) => total + camera.imageCapture.getTimelapseImageCount(),
+      0,
+    );
+  }
+
+  getTimelapseImageBytes(): number {
+    return Array.from(this.#managedCameras.values()).reduce(
+      (total, camera) => total + camera.imageCapture.getTimelapseImageBytes(),
+      0,
+    );
   }
 
   async clearAllImagesAsync(cameraId: number): Promise<boolean> {
     return this.#managedCameras.get(cameraId)?.imageCapture.clearAllImagesAsync() ?? false;
-  }
-
-  regenerateTimelapseArchiveAsync(cameraId: number) {
-    return this.#managedCameras.get(cameraId)?.imageCapture.regenerateTimelapseArchiveAsync(false);
   }
 
   async fetchStreamAsync(cameraId: number): Promise<Response | null> {
@@ -291,11 +275,13 @@ class CameraManager {
                 directory,
               );
             },
-            this.#archiveQueue.enqueue.bind(this.#archiveQueue),
             this.#logger,
             this.#timeExpressionResolver,
           );
 
+        if (!existingCamera) {
+          await imageCapture.initializeAsync();
+        }
         detachFromTrace(() => imageCapture.updateTimelapseSettings(cameraSettings));
         nextCameras.set(cameraSettings.id, {
           settings: cameraSettings,
@@ -392,7 +378,6 @@ class CameraManager {
             settings.imageRetentionSize,
             settings.imageRetentionDays,
           );
-          await imageCapture.regenerateTimelapseArchiveAsync(true);
         }),
       );
     } finally {

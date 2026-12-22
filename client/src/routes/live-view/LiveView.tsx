@@ -58,7 +58,7 @@ export default function LiveView() {
         {selectedCamera && (
           <>
             <ImageOrVideoDisplay camera={selectedCamera} />
-            <TimelapseDetails camera={selectedCamera} />
+            <TimelapseDetails key={selectedCamera.id} camera={selectedCamera} />
           </>
         )}
       </Stack>

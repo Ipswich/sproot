@@ -206,23 +206,12 @@ export default function StatusAccordionItem() {
                           </Table.Td>
                         </Table.Tr>
                         <Table.Tr>
-                          <Table.Th>Archive Size</Table.Th>
+                          <Table.Th>Total Image Size</Table.Th>
                           <Table.Td>
-                            {(
-                              systemStatusQuery.data.timelapse.directorySize ??
-                              0
-                            ).toFixed(2)}{" "}
+                            {systemStatusQuery.data.timelapse.directorySize.toFixed(
+                              2,
+                            )}{" "}
                             MB
-                          </Table.Td>
-                        </Table.Tr>
-                        <Table.Tr>
-                          <Table.Th>Generation Duration</Table.Th>
-                          <Table.Td>
-                            {(
-                              systemStatusQuery.data.timelapse
-                                .lastArchiveGenerationDuration ?? 0
-                            ).toFixed(2)}{" "}
-                            Seconds
                           </Table.Td>
                         </Table.Tr>
                       </Table.Tbody>

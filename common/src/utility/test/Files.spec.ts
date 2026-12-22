@@ -6,6 +6,7 @@ import {
   getDirectorySizeAsync,
   getSortedFileAsync,
   getOldestFilePathAsync,
+  createDateStamp,
   createTimeStampSuffix,
 } from "../Files";
 
@@ -227,6 +228,12 @@ describe("Files Utility", () => {
       const result = await getOldestFilePathAsync(testDir, ignoreFiles);
 
       assert.strictEqual(result, file2); // file2 should be returned since file3 is ignored
+    });
+  });
+
+  describe("createDateStamp", () => {
+    it("should pad the month and day", () => {
+      assert.strictEqual(createDateStamp(new Date(2024, 0, 5, 23, 59)), "2024-01-05");
     });
   });
 

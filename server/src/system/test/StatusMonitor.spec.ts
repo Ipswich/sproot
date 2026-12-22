@@ -5,7 +5,6 @@ import { assert } from "chai";
 import sinon from "sinon";
 import { SystemStatusMonitor } from "../StatusMonitor";
 import { CameraManager } from "../../camera/CameraManager";
-import ImageCapture from "../../camera/ImageCapture";
 import winston from "winston";
 import { MemoryEventBus } from "../../eventbus/MemoryEventBus";
 import { TimeExpressionResolver } from "../../automation/conditions/TimeExpressionResolver";
@@ -15,6 +14,7 @@ import {
   DATABASE_SIZE_METRIC,
   DB_CONNECTION_COUNT_METRIC,
   FILESYSTEM_USAGE_METRIC,
+  TIMELAPSE_SIZE_METRIC,
 } from "../../telemetry/SystemMetrics";
 import { InMemoryTelemetry } from "../../telemetry/test/InMemoryTelemetry";
 
@@ -56,8 +56,6 @@ describe("ServerStatsManager", () => {
   });
 
   it("returns stats with correct properties", async () => {
-    sinon.stub(ImageCapture.prototype, "getTimelapseArchiveSizeAsync").resolves(0);
-
     await using manager = await CameraManager.createInstanceAsync(
       eventBus,
       sprootDBMock.camera,
@@ -82,8 +80,7 @@ describe("ServerStatsManager", () => {
     assert.strictEqual(typeof stats.system.totalDiskSize, "number");
     assert.strictEqual(typeof stats.system.freeDiskSize, "number");
     assert.strictEqual(stats.timelapse.imageCount, 0);
-    assert.isAtMost(stats.timelapse.directorySize ?? 0, 0.001);
-    assert.strictEqual(stats.timelapse.lastArchiveGenerationDuration, null);
+    assert.strictEqual(stats.timelapse.directorySize, 0);
   });
 
   it("calls getDatabaseSizeAsync", async () => {
@@ -107,8 +104,7 @@ describe("ServerStatsManager", () => {
     try {
       const cameraManager = {
         getTimelapseImageCount: sinon.stub().returns(3),
-        getTimelapseArchiveSizeAsync: sinon.stub().resolves(2),
-        getLastTimelapseGenerationDuration: sinon.stub().returns(null),
+        getTimelapseImageBytes: sinon.stub().returns(2048),
       } as unknown as CameraManager;
       systemRepoMock.getDatabaseJobRunsAsync.resolves([
         { id: 1, name: "policy_retention", hypertable: "sensor_data", successes: 4, failures: 0 },
@@ -116,6 +112,7 @@ describe("ServerStatsManager", () => {
       const monitor = new SystemStatusMonitor(cameraManager, systemRepoMock, knexConnectionMock);
 
       const [databaseSize] = await telemetry.getDataPointsAsync(DATABASE_SIZE_METRIC);
+      const [timelapseSize] = await telemetry.getDataPointsAsync(TIMELAPSE_SIZE_METRIC);
       const jobRuns = await telemetry.getSumValuesAsync(DATABASE_JOB_RUNS_METRIC, "sproot.outcome");
       const filesystem = await telemetry.getDataPointsAsync(FILESYSTEM_USAGE_METRIC);
       const connections = await telemetry.getSumValuesAsync(
@@ -127,6 +124,7 @@ describe("ServerStatsManager", () => {
       await telemetry.getMetricsAsync();
 
       assert.equal(databaseSize?.value, 12345 * 1024 * 1024);
+      assert.equal(timelapseSize?.value, 2048);
       assert.deepEqual(connections, { used: 1, idle: 2 });
       assert.deepEqual(jobRuns, { success: 4, failure: 0 });
       const root = statfsSync("/");

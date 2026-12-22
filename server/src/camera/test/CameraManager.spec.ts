@@ -76,7 +76,7 @@ describe("CameraManager", () => {
     createdManagers = [];
     sandbox.stub(ImageCapture.prototype, "captureLatestImageAsync").resolves();
     sandbox.stub(ImageCapture.prototype, "runImageRetentionAsync").resolves();
-    sandbox.stub(ImageCapture.prototype, "regenerateTimelapseArchiveAsync").resolves();
+    sandbox.stub(ImageCapture.prototype, "initializeAsync").resolves();
     sandbox.stub(ImageCapture.prototype, "updateTimelapseSettings");
   });
 
@@ -150,13 +150,54 @@ describe("CameraManager", () => {
     assert.isTrue(getLatestImageAsyncStub.called);
   });
 
-  it("returns per-camera timelapse progress", async () => {
-    const progress = { isGenerating: true, archiveProgress: 42 };
-    sandbox.stub(ImageCapture.prototype, "getTimelapseGenerationStatus").returns(progress);
+  it("opens the archive of the requested camera, and none for an unknown camera", async () => {
+    const openArchive = sandbox
+      .stub(ImageCapture.prototype, "openTimelapseArchiveAsync")
+      .resolves({ status: "busy" });
+    const { manager } = await createManager([cameraSettings]);
+    const range = { from: "2026-03-01" };
 
-    const manager = (await createManager([cameraSettings])).manager;
+    assert.deepEqual(await manager.openTimelapseArchiveAsync(1, range), { status: "busy" });
+    assert.isTrue(openArchive.calledOnceWithExactly(range));
+    assert.deepEqual(await manager.openTimelapseArchiveAsync(99), { status: "empty" });
+    assert.isTrue(openArchive.calledOnce);
+  });
 
-    assert.deepEqual(manager.getTimelapseArchiveProgress(1), progress);
+  it("applies image retention before opening an archive, unless the camera is disabled", async () => {
+    const openArchive = sandbox
+      .stub(ImageCapture.prototype, "openTimelapseArchiveAsync")
+      .resolves({ status: "empty" });
+    const { manager } = await createManager([
+      cameraSettings,
+      { ...cameraSettings, id: 2, enabled: false },
+    ]);
+    const runRetention = ImageCapture.prototype.runImageRetentionAsync as sinon.SinonStub;
+    runRetention.resetHistory();
+
+    await manager.openTimelapseArchiveAsync(1);
+    assert.isTrue(runRetention.calledOnceWithExactly(1024, 7));
+    assert.isTrue(runRetention.calledBefore(openArchive));
+
+    await manager.openTimelapseArchiveAsync(2);
+    assert.isTrue(runRetention.calledOnce);
+    assert.isTrue(openArchive.calledTwice);
+  });
+
+  it("totals timelapse images across cameras", async () => {
+    sandbox.stub(ImageCapture.prototype, "getTimelapseImageCount").returns(3);
+    sandbox.stub(ImageCapture.prototype, "getTimelapseImageBytes").returns(100);
+    const { manager } = await createManager([cameraSettings, { ...cameraSettings, id: 2 }]);
+
+    assert.equal(manager.getTimelapseImageCount(), 6);
+    assert.equal(manager.getTimelapseImageBytes(), 200);
+  });
+
+  it("initializes each camera once, even when settings change", async () => {
+    const { manager } = await createManager([cameraSettings]);
+
+    await manager.regenerateAsync();
+
+    assert.isTrue((ImageCapture.prototype.initializeAsync as sinon.SinonStub).calledOnce);
   });
 
   it("creates a new camera settings row", async () => {
@@ -301,27 +342,25 @@ describe("CameraManager", () => {
     await Promise.resolve();
   });
 
-  it("runs camera maintenance on its own minute cadence", async () => {
+  it("runs image retention every hour, and when settings change", async () => {
     clock = sinon.useFakeTimers({
-      now: new Date("2026-01-01T00:00:00.000Z"),
+      now: new Date("2026-01-01T00:58:00.000Z"),
       shouldAdvanceTime: false,
       toFake: ["Date", "setTimeout", "clearTimeout", "setInterval", "clearInterval"],
     });
     const runImageRetentionAsyncStub = ImageCapture.prototype
       .runImageRetentionAsync as sinon.SinonStub;
-    const regenerateTimelapseArchiveAsyncStub = ImageCapture.prototype
-      .regenerateTimelapseArchiveAsync as sinon.SinonStub;
 
-    await createManager([{ ...cameraSettings, latestImageRefreshIntervalSeconds: 5 }]);
+    const { manager } = await createManager([cameraSettings]);
     runImageRetentionAsyncStub.resetHistory();
-    regenerateTimelapseArchiveAsyncStub.resetHistory();
 
-    await clock.tickAsync(59_000);
+    await clock.tickAsync(60 * 1000);
     assert.equal(runImageRetentionAsyncStub.callCount, 0);
-    assert.equal(regenerateTimelapseArchiveAsyncStub.callCount, 0);
 
-    await clock.tickAsync(1_000);
+    await clock.tickAsync(60 * 1000);
     assert.equal(runImageRetentionAsyncStub.callCount, 1);
-    assert.equal(regenerateTimelapseArchiveAsyncStub.callCount, 1);
+
+    await manager.regenerateAsync();
+    assert.equal(runImageRetentionAsyncStub.callCount, 2);
   });
 });
