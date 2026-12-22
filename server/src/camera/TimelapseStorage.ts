@@ -60,7 +60,7 @@ class TimelapseStorage {
   async getDaysWithImagesAsync(): Promise<string[]> {
     const days: string[] = [];
     for (const day of await this.getDayNamesAsync()) {
-      const files = await fs.promises.readdir(path.join(this.#directory, day));
+      const files = await readDirectoryIfPresentAsync(path.join(this.#directory, day));
       if (files.some((file) => file.endsWith(".jpg"))) {
         days.push(day);
       }
@@ -204,6 +204,18 @@ class TimelapseStorage {
   #setTotals(days: StoredDay[]): void {
     this.#imageCount = days.reduce((total, { images }) => total + images.length, 0);
     this.#imageBytes = totalBytes(days);
+  }
+}
+
+/** Returns no files when the directory was removed since it was listed. */
+async function readDirectoryIfPresentAsync(directory: string): Promise<string[]> {
+  try {
+    return await fs.promises.readdir(directory);
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") {
+      return [];
+    }
+    throw e;
   }
 }
 

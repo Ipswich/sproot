@@ -526,6 +526,26 @@ describe("CameraManager", () => {
       assert.equal(retention.callCount, 1);
     });
 
+    it("checks for closed windows between whole minutes, when no hourly maintenance starts", async () => {
+      clock = sinon.useFakeTimers({
+        now: new Date("2026-01-01T00:30:50.000Z"),
+        toFake: ["Date", "setTimeout", "clearTimeout", "setInterval", "clearInterval"],
+      });
+      const openDay = sandbox
+        .stub(ImageCapture.prototype, "getOpenTimelapseDay")
+        .returns("2026-01-01");
+      const retention = ImageCapture.prototype.runImageRetentionAsync as sinon.SinonStub;
+      await createManager([cameraSettings]);
+      retention.resetHistory();
+      openDay.returns(null);
+
+      await clock.tickAsync(30 * 1000);
+      assert.equal(retention.callCount, 0);
+
+      await clock.tickAsync(30 * 1000);
+      assert.equal(retention.callCount, 1);
+    });
+
     it("applies image retention before opening a video, and has none for an unknown camera", async () => {
       const openStub = sandbox
         .stub(ImageCapture.prototype, "openTimelapseVideoAsync")

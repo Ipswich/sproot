@@ -237,11 +237,12 @@ describe("ImageCapture.ts tests", () => {
       await retention;
     });
 
-    it("does not open an archive while images are being cleared", async () => {
+    it("does not open an archive or video while images are being cleared", async () => {
       await addImageAsync("a.jpg", "1234");
 
       const clear = imageCapture.clearAllImagesAsync();
       assert.deepStrictEqual(await imageCapture.openTimelapseArchiveAsync(), { status: "busy" });
+      assert.deepStrictEqual(await imageCapture.openTimelapseVideoAsync(), { status: "busy" });
       assert.strictEqual(await clear, true);
 
       assert.deepStrictEqual(await imageCapture.openTimelapseArchiveAsync(), { status: "empty" });

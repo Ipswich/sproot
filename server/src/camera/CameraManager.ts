@@ -17,6 +17,9 @@ import { isFfmpegInstalledAsync } from "./Ffmpeg";
 import { TimelapseDay } from "@sproot/common/camera/TimelapseDay";
 import { TimeExpressionResolver } from "../automation/conditions/TimeExpressionResolver";
 
+/** Second 45 of every minute, away from the hourly maintenance at second 0. */
+const CLOSED_WINDOW_SCHEDULE = "45 * * * * *";
+
 type ManagedCamera = {
   settings: SDBCameraSettings;
   imageCapture: ImageCapture;
@@ -101,7 +104,7 @@ class CameraManager {
     );
 
     this.#closedWindowCronJob = new CronJob(
-      CRON.EVERY_MINUTE,
+      CLOSED_WINDOW_SCHEDULE,
       async () => {
         await this.runMaintenanceAfterClosedWindowsAsync();
       },
