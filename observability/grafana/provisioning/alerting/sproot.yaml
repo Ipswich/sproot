@@ -58,7 +58,11 @@ groups:
               refId: A
               instant: true
               expr: |-
-                sum by (sproot_sensor_id, sproot_sensor_model) (increase(sproot_sensor_read_duration_seconds_count{job="sproot-server"}[15m])) > 0
+                (
+                  sum by (sproot_sensor_id, sproot_sensor_model) (increase(sproot_sensor_read_duration_seconds_count{job="sproot-server"}[15m])) > 0
+                    or
+                  sum by (sproot_sensor_id, sproot_sensor_model) (increase(sproot_sensor_read_skips_total{job="sproot-server"}[15m])) > 0
+                )
                   unless on (sproot_sensor_id, sproot_sensor_model)
                 sum by (sproot_sensor_id, sproot_sensor_model) (increase(sproot_sensor_read_duration_seconds_count{job="sproot-server", sproot_outcome="success"}[15m])) > 0
           - refId: B
@@ -76,7 +80,7 @@ groups:
         for: 0s
         annotations:
           summary: "{{ $labels.sproot_sensor_model }} sensor {{ $labels.sproot_sensor_id }} has not produced a reading in 15 minutes."
-          description: "Sproot is trying to read the sensor, but every read has failed. Automations that use it are working from its last reading."
+          description: "Sproot is trying to read the sensor, but every read has failed or never finished. Automations that use it are working from its last reading."
         labels:
           severity: warning
         isPaused: false

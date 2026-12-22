@@ -6,7 +6,12 @@ import { ReadingType, Units } from "@sproot/common/sensors/ReadingType";
 import winston from "winston";
 import { SensorCache } from "./SensorCache";
 import { Models } from "@sproot/common/sensors/Models";
-import { Outcome, recordSensorRead, startDurationTimer } from "../../telemetry/Metrics";
+import {
+  Outcome,
+  recordSensorRead,
+  recordSensorReadSkip,
+  startDurationTimer,
+} from "../../telemetry/Metrics";
 import { detachFromTrace } from "../../telemetry/Spans";
 
 /** Fields that identify a sensor in structured logs. */
@@ -86,6 +91,7 @@ export abstract class SensorBase implements ISensorBase, AsyncDisposable {
       this.#updateInterval = detachFromTrace(() =>
         setInterval(async () => {
           if (this.#isTakingReading) {
+            recordSensorReadSkip(this);
             return null;
           }
           this.#isTakingReading = true;

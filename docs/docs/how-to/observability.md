@@ -68,7 +68,11 @@ Other standard [OpenTelemetry settings](https://opentelemetry.io/docs/specs/otel
 
 ## The dashboards
 
-The Sproot folder has a dashboard for each part of Sproot that reports on itself.
+The Sproot folder has an overview, and a dashboard for each part of Sproot that reports on itself.
+
+### Sproot overview
+
+The **Sproot overview** dashboard shows whether the server, the camera and Postgres are reporting, and compares the CPU and memory each one uses. Links at the top open the other dashboards. It reads the services named `sproot-server` and `sproot-camera`.
 
 ### Sproot server
 
@@ -85,6 +89,10 @@ To dig into a slow request or a failure, open **Explore** in Grafana, choose the
 The **Backup size**, **Backup generation time** and **Time since last backup** panels, in the same section as the database, cover both nightly backups and ones you create yourself.
 
 The **Child processes** section covers the separate programs the server runs, which **Sproot CPU** and **Sproot memory** leave out: `ffmpeg` for timelapse videos, `tar` for timelapse downloads, and `pg_dump`, `pg_restore` and `psql` for backups and restores. It shows how much CPU and memory each uses, how long it runs, and whether it succeeded. The work PostgreSQL does during a backup is in the database's container, so it is not included.
+
+The **Notification deliveries** and **Heartbeat pings** panels, in the automations and scheduled jobs section, show whether notifications reached their destinations and whether Sproot's outside watchdog is being pinged.
+
+The server's warnings and errors are listed at the bottom.
 
 The **Recent startups** table, in the database and storage section, lists each time the server started and how long it took to start serving. Open one to see how long each step took, such as the database migrations, loading the sensors and outputs, or connecting to the camera.
 
@@ -143,7 +151,7 @@ The alert rules, also in the Sproot folder, each watch for something you would n
 | Alert                                  | Fires when                                                                                                       |
 | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | Sproot server is not reporting         | No telemetry has arrived for about 5 minutes.                                                                    |
-| Sensor is not reading                  | A sensor has not produced a reading for 15 minutes.                                                              |
+| Sensor is not reading                  | A sensor has not produced a reading for 15 minutes, because every read failed or never finished.                 |
 | Output is not switching                | An output failed to change state.                                                                                |
 | ESP32 subcontroller is disconnected    | A subcontroller has been disconnected for 5 minutes.                                                             |
 | ESP32 requests are failing             | More than 10% of a subcontroller's requests timed out or lost the connection over 15 minutes.                    |
