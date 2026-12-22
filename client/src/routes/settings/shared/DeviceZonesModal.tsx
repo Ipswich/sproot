@@ -1,27 +1,36 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
-import {
-  addDeviceZoneAsync,
-  deleteDeviceZoneAsync,
-  getDeviceZonesAsync,
-  updateDeviceZoneAsync,
-} from "../../../requests/deviceZones";
-import { SDBDeviceZone } from "@sproot/database/SDBDeviceZone";
 import {
   ActionIcon,
   Group,
-  Modal,
   Paper,
   ScrollArea,
   Stack,
   Text,
   TextInput,
 } from "@mantine/core";
+import type { SDBDeviceZone } from "@sproot/database/SDBDeviceZone";
 import { IconDeviceFloppy, IconPlus } from "@tabler/icons-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import ConfirmDeleteButton from "../../../components/ConfirmDeleteButton";
-import { useMediaQuery } from "@mantine/hooks";
+import FormModal from "../../../components/FormModal";
+import RequestErrorAlert from "../../../components/RequestErrorAlert";
+import {
+  addDeviceZoneAsync,
+  deleteDeviceZoneAsync,
+  deviceZonesQuery,
+  updateDeviceZoneAsync,
+} from "../../../requests/deviceZones";
+import { outputsQuery } from "../../../requests/outputs";
+import { sensorsQuery } from "../../../requests/sensors";
+import { sortNamedItems } from "../../common/sort";
 
-interface DeviceZonesModal {
+const ACTION_ICON_PROPS = {
+  variant: "light",
+  radius: "xl",
+  size: "lg",
+} as const;
+
+interface DeviceZonesModalProps {
   modalOpened: boolean;
   closeModal: () => void;
 }
@@ -29,167 +38,158 @@ interface DeviceZonesModal {
 export default function DeviceZonesModal({
   modalOpened,
   closeModal,
-}: DeviceZonesModal) {
-  const isMobile = useMediaQuery("(max-width: 48em)");
-  const deviceZonesQuery = useQuery({
-    queryKey: ["device-zones"],
-    queryFn: () => getDeviceZonesAsync(),
-    refetchInterval: 60000,
-  });
-
-  const addDeviceZonesMutation = useMutation({
-    mutationFn: async (newZoneName: string) => {
-      await addDeviceZoneAsync(newZoneName);
-    },
-    onSettled: () => {
-      deviceZonesQuery.refetch();
-    },
-  });
-
-  const updateDeviceZonesMutation = useMutation({
-    mutationFn: async (zone: SDBDeviceZone) => {
-      await updateDeviceZoneAsync(zone);
-    },
-    onSettled: () => {
-      deviceZonesQuery.refetch();
-    },
-  });
-
-  const deleteDeviceZonesMutation = useMutation({
-    mutationFn: async (zoneId: number) => {
-      await deleteDeviceZoneAsync(zoneId);
-    },
-    onSettled: () => {
-      deviceZonesQuery.refetch();
-    },
-  });
-
-  const [localZones, setLocalZones] = useState<SDBDeviceZone[]>([]);
-  const [newZoneName, setNewZoneName] = useState<string>("");
-
-  useEffect(() => {
-    setLocalZones((deviceZonesQuery.data ?? []).map((g) => ({ ...g })));
-  }, [deviceZonesQuery.data]);
+}: DeviceZonesModalProps) {
   return (
-    <Modal
-      overlayProps={{
-        backgroundOpacity: 0.55,
-        blur: 3,
-      }}
-      fullScreen={isMobile}
-      scrollAreaComponent={ScrollArea.Autosize}
-      centered
+    <FormModal
       size="md"
-      padding={isMobile ? "md" : "lg"}
       opened={modalOpened}
-      onClose={() => {
-        closeModal();
-      }}
+      onClose={closeModal}
       title="Manage Device Zones"
     >
-      <Stack gap="md">
-        <Paper withBorder radius="lg" p={isMobile ? "md" : "lg"}>
-          <Stack gap="xs">
-            <Text fw={600}>Device zones</Text>
-            <Text size="sm" c="dimmed">
-              Organize sensors and outputs into location-based groups for
-              cleaner filtering and layout.
-            </Text>
-          </Stack>
-        </Paper>
+      <DeviceZones />
+    </FormModal>
+  );
+}
 
-        <Paper withBorder radius="md" p="md">
-          <Stack gap="sm">
-            <Text fw={600} size="sm">
-              Add zone
-            </Text>
-            <Group align="flex-end" wrap="nowrap">
-              <TextInput
-                style={{ flex: 1 }}
-                placeholder="Example: Seedling Shelf"
-                value={newZoneName}
-                onChange={(e) => setNewZoneName(e.currentTarget.value)}
-              />
-              <ActionIcon
-                variant="light"
-                radius="xl"
-                size="lg"
-                disabled={!newZoneName.trim()}
-                onClick={async () => {
-                  if (!newZoneName.trim()) return;
-                  await addDeviceZonesMutation.mutateAsync(newZoneName.trim());
-                  setNewZoneName("");
-                  await deviceZonesQuery.refetch();
-                }}
-              >
-                <IconPlus size={18} />
-              </ActionIcon>
-            </Group>
-          </Stack>
-        </Paper>
+function DeviceZones() {
+  const zonesQuery = useQuery(deviceZonesQuery);
 
-        <ScrollArea style={{ maxHeight: isMobile ? undefined : 420 }}>
-          <Stack gap="sm">
-            {[...(localZones ?? [])]
-              .sort((a, b) =>
-                (a.name || "").localeCompare(b.name || "", undefined, {
-                  sensitivity: "base",
-                }),
-              )
-              .map((zone) => (
-                <Paper key={zone.id} withBorder radius="md" p="sm">
-                  <Group align="flex-end" wrap="nowrap">
-                    <TextInput
-                      style={{ flex: 1 }}
-                      value={zone.name ?? ""}
-                      onChange={(event) => {
-                        const value = event.currentTarget.value;
-                        setLocalZones((prev) =>
-                          prev.map((g) =>
-                            g.id === zone.id ? { ...g, name: value } : g,
-                          ),
-                        );
-                      }}
-                    />
-                    <Group gap="xs" wrap="nowrap">
-                      <ActionIcon
-                        variant="light"
-                        radius="xl"
-                        size="lg"
-                        onClick={async () => {
-                          const updated = localZones.find(
-                            (g) => g.id === zone.id,
-                          );
-                          if (updated) {
-                            await updateDeviceZonesMutation.mutateAsync(
-                              updated,
-                            );
-                            await deviceZonesQuery.refetch();
-                          }
-                        }}
-                      >
-                        <IconDeviceFloppy size={18} />
-                      </ActionIcon>
-                      <ConfirmDeleteButton
-                        kind="icon"
-                        loading={deleteDeviceZonesMutation.isPending}
-                        actionIconProps={{
-                          variant: "light",
-                          radius: "xl",
-                          size: "lg",
-                        }}
-                        onConfirm={async () => {
-                          await deleteDeviceZonesMutation.mutateAsync(zone.id);
-                          await deviceZonesQuery.refetch();
-                        }}
-                      />
-                    </Group>
-                  </Group>
-                </Paper>
-              ))}
-          </Stack>
-        </ScrollArea>
+  return (
+    <Stack gap="md">
+      <Paper withBorder radius="lg" p={{ base: "md", sm: "lg" }}>
+        <Stack gap="xs">
+          <Text fw={600}>Device zones</Text>
+          <Text size="sm" c="dimmed">
+            Organize sensors and outputs into location-based groups for cleaner
+            filtering and layout.
+          </Text>
+        </Stack>
+      </Paper>
+      <NewZone />
+      <RequestErrorAlert
+        title="Could not load the zones"
+        error={zonesQuery.error}
+      />
+      <ScrollArea mah={{ sm: 420 }}>
+        <Stack gap="sm">
+          {sortNamedItems(zonesQuery.data ?? [], {
+            by: "name",
+            direction: "asc",
+          }).map((zone) => (
+            <ZoneRow key={zone.id} zone={zone} />
+          ))}
+        </Stack>
+      </ScrollArea>
+    </Stack>
+  );
+}
+
+function NewZone() {
+  const queryClient = useQueryClient();
+  const [name, setName] = useState("");
+  const addZone = useMutation({
+    mutationFn: addDeviceZoneAsync,
+    onSuccess: () => setName(""),
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: deviceZonesQuery.queryKey }),
+  });
+
+  return (
+    <Paper withBorder radius="md" p="md">
+      <Stack gap="sm">
+        <Text fw={600} size="sm">
+          Add zone
+        </Text>
+        <Group align="flex-end" wrap="nowrap">
+          <TextInput
+            style={{ flex: 1 }}
+            aria-label="New zone name"
+            placeholder="Example: Seedling Shelf"
+            value={name}
+            onChange={(event) => setName(event.currentTarget.value)}
+          />
+          <ActionIcon
+            {...ACTION_ICON_PROPS}
+            aria-label="Add zone"
+            disabled={!name.trim() || addZone.isPending}
+            onClick={() => addZone.mutate(name.trim())}
+          >
+            <IconPlus size={18} />
+          </ActionIcon>
+        </Group>
+        <RequestErrorAlert
+          title="Could not add the zone"
+          error={addZone.error}
+        />
       </Stack>
-    </Modal>
+    </Paper>
+  );
+}
+
+function ZoneRow({ zone }: { zone: SDBDeviceZone }) {
+  const queryClient = useQueryClient();
+  const [draft, setDraft] = useState<string | null>(null);
+  const name = draft ?? zone.name;
+  const reloadZones = () =>
+    queryClient.invalidateQueries({ queryKey: deviceZonesQuery.queryKey });
+
+  const renameZone = useMutation({
+    mutationFn: (newName: string) =>
+      updateDeviceZoneAsync({ ...zone, name: newName }),
+    onSuccess: async () => {
+      await reloadZones();
+      setDraft((current) => (current === draft ? null : current));
+    },
+    onError: reloadZones,
+  });
+  const deleteZone = useMutation({
+    mutationFn: () => deleteDeviceZoneAsync(zone.id),
+    onSettled: () =>
+      Promise.all(
+        [deviceZonesQuery, outputsQuery, sensorsQuery].map(({ queryKey }) =>
+          queryClient.invalidateQueries({ queryKey }),
+        ),
+      ),
+  });
+  const isBusy = renameZone.isPending || deleteZone.isPending;
+
+  return (
+    <Paper withBorder radius="md" p="sm">
+      <Stack gap="sm">
+        <Group align="flex-end" wrap="nowrap">
+          <TextInput
+            style={{ flex: 1 }}
+            aria-label={`Name of zone ${zone.id}`}
+            value={name}
+            onChange={(event) => setDraft(event.currentTarget.value)}
+          />
+          <Group gap="xs" wrap="nowrap">
+            <ActionIcon
+              {...ACTION_ICON_PROPS}
+              aria-label={`Save zone ${zone.id}`}
+              disabled={!name.trim() || isBusy}
+              onClick={() => renameZone.mutate(name.trim())}
+            >
+              <IconDeviceFloppy size={18} />
+            </ActionIcon>
+            <ConfirmDeleteButton
+              kind="icon"
+              disabled={renameZone.isPending}
+              loading={deleteZone.isPending}
+              actionIconProps={ACTION_ICON_PROPS}
+              onConfirm={() => deleteZone.mutate()}
+            />
+          </Group>
+        </Group>
+        <RequestErrorAlert
+          title="Could not save the zone"
+          error={renameZone.error}
+        />
+        <RequestErrorAlert
+          title="Could not delete the zone"
+          error={deleteZone.error}
+        />
+      </Stack>
+    </Paper>
   );
 }

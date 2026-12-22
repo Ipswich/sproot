@@ -6,7 +6,6 @@ import {
   Button,
   Center,
   Group,
-  Menu,
   Paper,
   Stack,
   Table,
@@ -15,18 +14,26 @@ import {
 } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import { useQuery } from "@tanstack/react-query";
-import {
-  IconEdit,
-  IconPlus,
-  IconRefresh,
-  IconSortAscending,
-  IconSortDescending,
-} from "@tabler/icons-react";
+import { IconEdit, IconPlus, IconRefresh } from "@tabler/icons-react";
 
 import { getAutomationsAsync } from "../../requests/automations";
 import { outputsQuery } from "../../requests/outputs";
 import { IAutomation } from "@sproot/automation/IAutomation";
+import SortMenu from "../../components/SortMenu";
+import {
+  CREATED_SORT,
+  NAME_SORT,
+  type Sort,
+  type SortOption,
+  sortNamedItems,
+} from "../common/sort";
 import EditAutomationModal from "./EditAutomationModal";
+
+const STATUS_SORT = {
+  value: "status",
+  label: "Status",
+  startWith: "desc",
+} as const satisfies SortOption;
 
 export default function Automations() {
   const [viewAutomation, setViewAutomation] = useState<IAutomation | null>(
@@ -35,8 +42,10 @@ export default function Automations() {
   const [editAutomation, setEditAutomation] = useState<IAutomation | null>(
     null,
   );
-  const [sortBy, setSortBy] = useState<"name" | "id" | "status">("name");
-  const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
+  const [sort, setSort] = useState<Sort<"name" | "id" | "status">>({
+    by: "name",
+    direction: "asc",
+  });
 
   const getAutomationsQuery = useQuery({
     queryKey: ["automations"],
@@ -68,25 +77,15 @@ export default function Automations() {
     return { label: "Idle", color: "blue", rank: 1 };
   };
 
-  const automations = [...(getAutomationsQuery.data ?? [])].sort(
-    (left, right) => {
-      const dir = sortDir === "asc" ? 1 : -1;
-
-      if (sortBy === "id") {
-        return ((left.id ?? 0) - (right.id ?? 0)) * dir;
-      }
-
-      if (sortBy === "status") {
-        return (statusOf(left).rank - statusOf(right).rank) * dir;
-      }
-
-      return (
-        (left.name || "").localeCompare(right.name || "", undefined, {
-          sensitivity: "base",
-        }) * dir
-      );
-    },
-  );
+  const { by, direction } = sort;
+  const automations =
+    by === "status"
+      ? [...(getAutomationsQuery.data ?? [])].sort(
+          (left, right) =>
+            (statusOf(left).rank - statusOf(right).rank) *
+            (direction === "asc" ? 1 : -1),
+        )
+      : sortNamedItems(getAutomationsQuery.data ?? [], { by, direction });
 
   const [
     viewAutomationModalOpened,
@@ -158,72 +157,11 @@ export default function Automations() {
               >
                 <IconRefresh size={16} />
               </ActionIcon>
-              <Menu withinPortal={false} position="bottom-end">
-                <Menu.Target>
-                  <ActionIcon size="lg" variant="light" aria-label="Sort">
-                    {sortDir === "asc" ? (
-                      <IconSortAscending size={16} />
-                    ) : (
-                      <IconSortDescending size={16} />
-                    )}
-                  </ActionIcon>
-                </Menu.Target>
-                <Menu.Dropdown>
-                  <Menu.Item
-                    onClick={() => {
-                      if (sortBy === "name") {
-                        setSortDir((current) =>
-                          current === "asc" ? "desc" : "asc",
-                        );
-                      } else {
-                        setSortBy("name");
-                        setSortDir("asc");
-                      }
-                    }}
-                  >
-                    Name{" "}
-                    {sortBy === "name"
-                      ? sortDir === "asc"
-                        ? " ↑"
-                        : " ↓"
-                      : null}
-                  </Menu.Item>
-                  <Menu.Item
-                    onClick={() => {
-                      if (sortBy === "id") {
-                        setSortDir((current) =>
-                          current === "asc" ? "desc" : "asc",
-                        );
-                      } else {
-                        setSortBy("id");
-                        setSortDir("desc");
-                      }
-                    }}
-                  >
-                    Create Date{" "}
-                    {sortBy === "id" ? (sortDir === "asc" ? " ↑" : " ↓") : null}
-                  </Menu.Item>
-                  <Menu.Item
-                    onClick={() => {
-                      if (sortBy === "status") {
-                        setSortDir((current) =>
-                          current === "asc" ? "desc" : "asc",
-                        );
-                      } else {
-                        setSortBy("status");
-                        setSortDir("desc");
-                      }
-                    }}
-                  >
-                    Status{" "}
-                    {sortBy === "status"
-                      ? sortDir === "asc"
-                        ? " ↑"
-                        : " ↓"
-                      : null}
-                  </Menu.Item>
-                </Menu.Dropdown>
-              </Menu>
+              <SortMenu
+                options={[NAME_SORT, CREATED_SORT, STATUS_SORT]}
+                sort={sort}
+                onChange={setSort}
+              />
             </Group>
           </Group>
         </Paper>
