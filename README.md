@@ -31,13 +31,15 @@ This will build and run the whole project, except with some extra packages prein
 
 If you only need the database, `up -d postgres pgadmin` brings up just those two services.
 
+pgAdmin is at `http://<host>:3001`; log in with `admin@local.host` and `root`. Postgres itself listens on loopback only, so to use another tool from a different computer, forward its port with `ssh -L 5432:127.0.0.1:5432 <host>`.
+
 ### The client, on the host
 
 The client has no Linux specific dependencies, so it generally runs fine outside of a container. From the `client` directory, run `npm run start:dev`.
 
 No setup is needed. The client calls the API on whatever address you opened the page from, and the Vite dev server forwards `/api` to the server at `localhost:3000`. That works from any browser that can reach the dev server, whatever its address.
 
-If your api server is running on a different machine than the client, create `client/.env.development.local` and set `API_PROXY_TARGET` there (i.e, `http://192.168.1.1:3000`) rather than editing the template in place. It is gitignored, and unlike `.env.local` it takes precedence over `.env.development`.
+If your api server is running on a different machine than the client, create `client/.env.development.local` and set `API_PROXY_TARGET` there rather than editing the template in place. For a device running the production compose file, use the address you open Sproot at (i.e, `http://192.168.1.1`), since its port 3000 only accepts connections from the device itself. For a development server, include the port (i.e, `http://192.168.1.1:3000`). It is gitignored, and unlike `.env.local` it takes precedence over `.env.development`.
 
 ### The server, on the host
 
