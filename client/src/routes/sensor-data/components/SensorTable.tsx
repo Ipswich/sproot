@@ -1,77 +1,37 @@
-import {
-  DndContext,
-  useSensor,
-  useSensors,
-  PointerSensor,
-  KeyboardSensor,
-  closestCenter,
-  DragEndEvent,
-} from "@dnd-kit/core";
-import {
-  arrayMove,
-  SortableContext,
-  sortableKeyboardCoordinates,
-  verticalListSortingStrategy,
-} from "@dnd-kit/sortable";
 import { Table } from "@mantine/core";
+import type { ISensorBase } from "@sproot/common/sensors/ISensorBase";
+import type { ReadingType } from "@sproot/common/sensors/ReadingType";
 import { IconEyeOff } from "@tabler/icons-react";
-import { ISensorBase } from "@sproot/common/sensors/ISensorBase";
-import { useEffect, useState } from "react";
-import { ReadingType } from "@sproot/common/sensors/ReadingType";
-import SortableTableRow from "./SortableTableRow";
+import { startTransition } from "react";
+import SortableList from "../../common/SortableList";
+import { useSavedOrder } from "../../common/useSavedOrder";
 import { sensorDataOrderKey } from "../../utility/LocalStorageKeys";
+import SortableTableRow from "./SortableTableRow";
 
 interface SensorTableProps {
   readingType: ReadingType;
-  deviceZone: number;
+  deviceZoneId: number;
   sensors: ISensorBase[];
-  sensorToggleStates: string[];
-  setSensorToggleStates: (sensorName: string[]) => void;
+  hiddenSensors: string[];
+  onHiddenSensorsChange: (hiddenSensors: string[]) => void;
   useAlternateUnits: boolean;
 }
 
 export default function SensorTable({
   readingType,
-  deviceZone,
+  deviceZoneId,
   sensors,
-  sensorToggleStates,
-  setSensorToggleStates,
+  hiddenSensors,
+  onHiddenSensorsChange,
   useAlternateUnits,
 }: SensorTableProps) {
-  const dragSensors = useSensors(
-    useSensor(PointerSensor),
-    useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates,
-    }),
+  const [orderedSensors, moveSensor] = useSavedOrder(
+    sensorDataOrderKey(readingType, deviceZoneId),
+    sensors,
   );
-  const [orderedSensors, setSensorOrder] = useState([] as ISensorBase[]);
-
-  const _sensorToggleKey = JSON.stringify(sensorToggleStates);
-  const _sensorsIdKey = JSON.stringify((sensors ?? []).map((s) => s.id));
-
-  useEffect(() => {
-    updateSensorOrder();
-
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [readingType, _sensorToggleKey, deviceZone, _sensorsIdKey]);
-
-  const sortableItems = orderedSensors.map((sensor) => (
-    <SortableTableRow
-      key={sensor.id}
-      sensor={sensor}
-      readingType={readingType}
-      useAlternateUnits={useAlternateUnits}
-      sensorToggleStates={sensorToggleStates}
-      setSensorToggleState={setSensorToggleStates}
-    />
-  ));
 
   return (
-    <DndContext
-      sensors={dragSensors}
-      collisionDetection={closestCenter}
-      onDragEnd={handleDragEnd}
-    >
+    <SortableList ids={orderedSensors.map(({ id }) => id)} onMove={moveSensor}>
       <Table
         highlightOnHover
         style={{
@@ -99,67 +59,29 @@ export default function SensorTable({
           </Table.Tr>
         </Table.Thead>
         <Table.Tbody>
-          <SortableContext
-            items={orderedSensors.map((s) => s.id)}
-            strategy={verticalListSortingStrategy}
-          >
-            {sortableItems}
-          </SortableContext>
+          {orderedSensors.map((sensor) => {
+            const isHidden = hiddenSensors.includes(sensor.name);
+            return (
+              <SortableTableRow
+                key={sensor.id}
+                sensor={sensor}
+                readingType={readingType}
+                useAlternateUnits={useAlternateUnits}
+                isHidden={isHidden}
+                onToggle={() =>
+                  startTransition(() =>
+                    onHiddenSensorsChange(
+                      isHidden
+                        ? hiddenSensors.filter((name) => name !== sensor.name)
+                        : [...hiddenSensors, sensor.name],
+                    ),
+                  )
+                }
+              />
+            );
+          })}
         </Table.Tbody>
       </Table>
-    </DndContext>
+    </SortableList>
   );
-
-  function handleDragEnd(event: DragEndEvent) {
-    const { active, over } = event;
-    if (over == null) {
-      return;
-    }
-
-    if (active.id !== over?.id) {
-      setSensorOrder((items: ISensorBase[]) => {
-        const oldIndex = items.findIndex((sensor) => sensor.id == active.id);
-        const newIndex = items.findIndex((sensor) => sensor.id == over!.id);
-
-        const updatedArray = arrayMove(items, oldIndex, newIndex);
-        localStorage.setItem(
-          sensorDataOrderKey(readingType, deviceZone),
-          JSON.stringify(updatedArray),
-        );
-        return updatedArray;
-      });
-    }
-  }
-
-  function updateSensorOrder() {
-    const updatedOrder: ISensorBase[] = [];
-    // Data from local storage
-    const existingOrder = (
-      JSON.parse(
-        localStorage.getItem(sensorDataOrderKey(readingType, deviceZone)) ??
-          "[]",
-      ) as ISensorBase[]
-    ).map((s) => s.id);
-    const retrievedSensors = Object.values(sensors).filter((sensor) =>
-      Object.keys(sensor.units ?? {}).includes(readingType),
-    );
-
-    //Get sensors that don't exist in the last list
-    const newSensors = retrievedSensors.filter(
-      (sensor) => !existingOrder.includes(sensor.id),
-    );
-
-    //Add the sensors that do exist in the last list
-    existingOrder.forEach((sensorId) => {
-      const sensorIndex = retrievedSensors.findIndex(
-        (o) => o.id == Number(sensorId),
-      );
-      if (sensorIndex != -1) {
-        updatedOrder.push(retrievedSensors[sensorIndex]!);
-      }
-    });
-
-    const newOrder = updatedOrder.concat(newSensors);
-    setSensorOrder(newOrder);
-  }
 }

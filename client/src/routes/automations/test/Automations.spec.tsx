@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { stubApi } from "../../../test/api";
 import { renderWithProviders } from "../../../test/render";
-import { testOutput } from "../Actions/test/outputs";
+import { testOutput } from "../../../test/outputs";
 import Automations from "../Automations";
 
 const automation = (id: number, name: string, state: object) => ({

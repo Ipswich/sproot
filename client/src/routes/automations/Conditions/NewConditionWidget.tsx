@@ -10,8 +10,8 @@ import {
   Text,
 } from "@mantine/core";
 import { useState } from "react";
-import { getOutputsAsync } from "../../../requests/outputs";
-import { getSensorsAsync } from "../../../requests/sensors";
+import { outputsQuery } from "../../../requests/outputs";
+import { sensorsQuery } from "../../../requests/sensors";
 import { useQuery } from "@tanstack/react-query";
 import { ConditionGroupType } from "@sproot/automation/ConditionTypes";
 import { ReadingType } from "@sproot/sensors/ReadingType";
@@ -36,13 +36,11 @@ export default function NewConditionWidget({
   const [groupType, setGroupType] = useState<string | null>("allOf");
 
   const getSensorsQuery = useQuery({
-    queryKey: ["sensors"],
-    queryFn: getSensorsAsync,
+    ...sensorsQuery,
   });
 
   const getOutputsQuery = useQuery({
-    queryKey: ["outputs"],
-    queryFn: getOutputsAsync,
+    ...outputsQuery,
   });
 
   const optionsFilter: OptionsFilter = ({ options }) => {

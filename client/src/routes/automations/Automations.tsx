@@ -24,7 +24,7 @@ import {
 } from "@tabler/icons-react";
 
 import { getAutomationsAsync } from "../../requests/automations";
-import { getOutputsAsync } from "../../requests/outputs";
+import { outputsQuery } from "../../requests/outputs";
 import { IAutomation } from "@sproot/automation/IAutomation";
 import EditAutomationModal from "./EditAutomationModal";
 
@@ -44,8 +44,7 @@ export default function Automations() {
   });
 
   const getOutputsQuery = useQuery({
-    queryKey: ["outputs"],
-    queryFn: () => getOutputsAsync(),
+    ...outputsQuery,
     refetchInterval: 60000,
   });
 

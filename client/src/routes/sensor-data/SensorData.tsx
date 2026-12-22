@@ -1,10 +1,11 @@
-import { useState, useTransition } from "react";
+import { startTransition } from "react";
 import { Box, Button, Flex, Group, Paper, Switch } from "@mantine/core";
 import { ReadingType, Units } from "@sproot/common/sensors/ReadingType";
-import type { Aggregate } from "../../requests/queryTypes";
 import { useLoaderData } from "react-router-dom";
-import SensorTableAccordion from "./components/SensorTableAccordion";
+import SensorZones from "./components/SensorZones";
 import ChartQueryControls from "../common/ChartQueryControls";
+import { useChartQuerySettings } from "../common/useChartQuerySettings";
+import { useStoredNames, useStoredValue } from "../common/useStoredValue";
 import ReadingsChartContainer from "./components/ReadingsChartContainer";
 import {
   sensorsToggledKey,
@@ -14,45 +15,22 @@ import {
 export default function SensorData() {
   const readingTypeString = useLoaderData() as string;
 
-  const [chartInterval, setChartInterval] = useState(
-    localStorage.getItem("sensorChartInterval") ?? "24",
+  const { controlProps, ...chartSettings } =
+    useChartQuerySettings("sensorChart");
+  const [useAlternateUnits, setUseAlternateUnits] = useStoredValue(
+    `${readingTypeString}-useAlternateUnits`,
+    (stored) => stored === "true",
   );
-  const [segmentedControlValue, setSegmentedControlValue] =
-    useState(chartInterval);
-  const [useAlternateUnits, setAlternateUnits] = useState(
-    localStorage.getItem(`${readingTypeString}-useAlternateUnits`) === "true",
+  const [showReferenceLines, setShowReferenceLines] = useStoredValue(
+    `${readingTypeString}-showReferenceLines`,
+    (stored) => stored !== "false",
   );
-  const [useCustomRange, setUseCustomRange] = useState(false);
-  const [customRange, setCustomRange] = useState<{
-    start: Date;
-    end: Date;
-  } | null>(null);
-  const [aggregate, setAggregate] = useState(
-    (localStorage.getItem("sensorChartAggregate") ?? "avg") as Aggregate,
+  const [hiddenSensors, setHiddenSensors] = useStoredNames(
+    sensorsToggledKey(readingTypeString),
   );
-  const [downsample, setDownsample] = useState(
-    localStorage.getItem("sensorChartDownsample") ?? "auto",
+  const [closedZoneIds, setClosedZoneIds] = useStoredNames(
+    sensorToggledDeviceZonesKey(readingTypeString),
   );
-  const [percentile, setPercentile] = useState(
-    Number(localStorage.getItem("sensorChartPercentile") ?? "95"),
-  );
-
-  const [sensorToggleStates, setSensorToggleStates] = useState(
-    JSON.parse(
-      localStorage.getItem(sensorsToggledKey(readingTypeString)) ?? "[]",
-    ) as string[],
-  );
-  const [deviceZoneToggleStates, setDeviceZoneToggleStates] = useState(
-    JSON.parse(
-      localStorage.getItem(sensorToggledDeviceZonesKey(readingTypeString)) ??
-        "[]",
-    ) as string[],
-  );
-  const [showReferenceLines, setShowReferenceLines] = useState(
-    localStorage.getItem(`${readingTypeString}-showReferenceLines`) !== "false",
-  );
-
-  const [_, startTransition] = useTransition();
 
   return (
     <Box pos="relative">
@@ -78,99 +56,44 @@ export default function SensorData() {
                 onLabel="°F"
                 withThumbIndicator={false}
                 checked={useAlternateUnits}
-                onChange={(event) => {
-                  localStorage.setItem(
-                    `${readingTypeString}-useAlternateUnits`,
-                    event.currentTarget.checked.valueOf().toString(),
-                  );
-                  setAlternateUnits(!useAlternateUnits);
-                }}
+                aria-label="Use Fahrenheit"
+                onChange={(event) =>
+                  setUseAlternateUnits(event.currentTarget.checked)
+                }
               />
             ) : null}
             <Button
               size="compact-xs"
               variant={"light"}
               w="110px"
-              onClick={() => {
-                startTransition(() => {
-                  localStorage.setItem(
-                    `${readingTypeString}-showReferenceLines`,
-                    (!showReferenceLines).toString(),
-                  );
-                  setShowReferenceLines(!showReferenceLines);
-                });
-              }}
+              onClick={() =>
+                startTransition(() =>
+                  setShowReferenceLines(!showReferenceLines),
+                )
+              }
             >
               {showReferenceLines ? "Hide Stat Lines" : "Show Stat Lines"}
             </Button>
           </Flex>
         </Group>
         <ReadingsChartContainer
+          {...chartSettings}
           readingType={readingTypeString}
-          chartInterval={chartInterval}
-          toggledSensors={sensorToggleStates}
-          toggledDeviceZones={deviceZoneToggleStates}
+          toggledSensors={hiddenSensors}
+          toggledDeviceZones={closedZoneIds}
           useAlternateUnits={useAlternateUnits}
-          customTimeRange={useCustomRange ? customRange : null}
-          aggregate={aggregate}
-          downsampleSelection={downsample}
-          percentile={percentile}
           showReferenceLines={showReferenceLines}
-          onToggleReferenceLines={(value: boolean) => {
-            startTransition(() => {
-              localStorage.setItem(
-                `${readingTypeString}-showReferenceLines`,
-                value.toString(),
-              );
-              setShowReferenceLines(value);
-            });
-          }}
+          onToggleReferenceLines={(value) =>
+            startTransition(() => setShowReferenceLines(value))
+          }
         />
-        <ChartQueryControls
-          chartInterval={segmentedControlValue}
-          onChartIntervalChange={(value) => {
-            startTransition(() => {
-              localStorage.setItem("sensorChartInterval", value);
-              setSegmentedControlValue(value);
-              setChartInterval(value);
-            });
-          }}
-          useCustomRange={useCustomRange}
-          onUseCustomRangeChange={(value) => {
-            startTransition(() => {
-              setUseCustomRange(value);
-            });
-          }}
-          customRange={customRange}
-          onCustomRangeChange={(value) => {
-            setCustomRange(value);
-          }}
-          aggregate={aggregate}
-          onAggregateChange={(value) => {
-            startTransition(() => {
-              localStorage.setItem("sensorChartAggregate", value);
-              setAggregate(value);
-            });
-          }}
-          downsample={downsample}
-          onDownsampleChange={(value) => {
-            startTransition(() => {
-              localStorage.setItem("sensorChartDownsample", value);
-              setDownsample(value);
-            });
-          }}
-          percentile={percentile}
-          onPercentileChange={(value) => {
-            localStorage.setItem("sensorChartPercentile", value.toString());
-            setPercentile(value);
-          }}
-        />
-        <SensorTableAccordion
+        <ChartQueryControls {...controlProps} />
+        <SensorZones
           readingType={readingTypeString as ReadingType}
-          sensorToggleStates={sensorToggleStates}
-          setSensorToggleStates={setSensorToggleStates}
-          deviceZoneToggleStates={deviceZoneToggleStates}
-          setDeviceZoneToggleStates={setDeviceZoneToggleStates}
+          hiddenSensors={hiddenSensors}
+          onHiddenSensorsChange={setHiddenSensors}
+          closedZoneIds={closedZoneIds}
+          onClosedZoneIdsChange={setClosedZoneIds}
           useAlternateUnits={useAlternateUnits}
         />
       </Paper>

@@ -6,7 +6,7 @@ import { stubApi } from "../../../../test/api";
 import { chooseOption } from "../../../../test/forms";
 import { renderWithProviders } from "../../../../test/render";
 import AddActionWidget from "../AddActionWidget";
-import { testOutput } from "./outputs";
+import { testOutput } from "../../../../test/outputs";
 
 const DIMMER = testOutput({ id: 3, name: "Dimmer", isPwm: true });
 const PUMP = testOutput({
