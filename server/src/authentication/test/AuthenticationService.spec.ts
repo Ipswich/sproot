@@ -115,6 +115,19 @@ describe("AuthenticationService", function () {
       assert.isTrue(await verifyPasswordAsync("tomato", hash));
     });
 
+    it("does nothing while authentication is off", async () => {
+      users.countAsync.resolves(0);
+      const disabled = new AuthenticationService(
+        users,
+        sessions,
+        { enabled: false, sessionDurationMs: DURATION_MS },
+        logger as unknown as winston.Logger,
+      );
+      await disabled.createDefaultUserAsync(defaults);
+      assert.isTrue(users.addAsync.notCalled);
+      assert.isTrue(logger.warn.notCalled);
+    });
+
     it("does nothing once a user exists", async () => {
       users.countAsync.resolves(1);
       await service.createDefaultUserAsync(defaults);

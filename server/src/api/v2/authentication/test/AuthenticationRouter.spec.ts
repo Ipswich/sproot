@@ -4,6 +4,8 @@ import express from "express";
 import * as sinon from "sinon";
 import request from "supertest";
 import { LoginRateLimiter } from "../../../../authentication/LoginRateLimiter";
+import { LOGIN_ATTEMPTS_METRIC, LOGIN_OUTCOME_ATTRIBUTE } from "../../../../telemetry/Metrics";
+import { InMemoryTelemetry } from "../../../../telemetry/test/InMemoryTelemetry";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
 import authenticationRouter from "../AuthenticationRouter";
 
@@ -114,6 +116,39 @@ describe("AuthenticationRouter", () => {
       });
     });
   }
+
+  describe("login telemetry", () => {
+    let telemetry: InMemoryTelemetry;
+
+    beforeEach(() => {
+      telemetry = new InMemoryTelemetry();
+      telemetry.register();
+    });
+    afterEach(() => telemetry.unregisterAsync());
+
+    it("counts attempts by outcome and logs who made them, but not the password or the name tried", async () => {
+      await request(app).post("/login").send(CREDENTIALS).expect(200);
+      service.loginAsync.resolves(null);
+      await request(app).post("/login").send(CREDENTIALS).expect(401);
+      await request(app).post("/token").send(CREDENTIALS).expect(401);
+      await request(app).post("/login").send(CREDENTIALS).expect(429);
+      await request(app).post("/login").send({ username: "ada" }).expect(400);
+
+      assert.deepEqual(
+        await telemetry.getSumValuesAsync(LOGIN_ATTEMPTS_METRIC, LOGIN_OUTCOME_ATTRIBUTE),
+        { success: 1, failure: 2, rate_limited: 1 },
+      );
+      const logger = app.get(DI_KEYS.Logger) as { info: sinon.SinonStub; warn: sinon.SinonStub };
+      const [message, attributes] = logger.info.firstCall.args;
+      assert.equal(message, "ada logged in");
+      assert.equal(attributes["sproot.account.action"], "login");
+      assert.include(attributes["client.address"], "127.0.0.1");
+      const failures = logger.warn.args;
+      assert.lengthOf(failures, 2);
+      assert.equal(failures[0]![1]["sproot.account.action"], "login_failed");
+      assert.notMatch(JSON.stringify(failures), /ada|tomato/);
+    });
+  });
 
   describe("POST /logout", () => {
     it("ends the session and clears the cookie", async () => {

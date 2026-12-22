@@ -5,8 +5,8 @@ x-jwt-secret: &jwt_secret "CHANGE ME"
 # Shared by the server and the camera, which checks it when CAMERA_REQUIRE_AUTHENTICATION is "true" below.
 x-interservice-authentication-key: &interservice_authentication_key "CHANGE ME"
 
-# The first admin account, created when Sproot starts without any users. Changing these after that
-# has no effect. They are only used to log in when AUTHENTICATION_ENABLED below is "true".
+# The first admin account, created when Sproot first starts with AUTHENTICATION_ENABLED below set to
+# "true". Changing these after that has no effect.
 x-default-user-name: &default_user_name "dev-test"
 x-default-user-email: &default_user_email "dev-test@example.com"
 x-default-user-password: &default_user_password "password"
@@ -38,7 +38,7 @@ x-server-environment: &server_env
   DEFAULT_USER_EMAIL: *default_user_email
   DEFAULT_USER_PASSWORD: *default_user_password
   # Set this to "true" to require a login for everything except the docs. While it is "false", anyone
-  # who can reach Sproot has full access.
+  # who can reach Sproot has full access. Sproot does not start with any other value.
   AUTHENTICATION_ENABLED: "false"
   # Only the gateway calls the server directly. Other computers reach the API through the gateway, on ports 80 and 443.
   LISTEN_ADDRESS: "127.0.0.1"

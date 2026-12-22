@@ -146,5 +146,29 @@ describe("Authentication", function () {
       await login().expect(401);
       await login().expect(429);
     });
+
+    it("keeps counting wrong passwords when the same address logs in as someone else", async () => {
+      const guest = { username: "auth-spec-5", password: "potatoes" };
+      const db = app.get(DI_KEYS.SprootDB) as ISprootDB;
+      const guestId = await db.users.addAsync({
+        username: guest.username,
+        hash: await hashPasswordAsync(guest.password),
+        email: null,
+        role: "viewer",
+      });
+      const guess = () =>
+        request(authenticatedApp)
+          .post("/api/v2/authenticate/login")
+          .send({ ...CREDENTIALS, password: "potato" });
+      try {
+        await guess().expect(401);
+        await guess().expect(401);
+        await request(authenticatedApp).post("/api/v2/authenticate/login").send(guest).expect(200);
+        await guess().expect(401);
+        await guess().expect(429);
+      } finally {
+        await knex("users").where("id", guestId).delete();
+      }
+    });
   });
 });

@@ -7,6 +7,7 @@ import type {
   NewSession,
 } from "../../../../authentication/AuthenticationService";
 import type { LoginRateLimiter } from "../../../../authentication/LoginRateLimiter";
+import { recordLoginAttempt } from "../../../../telemetry/Metrics";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
 import { badRequest, error, success } from "../../ResponseHelpers";
 import { clearSessionCookie, readSessionToken, setSessionCookie } from "../SessionToken";
@@ -98,8 +99,9 @@ async function startSessionAsync(
 
   const address = request.ip ?? "unknown";
   const limiter = request.app.get(DI_KEYS.LoginRateLimiter) as LoginRateLimiter;
-  const retryAfterSeconds = limiter.tryAcquire(address);
+  const retryAfterSeconds = limiter.tryAcquire(address, username as string);
   if (retryAfterSeconds > 0) {
+    recordLoginAttempt("rate_limited");
     response.setHeader("Retry-After", String(retryAfterSeconds));
     return error(request, response, 429, "Too Many Requests", [
       "Too many login attempts. Try again later.",
@@ -113,11 +115,19 @@ async function startSessionAsync(
     return databaseUnavailable(request, response, err);
   }
   if (!session) {
-    logger(request).warn("Failed login attempt", { "client.address": address });
+    recordLoginAttempt("failure");
+    logger(request).warn("Failed login attempt", {
+      "client.address": address,
+      "sproot.account.action": "login_failed",
+    });
     return error(request, response, 401, "Unauthorized", ["Invalid username or password."]);
   }
-  limiter.reset(address);
-  logger(request).info(`${session.user.username} logged in`, { "client.address": address });
+  limiter.clear(address, username as string);
+  recordLoginAttempt("success");
+  logger(request).info(`${session.user.username} logged in`, {
+    "client.address": address,
+    "sproot.account.action": "login",
+  });
   return session;
 }
 

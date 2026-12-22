@@ -84,9 +84,12 @@ export class AuthenticationService {
     return this.#sessions.deleteAsync(hashToken(token));
   }
 
-  /** Creates the default admin when there are no users. Once any user exists the defaults are ignored. */
+  /**
+   * Creates the default admin when authentication is on and there are no users. Once any user exists
+   * the defaults are ignored.
+   */
   async createDefaultUserAsync({ username, password, email }: DefaultUser): Promise<void> {
-    if ((await this.#users.countAsync()) > 0) {
+    if (!this.#config.enabled || (await this.#users.countAsync()) > 0) {
       return;
     }
     if (!username || !password) {

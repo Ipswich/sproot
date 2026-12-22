@@ -487,6 +487,39 @@ groups:
         labels:
           severity: warning
         isPaused: false
+      - uid: sproot-logins-failing
+        title: Many logins are failing
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 1200
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: |-
+                sum((sproot_login_attempts_total{job="sproot-server", sproot_login_outcome=~"failure|rate_limited"} unless sproot_login_attempts_total{job="sproot-server", sproot_login_outcome=~"failure|rate_limited"} offset 15m) or increase(sproot_login_attempts_total{job="sproot-server", sproot_login_outcome=~"failure|rate_limited"}[15m])) >= 10
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        annotations:
+          summary: "At least 10 attempts to log in failed in the last 15 minutes."
+          description: "Someone may be guessing passwords, or a script may be using an old one. The Account activity panel on the Sproot server dashboard shows the addresses they came from."
+        labels:
+          severity: warning
+        isPaused: false
       - uid: sproot-camera-images-failing
         title: Camera is not taking images
         condition: B

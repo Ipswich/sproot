@@ -1,11 +1,15 @@
-import { SlidingWindowRateLimiter } from "../notifications/SlidingWindowRateLimiter";
+type Attempt = { at: number; username: string };
 
-/** Limits login attempts per client address. A successful login clears the address's attempts. */
+/**
+ * Limits login attempts per client address, whichever usernames they are for. A successful login
+ * clears only the attempts for that username, so it cannot be used to keep guessing another user's
+ * password.
+ */
 export class LoginRateLimiter {
   readonly #limit: number;
   readonly #windowMs: number;
   readonly #now: () => number;
-  readonly #limiters = new Map<string, SlidingWindowRateLimiter>();
+  readonly #attempts = new Map<string, Attempt[]>();
 
   constructor(limit: number, windowMs: number, now: () => number = Date.now) {
     this.#limit = limit;
@@ -14,25 +18,38 @@ export class LoginRateLimiter {
   }
 
   get trackedAddresses(): number {
-    return this.#limiters.size;
+    return this.#attempts.size;
   }
 
   /** Records an attempt and returns 0, or returns the seconds to wait when over the limit. */
-  tryAcquire(address: string): number {
-    for (const [key, limiter] of this.#limiters) {
-      if (limiter.isIdle()) {
-        this.#limiters.delete(key);
-      }
+  tryAcquire(address: string, username: string): number {
+    const now = this.#now();
+    this.#forgetExpired(now);
+    const attempts = this.#attempts.get(address) ?? [];
+    if (attempts.length >= this.#limit) {
+      return Math.ceil((attempts[0]!.at + this.#windowMs - now) / 1000);
     }
-    let limiter = this.#limiters.get(address);
-    if (!limiter) {
-      limiter = new SlidingWindowRateLimiter(this.#limit, this.#windowMs, this.#now);
-      this.#limiters.set(address, limiter);
-    }
-    return limiter.tryAcquire() ? 0 : limiter.retryAfterSeconds();
+    this.#attempts.set(address, [...attempts, { at: now, username: username.toLowerCase() }]);
+    return 0;
   }
 
-  reset(address: string): void {
-    this.#limiters.delete(address);
+  /** Clears the attempts an address made for a username. */
+  clear(address: string, username: string): void {
+    this.#keep(address, (attempt) => attempt.username !== username.toLowerCase());
+  }
+
+  #forgetExpired(now: number): void {
+    for (const address of this.#attempts.keys()) {
+      this.#keep(address, (attempt) => now - attempt.at < this.#windowMs);
+    }
+  }
+
+  #keep(address: string, predicate: (attempt: Attempt) => boolean): void {
+    const kept = this.#attempts.get(address)?.filter(predicate) ?? [];
+    if (kept.length > 0) {
+      this.#attempts.set(address, kept);
+    } else {
+      this.#attempts.delete(address);
+    }
   }
 }
