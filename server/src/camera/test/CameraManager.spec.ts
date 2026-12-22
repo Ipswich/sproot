@@ -384,6 +384,78 @@ describe("CameraManager", () => {
       assert.isTrue(discardFiles.calledOnce);
     });
 
+    it("disposes a camera deleted while an earlier change is still being applied", async () => {
+      let settings = [1, 2, 3].map((id) => ({ ...cameraSettings, id }));
+      const { manager, cameraRepository } = await createManager([], {
+        getAllAsync: sandbox.stub().callsFake(async () => settings),
+        getByIdAsync: sandbox
+          .stub()
+          .callsFake(async (id: number) => settings.find((setting) => setting.id === id) ?? null),
+        deleteAsync: sandbox.stub().callsFake(async (id: number) => {
+          settings = settings.filter((setting) => setting.id !== id);
+        }),
+      });
+      const managedWhenDiscarded: number[][] = [];
+      discardFiles.callsFake(async () => {
+        managedWhenDiscarded.push(manager.cameraSettings.map(({ id }) => id));
+      });
+      const { promise: slowLoad, resolve: finishLoad } = createDeferred();
+      const staleSettings = settings.filter(({ id }) => id !== 1);
+      (cameraRepository.getAllAsync as sinon.SinonStub).onSecondCall().callsFake(async () => {
+        await slowLoad;
+        return staleSettings;
+      });
+
+      const first = manager.deleteCameraSettingsAsync(1);
+      await new Promise((resolve) => setImmediate(resolve));
+      const second = manager.deleteCameraSettingsAsync(2);
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.isTrue(discardFiles.notCalled);
+      finishLoad();
+      await Promise.all([first, second]);
+
+      assert.deepEqual(
+        manager.cameraSettings.map(({ id }) => id),
+        [3],
+      );
+      assert.isTrue(discardFiles.calledWithExactly(2));
+      assert.deepEqual(managedWhenDiscarded.at(-1), [3]);
+    });
+
+    it("does not wait for a slow camera to answer before deleting another", async () => {
+      const settings = [cameraSettings, { ...cameraSettings, id: 2 }];
+      const { manager, cameraRepository } = await createManager(settings);
+      const { promise: slowCapture, resolve: finishCapture } = createDeferred();
+      (ImageCapture.prototype.captureLatestImageAsync as sinon.SinonStub).returns(slowCapture);
+      (cameraRepository.deleteAsync as sinon.SinonStub).callsFake(async (id: number) => {
+        settings.splice(
+          settings.findIndex((setting) => setting.id === id),
+          1,
+        );
+      });
+
+      const update = manager.regenerateAsync();
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.isTrue(await manager.deleteCameraSettingsAsync(2));
+
+      assert.isTrue(discardFiles.calledOnceWithExactly(2));
+      finishCapture();
+      await update;
+    });
+
+    it("applies later changes after an update fails", async () => {
+      const { manager, cameraRepository } = await createManager([cameraSettings]);
+      (cameraRepository.getAllAsync as sinon.SinonStub)
+        .onSecondCall()
+        .rejects(new Error("database unavailable"));
+
+      const error = await manager.regenerateAsync().catch((e: Error) => e);
+      assert.instanceOf(error, Error);
+      await manager.regenerateAsync();
+
+      assert.equal((cameraRepository.getAllAsync as sinon.SinonStub).callCount, 3);
+    });
+
     it("keeps the files when the camera cannot be deleted", async () => {
       const { manager } = await createManager([cameraSettings], {
         deleteAsync: sandbox.stub().rejects(new Error("database unavailable")),

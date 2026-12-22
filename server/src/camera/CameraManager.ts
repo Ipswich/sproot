@@ -36,7 +36,8 @@ class CameraManager {
   #logger: winston.Logger;
   #timeExpressionResolver: TimeExpressionResolver;
   #managedCameras = new Map<number, ManagedCamera>();
-  #isUpdating: boolean = false;
+  #lastUpdate: Promise<void> = Promise.resolve();
+  #waitingUpdate: Promise<void> | null = null;
   #latestImageCronJob: CronJob;
   #fileCleanup: CameraFileCleanup;
   #closedWindowCronJob: CronJob;
@@ -279,73 +280,83 @@ class CameraManager {
     await this.#fileCleanup.runAsync(cameras.map(({ id }) => id));
   }
 
+  /** Resolves once every settings change made before the call is applied. */
   async regenerateAsync(): Promise<this> {
-    if (this.#isUpdating) {
-      this.#logger.warn("CameraManager is already updating, skipping regenerateAsync call.");
-      return this;
-    }
-    if (this.#disposed) {
-      return this;
-    }
-    this.#isUpdating = true;
-    try {
-      const settings = await this.#cameraRepository.getAllAsync();
-      const previousCameras = this.#managedCameras;
-      const nextCameras = new Map<number, ManagedCamera>();
-
-      for (const cameraSettings of settings) {
-        const existingCamera = previousCameras.get(cameraSettings.id);
-        const imageCapture =
-          existingCamera?.imageCapture ??
-          new ImageCapture(
-            cameraSettings.id,
-            async (fileName: string, directory: string) => {
-              const latestSettings = this.#managedCameras.get(cameraSettings.id)?.settings;
-              const latestImageCapture = this.#managedCameras.get(cameraSettings.id)?.imageCapture;
-              if (
-                !latestSettings?.enabled ||
-                !latestImageCapture ||
-                latestSettings.captureUrl.trim() === ""
-              ) {
-                return;
-              }
-
-              await latestImageCapture.captureImageAsync(
-                fileName,
-                latestSettings.captureUrl,
-                {},
-                directory,
-              );
-            },
-            this.#logger,
-            this.#timeExpressionResolver,
-          );
-
-        if (!existingCamera) {
-          await imageCapture.initializeAsync();
-        }
-        detachFromTrace(() => imageCapture.updateTimelapseSettings(cameraSettings));
-        nextCameras.set(cameraSettings.id, {
-          settings: cameraSettings,
-          imageCapture,
-          lastLatestImageRefreshAt: existingCamera?.lastLatestImageRefreshAt ?? null,
-          openTimelapseDay: imageCapture.getOpenTimelapseDay(),
-        });
-      }
-
-      for (const [cameraId, managedCamera] of previousCameras.entries()) {
-        if (!nextCameras.has(cameraId)) {
-          managedCamera.imageCapture[Symbol.dispose]();
-        }
-      }
-
-      this.#managedCameras = nextCameras;
+    await this.#updateCamerasAsync();
+    if (!this.#disposed) {
       await this.refreshLatestImagesAsync(true);
       await this.runCameraMaintenanceAsync();
-    } finally {
-      this.#isUpdating = false;
     }
     return this;
+  }
+
+  /** Runs one update at a time. Calls made during an update share the one that follows it. */
+  #updateCamerasAsync(): Promise<void> {
+    if (!this.#waitingUpdate) {
+      this.#waitingUpdate = this.#lastUpdate.then(() => {
+        this.#waitingUpdate = null;
+        return this.#loadCamerasAsync();
+      });
+      this.#lastUpdate = this.#waitingUpdate.catch(() => {});
+    }
+    return this.#waitingUpdate;
+  }
+
+  async #loadCamerasAsync(): Promise<void> {
+    if (this.#disposed) {
+      return;
+    }
+    const settings = await this.#cameraRepository.getAllAsync();
+    const previousCameras = this.#managedCameras;
+    const nextCameras = new Map<number, ManagedCamera>();
+
+    for (const cameraSettings of settings) {
+      const existingCamera = previousCameras.get(cameraSettings.id);
+      const imageCapture =
+        existingCamera?.imageCapture ??
+        new ImageCapture(
+          cameraSettings.id,
+          async (fileName: string, directory: string) => {
+            const latestSettings = this.#managedCameras.get(cameraSettings.id)?.settings;
+            const latestImageCapture = this.#managedCameras.get(cameraSettings.id)?.imageCapture;
+            if (
+              !latestSettings?.enabled ||
+              !latestImageCapture ||
+              latestSettings.captureUrl.trim() === ""
+            ) {
+              return;
+            }
+
+            await latestImageCapture.captureImageAsync(
+              fileName,
+              latestSettings.captureUrl,
+              {},
+              directory,
+            );
+          },
+          this.#logger,
+          this.#timeExpressionResolver,
+        );
+
+      if (!existingCamera) {
+        await imageCapture.initializeAsync();
+      }
+      detachFromTrace(() => imageCapture.updateTimelapseSettings(cameraSettings));
+      nextCameras.set(cameraSettings.id, {
+        settings: cameraSettings,
+        imageCapture,
+        lastLatestImageRefreshAt: existingCamera?.lastLatestImageRefreshAt ?? null,
+        openTimelapseDay: imageCapture.getOpenTimelapseDay(),
+      });
+    }
+
+    for (const [cameraId, managedCamera] of previousCameras.entries()) {
+      if (!nextCameras.has(cameraId)) {
+        managedCamera.imageCapture[Symbol.dispose]();
+      }
+    }
+
+    this.#managedCameras = nextCameras;
   }
 
   async [Symbol.asyncDispose](): Promise<void> {
