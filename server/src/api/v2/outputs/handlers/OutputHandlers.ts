@@ -200,6 +200,11 @@ export async function updateAsync(
   }
 
   const model = request.body["model"] ?? outputData.model;
+  const subcontrollerId =
+    request.body["subcontrollerId"] === undefined
+      ? outputData.subcontrollerId
+      : request.body["subcontrollerId"];
+  const pin = request.body["pin"] === undefined ? outputData.pin : request.body["pin"];
   const address = request.body["address"] ?? outputData.address;
   const deviceZoneId =
     request.body["deviceZoneId"] === undefined
@@ -207,6 +212,17 @@ export async function updateAsync(
       : parseDeviceZoneId(request.body["deviceZoneId"]);
 
   const invalidFields: Array<string> = [];
+  if (model !== outputData.model && !Object.keys(Models).includes(model)) {
+    invalidFields.push(
+      `Invalid model: ${model}. Supported models are: ${Object.keys(Models).join(", ")}`,
+    );
+  }
+  if (model === Models.ESP32_PCA9685 && subcontrollerId == null) {
+    invalidFields.push("Missing required field: subcontrollerId");
+  }
+  if (pin == null) {
+    invalidFields.push("Missing required field: pin");
+  }
   if (typeof address !== "string" || (model !== Models.OUTPUT_GROUP && address.trim() === "")) {
     invalidFields.push("Missing required field: address");
   }
@@ -234,10 +250,10 @@ export async function updateAsync(
   }
 
   outputData.model = model;
-  outputData.subcontrollerId = request.body["subcontrollerId"] ?? outputData.subcontrollerId;
+  outputData.subcontrollerId = subcontrollerId;
   outputData.address = address;
   outputData.name = request.body["name"] ?? outputData.name;
-  outputData.pin = request.body["pin"] ?? outputData.pin;
+  outputData.pin = pin;
   outputData.isPwm = request.body["isPwm"] ?? outputData.isPwm;
   outputData.isInvertedPwm = request.body["isInvertedPwm"] ?? outputData.isInvertedPwm;
   outputData.color = request.body["color"] ?? outputData.color;

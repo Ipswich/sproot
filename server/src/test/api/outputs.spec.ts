@@ -425,6 +425,96 @@ describe("API Tests", function () {
             ]);
             assert.equal(app.get("outputList").outputs[createdOutputId].address, "0x40");
           });
+
+          it("should return 400 for a null pin", async () => {
+            const response = await request(server)
+              .patch(`/api/v2/outputs/${createdOutputId}`)
+              .send({ pin: null })
+              .expect(400);
+            validateMiddlewareValues(response);
+            assert.deepEqual(response.body["error"]["details"], [
+              validationDetail("Missing required field: pin", "/body/pin must be string"),
+            ]);
+            assert.equal(app.get("outputList").outputs[createdOutputId].pin, "0");
+          });
+
+          describe("host", () => {
+            let subcontrollerId: number;
+            let outputId: number;
+
+            beforeEach(async () => {
+              const subcontroller = await request(server)
+                .post("/api/v2/subcontrollers")
+                .send({ name: "Output Host", hostName: "output-host.local" })
+                .expect(201);
+              subcontrollerId = subcontroller.body["content"].data.id;
+              const output = await request(server)
+                .post("/api/v2/outputs")
+                .send({
+                  model: "ESP32_PCA9685",
+                  subcontrollerId,
+                  address: "0x41",
+                  name: "Hosted Output",
+                  pin: "4",
+                  isPwm: true,
+                  isInvertedPwm: false,
+                  color: "#82c91e",
+                  automationTimeout: 1,
+                })
+                .expect(201);
+              outputId = output.body["content"].data.id;
+            });
+
+            afterEach(async () => {
+              await request(server).delete(`/api/v2/outputs/${outputId}`).expect(200);
+              await request(server).delete(`/api/v2/subcontrollers/${subcontrollerId}`).expect(200);
+            });
+
+            const getOutputAsync = async () =>
+              (await request(server).get(`/api/v2/outputs/${outputId}`).expect(200)).body["content"]
+                .data[0];
+
+            it("should keep it when it is not sent", async () => {
+              await request(server)
+                .patch(`/api/v2/outputs/${outputId}`)
+                .send({ name: "Renamed" })
+                .expect(200);
+
+              const output = await getOutputAsync();
+              assert.equal(output.name, "Renamed");
+              assert.equal(output.subcontrollerId, subcontrollerId);
+            });
+
+            it("should clear it when null is sent with a local model", async () => {
+              const response = await request(server)
+                .patch(`/api/v2/outputs/${outputId}`)
+                .send({ model: "PCA9685", subcontrollerId: null })
+                .expect(200);
+              validateMiddlewareValues(response);
+              assert.isNull(response.body["content"].data.subcontrollerId);
+
+              const output = await getOutputAsync();
+              assert.equal(output.model, "PCA9685");
+              assert.isNull(output.subcontrollerId);
+              assert.equal(output.pin, "4");
+
+              const [stored] = await app.get(DI_KEYS.SprootDB).outputs.getByIdAsync(outputId);
+              assert.equal(stored.model, "PCA9685");
+              assert.isNull(stored.subcontrollerId);
+            });
+
+            it("should return 400 when the model needs it", async () => {
+              const response = await request(server)
+                .patch(`/api/v2/outputs/${outputId}`)
+                .send({ subcontrollerId: null })
+                .expect(400);
+              validateMiddlewareValues(response);
+              assert.deepEqual(response.body["error"]["details"], [
+                "Missing required field: subcontrollerId",
+              ]);
+              assert.equal((await getOutputAsync()).subcontrollerId, subcontrollerId);
+            });
+          });
         });
 
         describe("DELETE", async () => {

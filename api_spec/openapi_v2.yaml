@@ -2368,6 +2368,11 @@ paths:
                 model:
                   type: string
                   example: "PCA9685"
+                subcontrollerId:
+                  description: "The host's id, or null for no host. An ESP32 model requires one."
+                  nullable: true
+                  type: number
+                  example: 1
                 address:
                   type: string
                   example: "0x40"
@@ -7301,9 +7306,19 @@ paths:
                 model:
                   type: string
                   example: "BME280"
+                subcontrollerId:
+                  description: "The host's id, or null for no host. An ESP32 model requires one."
+                  nullable: true
+                  type: number
+                  example: 1
                 address:
                   type: string
                   example: "0x76"
+                pin:
+                  description: "The device's pin, or null for none. Models read from one pin require it."
+                  nullable: true
+                  type: string
+                  example: "0"
                 color:
                   type: string
                   example: "#ff0000"

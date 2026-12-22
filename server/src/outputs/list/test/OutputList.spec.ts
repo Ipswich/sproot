@@ -3,6 +3,7 @@ import { SDBOutput } from "@sproot/common/database/SDBOutput";
 import type { IOutputsRepository } from "../../../database/repositories/outputs/IOutputsRepository";
 import type { IOutputActionsRepository } from "../../../database/repositories/automations/actions/IOutputActionsRepository";
 import type { ISubcontrollersRepository } from "../../../database/repositories/subcontrollers/ISubcontrollersRepository";
+import { SDBSubcontroller } from "@sproot/common/database/SDBSubcontroller";
 import { DeviceDataQueryRow } from "@sproot/common/api/v2/QueryTypes";
 import Pca9685Driver from "pca9685";
 
@@ -221,6 +222,99 @@ describe("OutputList.ts tests", function () {
       assert.equal(outputList.outputs["1"]!.isInvertedPwm, true);
       assert.equal(outputList.outputs["1"]!.color, "pink");
       assert.equal(Object.keys((outputList.outputs["6"]! as OutputGroup).outputs).length, 1);
+    });
+  });
+
+  describe("model change", function () {
+    const hosted: SDBOutput = {
+      id: 1,
+      model: Models.ESP32_PCA9685,
+      subcontrollerId: 7,
+      address: "0x40",
+      name: "lamp",
+      pin: "3",
+      deviceZoneId: null,
+      parentOutputId: 2,
+      isPwm: true,
+      isInvertedPwm: false,
+      color: "red",
+      automationTimeout: 30,
+      failsafeValue: 0,
+    };
+    const group: SDBOutput = {
+      ...hosted,
+      id: 2,
+      model: Models.OUTPUT_GROUP,
+      subcontrollerId: null,
+      address: "",
+      name: "group",
+      pin: "",
+      parentOutputId: null,
+    };
+    const local: SDBOutput = { ...hosted, model: Models.PCA9685, subcontrollerId: null };
+
+    async function createListAsync() {
+      const getAllAsyncStub = sinon
+        .stub(mockOutputsRepo, "getAllAsync")
+        .resolves([{ ...hosted }, { ...group }]);
+      sinon
+        .stub(mockSubcontrollersRepo, "getAllAsync")
+        .resolves([{ id: 7, name: "shed", hostName: "shed.local" } as SDBSubcontroller]);
+      const logger = {
+        info: () => {},
+        warn: () => {},
+        error: sinon.spy(),
+        debug: () => {},
+        verbose: () => {},
+        startTimer: () => ({ done: () => {} }) as winston.Profiler,
+      };
+      const outputList = await OutputList.createInstanceAsync(
+        new MemoryEventBus(logger as unknown as winston.Logger),
+        mockOutputsRepo,
+        mockOutputActionsRepo,
+        mockSubcontrollersRepo,
+        sinon.createStubInstance(ESP32ConnectionRegistry),
+        5,
+        5,
+        5,
+        logger as unknown as winston.Logger,
+      );
+      return { outputList, getAllAsyncStub, logger };
+    }
+
+    it("replaces the output, clears its host and frees its old pin", async function () {
+      const { outputList, getAllAsyncStub } = await createListAsync();
+      await using _outputList = outputList;
+      const original = outputList.outputs["1"]!;
+      const dispose = sinon.spy(original, Symbol.asyncDispose);
+      const freePinsAsync = async () =>
+        (await outputList.getAvailableDevices(Models.ESP32_PCA9685, "0x40", true, 7))[0]!.pins!;
+      assert.notInclude(await freePinsAsync(), "3");
+
+      getAllAsyncStub.resolves([{ ...local }, { ...group }]);
+      await outputList.regenerateAsync();
+
+      assert.isTrue(dispose.calledOnce);
+      const replacement = outputList.outputs["1"]!;
+      assert.notStrictEqual(replacement, original);
+      assert.equal(replacement.model, Models.PCA9685);
+      assert.isNull(outputList.outputData["1"]!.subcontrollerId);
+      assert.include(await freePinsAsync(), "3");
+      assert.deepEqual((outputList.outputs["2"] as OutputGroup).getChildren(), [replacement]);
+    });
+
+    it("logs an error and keeps the output when it cannot be disposed of", async function () {
+      const { outputList, getAllAsyncStub, logger } = await createListAsync();
+      await using _outputList = outputList;
+      const original = outputList.outputs["1"]!;
+      const dispose = sinon.stub(original, Symbol.asyncDispose).rejects(new Error("stuck"));
+
+      getAllAsyncStub.resolves([{ ...local }, { ...group }]);
+      await outputList.regenerateAsync();
+      dispose.restore();
+
+      assert.isTrue(logger.error.calledWith("Could not replace output"));
+      assert.strictEqual(outputList.outputs["1"], original);
     });
   });
 

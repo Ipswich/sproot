@@ -10,6 +10,8 @@ import * as sinon from "sinon";
 import winston from "winston";
 import { ESP32ConnectionRegistry } from "../../../esp32/ESP32ConnectionRegistry";
 import { ESP32_DS18B20 } from "../../ESP32_DS18B20";
+import { ESP32_ADS1115 } from "../../ESP32_ADS1115";
+import { BME280 } from "../../BME280";
 import { MemoryEventBus } from "../../../eventbus/MemoryEventBus";
 import { Models } from "@sproot/common/sensors/Models";
 
@@ -110,6 +112,61 @@ describe("SensorList.ts tests", function () {
     await sensorList.regenerateAsync();
     assert.equal(Object.keys(sensorList.sensors).length, 2);
     assert.equal(sensorList.sensors["2"]!.name, "2 rosnes tset");
+  });
+
+  it("should replace a sensor whose model changed, and clear its host and pin", async function () {
+    const hosted: SDBSensor = {
+      id: 1,
+      name: "probe",
+      model: Models.ESP32_ADS1115,
+      subcontrollerId: 7,
+      address: "0x48",
+      color: "#000000",
+      pin: "2",
+      deviceZoneId: null,
+      lowCalibrationPoint: null,
+      highCalibrationPoint: null,
+    };
+    const getAllAsyncStub = sinon.stub(mockSensorsRepo, "getAllAsync").resolves([hosted]);
+    sinon
+      .stub(mockSubcontrollersRepo, "getAllAsync")
+      .resolves([{ id: 7, name: "shed", hostName: "shed.local" } as SDBSubcontroller]);
+    const logger = {
+      info: () => {},
+      error: () => {},
+      startTimer: () => ({ done: () => {} }) as winston.Profiler,
+    } as unknown as winston.Logger;
+    await using sensorList = await SensorList.createInstanceAsync(
+      new MemoryEventBus(logger),
+      mockSensorsRepo,
+      mockSubcontrollersRepo,
+      sinon.createStubInstance(ESP32ConnectionRegistry),
+      5,
+      5,
+      5,
+      logger,
+    );
+    const original = sensorList.sensors["1"]!;
+    assert.isTrue(original instanceof ESP32_ADS1115);
+    const dispose = sinon.spy(original, Symbol.asyncDispose);
+
+    getAllAsyncStub.resolves([{ ...hosted, name: "renamed" }]);
+    await sensorList.regenerateAsync();
+    assert.strictEqual(sensorList.sensors["1"], original);
+    assert.isTrue(dispose.notCalled);
+
+    getAllAsyncStub.resolves([
+      { ...hosted, model: Models.BME280, address: "0x76", subcontrollerId: null, pin: null },
+    ]);
+    await sensorList.regenerateAsync();
+
+    assert.isTrue(dispose.calledOnce);
+    assert.isTrue(sensorList.sensors["1"] instanceof BME280);
+    const data = sensorList.sensorData["1"]!;
+    assert.equal(data.model, Models.BME280);
+    assert.equal(data.address, "0x76");
+    assert.isNull(data.subcontrollerId);
+    assert.isNull(data.pin);
   });
 
   it("should return sensor data (no functions included in result)", async function () {

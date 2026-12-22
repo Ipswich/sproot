@@ -6,6 +6,30 @@ import { Models } from "@sproot/common/sensors/Models";
 import { SensorList } from "../../../../sensors/list/SensorList";
 import { parseDeviceZoneId } from "../../shared/parseDeviceZoneId";
 
+const HOSTED_MODELS: string[] = [
+  Models.ESP32_BME280,
+  Models.ESP32_DS18B20,
+  Models.ESP32_ADS1115,
+  Models.ESP32_CAPACITIVE_MOISTURE_SENSOR,
+];
+
+const PINNED_MODELS: string[] = [
+  Models.ADS1115,
+  Models.CAPACITIVE_MOISTURE_SENSOR,
+  Models.ESP32_ADS1115,
+  Models.ESP32_CAPACITIVE_MOISTURE_SENSOR,
+];
+
+/** Whether sensors of this model are read through a subcontroller. */
+function isHostedModel(model: string): boolean {
+  return HOSTED_MODELS.includes(model);
+}
+
+/** Whether sensors of this model are read from one pin of a device with several. */
+function isPinnedModel(model: string): boolean {
+  return PINNED_MODELS.includes(model);
+}
+
 /**
  * Possible statusCodes: 200, 404
  * @param request
@@ -91,12 +115,7 @@ export async function addAsync(
       `Invalid model: ${newSensor.model}. Supported models are: ${Object.keys(Models).join(", ")}`,
     );
   }
-  if (
-    newSensor.model == Models.ADS1115 ||
-    newSensor.model == Models.CAPACITIVE_MOISTURE_SENSOR ||
-    newSensor.model == Models.ESP32_ADS1115 ||
-    newSensor.model == Models.ESP32_CAPACITIVE_MOISTURE_SENSOR
-  ) {
+  if (isPinnedModel(newSensor.model)) {
     if (newSensor.pin == undefined || newSensor.pin == null) {
       missingFields.push("Missing required field: pin");
     }
@@ -189,6 +208,12 @@ export async function updateAsync(
     return updateSensorResponse;
   }
 
+  const model = request.body["model"] ?? sensorData.model;
+  const subcontrollerId =
+    request.body["subcontrollerId"] === undefined
+      ? sensorData.subcontrollerId
+      : request.body["subcontrollerId"];
+  const pin = request.body["pin"] === undefined ? sensorData.pin : request.body["pin"];
   const address = request.body["address"] ?? sensorData.address;
   const deviceZoneId =
     request.body["deviceZoneId"] === undefined
@@ -196,6 +221,17 @@ export async function updateAsync(
       : parseDeviceZoneId(request.body["deviceZoneId"]);
 
   const invalidFields: Array<string> = [];
+  if (model !== sensorData.model && !Object.keys(Models).includes(model)) {
+    invalidFields.push(
+      `Invalid model: ${model}. Supported models are: ${Object.keys(Models).join(", ")}`,
+    );
+  }
+  if (isHostedModel(model) && subcontrollerId == null) {
+    invalidFields.push("Missing required field: subcontrollerId");
+  }
+  if (isPinnedModel(model) && pin == null) {
+    invalidFields.push("Missing required field: pin");
+  }
   if (typeof address !== "string" || address.trim() === "") {
     invalidFields.push("Missing required field: address");
   }
@@ -216,11 +252,11 @@ export async function updateAsync(
   }
 
   sensorData.name = request.body["name"] ?? sensorData.name;
-  sensorData.model = request.body["model"] ?? sensorData.model;
-  sensorData.subcontrollerId = request.body["subcontrollerId"] ?? sensorData.subcontrollerId;
+  sensorData.model = model;
+  sensorData.subcontrollerId = subcontrollerId;
   sensorData.address = address;
   sensorData.color = request.body["color"] ?? sensorData.color;
-  sensorData.pin = request.body["pin"] ?? sensorData.pin;
+  sensorData.pin = pin;
   sensorData.lowCalibrationPoint =
     request.body["lowCalibrationPoint"] ?? sensorData.lowCalibrationPoint;
   sensorData.highCalibrationPoint =

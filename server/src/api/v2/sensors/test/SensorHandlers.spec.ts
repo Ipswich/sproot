@@ -463,6 +463,81 @@ describe("SensorHandlers.ts tests", () => {
       }
     });
 
+    const existingHostedSensor = (): SDBSensor => ({
+      ...existingZonedSensor(),
+      model: Models.ESP32_ADS1115,
+      subcontrollerId: 7,
+      address: "0x48",
+      pin: "2",
+    });
+
+    it("should keep the host and pin when they are not sent", async () => {
+      sinon.stub(sensorList, "sensorData").value({ 1: existingHostedSensor() });
+
+      const success = await updateAsync(updateRequest({ name: "renamed" }), mockResponse);
+
+      assert.equal(success.statusCode, 200);
+      const updated = sensorList.updateSensorAsync.firstCall.args[0];
+      assert.strictEqual(updated.subcontrollerId, 7);
+      assert.strictEqual(updated.pin, "2");
+    });
+
+    it("should clear the host and pin when null is sent", async () => {
+      sinon.stub(sensorList, "sensorData").value({ 1: existingHostedSensor() });
+
+      const success = (await updateAsync(
+        updateRequest({
+          model: Models.BME280,
+          address: "0x76",
+          subcontrollerId: null,
+          pin: null,
+        }),
+        mockResponse,
+      )) as SuccessResponse;
+
+      assert.equal(success.statusCode, 200);
+      const expected = {
+        ...existingHostedSensor(),
+        model: Models.BME280,
+        address: "0x76",
+        subcontrollerId: null,
+        pin: null,
+      };
+      assert.deepEqual(success.content?.data, expected);
+      assert.deepEqual(sensorList.updateSensorAsync.firstCall.args[0], expected);
+    });
+
+    it("should return a 400 when the model needs the host or pin that is cleared", async () => {
+      const existingSensor = existingHostedSensor();
+      sinon.stub(sensorList, "sensorData").value({ 1: existingSensor });
+
+      const error = (await updateAsync(
+        updateRequest({ subcontrollerId: null, pin: null }),
+        mockResponse,
+      )) as ErrorResponse;
+
+      assert.equal(error.statusCode, 400);
+      assert.deepEqual(error.error["details"], [
+        "Missing required field: subcontrollerId",
+        "Missing required field: pin",
+      ]);
+      assert.isTrue(sensorList.updateSensorAsync.notCalled);
+      assert.deepEqual(existingSensor, existingHostedSensor());
+    });
+
+    it("should return a 400 when the model changes to one that is not supported", async () => {
+      sinon.stub(sensorList, "sensorData").value({ 1: existingZonedSensor() });
+
+      const error = (await updateAsync(
+        updateRequest({ model: "THERMOCOUPLE" }),
+        mockResponse,
+      )) as ErrorResponse;
+
+      assert.equal(error.statusCode, 400);
+      assert.match(error.error["details"]![0]!, /^Invalid model: THERMOCOUPLE\./);
+      assert.isTrue(sensorList.updateSensorAsync.notCalled);
+    });
+
     it("should store a device zone sent as a string as a number", async () => {
       sinon.stub(sensorList, "sensorData").value({ 1: existingZonedSensor() });
 

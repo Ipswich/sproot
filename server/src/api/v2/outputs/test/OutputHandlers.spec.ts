@@ -489,6 +489,73 @@ describe("OutputHandlers.ts tests", () => {
       assert.strictEqual(outputList.updateOutputAsync.firstCall.args[0].deviceZoneId, 3);
     });
 
+    const existingHostedOutput = (): SDBOutput => ({
+      ...existingZonedOutput(),
+      model: Models.ESP32_PCA9685,
+      subcontrollerId: 7,
+      pin: "2",
+    });
+
+    it("should keep the host and pin when they are not sent", async () => {
+      sinon.stub(outputList, "outputData").value({ 1: existingHostedOutput() });
+
+      const success = await updateAsync(updateRequest({ name: "renamed" }), mockResponse);
+
+      assert.equal(success.statusCode, 200);
+      const updated = outputList.updateOutputAsync.firstCall.args[0];
+      assert.strictEqual(updated.subcontrollerId, 7);
+      assert.strictEqual(updated.pin, "2");
+    });
+
+    it("should clear the host when null is sent", async () => {
+      sinon.stub(outputList, "outputData").value({ 1: existingHostedOutput() });
+
+      const success = (await updateAsync(
+        updateRequest({ model: Models.PCA9685, subcontrollerId: null }),
+        mockResponse,
+      )) as SuccessResponse;
+
+      assert.equal(success.statusCode, 200);
+      const expected = {
+        ...existingHostedOutput(),
+        model: Models.PCA9685,
+        subcontrollerId: null,
+      };
+      assert.deepEqual(success.content?.data, expected);
+      assert.deepEqual(outputList.updateOutputAsync.firstCall.args[0], expected);
+    });
+
+    it("should return a 400 when a required host or pin is cleared", async () => {
+      const existingOutput = existingHostedOutput();
+      sinon.stub(outputList, "outputData").value({ 1: existingOutput });
+
+      const error = (await updateAsync(
+        updateRequest({ subcontrollerId: null, pin: null }),
+        mockResponse,
+      )) as ErrorResponse;
+
+      assert.equal(error.statusCode, 400);
+      assert.deepEqual(error.error["details"], [
+        "Missing required field: subcontrollerId",
+        "Missing required field: pin",
+      ]);
+      assert.isTrue(outputList.updateOutputAsync.notCalled);
+      assert.deepEqual(existingOutput, existingHostedOutput());
+    });
+
+    it("should return a 400 when the model changes to one that is not supported", async () => {
+      sinon.stub(outputList, "outputData").value({ 1: existingZonedOutput() });
+
+      const error = (await updateAsync(
+        updateRequest({ model: "TRIAC" }),
+        mockResponse,
+      )) as ErrorResponse;
+
+      assert.equal(error.statusCode, 400);
+      assert.match(error.error["details"]![0]!, /^Invalid model: TRIAC\./);
+      assert.isTrue(outputList.updateOutputAsync.notCalled);
+    });
+
     it("should keep the failsafe value when it is not sent, and set null or a new value", async () => {
       sinon
         .stub(outputList, "outputData")

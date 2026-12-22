@@ -156,6 +156,11 @@ class SensorList {
       const promises = [];
       for (const sensor of sensorsFromDatabase) {
         let sensorChanges = false;
+        // A sensor's class follows its model, so a changed model needs a new instance.
+        const existingSensor = this.#sensors[sensor.id];
+        if (existingSensor && existingSensor.model !== sensor.model) {
+          await this.#disposeSensorAsync(existingSensor);
+        }
         const key = Object.keys(this.#sensors).find((key) => key === sensor.id.toString());
         //Update if it exists
         if (key && this.#sensors[key]) {
