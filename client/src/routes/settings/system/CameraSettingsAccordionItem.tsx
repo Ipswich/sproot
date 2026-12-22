@@ -47,7 +47,7 @@ import {
   testCameraLatestImageAsync,
   updateCameraSettingsAsync,
 } from "../../../requests/camera";
-import { getApplicationSettingsAsync } from "../../../requests/system";
+import { applicationSettingsQuery } from "../../../requests/system";
 import { useSolarLunarTimes } from "../../automations/Conditions/ConditionTypes/useSolarLunarTimes";
 import type { SolarLunarTimesMap } from "../../automations/Conditions/ConditionTypes/useSolarLunarTimes";
 
@@ -313,18 +313,15 @@ export default function CameraSettingsAccordionItem() {
     refetchInterval: 60000,
   });
 
-  const applicationSettingsQuery = useQuery({
-    queryKey: ["applicationSettings"],
-    queryFn: () => getApplicationSettingsAsync(),
-  });
+  const { data: applicationSettings } = useQuery(applicationSettingsQuery);
 
   const hasDynamicTimeSupport =
-    typeof applicationSettingsQuery.data?.["system.latitude"] === "string" &&
-    typeof applicationSettingsQuery.data?.["system.longitude"] === "string";
+    typeof applicationSettings?.["system.latitude"] === "string" &&
+    typeof applicationSettings?.["system.longitude"] === "string";
 
   const solarLunarTimes = useSolarLunarTimes(
-    applicationSettingsQuery.data?.["system.latitude"] ?? null,
-    applicationSettingsQuery.data?.["system.longitude"] ?? null,
+    applicationSettings?.["system.latitude"] ?? null,
+    applicationSettings?.["system.longitude"] ?? null,
   );
 
   useEffect(() => {

@@ -39,7 +39,9 @@ router.get("/backups/download/:fileName", async (req: Request, res: Response) =>
 });
 
 router.post("/backups/restore", async (req: Request, res: Response) => {
-  await systemBackupRestoreHandlerAsync(req, res);
+  const response = await systemBackupRestoreHandlerAsync(req, res);
+
+  res.status(response.statusCode).json(response);
   return;
 });
 

@@ -183,6 +183,19 @@ describe("API Tests", function () {
           });
         });
       });
+      describe("restore", async () => {
+        describe("POST", async () => {
+          it("should return 400 for a file that is not a backup", async () => {
+            const response = await request(server)
+              .post("/api/v2/system/backups/restore")
+              .set("Content-Type", "application/octet-stream")
+              .send(Buffer.from("not a backup"))
+              .expect(400);
+            validateMiddlewareValues(response);
+            assert.match(response.body["error"].details[0], /^Invalid backup file: /);
+          });
+        });
+      });
       describe("download", async () => {
         describe("GET", async () => {
           it("should return 200 and the backup file", async () => {

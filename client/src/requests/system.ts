@@ -1,9 +1,6 @@
 import { SystemStatus } from "@sproot/system/SystemStatus";
-import {
-  SuccessResponse,
-  ErrorResponse,
-} from "@sproot/common/api/v2/Responses";
-import { SERVER_URL, readDataAsync, requestAsync } from "./api";
+import { queryOptions } from "@tanstack/react-query";
+import { SERVER_URL, requestAsync } from "./api";
 
 export type SystemLogEvent = {
   timestamp: string;
@@ -31,15 +28,7 @@ export function getSystemLogStreamUrl(): string {
 }
 
 export async function powerOffAsync(): Promise<void> {
-  const response = await fetch(`${SERVER_URL}/api/v2/system/power-off`, {
-    method: "POST",
-    headers: {},
-    mode: "cors",
-    // credentials: "include",
-  });
-  if (!response.ok) {
-    console.error(`Error powering off: ${response}`);
-  }
+  await requestAsync("POST", "/system/power-off", "Error restarting");
 }
 
 export async function pingAsync(): Promise<boolean> {
@@ -57,16 +46,11 @@ export async function pingAsync(): Promise<boolean> {
 }
 
 export async function getSystemStatusAsync(): Promise<SystemStatus> {
-  const response = await fetch(`${SERVER_URL}/api/v2/system/status`, {
-    method: "GET",
-    headers: {},
-    mode: "cors",
-    // credentials: "include",
-  });
-  if (!response.ok) {
-    console.error(`Error fetching camera settings: ${response}`);
-  }
-  return readDataAsync(response);
+  return requestAsync(
+    "GET",
+    "/system/status",
+    "Error fetching the system status",
+  );
 }
 
 export async function getApplicationSettingsAsync(): Promise<ApplicationSettings> {
@@ -77,6 +61,11 @@ export async function getApplicationSettingsAsync(): Promise<ApplicationSettings
   );
   return settings ?? {};
 }
+
+export const applicationSettingsQuery = queryOptions({
+  queryKey: ["applicationSettings"],
+  queryFn: () => getApplicationSettingsAsync(),
+});
 
 export async function patchApplicationSettingsAsync(
   settings: ApplicationSettings,
@@ -91,91 +80,42 @@ export async function patchApplicationSettingsAsync(
 }
 
 export async function getBackupsListAsync(): Promise<string[]> {
-  const response = await fetch(`${SERVER_URL}/api/v2/system/backups`, {
-    method: "GET",
-    headers: {},
-    mode: "cors",
-    // credentials: "include",
-  });
-  if (!response.ok) {
-    console.error(`Error fetching backups list: ${response}`);
-  }
-  return readDataAsync(response);
+  return requestAsync("GET", "/system/backups", "Error fetching the backups");
 }
 
-export async function downloadBackupAsync(
-  fileName: string,
-): Promise<{ success: boolean }> {
-  const downloadUrl = `${SERVER_URL}/api/v2/system/backups/download/${fileName}`;
-  try {
-    // Open in a hidden iframe to prevent opening a new tab
-    const iframe = document.createElement("iframe");
-    iframe.style.display = "none";
-    document.body.appendChild(iframe);
-
-    // Set the source to the download URL
-    iframe.src = downloadUrl;
-
-    // Clean up after a short delay to ensure download starts
-    setTimeout(() => {
-      document.body.removeChild(iframe);
-    }, 5000);
-
-    return { success: true };
-  } catch (e) {
-    console.error(`Error downloading timelapse archive:`, e);
-    throw e;
-  }
+/** Starts the download in a hidden frame, so that no tab is opened for it. */
+export function downloadBackup(fileName: string): void {
+  const iframe = document.createElement("iframe");
+  iframe.style.display = "none";
+  iframe.src = `${SERVER_URL}/api/v2/system/backups/download/${encodeURIComponent(fileName)}`;
+  document.body.appendChild(iframe);
+  setTimeout(() => iframe.remove(), 5000);
 }
 
-export async function uploadAndRestoreBackupAsync(
-  file: File,
-): Promise<SuccessResponse | ErrorResponse> {
-  const response = await fetch(`${SERVER_URL}/api/v2/system/backups/restore`, {
-    method: "POST",
-    body: file,
-    headers: {
-      "Content-Type": "application/octet-stream",
-    },
-    mode: "cors",
-    // credentials: "include",
-  });
-  const json = await response.json();
-  if (!response.ok) {
-    console.error(`Error uploading and restoring backup: ${response}`);
-    return json as ErrorResponse;
-  }
-  return json as SuccessResponse;
+/** Uploads a backup. The server restarts to restore it when the file is valid. */
+export async function uploadAndRestoreBackupAsync(file: File): Promise<void> {
+  await requestAsync(
+    "POST",
+    "/system/backups/restore",
+    "Error restoring the backup",
+    file,
+  );
 }
 
 export async function createBackupAsync(): Promise<void> {
-  const response = await fetch(`${SERVER_URL}/api/v2/system/backups/create`, {
-    method: "POST",
-    headers: {},
-    mode: "cors",
-    // credentials: "include",
-  });
-  if (!response.ok) {
-    console.error(`Error creating backup: ${response}`);
-  }
-  const result = (await response.json()) as SuccessResponse<void>;
-  return result.content?.data;
+  await requestAsync(
+    "POST",
+    "/system/backups/create",
+    "Error creating a backup",
+  );
 }
 
 export async function getBackupCreationStatusAsync(): Promise<{
   isGeneratingBackup: boolean;
 }> {
-  const response = await fetch(
-    `${SERVER_URL}/api/v2/system/backups/create/status`,
-    {
-      method: "GET",
-      headers: {},
-      mode: "cors",
-      // credentials: "include",
-    },
+  return requestAsync(
+    "GET",
+    "/system/backups/create/status",
+    "Error fetching the backup status",
   );
-  if (!response.ok) {
-    console.error(`Error fetching backup creation status: ${response}`);
-  }
-  return readDataAsync(response);
 }
