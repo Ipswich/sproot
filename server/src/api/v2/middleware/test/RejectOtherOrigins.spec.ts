@@ -23,9 +23,13 @@ describe("rejectOtherOrigins", () => {
     await request(app).post("/").set("Origin", "null").expect(403);
   });
 
-  it("allows changes with the request header or an Authorization header", async () => {
+  it("allows changes with the request header or a bearer token", async () => {
     await request(app).post("/").set("Origin", ORIGIN).set("X-Sproot-Request", "1").expect(204);
     await request(app).post("/").set("Origin", ORIGIN).set("Authorization", "Bearer a").expect(204);
+  });
+
+  it("rejects a change with Basic credentials, which browsers add by themselves", async () => {
+    await request(app).post("/").set("Origin", ORIGIN).set("Authorization", "Basic a").expect(403);
   });
 
   it("allows reads, and changes from clients that are not browsers", async () => {

@@ -50,12 +50,20 @@ describe("authenticateMiddleware", () => {
     await request(app).get("/").set("Authorization", "Bearer abc").expect(401);
   });
 
-  it("does not fall back to the cookie when the Authorization header is malformed", async () => {
+  it("does not fall back to the cookie when the bearer token is malformed", async () => {
     await request(app)
       .get("/")
-      .set("Authorization", "Basic abc")
+      .set("Authorization", "Bearer")
       .set("Cookie", "sproot_session=abc")
       .expect(401);
+  });
+
+  it("uses the cookie when a proxy adds its own Basic credentials", async () => {
+    const withBoth = (test: request.Test) =>
+      test.set("Authorization", "Basic abc").set("Cookie", "sproot_session=abc");
+    await withBoth(request(app).get("/")).expect(200);
+    await withBoth(request(app).post("/")).expect(403);
+    await withBoth(request(app).post("/")).set("X-Sproot-Request", "1").expect(200);
   });
 
   it("accepts a bearer token for changes without the request header, and never extends it", async () => {

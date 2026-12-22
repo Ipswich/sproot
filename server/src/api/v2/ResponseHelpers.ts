@@ -27,6 +27,20 @@ export function notFound(req: Request, res: Response, detail: string): ErrorResp
   return error(req, res, 404, "Not Found", [detail]);
 }
 
+/** A 429 that says how long to wait, in the message and in the Retry-After header. */
+export function tooManyRequests(
+  req: Request,
+  res: Response,
+  message: string,
+  retryAfterSeconds: number,
+): ErrorResponse {
+  res.setHeader("Retry-After", String(retryAfterSeconds));
+  const minutes = Math.ceil(retryAfterSeconds / 60);
+  return error(req, res, 429, "Too Many Requests", [
+    `${message} Try again in ${minutes} ${minutes === 1 ? "minute" : "minutes"}.`,
+  ]);
+}
+
 /** A 503 for a failure reading or writing the database, with `message` before the error's own. */
 export function serviceUnavailable(
   req: Request,

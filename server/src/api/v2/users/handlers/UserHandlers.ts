@@ -6,7 +6,14 @@ import type { LoginRateLimiter } from "../../../../authentication/LoginRateLimit
 import { LastAdminError, UserService } from "../../../../authentication/UserService";
 import { UsernameTakenError } from "../../../../database/repositories/users/IUsersRepository";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
-import { badRequest, error, notFound, serviceUnavailable, success } from "../../ResponseHelpers";
+import {
+  badRequest,
+  error,
+  notFound,
+  serviceUnavailable,
+  success,
+  tooManyRequests,
+} from "../../ResponseHelpers";
 import { passwordError, validateNewUser, validateUserChanges } from "./UserValidation";
 
 export async function getAllAsync(
@@ -131,8 +138,7 @@ export async function changeOwnPasswordAsync(
   const limiterKey = `user:${id}`;
   const retryAfterSeconds = limiter.tryAcquire(limiterKey, username);
   if (retryAfterSeconds > 0) {
-    res.setHeader("Retry-After", String(retryAfterSeconds));
-    return error(req, res, 429, "Too Many Requests", ["Too many attempts. Try again later."]);
+    return tooManyRequests(req, res, "Too many attempts.", retryAfterSeconds);
   }
   try {
     const changed = await userService(req).changeOwnPasswordAsync(

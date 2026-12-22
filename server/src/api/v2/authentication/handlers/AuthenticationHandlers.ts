@@ -9,7 +9,7 @@ import type {
 import type { LoginRateLimiter } from "../../../../authentication/LoginRateLimiter";
 import { recordLoginAttempt } from "../../../../telemetry/Metrics";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
-import { badRequest, error, success } from "../../ResponseHelpers";
+import { badRequest, error, success, tooManyRequests } from "../../ResponseHelpers";
 import { clearSessionCookie, readSessionToken, setSessionCookie } from "../SessionToken";
 
 /** Logs in for a browser: the token is only in the cookie, out of reach of scripts on the page. */
@@ -118,10 +118,7 @@ async function startSessionAsync(
   const retryAfterSeconds = limiter.tryAcquire(address, username as string);
   if (retryAfterSeconds > 0) {
     recordLoginAttempt("rate_limited");
-    response.setHeader("Retry-After", String(retryAfterSeconds));
-    return error(request, response, 429, "Too Many Requests", [
-      "Too many login attempts. Try again later.",
-    ]);
+    return tooManyRequests(request, response, "Too many login attempts.", retryAfterSeconds);
   }
 
   let session: NewSession | null;

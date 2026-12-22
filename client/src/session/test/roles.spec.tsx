@@ -14,6 +14,7 @@ import OutputSettings from "../../routes/settings/outputs/OutputSettings";
 import SensorSettings from "../../routes/settings/sensors/SensorSettings";
 import SubcontrollerSettings from "../../routes/settings/subcontrollers/SubcontrollerSettings";
 import SystemSettings from "../../routes/settings/system/SystemSettings";
+import UserSettings from "../../routes/settings/users/UserSettings";
 import { getNavbarItems } from "../../shell/Pages";
 import { stubApi } from "../../test/api";
 import { testOutput } from "../../test/outputs";
@@ -191,5 +192,11 @@ describe("the users page", () => {
       );
     expect(links(true)).toContain("/settings/users");
     expect(links(false)).not.toContain("/settings/users");
+  });
+
+  it("offers an operator nothing", async () => {
+    renderWithProviders(<UserSettings />, sessionOf("operator"));
+    await screen.findByRole("alert");
+    expect(button("Add user")).toBeNull();
   });
 });

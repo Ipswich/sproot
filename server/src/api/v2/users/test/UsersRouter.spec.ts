@@ -168,7 +168,9 @@ describe("UsersRouter", () => {
       const response = await put().expect(400);
       assert.deepEqual(response.body.error.details, ["The current password is wrong."]);
       await put().expect(400);
-      assert.equal((await put().expect(429)).headers["retry-after"], "60");
+      const limited = await put().expect(429);
+      assert.equal(limited.headers["retry-after"], "60");
+      assert.deepEqual(limited.body.error.details, ["Too many attempts. Try again in 1 minute."]);
     });
   });
 

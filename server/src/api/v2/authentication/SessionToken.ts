@@ -10,11 +10,18 @@ export const COOKIE_NAME = "sproot_session";
 
 export type SessionToken = { token: string; source: "bearer" | "cookie" };
 
-/** Reads the session token from the Authorization header, or from the cookie when there is no header. */
+/** Whether the request has a bearer token. Browsers never add one by themselves, unlike Basic credentials. */
+export function hasBearerToken(request: Request): boolean {
+  return /^Bearer(\s|$)/i.test(request.headers.authorization ?? "");
+}
+
+/**
+ * Reads the session token from a bearer token, or else from the cookie. Other kinds of Authorization
+ * header are ignored, since they can be for a proxy in front of Sproot.
+ */
 export function readSessionToken(request: Request): SessionToken | null {
-  const authorization = request.headers.authorization;
-  if (authorization !== undefined) {
-    const token = /^Bearer +(\S+)$/i.exec(authorization)?.[1];
+  if (hasBearerToken(request)) {
+    const token = /^Bearer +(\S+)$/i.exec(request.headers.authorization!)?.[1];
     return token ? { token, source: "bearer" } : null;
   }
   const token: unknown = request.cookies?.[cookieName(request)];
