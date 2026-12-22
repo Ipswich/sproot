@@ -2667,6 +2667,265 @@
     },
     {
       "type": "row",
+      "title": "Child processes",
+      "id": 55,
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 137
+      },
+      "panels": []
+    },
+    {
+      "type": "timeseries",
+      "title": "CPU used by the server and its tools",
+      "description": "CPU cores in use by the server itself and by the programs it runs: ffmpeg for timelapse videos, tar for timelapse downloads, and pg_dump, pg_restore and psql for backups and restores. 1 is one core fully busy.",
+      "id": 56,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 138
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum(rate(process_cpu_time_seconds_total{job=~\"$service\"}[$__rate_interval]))",
+          "legendFormat": "server",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (sproot_child_process_command) (((sproot_child_process_cpu_time_seconds_total{job=~\"$service\"} - last_over_time(sproot_child_process_cpu_time_seconds_total{job=~\"$service\"}[1h] offset $__interval)) >= 0) or sproot_child_process_cpu_time_seconds_total{job=~\"$service\"}) / ($__interval_ms / 1000)",
+          "legendFormat": "{{sproot_child_process_command}}",
+          "refId": "B"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Tool memory",
+      "description": "The most memory each program the server runs used in each minute, next to Sproot memory, which covers only the server itself. A run shorter than a second may show no memory.",
+      "id": 57,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 138
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (sproot_child_process_command) (sproot_child_process_memory_usage_bytes{job=~\"$service\"})",
+          "legendFormat": "{{sproot_child_process_command}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Tool runs",
+      "description": "Runs of each program that finished in each interval. cancelled means Sproot stopped it, such as when a download was closed.",
+      "id": 58,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 146
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 60,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (sproot_child_process_command, sproot_outcome) (((sproot_child_process_run_duration_seconds_count{job=~\"$service\"} - last_over_time(sproot_child_process_run_duration_seconds_count{job=~\"$service\"}[1h] offset $__interval)) >= 0) or sproot_child_process_run_duration_seconds_count{job=~\"$service\"})",
+          "legendFormat": "{{sproot_child_process_command}} {{sproot_outcome}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Tool run time",
+      "description": "Average time taken by the runs of each program that finished in each interval.",
+      "id": 59,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 146
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "drawStyle": "points",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "always",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "pointSize": 6
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (sproot_child_process_command) (((sproot_child_process_run_duration_seconds_sum{job=~\"$service\"} - last_over_time(sproot_child_process_run_duration_seconds_sum{job=~\"$service\"}[1h] offset $__interval)) >= 0) or sproot_child_process_run_duration_seconds_sum{job=~\"$service\"}) / (sum by (sproot_child_process_command) (((sproot_child_process_run_duration_seconds_count{job=~\"$service\"} - last_over_time(sproot_child_process_run_duration_seconds_count{job=~\"$service\"}[1h] offset $__interval)) >= 0) or sproot_child_process_run_duration_seconds_count{job=~\"$service\"}) > 0)",
+          "legendFormat": "{{sproot_child_process_command}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "type": "row",
       "title": "Node.js runtime",
       "id": 37,
       "collapsed": false,
@@ -2674,7 +2933,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 137
+        "y": 154
       },
       "panels": []
     },
@@ -2691,7 +2950,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 138
+        "y": 155
       },
       "fieldConfig": {
         "defaults": {
@@ -2758,7 +3017,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 138
+        "y": 155
       },
       "fieldConfig": {
         "defaults": {
@@ -2817,7 +3076,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 146
+        "y": 163
       },
       "fieldConfig": {
         "defaults": {
@@ -2875,7 +3134,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 146
+        "y": 163
       },
       "fieldConfig": {
         "defaults": {
@@ -2929,7 +3188,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 154
+        "y": 171
       },
       "panels": []
     },
@@ -2946,7 +3205,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 155
+        "y": 172
       },
       "fieldConfig": {
         "defaults": {

@@ -17,6 +17,7 @@ import fs from "node:fs";
 import { spawn } from "node:child_process";
 import { pipeline } from "node:stream/promises";
 import * as winston from "winston";
+import { trackChildProcess } from "../../../telemetry/ChildProcesses";
 import { dbToIso } from "../../../utils/dateUtils";
 import { WorkShareStream } from "../../../utils/WorkShareStream";
 import { formatOutputDataQueryRows, formatSensorDataQueryRows } from "../../databaseQueryUtils";
@@ -403,21 +404,24 @@ export abstract class BaseKnexRepository {
         "\n" +
         sqlTemplate;
 
-      const psql = spawn(
+      const psql = trackChildProcess(
         "psql",
-        [
-          `--host=${host}`,
-          `--port=${port}`,
-          `--username=${user}`,
-          targetDatabase ? `--dbname=${targetDatabase}` : "--dbname=postgres",
-          "--set=ON_ERROR_STOP=on",
-          "--no-psqlrc",
-          "-f",
-          "-",
-        ],
-        {
-          env: this.buildPostgresToolEnv(password),
-        },
+        spawn(
+          "psql",
+          [
+            `--host=${host}`,
+            `--port=${port}`,
+            `--username=${user}`,
+            targetDatabase ? `--dbname=${targetDatabase}` : "--dbname=postgres",
+            "--set=ON_ERROR_STOP=on",
+            "--no-psqlrc",
+            "-f",
+            "-",
+          ],
+          {
+            env: this.buildPostgresToolEnv(password),
+          },
+        ),
       );
 
       const stderrChunks: string[] = [];
@@ -479,25 +483,28 @@ export abstract class BaseKnexRepository {
     outputFile: string,
     logger: winston.Logger,
   ): Promise<void> {
-    const dump = spawn(
-      "nice",
-      [
-        "-n",
-        "19",
-        "pg_dump",
-        `--host=${host}`,
-        `--port=${port}`,
-        `--username=${user}`,
-        "--format=custom",
-        "--compress=zstd:3",
-        "--no-owner",
-        "--no-privileges",
-        this.connection.client.database(),
-      ],
-      {
-        env: this.buildPostgresToolEnv(password),
-        stdio: ["ignore", "pipe", "pipe"],
-      },
+    const dump = trackChildProcess(
+      "pg_dump",
+      spawn(
+        "nice",
+        [
+          "-n",
+          "19",
+          "pg_dump",
+          `--host=${host}`,
+          `--port=${port}`,
+          `--username=${user}`,
+          "--format=custom",
+          "--compress=zstd:3",
+          "--no-owner",
+          "--no-privileges",
+          this.connection.client.database(),
+        ],
+        {
+          env: this.buildPostgresToolEnv(password),
+          stdio: ["ignore", "pipe", "pipe"],
+        },
+      ),
     );
 
     const stderrChunks: string[] = [];
@@ -613,24 +620,27 @@ export abstract class BaseKnexRepository {
     logger: winston.Logger,
   ): Promise<void> {
     return new Promise((resolve, reject) => {
-      const pgRestore = spawn(
+      const pgRestore = trackChildProcess(
         "pg_restore",
-        [
-          `--host=${host}`,
-          `--port=${port}`,
-          `--username=${user}`,
-          `--dbname=${databaseName}`,
-          "--clean",
-          "--if-exists",
-          "--no-owner",
-          "--no-privileges",
-          "--single-transaction",
-          "--exit-on-error",
-          archiveFile,
-        ],
-        {
-          env: this.buildPostgresToolEnv(password),
-        },
+        spawn(
+          "pg_restore",
+          [
+            `--host=${host}`,
+            `--port=${port}`,
+            `--username=${user}`,
+            `--dbname=${databaseName}`,
+            "--clean",
+            "--if-exists",
+            "--no-owner",
+            "--no-privileges",
+            "--single-transaction",
+            "--exit-on-error",
+            archiveFile,
+          ],
+          {
+            env: this.buildPostgresToolEnv(password),
+          },
+        ),
       );
 
       const stderrChunks: string[] = [];
@@ -678,10 +688,13 @@ export abstract class BaseKnexRepository {
 
     await new Promise<void>((resolve, reject) => {
       const stderrChunks: string[] = [];
-      const pgRestore = spawn("pg_restore", ["--list", archiveFile], {
-        env: this.buildPostgresToolEnv(),
-        stdio: ["ignore", "ignore", "pipe"],
-      });
+      const pgRestore = trackChildProcess(
+        "pg_restore",
+        spawn("pg_restore", ["--list", archiveFile], {
+          env: this.buildPostgresToolEnv(),
+          stdio: ["ignore", "ignore", "pipe"],
+        }),
+      );
 
       pgRestore.stderr.on("data", (d) => {
         const chunk = d.toString();

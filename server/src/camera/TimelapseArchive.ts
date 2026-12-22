@@ -12,6 +12,7 @@ import {
   getCameraTimelapseDirectory,
 } from "./CameraPaths";
 import TimelapseStorage from "./TimelapseStorage";
+import { trackChildProcess } from "../telemetry/ChildProcesses";
 
 /** Inclusive YYYY-MM-DD days, as named by `TimelapseStorage`. A missing bound is open. */
 export type TimelapseDateRange = { from?: string; to?: string };
@@ -104,16 +105,20 @@ class TimelapseArchive {
   }
 
   async #startTarAsync(images: string[]): Promise<Readable> {
-    const tar: ChildProcessByStdio<Writable, Readable, Readable> = spawn(
-      "nice",
-      [
-        ...["-n", "19", "ionice", "-c", "3"],
-        ...["tar", "--create", "--file=-", FLATTEN_DAYS],
-        ...["-C", path.resolve(TIMELAPSE_RESOURCES), "."],
-        ...["-C", path.resolve(getCameraTimelapseDirectory(this.#cameraId))],
-        ...["--null", "--files-from=-"],
-      ],
-      { stdio: ["pipe", "pipe", "pipe"] },
+    const tar: ChildProcessByStdio<Writable, Readable, Readable> = trackChildProcess(
+      "tar",
+      spawn(
+        "nice",
+        [
+          ...["-n", "19", "ionice", "-c", "3"],
+          ...["tar", "--create", "--file=-", FLATTEN_DAYS],
+          ...["-C", path.resolve(TIMELAPSE_RESOURCES), "."],
+          ...["-C", path.resolve(getCameraTimelapseDirectory(this.#cameraId))],
+          ...["--null", "--files-from=-"],
+        ],
+        { stdio: ["pipe", "pipe", "pipe"] },
+      ),
+      [0, TAR_FILE_CHANGED_EXIT_CODE],
     );
     // A tar that exits early closes its input. Its exit code reports the failure.
     tar.stdin.on("error", () => {});

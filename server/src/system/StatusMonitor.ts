@@ -7,6 +7,7 @@ import { Backups } from "./Backups";
 import { CameraManager } from "../camera/CameraManager";
 import { Knex } from "knex";
 import { Pool as TarnPool } from "tarn";
+import { observeChildProcessMemory } from "../telemetry/ChildProcesses";
 import { FilesystemUsage, observeSystemStatus } from "../telemetry/SystemMetrics";
 
 const statfsAsync = promisify(statfs);
@@ -38,7 +39,8 @@ export class SystemStatusMonitor implements Disposable {
     this.#cameraManager = cameraManager;
     this.#systemRepository = systemRepository;
     this.#knexConnection = knexConnection;
-    this.#stopObservingMetrics = observeSystemStatus({
+    const stopObservingChildProcesses = observeChildProcessMemory();
+    const stopObservingStatus = observeSystemStatus({
       getDatabaseSizeBytesAsync: async () =>
         (await systemRepository.getDatabaseSizeAsync()) * BYTES_PER_MEBIBYTE,
       getDatabaseJobRunsAsync: () => systemRepository.getDatabaseJobRunsAsync(),
@@ -57,6 +59,10 @@ export class SystemStatusMonitor implements Disposable {
       getLatestBackupAsync: () => Backups.getLatestAsync(),
       getLastBackupGenerationSeconds: () => Backups.lastGenerationSeconds,
     });
+    this.#stopObservingMetrics = () => {
+      stopObservingChildProcesses();
+      stopObservingStatus();
+    };
   }
 
   #getPool(): TarnPool<unknown> {
