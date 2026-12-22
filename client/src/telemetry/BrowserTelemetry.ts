@@ -32,6 +32,7 @@ import {
   SprootTelemetryConfig,
   TRACES_PATH,
 } from "./TelemetryConfig";
+import { createUrlTemplateSpanProcessor } from "./UrlTemplate";
 
 export const SERVICE_NAME = "sproot-client";
 export const WEB_VITAL_SPAN = "browser.web_vital";
@@ -137,6 +138,7 @@ export async function startBrowserTelemetryAsync(
     resource: createResource(config),
     spanProcessors: [
       createSessionSpanProcessor(sessionManager),
+      createUrlTemplateSpanProcessor(),
       new BatchSpanProcessor({
         exporter: new OTLPTraceExporter({
           url: new URL(TRACES_PATH, window.location.origin).href,
