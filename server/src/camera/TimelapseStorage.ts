@@ -79,8 +79,8 @@ class TimelapseStorage {
   }
 
   /**
-   * Removes each day whose last image is past the retention period, then the oldest days until the
-   * rest fit the size limit. The newest day is only trimmed, oldest image first, when it is over the
+   * Removes each day whose last image is past the retention period or that never got one, then the
+   * oldest days until the rest fit the size limit. The newest day is only trimmed, oldest image first, when it is over the
    * size limit by itself.
    */
   async applyRetentionAsync(
@@ -99,7 +99,8 @@ class TimelapseStorage {
       const lastImage = day.images.at(-1);
       const isExpired =
         retentionDays > 0 && lastImage !== undefined && lastImage.stats.mtime < cutoff;
-      if (isExpired || (day !== newestDay && isOversized())) {
+      const isEmpty = lastImage === undefined;
+      if (isExpired || (day !== newestDay && (isEmpty || isOversized()))) {
         await this.#removeDayAsync(day);
         this.#logger.debug(`Removed timelapse images for ${path.basename(day.directory)}`, {
           "sproot.camera.id": this.#cameraId,

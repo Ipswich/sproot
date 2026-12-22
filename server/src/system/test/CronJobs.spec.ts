@@ -6,6 +6,7 @@ import {
   createAutomationsCronJob,
   createBackupCronJob,
   createDatabaseUpdateCronJob,
+  createCameraMaintenanceCronJob,
   createHistoryPurgeCronJob,
   createNotificationDeliveryCronJob,
   createNotificationHeartbeatCronJob,
@@ -16,6 +17,7 @@ import type { INotificationDeliveriesRepository } from "../../database/repositor
 import { HeartbeatSender } from "../../notifications/Heartbeat";
 import { NotificationDeliveryWorker } from "../../notifications/NotificationDeliveryWorker";
 import { Backups } from "../Backups";
+import { CameraManager } from "../../camera/CameraManager";
 import { HistoryPurgeService } from "../../history/HistoryPurgeService";
 import { SensorList } from "../../sensors/list/SensorList";
 import { OutputList } from "../../outputs/list/OutputList";
@@ -371,6 +373,34 @@ describe("CronJobs", () => {
 
       assert.isTrue(episodes.purgeClosedAsync.calledOnceWith("90 days"));
       assert.isTrue(deliveries.purgeAsync.calledOnce);
+    });
+  });
+
+  describe("createCameraMaintenanceCronJob", () => {
+    it("runs every hour, and records and logs a failure", async () => {
+      const telemetry = new InMemoryTelemetry();
+      telemetry.register();
+      const clock = sinon.useFakeTimers({ now: new Date("2026-01-01T00:59:00Z") });
+      const logger = { warn: sinon.stub(), error: sinon.stub() };
+      const runScheduledMaintenanceAsync = sinon.stub().rejects(new Error("disk error"));
+      try {
+        const job = createCameraMaintenanceCronJob(
+          { runScheduledMaintenanceAsync } as unknown as CameraManager,
+          logger as unknown as winston.Logger,
+        );
+
+        await clock.tickAsync(59_999);
+        assert.isTrue(runScheduledMaintenanceAsync.notCalled);
+        await clock.tickAsync(1);
+        await job.stop();
+
+        assert.isTrue(runScheduledMaintenanceAsync.calledOnce);
+        assert.isTrue(logger.error.calledOnceWith("Exception in camera maintenance loop"));
+      } finally {
+        clock.restore();
+        sinon.restore();
+        await telemetry.unregisterAsync();
+      }
     });
   });
 

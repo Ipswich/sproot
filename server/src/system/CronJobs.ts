@@ -8,6 +8,7 @@ import { ISystemRepository } from "../database/repositories/system/ISystemReposi
 import { ISettingsRepository } from "../database/settings/ISettingsRepository";
 import { SETTINGS } from "../database/settings/SettingsSchema";
 import { AutomationService } from "../automation/AutomationService";
+import { CameraManager } from "../camera/CameraManager";
 import { HistoryPurgeService } from "../history/HistoryPurgeService";
 import type { INotificationEpisodesRepository } from "../database/repositories/notifications/INotificationEpisodesRepository";
 import type { INotificationDeliveriesRepository } from "../database/repositories/notifications/INotificationDeliveriesRepository";
@@ -141,6 +142,18 @@ export function createBackupCronJob(
 
 /** Second 15 of every minute, away from the readings write at second 0. */
 const HISTORY_PURGE_SCHEDULE = "15 * * * * *";
+
+export function createCameraMaintenanceCronJob(
+  cameraManager: CameraManager,
+  logger: winston.Logger,
+) {
+  return createTracedCronJob(logger, {
+    job: "camera-maintenance",
+    label: "Camera maintenance",
+    schedule: Constants.CRON.EVERY_HOUR,
+    runAsync: () => cameraManager.runScheduledMaintenanceAsync(),
+  });
+}
 
 export function createHistoryPurgeCronJob(
   historyPurgeService: HistoryPurgeService,

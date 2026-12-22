@@ -8,6 +8,7 @@ import type { SinonFakeTimers } from "sinon";
 import winston from "winston";
 import { CameraManager } from "../CameraManager";
 import ImageCapture from "../ImageCapture";
+import CameraFileCleanup from "../CameraFileCleanup";
 import { SDBCameraSettings } from "@sproot/database/SDBCameraSettings";
 import { ICameraRepository } from "../../database/repositories/camera/ICameraRepository";
 import { MemoryEventBus } from "../../eventbus/MemoryEventBus";
@@ -20,6 +21,9 @@ describe("CameraManager", () => {
   let clock: SinonFakeTimers | null;
   let logger: winston.Logger;
   let createdManagers: CameraManager[];
+  let discardFiles: sinon.SinonStub;
+  let setAsideFiles: sinon.SinonStub;
+  let cleanUpFiles: sinon.SinonStub;
 
   const cameraSettings: SDBCameraSettings = {
     id: 1,
@@ -82,6 +86,10 @@ describe("CameraManager", () => {
     sandbox.stub(ImageCapture.prototype, "initializeAsync").resolves();
     sandbox.stub(ImageCapture.prototype, "updateTimelapseSettings");
     sandbox.stub(ImageCapture.prototype, "getTimelapseDaysAsync").resolves([]);
+    // The real methods would move or delete the files of cameras in the server's image directory.
+    discardFiles = sandbox.stub(CameraFileCleanup.prototype, "discardAsync").resolves();
+    setAsideFiles = sandbox.stub(CameraFileCleanup.prototype, "setAsideAsync").resolves();
+    cleanUpFiles = sandbox.stub(CameraFileCleanup.prototype, "runAsync").resolves();
   });
 
   afterEach(async () => {
@@ -346,26 +354,162 @@ describe("CameraManager", () => {
     await Promise.resolve();
   });
 
-  it("runs image retention every hour, and when settings change", async () => {
-    clock = sinon.useFakeTimers({
-      now: new Date("2026-01-01T00:58:00.000Z"),
-      shouldAdvanceTime: false,
-      toFake: ["Date", "setTimeout", "clearTimeout", "setInterval", "clearInterval"],
-    });
-    const runImageRetentionAsyncStub = ImageCapture.prototype
-      .runImageRetentionAsync as sinon.SinonStub;
-
-    const { manager } = await createManager([cameraSettings]);
-    runImageRetentionAsyncStub.resetHistory();
-
-    await clock.tickAsync(60 * 1000);
-    assert.equal(runImageRetentionAsyncStub.callCount, 0);
-
-    await clock.tickAsync(60 * 1000);
-    assert.equal(runImageRetentionAsyncStub.callCount, 1);
+  it("runs image retention when settings change, except for a disabled camera", async () => {
+    const retention = ImageCapture.prototype.runImageRetentionAsync as sinon.SinonStub;
+    const { manager } = await createManager([
+      cameraSettings,
+      { ...cameraSettings, id: 2, enabled: false },
+    ]);
+    retention.resetHistory();
 
     await manager.regenerateAsync();
-    assert.equal(runImageRetentionAsyncStub.callCount, 2);
+
+    assert.isTrue(retention.calledOnce);
+  });
+
+  describe("camera files", () => {
+    it("discards a camera's files once it is deleted and disposed", async () => {
+      const dispose = sandbox.spy(ImageCapture.prototype, Symbol.dispose as never);
+      const settings = [cameraSettings];
+      const { manager, cameraRepository } = await createManager(settings);
+      (cameraRepository.deleteAsync as sinon.SinonStub).callsFake(async () => {
+        settings.length = 0;
+      });
+
+      assert.isTrue(await manager.deleteCameraSettingsAsync(1));
+
+      assert.isTrue(discardFiles.calledOnceWithExactly(1));
+      assert.isTrue((dispose as sinon.SinonSpy).calledBefore(discardFiles));
+      assert.isFalse(await manager.deleteCameraSettingsAsync(9));
+      assert.isTrue(discardFiles.calledOnce);
+    });
+
+    it("disposes a camera deleted while an earlier change is still being applied", async () => {
+      let settings = [1, 2, 3].map((id) => ({ ...cameraSettings, id }));
+      const { manager, cameraRepository } = await createManager([], {
+        getAllAsync: sandbox.stub().callsFake(async () => settings),
+        getByIdAsync: sandbox
+          .stub()
+          .callsFake(async (id: number) => settings.find((setting) => setting.id === id) ?? null),
+        deleteAsync: sandbox.stub().callsFake(async (id: number) => {
+          settings = settings.filter((setting) => setting.id !== id);
+        }),
+      });
+      const managedWhenDiscarded: number[][] = [];
+      discardFiles.callsFake(async () => {
+        managedWhenDiscarded.push(manager.cameraSettings.map(({ id }) => id));
+      });
+      const { promise: slowLoad, resolve: finishLoad } = createDeferred();
+      const staleSettings = settings.filter(({ id }) => id !== 1);
+      (cameraRepository.getAllAsync as sinon.SinonStub).onSecondCall().callsFake(async () => {
+        await slowLoad;
+        return staleSettings;
+      });
+
+      const first = manager.deleteCameraSettingsAsync(1);
+      await new Promise((resolve) => setImmediate(resolve));
+      const second = manager.deleteCameraSettingsAsync(2);
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.isTrue(discardFiles.notCalled);
+      finishLoad();
+      await Promise.all([first, second]);
+
+      assert.deepEqual(
+        manager.cameraSettings.map(({ id }) => id),
+        [3],
+      );
+      assert.isTrue(discardFiles.calledWithExactly(2));
+      assert.deepEqual(managedWhenDiscarded.at(-1), [3]);
+    });
+
+    it("does not wait for a slow camera to answer before deleting another", async () => {
+      const settings = [cameraSettings, { ...cameraSettings, id: 2 }];
+      const { manager, cameraRepository } = await createManager(settings);
+      const { promise: slowCapture, resolve: finishCapture } = createDeferred();
+      (ImageCapture.prototype.captureLatestImageAsync as sinon.SinonStub).returns(slowCapture);
+      (cameraRepository.deleteAsync as sinon.SinonStub).callsFake(async (id: number) => {
+        settings.splice(
+          settings.findIndex((setting) => setting.id === id),
+          1,
+        );
+      });
+
+      const update = manager.regenerateAsync();
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.isTrue(await manager.deleteCameraSettingsAsync(2));
+
+      assert.isTrue(discardFiles.calledOnceWithExactly(2));
+      finishCapture();
+      await update;
+    });
+
+    it("applies later changes after an update fails", async () => {
+      const { manager, cameraRepository } = await createManager([cameraSettings]);
+      (cameraRepository.getAllAsync as sinon.SinonStub)
+        .onSecondCall()
+        .rejects(new Error("database unavailable"));
+
+      const error = await manager.regenerateAsync().catch((e: Error) => e);
+      assert.instanceOf(error, Error);
+      await manager.regenerateAsync();
+
+      assert.equal((cameraRepository.getAllAsync as sinon.SinonStub).callCount, 3);
+    });
+
+    it("keeps the files when the camera cannot be deleted", async () => {
+      const { manager } = await createManager([cameraSettings], {
+        deleteAsync: sandbox.stub().rejects(new Error("database unavailable")),
+      });
+
+      const error = await manager.deleteCameraSettingsAsync(1).catch((e: Error) => e);
+
+      assert.instanceOf(error, Error);
+      assert.isTrue(discardFiles.notCalled);
+    });
+
+    it("sets aside earlier files before a new camera is loaded", async () => {
+      const { manager, cameraRepository } = await createManager([]);
+      const load = cameraRepository.getAllAsync as sinon.SinonStub;
+      load.resetHistory();
+
+      await manager.addCameraSettingsAsync(cameraSettings);
+
+      assert.isTrue(setAsideFiles.calledOnceWithExactly(2));
+      assert.isTrue(setAsideFiles.calledBefore(load));
+    });
+
+    it("still adds and deletes cameras when their files cannot be moved", async () => {
+      setAsideFiles.rejects(new Error("read-only"));
+      discardFiles.rejects(new Error("read-only"));
+      const errorSpy = sandbox.spy(logger, "error");
+      const { manager } = await createManager([cameraSettings]);
+
+      assert.equal((await manager.addCameraSettingsAsync(cameraSettings)).id, 2);
+      assert.isTrue(await manager.deleteCameraSettingsAsync(1));
+
+      assert.equal(errorSpy.callCount, 2);
+    });
+
+    it("cleans up during scheduled maintenance, keeping the files of disabled cameras", async () => {
+      const { manager } = await createManager([
+        cameraSettings,
+        { ...cameraSettings, id: 2, enabled: false },
+      ]);
+
+      await manager.runScheduledMaintenanceAsync();
+
+      assert.isTrue(cleanUpFiles.calledOnceWithExactly([1, 2]));
+    });
+
+    it("does not clean up when the cameras cannot be read", async () => {
+      const { manager, cameraRepository } = await createManager([cameraSettings]);
+      (cameraRepository.getAllAsync as sinon.SinonStub).rejects(new Error("database unavailable"));
+
+      const error = await manager.runScheduledMaintenanceAsync().catch((e: Error) => e);
+
+      assert.instanceOf(error, Error);
+      assert.isTrue(cleanUpFiles.notCalled);
+    });
   });
 
   describe("timelapse videos", () => {
@@ -460,13 +604,13 @@ describe("CameraManager", () => {
       assert.equal(encode.lastCall.args[0], "2026-01-02");
     });
 
-    it("does not encode for a disabled camera", async () => {
-      const { encode } = stubPendingDays({ 1: ["2026-01-01"] });
+    it("encodes the remaining days of a disabled camera", async () => {
+      const { encoded } = stubPendingDays({ 1: ["2026-01-01"] });
 
       await createManager([{ ...cameraSettings, enabled: false }]);
-      await new Promise((resolve) => setTimeout(resolve, 50));
+      await waitUntilAsync(() => encoded.length === 1);
 
-      assert.equal(encode.callCount, 0);
+      assert.deepEqual(encoded, ["1/2026-01-01"]);
     });
 
     it("warns once and does not encode when ffmpeg is not installed", async () => {

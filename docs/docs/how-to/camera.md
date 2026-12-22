@@ -19,7 +19,9 @@ Sproot can integrate with a Raspberry Pi Camera Module (and other web cameras) f
 
 First, you'll need to make sure you have a Raspberry Pi Camera Module working on your Raspberry Pi. Once that's working, navigate to `Settings -> System` and look for the `Camera Settings` accordion. Update the endpoints with your configuration, turn the `Enable Camera` slider to on, and save your settings. You can also change the name of the camera if you want. Once this is done, click `Save` at the top and you should see `Live View` appear in the nav bar. You can configure additional cameras if you want.
 
-- To disable the camera, just turn move the `Enable Camera` slider to off and click `Save`. To fully remove a camera, click `Delete`.
+- To disable the camera, just move the `Enable Camera` slider to off and click `Save`. Sproot stops taking images, but keeps the timelapse you already have, even past its retention limits. The limits apply again once you turn the camera back on.
+- To fully remove a camera, click `Delete`. This also deletes all of its images and timelapse videos, so download anything you want to keep first.
+- If Sproot finds images that don't belong to any of your cameras, like ones left behind by a camera you deleted in an older version, it removes them after 30 days.
 
 Sproot takes an image once a minute. The default service uses a video quality of `1280x960 @ 30fps` to limit bandwidth and processor usage.
 
@@ -47,7 +49,7 @@ These settings effectively determine how many images will go into an archive (at
   - [System](system-status/#system)
   - [Timelapse](system-status/#timelapse)
 
-There's also a button labeled `Delete All Images` that will delete all of your existing timelapse images. This is useful if you want to start fresh for a new timelapse.
+There's also a button labeled `Clear Timelapse Images` that will delete all of your existing timelapse images. This is useful if you want to start fresh for a new timelapse.
 
 ## Managing your Timelapse
 
@@ -69,4 +71,4 @@ Sproot makes a video for each day shortly after your timelapse's end time, and j
 ### Images
 
 - The archive is put together while it downloads, so it always includes your latest images and doesn't take up any extra storage space. Large archives can take a while to download, so picking a range of dates is a good idea for longer timelapses.
-- Each camera can only have one download running at a time. Old images aren't removed, and `Delete All Images` won't work, until it finishes.
+- Each camera can only have one download running at a time. Old images aren't removed, and `Clear Timelapse Images` won't work, until it finishes.

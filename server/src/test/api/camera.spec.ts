@@ -163,6 +163,31 @@ describe("API Tests", function () {
 
           validateMiddlewareValues(response);
         });
+
+        it("should remove the deleted camera's files", async () => {
+          const settings = await request(server).get("/api/v2/camera/1/settings").expect(200);
+          const { id: _id, ...camera } = settings.body["content"].data;
+          const created = await request(server)
+            .post("/api/v2/camera")
+            .send({ ...camera, enabled: false, name: "Camera With Files" })
+            .expect(201);
+          const id = created.body["content"].data.id;
+          await fs.promises.mkdir(`images/${id}/timelapse/2026-03-01`, { recursive: true });
+          await fs.promises.writeFile(`images/${id}/timelapse/2026-03-01/a.jpg`, "image");
+
+          await request(server).delete(`/api/v2/camera/${id}`).expect(200);
+
+          const getLeftovers = () =>
+            fs.readdirSync("images").filter((n) => n === `${id}` || n.startsWith(`deleted-${id}-`));
+          for (let attempt = 0; attempt < 50 && getLeftovers().length > 0; attempt++) {
+            await new Promise((resolve) => setTimeout(resolve, 20));
+          }
+          assert.isEmpty(getLeftovers());
+        });
+
+        it("should return 404 for a camera that does not exist", async () => {
+          await request(server).delete("/api/v2/camera/999999").expect(404);
+        });
       });
     });
 

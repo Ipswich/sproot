@@ -180,6 +180,16 @@ describe("TimelapseStorage.ts tests", function () {
       assert.deepEqual(listStored(), ["2026-03-02/late.jpg"]);
     });
 
+    it("removes days that never got an image, except the newest", async function () {
+      fs.mkdirSync(path.join(root, "2026-03-01"), { recursive: true });
+      addImage("2026-03-02/a.jpg", new Date());
+      fs.mkdirSync(path.join(root, "2026-03-03"));
+
+      await storage.applyRetentionAsync(Infinity, 0);
+
+      assert.deepEqual(await storage.getDayNamesAsync(), ["2026-03-02", "2026-03-03"]);
+    });
+
     it("removes nothing by age when the retention period is 0", async function () {
       addImage("2020-01-01/a.jpg", new Date(2020, 0, 1));
 
