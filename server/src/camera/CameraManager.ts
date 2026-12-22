@@ -8,6 +8,7 @@ import { CronJob } from "cron";
 import { detachFromTrace } from "../telemetry/Spans";
 import winston from "winston";
 import ImageCapture from "./ImageCapture";
+import { createCameraRequestHeaders } from "./CameraRequestHeaders";
 import { IEventBus } from "../eventbus/IEventBus";
 import { CameraSettingsModifiedEvent } from "../eventbus/events/camera/CameraSettingsModifiedEvent";
 import { Events } from "../eventbus/events/Events";
@@ -150,7 +151,7 @@ class CameraManager {
 
     const captured = await camera.imageCapture.captureLatestImageAsync(
       camera.settings.captureUrl,
-      {},
+      createCameraRequestHeaders(),
     );
     if (!captured) {
       return null;
@@ -208,6 +209,7 @@ class CameraManager {
 
     return fetch(camera.settings.streamUrl, {
       method: "GET",
+      headers: createCameraRequestHeaders(),
     });
   }
 
@@ -219,6 +221,7 @@ class CameraManager {
 
     return fetch(camera.settings.healthUrl, {
       method: "GET",
+      headers: createCameraRequestHeaders(),
     });
   }
 
@@ -330,7 +333,7 @@ class CameraManager {
             await latestImageCapture.captureImageAsync(
               fileName,
               latestSettings.captureUrl,
-              {},
+              createCameraRequestHeaders(),
               directory,
             );
           },
@@ -394,7 +397,7 @@ class CameraManager {
         eligibleCameras.map(async (managedCamera) => {
           await managedCamera.imageCapture.captureLatestImageAsync(
             managedCamera.settings.captureUrl,
-            {},
+            createCameraRequestHeaders(),
           );
           managedCamera.lastLatestImageRefreshAt = now;
         }),

@@ -2,6 +2,7 @@
 x-database-password: &db_password "root"
 x-pgadmin-password: &pgadmin_password "root"
 x-jwt-secret: &jwt_secret "CHANGE ME"
+# Shared by the server and the camera, which checks it when CAMERA_REQUIRE_AUTHENTICATION is "true" below.
 x-interservice-authentication-key: &interservice_authentication_key "CHANGE ME"
 
 # Update these variables to your desired defaults. The username stuff isn't exactly "implemented"
@@ -39,6 +40,8 @@ x-server-environment: &server_env
   DEFAULT_USER_EMAIL: *default_user_email
   DEFAULT_USER_PASSWORD: *default_user_password
   AUTHENTICATION_ENABLED: "false"
+  # Only the gateway calls the server directly. Other computers reach the API through the gateway, on ports 80 and 443.
+  LISTEN_ADDRESS: "127.0.0.1"
   JWT_SECRET: *jwt_secret
   JWT_EXPIRATION: "259200000"
   DATABASE_HOST: "127.0.0.1"
@@ -56,6 +59,8 @@ x-camera-environment: &camera_env
   <<:
     - *base_env
   INTERSERVICE_AUTHENTICATION_KEY: *interservice_authentication_key
+  # When "true", only a Sproot server with the same key can use the camera. When "false", anyone on the network can.
+  CAMERA_REQUIRE_AUTHENTICATION: "false"
   CAMERA_DISABLE_STREAM: "false"
   CAMERA_PORT: "3002"
   CAMERA_VIDEO_RESOLUTION: "1280x960"
@@ -156,6 +161,9 @@ services:
       context: ./
       dockerfile: ./postgres/Dockerfile
     restart: unless-stopped
+    # Listens on loopback only. A command line setting takes precedence over postgresql.conf, so this also applies to an
+    # existing data directory. It replaces the image's own command, which is why it also loads TimescaleDB.
+    command: ["postgres", "-c", "shared_preload_libraries=timescaledb", "-c", "listen_addresses=localhost"]
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: *db_password
@@ -170,7 +178,12 @@ services:
     expose:
       - "5432"
 
+  # Started only on request, with "docker compose up -d pgadmin", and reachable from the network on port 3001.
+  # Postgres accepts any password from this device, which is where pgAdmin connects from, so pgAdmin's own login (server
+  # mode) is what protects the database.
   pgadmin:
+    profiles:
+      - pgadmin
     image: dpage/pgadmin4:9.20.0
     restart: unless-stopped
     depends_on:
@@ -191,7 +204,7 @@ services:
       PGADMIN_DEFAULT_PASSWORD: *pgadmin_password
       PGADMIN_SERVER_JSON_FILE: /tmp/servers.json
       PGADMIN_REPLACE_SERVERS_ON_STARTUP: 'True'
-      PGADMIN_CONFIG_SERVER_MODE: 'False'
+      PGADMIN_CONFIG_SERVER_MODE: 'True'
       PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: 'False'
       PGADMIN_DISABLE_POSTFIX: 'True'
       PGADMIN_CONFIG_ENHANCED_COOKIE_PROTECTION: 'False'
@@ -214,8 +227,8 @@ services:
           }
         }
     volumes:
-      - pgadmin_runtime:/var/lib/pgadmin
+      - pgadmin_data:/var/lib/pgadmin
       - ./pgadmin:/pgadmin:ro
 
 volumes:
-  pgadmin_runtime:
+  pgadmin_data:

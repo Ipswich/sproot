@@ -11,6 +11,7 @@ import {
   testStreamHandlerAsync,
 } from "../handlers/CameraHandlers";
 import { CameraManager } from "../../../../camera/CameraManager";
+import { createCameraRequestHeaders } from "../../../../camera/CameraRequestHeaders";
 import { PassThrough, Readable } from "stream";
 import { SpanStatusCode } from "@opentelemetry/api";
 import { InMemoryTelemetry } from "../../../../telemetry/test/InMemoryTelemetry";
@@ -161,7 +162,12 @@ describe("CameraHandlers.ts", () => {
 
     await testLatestImageHandlerAsync(req, res);
 
-    assert.isTrue(fetchStub.calledOnceWithExactly("http://camera:3002/capture", { method: "GET" }));
+    assert.isTrue(
+      fetchStub.calledOnceWithExactly("http://camera:3002/capture", {
+        method: "GET",
+        headers: createCameraRequestHeaders(),
+      }),
+    );
     assert.isTrue(setHeaderSpy.calledWithExactly("Content-Type", "image/jpeg"));
     assert.isTrue(sendSpy.calledOnceWithExactly(Buffer.from("proxy-image")));
   });
@@ -191,7 +197,12 @@ describe("CameraHandlers.ts", () => {
 
     await testHealthHandlerAsync(req, res);
 
-    assert.isTrue(fetchStub.calledOnceWithExactly("http://camera:3002/health", { method: "GET" }));
+    assert.isTrue(
+      fetchStub.calledOnceWithExactly("http://camera:3002/health", {
+        method: "GET",
+        headers: createCameraRequestHeaders(),
+      }),
+    );
     assert.isTrue(statusStub.calledOnceWithExactly(200));
     assert.isTrue(jsonSpy.calledOnce);
   });
@@ -213,7 +224,10 @@ describe("CameraHandlers.ts", () => {
 
     assert.isTrue(fetchStub.calledOnce);
     assert.equal(fetchStub.firstCall.args[0], "http://camera:3002/stream.mjpg");
-    assert.deepEqual(fetchStub.firstCall.args[1], { method: "GET" });
+    assert.deepEqual(fetchStub.firstCall.args[1], {
+      method: "GET",
+      headers: createCameraRequestHeaders(),
+    });
   });
 
   describe("streamHandlerAsync", () => {

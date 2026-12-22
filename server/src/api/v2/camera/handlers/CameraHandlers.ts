@@ -1,6 +1,7 @@
 import { Request, Response } from "express";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
 import { CameraManager } from "../../../../camera/CameraManager";
+import { createCameraRequestHeaders } from "../../../../camera/CameraRequestHeaders";
 import winston from "winston";
 import { Readable } from "stream";
 import { Span } from "@opentelemetry/api";
@@ -87,7 +88,7 @@ async function fetchUpstreamAsync(
   logFields: Record<string, unknown>,
 ): Promise<globalThis.Response | null> {
   try {
-    return await fetch(url, { method: "GET" });
+    return await fetch(url, { method: "GET", headers: createCameraRequestHeaders() });
   } catch (error) {
     logger.error("Failed to fetch upstream camera resource", {
       ...logFields,

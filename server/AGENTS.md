@@ -4,7 +4,7 @@ The Express 5 API. See the root `AGENTS.md` for commands, build order and reposi
 
 ## Where things are
 
-- `src/index.ts` starts the server on port 3000; `src/program.ts` builds the app, loads env files and wires dependencies.
+- `src/index.ts` starts the server on port 3000, on every interface unless `LISTEN_ADDRESS` is set (the production compose file sets loopback); `src/program.ts` builds the app, loads env files and wires dependencies.
 - `src/api/v2/ApiRootV2.ts` registers every router under `/api/v2`. All routes except `ping`, `docs` and `authenticate` go through `authenticateMiddleware`.
 - `src/database/SprootDB.ts` implements `ISprootDB` (`src/database/ISprootDB.ts`); most data access goes through it.
 - `src/system/CronJobs.ts` creates the scheduled jobs: automations, database updates, backups, camera maintenance and the history purge.
@@ -24,7 +24,7 @@ Routes are described in `../api_spec/openapi_v2.yaml`, which also serves the doc
 
 ## Environment
 
-`server/.env.development` lists every variable the server needs; a git-ignored `server/.env` overrides it. `INTERSERVICE_AUTHENTICATION_KEY` is read by the camera service, not by this server.
+`server/.env.development` lists every variable the server needs; a git-ignored `server/.env` overrides it. Every request to a camera carries a token made from `INTERSERVICE_AUTHENTICATION_KEY` (`src/camera/CameraRequestHeaders.ts`), which the camera service checks when `CAMERA_REQUIRE_AUTHENTICATION` is `true`.
 
 Outbound notifications go through an Apprise API server (the `apprise` compose service) at `APPRISE_URL`. The compose files default it to the local `apprise` service and take it from the environment, so a separate Apprise host needs only `APPRISE_URL` set and the `apprise` service scaled to 0. When it is unset in the server process, delivery is disabled: destinations can still be managed, and sending a test returns 503. Integration tests run without it and point the app at a fake Apprise server (`src/notifications/test/FakeAppriseServer.ts`) where they need one.
 

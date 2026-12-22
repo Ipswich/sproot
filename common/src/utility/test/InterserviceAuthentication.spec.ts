@@ -3,6 +3,14 @@ import { generateInterserviceAuthenticationToken } from "../InterserviceAuthenti
 
 describe("InterserviceAuthentication.ts tests", function () {
   describe("generateInterserviceAuthenticationToken", function () {
+    it("should generate the same token as the camera service", function () {
+      // camera/test_interservice_auth.py expects the same value.
+      assert.equal(
+        generateInterserviceAuthenticationToken("shared kéy", new Date("2026-01-01T10:30:00Z")),
+        "547f50fde12efc4017c115661db8ccd8aebeffc5463cb02aa15ae10b2a0bd326",
+      );
+    });
+
     it("should generate a consistent token for the same key and time", function () {
       const key = "test-key";
       const now = new Date("2023-01-01T12:15:00Z");
