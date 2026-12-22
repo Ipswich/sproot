@@ -31,6 +31,7 @@ import { AutomationService } from "./automation/AutomationService";
 
 import { CameraManager } from "./camera/CameraManager";
 import { JournalService } from "./journals/JournalService";
+import { EntityMonitor } from "./system/EntityMonitor";
 import { SystemStatusMonitor } from "./system/StatusMonitor";
 import { getKnexConnectionAsync } from "./database/KnexUtilities";
 import {
@@ -245,6 +246,7 @@ async function initializeServicesAsync(
     knexConnection,
   );
   app.set(DI_KEYS.SystemStatusMonitor, systemStatusMonitor);
+  app.set(DI_KEYS.EntityMonitor, new EntityMonitor(sprootDB, automationService));
 
   const automationsCronJob = createAutomationsCronJob(automationService, logger);
   app.set(DI_KEYS.AutomationsCronJob, automationsCronJob);

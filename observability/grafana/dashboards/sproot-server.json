@@ -1017,8 +1017,8 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (sproot_sensor_id, sproot_sensor_model, sproot_outcome) (rate(sproot_sensor_read_duration_seconds_count{job=~\"$service\"}[$__rate_interval]))",
-          "legendFormat": "{{sproot_sensor_model}} #{{sproot_sensor_id}} {{sproot_outcome}}",
+          "expr": "(sum by (sproot_sensor_id, sproot_sensor_model, sproot_outcome) (rate(sproot_sensor_read_duration_seconds_count{job=~\"$service\"}[$__rate_interval]))) * on (sproot_sensor_id) group_left (sproot_sensor_name) (topk by (sproot_sensor_id) (1, max by (sproot_sensor_id, sproot_sensor_name) (sproot_sensor_info{job=~\"$service\"} == 1)) or on (sproot_sensor_id) group by (sproot_sensor_id) (sproot_sensor_read_duration_seconds_count{job=~\"$service\"}))",
+          "legendFormat": "{{sproot_sensor_name}} ({{sproot_sensor_model}} #{{sproot_sensor_id}}) {{sproot_outcome}}",
           "refId": "A"
         }
       ]
@@ -1075,8 +1075,8 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "histogram_quantile(0.95, sum by (le, sproot_sensor_id, sproot_sensor_model) (rate(sproot_sensor_read_duration_seconds_bucket{job=~\"$service\"}[$__rate_interval])))",
-          "legendFormat": "{{sproot_sensor_model}} #{{sproot_sensor_id}}",
+          "expr": "(histogram_quantile(0.95, sum by (le, sproot_sensor_id, sproot_sensor_model) (rate(sproot_sensor_read_duration_seconds_bucket{job=~\"$service\"}[$__rate_interval])))) * on (sproot_sensor_id) group_left (sproot_sensor_name) (topk by (sproot_sensor_id) (1, max by (sproot_sensor_id, sproot_sensor_name) (sproot_sensor_info{job=~\"$service\"} == 1)) or on (sproot_sensor_id) group by (sproot_sensor_id) (sproot_sensor_read_duration_seconds_count{job=~\"$service\"}))",
+          "legendFormat": "{{sproot_sensor_name}} ({{sproot_sensor_model}} #{{sproot_sensor_id}})",
           "refId": "A"
         }
       ]
@@ -1133,8 +1133,8 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (sproot_output_id, sproot_output_model, sproot_outcome) (increase(sproot_output_state_changes_total{job=~\"$service\"}[$__interval]))",
-          "legendFormat": "{{sproot_output_model}} #{{sproot_output_id}} {{sproot_outcome}}",
+          "expr": "(sum by (sproot_output_id, sproot_output_model, sproot_outcome) (((sproot_output_state_changes_total{job=~\"$service\"} - last_over_time(sproot_output_state_changes_total{job=~\"$service\"}[1h] offset $__interval)) >= 0) or sproot_output_state_changes_total{job=~\"$service\"})) * on (sproot_output_id) group_left (sproot_output_name) (topk by (sproot_output_id) (1, max by (sproot_output_id, sproot_output_name) (sproot_output_info{job=~\"$service\"} == 1)) or on (sproot_output_id) group by (sproot_output_id) (sproot_output_state_changes_total{job=~\"$service\"}))",
+          "legendFormat": "{{sproot_output_name}} ({{sproot_output_model}} #{{sproot_output_id}}) {{sproot_outcome}}",
           "refId": "A"
         }
       ]
@@ -1169,7 +1169,7 @@
           {
             "matcher": {
               "id": "byRegexp",
-              "options": ".*: (?!connected$).*"
+              "options": ".*\\): (?!connected$).*"
             },
             "properties": [
               {
@@ -1202,8 +1202,8 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "max by (sproot_subcontroller_id, sproot_subcontroller_connection_state) (sproot_subcontroller_connection_state{job=~\"$service\"}) == 1",
-          "legendFormat": "{{sproot_subcontroller_id}}: {{sproot_subcontroller_connection_state}}",
+          "expr": "(max by (sproot_subcontroller_id, sproot_subcontroller_connection_state) (sproot_subcontroller_connection_state{job=~\"$service\"}) == 1) * on (sproot_subcontroller_id) group_left (sproot_subcontroller_name) (topk by (sproot_subcontroller_id) (1, max by (sproot_subcontroller_id, sproot_subcontroller_name) (sproot_subcontroller_info{job=~\"$service\"} == 1)) or on (sproot_subcontroller_id) group by (sproot_subcontroller_id) (sproot_subcontroller_connection_state{job=~\"$service\"}))",
+          "legendFormat": "{{sproot_subcontroller_name}} (#{{sproot_subcontroller_id}}): {{sproot_subcontroller_connection_state}}",
           "refId": "A"
         }
       ]
@@ -1260,8 +1260,8 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "histogram_quantile(0.95, sum by (le, sproot_subcontroller_id) (rate(sproot_subcontroller_request_duration_seconds_bucket{job=~\"$service\"}[$__rate_interval])))",
-          "legendFormat": "ESP32 {{sproot_subcontroller_id}}",
+          "expr": "(histogram_quantile(0.95, sum by (le, sproot_subcontroller_id) (rate(sproot_subcontroller_request_duration_seconds_bucket{job=~\"$service\"}[$__rate_interval])))) * on (sproot_subcontroller_id) group_left (sproot_subcontroller_name) (topk by (sproot_subcontroller_id) (1, max by (sproot_subcontroller_id, sproot_subcontroller_name) (sproot_subcontroller_info{job=~\"$service\"} == 1)) or on (sproot_subcontroller_id) group by (sproot_subcontroller_id) (sproot_subcontroller_request_duration_seconds_count{job=~\"$service\"}))",
+          "legendFormat": "{{sproot_subcontroller_name}} (#{{sproot_subcontroller_id}})",
           "refId": "A"
         }
       ]
@@ -1318,8 +1318,8 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (sproot_subcontroller_id, sproot_esp32_error_code) (increase(sproot_subcontroller_request_duration_seconds_count{job=~\"$service\", sproot_outcome=\"failure\"}[$__interval]))",
-          "legendFormat": "ESP32 {{sproot_subcontroller_id}} {{sproot_esp32_error_code}}",
+          "expr": "(sum by (sproot_subcontroller_id, sproot_esp32_error_code) (((sproot_subcontroller_request_duration_seconds_count{job=~\"$service\", sproot_outcome=\"failure\"} - last_over_time(sproot_subcontroller_request_duration_seconds_count{job=~\"$service\", sproot_outcome=\"failure\"}[1h] offset $__interval)) >= 0) or sproot_subcontroller_request_duration_seconds_count{job=~\"$service\", sproot_outcome=\"failure\"})) * on (sproot_subcontroller_id) group_left (sproot_subcontroller_name) (topk by (sproot_subcontroller_id) (1, max by (sproot_subcontroller_id, sproot_subcontroller_name) (sproot_subcontroller_info{job=~\"$service\"} == 1)) or on (sproot_subcontroller_id) group by (sproot_subcontroller_id) (sproot_subcontroller_request_duration_seconds_count{job=~\"$service\", sproot_outcome=\"failure\"}))",
+          "legendFormat": "{{sproot_subcontroller_name}} (#{{sproot_subcontroller_id}}) {{sproot_esp32_error_code}}",
           "refId": "A"
         }
       ]
@@ -1362,11 +1362,13 @@
               "Value": true
             },
             "indexByName": {
-              "sproot_subcontroller_id": 0,
-              "sproot_esp32_firmware_version": 1
+              "sproot_subcontroller_name": 0,
+              "sproot_subcontroller_id": 1,
+              "sproot_esp32_firmware_version": 2
             },
             "renameByName": {
-              "sproot_subcontroller_id": "Subcontroller",
+              "sproot_subcontroller_name": "Subcontroller",
+              "sproot_subcontroller_id": "ID",
               "sproot_esp32_firmware_version": "Firmware version"
             }
           }
@@ -1378,7 +1380,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "max by (sproot_subcontroller_id, sproot_esp32_firmware_version) (sproot_subcontroller_firmware{job=~\"$service\"}) == 1",
+          "expr": "(max by (sproot_subcontroller_id, sproot_esp32_firmware_version) (sproot_subcontroller_firmware{job=~\"$service\"}) == 1) * on (sproot_subcontroller_id) group_left (sproot_subcontroller_name) (topk by (sproot_subcontroller_id) (1, max by (sproot_subcontroller_id, sproot_subcontroller_name) (sproot_subcontroller_info{job=~\"$service\"} == 1)) or on (sproot_subcontroller_id) group by (sproot_subcontroller_id) (sproot_subcontroller_firmware{job=~\"$service\"}))",
           "legendFormat": "",
           "refId": "A",
           "instant": true,
@@ -1439,8 +1441,8 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (sproot_subcontroller_id) (increase(sproot_subcontroller_mdns_failures_total{job=~\"$service\"}[$__interval]))",
-          "legendFormat": "ESP32 {{sproot_subcontroller_id}}",
+          "expr": "(sum by (sproot_subcontroller_id) (((sproot_subcontroller_mdns_failures_total{job=~\"$service\"} - last_over_time(sproot_subcontroller_mdns_failures_total{job=~\"$service\"}[1h] offset $__interval)) >= 0) or sproot_subcontroller_mdns_failures_total{job=~\"$service\"})) * on (sproot_subcontroller_id) group_left (sproot_subcontroller_name) (topk by (sproot_subcontroller_id) (1, max by (sproot_subcontroller_id, sproot_subcontroller_name) (sproot_subcontroller_info{job=~\"$service\"} == 1)) or on (sproot_subcontroller_id) group by (sproot_subcontroller_id) (sproot_subcontroller_mdns_failures_total{job=~\"$service\"}))",
+          "legendFormat": "{{sproot_subcontroller_name}} (#{{sproot_subcontroller_id}})",
           "refId": "A"
         }
       ]
@@ -1459,9 +1461,9 @@
       "panels": []
     },
     {
-      "type": "timeseries",
+      "type": "state-timeline",
       "title": "Automations met",
-      "description": "Automations whose conditions are currently met.",
+      "description": "When each automation's conditions were met. A bar shows only while they are; one that is met for less than a minute may not show here, but is counted in Automation triggers.",
       "id": 22,
       "datasource": {
         "type": "prometheus",
@@ -1475,34 +1477,28 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 1,
-            "fillOpacity": 10,
-            "showPoints": "never",
-            "spanNulls": false,
-            "stacking": {
-              "mode": "none",
-              "group": "A"
-            }
-          },
           "color": {
-            "mode": "palette-classic"
+            "mode": "fixed",
+            "fixedColor": "green"
           },
-          "min": 0
+          "custom": {
+            "fillOpacity": 80,
+            "lineWidth": 0
+          }
         },
         "overrides": []
       },
       "options": {
+        "showValue": "never",
+        "mergeValues": true,
+        "rowHeight": 0.8,
         "legend": {
+          "showLegend": false,
           "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
+          "placement": "bottom"
         },
         "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
+          "mode": "single"
         }
       },
       "targets": [
@@ -1511,8 +1507,8 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "max(sproot_automations_triggered{job=~\"$service\"})",
-          "legendFormat": "met",
+          "expr": "(max by (sproot_automation_id) (sproot_automation_met{job=~\"$service\"}) == 1) * on (sproot_automation_id) group_left (sproot_automation_name) (topk by (sproot_automation_id) (1, max by (sproot_automation_id, sproot_automation_name) (sproot_automation_info{job=~\"$service\"} == 1)) or on (sproot_automation_id) group by (sproot_automation_id) (sproot_automation_met{job=~\"$service\"}))",
+          "legendFormat": "{{sproot_automation_name}} (#{{sproot_automation_id}})",
           "refId": "A"
         }
       ]
@@ -1520,7 +1516,7 @@
     {
       "type": "timeseries",
       "title": "Automation triggers",
-      "description": "Times each automation ran its actions, per interval.",
+      "description": "Times each automation's conditions became met, in each interval.",
       "id": 23,
       "datasource": {
         "type": "prometheus",
@@ -1569,8 +1565,8 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (sproot_automation_id) (increase(sproot_automation_triggers_total{job=~\"$service\"}[$__interval]))",
-          "legendFormat": "automation {{sproot_automation_id}}",
+          "expr": "(sum by (sproot_automation_id) (((sproot_automation_triggers_total{job=~\"$service\"} - last_over_time(sproot_automation_triggers_total{job=~\"$service\"}[1h] offset $__interval)) >= 0) or sproot_automation_triggers_total{job=~\"$service\"})) * on (sproot_automation_id) group_left (sproot_automation_name) (topk by (sproot_automation_id) (1, max by (sproot_automation_id, sproot_automation_name) (sproot_automation_info{job=~\"$service\"} == 1)) or on (sproot_automation_id) group by (sproot_automation_id) (sproot_automation_triggers_total{job=~\"$service\"}))",
+          "legendFormat": "{{sproot_automation_name}} (#{{sproot_automation_id}})",
           "refId": "A"
         }
       ]
@@ -1752,7 +1748,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (sproot_cron_job) (increase(sproot_cron_run_duration_seconds_count{job=~\"$service\", sproot_outcome=\"failure\"}[$__interval]))",
+          "expr": "sum by (sproot_cron_job) (((sproot_cron_run_duration_seconds_count{job=~\"$service\", sproot_outcome=\"failure\"} - last_over_time(sproot_cron_run_duration_seconds_count{job=~\"$service\", sproot_outcome=\"failure\"}[1h] offset $__interval)) >= 0) or sproot_cron_run_duration_seconds_count{job=~\"$service\", sproot_outcome=\"failure\"})",
           "legendFormat": "{{sproot_cron_job}} failed",
           "refId": "A"
         },
@@ -1761,7 +1757,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (sproot_cron_job) (increase(sproot_cron_skips_total{job=~\"$service\"}[$__interval]))",
+          "expr": "sum by (sproot_cron_job) (((sproot_cron_skips_total{job=~\"$service\"} - last_over_time(sproot_cron_skips_total{job=~\"$service\"}[1h] offset $__interval)) >= 0) or sproot_cron_skips_total{job=~\"$service\"})",
           "legendFormat": "{{sproot_cron_job}} skipped",
           "refId": "B"
         }
@@ -1819,7 +1815,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (sproot_event_type) (increase(sproot_event_bus_handler_duration_seconds_count{job=~\"$service\", sproot_outcome=\"failure\"}[$__interval]))",
+          "expr": "sum by (sproot_event_type) (((sproot_event_bus_handler_duration_seconds_count{job=~\"$service\", sproot_outcome=\"failure\"} - last_over_time(sproot_event_bus_handler_duration_seconds_count{job=~\"$service\", sproot_outcome=\"failure\"}[1h] offset $__interval)) >= 0) or sproot_event_bus_handler_duration_seconds_count{job=~\"$service\", sproot_outcome=\"failure\"})",
           "legendFormat": "{{sproot_event_type}}",
           "refId": "A"
         }
@@ -1877,8 +1873,8 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (sproot_output_id, sproot_outcome, sproot_automation_block_reason) (increase(sproot_automation_output_actions_total{job=~\"$service\"}[$__interval]))",
-          "legendFormat": "output {{sproot_output_id}} {{sproot_outcome}} {{sproot_automation_block_reason}}",
+          "expr": "(sum by (sproot_output_id, sproot_outcome, sproot_automation_block_reason) (((sproot_automation_output_actions_total{job=~\"$service\"} - last_over_time(sproot_automation_output_actions_total{job=~\"$service\"}[1h] offset $__interval)) >= 0) or sproot_automation_output_actions_total{job=~\"$service\"})) * on (sproot_output_id) group_left (sproot_output_name) (topk by (sproot_output_id) (1, max by (sproot_output_id, sproot_output_name) (sproot_output_info{job=~\"$service\"} == 1)) or on (sproot_output_id) group by (sproot_output_id) (sproot_automation_output_actions_total{job=~\"$service\"}))",
+          "legendFormat": "{{sproot_output_name}} (#{{sproot_output_id}}) {{sproot_outcome}} {{sproot_automation_block_reason}}",
           "refId": "A"
         }
       ]
@@ -2626,7 +2622,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (sproot_database_job_name, sproot_database_job_hypertable) (increase(sproot_database_job_runs_total{job=~\"$service\", sproot_outcome=\"failure\"}[$__interval]))",
+          "expr": "sum by (sproot_database_job_name, sproot_database_job_hypertable) ((sproot_database_job_runs_total{job=~\"$service\", sproot_outcome=\"failure\"} - last_over_time(sproot_database_job_runs_total{job=~\"$service\", sproot_outcome=\"failure\"}[1h] offset $__interval)) >= 0)",
           "legendFormat": "{{sproot_database_job_name}} {{sproot_database_job_hypertable}}",
           "refId": "A"
         }

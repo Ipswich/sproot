@@ -59,6 +59,7 @@ describe("AppDisposal", () => {
     );
     const syncServices = [
       DI_KEYS.SystemStatusMonitor,
+      DI_KEYS.EntityMonitor,
       DI_KEYS.NotificationActionManager,
       DI_KEYS.LogHistoryService,
       DI_KEYS.DebugLoggingService,

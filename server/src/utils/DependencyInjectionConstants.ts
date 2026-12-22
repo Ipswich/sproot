@@ -8,6 +8,7 @@ export const DI_KEYS = {
   AutomationService: "automationService",
   JournalService: "journalService",
   SystemStatusMonitor: "systemStatusMonitor",
+  EntityMonitor: "entityMonitor",
   MdnsService: "mdnsService",
   ESP32Connections: "esp32Connections",
   NotificationActionManager: "notificationActionManager",
