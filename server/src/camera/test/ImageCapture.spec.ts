@@ -14,6 +14,8 @@ import {
   getCameraTimelapseDayDirectory,
   getCameraTimelapseDirectory,
 } from "../CameraPaths";
+import { CAMERA_IMAGE_CAPTURES_METRIC } from "../../telemetry/Metrics";
+import { InMemoryTelemetry } from "../../telemetry/test/InMemoryTelemetry";
 
 describe("ImageCapture.ts tests", () => {
   let imageCapture: ImageCapture;
@@ -133,6 +135,50 @@ describe("ImageCapture.ts tests", () => {
           "sproot.camera.image.path": path.join(tempDir, "1", "test.jpg"),
         },
       ]);
+    });
+  });
+
+  describe("capture telemetry", () => {
+    let telemetry: InMemoryTelemetry;
+    let capture: ImageCapture;
+
+    beforeEach(() => {
+      telemetry = new InMemoryTelemetry();
+      telemetry.register();
+      capture = new ImageCapture(mockLogger);
+    });
+
+    afterEach(async () => {
+      capture[Symbol.dispose]();
+      await telemetry.unregisterAsync();
+    });
+
+    it("counts captures by outcome", async () => {
+      fetchStub.onCall(0).resolves(new Response("image"));
+      fetchStub.onCall(1).resolves(new Response("no such image", { status: 404 }));
+      fetchStub.onCall(2).rejects(new Error("Network error"));
+
+      for (let i = 0; i < 3; i++) {
+        await capture.captureImageAsync("test.jpg", "http://camera.url", {});
+      }
+
+      assert.deepStrictEqual(
+        await telemetry.getSumValuesAsync(CAMERA_IMAGE_CAPTURES_METRIC, "sproot.outcome"),
+        { success: 1, failure: 2 },
+      );
+      const [point] = await telemetry.getDataPointsAsync(CAMERA_IMAGE_CAPTURES_METRIC);
+      assert.strictEqual(point!.attributes["sproot.camera.id"], 1);
+    });
+
+    it("does not count an image that arrives after the camera is disposed", async () => {
+      fetchStub.callsFake(async () => {
+        capture[Symbol.dispose]();
+        return new Response("late image");
+      });
+
+      await capture.captureImageAsync("test.jpg", "http://camera.url", {});
+
+      assert.deepStrictEqual(await telemetry.getDataPointsAsync(CAMERA_IMAGE_CAPTURES_METRIC), []);
     });
   });
 

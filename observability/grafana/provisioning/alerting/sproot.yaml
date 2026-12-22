@@ -483,3 +483,105 @@ groups:
         labels:
           severity: warning
         isPaused: false
+      - uid: sproot-camera-images-failing
+        title: Camera is not taking images
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 1200
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: |-
+                sum by (sproot_camera_id) ((sproot_camera_image_captures_total{job="sproot-server", sproot_outcome="failure"} unless sproot_camera_image_captures_total{job="sproot-server", sproot_outcome="failure"} offset 15m) or increase(sproot_camera_image_captures_total{job="sproot-server", sproot_outcome="failure"}[15m])) > 0
+                  unless on (sproot_camera_id)
+                sum by (sproot_camera_id) ((sproot_camera_image_captures_total{job="sproot-server", sproot_outcome="success"} unless sproot_camera_image_captures_total{job="sproot-server", sproot_outcome="success"} offset 15m) or increase(sproot_camera_image_captures_total{job="sproot-server", sproot_outcome="success"}[15m])) > 0
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]
+        noDataState: OK
+        execErrState: Error
+        for: 5m
+        annotations:
+          summary: "Sproot has not received an image from camera {{ $labels.sproot_camera_id }} for 15 minutes."
+          description: "The camera did not answer or returned an error. For the camera that comes with Sproot, the Sproot camera dashboard shows its state and errors. For any other, check that its capture address in the camera settings still works."
+        labels:
+          severity: warning
+        isPaused: false
+      - uid: sproot-postgres-not-answering
+        title: Postgres is not answering
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: |-
+                max(sproot_postgres_up{job="sproot-server"}) == bool 0
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]
+        noDataState: OK
+        execErrState: Error
+        for: 2m
+        annotations:
+          summary: "Postgres has not answered the Sproot server for several minutes."
+          description: "Sproot cannot save readings or change settings until it does. Check that the postgres container is running and that its disk is not full."
+        labels:
+          severity: critical
+        isPaused: false
+      - uid: sproot-postgres-connections
+        title: Postgres is running out of connections
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: |-
+                sum(max by (sproot_postgres_connection_state) (sproot_postgres_connections{job="sproot-server"}))
+                  / max(sproot_postgres_connection_limit{job="sproot-server"}) > 0.8
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]
+        noDataState: OK
+        execErrState: Error
+        for: 5m
+        annotations:
+          summary: "More than 80% of the connections Postgres accepts are in use."
+          description: "When none are left, Sproot cannot open new ones and requests start to fail. The Sproot postgres dashboard shows how many are idle; on a shared Postgres, another program may be holding them."
+        labels:
+          severity: warning
+        isPaused: false

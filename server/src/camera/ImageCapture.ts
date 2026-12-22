@@ -11,6 +11,7 @@ import TimelapseStorage from "./TimelapseStorage";
 import TimelapseVideos, { TimelapseVideoResult } from "./TimelapseVideos";
 import { TimelapseDay } from "@sproot/common/camera/TimelapseDay";
 import { getCameraImageDirectory, getCameraLatestImagePath } from "./CameraPaths";
+import { recordCameraImageCapture } from "../telemetry/Metrics";
 
 type AddImageToTimelapseFunction = (filename: string, directory: string) => Promise<void>;
 
@@ -92,6 +93,7 @@ class ImageCapture {
           "sproot.camera.upstream.status_code": response.status,
           "sproot.camera.image.path": path.join(directory, fileName),
         });
+        recordCameraImageCapture(this.#cameraId, "failure");
         return false;
       }
 
@@ -106,12 +108,14 @@ class ImageCapture {
       await pipeline(Readable.fromWeb(response.body), createWriteStream(outputPath));
 
       this.#logger.info(`Image captured. Filename: ${outputPath}`);
+      recordCameraImageCapture(this.#cameraId, "success");
       return true;
     } catch (e) {
       this.#logger.error("Image capture failed", {
         "sproot.camera.image.path": path.join(directory, fileName),
         err: e,
       });
+      recordCameraImageCapture(this.#cameraId, "failure");
       return false;
     }
   }

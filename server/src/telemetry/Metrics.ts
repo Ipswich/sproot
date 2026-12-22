@@ -13,6 +13,7 @@ export const EVENT_BUS_EVENTS_METRIC = "sproot.event_bus.events";
 export const EVENT_BUS_HANDLER_DURATION_METRIC = "sproot.event_bus.handler.duration";
 export const SUBCONTROLLER_REQUEST_DURATION_METRIC = "sproot.subcontroller.request.duration";
 export const SUBCONTROLLER_MDNS_FAILURES_METRIC = "sproot.subcontroller.mdns.failures";
+export const CAMERA_IMAGE_CAPTURES_METRIC = "sproot.camera.image.captures";
 export const NOTIFICATION_DELIVERIES_METRIC = "sproot.notification.deliveries";
 export const NOTIFICATION_HEARTBEATS_METRIC = "sproot.notification.heartbeats";
 
@@ -191,6 +192,16 @@ export function recordSubcontrollerMdnsFailure(subcontrollerId: number): void {
       unit: "{failure}",
     })
     .add(1, { "sproot.subcontroller.id": subcontrollerId });
+}
+
+/** Records one request to a camera for a still image. */
+export function recordCameraImageCapture(cameraId: number, outcome: Outcome): void {
+  getMeter()
+    .createCounter(CAMERA_IMAGE_CAPTURES_METRIC, {
+      description: "Still images Sproot requested from a camera, by outcome.",
+      unit: "{image}",
+    })
+    .add(1, { "sproot.camera.id": cameraId, [OUTCOME_ATTRIBUTE]: outcome });
 }
 
 export const NOTIFICATION_OUTCOME_ATTRIBUTE = "sproot.notification.outcome";
