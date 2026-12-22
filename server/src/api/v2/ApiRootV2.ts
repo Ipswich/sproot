@@ -11,6 +11,7 @@ import addDefaultProperties, {
   REQUEST_ID_HEADER,
 } from "./middleware/DefaultResponseProperties";
 import { authenticateMiddleware } from "./middleware/Authenticate";
+import { requireRoles } from "./middleware/RequireRole";
 import authenticationRouter from "./authentication/AuthenticationRouter";
 import pingRouter from "./ping/PingRouter";
 import systemRouter from "./system/SystemRouter";
@@ -24,6 +25,7 @@ import subcontrollersRouter from "./subcontrollers/SubcontrollersRouter";
 import deviceZoneRouter from "./devicezones/DeviceZoneRouter";
 import journalRouter from "./journals/JournalRouter";
 import entryRouter from "./journals/EntriesRouter";
+import usersRouter from "./users/UsersRouter";
 import tagRouter from "./tags/TagRouter";
 import settingsRouter from "./settings/SettingsRouter";
 import notificationDestinationRouter from "./notifications/NotificationDestinationRouter";
@@ -35,7 +37,7 @@ const spec_path = "../api_spec/openapi_v2.yaml";
 
 const openapi_v2_doc = loadYaml(readFileSync(spec_path, "utf8")) as JsonObject;
 const swaggerUiOptions = {
-  swaggerOptions: { defaultModelsExpandDepth: -1 },
+  swaggerOptions: { defaultModelsExpandDepth: -1, showExtensions: true },
 };
 const enableOpenApiValidation = process.env["OPENAPI_VALIDATE_REQUESTS"]?.toLowerCase() === "true";
 
@@ -78,25 +80,28 @@ function ApiRootV2(app: Express) {
   app.use("/api/v2/ping", pingRouter);
   app.use("/api/v2/authenticate", authenticationRouter);
 
-  // Every route registered below this line needs a session.
+  // Every route registered below this line needs a session. Routers narrow single routes further.
   app.use("/api/v2", authenticateMiddleware);
-  app.use("/api/v2/system", systemRouter);
-  app.use("/api/v2/sensors", sensorsRouter);
-  app.use("/api/v2/outputs", outputsRouter);
-  app.use("/api/v2/automations", automationsRouter);
-  app.use("/api/v2/output-actions", outputActionsRouter);
-  app.use("/api/v2/notification-actions", notificationsRouter);
-  app.use("/api/v2/camera", cameraRouter);
-  app.use("/api/v2/subcontrollers", subcontrollersRouter);
-  app.use("/api/v2/device-zones", deviceZoneRouter);
-  app.use("/api/v2/journals", journalRouter);
-  app.use("/api/v2/entries", entryRouter);
-  app.use("/api/v2/tags", tagRouter);
-  app.use("/api/v2/settings", settingsRouter);
-  app.use("/api/v2/notification-destinations", notificationDestinationRouter);
-  app.use("/api/v2/notification-status", notificationStatusRouter);
-  app.use("/api/v2/notification-episodes", notificationEpisodeRouter);
-  app.use("/api/v2/notification-deliveries", notificationDeliveryRouter);
+  const adminsWrite = requireRoles({ read: "viewer", write: "admin" });
+  const operatorsWrite = requireRoles({ read: "viewer", write: "operator" });
+  app.use("/api/v2/users", usersRouter);
+  app.use("/api/v2/system", adminsWrite, systemRouter);
+  app.use("/api/v2/sensors", adminsWrite, sensorsRouter);
+  app.use("/api/v2/outputs", operatorsWrite, outputsRouter);
+  app.use("/api/v2/automations", operatorsWrite, automationsRouter);
+  app.use("/api/v2/output-actions", operatorsWrite, outputActionsRouter);
+  app.use("/api/v2/notification-actions", operatorsWrite, notificationsRouter);
+  app.use("/api/v2/camera", operatorsWrite, cameraRouter);
+  app.use("/api/v2/subcontrollers", adminsWrite, subcontrollersRouter);
+  app.use("/api/v2/device-zones", adminsWrite, deviceZoneRouter);
+  app.use("/api/v2/journals", operatorsWrite, journalRouter);
+  app.use("/api/v2/entries", operatorsWrite, entryRouter);
+  app.use("/api/v2/tags", operatorsWrite, tagRouter);
+  app.use("/api/v2/settings", adminsWrite, settingsRouter);
+  app.use("/api/v2/notification-destinations", adminsWrite, notificationDestinationRouter);
+  app.use("/api/v2/notification-status", adminsWrite, notificationStatusRouter);
+  app.use("/api/v2/notification-episodes", adminsWrite, notificationEpisodeRouter);
+  app.use("/api/v2/notification-deliveries", adminsWrite, notificationDeliveryRouter);
 
   // Error handler - anything unexpected ends up here.
   app.use(function apiErrorHandler(

@@ -1,0 +1,138 @@
+import { assert } from "chai";
+import express from "express";
+import * as sinon from "sinon";
+import request from "supertest";
+import { LoginRateLimiter } from "../../../../authentication/LoginRateLimiter";
+import { LastAdminError } from "../../../../authentication/UserService";
+import { UsernameTakenError } from "../../../../database/repositories/users/IUsersRepository";
+import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
+import usersRouter from "../UsersRouter";
+
+const USER = { id: 3, username: "ada", email: null, role: "viewer" };
+const NEW_USER = { username: "ada", password: "tomatoes", role: "viewer" };
+const PASSWORDS = { currentPassword: "tomatoes", newPassword: "potatoes" };
+
+describe("UsersRouter", () => {
+  let service: Record<string, sinon.SinonStub>;
+  let authentication: { enabled: boolean };
+  let role: string;
+  let app: express.Express;
+
+  beforeEach(() => {
+    service = {
+      getAllAsync: sinon.stub().resolves([USER]),
+      getByIdAsync: sinon.stub().resolves(USER),
+      addAsync: sinon.stub().resolves(USER),
+      updateAsync: sinon.stub().resolves(USER),
+      deleteAsync: sinon.stub().resolves(true),
+      changeOwnPasswordAsync: sinon.stub().resolves(true),
+    };
+    authentication = { enabled: true };
+    role = "admin";
+    app = express();
+    app.set(DI_KEYS.AuthenticationService, authentication);
+    app.set(DI_KEYS.UserService, service);
+    app.set(DI_KEYS.LoginRateLimiter, new LoginRateLimiter(2, 60_000));
+    app.use(express.json());
+    app.use((_req: express.Request, res: express.Response, next: express.NextFunction) => {
+      res.locals["user"] = { ...USER, role };
+      res.locals["sessionTokenHash"] = "current";
+      next();
+    });
+    app.use(usersRouter);
+  });
+
+  it("returns users", async () => {
+    assert.deepEqual((await request(app).get("/").expect(200)).body.content.data, [USER]);
+    assert.deepEqual((await request(app).get("/3").expect(200)).body.content.data, USER);
+    assert.isTrue(service["getByIdAsync"]!.calledOnceWith(3));
+  });
+
+  it("adds, updates and deletes a user", async () => {
+    await request(app).post("/").send(NEW_USER).expect(201);
+    assert.isTrue(service["addAsync"]!.calledOnceWith({ ...NEW_USER, email: null }));
+    await request(app).patch("/3").send({ role: "admin" }).expect(200);
+    assert.isTrue(service["updateAsync"]!.calledOnceWith(3, { role: "admin" }, "current"));
+    await request(app).delete("/3").expect(200);
+    assert.isTrue(service["deleteAsync"]!.calledOnceWith(3));
+  });
+
+  it("returns 400 for invalid fields and Ids", async () => {
+    await request(app).post("/").expect(400);
+    await request(app).patch("/3").send({ role: "root" }).expect(400);
+    for (const id of ["x", "0", "1.5", "9999999999"]) {
+      await request(app).get(`/${id}`).expect(400);
+      await request(app).patch(`/${id}`).send({}).expect(400);
+      await request(app).delete(`/${id}`).expect(400);
+    }
+  });
+
+  it("returns 404 for a user that does not exist", async () => {
+    service["getByIdAsync"]!.resolves(null);
+    service["updateAsync"]!.resolves(null);
+    service["deleteAsync"]!.resolves(false);
+    await request(app).get("/3").expect(404);
+    await request(app).patch("/3").send({}).expect(404);
+    await request(app).delete("/3").expect(404);
+  });
+
+  it("returns 409 for a username in use and for the last admin", async () => {
+    service["addAsync"]!.rejects(new UsernameTakenError("ada"));
+    service["updateAsync"]!.rejects(new LastAdminError());
+    service["deleteAsync"]!.rejects(new LastAdminError());
+    const response = await request(app).post("/").send(NEW_USER).expect(409);
+    assert.deepEqual(response.body.error.details, ["The username ada is already in use."]);
+    await request(app).patch("/3").send({ role: "viewer" }).expect(409);
+    await request(app).delete("/3").expect(409);
+  });
+
+  it("returns 503 when the database fails", async () => {
+    for (const stub of Object.values(service)) {
+      stub.rejects(new Error("boom"));
+    }
+    await request(app).get("/").expect(503);
+    await request(app).get("/3").expect(503);
+    await request(app).post("/").send(NEW_USER).expect(503);
+    await request(app).patch("/3").send({}).expect(503);
+    await request(app).delete("/3").expect(503);
+    await request(app).put("/me/password").send(PASSWORDS).expect(503);
+  });
+
+  describe("PUT /me/password", () => {
+    it("changes the password of any role's own account, and nothing else for non-admins", async () => {
+      role = "viewer";
+      await request(app).put("/me/password").send(PASSWORDS).expect(200);
+      assert.isTrue(
+        service["changeOwnPasswordAsync"]!.calledOnceWith(3, "tomatoes", "potatoes", "current"),
+      );
+      await request(app).get("/3").expect(403);
+      await request(app).patch("/3").send({ role: "admin" }).expect(403);
+    });
+
+    it("returns 400 for missing or weak passwords", async () => {
+      const response = await request(app)
+        .put("/me/password")
+        .send({ newPassword: "x" })
+        .expect(400);
+      assert.deepEqual(response.body.error.details, [
+        "Missing required field: currentPassword",
+        "newPassword must be at least 8 characters and at most 72 bytes",
+      ]);
+      await request(app).put("/me/password").expect(400);
+    });
+
+    it("limits wrong current passwords", async () => {
+      service["changeOwnPasswordAsync"]!.resolves(false);
+      const put = () => request(app).put("/me/password").send(PASSWORDS);
+      const response = await put().expect(400);
+      assert.deepEqual(response.body.error.details, ["The current password is wrong."]);
+      await put().expect(400);
+      assert.equal((await put().expect(429)).headers["retry-after"], "60");
+    });
+
+    it("returns 501 while authentication is off", async () => {
+      authentication.enabled = false;
+      await request(app).put("/me/password").send(PASSWORDS).expect(501);
+    });
+  });
+});

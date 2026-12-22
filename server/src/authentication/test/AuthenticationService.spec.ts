@@ -34,6 +34,11 @@ describe("AuthenticationService", function () {
   beforeEach(() => {
     sinon.useFakeTimers({ now: NOW, toFake: ["Date"] });
     users = {
+      getAllAsync: sinon.stub(),
+      getByIdAsync: sinon.stub(),
+      updateAsync: sinon.stub(),
+      deleteAsync: sinon.stub(),
+      lockAdminIdsAsync: sinon.stub(),
       getByUsernameAsync: sinon.stub(),
       countAsync: sinon.stub(),
       addAsync: sinon.stub(),
@@ -43,6 +48,7 @@ describe("AuthenticationService", function () {
       getActiveAsync: sinon.stub(),
       extendAsync: sinon.stub(),
       deleteAsync: sinon.stub(),
+      deleteForUserAsync: sinon.stub(),
       deleteExpiredAsync: sinon.stub(),
     };
     logger = { info: sinon.stub(), warn: sinon.stub() };

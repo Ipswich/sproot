@@ -1,6 +1,8 @@
 import { assert } from "chai";
 import { Knex } from "knex";
+import { LastAdminError, UserService } from "../authentication/UserService";
 import { ISprootDB } from "../database/ISprootDB";
+import { UsernameTakenError } from "../database/repositories/users/IUsersRepository";
 import { DI_KEYS } from "../utils/DependencyInjectionConstants";
 import { app } from "./setup";
 
@@ -23,10 +25,10 @@ describe("User accounts and sessions", () => {
     await knex("users").where("id", userId).delete();
   });
 
-  async function rejectionCodeAsync(promise: Promise<unknown>): Promise<string | undefined> {
+  async function rejectionAsync(promise: Promise<unknown>): Promise<unknown> {
     return promise.then(
       () => undefined,
-      (err: { code?: string }) => err.code,
+      (err: unknown) => err,
     );
   }
 
@@ -36,19 +38,65 @@ describe("User accounts and sessions", () => {
       ...NEW_USER,
     });
     assert.isNull(await db.users.getByUsernameAsync("accounts-%"));
-    assert.equal(
-      await rejectionCodeAsync(db.users.addAsync({ ...NEW_USER, username: "accounts-spec" })),
-      "23505",
+    assert.instanceOf(
+      await rejectionAsync(db.users.addAsync({ ...NEW_USER, username: "accounts-spec" })),
+      UsernameTakenError,
     );
   });
 
   it("refuses an unknown role", async () => {
-    assert.equal(
-      await rejectionCodeAsync(
-        knex("users").insert({ username: "other", hash: "hash", role: "root" }),
-      ),
-      "23514",
+    const error = await rejectionAsync(
+      knex("users").insert({ username: "other", hash: "hash", role: "root" }),
     );
+    assert.equal((error as { code?: string }).code, "23514");
+  });
+
+  it("updates, lists and deletes users", async () => {
+    await db.users.updateAsync(userId, { email: "spec@example.com", role: "operator" });
+    const user = { id: userId, username: "Accounts-Spec", email: "spec@example.com" };
+    assert.deepInclude(await db.users.getAllAsync(), { ...user, role: "operator" });
+
+    await db.users.updateAsync(userId, {});
+    assert.equal((await db.users.getByIdAsync(userId))!.hash, "hash");
+
+    await db.users.deleteAsync(userId);
+    assert.isNull(await db.users.getByIdAsync(userId));
+  });
+
+  it("never lets two requests at once remove the last two admins", async () => {
+    const service = new UserService(db);
+    await knex("users").where("id", userId).update({ role: "admin" });
+    const otherId = await db.users.addAsync({ ...NEW_USER, username: "spec-2", role: "admin" });
+    const others = (await db.users.getAllAsync()).filter(
+      ({ id, role }) => role === "admin" && id !== userId && id !== otherId,
+    );
+    const otherIds = others.map(({ id }) => id);
+    await knex("users").whereIn("id", otherIds).update({ role: "viewer" });
+
+    try {
+      const results = await Promise.allSettled([
+        service.updateAsync(userId, { role: "viewer" }),
+        service.deleteAsync(otherId),
+      ]);
+      const failures = results.filter((result) => result.status === "rejected");
+      assert.equal(failures.length, 1);
+      assert.instanceOf(failures[0]!.reason, LastAdminError);
+    } finally {
+      await knex("users").whereIn("id", otherIds).update({ role: "admin" });
+      await knex("users").where("id", otherId).delete();
+    }
+  });
+
+  it("ends a user's sessions, except the one to keep", async () => {
+    await db.userSessions.addAsync({ tokenHash: "spec-c", userId, expiresAt: LATER });
+    await db.userSessions.addAsync({ tokenHash: "spec-d", userId, expiresAt: LATER });
+
+    await db.userSessions.deleteForUserAsync(userId, "spec-c");
+    assert.isNotNull(await db.userSessions.getActiveAsync("spec-c", NOW));
+    assert.isNull(await db.userSessions.getActiveAsync("spec-d", NOW));
+
+    await db.userSessions.deleteForUserAsync(userId);
+    assert.isNull(await db.userSessions.getActiveAsync("spec-c", NOW));
   });
 
   it("counts users", async () => {

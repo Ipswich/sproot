@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { assert } from "chai";
+import cookieParser from "cookie-parser";
 import express from "express";
+import { hasRole, isUserRole, USER_ROLES, UserRole } from "@sproot/common/authentication/UserRole";
 import { load as loadYaml } from "js-yaml";
 import * as sinon from "sinon";
 import request from "supertest";
@@ -48,6 +50,56 @@ describe("ApiRootV2", () => {
 
     assert.isAbove(Object.keys(spec.paths).length, 10);
     assert.deepEqual(unprotected, []);
+  });
+
+  describe("roles", () => {
+    /** Admin operations that act on the host. No role is above admin, so there is nothing to compare. */
+    const SKIPPED_FOR_ADMIN = /^\/api\/v2\/system\//;
+
+    it("enforces the minimum role the spec gives each operation, no more and no less", async () => {
+      const app = express();
+      let role: UserRole = "viewer";
+      app.use(cookieParser());
+      app.set(DI_KEYS.Logger, { error: sinon.stub(), warn: sinon.stub(), info: sinon.stub() });
+      app.set(DI_KEYS.AuthenticationService, {
+        enabled: true,
+        getSessionAsync: async () => ({ user: { id: 1, role }, expiresAt: new Date() }),
+      });
+      ApiRootV2(app);
+      const spec = loadYaml(readFileSync("../api_spec/openapi_v2.yaml", "utf8")) as {
+        paths: Record<
+          string,
+          Partial<Record<(typeof METHODS)[number], { "x-minimum-role"?: UserRole }>>
+        >;
+      };
+      const mismatches: string[] = [];
+
+      for (const [path, operations] of Object.entries(spec.paths)) {
+        if (/^\/api\/v2\/(ping|authenticate)(\/|$)/.test(path)) {
+          continue;
+        }
+        const url = path.replace(/\{[^}]+\}/g, "1");
+        for (const method of METHODS.filter((name) => operations[name] !== undefined)) {
+          const minimum = operations[method]!["x-minimum-role"];
+          if (!isUserRole(minimum)) {
+            mismatches.push(`${method.toUpperCase()} ${path}: no x-minimum-role`);
+            continue;
+          }
+          for (role of USER_ROLES) {
+            if (role === "admin" && SKIPPED_FOR_ADMIN.test(path)) {
+              continue;
+            }
+            const response = await request(app)[method](url).set("Authorization", "Bearer token");
+            const isAllowed = response.status !== 403;
+            if (isAllowed !== hasRole(role, minimum)) {
+              mismatches.push(`${method.toUpperCase()} ${path} as ${role}: ${response.status}`);
+            }
+          }
+        }
+      }
+
+      assert.deepEqual(mismatches, []);
+    }).timeout(20_000);
   });
 
   describe("error handler", () => {

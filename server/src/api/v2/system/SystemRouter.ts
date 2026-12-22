@@ -1,4 +1,5 @@
 import express, { Request, Response } from "express";
+import { requireRole } from "../middleware/RequireRole";
 import { powerOffHandler } from "./PowerOffHandlers";
 import { systemStatusMonitorHandlerAsync } from "./StatusMonitorHandlers";
 import {
@@ -26,17 +27,21 @@ router.get("/status", async (req: Request, res: Response) => {
   return;
 });
 
-router.get("/backups", async (_req: Request, res: Response) => {
+router.get("/backups", requireRole("admin"), async (_req: Request, res: Response) => {
   const response = await systemBackupListHandlerAsync(res);
 
   res.status(response.statusCode).json(response);
   return;
 });
 
-router.get("/backups/download/:fileName", async (req: Request, res: Response) => {
-  await systemBackupDownloadHandlerAsync(req, res);
-  return;
-});
+router.get(
+  "/backups/download/:fileName",
+  requireRole("admin"),
+  async (req: Request, res: Response) => {
+    await systemBackupDownloadHandlerAsync(req, res);
+    return;
+  },
+);
 
 router.post("/backups/restore", async (req: Request, res: Response) => {
   const response = await systemBackupRestoreHandlerAsync(req, res);
@@ -52,13 +57,13 @@ router.post("/backups/create", async (req: Request, res: Response) => {
   return;
 });
 
-router.get("/backups/create/status", async (_req: Request, res: Response) => {
+router.get("/backups/create/status", requireRole("admin"), async (_req: Request, res: Response) => {
   const response = await systemBackupCreateStatusHandlerAsync(res);
 
   res.status(response.statusCode).json(response);
   return;
 });
 
-router.get("/logs/stream", logStreamHandler);
+router.get("/logs/stream", requireRole("admin"), logStreamHandler);
 
 export default router;

@@ -3551,6 +3551,11 @@ const createMockSprootDB = (): MockSprootDB => {
       deleteAsync: stub(),
     },
     users: {
+      getAllAsync: stub(),
+      getByIdAsync: stub(),
+      updateAsync: stub(),
+      deleteAsync: stub(),
+      lockAdminIdsAsync: stub(),
       getByUsernameAsync: stub(),
       countAsync: stub(),
       addAsync: stub(),
@@ -3560,6 +3565,7 @@ const createMockSprootDB = (): MockSprootDB => {
       getActiveAsync: stub(),
       extendAsync: stub(),
       deleteAsync: stub(),
+      deleteForUserAsync: stub(),
       deleteExpiredAsync: stub(),
     },
     deviceZones: {

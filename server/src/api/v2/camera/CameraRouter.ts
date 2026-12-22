@@ -1,4 +1,5 @@
 import express, { Request, Response } from "express";
+import { requireRole } from "../middleware/RequireRole";
 import {
   getLatestImageAsync,
   streamHandlerAsync,
@@ -27,7 +28,7 @@ router.get("/", async (req: Request, res: Response) => {
   res.status(response.statusCode).json(response);
 });
 
-router.post("/", async (req: Request, res: Response) => {
+router.post("/", requireRole("admin"), async (req: Request, res: Response) => {
   const response = await createCameraSettingsAsync(req, res);
   res.status(response.statusCode).json(response);
 });
@@ -37,25 +38,25 @@ router.get("/:cameraId/settings", async (req: Request, res: Response) => {
   res.status(response.statusCode).json(response);
 });
 
-router.patch("/:cameraId/settings", async (req: Request, res: Response) => {
+router.patch("/:cameraId/settings", requireRole("admin"), async (req: Request, res: Response) => {
   const response = await updateCameraSettingsAsync(req, res);
   res.status(response.statusCode).json(response);
 });
 
-router.delete("/:cameraId", async (req: Request, res: Response) => {
+router.delete("/:cameraId", requireRole("admin"), async (req: Request, res: Response) => {
   const response = await deleteCameraSettingsAsync(req, res);
   res.status(response.statusCode).json(response);
 });
 
-router.get("/test/latest-image", async (req: Request, res: Response) => {
+router.get("/test/latest-image", requireRole("admin"), async (req: Request, res: Response) => {
   await testLatestImageHandlerAsync(req, res);
 });
 
-router.get("/test/stream", async (req: Request, res: Response) => {
+router.get("/test/stream", requireRole("admin"), async (req: Request, res: Response) => {
   await testStreamHandlerAsync(req, res);
 });
 
-router.get("/test/health", async (req: Request, res: Response) => {
+router.get("/test/health", requireRole("admin"), async (req: Request, res: Response) => {
   await testHealthHandlerAsync(req, res);
 });
 
@@ -79,8 +80,12 @@ router.get("/:cameraId/timelapse/days", async (req: Request, res: Response) => {
   await getTimelapseDaysAsync(req, res);
 });
 
-router.delete("/:cameraId/timelapse/images", async (req: Request, res: Response) => {
-  await clearAllImagesHandlerAsync(req, res);
-});
+router.delete(
+  "/:cameraId/timelapse/images",
+  requireRole("admin"),
+  async (req: Request, res: Response) => {
+    await clearAllImagesHandlerAsync(req, res);
+  },
+);
 
 export default router;

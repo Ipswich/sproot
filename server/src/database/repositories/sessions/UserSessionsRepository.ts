@@ -46,6 +46,14 @@ export class UserSessionsRepository extends BaseKnexRepository implements IUserS
     await this.connection(TABLE).where("token_hash", tokenHash).delete();
   }
 
+  async deleteForUserAsync(userId: number, exceptTokenHash?: string): Promise<void> {
+    const query = this.connection(TABLE).where("user_id", userId);
+    if (exceptTokenHash !== undefined) {
+      query.whereNot("token_hash", exceptTokenHash);
+    }
+    await query.delete();
+  }
+
   async deleteExpiredAsync(now: Date): Promise<void> {
     await this.connection(TABLE).where("expires_at", "<=", now).delete();
   }

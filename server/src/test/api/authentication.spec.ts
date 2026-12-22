@@ -12,7 +12,7 @@ import { DI_KEYS } from "../../utils/DependencyInjectionConstants";
 import { app, server } from "../setup";
 import { validateMiddlewareValues } from "../utils";
 
-const CREDENTIALS = { username: "auth-spec", password: "tomato" };
+const CREDENTIALS = { username: "auth-spec", password: "tomatoes" };
 const ZONES = "/api/v2/device-zones";
 
 /** Serves the shared app's services through a second app that has authentication on. */
@@ -60,7 +60,29 @@ describe("Authentication", function () {
     authenticatedApp = createAuthenticatedApp();
   });
 
+  async function loginAsync(credentials: { username: string; password: string }) {
+    const agent = request.agent(authenticatedApp);
+    await agent.post("/api/v2/authenticate/login").send(credentials).expect(200);
+    return agent;
+  }
+
   describe("while it is off", () => {
+    it("lets anyone manage users, so that a lost admin password can be replaced", async () => {
+      const list = await request(server).get("/api/v2/users").expect(200);
+      validateMiddlewareValues(list);
+      const user = { id: userId, username: "auth-spec", email: null, role: "admin" };
+      assert.deepInclude(list.body.content.data, user);
+      const response = await request(server)
+        .patch(`/api/v2/users/${userId}`)
+        .send({ password: CREDENTIALS.password })
+        .expect(200);
+      assert.deepEqual(response.body.content.data, user);
+      await request(server)
+        .post("/api/v2/users")
+        .send({ username: "AUTH-spec", password: "tomatoes", role: "viewer" })
+        .expect(409);
+    });
+
     it("serves the API without a session and refuses logins", async () => {
       await request(server).get(ZONES).expect(200);
       const login = await request(server)
@@ -133,6 +155,48 @@ describe("Authentication", function () {
         .get(ZONES)
         .set("Authorization", `Bearer ${response.body.content.data.token}`)
         .expect(401);
+    });
+
+    it("limits each role, and applies a role change to an open session", async () => {
+      const admin = await loginAsync(CREDENTIALS);
+      const added = await admin
+        .post("/api/v2/users")
+        .set("X-Sproot-Request", "1")
+        .send({ username: "auth-spec-2", password: "tomatoes", role: "viewer" })
+        .expect(201);
+      const url = `/api/v2/users/${added.body.content.data.id}`;
+      const other = await loginAsync({ username: "auth-spec-2", password: "tomatoes" });
+      const press = () =>
+        other
+          .put("/api/v2/outputs/999999/control-mode")
+          .set("X-Sproot-Request", "1")
+          .send({ controlMode: "automatic" });
+
+      await other.get(ZONES).expect(200);
+      await press().expect(403);
+      await admin.patch(url).set("X-Sproot-Request", "1").send({ role: "operator" }).expect(200);
+      await press().expect(404);
+      await other.get("/api/v2/users").expect(403);
+
+      await admin.delete(url).set("X-Sproot-Request", "1").expect(200);
+      await other.get(ZONES).expect(401);
+    });
+
+    it("keeps only the current session when users change their password", async () => {
+      const current = await loginAsync(CREDENTIALS);
+      const other = await loginAsync(CREDENTIALS);
+      const change = (currentPassword: string, newPassword: string) =>
+        current
+          .put("/api/v2/users/me/password")
+          .set("X-Sproot-Request", "1")
+          .send({ currentPassword, newPassword });
+
+      await change("wrong", "potatoes").expect(400);
+      await change(CREDENTIALS.password, "potatoes").expect(200);
+      await current.get(ZONES).expect(200);
+      await other.get(ZONES).expect(401);
+      await loginAsync({ ...CREDENTIALS, password: "potatoes" });
+      await change("potatoes", CREDENTIALS.password).expect(200);
     });
 
     it("rejects wrong credentials, then limits further attempts", async () => {

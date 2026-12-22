@@ -20,6 +20,8 @@ import type { ISettingsRepository } from "./settings/ISettingsRepository";
 export interface ISprootTransaction {
   settings: ISettingsRepository;
   retention: IRetentionRepository;
+  users: IUsersRepository;
+  userSessions: IUserSessionsRepository;
   notificationActions: INotificationActionsRepository;
   notificationEpisodes: INotificationEpisodesRepository;
   notificationDestinations: INotificationDestinationsRepository;

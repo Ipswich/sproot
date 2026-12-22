@@ -80,6 +80,8 @@ export class SprootDB implements ISprootDB {
       work({
         settings: new SettingsRepository(trx),
         retention: new RetentionRepository(trx),
+        users: new UsersRepository(trx),
+        userSessions: new UserSessionsRepository(trx),
         notificationActions: new NotificationActionsRepository(trx),
         notificationEpisodes: new NotificationEpisodesRepository(trx),
         notificationDestinations: new NotificationDestinationsRepository(trx),
