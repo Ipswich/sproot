@@ -4,7 +4,7 @@ The Express 5 API. See the root `AGENTS.md` for commands, build order and reposi
 
 ## Where things are
 
-- `src/index.ts` starts the server on port 3000; `src/program.ts` builds the app, loads env files and wires dependencies.
+- `src/index.ts` starts the server on port 3000, on every interface unless `LISTEN_ADDRESS` is set (the production compose file sets loopback); `src/program.ts` builds the app, loads env files and wires dependencies.
 - `src/api/v2/ApiRootV2.ts` registers every router under `/api/v2`. All routes except `ping`, `docs` and `authenticate` go through `authenticateMiddleware`.
 - `src/database/SprootDB.ts` implements `ISprootDB` (`src/database/ISprootDB.ts`); most data access goes through it.
 - `src/system/CronJobs.ts` creates the scheduled jobs: automations, database updates, backups, camera maintenance and the history purge.

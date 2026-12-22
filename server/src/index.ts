@@ -3,12 +3,16 @@ import { DI_KEYS } from "./utils/DependencyInjectionConstants";
 import { ISprootDB } from "./database/ISprootDB";
 import { StartupTrace } from "./telemetry/Startup";
 import { epochMilliseconds } from "./telemetry/Spans";
+import { listenForRequests } from "./system/ServerListen";
 import { logServerListening } from "./system/ServerReady";
 
 const startup = new StartupTrace();
 mainAsync(startup).then((app) => {
   const listenStartedAt = epochMilliseconds();
-  const server = app.listen(3000, async () => {
+  const server = listenForRequests(app, 3000, async (error) => {
+    if (error) {
+      throw error;
+    }
     startup.recordStep("listen", listenStartedAt);
     startup.end();
     app.set("gracefulHaltAsync", async (after: () => Promise<void>) => {

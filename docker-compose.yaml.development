@@ -107,6 +107,9 @@ services:
       dockerfile: ./postgres/Dockerfile
     pull_policy: never
     restart: unless-stopped
+    # Listens on loopback only. A command line setting takes precedence over postgresql.conf, so this also applies to an
+    # existing data directory. It replaces the image's own command, which is why it also loads TimescaleDB.
+    command: ["postgres", "-c", "shared_preload_libraries=timescaledb", "-c", "listen_addresses=localhost"]
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: root
@@ -121,6 +124,8 @@ services:
     expose:
       - "5432"
 
+  # Postgres accepts any password from this device, which is where pgAdmin connects from, so pgAdmin's own login (server
+  # mode) is what protects the database.
   pgadmin:
     image: dpage/pgadmin4:9.14.0
     restart: unless-stopped
@@ -142,7 +147,7 @@ services:
       PGADMIN_DEFAULT_PASSWORD: root
       PGADMIN_SERVER_JSON_FILE: /tmp/servers.json
       PGADMIN_REPLACE_SERVERS_ON_STARTUP: 'True'
-      PGADMIN_CONFIG_SERVER_MODE: 'False'
+      PGADMIN_CONFIG_SERVER_MODE: 'True'
       PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: 'False'
       PGADMIN_DISABLE_POSTFIX: 'True'
       PGADMIN_CONFIG_ENHANCED_COOKIE_PROTECTION: 'False'
@@ -165,7 +170,7 @@ services:
           }
         }
     volumes:
-      - pgadmin_runtime:/var/lib/pgadmin
+      - pgadmin_data:/var/lib/pgadmin
 
 volumes:
-  pgadmin_runtime:
+  pgadmin_data:
