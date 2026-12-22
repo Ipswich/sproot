@@ -4,6 +4,7 @@ import { SPROOT_SCOPE_NAME } from "./Spans";
 export const SENSOR_READ_DURATION_METRIC = "sproot.sensor.read.duration";
 export const OUTPUT_STATE_CHANGES_METRIC = "sproot.output.state.changes";
 export const CRON_RUN_DURATION_METRIC = "sproot.cron.run.duration";
+export const SENSOR_READ_SKIPS_METRIC = "sproot.sensor.read.skips";
 export const CRON_SKIPS_METRIC = "sproot.cron.skips";
 export const AUTOMATION_EVALUATION_DURATION_METRIC = "sproot.automation.evaluation.duration";
 export const AUTOMATION_TRIGGERS_METRIC = "sproot.automation.triggers";
@@ -66,6 +67,15 @@ export function recordSensorRead(
       [OUTCOME_ATTRIBUTE]: outcome,
     },
   );
+}
+
+export function recordSensorReadSkip(sensor: { id: number; model: string }): void {
+  getMeter()
+    .createCounter(SENSOR_READ_SKIPS_METRIC, {
+      description: "Sensor reads skipped because the previous read was still going.",
+      unit: "{read}",
+    })
+    .add(1, { "sproot.sensor.id": sensor.id, "sproot.sensor.model": sensor.model });
 }
 
 export function recordOutputStateChange(

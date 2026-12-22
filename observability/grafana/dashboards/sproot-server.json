@@ -39,6 +39,17 @@
         "options": []
       },
       {
+        "name": "logs",
+        "label": "Loki",
+        "type": "datasource",
+        "query": "loki",
+        "current": {},
+        "hide": 0,
+        "refresh": 1,
+        "regex": "",
+        "options": []
+      },
+      {
         "name": "service",
         "label": "Service",
         "type": "query",
@@ -968,7 +979,7 @@
     {
       "type": "timeseries",
       "title": "Sensor reads by outcome",
-      "description": "Sensor reads per second, by sensor and whether the read produced a new reading.",
+      "description": "Sensor reads per second, by sensor and whether the read produced a new reading. A read is skipped when the previous one has not finished; a sensor with only skipped reads has stopped responding.",
       "id": 17,
       "datasource": {
         "type": "prometheus",
@@ -1020,6 +1031,15 @@
           "expr": "(sum by (sproot_sensor_id, sproot_sensor_model, sproot_outcome) (rate(sproot_sensor_read_duration_seconds_count{job=~\"$service\"}[$__rate_interval]))) * on (sproot_sensor_id) group_left (sproot_sensor_name) (topk by (sproot_sensor_id) (1, max by (sproot_sensor_id, sproot_sensor_name) (sproot_sensor_info{job=~\"$service\"} == 1)) or on (sproot_sensor_id) group by (sproot_sensor_id) (sproot_sensor_read_duration_seconds_count{job=~\"$service\"}))",
           "legendFormat": "{{sproot_sensor_name}} ({{sproot_sensor_model}} #{{sproot_sensor_id}}) {{sproot_outcome}}",
           "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "(sum by (sproot_sensor_id, sproot_sensor_model) (rate(sproot_sensor_read_skips_total{job=~\"$service\"}[$__rate_interval]))) * on (sproot_sensor_id) group_left (sproot_sensor_name) (topk by (sproot_sensor_id) (1, max by (sproot_sensor_id, sproot_sensor_name) (sproot_sensor_info{job=~\"$service\"} == 1)) or on (sproot_sensor_id) group by (sproot_sensor_id) (sproot_sensor_read_skips_total{job=~\"$service\"}))",
+          "legendFormat": "{{sproot_sensor_name}} ({{sproot_sensor_model}} #{{sproot_sensor_id}}) skipped",
+          "refId": "B"
         }
       ]
     },
@@ -1927,7 +1947,7 @@
       },
       "gridPos": {
         "h": 8,
-        "w": 24,
+        "w": 12,
         "x": 0,
         "y": 88
       },
@@ -1970,6 +1990,64 @@
           },
           "expr": "sum by (sproot_notification_destination_id, sproot_notification_outcome) (((sproot_notification_deliveries_total{job=~\"$service\"} - last_over_time(sproot_notification_deliveries_total{job=~\"$service\"}[1h] offset $__interval)) >= 0) or sproot_notification_deliveries_total{job=~\"$service\"})",
           "legendFormat": "Destination #{{sproot_notification_destination_id}} {{sproot_notification_outcome}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Heartbeat pings",
+      "description": "Pings to the outside watchdog, by outcome. A stalled ping was held back because the automations stopped running. Empty when no watchdog is set up.",
+      "id": 62,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 88
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 60,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (sproot_notification_outcome) (((sproot_notification_heartbeats_total{job=~\"$service\"} - last_over_time(sproot_notification_heartbeats_total{job=~\"$service\"}[1h] offset $__interval)) >= 0) or sproot_notification_heartbeats_total{job=~\"$service\"})",
+          "legendFormat": "{{sproot_notification_outcome}}",
           "refId": "A"
         }
       ]
@@ -3248,6 +3326,56 @@
           "expr": "sum by (sproot_camera_id, sproot_outcome) (((sproot_camera_image_captures_total{job=~\"$service\"} - last_over_time(sproot_camera_image_captures_total{job=~\"$service\"}[1h] offset $__interval)) >= 0) or sproot_camera_image_captures_total{job=~\"$service\"})",
           "legendFormat": "Camera #{{sproot_camera_id}} {{sproot_outcome}}",
           "refId": "A"
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "title": "Logs",
+      "id": 63,
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 180
+      },
+      "panels": []
+    },
+    {
+      "type": "logs",
+      "title": "Warnings and errors",
+      "description": "The server's own warnings and errors.",
+      "id": 64,
+      "datasource": {
+        "type": "loki",
+        "uid": "${logs}"
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 181
+      },
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending",
+        "enableLogDetails": true,
+        "dedupStrategy": "none",
+        "showLabels": false,
+        "showCommonLabels": false,
+        "prettifyLogMessage": false
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${logs}"
+          },
+          "expr": "{service_name=~\"$service\"} | severity_text=~\"(?i)(warn|warning|error|critical|fatal)\"",
+          "refId": "A",
+          "queryType": "range"
         }
       ]
     }

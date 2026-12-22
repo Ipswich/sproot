@@ -6,7 +6,7 @@ import { SDBSensor } from "@sproot/common/database/SDBSensor";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import { ISensorsRepository } from "../../../database/repositories/sensors/ISensorsRepository";
 import { SensorBase, sensorLogFields } from "../SensorBase";
-import { SENSOR_READ_DURATION_METRIC } from "../../../telemetry/Metrics";
+import { SENSOR_READ_DURATION_METRIC, SENSOR_READ_SKIPS_METRIC } from "../../../telemetry/Metrics";
 import { InMemoryTelemetry } from "../../../telemetry/test/InMemoryTelemetry";
 
 class TestSensor extends SensorBase {
@@ -270,6 +270,53 @@ describe("SensorBase", () => {
           err: sinon.match.instanceOf(Error).and(sinon.match.has("message", "bus busy")),
         }),
       );
+    });
+  });
+
+  describe("a read that outlasts the interval", () => {
+    let clock: sinon.SinonFakeTimers;
+    let telemetry: InMemoryTelemetry;
+    let sensor: PollingTestSensor;
+
+    beforeEach(() => {
+      clock = sinon.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+      telemetry = new InMemoryTelemetry();
+      telemetry.register();
+      sensor = new PollingTestSensor({
+        error: sinon.stub(),
+        startTimer: () => ({ done: () => {} }),
+      } as unknown as winston.Logger);
+    });
+
+    afterEach(async () => {
+      await sensor[Symbol.asyncDispose]();
+      clock.restore();
+      await telemetry.unregisterAsync();
+    });
+
+    it("counts each read skipped while it runs, and none after it ends", async () => {
+      let finishRead!: () => void;
+      sensor.readAsync.onFirstCall().returns(
+        new Promise<void>((resolve) => {
+          finishRead = resolve;
+        }),
+      );
+      await sensor.startPollingAsync(1000);
+
+      await clock.tickAsync(3000);
+      sinon.assert.calledOnce(sensor.readAsync);
+      const [skips] = await telemetry.getDataPointsAsync(SENSOR_READ_SKIPS_METRIC);
+      assert.equal(skips!.value, 2);
+      assert.deepEqual(skips!.attributes, {
+        "sproot.sensor.id": 6,
+        "sproot.sensor.model": "DS18B20",
+      });
+
+      finishRead();
+      await clock.tickAsync(2000);
+      sinon.assert.calledThrice(sensor.readAsync);
+      const [skipsAfter] = await telemetry.getDataPointsAsync(SENSOR_READ_SKIPS_METRIC);
+      assert.equal(skipsAfter!.value, 2);
     });
   });
 
