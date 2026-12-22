@@ -13,7 +13,7 @@ export function renderWithProviders(element: ReactElement) {
   return render(element, {
     wrapper: ({ children }) => (
       <QueryClientProvider client={queryClient}>
-        <MantineProvider env="test">
+        <MantineProvider env="test" theme={{ respectReducedMotion: true }}>
           <TestRouter>{children}</TestRouter>
         </MantineProvider>
       </QueryClientProvider>
