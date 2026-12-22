@@ -2,6 +2,7 @@
 
 import logging
 import os
+import socket
 from dataclasses import dataclass
 from typing import Optional
 
@@ -12,6 +13,7 @@ from opentelemetry.exporter.otlp.proto.http.metric_exporter import OTLPMetricExp
 from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
 from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 from opentelemetry.sdk.resources import (
+    SERVICE_INSTANCE_ID,
     SERVICE_NAME,
     SERVICE_VERSION,
     OTELResourceDetector,
@@ -39,10 +41,15 @@ def is_telemetry_enabled() -> bool:
     return bool(os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT", "").strip())
 
 
-def create_resource() -> Resource:
-    """The service name, version and environment, unless `OTEL_SERVICE_NAME` or
+def create_instance_id(port: int) -> str:
+    """Tells cameras apart, and stays the same when one restarts."""
+    return f"{socket.gethostname()}:{port}"
+
+
+def create_resource(instance_id: str) -> Resource:
+    """The service name, instance, version and environment, unless `OTEL_SERVICE_NAME` or
     `OTEL_RESOURCE_ATTRIBUTES` set them. `SPROOT_VERSION` is baked into release images."""
-    defaults = {SERVICE_NAME: DEFAULT_SERVICE_NAME}
+    defaults = {SERVICE_NAME: DEFAULT_SERVICE_NAME, SERVICE_INSTANCE_ID: instance_id}
     environment_name = os.environ.get("NODE_ENV", "").strip()
     if environment_name:
         defaults[DEPLOYMENT_ENVIRONMENT_NAME] = environment_name
@@ -55,24 +62,24 @@ def create_resource() -> Resource:
     )
 
 
-def create_tracer_provider(span_exporter: SpanExporter) -> TracerProvider:
+def create_tracer_provider(span_exporter: SpanExporter, resource: Resource) -> TracerProvider:
     """Traces only requests that arrive in a sampled trace, unless `OTEL_TRACES_SAMPLER` is set."""
     sampler = (
         None if os.environ.get("OTEL_TRACES_SAMPLER", "").strip() else ParentBased(ALWAYS_OFF)
     )
-    provider = TracerProvider(resource=create_resource(), sampler=sampler)
+    provider = TracerProvider(resource=resource, sampler=sampler)
     provider.add_span_processor(BatchSpanProcessor(span_exporter))
     return provider
 
 
-def create_logger_provider(log_exporter: LogRecordExporter) -> LoggerProvider:
-    provider = LoggerProvider(resource=create_resource())
+def create_logger_provider(log_exporter: LogRecordExporter, resource: Resource) -> LoggerProvider:
+    provider = LoggerProvider(resource=resource)
     provider.add_log_record_processor(BatchLogRecordProcessor(log_exporter))
     return provider
 
 
-def create_meter_provider(reader: MetricReader) -> MeterProvider:
-    return MeterProvider(metric_readers=[reader], resource=create_resource())
+def create_meter_provider(reader: MetricReader, resource: Resource) -> MeterProvider:
+    return MeterProvider(metric_readers=[reader], resource=resource)
 
 
 def instrument_app(app: FastAPI, provider: TracerProvider) -> None:
@@ -103,16 +110,19 @@ class Telemetry:
         self.meter_provider.shutdown()
 
 
-def start_telemetry(app: FastAPI) -> Optional[Telemetry]:
+def start_telemetry(app: FastAPI, instance_id: str) -> Optional[Telemetry]:
     """Sends traces and metrics, and logs once a handler is attached, to the OTLP endpoint when
     telemetry is enabled. Call before the app starts."""
     if not is_telemetry_enabled():
         return None
-    tracer_provider = create_tracer_provider(OTLPSpanExporter())
+    resource = create_resource(instance_id)
+    tracer_provider = create_tracer_provider(OTLPSpanExporter(), resource)
     trace.set_tracer_provider(tracer_provider)
     instrument_app(app, tracer_provider)
-    meter_provider = create_meter_provider(PeriodicExportingMetricReader(OTLPMetricExporter()))
+    meter_provider = create_meter_provider(
+        PeriodicExportingMetricReader(OTLPMetricExporter()), resource
+    )
     metrics.set_meter_provider(meter_provider)
     return Telemetry(
-        tracer_provider, create_logger_provider(OTLPLogExporter()), meter_provider
+        tracer_provider, create_logger_provider(OTLPLogExporter(), resource), meter_provider
     )

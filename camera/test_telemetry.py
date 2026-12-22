@@ -5,7 +5,7 @@ from unittest import mock
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from opentelemetry.sdk.resources import SERVICE_NAME, SERVICE_VERSION
+from opentelemetry.sdk.resources import SERVICE_INSTANCE_ID, SERVICE_NAME, SERVICE_VERSION
 from opentelemetry.sdk.logs.export import InMemoryLogRecordExporter
 from opentelemetry.sdk.metrics.export import InMemoryMetricReader
 from opentelemetry.sdk.trace import TracerProvider
@@ -15,6 +15,7 @@ from opentelemetry.trace import SpanKind
 
 import telemetry
 
+INSTANCE_ID = "greenhouse-pi:3002"
 TRACE_ID = "4bf92f3577b34da6a3ce929d0e0e4736"
 PARENT_SPAN_ID = "00f067aa0ba902b7"
 SAMPLED_TRACEPARENT = f"00-{TRACE_ID}-{PARENT_SPAN_ID}-01"
@@ -48,44 +49,50 @@ class IsTelemetryEnabledTests(unittest.TestCase):
 class CreateResourceTests(unittest.TestCase):
     def test_names_the_camera_service(self):
         with clean_environment():
-            attributes = telemetry.create_resource().attributes
+            attributes = telemetry.create_resource(INSTANCE_ID).attributes
         self.assertEqual(attributes[SERVICE_NAME], telemetry.DEFAULT_SERVICE_NAME)
+        self.assertEqual(attributes[SERVICE_INSTANCE_ID], INSTANCE_ID)
         self.assertNotIn(telemetry.DEPLOYMENT_ENVIRONMENT_NAME, attributes)
         self.assertNotIn(SERVICE_VERSION, attributes)
 
     def test_takes_the_version_from_sproot_version(self):
         with clean_environment(SPROOT_VERSION="0.5.0"):
-            attributes = telemetry.create_resource().attributes
+            attributes = telemetry.create_resource(INSTANCE_ID).attributes
         self.assertEqual(attributes[SERVICE_VERSION], "0.5.0")
 
     def test_takes_the_environment_name_from_node_env(self):
         with clean_environment(NODE_ENV="production"):
-            attributes = telemetry.create_resource().attributes
+            attributes = telemetry.create_resource(INSTANCE_ID).attributes
         self.assertEqual(attributes[telemetry.DEPLOYMENT_ENVIRONMENT_NAME], "production")
 
     def test_otel_variables_override_the_defaults(self):
         with clean_environment(
             NODE_ENV="production",
             OTEL_SERVICE_NAME="greenhouse-camera",
-            OTEL_RESOURCE_ATTRIBUTES="deployment.environment.name=staging",
+            OTEL_RESOURCE_ATTRIBUTES="deployment.environment.name=staging,service.instance.id=Tent",
         ):
-            attributes = telemetry.create_resource().attributes
+            attributes = telemetry.create_resource(INSTANCE_ID).attributes
         self.assertEqual(attributes[SERVICE_NAME], "greenhouse-camera")
+        self.assertEqual(attributes[SERVICE_INSTANCE_ID], "Tent")
         self.assertEqual(attributes[telemetry.DEPLOYMENT_ENVIRONMENT_NAME], "staging")
+
+    def test_instance_id_is_the_host_and_port(self):
+        with mock.patch("socket.gethostname", return_value="greenhouse-pi"):
+            self.assertEqual(telemetry.create_instance_id(3003), "greenhouse-pi:3003")
 
 
 class StartTelemetryTests(unittest.TestCase):
     def test_does_nothing_when_disabled(self):
         app = FastAPI()
         with clean_environment():
-            self.assertIsNone(telemetry.start_telemetry(app))
+            self.assertIsNone(telemetry.start_telemetry(app, INSTANCE_ID))
         self.assertEqual(app.user_middleware, [])
 
 
     def test_starts_traces_metrics_and_logs_when_enabled(self):
         app = FastAPI()
         with clean_environment(OTEL_EXPORTER_OTLP_ENDPOINT="http://collector.invalid:4318"):
-            started = telemetry.start_telemetry(app)
+            started = telemetry.start_telemetry(app, INSTANCE_ID)
         self.assertIsNotNone(started)
         self.addCleanup(started.shutdown)
         self.assertIsInstance(started.create_logging_handler(), logging.Handler)
@@ -94,11 +101,12 @@ class StartTelemetryTests(unittest.TestCase):
 class LoggingHandlerTests(unittest.TestCase):
     def test_sends_log_records_with_the_active_trace(self):
         with clean_environment(SPROOT_VERSION="0.5.0"):
+            resource = telemetry.create_resource(INSTANCE_ID)
             log_exporter = InMemoryLogRecordExporter()
             started = telemetry.Telemetry(
                 TracerProvider(),
-                telemetry.create_logger_provider(log_exporter),
-                telemetry.create_meter_provider(InMemoryMetricReader()),
+                telemetry.create_logger_provider(log_exporter, resource),
+                telemetry.create_meter_provider(InMemoryMetricReader(), resource),
             )
         self.addCleanup(started.shutdown)
         span_exporter = InMemorySpanExporter()
@@ -137,7 +145,9 @@ class InstrumentedAppTests(unittest.TestCase):
 
         self.exporter = InMemorySpanExporter()
         with clean_environment(**environment):
-            self.provider = telemetry.create_tracer_provider(self.exporter)
+            self.provider = telemetry.create_tracer_provider(
+                self.exporter, telemetry.create_resource(INSTANCE_ID)
+            )
         telemetry.instrument_app(app, self.provider)
         self.addCleanup(self.provider.shutdown)
         return TestClient(app)

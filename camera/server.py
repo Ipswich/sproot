@@ -30,7 +30,7 @@ from camera_metrics import (
     observe_process,
 )
 from interservice_auth import InterserviceAuthMiddleware, load_key
-from telemetry import TRACER_NAME, start_telemetry
+from telemetry import TRACER_NAME, create_instance_id, start_telemetry
 
 
 DEFAULT_VIDEO_RESOLUTION = "1280x960"
@@ -511,8 +511,21 @@ class CameraService:
                 datetime.now(timezone.utc) - last_activity_at
             ).total_seconds() >= self.settings.stall_timeout_seconds
 
+    def has_failed(self) -> bool:
+        """Whether the last recovery failed, which leaves no camera until another one succeeds."""
+        with self._lock:
+            return self._state == "failed"
+
     def recover(self, reason: str) -> bool:
+        """Recreates the pipeline, unless another recovery did so while this one waited for it."""
+        requested_at = datetime.now(timezone.utc)
         with self._camera_operation_lock:
+            if (
+                self._pipeline_started_at is not None
+                and self._pipeline_started_at > requested_at
+            ):
+                return True
+
             with self._lock:
                 self._state = "recovering"
                 self._recovery_attempts += 1
@@ -523,7 +536,10 @@ class CameraService:
                     reason,
                 )
 
-            self._stop_pipeline_locked()
+            try:
+                self._stop_pipeline_locked()
+            except Exception:
+                logging.exception("Failed to stop the camera pipeline before recovery")
             self.output.reset_activity(clear_frame=True)
 
             try:
@@ -696,12 +712,12 @@ async def camera_watchdog_loop() -> None:
     while True:
         try:
             await asyncio.sleep(settings.watchdog_interval_seconds)
-            if not camera_service.is_stalled():
-                continue
-
-            recovered = await recover_camera(
-                f"no frame received for at least {settings.stall_timeout_seconds} seconds"
-            )
+            if camera_service.has_failed():
+                await recover_camera("the previous recovery failed")
+            elif camera_service.is_stalled():
+                await recover_camera(
+                    f"no frame received for at least {settings.stall_timeout_seconds} seconds"
+                )
         except asyncio.CancelledError:
             return
         except Exception:
@@ -734,7 +750,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="Sproot Camera Service", lifespan=lifespan)
 if settings.require_authentication:
     app.add_middleware(InterserviceAuthMiddleware, key=load_key())
-camera_telemetry = start_telemetry(app)
+camera_telemetry = start_telemetry(app, create_instance_id(settings.port))
 tracer = trace.get_tracer(TRACER_NAME)
 
 

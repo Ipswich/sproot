@@ -169,6 +169,10 @@ class ImageCapture {
     return this.#videos.getDaysAsync(this.getOpenTimelapseDay());
   }
 
+  getTimelapseDayVideoPathAsync(day: string): Promise<string | null> {
+    return this.#videos.getReadyVideoPathAsync(day, this.getOpenTimelapseDay());
+  }
+
   encodeTimelapseVideoAsync(day: string, signal?: AbortSignal): Promise<void> {
     return this.#videos.encodeDayAsync(day, signal);
   }

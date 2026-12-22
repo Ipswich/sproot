@@ -183,6 +183,14 @@ class CameraManager {
     return (await this.#managedCameras.get(cameraId)?.imageCapture.getTimelapseDaysAsync()) ?? null;
   }
 
+  /** The file of a day's finished video, or null when the camera has none for that day. */
+  async getTimelapseDayVideoPathAsync(cameraId: number, day: string): Promise<string | null> {
+    return (
+      (await this.#managedCameras.get(cameraId)?.imageCapture.getTimelapseDayVideoPathAsync(day)) ??
+      null
+    );
+  }
+
   getTimelapseImageCount(): number {
     return Array.from(this.#managedCameras.values()).reduce(
       (total, camera) => total + camera.imageCapture.getTimelapseImageCount(),

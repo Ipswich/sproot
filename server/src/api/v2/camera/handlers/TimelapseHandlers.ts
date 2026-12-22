@@ -209,3 +209,63 @@ export async function getTimelapseDaysAsync(request: Request, response: Response
     ...response.locals["defaultProperties"],
   });
 }
+
+/** Sends one day's video for playing in the browser, which asks for parts of it when seeking. */
+export async function getTimelapseDayVideoAsync(
+  request: Request,
+  response: Response,
+): Promise<void> {
+  const cameraId = getCameraId(request);
+  const day = parseDate(request.params["day"]);
+  if (cameraId === null || !day) {
+    sendError(request, response, 400, "Bad Request", [
+      ...(cameraId === null ? ["cameraId must be a positive integer"] : []),
+      ...(day ? [] : ["day must be a date in YYYY-MM-DD format"]),
+    ]);
+    return;
+  }
+
+  const cameraManager = request.app.get(DI_KEYS.CameraManager) as CameraManager;
+  const logger = request.app.get(DI_KEYS.Logger) as winston.Logger;
+  const sendNotFound = () =>
+    sendError(request, response, 404, "Not Found", [`No timelapse video available for ${day}`]);
+  try {
+    const videoPath = await cameraManager.getTimelapseDayVideoPathAsync(cameraId, day);
+    if (videoPath === null) {
+      sendNotFound();
+      return;
+    }
+    await sendFileAsync(response, videoPath);
+  } catch (e) {
+    if (response.headersSent || request.destroyed) {
+      logger.debug("Timelapse playback ended early", { "sproot.camera.id": cameraId, err: e });
+      return;
+    }
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") {
+      sendNotFound();
+      return;
+    }
+    if ((e as { status?: number }).status === 416) {
+      // Already set to the video's type, which the JSON error would otherwise keep.
+      response.removeHeader("Content-Type");
+      sendError(request, response, 416, "Range Not Satisfiable", [
+        "The requested range is outside the video",
+      ]);
+      return;
+    }
+    logger.error("Error sending timelapse video", { "sproot.camera.id": cameraId, err: e });
+    sendError(request, response, 500, "Internal Server Error", [
+      "Could not read the timelapse video",
+    ]);
+  }
+}
+
+function sendFileAsync(response: Response, filePath: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    response.sendFile(
+      filePath,
+      { dotfiles: "allow", headers: { "Cache-Control": "private, no-cache" } },
+      (err?: Error) => (err ? reject(err) : resolve()),
+    );
+  });
+}

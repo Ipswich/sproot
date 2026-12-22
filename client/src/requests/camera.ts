@@ -137,6 +137,10 @@ export async function getTimelapseDaysAsync(
   );
 }
 
+export function getTimelapseDayVideoUrl(cameraId: number, day: string): string {
+  return `${SERVER_URL}/api/v2/camera/${cameraId}/timelapse/days/${day}/video`;
+}
+
 export async function getLivestreamAsync(cameraId: number) {
   return `${SERVER_URL}/api/v2/camera/${cameraId}/stream`;
 }

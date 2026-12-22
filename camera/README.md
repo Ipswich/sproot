@@ -33,8 +33,9 @@ token for up to three hours.
 ## Telemetry
 
 Telemetry is off unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set; the other standard `OTEL_*` variables
-also apply. The service is named `sproot-camera` unless `OTEL_SERVICE_NAME` says otherwise, and its
-version comes from `SPROOT_VERSION`, which release images set. Traces, metrics and log records go to the
+also apply. The service is named `sproot-camera` unless `OTEL_SERVICE_NAME` says otherwise. Its
+`service.instance.id`, which tells cameras apart, is the host name and port unless
+`OTEL_RESOURCE_ATTRIBUTES` sets it, and its version comes from `SPROOT_VERSION`, which release images set. Traces, metrics and log records go to the
 endpoint; a log record written during a traced request carries its trace context.
 
 By default the service records a request only when it arrives with a sampled W3C `traceparent`
@@ -55,8 +56,9 @@ fully recreates the Picamera2 pipeline while preserving the existing dual-stream
 
 `GET /health` reports `starting`, `healthy`, `recovering`, or `failed`, plus the last frame time
 and recovery counters. It also reports whether livestreaming and the watchdog are enabled. If
-recovery fails `CAMERA_MAX_RECOVERY_FAILURES` times in a row, the process terminates so a
-container supervisor such as Docker can restart it.
+recovery fails, the watchdog tries again every `CAMERA_WATCHDOG_INTERVAL_SECONDS`, and after
+`CAMERA_MAX_RECOVERY_FAILURES` failures in a row the process terminates so a container supervisor
+such as Docker can restart it.
 
 ## Package Policy
 

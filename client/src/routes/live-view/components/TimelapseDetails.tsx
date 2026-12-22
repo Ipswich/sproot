@@ -9,6 +9,7 @@ import { useQuery } from "@tanstack/react-query";
 import dayjs from "dayjs";
 import { useState } from "react";
 import DateRangePicker from "../../../components/DateRangePicker";
+import TimelapsePlayer from "./TimelapsePlayer";
 
 const API_DATE_FORMAT = "YYYY-MM-DD";
 
@@ -21,6 +22,7 @@ export default function TimelapseDetails({
     null,
     null,
   ]);
+  const [isPlayerOpen, setIsPlayerOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const daysQuery = useQuery({
     queryKey: ["timelapse-days", camera.id],
@@ -42,7 +44,11 @@ export default function TimelapseDetails({
     ({ day }) =>
       (!range.from || day >= range.from) && (!range.to || day <= range.to),
   );
-  const hasNoVideo = days?.every(({ video }) => video !== "ready") ?? false;
+  const playableDays = days
+    ?.filter(({ video }) => video === "ready")
+    .map(({ day }) => day);
+  const hasNoVideo = playableDays?.length === 0;
+  const canPlay = playableDays !== undefined && playableDays.length > 0;
 
   const download = (kind: "archive" | "video") => {
     setError(null);
@@ -64,6 +70,17 @@ export default function TimelapseDetails({
             value={dateRange}
             onChange={setDateRange}
           />
+          <Button
+            variant="light"
+            disabled={!canPlay}
+            aria-expanded={canPlay && isPlayerOpen}
+            onClick={() => setIsPlayerOpen(!isPlayerOpen)}
+          >
+            {canPlay && isPlayerOpen ? "Hide Video" : "Watch Video"}
+          </Button>
+          {canPlay && isPlayerOpen && (
+            <TimelapsePlayer cameraId={camera.id} days={playableDays} />
+          )}
           <Group grow>
             <Button
               variant="light"

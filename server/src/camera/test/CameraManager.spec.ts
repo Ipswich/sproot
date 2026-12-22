@@ -731,5 +731,22 @@ describe("CameraManager", () => {
       assert.deepEqual(await manager.openTimelapseVideoAsync(9), { status: "empty" });
       assert.isNull(await manager.getTimelapseDaysAsync(9));
     });
+
+    it("finds a day's video for the requested camera, and none for an unknown camera", async () => {
+      const findStub = sandbox
+        .stub(ImageCapture.prototype, "getTimelapseDayVideoPathAsync")
+        .resolves("/videos/2026-01-01.mp4");
+      const { manager } = await createManager([cameraSettings]);
+
+      assert.equal(
+        await manager.getTimelapseDayVideoPathAsync(1, "2026-01-01"),
+        "/videos/2026-01-01.mp4",
+      );
+      assert.isTrue(findStub.calledOnceWithExactly("2026-01-01"));
+      assert.isNull(await manager.getTimelapseDayVideoPathAsync(9, "2026-01-01"));
+
+      findStub.resolves(null);
+      assert.isNull(await manager.getTimelapseDayVideoPathAsync(1, "2026-01-02"));
+    });
   });
 });
