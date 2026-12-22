@@ -118,6 +118,91 @@ describe("API Tests", function () {
             ]);
             assert.equal(app.get("sensorList").sensors[createdSensorId].address, "0x76");
           });
+
+          describe("host and pin", () => {
+            let subcontrollerId: number;
+            let sensorId: number;
+
+            beforeEach(async () => {
+              const subcontroller = await request(server)
+                .post("/api/v2/subcontrollers")
+                .send({ name: "Sensor Host", hostName: "sensor-host.local" })
+                .expect(201);
+              subcontrollerId = subcontroller.body["content"].data.id;
+              const sensor = await request(server)
+                .post("/api/v2/sensors")
+                .send({
+                  name: "Hosted Sensor",
+                  model: "ESP32_ADS1115",
+                  subcontrollerId,
+                  address: "0x4A",
+                  pin: "1",
+                  color: "#82c91e",
+                })
+                .expect(201);
+              sensorId = sensor.body["content"].data.id;
+            });
+
+            afterEach(async () => {
+              await request(server).delete(`/api/v2/sensors/${sensorId}`).expect(200);
+              await request(server).delete(`/api/v2/subcontrollers/${subcontrollerId}`).expect(200);
+            });
+
+            const getSensorAsync = async () =>
+              (await request(server).get(`/api/v2/sensors/${sensorId}`).expect(200)).body["content"]
+                .data[0];
+
+            it("should keep them when they are not sent", async () => {
+              await request(server)
+                .patch(`/api/v2/sensors/${sensorId}`)
+                .send({ name: "Renamed" })
+                .expect(200);
+
+              const sensor = await getSensorAsync();
+              assert.equal(sensor.name, "Renamed");
+              assert.equal(sensor.subcontrollerId, subcontrollerId);
+              assert.equal(sensor.pin, "1");
+            });
+
+            it("should drop them when the new model does not use them", async () => {
+              const response = await request(server)
+                .patch(`/api/v2/sensors/${sensorId}`)
+                .send({ model: "BME280", address: "0x77" })
+                .expect(200);
+              validateMiddlewareValues(response);
+              assert.isNull(response.body["content"].data.subcontrollerId);
+              assert.isNull(response.body["content"].data.pin);
+
+              const sensor = await getSensorAsync();
+              assert.equal(sensor.model, "BME280");
+              assert.equal(sensor.address, "0x77");
+              assert.isNull(sensor.subcontrollerId);
+              assert.isNull(sensor.pin);
+              assert.containsAllKeys(sensor.units, ["humidity", "pressure", "temperature"]);
+
+              const stored = (await app.get(DI_KEYS.SprootDB).sensors.getAllAsync()).find(
+                (row: { id: number }) => row.id === sensorId,
+              );
+              assert.equal(stored.model, "BME280");
+              assert.isNull(stored.subcontrollerId);
+              assert.isNull(stored.pin);
+            });
+
+            it("should return 400 when null is sent and the model needs them", async () => {
+              const response = await request(server)
+                .patch(`/api/v2/sensors/${sensorId}`)
+                .send({ subcontrollerId: null, pin: null })
+                .expect(400);
+              validateMiddlewareValues(response);
+              assert.deepEqual(response.body["error"]["details"], [
+                "Missing required field: subcontrollerId",
+                "Missing required field: pin",
+              ]);
+              const sensor = await getSensorAsync();
+              assert.equal(sensor.subcontrollerId, subcontrollerId);
+              assert.equal(sensor.pin, "1");
+            });
+          });
         });
 
         describe("DELETE", async () => {

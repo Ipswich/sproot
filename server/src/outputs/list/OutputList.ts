@@ -208,6 +208,21 @@ class OutputList implements AsyncDisposable {
 
       const promises = [];
       for (const output of outputsFromDatabase) {
+        // An output's class follows its model, so a changed model needs a new instance. It is replaced
+        // before the update below, because disposal uses the old host. A group keeps its instance,
+        // since its children refer to it as their parent.
+        const existingOutput = this.#outputs[output.id];
+        if (
+          existingOutput &&
+          existingOutput.model !== output.model &&
+          existingOutput.model !== Models.OUTPUT_GROUP
+        ) {
+          try {
+            await this.#removeOutputAsync(existingOutput);
+          } catch (err) {
+            this.#logger.error("Could not replace output", { ...existingOutput.logFields, err });
+          }
+        }
         const key = Object.keys(this.#outputs).find((key) => key === output.id.toString());
         //Update if it exists
         if (key) {
@@ -323,14 +338,7 @@ class OutputList implements AsyncDisposable {
             this.#logger.info(
               `Deleting output {model: ${this.#outputs[key]?.model}, id: ${this.#outputs[key]?.id}}`,
             );
-            // If this output is part of an output group, remove it from the group before deleting to avoid orphaned references
-            if (this.#outputs[key]?.parentOutputId) {
-              await (
-                this.#outputs[this.#outputs[key]?.parentOutputId] as OutputGroup
-              )?.removeOutputAsync(this.#outputs[key]!.id);
-            }
-            await this.#deleteOutputAsync(this.#outputs[key]!);
-            delete this.#outputs[key];
+            await this.#removeOutputAsync(this.#outputs[key]!);
             outputListChanges = true;
           } catch (err) {
             this.#logger.error("Could not delete output", {
@@ -430,6 +438,14 @@ class OutputList implements AsyncDisposable {
     if (newOutput) {
       this.#outputs[output.id] = newOutput;
     }
+  }
+
+  /** Removes an output from its group, if it has one, and then disposes of it. */
+  async #removeOutputAsync(output: OutputBase): Promise<void> {
+    if (output.parentOutputId) {
+      await (this.#outputs[output.parentOutputId] as OutputGroup)?.removeOutputAsync(output.id);
+    }
+    await this.#deleteOutputAsync(output);
   }
 
   async #deleteOutputAsync(output: OutputBase): Promise<void> {
