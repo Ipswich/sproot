@@ -91,14 +91,19 @@ export class SensorsRepository extends BaseKnexRepository implements ISensorsRep
     return this.connection("sensors").where("id", id).delete();
   }
 
+  /** Saves the sensor's last readings, except those a failed read has cleared. */
   async addSensorReadingAsync(sensor: ISensorBase): Promise<void> {
     const promises = [];
     for (const readingType in sensor.lastReading) {
+      const data = sensor.lastReading[readingType as ReadingType];
+      if (data === undefined) {
+        continue;
+      }
       promises.push(
         this.connection("sensor_data").insert({
           sensor_id: sensor.id,
           metric: readingType,
-          data: sensor.lastReading[readingType as ReadingType],
+          data,
           units: sensor.units[readingType as ReadingType],
           logTime: this.getCurrentTimestampValue(),
         }),

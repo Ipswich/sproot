@@ -142,6 +142,16 @@ describe("SensorBase", () => {
       assert.deepEqual(cachedTemperatures(), []);
     });
 
+    it("does not cache a reading that a failed read has cleared", async () => {
+      takeReading("21.5", new Date("2026-12-18T10:00:00Z"));
+      sensor.lastReading[ReadingType.temperature] = undefined;
+
+      await sensor.updateDataStoresAsync();
+
+      assert.deepEqual(cachedTemperatures(), []);
+      assert.isTrue(logger.error.notCalled);
+    });
+
     it("does not store the same reading twice", async () => {
       takeReading("21.5", new Date("2026-12-18T10:00:00Z"));
       await sensor.updateDataStoresAsync();

@@ -185,9 +185,13 @@ export abstract class SensorBase implements ISensorBase, AsyncDisposable {
 
   #updateCachedReadings(): void {
     for (const readingType in this.units) {
+      const data = this.lastReading[readingType as ReadingType];
+      if (data === undefined) {
+        continue;
+      }
       this.#cache.addData({
         metric: readingType as ReadingType,
-        data: this.lastReading[readingType as ReadingType],
+        data,
         units: this.units[readingType as ReadingType],
         logTime: this.lastReadingTime?.toISOString(),
       } as SDBReading);

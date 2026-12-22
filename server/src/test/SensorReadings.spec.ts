@@ -41,4 +41,19 @@ describe("Sensor readings", () => {
       .where("sensor_id", SENSOR_ID);
     assert.deepEqual(saved, [{ metric: ReadingType.temperature }]);
   });
+
+  it("skips readings that a failed read has cleared", async () => {
+    const sensor = {
+      id: SENSOR_ID,
+      lastReading: { [ReadingType.temperature]: "21.5", [ReadingType.humidity]: undefined },
+      units: { [ReadingType.temperature]: "°C", [ReadingType.humidity]: "%rH" },
+    } as Partial<ISensorBase> as ISensorBase;
+
+    await new SensorsRepository(knex).addSensorReadingAsync(sensor);
+
+    const saved: { metric: string }[] = await knex("sensor_data")
+      .select("metric")
+      .where("sensor_id", SENSOR_ID);
+    assert.deepEqual(saved, [{ metric: ReadingType.temperature }]);
+  });
 });
