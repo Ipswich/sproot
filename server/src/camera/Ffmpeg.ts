@@ -1,6 +1,7 @@
 import { spawn } from "child_process";
 import { Readable } from "stream";
 import { pipeline } from "stream/promises";
+import { trackChildProcess } from "../telemetry/ChildProcesses";
 
 type FfmpegOptions = {
   /** Written to ffmpeg's standard input. */
@@ -17,10 +18,13 @@ export async function runFfmpegAsync(args: string[], options: FfmpegOptions = {}
     ...["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y"],
     ...args,
   ];
-  const ffmpeg = spawn(command!, commandArgs, {
-    stdio: ["pipe", "ignore", "pipe"],
-    ...(options.signal && { signal: options.signal }),
-  });
+  const ffmpeg = trackChildProcess(
+    "ffmpeg",
+    spawn(command!, commandArgs, {
+      stdio: ["pipe", "ignore", "pipe"],
+      ...(options.signal && { signal: options.signal }),
+    }),
+  );
 
   let errorOutput = "";
   ffmpeg.stderr.on("data", (chunk: Buffer) => {
