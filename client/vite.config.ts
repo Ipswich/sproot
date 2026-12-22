@@ -1,5 +1,6 @@
 import { fileURLToPath, URL } from "node:url";
-import { defineConfig, loadEnv, Plugin } from "vite";
+import { loadEnv, Plugin } from "vite";
+import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 
 /**
@@ -63,6 +64,13 @@ export default defineConfig(({ mode }) => {
             }
           : {}),
       },
+    },
+    test: {
+      environment: "jsdom",
+      include: ["src/**/test/*.spec.{ts,tsx}"],
+      setupFiles: ["./src/test/setup.ts"],
+      restoreMocks: true,
+      unstubGlobals: true,
     },
     define: {},
     css: {

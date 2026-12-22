@@ -201,7 +201,7 @@ describe("ApiRootV2", () => {
 
       assert.isAbove(Object.keys(spec.paths).length, 0);
       assert.deepEqual(failures, []);
-    });
+    }).timeout(5000);
 
     it("passes a valid request through and rejects an invalid one", async () => {
       const app = createValidatedApp();

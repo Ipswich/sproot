@@ -27,4 +27,11 @@ React 19, React Router 7 (`createBrowserRouter` data routes, defined in `src/mai
 
 ## Testing
 
-There is no automated test suite. Run `npm run build` to type-check and `npm run lint` to lint, and check changes in the browser through `npm run start:dev`. The React Compiler rules `react-hooks/set-state-in-effect` and `react-hooks/preserve-manual-memoization` are off until component tests exist.
+Tests run with Vitest in jsdom, configured in `vite.config.ts`: `npm test` once, `npm run test:watch` while working. Add tests for logic you add or change, and for components whose behaviour matters.
+
+- Logic tests are `*.spec.ts` and component tests `*.spec.tsx`, in a `test/` folder next to the code. Import `describe`, `it`, `expect` and `vi` from `vitest`; there are no globals.
+- Render components with `renderWithProviders` from `src/test/render.tsx`, which adds the Mantine and React Query providers. Find elements by role or label and click with `@testing-library/user-event`.
+- Replace the API by stubbing `fetch` with `vi.stubGlobal`, so the code in `requests_v2.tsx` runs too. `WeekdayCondition.spec.tsx` is an example. Stubbed globals are restored after each test.
+- `src/test/setup.ts` stands in for browser APIs that Mantine needs and jsdom lacks. Add to it when a component fails on a missing one.
+
+jsdom does no layout, so check how changes look in the browser through `npm run start:dev`. Run `npm run build` to type-check, tests included, and `npm run lint` to lint. The React Compiler rules `react-hooks/set-state-in-effect` and `react-hooks/preserve-manual-memoization` are off until component tests cover more of the client.

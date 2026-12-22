@@ -33,7 +33,7 @@ export default defineConfig(globalIgnores(["dist", "dist-node"]), {
         ignoreRestSiblings: true,
       },
     ],
-    // These React Compiler rules are off until the client has component tests.
+    // These React Compiler rules are off until component tests cover more of the client.
     "react-hooks/set-state-in-effect": "off",
     "react-hooks/preserve-manual-memoization": "off",
   },
