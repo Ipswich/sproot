@@ -49,6 +49,13 @@ export class SetupError extends Error {
   }
 }
 
+/** Wraps anything that is not a `SetupError` as a problem with the port. */
+export function toSetupError(error: unknown): SetupError {
+  return error instanceof SetupError
+    ? error
+    : new SetupError("port", (error as Error).message);
+}
+
 export class SetupCancelled extends Error {
   constructor() {
     super("Setup cancelled");

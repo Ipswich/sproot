@@ -10,7 +10,7 @@ import type {
   ISubcontrollerHotspotPassword,
 } from "@sproot/common/system/ISubcontroller";
 import { queryOptions } from "@tanstack/react-query";
-import { SERVER_URL, readDataAsync, requestAsync } from "./api";
+import { SERVER_URL, requestAsync } from "./api";
 
 export async function getSubcontrollersAsync(): Promise<{
   recognized: SDBSubcontroller[];
@@ -35,20 +35,21 @@ export const subcontrollersQuery = queryOptions({
 export async function getSubcontrollerConnectionStatusAsync(
   id: number,
 ): Promise<ISubcontrollerConnectionStatus> {
-  const response = await fetch(
-    `${SERVER_URL}/api/v2/subcontrollers/${id}/connection-status`,
-    {
-      method: "GET",
-      headers: {},
-      mode: "cors",
-      // credentials: "include",
-    },
+  return requestAsync(
+    "GET",
+    `/subcontrollers/${id}/connection-status`,
+    "Error fetching the connection status",
   );
-  if (!response.ok) {
-    console.error(`Error fetching subcontrollers: ${response}`);
-  }
-  return readDataAsync(response);
 }
+
+export const CONNECTION_STATUS_KEY = "subcontroller-connection-status";
+
+export const connectionStatusQuery = (id: number) =>
+  queryOptions({
+    queryKey: [CONNECTION_STATUS_KEY, id],
+    queryFn: () => getSubcontrollerConnectionStatusAsync(id),
+    refetchInterval: 10000,
+  });
 
 /** Creates or updates the subcontroller for a device read over USB, and returns the settings to provision it with. */
 export async function adoptESP32Async(
@@ -85,42 +86,38 @@ export async function getSubcontrollerHotspotPasswordAsync(
   );
 }
 
-export async function updateSubcontrollerAsync(device: {
-  id: number;
-  name: string;
-}): Promise<void> {
-  const response = await fetch(
-    `${SERVER_URL}/api/v2/subcontrollers/${device.id}`,
-    {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(device),
-      mode: "cors",
-      // credentials: "include",
-    },
+export const HOTSPOT_PASSWORD_KEY = "subcontroller-hotspot-password";
+
+export const hotspotPasswordQuery = (id: number) =>
+  queryOptions({
+    queryKey: [HOTSPOT_PASSWORD_KEY, id],
+    queryFn: () => getSubcontrollerHotspotPasswordAsync(id),
+  });
+
+export async function renameSubcontrollerAsync(
+  id: number,
+  name: string,
+): Promise<void> {
+  return requestAsync(
+    "PATCH",
+    `/subcontrollers/${id}`,
+    "Error updating subcontroller",
+    { name },
   );
-  if (!response.ok) {
-    console.error(`Error updating subcontroller: ${response}`);
-  }
 }
 
 export async function getFirmwareManifestAsync(): Promise<FirmwareManifest> {
-  const response = await fetch(
-    `${SERVER_URL}/api/v2/subcontrollers/firmware/esp32/manifest`,
-    {
-      method: "GET",
-      headers: {},
-      mode: "cors",
-      // credentials: "include",
-    },
+  return requestAsync(
+    "GET",
+    "/subcontrollers/firmware/esp32/manifest",
+    "Error fetching the firmware version",
   );
-  if (!response.ok) {
-    console.error(
-      `Error fetching subcontroller firmware manifest: ${response}`,
-    );
-  }
-  return readDataAsync(response);
 }
+
+export const firmwareManifestQuery = queryOptions({
+  queryKey: ["firmware-manifest"],
+  queryFn: () => getFirmwareManifestAsync(),
+});
 
 /** Starts a firmware update over the network. Throws an ApiError with the server's explanation when it can't. */
 export async function triggerSubcontrollerFirmwareUpdateAsync(
@@ -140,31 +137,28 @@ export async function triggerSubcontrollerFirmwareUpdateAsync(
 export async function getSubcontrollerFirmwareUpdateStatusAsync(
   id: number,
 ): Promise<FirmwareUpdateStatus> {
-  const response = await fetch(
-    `${SERVER_URL}/api/v2/subcontrollers/firmware/esp32/ota-update/${id}`,
-    {
-      method: "GET",
-      headers: {},
-      mode: "cors",
-      // credentials: "include",
-    },
+  return requestAsync(
+    "GET",
+    `/subcontrollers/firmware/esp32/ota-update/${id}`,
+    "Error fetching the firmware update status",
   );
-  if (!response.ok) {
-    console.error(`Error fetching the firmware update status: ${response}`);
-  }
-  return readDataAsync(response);
 }
 
-export async function deleteSubcontrollerAsync(id: number): Promise<void> {
-  const response = await fetch(`${SERVER_URL}/api/v2/subcontrollers/${id}`, {
-    method: "DELETE",
-    headers: {},
-    mode: "cors",
-    // credentials: "include",
+/** The progress of an update over the network, which is polled while one runs. */
+export const firmwareUpdateQuery = (id: number) =>
+  queryOptions({
+    queryKey: ["subcontroller-firmware-update", id],
+    queryFn: () => getSubcontrollerFirmwareUpdateStatusAsync(id),
+    refetchInterval: (query) =>
+      query.state.data?.state === "updating" ? 1000 : false,
   });
-  if (!response.ok) {
-    console.error(`Error deleting subcontroller: ${response}`);
-  }
+
+export async function deleteSubcontrollerAsync(id: number): Promise<void> {
+  return requestAsync(
+    "DELETE",
+    `/subcontrollers/${id}`,
+    "Error deleting subcontroller",
+  );
 }
 
 export type FirmwareFile =
