@@ -348,6 +348,39 @@ groups:
         labels:
           severity: warning
         isPaused: false
+      - uid: sproot-backup-overdue
+        title: Backup is overdue
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: |-
+                time() - max(sproot_backup_last_success_time_seconds{job="sproot-server"}) > 26 * 3600
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]
+        noDataState: OK
+        execErrState: Error
+        for: 5m
+        annotations:
+          summary: "Sproot has not completed a backup in the last 26 hours."
+          description: "A backup runs every night at midnight. Either it failed, and the server log has the error, or Sproot was not running then. Creating a backup from Settings -> System shows whether it works now."
+        labels:
+          severity: warning
+        isPaused: false
       - uid: sproot-disk-almost-full
         title: Disk is almost full
         condition: B

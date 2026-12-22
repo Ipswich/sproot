@@ -1,10 +1,12 @@
 import { assert } from "chai";
 import { get as httpGet } from "http";
+import sinon from "sinon";
 import request from "supertest";
 import { validateMiddlewareValues, validateRequestIdHeader, validationDetail } from "../utils";
 import { app, server, baseUrl } from "../setup";
 import { DI_KEYS } from "../../utils/DependencyInjectionConstants";
 import type { ISprootDB } from "../../database/ISprootDB";
+import type { ISystemRepository } from "../../database/repositories/system/ISystemRepository";
 import { SETTINGS } from "../../database/settings/SettingsSchema";
 
 describe("API Tests", function () {
@@ -162,6 +164,33 @@ describe("API Tests", function () {
 
             assert.equal(data, "Backup creation queued.");
           });
+
+          it("should keep serving after a queued backup fails", async function () {
+            this.timeout(60000);
+            await waitForBackupToFinishAsync();
+            const backupStub = sinon
+              .stub(app.get(DI_KEYS.SprootDB).system as ISystemRepository, "backupDatabaseAsync")
+              .rejects(new Error("disk full"));
+            try {
+              await request(server).post("/api/v2/system/backups/create").expect(202);
+              await waitForBackupToFinishAsync();
+              assert.isTrue(backupStub.calledOnce);
+            } finally {
+              backupStub.restore();
+            }
+          });
+
+          async function waitForBackupToFinishAsync() {
+            for (;;) {
+              const response = await request(server)
+                .get("/api/v2/system/backups/create/status")
+                .expect(200);
+              if (!response.body["content"].data.isGeneratingBackup) {
+                return;
+              }
+              await new Promise((resolve) => setTimeout(resolve, 50));
+            }
+          }
         });
       });
       describe("status", async () => {

@@ -7,11 +7,19 @@ import path from "node:path";
 import { ReadStream } from "node:fs";
 import { validateDuration } from "../utils/DurationValidation";
 
+const BACKUP_SUFFIX = ".sproot";
+
 export class Backups {
   static #generationStartTime: number | null = null;
+  static #lastGenerationSeconds: number | null = null;
 
   public static get isGeneratingBackup(): boolean {
     return this.#generationStartTime !== null;
+  }
+
+  /** How long the last successful backup took, or null before the first one since startup. */
+  public static get lastGenerationSeconds(): number | null {
+    return this.#lastGenerationSeconds;
   }
 
   static async createAsync(
@@ -32,6 +40,7 @@ export class Backups {
           backupFilePath,
           logger,
         );
+        this.#lastGenerationSeconds = (Date.now() - this.#generationStartTime) / 1000;
         this.#generationStartTime = null;
       }
     } catch (error) {
@@ -85,31 +94,29 @@ export class Backups {
   }
 
   static async getCompletedFileNamesAsync(directory: string = BACKUP_DIRECTORY): Promise<string[]> {
-    try {
-      const files = await sortDirectoryByStatsAsync(
-        directory,
-        (a, b) => b.stats.mtime.getTime() - a.stats.mtime.getTime(),
-        new Set<string>(),
-      );
+    const files = await this.#getCompletedFilesAsync(directory);
+    return files.map((file) => path.basename(file.name, BACKUP_SUFFIX));
+  }
 
-      if (!files) {
-        return [];
-      }
+  /** The size and completion time of the newest backup on disk, or null when there is none. */
+  static async getLatestAsync(
+    directory: string = BACKUP_DIRECTORY,
+  ): Promise<{ sizeBytes: number; completedAt: Date } | null> {
+    const latest = (await this.#getCompletedFilesAsync(directory))[0];
+    return latest ? { sizeBytes: latest.stats.size, completedAt: latest.stats.mtime } : null;
+  }
 
-      const suffix = ".sproot";
-      return files
-        .filter(
-          (file) =>
-            file.name.endsWith(suffix) &&
-            file.stats.mtimeMs < (this.#generationStartTime ?? Infinity),
-        )
-        .map((f) => {
-          const base = path.basename(f.name);
-          return base.endsWith(suffix) ? base.slice(0, -suffix.length) : path.parse(base).name;
-        });
-    } catch {
-      return [];
-    }
+  /** Completed backups, newest first. */
+  static async #getCompletedFilesAsync(directory: string) {
+    const files = await sortDirectoryByStatsAsync(
+      directory,
+      (a, b) => b.stats.mtime.getTime() - a.stats.mtime.getTime(),
+    );
+    return (files ?? []).filter(
+      (file) =>
+        file.name.endsWith(BACKUP_SUFFIX) &&
+        file.stats.mtimeMs < (this.#generationStartTime ?? Infinity),
+    );
   }
 
   static async runRetentionPolicyAsync(

@@ -15,10 +15,18 @@ import { SDBSensor } from "@sproot/common/database/SDBSensor";
 import { Knex } from "knex";
 import fs from "node:fs";
 import { spawn } from "node:child_process";
+import { pipeline } from "node:stream/promises";
 import * as winston from "winston";
 import { dbToIso } from "../../../utils/dateUtils";
+import { WorkShareStream } from "../../../utils/WorkShareStream";
 import { formatOutputDataQueryRows, formatSensorDataQueryRows } from "../../databaseQueryUtils";
 import { buildOutputRawQuery, buildSensorRawQuery } from "../../rawDataQueryHelpers";
+
+/**
+ * The share of the time a backup spends working. pg_dump waits while its output is held back, and
+ * PostgreSQL waits for pg_dump, so this limits the load a backup puts on both.
+ */
+const BACKUP_WORK_SHARE = 0.25;
 
 export abstract class BaseKnexRepository {
   protected readonly connection: Knex;
@@ -447,44 +455,7 @@ export abstract class BaseKnexRepository {
     await fs.promises.rm(tempOutputFile, { force: true });
 
     try {
-      await new Promise<void>((resolve, reject) => {
-        const stderrChunks: string[] = [];
-        const dump = spawn(
-          "pg_dump",
-          [
-            `--host=${host}`,
-            `--port=${port}`,
-            `--username=${user}`,
-            "--format=custom",
-            "--compress=9",
-            "--no-owner",
-            "--no-privileges",
-            `--file=${tempOutputFile}`,
-            this.connection.client.database(),
-          ],
-          {
-            env: this.buildPostgresToolEnv(password),
-          },
-        );
-
-        dump.stderr.on("data", (d) => {
-          const chunk = d.toString();
-          stderrChunks.push(chunk);
-          logger.debug("pg_dump:", chunk);
-        });
-
-        dump.on("error", (err) => reject(err));
-        dump.on("close", (code) => {
-          if (code !== 0) {
-            reject(
-              new Error(this.buildRestoreErrorMessage(code, stderrChunks.join(""), "pg_dump")),
-            );
-            return;
-          }
-
-          resolve();
-        });
-      });
+      await this.dumpDatabaseAsync(host, port, user, password, tempOutputFile, logger);
 
       const archiveStats = await fs.promises.stat(tempOutputFile);
       if (!archiveStats.isFile() || archiveStats.size === 0) {
@@ -499,6 +470,67 @@ export abstract class BaseKnexRepository {
     }
   }
 
+  /** Runs pg_dump at the lowest CPU priority and rests it between bursts of work. */
+  private async dumpDatabaseAsync(
+    host: string,
+    port: number,
+    user: string,
+    password: string,
+    outputFile: string,
+    logger: winston.Logger,
+  ): Promise<void> {
+    const dump = spawn(
+      "nice",
+      [
+        "-n",
+        "19",
+        "pg_dump",
+        `--host=${host}`,
+        `--port=${port}`,
+        `--username=${user}`,
+        "--format=custom",
+        "--compress=zstd:3",
+        "--no-owner",
+        "--no-privileges",
+        this.connection.client.database(),
+      ],
+      {
+        env: this.buildPostgresToolEnv(password),
+        stdio: ["ignore", "pipe", "pipe"],
+      },
+    );
+
+    const stderrChunks: string[] = [];
+    dump.stderr.on("data", (d) => {
+      const chunk = d.toString();
+      stderrChunks.push(chunk);
+      logger.debug("pg_dump:", chunk);
+    });
+
+    const [exit, write] = await Promise.allSettled([
+      new Promise<number | null>((resolve, reject) => {
+        dump.on("error", reject);
+        dump.on("close", resolve);
+      }),
+      pipeline(
+        dump.stdout,
+        new WorkShareStream(BACKUP_WORK_SHARE),
+        fs.createWriteStream(outputFile, { flush: true }),
+      ),
+    ]);
+
+    if (exit.status === "rejected") {
+      throw exit.reason;
+    }
+    // A failed write closes pg_dump's output and makes it exit too, so the write error is the cause.
+    if (write.status === "rejected") {
+      throw write.reason;
+    }
+    if (exit.value !== 0) {
+      throw new Error(this.buildRestoreErrorMessage(exit.value, stderrChunks.join(""), "pg_dump"));
+    }
+  }
+
   protected async restoreDatabaseArchiveAsync(
     host: string,
     port: number,
@@ -510,6 +542,17 @@ export abstract class BaseKnexRepository {
   ): Promise<void> {
     await this.validateBackupArchiveAsync(inputFile, logger);
 
+    // The restore hooks are functions of the extension, which a new database does not have.
+    await this.psqlWithParamsAsync(
+      host,
+      port,
+      user,
+      password,
+      "CREATE EXTENSION IF NOT EXISTS timescaledb;",
+      {},
+      logger,
+      databaseName,
+    );
     await this.runTimescaleHookAsync(
       host,
       port,
@@ -730,13 +773,13 @@ export abstract class BaseKnexRepository {
     );
   }
 
-  protected async renameDatabaseAsync(
+  /** Renames both databases in one transaction, so one always has the live name. */
+  protected async swapDatabasesAsync(
     host: string,
     port: number,
     user: string,
     password: string,
-    fromName: string,
-    toName: string,
+    names: { live: string; replacement: string; old: string },
     logger: winston.Logger,
   ): Promise<void> {
     return this.psqlWithParamsAsync(
@@ -744,8 +787,11 @@ export abstract class BaseKnexRepository {
       port,
       user,
       password,
-      `ALTER DATABASE :"fromName" RENAME TO :"toName";`,
-      { fromName, toName },
+      `BEGIN;
+ALTER DATABASE :"live" RENAME TO :"old";
+ALTER DATABASE :"replacement" RENAME TO :"live";
+COMMIT;`,
+      names,
       logger,
     );
   }

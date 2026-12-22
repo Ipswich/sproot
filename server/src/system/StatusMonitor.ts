@@ -3,6 +3,7 @@ import { statfs } from "fs";
 import { ISystemRepository } from "../database/repositories/system/ISystemRepository";
 import { promisify } from "util";
 import { SystemStatus } from "@sproot/common/system/SystemStatus";
+import { Backups } from "./Backups";
 import { CameraManager } from "../camera/CameraManager";
 import { Knex } from "knex";
 import { Pool as TarnPool } from "tarn";
@@ -55,6 +56,8 @@ export class SystemStatusMonitor implements Disposable {
       getTimelapseArchiveSizeBytesAsync: async () =>
         (await cameraManager.getTimelapseArchiveSizeAsync()) * BYTES_PER_MEBIBYTE,
       getLastTimelapseGenerationSeconds: () => cameraManager.getLastTimelapseGenerationDuration(),
+      getLatestBackupAsync: () => Backups.getLatestAsync(),
+      getLastBackupGenerationSeconds: () => Backups.lastGenerationSeconds,
     });
   }
 

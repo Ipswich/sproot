@@ -9,7 +9,7 @@ Sproot can send detailed telemetry to an [OpenTelemetry](https://opentelemetry.i
 
 When it is on, Sproot sends:
 
-- **Metrics**: API request rates and errors, sensor reads, output changes, ESP32 connections, requests and firmware versions, automation and scheduled job timings, database and memory use.
+- **Metrics**: API request rates and errors, sensor reads, output changes, ESP32 connections, requests and firmware versions, automation and scheduled job timings, backups, database and memory use.
 - **Traces**: what happened during each API request, page load, automation run and timelapse capture, from your browser through the gateway and server to the database and camera, and errors in the browser.
 - **Logs**: the server's and camera's logs, linked to the trace of the request that wrote them.
 - **Profiles** (optional): where the server spends its CPU time and memory.
@@ -74,6 +74,8 @@ The ESP32 panels in the sensors and outputs section show each subcontroller's co
 
 To dig into a slow request or a failure, open **Explore** in Grafana, choose the Tempo data source and search for the `sproot-server` or `sproot-client` service. Errors in the browser appear there too, as `browser.exception` spans from `sproot-client`. The server's and camera's logs are in the Loki data source, under `sproot-server` and `sproot-camera`. The gateway sends traces but not logs; its access log is in its container's output, which `docker compose logs gateway` shows.
 
+The **Backup size**, **Backup generation time** and **Time since last backup** panels, in the same section as the database, cover both nightly backups and ones you create yourself.
+
 The **Recent startups** table, in the database and storage section, lists each time the server started and how long it took to start serving. Open one to see how long each step took, such as the database migrations, loading the sensors and outputs, or connecting to the camera.
 
 ### Why an automation did or didn't run
@@ -108,6 +110,7 @@ The alert rules, also in the Sproot folder, each watch for something you would n
 | Event handler is failing            | A service failed to react to a change inside Sproot, such as an automation action or a settings update.          |
 | API is returning server errors      | More than 5% of API requests have failed for 5 minutes.                                                          |
 | Database job is failing             | One of the database's background jobs, which keep the history charts up to date and delete old readings, failed. |
+| Backup is overdue                   | No backup has been completed for 26 hours. It stays quiet until the first backup exists.                         |
 | Disk is almost full                 | Less than 10% of the disk Sproot stores its data on has been free for 15 minutes.                                |
 
 Firing alerts show under **Alerting** in Grafana. To be notified, add a contact point (email, Discord, a phone app and so on) under **Alerting → Contact points** and point the default notification policy at it.

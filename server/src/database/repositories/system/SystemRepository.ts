@@ -99,16 +99,22 @@ export class SystemRepository extends BaseKnexRepository implements ISystemRepos
       );
 
       await this.terminateOtherConnectionsAsync(host, port, user, password, dbName, logger);
-      await this.renameDatabaseAsync(host, port, user, password, dbName, oldDbName, logger);
-      await this.renameDatabaseAsync(host, port, user, password, restoreDbName, dbName, logger);
+      await this.terminateOtherConnectionsAsync(host, port, user, password, restoreDbName, logger);
+      await this.swapDatabasesAsync(
+        host,
+        port,
+        user,
+        password,
+        { live: dbName, replacement: restoreDbName, old: oldDbName },
+        logger,
+      );
     } catch (error) {
       if (cleanupNeeded) {
         try {
           await this.dropDatabaseIfExistsAsync(host, port, user, password, restoreDbName, logger);
-          await this.dropDatabaseIfExistsAsync(host, port, user, password, oldDbName, logger);
-          logger.warn("Cleaned up orphaned databases after failed restore");
+          logger.warn("Cleaned up orphaned database after failed restore");
         } catch (cleanupError) {
-          logger.error("Failed to clean up orphaned databases after restore error", {
+          logger.error("Failed to clean up orphaned database after restore error", {
             err: cleanupError,
           });
         }
