@@ -17,11 +17,18 @@ from typing import Optional
 import uvicorn
 from fastapi import FastAPI, HTTPException, Response
 from fastapi.responses import StreamingResponse
-from opentelemetry import trace
+from opentelemetry import metrics, trace
 from picamera2 import Picamera2
 from picamera2.encoders import MJPEGEncoder
 from picamera2.outputs import FileOutput
 
+from camera_metrics import (
+    METER_NAME,
+    CameraMetrics,
+    CameraSnapshot,
+    observe_camera,
+    observe_process,
+)
 from interservice_auth import InterserviceAuthMiddleware, load_key
 from telemetry import TRACER_NAME, start_telemetry
 
@@ -306,8 +313,9 @@ class LatestFrameBuffer(io.BufferedIOBase):
 
 
 class CameraService:
-    def __init__(self, settings: CameraSettings) -> None:
+    def __init__(self, settings: CameraSettings, camera_metrics: CameraMetrics) -> None:
         self.settings = settings
+        self._metrics = camera_metrics
         self.output = LatestFrameBuffer()
         self._lock = RLock()
         self._camera_operation_lock = Lock()
@@ -531,6 +539,7 @@ class CameraService:
                         self._consecutive_recovery_failures,
                         self.settings.max_recovery_failures,
                     )
+                self._metrics.record_recovery(succeeded=False)
                 return False
 
             with self._lock:
@@ -539,6 +548,7 @@ class CameraService:
                 logging.info(
                     "Camera recovery attempt %s succeeded", self._recovery_attempts
                 )
+            self._metrics.record_recovery(succeeded=True)
             return True
 
     def should_terminate_process(self) -> bool:
@@ -556,6 +566,10 @@ class CameraService:
         os.kill(os.getpid(), signal.SIGTERM)
 
     def capture_jpeg(self) -> bytes:
+        with self._metrics.time_capture(timeout_error=CameraOperationTimeoutError):
+            return self._capture_jpeg()
+
+    def _capture_jpeg(self) -> bytes:
         self._mark_operation_started("capture")
         try:
             with self._camera_operation_lock:
@@ -590,6 +604,16 @@ class CameraService:
         except Exception as exc:
             self._mark_operation_finished("capture", error=exc)
             raise
+
+    def get_snapshot(self) -> CameraSnapshot:
+        with self._lock:
+            state = self._state
+        return CameraSnapshot(
+            state=state,
+            frame_count=self.output.frame_count,
+            last_frame_bytes=self.output.last_frame_bytes,
+            target_fps=None if self.settings.disable_stream else self.settings.fps,
+        )
 
     def get_health(self) -> dict:
         with self._lock:
@@ -654,7 +678,11 @@ class CameraService:
 
 
 settings = load_settings()
-camera_service = CameraService(settings)
+meter = metrics.get_meter(METER_NAME)
+camera_metrics = CameraMetrics(meter)
+camera_service = CameraService(settings, camera_metrics)
+observe_camera(meter, camera_service.get_snapshot)
+observe_process(meter)
 
 
 async def recover_camera(reason: str) -> bool:
@@ -711,31 +739,33 @@ tracer = trace.get_tracer(TRACER_NAME)
 
 
 async def generate_mjpeg_stream():
-    frame_count = 0
-    while True:
-        try:
-            frame_count, frame, stream_closed = await asyncio.to_thread(
-                camera_service.output.wait_for_next_frame,
-                frame_count,
-                FRAME_WAIT_TIMEOUT_SECONDS,
-            )
-            if stream_closed:
-                return
-            if frame is None:
-                await asyncio.sleep(0)
-                continue
+    with camera_metrics.track_stream_connection():
+        frame_count = 0
+        while True:
+            try:
+                frame_count, frame, stream_closed = await asyncio.to_thread(
+                    camera_service.output.wait_for_next_frame,
+                    frame_count,
+                    FRAME_WAIT_TIMEOUT_SECONDS,
+                )
+                if stream_closed:
+                    return
+                if frame is None:
+                    await asyncio.sleep(0)
+                    continue
 
-            yield b"--FRAME\r\n"
-            yield b"Content-Type: image/jpeg\r\n"
-            yield f"Content-Length: {len(frame)}\r\n\r\n".encode()
-            yield frame
-            yield b"\r\n"
-            await asyncio.sleep(0)
-        except asyncio.CancelledError:
-            return
-        except Exception:
-            logging.exception("Error while streaming MJPEG frame")
-            await asyncio.sleep(0.1)
+                yield b"--FRAME\r\n"
+                yield b"Content-Type: image/jpeg\r\n"
+                yield f"Content-Length: {len(frame)}\r\n\r\n".encode()
+                yield frame
+                yield b"\r\n"
+                camera_metrics.record_frame_sent(len(frame))
+                await asyncio.sleep(0)
+            except asyncio.CancelledError:
+                return
+            except Exception:
+                logging.exception("Error while streaming MJPEG frame")
+                await asyncio.sleep(0.1)
 
 
 @app.get("/capture")

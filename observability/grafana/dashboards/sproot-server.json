@@ -47,10 +47,10 @@
           "uid": "${datasource}"
         },
         "query": {
-          "query": "label_values(target_info, job)",
+          "query": "label_values(nodejs_eventloop_utilization_ratio, job)",
           "refId": "service"
         },
-        "definition": "label_values(target_info, job)",
+        "definition": "label_values(nodejs_eventloop_utilization_ratio, job)",
         "regex": "",
         "current": {
           "text": "sproot-server",

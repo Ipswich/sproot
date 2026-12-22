@@ -9,7 +9,7 @@ Sproot can send detailed telemetry to an [OpenTelemetry](https://opentelemetry.i
 
 When it is on, Sproot sends:
 
-- **Metrics**: API request rates and errors, sensor reads, output changes, ESP32 connections, requests and firmware versions, automation and scheduled job timings, backups, database and memory use, and the CPU and memory used by the programs the server runs.
+- **Metrics**: API request rates and errors, sensor reads, output changes, ESP32 connections, requests and firmware versions, automation and scheduled job timings, backups, database and memory use, the CPU and memory used by the programs the server runs, and the camera's frame rate, capture times, restarts, CPU and memory.
 - **Traces**: what happened during each API request, page load, automation run, timelapse capture and timelapse video, from your browser through the gateway and server to the database and camera, and errors in the browser.
 - **Logs**: the server's and camera's logs, linked to the trace of the request that wrote them.
 - **Profiles** (optional): where the server spends its CPU time and memory.
@@ -20,7 +20,7 @@ Everything is sent to the address you configure, and nowhere else.
 
 The simplest backend is Grafana's [`grafana/otel-lgtm`](https://github.com/grafana/docker-otel-lgtm) image, which bundles Grafana with storage for every kind of telemetry Sproot sends. It is meant for trying things out and for small setups like a home greenhouse. Run it on another computer on your network, not on the Raspberry Pi, because it needs more memory than the Pi has to spare.
 
-Sproot's dashboard and alert rules are in the [`observability/grafana`](https://github.com/Ipswich/sproot/tree/main/observability/grafana) folder of the repo. From a copy of the repo, this command starts the backend with them loaded:
+Sproot's dashboards and alert rules are in the [`observability/grafana`](https://github.com/Ipswich/sproot/tree/main/observability/grafana) folder of the repo. From a copy of the repo, this command starts the backend with them loaded:
 
 ```bash
 docker run -d --name lgtm --restart unless-stopped \
@@ -66,9 +66,13 @@ The browser's traces are sent to Sproot itself, which passes them to the backend
 
 Other standard [OpenTelemetry settings](https://opentelemetry.io/docs/specs/otel/configuration/sdk-environment-variables/) also work when added to a service's `environment` in `docker-compose.yaml`, such as `OTEL_METRIC_EXPORT_INTERVAL` (in milliseconds) to send metrics more often than once a minute. If you change the server's `OTEL_SERVICE_NAME`, pick the new name from the dashboard's Service menu, and change `sproot-server` in the alert rules to match.
 
-## The dashboard
+## The dashboards
 
-The **Sproot server** dashboard, in the Sproot folder, starts with a row of headline numbers: whether the server is reporting, the API's request rate, errors and response time, sensor read failures, disconnected ESP32s, how busy the server is and how much disk is free. Below that are sections for the API, sensors and outputs, automations and scheduled jobs, the database and storage, and the server's runtime.
+The Sproot folder has a dashboard for each part of Sproot that reports on itself.
+
+### Sproot server
+
+The **Sproot server** dashboard starts with a row of headline numbers: whether the server is reporting, the API's request rate, errors and response time, sensor read failures, disconnected ESP32s, how busy the server is and how much disk is free. Below that are sections for the API, sensors and outputs, automations and scheduled jobs, the database and storage, and the server's runtime.
 
 The ESP32 panels in the sensors and outputs section show each subcontroller's connection state, how long requests to it take, the requests that failed and why, and how often its host name failed to resolve over mDNS. The **ESP32 firmware versions** table lists the firmware each subcontroller reported when it last connected, so you can see which ones still need an update.
 
@@ -83,6 +87,12 @@ The **Backup size**, **Backup generation time** and **Time since last backup** p
 The **Child processes** section covers the separate programs the server runs, which **Sproot CPU** and **Sproot memory** leave out: `ffmpeg` for timelapse videos, `tar` for timelapse downloads, and `pg_dump`, `pg_restore` and `psql` for backups and restores. It shows how much CPU and memory each uses, how long it runs, and whether it succeeded. The work PostgreSQL does during a backup is in the database's container, so it is not included.
 
 The **Recent startups** table, in the database and storage section, lists each time the server started and how long it took to start serving. Open one to see how long each step took, such as the database migrations, loading the sensors and outputs, or connecting to the camera.
+
+### Sproot camera
+
+The **Sproot camera** dashboard is the camera service's own view of itself: whether the camera is healthy, how many frames it produces compared with the rate it is set to, how long still images take, how often it stopped responding and was restarted, and how much CPU and memory it uses. Its warnings and errors are listed at the bottom.
+
+The camera produces livestream frames whether or not anyone is watching. The Sproot server reads the livestream over one connection and passes it on to everyone watching, so **Stream connections** is normally 0 or 1; **Open streams** on the server's dashboard counts the viewers.
 
 ### Why an automation did or didn't run
 
@@ -141,7 +151,7 @@ Keep the URL out of files you share: anyone who has it can send heartbeats for y
 
 If you already run Grafana, Prometheus, Tempo and Loki, you can use the same files:
 
-- **Dashboard**: import `observability/grafana/dashboards/sproot-server.json` under **Dashboards → New → Import**, or mount the folder and the dashboard provisioning file as in the command above, at your Grafana's provisioning path (usually `/etc/grafana/provisioning`).
+- **Dashboards**: import the files in `observability/grafana/dashboards` under **Dashboards → New → Import**, or mount the folder and the dashboard provisioning file as in the command above, at your Grafana's provisioning path (usually `/etc/grafana/provisioning`).
 - **Alert rules**: mount `observability/grafana/provisioning/alerting/sproot.yaml` in your provisioning folder's `alerting` folder, and `sproot-watchdog.yaml` too if you set `SPROOT_HEARTBEAT_URL` in Grafana's environment. The rules read the Prometheus data source whose uid is `prometheus`; if yours has a different uid, change `datasourceUid` in the file.
 
 Sproot sends its metrics over OTLP, so Prometheus needs its OTLP receiver turned on (`--web.enable-otlp-receiver`), or an OpenTelemetry Collector in front of it. The dashboard and alerts use the names Prometheus gives OTLP metrics by default, with units added, such as `http_server_request_duration_seconds`.
