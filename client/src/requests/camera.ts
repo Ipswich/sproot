@@ -1,15 +1,8 @@
+import { queryOptions } from "@tanstack/react-query";
 import { SDBCameraSettings } from "@sproot/database/SDBCameraSettings";
 import { TimelapseDay } from "@sproot/common/camera/TimelapseDay";
-import {
-  SuccessResponse,
-  ErrorResponse,
-} from "@sproot/common/api/v2/Responses";
-import {
-  SERVER_URL,
-  getErrorMessage,
-  readDataAsync,
-  requestAsync,
-} from "./api";
+import { ErrorResponse } from "@sproot/common/api/v2/Responses";
+import { SERVER_URL, getErrorMessage, requestAsync } from "./api";
 
 export type CameraHealthTestResult = {
   ok: boolean;
@@ -19,16 +12,12 @@ export type CameraHealthTestResult = {
   bodyPreview: string;
 };
 
-function buildCameraTestUrl(
-  path: "latest-image" | "stream" | "health",
-  queryKey: "captureUrl" | "streamUrl" | "healthUrl",
+function cameraTestPath(
+  test: "latest-image" | "stream" | "health",
+  parameter: "captureUrl" | "streamUrl" | "healthUrl",
   url: string,
 ): string {
-  const params = new URLSearchParams({
-    [queryKey]: url.trim(),
-  });
-
-  return `${SERVER_URL}/api/v2/camera/test/${path}?${params.toString()}`;
+  return `/camera/test/${test}?${new URLSearchParams({ [parameter]: url.trim() })}`;
 }
 
 export type NewCameraSettings = Omit<SDBCameraSettings, "id">;
@@ -68,7 +57,7 @@ export async function testCameraLatestImageAsync(
   captureUrl: string,
 ): Promise<string> {
   const response = await fetch(
-    buildCameraTestUrl("latest-image", "captureUrl", captureUrl),
+    `${SERVER_URL}/api/v2${cameraTestPath("latest-image", "captureUrl", captureUrl)}`,
     {
       method: "GET",
       headers: {},
@@ -87,29 +76,17 @@ export async function testCameraLatestImageAsync(
 }
 
 export function getCameraStreamTestUrl(streamUrl: string): string {
-  return buildCameraTestUrl("stream", "streamUrl", streamUrl);
+  return `${SERVER_URL}/api/v2${cameraTestPath("stream", "streamUrl", streamUrl)}`;
 }
 
 export async function testCameraHealthAsync(
   healthUrl: string,
 ): Promise<CameraHealthTestResult> {
-  const response = await fetch(
-    buildCameraTestUrl("health", "healthUrl", healthUrl),
-    {
-      method: "GET",
-      headers: {},
-      mode: "cors",
-    },
+  return requestAsync(
+    "GET",
+    cameraTestPath("health", "healthUrl", healthUrl),
+    "Failed to check camera health.",
   );
-
-  const json = (await response.json()) as SuccessResponse | ErrorResponse;
-  if (!response.ok) {
-    throw new Error(
-      getErrorMessage(json as ErrorResponse, "Failed to check camera health."),
-    );
-  }
-
-  return (json as SuccessResponse).content?.data as CameraHealthTestResult;
 }
 
 const DOWNLOAD_FRAME_LIFETIME_MS = 10 * 60 * 1000;
@@ -166,76 +143,47 @@ export async function getLivestreamAsync(cameraId: number) {
 export async function getCameraSettingsListAsync(): Promise<
   SDBCameraSettings[]
 > {
-  const response = await fetch(`${SERVER_URL}/api/v2/camera`, {
-    method: "GET",
-    headers: {},
-    mode: "cors",
-    // credentials: "include",
-  });
-  if (!response.ok) {
-    console.error(`Error fetching camera settings: ${response}`);
-  }
-  return readDataAsync(response);
+  return requestAsync("GET", "/camera", "Error fetching the cameras");
 }
+
+export const cameraSettingsQuery = queryOptions({
+  queryKey: ["cameraSettingsList"],
+  queryFn: () => getCameraSettingsListAsync(),
+  refetchInterval: 60000,
+});
 
 export async function createCameraSettingsAsync(
   settings: NewCameraSettings,
 ): Promise<SDBCameraSettings> {
-  const response = await fetch(`${SERVER_URL}/api/v2/camera`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(settings),
-    mode: "cors",
-  });
-  if (!response.ok) {
-    console.error(`Error creating camera settings: ${response}`);
-  }
-  return readDataAsync(response);
+  return requestAsync("POST", "/camera", "Error adding the camera", settings);
 }
 
 export async function updateCameraSettingsAsync(
   cameraId: number,
   settings: NewCameraSettings,
 ): Promise<void> {
-  const response = await fetch(
-    `${SERVER_URL}/api/v2/camera/${cameraId}/settings`,
-    {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(settings),
-      mode: "cors",
-      // credentials: "include",
-    },
+  await requestAsync(
+    "PATCH",
+    `/camera/${cameraId}/settings`,
+    "Error updating the camera",
+    settings,
   );
-  if (!response.ok) {
-    console.error(`Error updating camera settings: ${response}`);
-  }
 }
 
 export async function deleteCameraSettingsAsync(
   cameraId: number,
 ): Promise<void> {
-  const response = await fetch(`${SERVER_URL}/api/v2/camera/${cameraId}`, {
-    method: "DELETE",
-    headers: {},
-    mode: "cors",
-  });
-  if (!response.ok) {
-    console.error(`Error deleting camera settings: ${response}`);
-  }
+  await requestAsync(
+    "DELETE",
+    `/camera/${cameraId}`,
+    "Error deleting the camera",
+  );
 }
 
 export async function clearAllImagesAsync(cameraId: number): Promise<void> {
-  const response = await fetch(
-    `${SERVER_URL}/api/v2/camera/${cameraId}/timelapse/images`,
-    {
-      method: "DELETE",
-      headers: {},
-      mode: "cors",
-      // credentials: "include",
-    },
+  await requestAsync(
+    "DELETE",
+    `/camera/${cameraId}/timelapse/images`,
+    "Error clearing the images",
   );
-  if (!response.ok) {
-    console.error(`Error clearing all images: ${response}`);
-  }
 }

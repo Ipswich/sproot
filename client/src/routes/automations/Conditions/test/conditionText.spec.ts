@@ -9,7 +9,7 @@ import {
   describeTimeWindow,
   joinWithOr,
 } from "../conditionText";
-import type { SolarLunarTimesMap } from "../ConditionTypes/useSolarLunarTimes";
+import type { SolarLunarTimesMap } from "../../../common/useSolarLunarTimes";
 
 const TIMES = {
   sunrise: new Date(2026, 5, 1, 5, 30),

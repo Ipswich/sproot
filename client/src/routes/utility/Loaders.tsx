@@ -12,42 +12,37 @@ type RootLoaderData = {
   cameraSettings: SDBCameraSettings[];
 };
 
-const ROOT_LOADER_CACHE_TTL_MS = 30000;
+const CACHE_TTL_MS = 30000;
 
-let cachedRootData: RootLoaderData | null = null;
-let cachedRootDataAt = 0;
-let inFlightRootLoader: Promise<RootLoaderData> | null = null;
+let cached: { data: Promise<RootLoaderData>; loadedAt: number } | null = null;
 
-export async function rootLoader(): Promise<RootLoaderData> {
-  const now = Date.now();
-  if (cachedRootData && now - cachedRootDataAt < ROOT_LOADER_CACHE_TTL_MS) {
-    return cachedRootData;
+/** Makes the next `rootLoader` call load again, after something it returns has changed. */
+export function clearRootData(): void {
+  cached = null;
+}
+
+/** The data that the navigation and several pages are built from. */
+export function rootLoader(): Promise<RootLoaderData> {
+  if (cached && Date.now() - cached.loadedAt < CACHE_TTL_MS) {
+    return cached.data;
   }
 
-  if (inFlightRootLoader) {
-    return inFlightRootLoader;
-  }
-
-  inFlightRootLoader = Promise.all([
+  const data = Promise.all([
     getReadingTypesAsync(),
     getOutputsAsync(),
     getCameraSettingsListAsync(),
-  ])
-    .then(([readingTypes, outputs, cameraSettings]) => {
-      const data: RootLoaderData = {
-        readingTypes,
-        outputs,
-        cameraSettings,
-      };
-      cachedRootData = data;
-      cachedRootDataAt = Date.now();
-      return data;
-    })
-    .finally(() => {
-      inFlightRootLoader = null;
-    });
-
-  return inFlightRootLoader;
+  ]).then(([readingTypes, outputs, cameraSettings]) => ({
+    readingTypes,
+    outputs,
+    cameraSettings,
+  }));
+  cached = { data, loadedAt: Date.now() };
+  data.catch(() => {
+    if (cached?.data === data) {
+      clearRootData();
+    }
+  });
+  return data;
 }
 
 export async function sensorChartDataLoader({

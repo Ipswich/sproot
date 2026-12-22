@@ -1,14 +1,18 @@
 import * as SunCalc from "suncalc";
+import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import type { DynamicTimePoint } from "@sproot/common/automation/TimeConditionTimePoints";
 import { DYNAMIC_TIME_POINT_VALUES } from "@sproot/common/automation/TimeConditionTimePoints";
+import { applicationSettingsQuery } from "../../requests/system";
 
 export type SolarLunarTimesMap = Record<DynamicTimePoint, Date | null>;
 
-export function useSolarLunarTimes(
-  latitude: string | null,
-  longitude: string | null,
-): SolarLunarTimesMap | null {
+/** When each solar and lunar event is today, or null when the location is not set. */
+export function useSolarLunarTimes(): SolarLunarTimesMap | null {
+  const { data: settings } = useQuery(applicationSettingsQuery);
+  const latitude = settings?.["system.latitude"];
+  const longitude = settings?.["system.longitude"];
+
   return useMemo(() => {
     if (
       typeof latitude !== "string" ||

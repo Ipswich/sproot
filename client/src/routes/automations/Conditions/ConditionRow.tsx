@@ -19,7 +19,7 @@ import {
   describeTimeWindow,
   joinWithOr,
 } from "./conditionText";
-import type { SolarLunarTimesMap } from "./ConditionTypes/useSolarLunarTimes";
+import type { SolarLunarTimesMap } from "../../common/useSolarLunarTimes";
 
 export type ConditionsByType = Awaited<ReturnType<typeof getConditionsAsync>>;
 export type ConditionType = keyof ConditionsByType;

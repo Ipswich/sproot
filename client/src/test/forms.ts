@@ -26,7 +26,9 @@ export function setNumber(label: string, value: string) {
 export async function confirmDelete(user: UserEvent, element: HTMLElement) {
   const { findByRole, getByRole } = within(element);
   await user.click(getByRole("button", { name: "Delete" }));
-  const confirm = await findByRole("button", { name: /^Confirm/ });
+  const confirm = await findByRole("button", {
+    name: /^(Confirm|Delete camera and its images)/,
+  });
   await waitFor(() => expect(confirm).toBeEnabled(), { timeout: 3000 });
   await user.click(confirm);
 }

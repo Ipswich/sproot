@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   INITIAL_VALUES,
   type TimeConditionValues,
-  type TimeExpression,
   toTimeConditionRequest,
   validateTimeCondition,
 } from "../timeConditionForm";
+import type { TimeExpression } from "../../../../common/timeExpression";
 
 const clock = (value: string): TimeExpression => ({
   mode: "clock",

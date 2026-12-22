@@ -26,7 +26,6 @@ import {
   deleteWeekdayConditionAsync,
   getConditionsAsync,
 } from "../../../requests/automations";
-import { applicationSettingsQuery } from "../../../requests/system";
 import RequestErrorAlert from "../../../components/RequestErrorAlert";
 import DeletablesTable from "../../common/DeletablesTable";
 import BuilderToggleIcon from "../BuilderToggleIcon";
@@ -38,7 +37,7 @@ import ConditionRow, {
 import {
   type SolarLunarTimesMap,
   useSolarLunarTimes,
-} from "./ConditionTypes/useSolarLunarTimes";
+} from "../../common/useSolarLunarTimes";
 import NewConditionWidget from "./NewConditionWidget";
 
 /** The order that a group lists its conditions in. */
@@ -115,11 +114,7 @@ export default function ConditionsTable({
 }: ConditionsTableProps) {
   const [addNewConditionOpened, { toggle: toggleAddNewCondition }] =
     useDisclosure(false);
-  const settingsQuery = useQuery(applicationSettingsQuery);
-  const solarLunarTimes = useSolarLunarTimes(
-    settingsQuery.data?.["system.latitude"] ?? null,
-    settingsQuery.data?.["system.longitude"] ?? null,
-  );
+  const solarLunarTimes = useSolarLunarTimes();
   const conditionsQuery = useQuery({
     queryKey: ["conditions", automationId],
     queryFn: () => getConditionsAsync(automationId),
