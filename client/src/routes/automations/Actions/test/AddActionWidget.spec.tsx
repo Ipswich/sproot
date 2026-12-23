@@ -80,6 +80,38 @@ describe("AddActionWidget", () => {
     });
   });
 
+  it.each(["Dimmer", "Pump"])("saves a curve for the %s", async (name) => {
+    const widget = renderWidget();
+    await chooseOption(widget.user, "Output", name);
+    await widget.user.click(screen.getByRole("radio", { name: "Daily curve" }));
+
+    await widget.expectSaved({
+      outputId: name === "Dimmer" ? 3 : 4,
+      curve: {
+        input: "timeOfDay",
+        points: [
+          { time: "06:00", level: 0, transition: "easeOut" },
+          { time: "12:00", level: 100, transition: "easeIn" },
+          { time: "18:00", level: 0, transition: "step" },
+        ],
+      },
+      precedence: "Normal",
+    });
+  });
+
+  it("does not save a curve with a mistake", async () => {
+    const { api, user, save, onSaved } = renderWidget();
+    await user.click(screen.getByRole("radio", { name: "Daily curve" }));
+    fireEvent.change(screen.getAllByLabelText("At")[0]!, {
+      target: { value: "12:00" },
+    });
+    await save();
+
+    expect(screen.getByText("Already used")).toBeVisible();
+    expect(api.changes()).toEqual([]);
+    expect(onSaved).not.toHaveBeenCalled();
+  });
+
   it("starts a switched output on", async () => {
     const widget = renderWidget();
     await chooseOption(widget.user, "Output", "Pump");

@@ -5,9 +5,7 @@ import {
   SegmentedControl,
   Select,
   SimpleGrid,
-  Slider,
   Stack,
-  Switch,
   Text,
 } from "@mantine/core";
 import {
@@ -16,17 +14,31 @@ import {
 } from "@sproot/common/automation/OutputActionPrecedence";
 import { IOutputBase } from "@sproot/outputs/IOutputBase";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { addOutputActionAsync } from "../../../requests/automations";
+import {
+  addOutputActionAsync,
+  type OutputLevel,
+} from "../../../requests/automations";
 import { useState } from "react";
 import RequestErrorAlert from "../../../components/RequestErrorAlert";
 import NotificationActionForm from "./NotificationActionForm";
+import OutputLevelField from "./OutputLevelField";
+import {
+  defaultLevel,
+  toOutputLevel,
+  type OutputLevelValues,
+} from "./outputLevelForm";
 import PrecedenceConflictAlert from "./PrecedenceConflictAlert";
 
 type ActionType = "output" | "notification";
 
 type AddActionOutputOption = Pick<
   IOutputBase,
-  "id" | "parentOutputId" | "name" | "isPwm" | "actionWarnings"
+  | "id"
+  | "parentOutputId"
+  | "name"
+  | "isPwm"
+  | "automationTimeout"
+  | "actionWarnings"
 >;
 
 export interface AddActionWidgetProps {
@@ -45,18 +57,26 @@ export default function AddActionWidget({
     (output) => output.parentOutputId === null,
   );
   const [actionType, setActionType] = useState<ActionType>("output");
-  const [target, setTarget] = useState<{ outputId: number; value: number }>();
+  const [target, setTarget] = useState<{
+    outputId: number;
+    level: OutputLevelValues;
+  }>();
   const [precedence, setPrecedence] =
     useState<OutputActionPrecedence>("Normal");
 
   const targetOutput = rootOutputs.find(({ id }) => id === target?.outputId);
   const output = targetOutput ?? rootOutputs[0];
-  const value =
-    target && targetOutput ? target.value : defaultValue(output?.isPwm);
+  const level =
+    target && targetOutput ? target.level : defaultLevel(output?.isPwm);
 
   const addActionMutation = useMutation({
-    mutationFn: (outputId: number) =>
-      addOutputActionAsync(automationId, outputId, value, precedence),
+    mutationFn: ({
+      outputId,
+      outputLevel,
+    }: {
+      outputId: number;
+      outputLevel: OutputLevel;
+    }) => addOutputActionAsync(automationId, outputId, outputLevel, precedence),
     onSuccess: () => {
       setTarget(undefined);
       setPrecedence("Normal");
@@ -100,7 +120,10 @@ export default function AddActionWidget({
     <form
       onSubmit={(event) => {
         event.preventDefault();
-        addActionMutation.mutate(output.id);
+        const outputLevel = toOutputLevel(level);
+        if (outputLevel) {
+          addActionMutation.mutate({ outputId: output.id, outputLevel });
+        }
       }}
     >
       <Stack gap="md">
@@ -123,7 +146,7 @@ export default function AddActionWidget({
                   if (selected) {
                     setTarget({
                       outputId: selected.id,
-                      value: defaultValue(selected.isPwm),
+                      level: defaultLevel(selected.isPwm),
                     });
                   }
                 }}
@@ -143,48 +166,12 @@ export default function AddActionWidget({
               output={output}
               precedence={precedence}
             />
-            {output.isPwm ? (
-              <Stack gap="xs">
-                <Text fw={500} size="sm">
-                  Target level
-                </Text>
-                <Slider
-                  min={0}
-                  max={100}
-                  step={1}
-                  label={(value) => `${value}%`}
-                  marks={[
-                    { value: 20, label: "20%" },
-                    { value: 50, label: "50%" },
-                    { value: 80, label: "80%" },
-                  ]}
-                  value={value}
-                  onChange={(value) =>
-                    setTarget({ outputId: output.id, value })
-                  }
-                />
-              </Stack>
-            ) : (
-              <Group justify="space-between" wrap="nowrap">
-                <Text fw={500} size="sm">
-                  Power state
-                </Text>
-                <Switch
-                  size="xl"
-                  aria-label="Power state"
-                  onLabel="On"
-                  offLabel="Off"
-                  withThumbIndicator={false}
-                  checked={value === 100}
-                  onChange={(event) =>
-                    setTarget({
-                      outputId: output.id,
-                      value: event.currentTarget.checked ? 100 : 0,
-                    })
-                  }
-                />
-              </Group>
-            )}
+            <OutputLevelField
+              key={output.id}
+              output={output}
+              value={level}
+              onChange={(level) => setTarget({ outputId: output.id, level })}
+            />
           </Stack>
         </Paper>
         <RequestErrorAlert
@@ -199,11 +186,6 @@ export default function AddActionWidget({
       </Stack>
     </form>
   );
-}
-
-/** Half for a dimmable output, on for one that is only switched. */
-function defaultValue(isPwm = false) {
-  return isPwm ? 50 : 100;
 }
 
 function ActionTypePicker({

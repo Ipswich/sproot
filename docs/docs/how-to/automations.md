@@ -216,13 +216,38 @@ This means a heater that runs while the temperature is below 55°F [turns off](#
 
 ### Actions
 
-You can add or remove actions by expanding the `Actions` accordion to reveal your actions and the `Show Action Builder` button. To remove an action, simply click the `Trashcan` icon next to the action you wish to delete. To add an action, click the `Show Action Builder` button, fill in the action, and click `Save Action`. Currently, there are two types of actions:
+You can add or remove actions by expanding the `Actions` accordion to reveal your actions and the `Show Action Builder` button. To remove an action, simply click the `Trashcan` icon next to the action you wish to delete. To change an action, click its `Edit` icon. To add an action, click the `Show Action Builder` button, fill in the action, and click `Save Action`. Currently, there are two types of actions:
 
 - Output Actions, used to trigger output changes
   - Selecting this action type will reveal a list of outputs to choose from.
-  - If the selected output supports PWM, you can set the desired level with the slider.
+  - `Fixed` sets one level: the slider for an output that supports PWM, or on and off for one that doesn't.
+  - `Daily curve` changes the level over the day. See [Daily Curves](#daily-curves).
   - Output actions also utilize "precedence".
     - Precedence has three levels, `Normal`, `High`, and `Emergency`. The action with the highest precedence will take effect.
     - When two output actions with the same precedence give an output conflicting instructions, neither action will take effect, and the output [keeps its current value](#conflicts). Agreeing instructions will take effect.
 - Notification Actions, used to send alerts
   - Selecting this action type will reveal the notification options so you can configure the alert that should be sent when the automation is triggered. Notifications appear in the app, and can also be sent to your phone, a chat, email or SMS. See [Notifications](/how-to/notifications) for the details.
+
+#### Daily Curves
+
+A daily curve moves an output gradually through the day instead of jumping between fixed levels. You could ramp a grow light up to 60% at noon and back down by evening, or keep a circulation fan at 20% overnight and bring it up to 50% for the afternoon.
+
+A curve is a list of points. Each one has a time, a level, and how to get to the next point:
+
+| Until the next point   | What happens                                      |
+| ---------------------- | ------------------------------------------------- |
+| Hold, then jump        | Stays at this level until the next point.         |
+| Change evenly          | Moves in a straight line.                         |
+| Start and end gently   | Eases away from this level and into the next one. |
+| Start fast, end gently | Moves quickly at first, then levels off.          |
+| Start gently, end fast | Moves slowly at first, then speeds up.            |
+
+`Half sine`, `Up and down` and `Soft on and off` fill in the points for you, so you can adjust them from there. Half sine is close to how sunlight rises and falls. The preview shows the whole day and what the output would be doing right now.
+
+A few things to know:
+
+- **The curve only sets the level.** The automation's conditions still decide when it applies, and the output turns off when they aren't met. To follow a curve all day, add a Time condition set to `Always`.
+- **It carries on past midnight.** The last point of the day leads to the first point of the next. Choose `Hold, then jump` on the last point if you want it to stay put overnight.
+- **The output's [automation timeout](/how-to/outputs#automation-timeout) still applies.** With a 10 minute timeout, the output moves at most once every 10 minutes, straight to wherever the curve is by then. The preview shows those steps.
+- **Outputs that don't support PWM are on whenever the curve is above 0%**, and off at 0%. That includes outputs in a group with dimmable ones.
+- **Times are the server's local time**, from the `TZ` setting in your compose file.
