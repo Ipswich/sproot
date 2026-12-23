@@ -1,6 +1,6 @@
 import { screen } from "@testing-library/react";
 import { ReadingType, Units } from "@sproot/common/sensors/ReadingType";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { chooseOption, setNumber } from "../../../../../test/forms";
 import SensorCondition from "../SensorCondition";
 import { renderConditionForm } from "./conditionForms";
@@ -29,6 +29,16 @@ const renderForm = () =>
 describe("SensorCondition", () => {
   afterEach(() => {
     localStorage.clear();
+    vi.restoreAllMocks();
+  });
+
+  it("lets an iPhone type a target value below zero", () => {
+    vi.spyOn(navigator, "platform", "get").mockReturnValue("iPhone");
+    renderForm();
+    expect(screen.getByLabelText(/^Target value/)).toHaveAttribute(
+      "inputmode",
+      "text",
+    );
   });
 
   it("saves the comparison and closes", async () => {

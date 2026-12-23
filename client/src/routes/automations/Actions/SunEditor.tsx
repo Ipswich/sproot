@@ -1,12 +1,4 @@
-import {
-  Box,
-  Group,
-  NumberInput,
-  Select,
-  Stack,
-  Switch,
-  Text,
-} from "@mantine/core";
+import { Box, Group, Select, Stack, Switch, Text } from "@mantine/core";
 import { TimeInput } from "@mantine/dates";
 import { useMemo } from "react";
 import { useCoordinates, useEventTimes } from "../../common/useSolarLunarTimes";
@@ -17,6 +9,7 @@ import {
 } from "../Conditions/conditionOptions";
 import ChartPlaceholder from "./ChartPlaceholder";
 import Reveal from "../../../components/Reveal";
+import SignedNumberInput from "../../../components/SignedNumberInput";
 import CurvePreview from "./CurvePreview";
 import {
   isRangeValid,
@@ -109,7 +102,7 @@ export default function SunEditor({
       ) : null}
 
       <Group gap="xs" align="flex-start">
-        <NumberInput
+        <SignedNumberInput
           label="Latitude"
           style={HALF_ROW}
           min={-90}

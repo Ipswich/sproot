@@ -14152,8 +14152,8 @@ components:
 
     OutputCurve:
       description: >
-        A level that changes by itself, over the day, in a repeating cycle or with the sun. An output that is not PWM is
-        on at any level above 0.
+        A level that changes by itself: over the day, in a repeating cycle, with the sun or with the
+        readings of a sensor. An output that is not PWM is on at any level above 0.
       nullable: true
       type: object
       oneOf:

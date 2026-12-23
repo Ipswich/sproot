@@ -1,4 +1,4 @@
-import { NumberInput } from "@mantine/core";
+import SignedNumberInput from "../../../components/SignedNumberInput";
 
 interface OffsetInputProps {
   offsetMinutes: number | "";
@@ -13,7 +13,7 @@ export default function OffsetInput({
   error,
 }: OffsetInputProps) {
   return (
-    <NumberInput
+    <SignedNumberInput
       label="Offset"
       style={{ flex: "1 1 90px" }}
       allowDecimal={false}

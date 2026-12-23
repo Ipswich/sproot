@@ -1,10 +1,4 @@
-import {
-  NumberInput,
-  SegmentedControl,
-  Select,
-  Stack,
-  Text,
-} from "@mantine/core";
+import { SegmentedControl, Select, Stack, Text } from "@mantine/core";
 import { TimeInput } from "@mantine/dates";
 import {
   DYNAMIC_TIME_POINT_LABELS,
@@ -12,6 +6,7 @@ import {
   type DynamicTimePoint,
 } from "@sproot/common/automation/TimeConditionTimePoints";
 import type { ReactNode } from "react";
+import SignedNumberInput from "../../components/SignedNumberInput";
 import { formatTimeOfDay, type TimeExpression } from "./timeExpression";
 import type { SolarLunarTimesMap } from "./useSolarLunarTimes";
 
@@ -93,7 +88,7 @@ export default function TimeExpressionField({
             }}
           />
           {withOffset ? (
-            <NumberInput
+            <SignedNumberInput
               allowDecimal={false}
               description="Negative is before the event. Positive is after."
               label={`${label} offset`}

@@ -1,8 +1,9 @@
-import { NumberInput, Select, SimpleGrid } from "@mantine/core";
+import { Select, SimpleGrid } from "@mantine/core";
 import { useForm } from "@mantine/form";
 import type { ConditionOperator } from "@sproot/common/automation/ConditionTypes";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import { convertFahrenheitToCelsius } from "@sproot/common/utility/DisplayFormats";
+import SignedNumberInput from "../../../../components/SignedNumberInput";
 import { addSensorConditionAsync } from "../../../../requests/automations";
 import { holdTimeError, usesFahrenheit } from "../conditionOptions";
 import { HoldTimeInput, OperatorSelect } from "./comparisonFields";
@@ -110,7 +111,7 @@ export default function SensorCondition({
         <OperatorSelect {...form.getInputProps("operator")} />
       </SimpleGrid>
       <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
-        <NumberInput
+        <SignedNumberInput
           required
           label="Target value"
           step={1}

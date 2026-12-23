@@ -911,12 +911,12 @@ export function describeMinutes(minutes: number): string {
   return formatMilitaryTime(toTime(minutes % MINUTES_PER_DAY)) ?? "";
 }
 
-/** A level as the output shows it: a percentage, or on and off for one that is only switched. */
 /** The lowest level at which an output that is not PWM is on. */
 export function turnOnLevel(range: OutputRange | null): number {
   return Math.max(1, range?.minimum ?? 1);
 }
 
+/** A level as the output shows it: a percentage, or on and off for one that is only switched. */
 export function describeValue(level: number, isPwm: boolean): string {
   if (isPwm) {
     return `${level}%`;

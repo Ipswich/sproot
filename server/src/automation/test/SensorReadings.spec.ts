@@ -3,7 +3,8 @@ import { assert } from "chai";
 import sinon from "sinon";
 import winston from "winston";
 import type { SensorList } from "../../sensors/list/SensorList";
-import { READING_HOLD_MILLISECONDS, SensorReadings } from "../SensorReadings";
+import { MISSING_READING_MILLISECONDS } from "@sproot/common/sensors/MissingReading";
+import { SensorReadings } from "../SensorReadings";
 
 const { temperature } = ReadingType;
 
@@ -43,29 +44,29 @@ describe("SensorReadings", () => {
     readings.read(5, temperature, START);
 
     sensor.lastReading = { [temperature]: undefined };
-    assert.equal(readings.read(5, temperature, after(READING_HOLD_MILLISECONDS)), 21.5);
-    assert.isNull(readings.read(5, temperature, after(READING_HOLD_MILLISECONDS + 1)));
-    assert.isNull(readings.read(5, temperature, after(READING_HOLD_MILLISECONDS + 2)));
+    assert.equal(readings.read(5, temperature, after(MISSING_READING_MILLISECONDS)), 21.5);
+    assert.isNull(readings.read(5, temperature, after(MISSING_READING_MILLISECONDS + 1)));
+    assert.isNull(readings.read(5, temperature, after(MISSING_READING_MILLISECONDS + 2)));
     sinon.assert.calledOnce(warn);
 
-    const later = after(READING_HOLD_MILLISECONDS * 2);
+    const later = after(MISSING_READING_MILLISECONDS * 2);
     report("22", later);
     assert.equal(readings.read(5, temperature, later), 22);
   });
 
   it("treats a reading that stopped changing long ago as missing", () => {
     const { readings, report } = createHarness();
-    report("21.5", after(-READING_HOLD_MILLISECONDS - 1));
+    report("21.5", after(-MISSING_READING_MILLISECONDS - 1));
     assert.isNull(readings.read(5, temperature, START));
   });
 
   it("waits for the first reading before it reports it missing", () => {
     const { readings, report } = createHarness();
     assert.isUndefined(readings.read(5, temperature, START));
-    assert.isUndefined(readings.read(5, temperature, after(READING_HOLD_MILLISECONDS)));
-    assert.isNull(readings.read(5, temperature, after(READING_HOLD_MILLISECONDS + 1)));
-    report("19", after(READING_HOLD_MILLISECONDS + 2));
-    assert.equal(readings.read(5, temperature, after(READING_HOLD_MILLISECONDS + 2)), 19);
+    assert.isUndefined(readings.read(5, temperature, after(MISSING_READING_MILLISECONDS)));
+    assert.isNull(readings.read(5, temperature, after(MISSING_READING_MILLISECONDS + 1)));
+    report("19", after(MISSING_READING_MILLISECONDS + 2));
+    assert.equal(readings.read(5, temperature, after(MISSING_READING_MILLISECONDS + 2)), 19);
   });
 
   it("ignores a reading that is not a number", () => {
@@ -80,6 +81,6 @@ describe("SensorReadings", () => {
     readings.read(5, temperature, START);
     delete sensors[5];
     assert.equal(readings.read(5, temperature, after(1000)), 21.5);
-    assert.isNull(readings.read(5, temperature, after(READING_HOLD_MILLISECONDS + 1)));
+    assert.isNull(readings.read(5, temperature, after(MISSING_READING_MILLISECONDS + 1)));
   });
 });

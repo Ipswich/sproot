@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { chooseOption, setNumber } from "../../../../../test/forms";
 import TimeCondition from "../TimeCondition";
 import { renderConditionForm } from "./conditionForms";
@@ -53,6 +53,8 @@ async function chooseSolar(form: Form) {
 }
 
 describe("TimeCondition", () => {
+  afterEach(() => vi.restoreAllMocks());
+
   it("saves a window between two clock times", async () => {
     const form = renderForm();
     await setTime(/^Start time/, "22:00");
@@ -100,6 +102,19 @@ describe("TimeCondition", () => {
       startTime: "sunset",
       startOffsetSeconds: -1800,
     });
+  });
+
+  it("lets an iPhone type an offset before an event", async () => {
+    vi.spyOn(navigator, "platform", "get").mockReturnValue("iPhone");
+    const form = renderForm(LOCATION);
+    await choose(form, "Once");
+    await findTimeInput(/^Run at/);
+    await chooseSolar(form);
+
+    expect(screen.getByLabelText("Run at offset")).toHaveAttribute(
+      "inputmode",
+      "text",
+    );
   });
 
   it("offers solar events only when the location is set", async () => {
