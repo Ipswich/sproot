@@ -1,9 +1,10 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../../../test/render";
 import CurveEditor from "../CurveEditor";
+import { stubApi } from "../../../../test/api";
 import { chooseOption, setNumber } from "../../../../test/forms";
 import {
   defaultLevel,
@@ -12,8 +13,16 @@ import {
   toRange,
 } from "../outputLevelForm";
 
-function renderEditor({ isPwm = true, timeoutSeconds = 0 } = {}) {
-  let points = presetPoints("ramp", 60);
+const LOCATION = { "system.latitude": "45.5", "system.longitude": "-122.6" };
+
+function renderEditor({
+  isPwm = true,
+  timeoutSeconds = 0,
+  settings = {},
+  points: initialPoints = presetPoints("ramp", 60),
+} = {}) {
+  stubApi({ "GET /settings": settings });
+  let points = initialPoints;
   let range = defaultLevel(isPwm).range;
   function Harness() {
     const [value, setValue] = useState(points);
@@ -125,6 +134,58 @@ describe("CurveEditor", () => {
     vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 4, 10, 9, 0) });
     renderEditor({ isPwm });
     expect(screen.getByText(text)).toBeVisible();
+  });
+
+  it("moves a point to an event with an offset, and back", async () => {
+    const { user, row, curve } = renderEditor({ settings: LOCATION });
+    const useEvent = row(1).getByRole("button", {
+      name: "Use a solar or lunar event",
+    });
+    await waitFor(() => expect(useEvent).toBeEnabled());
+    await user.click(useEvent);
+    await user.click(row(1).getByRole("combobox", { name: "At" }));
+    await user.click(await screen.findByRole("option", { name: "Dawn" }));
+    setNumber("Offset", "-15");
+
+    expect(row(1).getByText(/^Today at \d+:\d\d[AP]M$/)).toBeVisible();
+    expect(curve()?.[0]).toEqual(["dawn", 0, "linear"]);
+
+    await user.click(row(1).getByRole("button", { name: "Use a clock time" }));
+    expect(row(1).queryByText(/^Today at/)).toBeNull();
+    expect(curve()?.map(([time]) => time)).not.toContain("dawn");
+  });
+
+  it("starts from sunrise to sunset", async () => {
+    const { user, curve } = renderEditor({ settings: LOCATION });
+    const preset = screen.getByRole("button", { name: "Sunrise to sunset" });
+    await waitFor(() => expect(preset).toBeEnabled());
+    await user.click(preset);
+
+    expect(curve()).toEqual([
+      ["sunrise", 0, "easeOut"],
+      ["solarNoon", 60, "easeIn"],
+      ["sunset", 0, "step"],
+    ]);
+  });
+
+  it("offers no events without a location, and says how to get them", () => {
+    const { row } = renderEditor();
+    expect(
+      row(1).getByRole("button", { name: "Use a solar or lunar event" }),
+    ).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Sunrise to sunset" }),
+    ).toBeDisabled();
+    expect(screen.getByText(/set the latitude and longitude/)).toBeVisible();
+  });
+
+  it("warns when too few points happen today", () => {
+    const points = presetPoints("daylight", 60);
+    renderEditor({ points });
+    expect(
+      screen.getAllByText("Left out: the location is not set"),
+    ).toHaveLength(3);
+    expect(screen.getByText(/^Fewer than two points happen/)).toBeVisible();
   });
 
   it("limits a curve, and shows the current value after the limit", async () => {

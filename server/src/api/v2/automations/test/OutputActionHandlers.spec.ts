@@ -714,6 +714,37 @@ describe("OutputActionHandlers.ts tests", () => {
       });
     }
 
+    it("needs a location to create or change a curve with events", async () => {
+      const curve = {
+        ...CURVE,
+        points: [{ ...CURVE.points[0], time: "sunrise" }, CURVE.points[1]],
+      };
+      const details = [
+        "Solar/lunar points require system.latitude and system.longitude to be configured.",
+      ];
+      const { request, response, actions } = await createHarnessAsync({
+        automationId: 1,
+        outputId: 1,
+        curve,
+      });
+      for (const handler of [addAsync, updateAsync]) {
+        const refused = (await handler(request, response)) as ErrorResponse;
+        assert.equal(refused.statusCode, 400);
+        assert.deepEqual(refused.error.details, details);
+      }
+      sinon.assert.notCalled(actions.addAsync);
+      sinon.assert.notCalled(actions.updateAsync);
+
+      const resolver = TimeExpressionResolver.createNoop();
+      Object.defineProperty(resolver, "hasCoordinates", { value: true, configurable: true });
+      try {
+        assert.equal((await addAsync(request, response)).statusCode, 201);
+        assert.equal((await updateAsync(request, response)).statusCode, 200);
+      } finally {
+        Reflect.deleteProperty(resolver, "hasCoordinates");
+      }
+    });
+
     for (const [name, body, expected] of [
       ["the precedence alone", { precedence: "High" }, { precedence: "High" }],
       ["a value to a curve", { curve: CURVE }, { value: null, curve: CURVE }],

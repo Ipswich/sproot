@@ -8,20 +8,23 @@ import {
   Stack,
   Text,
 } from "@mantine/core";
-import { TimeInput } from "@mantine/dates";
 import {
   MAX_CURVE_POINTS,
+  MIN_CURVE_POINTS,
   type CurveTransition,
 } from "@sproot/common/automation/OutputCurve";
 import { IconPlus, IconTrash } from "@tabler/icons-react";
 import { useMemo } from "react";
+import { useEventTimes } from "../../common/useSolarLunarTimes";
 import CurvePreview from "./CurvePreview";
+import PointTimeField from "./PointTimeField";
 import RangeFields from "./RangeFields";
 import {
   addPoint,
   canRemovePoint,
   isRangeValid,
   CURVE_PRESET_LABELS,
+  describeEventToday,
   peakOf,
   pointErrors,
   presetPoints,
@@ -61,6 +64,11 @@ export default function CurveEditor({
   const curve = useMemo(() => toCurve(points), [points]);
   const outputRange = useMemo(() => toRange(range, isPwm), [range, isPwm]);
   const errors = pointErrors(points);
+  const eventTimes = useEventTimes();
+  const eventsToday = points.map((point) =>
+    describeEventToday(point, eventTimes),
+  );
+  const leftOut = eventsToday.filter((event) => event?.isSkipped).length;
   const updatePoint = (key: number, changes: Partial<CurvePointValues>) =>
     onChange(
       points.map((point) =>
@@ -79,6 +87,7 @@ export default function CurveEditor({
             key={preset}
             size="compact-sm"
             variant="light"
+            disabled={preset === "daylight" && eventTimes == null}
             onClick={() =>
               onChange(presetPoints(preset as CurvePreset, peakOf(points)))
             }
@@ -87,6 +96,12 @@ export default function CurveEditor({
           </Button>
         ))}
       </Group>
+      {eventTimes == null ? (
+        <Text size="xs" c="dimmed">
+          To use sunrise, sunset and other events, set the latitude and
+          longitude in the application settings.
+        </Text>
+      ) : null}
 
       {curve && isRangeValid(range) ? (
         <CurvePreview
@@ -94,12 +109,19 @@ export default function CurveEditor({
           range={outputRange}
           isPwm={isPwm}
           timeoutSeconds={timeoutSeconds}
+          eventTimes={eventTimes}
         />
       ) : (
         <Text size="sm" c="dimmed">
           Complete the fields below to see the curve.
         </Text>
       )}
+
+      {curve && points.length - leftOut < MIN_CURVE_POINTS ? (
+        <Text size="sm" c="orange">
+          Fewer than two points happen today, so the curve is at 0%.
+        </Text>
+      ) : null}
 
       {points.map((point, index) => (
         <Paper
@@ -111,14 +133,11 @@ export default function CurveEditor({
           aria-label={`Point ${index + 1}`}
         >
           <Group gap="xs" align="flex-start">
-            <TimeInput
-              label="At"
-              style={{ flex: "1 1 110px" }}
-              value={point.time}
-              onChange={(event) =>
-                updatePoint(point.key, { time: event.currentTarget.value })
-              }
-              error={errors[index]?.time}
+            <PointTimeField
+              point={point}
+              onChange={(changed) => updatePoint(point.key, changed)}
+              errors={errors[index]}
+              eventTimes={eventTimes}
             />
             <NumberInput
               label="Level"
@@ -165,6 +184,15 @@ export default function CurveEditor({
               <IconTrash size={16} />
             </ActionIcon>
           </Group>
+          {eventsToday[index] ? (
+            <Text
+              mt={4}
+              size="xs"
+              c={eventsToday[index].isSkipped ? "orange" : "dimmed"}
+            >
+              {eventsToday[index].text}
+            </Text>
+          ) : null}
         </Paper>
       ))}
 
@@ -172,7 +200,7 @@ export default function CurveEditor({
         variant="light"
         leftSection={<IconPlus size={16} />}
         disabled={curve == null || points.length >= MAX_CURVE_POINTS}
-        onClick={() => onChange(addPoint(points))}
+        onClick={() => onChange(addPoint(points, eventTimes ?? {}))}
       >
         Add point
       </Button>

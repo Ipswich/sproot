@@ -1012,6 +1012,45 @@ describe("API Tests", function () {
       await waitForValueAsync(50);
     });
 
+    it("follows solar points once there is a location", async () => {
+      const curve = {
+        input: "timeOfDay",
+        points: [
+          { time: "sunrise", offsetSeconds: -1800, level: 43, transition: "step" },
+          { time: "solarNoon", level: 43, transition: "step" },
+        ],
+      };
+      const setLocationAsync = (latitude: string | null, longitude: string | null) =>
+        request(server)
+          .patch("/api/v2/settings")
+          .send({ "system.latitude": latitude, "system.longitude": longitude })
+          .expect(200);
+      const automationService = app.get(DI_KEYS.AutomationService) as AutomationService;
+
+      await setLocationAsync(null, null);
+      const refused = await request(server)
+        .post("/api/v2/output-actions")
+        .send({ automationId, outputId: 5, precedence: "Emergency", curve })
+        .expect(400);
+      assert.deepEqual(refused.body.error.details, [
+        "Solar/lunar points require system.latitude and system.longitude to be configured.",
+      ]);
+
+      await setLocationAsync("40.7128", "-74.0060");
+      for (let i = 0; i < 30 && !automationService.timeExpressionResolver.hasCoordinates; i++) {
+        await delayAsync(100);
+      }
+      const actionId = await createActionAsync({ curve });
+      const stored = await request(server).get(`/api/v2/output-actions/${actionId}`).expect(200);
+      assert.deepEqual(stored.body.content.data.curve, curve);
+      await request(server)
+        .post(`/api/v2/automations/${automationId}/conditions/time`)
+        .send({ groupType: "allOf", startTime: null, endTime: null })
+        .expect(201);
+      await waitForValueAsync(43);
+      await setLocationAsync(null, null);
+    });
+
     it("stores a range, keeps it when it is left out, and removes it with null", async () => {
       const range = { minimum: 10, maximum: 60, fit: "clamp", belowMinimum: "off" };
       const actionId = await createActionAsync({ curve: curveAt(20), range });

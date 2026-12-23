@@ -1,8 +1,15 @@
 import * as SunCalc from "suncalc";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
-import type { DynamicTimePoint } from "@sproot/common/automation/TimeConditionTimePoints";
-import { DYNAMIC_TIME_POINT_VALUES } from "@sproot/common/automation/TimeConditionTimePoints";
+import type {
+  DynamicTimePoint,
+  EventTimes,
+} from "@sproot/common/automation/TimeConditionTimePoints";
+import {
+  DYNAMIC_TIME_POINT_VALUES,
+  toAstronomicalReferenceDate,
+  toSecondsOfDay,
+} from "@sproot/common/automation/TimeConditionTimePoints";
 import { applicationSettingsQuery } from "../../requests/system";
 
 export type SolarLunarTimesMap = Record<DynamicTimePoint, Date | null>;
@@ -30,7 +37,7 @@ export function useSolarLunarTimes(): SolarLunarTimesMap | null {
       return null;
     }
 
-    const today = new Date();
+    const today = toAstronomicalReferenceDate(new Date());
 
     const result: SolarLunarTimesMap = {} as SolarLunarTimesMap;
 
@@ -56,4 +63,20 @@ export function useSolarLunarTimes(): SolarLunarTimesMap | null {
 
     return result;
   }, [latitude, longitude]);
+}
+
+/** When each solar and lunar event is today, as curves take it, or null when the location is not set. */
+export function useEventTimes(): EventTimes | null {
+  const times = useSolarLunarTimes();
+  return useMemo(
+    () =>
+      times &&
+      Object.fromEntries(
+        Object.entries(times).map(([event, date]) => [
+          event,
+          date && toSecondsOfDay(date),
+        ]),
+      ),
+    [times],
+  );
 }

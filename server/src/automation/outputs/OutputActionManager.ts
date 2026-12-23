@@ -340,7 +340,7 @@ export class OutputActionManager implements Disposable {
       const payload = event.payload.triggered.get(action.automationId);
       if (payload) {
         triggeredActions.push({
-          value: action.valueAt(now),
+          value: action.valueAt(now, event.payload.eventTimes),
           precedence: action.precedence,
           payload,
           followsCurve: action.curve != null,

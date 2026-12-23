@@ -1,11 +1,13 @@
 import { assert } from "chai";
 import {
   CURVE_TRANSITIONS,
+  curveEvents,
   CurveTransition,
   evaluateOutputCurve,
   evaluateOutputCurveAt,
   OutputCurve,
   parseOutputCurve,
+  pointSecondsOfDay,
 } from "../OutputCurve";
 
 const at = (hours: number, minutes = 0) => hours * 3600 + minutes * 60;
@@ -18,6 +20,91 @@ function curveOf(...points: [time: string, level: number, transition: CurveTrans
 }
 
 describe("OutputCurve", () => {
+  describe("solar and lunar points", () => {
+    const daylight: OutputCurve = {
+      input: "timeOfDay",
+      points: [
+        { time: "sunrise", offsetSeconds: -3600, level: 0, transition: "linear" },
+        { time: "solarNoon", level: 100, transition: "linear" },
+        { time: "sunset", level: 0, transition: "step" },
+      ],
+    };
+
+    it("follows the day's event times, with offsets", () => {
+      const winter = { sunrise: at(8), solarNoon: at(12), sunset: at(16) };
+      const summer = { sunrise: at(5), solarNoon: at(13), sunset: at(21) };
+      assert.equal(evaluateOutputCurveAt(daylight, at(7), winter), 0);
+      assert.equal(evaluateOutputCurveAt(daylight, at(12), winter), 100);
+      assert.equal(evaluateOutputCurveAt(daylight, at(14), winter), 50);
+      assert.equal(evaluateOutputCurveAt(daylight, at(17), winter), 0);
+      assert.equal(evaluateOutputCurveAt(daylight, at(17), summer), 50);
+    });
+
+    it("mixes with clock times, in the order they fall that day", () => {
+      const curve = curveOf(["18:00", 10, "step"], ["sunset", 80, "step"], ["06:00", 40, "step"]);
+      assert.equal(evaluateOutputCurveAt(curve, at(17), { sunset: at(16) }), 80);
+      assert.equal(evaluateOutputCurveAt(curve, at(19), { sunset: at(16) }), 10);
+      assert.equal(evaluateOutputCurveAt(curve, at(19), { sunset: at(20) }), 10);
+      assert.equal(evaluateOutputCurveAt(curve, at(21), { sunset: at(20) }), 80);
+    });
+
+    it("wraps an offset around midnight", () => {
+      const point = { time: "sunset", offsetSeconds: 4 * 3600 };
+      assert.equal(pointSecondsOfDay(point, { sunset: at(21) }), at(1));
+      assert.equal(
+        pointSecondsOfDay({ time: "sunrise", offsetSeconds: -7200 }, { sunrise: at(1) }),
+        at(23),
+      );
+    });
+
+    it("leaves out points whose event does not happen, and is 0 with fewer than two", () => {
+      const noSunset = { sunrise: at(8), solarNoon: at(12), sunset: null };
+      assert.equal(evaluateOutputCurveAt(daylight, at(12), noSunset), 100);
+      assert.equal(evaluateOutputCurveAt(daylight, at(12), { solarNoon: at(12) }), 0);
+      assert.equal(evaluateOutputCurveAt(daylight, at(12)), 0);
+    });
+
+    it("parses events in the order given, and drops an offset of 0", () => {
+      const { curve } = parseOutputCurve({
+        input: "timeOfDay",
+        points: [
+          { time: "sunset", offsetSeconds: 0, level: 0, transition: "step" },
+          { time: "sunset", offsetSeconds: -1800, level: 50, transition: "linear" },
+          { time: "06:00", offsetSeconds: null, level: 5, transition: "linear" },
+        ],
+      });
+      assert.deepEqual(curve?.points, [
+        { time: "sunset", level: 0, transition: "step" },
+        { time: "sunset", offsetSeconds: -1800, level: 50, transition: "linear" },
+        { time: "06:00", level: 5, transition: "linear" },
+      ]);
+      assert.deepEqual(curveEvents(curve!), ["sunset", "sunset"]);
+    });
+
+    it("rejects unusable offsets and repeated events", () => {
+      const point = { level: 5, transition: "step" };
+      const { errors } = parseOutputCurve({
+        input: "timeOfDay",
+        points: [
+          { ...point, time: "sunset", offsetSeconds: 60 },
+          { ...point, time: "sunset", offsetSeconds: 60 },
+          { ...point, time: "06:00", offsetSeconds: 60 },
+          { ...point, time: "sunrise", offsetSeconds: 43201 },
+          { ...point, time: "sunrise", offsetSeconds: 1.5 },
+          { ...point, time: "toString" },
+        ],
+      });
+      const badOffset = "offsetSeconds must be a whole number from -43200 to 43200.";
+      assert.deepEqual(errors, [
+        "Curve point 2: another point is already at sunset.",
+        "Curve point 3: an offset is only supported for solar/lunar points.",
+        `Curve point 4: ${badOffset}`,
+        `Curve point 5: ${badOffset}`,
+        "Curve point 6: time must be HH:MM or a supported solar/lunar point.",
+      ]);
+    });
+  });
+
   describe("evaluateOutputCurveAt", () => {
     it("has exactly the level of a point at its time, for every transition", () => {
       for (const transition of CURVE_TRANSITIONS) {
@@ -130,7 +217,7 @@ describe("OutputCurve", () => {
       });
       assert.isNull(curve);
       assert.deepEqual(errors, [
-        "Curve point 1: time must be HH:MM.",
+        "Curve point 1: time must be HH:MM or a supported solar/lunar point.",
         "Curve point 1: level must be a whole number from 0 to 100.",
         "Curve point 1: transition must be one of: step, linear, smooth, easeOut, easeIn.",
         "Curve point 2: level must be a whole number from 0 to 100.",

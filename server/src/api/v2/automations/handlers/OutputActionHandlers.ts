@@ -8,7 +8,7 @@ import {
   isOutputActionPrecedence,
   OutputActionPrecedence,
 } from "@sproot/common/automation/OutputActionPrecedence";
-import { parseOutputCurve } from "@sproot/common/automation/OutputCurve";
+import { curveEvents, parseOutputCurve } from "@sproot/common/automation/OutputCurve";
 import { OutputRange, parseOutputRange } from "@sproot/common/automation/OutputRange";
 import { SDBOutputAction } from "@sproot/common/database/SDBOutputAction";
 
@@ -178,7 +178,7 @@ export async function addAsync(
     request.body,
     outputList.outputs[outputId]?.isPwm ? "pwm" : "onOff",
   );
-  invalidFields.push(...errors);
+  invalidFields.push(...errors, ...checkLocation(level, automationService));
   if (level == null && errors.length === 0) {
     invalidFields.push("Invalid or missing value.");
   }
@@ -287,6 +287,7 @@ export async function updateAsync(
     const body = (request.body ?? {}) as Record<string, unknown>;
     const output = outputList.outputs[existing.outputId];
     const { level, errors } = parseLevel(body, output != null && !output.isPwm ? "onOff" : "pwm");
+    errors.push(...checkLocation(level, automationService));
     const changes: Partial<SDBOutputAction> = { ...level };
 
     const { range, errors: rangeErrors } = parseRange(body);
@@ -427,6 +428,14 @@ function parseLevel(
     level: { value: outputKind === "pwm" ? value : isOn ? 100 : 0, curve: null },
     errors: [],
   };
+}
+
+/** Solar and lunar points can only be saved once there is a location to work them out for. */
+function checkLocation(level: Level | null, automationService: AutomationService): string[] {
+  const needsLocation = level?.curve != null && curveEvents(level.curve).length > 0;
+  return needsLocation && !automationService.timeExpressionResolver.hasCoordinates
+    ? ["Solar/lunar points require system.latitude and system.longitude to be configured."]
+    : [];
 }
 
 /** Reads the range of a request: undefined when it is absent or invalid, null when it is to be removed. */

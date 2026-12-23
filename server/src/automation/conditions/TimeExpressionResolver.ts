@@ -1,6 +1,14 @@
 import SunCalc from "suncalc";
-import type { DynamicTimePoint } from "@sproot/common/automation/TimeConditionTimePoints";
-import { isDynamicTimePoint } from "@sproot/common/automation/TimeConditionTimePoints";
+import type {
+  DynamicTimePoint,
+  EventTimes,
+} from "@sproot/common/automation/TimeConditionTimePoints";
+import {
+  DYNAMIC_TIME_POINT_VALUES,
+  isDynamicTimePoint,
+  toAstronomicalReferenceDate,
+  toSecondsOfDay,
+} from "@sproot/common/automation/TimeConditionTimePoints";
 import type { IEventBus, Unsubscribe } from "../../eventbus/IEventBus";
 import { Events } from "../../eventbus/events/Events";
 import type { ISettingsRepository } from "../../database/settings/ISettingsRepository";
@@ -20,6 +28,7 @@ export class TimeExpressionResolver {
 
   #settingsRepository: ISettingsRepository | undefined;
   #coordinates: Coordinates | null = null;
+  #eventTimes: { key: string; times: EventTimes } | null = null;
   #unsubscribeLatitude: Unsubscribe;
   #unsubscribeLongitude: Unsubscribe;
 
@@ -109,6 +118,25 @@ export class TimeExpressionResolver {
     );
 
     this.#coordinates = latitude == null || longitude == null ? null : { latitude, longitude };
+  }
+
+  /** When each solar and lunar event falls on the local day of `now`. Empty without a location. */
+  getEventTimes(now: Date): EventTimes {
+    const coordinates = this.#coordinates;
+    if (coordinates == null) {
+      return {};
+    }
+
+    const key = [now.toDateString(), coordinates.latitude, coordinates.longitude].join();
+    if (this.#eventTimes?.key !== key) {
+      const times: EventTimes = {};
+      for (const point of DYNAMIC_TIME_POINT_VALUES) {
+        const date = resolveDynamicTimePoint(point, now, coordinates);
+        times[point] = date == null ? null : toSecondsOfDay(date);
+      }
+      this.#eventTimes = { key, times };
+    }
+    return this.#eventTimes.times;
   }
 
   resolveToDate(
@@ -250,7 +278,7 @@ function resolveDynamicTimePoint(
   referenceDate: Date,
   coordinates: Coordinates,
 ): Date | null {
-  const astronomicalReferenceDate = resolveAstronomicalReferenceDate(referenceDate);
+  const astronomicalReferenceDate = toAstronomicalReferenceDate(referenceDate);
 
   if (expression === "moonrise" || expression === "moonset") {
     const moonTimes = SunCalc.getMoonTimes(
@@ -273,23 +301,6 @@ function resolveDynamicTimePoint(
   ) as Record<string, Date | undefined>;
 
   return solarTimes[expression] ?? null;
-}
-
-function resolveAstronomicalReferenceDate(referenceDate: Date): Date {
-  // SunCalc resolves events from the UTC date portion of the input Date.
-  // Anchor to a UTC-stable instant derived from the local calendar date so
-  // dynamic events follow the same local-day semantics as resolveClockTime().
-  return new Date(
-    Date.UTC(
-      referenceDate.getFullYear(),
-      referenceDate.getMonth(),
-      referenceDate.getDate(),
-      12,
-      0,
-      0,
-      0,
-    ),
-  );
 }
 
 function parseCoordinate(
