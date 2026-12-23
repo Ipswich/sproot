@@ -5,6 +5,9 @@ import { evaluateNumber } from "./ConditionUtils";
 import { ISensorCondition } from "@sproot/automation/ISensorCondition";
 import type { ISensorConditionsRepository } from "../../database/repositories/automations/conditions/ISensorConditionsRepository";
 
+/** How old a sensor's latest reading may be before conditions count it as missing. */
+export const MISSING_READING_MILLISECONDS = 5 * 60 * 1000;
+
 export class SensorCondition implements ISensorCondition {
   id: number;
   groupType: ConditionGroupType;
@@ -14,6 +17,7 @@ export class SensorCondition implements ISensorCondition {
   comparisonValue: number;
   comparisonLookback: number | null;
   #latestViolationAt: number | null = null;
+  #latestReadingAt: number | null = null;
   #lastObservedValue: number | null = null;
   #lastObservedAt: Date | null = null;
 
@@ -45,8 +49,21 @@ export class SensorCondition implements ISensorCondition {
     return this.#lastObservedAt;
   }
 
+  /**
+   * A missing reading never meets the condition, and restarts its lookback. A sensor that has not
+   * given a reading yet has the same time to give one, counted from the first evaluation.
+   */
   evaluate(sensorList: SensorList, now: Date): boolean {
     const sensor = sensorList.sensors[this.sensorId];
+    this.#latestReadingAt =
+      sensor?.lastReadingTime?.getTime() ?? this.#latestReadingAt ?? now.getTime();
+    if (now.getTime() - this.#latestReadingAt > MISSING_READING_MILLISECONDS) {
+      this.#lastObservedValue = null;
+      this.#lastObservedAt = null;
+      this.#latestViolationAt = now.getTime();
+      return false;
+    }
+
     const lastSensorValue = sensor?.lastReading[this.readingType];
     this.#lastObservedValue = lastSensorValue == null ? null : parseFloat(lastSensorValue);
     this.#lastObservedAt =

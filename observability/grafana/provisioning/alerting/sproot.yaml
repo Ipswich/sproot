@@ -80,7 +80,7 @@ groups:
         for: 0s
         annotations:
           summary: "{{ $labels.sproot_sensor_model }} sensor {{ $labels.sproot_sensor_id }} has not produced a reading in 15 minutes."
-          description: "Sproot is trying to read the sensor, but every read has failed or never finished. Automations that use it are working from its last reading."
+          description: "Sproot is trying to read the sensor, but every read has failed or never finished. Automation conditions that use it are not met until it gives a reading again."
         labels:
           severity: warning
         isPaused: false

@@ -792,7 +792,7 @@ describe("Conditions.ts tests", () => {
       }
     });
 
-    it("keeps reporting a frozen reading's original time", async () => {
+    it("keeps reporting a frozen reading's original time until it counts as missing", async () => {
       const conditions = await createConditionsAsync();
       const readingTime = new Date("2026-12-19T08:00:00.000Z");
       const sensor = sinon.createStubInstance(SensorBase);
@@ -807,15 +807,20 @@ describe("Conditions.ts tests", () => {
       const sensorList = sinon.createStubInstance(SensorList);
       sinon.stub(sensorList, "sensors").value({ 1: sensor });
 
-      conditions.evaluate("and", sensorList, createOutputList(0), new Date("2026-12-19T09:00:00Z"));
-      const { conditions: results } = conditions.evaluate(
-        "and",
-        sensorList,
-        createOutputList(0),
-        new Date("2026-12-19T10:00:00Z"),
-      );
+      const evaluateAt = (time: string) =>
+        conditions.evaluate("and", sensorList, createOutputList(0), new Date(time)).conditions
+          .allOf[0]!;
 
-      assert.equal(results.allOf[0]!.observedAt, readingTime.toISOString());
+      evaluateAt("2026-12-19T08:02:00Z");
+      assert.deepInclude(evaluateAt("2026-12-19T08:04:00Z"), {
+        observedValue: 30,
+        observedAt: readingTime.toISOString(),
+      });
+      assert.deepInclude(evaluateAt("2026-12-19T09:00:00Z"), {
+        result: false,
+        observedValue: null,
+        observedAt: null,
+      });
     });
   });
 });

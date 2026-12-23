@@ -1,7 +1,8 @@
 import { SensorList } from "../../../sensors/list/SensorList";
 import { SensorBase } from "../../../sensors/base/SensorBase";
-import { SensorCondition } from "../SensorCondition";
+import { MISSING_READING_MILLISECONDS, SensorCondition } from "../SensorCondition";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
+import type { ConditionOperator } from "@sproot/common/automation/ConditionTypes";
 
 import { assert } from "chai";
 import sinon from "sinon";
@@ -188,6 +189,121 @@ describe("SensorCondition.ts tests", () => {
       assert.isFalse(
         sensorCondition.evaluate({ sensors: { 1: sensorMock } } as unknown as SensorList, now),
       );
+    });
+  });
+
+  describe("when the sensor stops giving readings", () => {
+    const start = new Date("2026-12-19T10:00:00Z");
+    const minutesLater = (minutes: number) => new Date(start.getTime() + minutes * 60_000);
+
+    function createCondition(operator: ConditionOperator, lookbackMinutes: number | null) {
+      return new SensorCondition(
+        1,
+        "allOf",
+        1,
+        ReadingType.temperature,
+        operator,
+        18,
+        lookbackMinutes,
+      );
+    }
+
+    function createSensorList(temperature: string | undefined, lastReadingTime: Date | null) {
+      const sensor = { lastReading: { temperature }, lastReadingTime };
+      return { sensor, sensorList: { sensors: { 1: sensor } } as unknown as SensorList };
+    }
+
+    it("uses a reading until it is older than the limit", () => {
+      const condition = createCondition("less", null);
+      const { sensorList } = createSensorList("15", start);
+      const limit = start.getTime() + MISSING_READING_MILLISECONDS;
+
+      assert.isTrue(condition.evaluate(sensorList, new Date(limit)));
+      assert.equal(condition.lastObservedValue, 15);
+
+      assert.isFalse(condition.evaluate(sensorList, new Date(limit + 1)));
+      assert.isNull(condition.lastObservedValue);
+      assert.isNull(condition.lastObservedAt);
+    });
+
+    it("is not met by a missing reading, whatever the operator", () => {
+      const readings: [ConditionOperator, string][] = [
+        ["less", "15"],
+        ["lessOrEqual", "18"],
+        ["greater", "30"],
+        ["greaterOrEqual", "18"],
+        ["equal", "18"],
+        ["notEqual", "30"],
+      ];
+      for (const [operator, temperature] of readings) {
+        const condition = createCondition(operator, null);
+        const { sensorList } = createSensorList(temperature, start);
+
+        assert.isTrue(condition.evaluate(sensorList, start), operator);
+        assert.isFalse(condition.evaluate(sensorList, minutesLater(6)), operator);
+      }
+    });
+
+    it("is met again by the first good reading when it has no lookback", () => {
+      const condition = createCondition("less", null);
+      const { sensor, sensorList } = createSensorList("15", start);
+      assert.isFalse(condition.evaluate(sensorList, minutesLater(6)));
+
+      sensor.lastReadingTime = minutesLater(7);
+
+      assert.isTrue(condition.evaluate(sensorList, minutesLater(7)));
+      assert.equal(condition.lastObservedValue, 15);
+      assert.equal(condition.lastObservedAt, sensor.lastReadingTime);
+    });
+
+    it("restarts the lookback when readings return", () => {
+      const condition = createCondition("less", 10);
+      const { sensor, sensorList } = createSensorList("15", start);
+      assert.isTrue(condition.evaluate(sensorList, start));
+      assert.isFalse(condition.evaluate(sensorList, minutesLater(20)));
+
+      sensor.lastReadingTime = minutesLater(21);
+      assert.isFalse(condition.evaluate(sensorList, minutesLater(21)));
+      sensor.lastReadingTime = minutesLater(29);
+      assert.isFalse(condition.evaluate(sensorList, minutesLater(29)));
+      sensor.lastReadingTime = minutesLater(30);
+      assert.isTrue(condition.evaluate(sensorList, minutesLater(30)));
+    });
+
+    it("keeps the lookback through a gap shorter than the limit", () => {
+      const condition = createCondition("less", 10);
+      const { sensor, sensorList } = createSensorList("15", start);
+      assert.isTrue(condition.evaluate(sensorList, start));
+
+      sensor.lastReading.temperature = undefined;
+      assert.isFalse(condition.evaluate(sensorList, minutesLater(4)));
+
+      sensor.lastReading.temperature = "15";
+      sensor.lastReadingTime = minutesLater(5);
+      assert.isTrue(condition.evaluate(sensorList, minutesLater(5)));
+    });
+
+    it("restarts the lookback when a sensor takes longer than the limit to give its first reading", () => {
+      const condition = createCondition("less", 10);
+      const { sensor, sensorList } = createSensorList(undefined, null);
+      assert.isFalse(condition.evaluate(sensorList, start));
+      assert.isFalse(condition.evaluate(sensorList, minutesLater(6)));
+
+      sensor.lastReading.temperature = "15";
+      sensor.lastReadingTime = minutesLater(7);
+      assert.isFalse(condition.evaluate(sensorList, minutesLater(7)));
+      sensor.lastReadingTime = minutesLater(16);
+      assert.isTrue(condition.evaluate(sensorList, minutesLater(16)));
+    });
+
+    it("keeps the lookback when a sensor gives its first reading within the limit", () => {
+      const condition = createCondition("less", 10);
+      const { sensor, sensorList } = createSensorList(undefined, null);
+      assert.isFalse(condition.evaluate(sensorList, start));
+
+      sensor.lastReading.temperature = "15";
+      sensor.lastReadingTime = minutesLater(1);
+      assert.isTrue(condition.evaluate(sensorList, minutesLater(1)));
     });
   });
 

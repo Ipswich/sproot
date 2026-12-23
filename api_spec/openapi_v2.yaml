@@ -14574,7 +14574,9 @@ components:
           type: boolean
           example: true
         observedValue:
-          description: "The value a sensor or output condition compared, or null when there was none to compare."
+          description: >
+            The value a sensor or output condition compared, or null when there was none to compare. A
+            sensor reading more than 5 minutes old is not compared, and its condition's result is false.
           type: number
           nullable: true
           example: 31.2
