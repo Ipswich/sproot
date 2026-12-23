@@ -1,5 +1,6 @@
 import type { OutputCurve } from "@sproot/common/automation/OutputCurve";
 import type { OutputRange } from "@sproot/common/automation/OutputRange";
+import type { OutputVariation } from "@sproot/common/automation/OutputVariation";
 import { describe, expect, it } from "vitest";
 import {
   addPoint,
@@ -18,6 +19,10 @@ import {
   toLevelValues,
   toOutputLevel,
   toRange,
+  toVariation,
+  variationErrors,
+  flatCurve,
+  isFasterThanTimeout,
   type CurvePointValues,
 } from "../outputLevelForm";
 
@@ -43,6 +48,12 @@ const THRESHOLD: OutputRange = {
   belowMinimum: "off",
 };
 
+const VARIATION: OutputVariation = {
+  seed: 7,
+  drift: { amount: 15, everyMinutes: 45 },
+  events: { change: -60, everyMinutes: 90, minMinutes: 4, maxMinutes: 12 },
+};
+
 const point = (
   time: string,
   level: number | "",
@@ -63,16 +74,25 @@ const outputAt = (timeoutSeconds: number, isPwm: boolean, time: string) =>
 describe("outputLevelForm", () => {
   it("sends a fixed level or a curve, whichever is shown", () => {
     const values = toLevelValues(LAMP, true);
-    expect(toOutputLevel(values, true)).toEqual({ curve: RAMP, range: null });
+    expect(toOutputLevel(values, true)).toEqual({
+      curve: RAMP,
+      range: null,
+      variation: null,
+    });
     expect(toOutputLevel({ ...values, kind: "fixed" }, true)).toEqual({
       value: 50,
       range: null,
+      variation: null,
     });
   });
 
   it("reads a fixed level of 0", () => {
     const values = toLevelValues({ value: 0, curve: null }, true);
-    expect(toOutputLevel(values, true)).toEqual({ value: 0, range: null });
+    expect(toOutputLevel(values, true)).toEqual({
+      value: 0,
+      range: null,
+      variation: null,
+    });
   });
 
   it("sends nothing while a point is incomplete", () => {
@@ -105,6 +125,114 @@ describe("outputLevelForm", () => {
     ]);
   });
 
+  describe("variation", () => {
+    const varied = { value: 50, range: RANGE, variation: VARIATION };
+
+    it("sends a variation back as it was read", () => {
+      expect(
+        toOutputLevel(
+          toLevelValues({ ...LAMP, ...varied, value: null }, true),
+          true,
+        ),
+      ).toEqual({ curve: RAMP, range: RANGE, variation: VARIATION });
+      expect(toOutputLevel(toLevelValues(varied, true), true)).toEqual(varied);
+      const gusts = {
+        seed: 7,
+        events: { ...VARIATION.events!, change: 40 },
+      };
+      const values = toLevelValues({ value: 50, variation: gusts }, true);
+      expect(toVariation(values.variation)).toEqual(gusts);
+    });
+
+    it("drops the range of a fixed level that stops varying", () => {
+      const values = toLevelValues(varied, true);
+      const { drift, events } = values.variation;
+      values.variation = {
+        ...values.variation,
+        drift: { ...drift, isOn: false },
+        events: { ...events, isOn: false },
+      };
+      expect(toOutputLevel(values, true)).toEqual({
+        value: 50,
+        range: null,
+        variation: null,
+      });
+    });
+
+    it("does not vary a switched output at a fixed level", () => {
+      const level = { value: 100, variation: VARIATION };
+      expect(toOutputLevel(toLevelValues(level, false), false)).toEqual({
+        value: 100,
+        range: null,
+        variation: null,
+      });
+      expect(describeLevel(level, false)).toBe("Turn On");
+    });
+
+    it("says what is wrong with the fields that are on", () => {
+      const { variation } = toLevelValues(varied, true);
+      const { drift, events } = variation;
+      const errorsOf = (changes: object) =>
+        Object.entries(variationErrors({ ...variation, ...changes })).filter(
+          ([, error]) => error != null,
+        );
+      const noDrift = { ...drift, amount: "" as const };
+
+      expect(errorsOf({})).toEqual([]);
+      expect(errorsOf({ drift: noDrift })).toEqual([
+        ["driftAmount", "Enter an amount"],
+      ]);
+      expect(errorsOf({ drift: { ...noDrift, isOn: false } })).toEqual([]);
+      expect(errorsOf({ events: { ...events, minMinutes: 13 } })).toEqual([
+        ["eventMaxMinutes", "Must be the shortest or more"],
+      ]);
+      expect(errorsOf({ events: { ...events, maxMinutes: 91 } })).toEqual([
+        ["eventMaxMinutes", "Must fit in the time between events"],
+      ]);
+    });
+
+    it("sends nothing while the variation is incomplete", () => {
+      const values = toLevelValues(varied, true);
+      values.variation.drift.everyMinutes = "";
+      expect(toOutputLevel(values, true)).toBeNull();
+      expect(toOutputLevel({ ...values, kind: "curve" }, true)).toBeNull();
+    });
+
+    it("previews a day of its own for each date, within the range", () => {
+      const preview = (day: Date) =>
+        previewCurve(flatCurve(50), {
+          isPwm: true,
+          variation: VARIATION,
+          range: { ...RANGE, fit: "clamp", minimum: 30, maximum: 55 },
+          day,
+        });
+      const first = preview(new Date(2026, 4, 10, 15));
+      const outputs = first.map(({ output }) => output);
+
+      expect(preview(new Date(2026, 4, 10, 3))).toEqual(first);
+      expect(preview(new Date(2026, 4, 11))).not.toEqual(first);
+      expect(first.every(({ curve }) => curve === 50)).toBe(true);
+      expect(Math.min(...outputs)).toBe(30);
+      expect(Math.max(...outputs)).toBe(55);
+    });
+
+    it("mentions the variation in the description", () => {
+      expect(describeLevel({ value: 50, variation: VARIATION }, true)).toBe(
+        "Set level to 50%, with random variation",
+      );
+      expect(describeLevel({ ...LAMP, variation: VARIATION }, false)).toBe(
+        "Turn on and off with a daily curve, with random variation",
+      );
+    });
+
+    it("compares the shortest change with the automation timeout", () => {
+      expect(isFasterThanTimeout(VARIATION, 240)).toBe(false);
+      expect(isFasterThanTimeout(VARIATION, 241)).toBe(true);
+      const driftOnly = { seed: 7, drift: VARIATION.drift! };
+      expect(isFasterThanTimeout(driftOnly, 241)).toBe(false);
+    });
+  });
+
   describe("solar and lunar points", () => {
     const hours = (count: number) => count * 3600;
     const TODAY = {
@@ -133,6 +261,7 @@ describe("outputLevelForm", () => {
       expect(toOutputLevel(values, true)).toEqual({
         curve: SOLAR,
         range: null,
+        variation: null,
       });
     });
 
@@ -218,7 +347,11 @@ describe("outputLevelForm", () => {
       [THRESHOLD, false],
     ])("sends %j back as it was read", (range, isPwm) => {
       const values = toLevelValues({ ...LAMP, range }, isPwm);
-      expect(toOutputLevel(values, isPwm)).toEqual({ curve: RAMP, range });
+      expect(toOutputLevel(values, isPwm)).toEqual({
+        curve: RAMP,
+        range,
+        variation: null,
+      });
     });
 
     it("sends none when it limits nothing", () => {
@@ -232,6 +365,7 @@ describe("outputLevelForm", () => {
       expect(toOutputLevel(values, false)).toEqual({
         curve: RAMP,
         range: null,
+        variation: null,
       });
     });
 
@@ -240,6 +374,7 @@ describe("outputLevelForm", () => {
       expect(toOutputLevel(toLevelValues(action, true), true)).toEqual({
         value: 60,
         range: null,
+        variation: null,
       });
     });
 

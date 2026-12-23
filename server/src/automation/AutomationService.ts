@@ -29,6 +29,7 @@ import type { IAutomationsRepository } from "../database/repositories/automation
 import { OutputActionPrecedence } from "@sproot/common/automation/OutputActionPrecedence";
 import { OutputCurve } from "@sproot/common/automation/OutputCurve";
 import { OutputRange } from "@sproot/common/automation/OutputRange";
+import { OutputVariation } from "@sproot/common/automation/OutputVariation";
 import { TimeConditionPhaseAnchorType } from "@sproot/common/automation/ITimeCondition";
 import { TimeExpressionResolver } from "./conditions/TimeExpressionResolver";
 import { recordAutomationEvaluation, startDurationTimer } from "../telemetry/Metrics";
@@ -497,6 +498,7 @@ class AutomationService {
     precedence: OutputActionPrecedence,
     curve: OutputCurve | null = null,
     range: OutputRange | null = null,
+    variation: OutputVariation | null = null,
   ): Promise<number> {
     const result = await this.#automationsRepository.actions.output.addAsync(
       automationId,
@@ -505,6 +507,7 @@ class AutomationService {
       precedence,
       curve,
       range,
+      variation,
     );
     const action = (
       await this.#automationsRepository.actions.output.getOutputActionAsync(result)
@@ -518,7 +521,9 @@ class AutomationService {
   /** Returns the updated action, or null when it does not exist. */
   async updateOutputActionAsync(
     outputActionId: number,
-    changes: Partial<Pick<SDBOutputAction, "value" | "curve" | "range" | "precedence">>,
+    changes: Partial<
+      Pick<SDBOutputAction, "value" | "curve" | "range" | "variation" | "precedence">
+    >,
   ): Promise<SDBOutputAction | null> {
     const repository = this.#automationsRepository.actions.output;
     const existing = (await repository.getOutputActionAsync(outputActionId))[0];

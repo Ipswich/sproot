@@ -12,6 +12,11 @@ import {
   type OutputRange,
 } from "@sproot/common/automation/OutputRange";
 import {
+  applyOutputVariation,
+  randomSeed,
+  type OutputVariation,
+} from "@sproot/common/automation/OutputVariation";
+import {
   isDynamicTimePoint,
   type DynamicTimePoint,
   type EventTimes,
@@ -37,7 +42,26 @@ export interface RangeValues extends Pick<OutputRange, "fit" | "belowMinimum"> {
   maximum: number | "";
 }
 
-type ActionLevel = Pick<SDBOutputAction, "value" | "curve" | "range">;
+export type EventDirection = "down" | "up";
+
+/** Random changes to a level. Drift and events keep their values while they are off. */
+export interface VariationValues {
+  seed: number;
+  drift: { isOn: boolean; amount: number | ""; everyMinutes: number | "" };
+  events: {
+    isOn: boolean;
+    direction: EventDirection;
+    amount: number | "";
+    everyMinutes: number | "";
+    minMinutes: number | "";
+    maxMinutes: number | "";
+  };
+}
+
+type ActionLevel = Pick<
+  SDBOutputAction,
+  "value" | "curve" | "range" | "variation"
+>;
 
 /** What an output action sets its output to. Both kinds keep their values while the other is shown. */
 export interface OutputLevelValues {
@@ -45,6 +69,7 @@ export interface OutputLevelValues {
   value: number;
   points: CurvePointValues[];
   range: RangeValues;
+  variation: VariationValues;
 }
 
 export type CurvePreset = "halfSine" | "ramp" | "softEdges" | "daylight";
@@ -115,11 +140,12 @@ export function defaultLevel(isPwm = false): OutputLevelValues {
     value: isPwm ? 50 : 100,
     points: presetPoints("halfSine", 100),
     range: toRangeValues(null, isPwm),
+    variation: toVariationValues(null),
   };
 }
 
 export function toLevelValues(
-  { value, curve, range }: ActionLevel,
+  { value, curve, range, variation }: ActionLevel,
   isPwm: boolean,
 ): OutputLevelValues {
   const defaults = defaultLevel(isPwm);
@@ -137,22 +163,153 @@ export function toLevelValues(
           }),
         ),
         range: toRangeValues(range, isPwm),
+        variation: toVariationValues(variation),
       }
-    : { ...defaults, value: applyOutputRange(value ?? 0, range) };
+    : isPwm && variation
+      ? {
+          ...defaults,
+          value: value ?? 0,
+          range: toRangeValues(range, isPwm),
+          variation: toVariationValues(variation),
+        }
+      : { ...defaults, value: applyOutputRange(value ?? 0, range) };
 }
 
-/** The level to send, or null while the curve or its range has errors. */
+/**
+ * The level to send, or null while it has errors. A fixed level has a variation only when its output is
+ * PWM, and a range only when it varies.
+ */
 export function toOutputLevel(
   values: OutputLevelValues,
   isPwm: boolean,
 ): OutputLevel | null {
+  if (values.kind === "fixed" && !isVaried(values, isPwm)) {
+    return { value: values.value, range: null, variation: null };
+  }
+  if (!isVariationValid(values.variation) || !isRangeValid(values.range)) {
+    return null;
+  }
+  const modifiers = {
+    range: toRange(values.range, isPwm),
+    variation: toVariation(values.variation),
+  };
   if (values.kind === "fixed") {
-    return { value: values.value, range: null };
+    return { value: values.value, ...modifiers };
   }
   const curve = toCurve(values.points);
-  return curve && isRangeValid(values.range)
-    ? { curve, range: toRange(values.range, isPwm) }
-    : null;
+  return curve && { curve, ...modifiers };
+}
+
+/** Whether a level has random changes that can do something. A switched output is on at any fixed level. */
+export function isVaried(
+  { kind, variation }: OutputLevelValues,
+  isPwm: boolean,
+): boolean {
+  return (
+    (kind === "curve" || isPwm) &&
+    (variation.drift.isOn || variation.events.isOn)
+  );
+}
+
+function toVariationValues(
+  variation: OutputVariation | null | undefined,
+): VariationValues {
+  const { seed = randomSeed(), drift, events } = variation ?? {};
+  return {
+    seed,
+    drift: { isOn: drift != null, amount: 10, everyMinutes: 30, ...drift },
+    events: {
+      isOn: events != null,
+      direction: events != null && events.change > 0 ? "up" : "down",
+      amount: Math.abs(events?.change ?? 50),
+      everyMinutes: events?.everyMinutes ?? 60,
+      minMinutes: events?.minMinutes ?? 5,
+      maxMinutes: events?.maxMinutes ?? 15,
+    },
+  };
+}
+
+/** The variation to send, or null when it is off or has errors. */
+export function toVariation(values: VariationValues): OutputVariation | null {
+  const { seed, drift, events } = values;
+  if (!isVariationValid(values) || (!drift.isOn && !events.isOn)) {
+    return null;
+  }
+  return {
+    seed,
+    ...(drift.isOn
+      ? {
+          drift: {
+            amount: Number(drift.amount),
+            everyMinutes: Number(drift.everyMinutes),
+          },
+        }
+      : {}),
+    ...(events.isOn
+      ? {
+          events: {
+            change:
+              Number(events.amount) * (events.direction === "up" ? 1 : -1),
+            everyMinutes: Number(events.everyMinutes),
+            minMinutes: Number(events.minMinutes),
+            maxMinutes: Number(events.maxMinutes),
+          },
+        }
+      : {}),
+  };
+}
+
+/** What is wrong with each field of the drift and events that are on. */
+export function variationErrors({ drift, events }: VariationValues) {
+  const missing = (isOn: boolean, value: number | "", message: string) =>
+    isOn && value === "" ? message : null;
+  const isAbove = (value: number | "", limit: number | "") =>
+    events.isOn && value !== "" && limit !== "" && value > limit;
+  return {
+    driftAmount: missing(drift.isOn, drift.amount, "Enter an amount"),
+    driftEveryMinutes: missing(drift.isOn, drift.everyMinutes, "Enter a time"),
+    eventAmount: missing(events.isOn, events.amount, "Enter an amount"),
+    eventEveryMinutes: missing(
+      events.isOn,
+      events.everyMinutes,
+      "Enter a time",
+    ),
+    eventMinMinutes: missing(events.isOn, events.minMinutes, "Enter a time"),
+    eventMaxMinutes: isAbove(events.minMinutes, events.maxMinutes)
+      ? "Must be the shortest or more"
+      : isAbove(events.maxMinutes, events.everyMinutes)
+        ? "Must fit in the time between events"
+        : missing(events.isOn, events.maxMinutes, "Enter a time"),
+  };
+}
+
+export function isVariationValid(variation: VariationValues): boolean {
+  return Object.values(variationErrors(variation)).every(
+    (error) => error == null,
+  );
+}
+
+/** Whether a variation has changes shorter than the time an output must wait between changes. */
+export function isFasterThanTimeout(
+  { drift, events }: OutputVariation,
+  timeoutSeconds: number,
+): boolean {
+  return (
+    Math.min(drift?.everyMinutes ?? Infinity, events?.minMinutes ?? Infinity) *
+      60 <
+    timeoutSeconds
+  );
+}
+
+/** A curve that stays at one level, to preview a fixed level with. */
+export function flatCurve(level: number): OutputCurve {
+  return {
+    input: "timeOfDay",
+    points: [
+      { time: "00:00", level, transition: "step" },
+      { time: "12:00", level, transition: "step" },
+    ],
+  };
 }
 
 function toRangeValues(
@@ -366,9 +523,9 @@ export function canRemovePoint(points: CurvePointValues[]): boolean {
 
 export interface CurvePreviewPoint {
   minutes: number;
-  /** The curve before its range. */
+  /** The curve before its variation and range. */
   curve: number;
-  /** What the action asks for, after the range. */
+  /** What the action asks for, after the variation and range. */
   requested: number;
   /** What the output does, after its automation timeout. */
   output: number;
@@ -376,7 +533,7 @@ export interface CurvePreviewPoint {
 
 /**
  * Today's curve from midnight to midnight, and what the output does with it when the automation is active
- * throughout: it stays in the action's range, holds each value for its automation timeout, and only
+ * throughout: it varies, stays in the action's range, holds each value for its automation timeout, and only
  * turns on or off when it is not PWM.
  */
 export function previewCurve(
@@ -384,11 +541,16 @@ export function previewCurve(
   {
     isPwm,
     range = null,
+    variation = null,
+    day = new Date(),
     timeoutSeconds = 0,
     eventTimes = null,
   }: {
     isPwm: boolean;
     range?: OutputRange | null | undefined;
+    variation?: OutputVariation | null | undefined;
+    /** Any moment of the day to show, which decides how the variation turns out. */
+    day?: Date;
     timeoutSeconds?: number;
     eventTimes?: EventTimes | null;
   },
@@ -396,13 +558,22 @@ export function previewCurve(
   const preview: CurvePreviewPoint[] = [];
   let output: number | null = null;
   let changedAt = 0;
+  const step = variation == null ? PREVIEW_STEP_MINUTES : 1;
   for (let minutes = 0; minutes <= MINUTES_PER_DAY; minutes++) {
     const level = evaluateOutputCurveAt(
       curve,
       (minutes % MINUTES_PER_DAY) * 60,
       eventTimes ?? {},
     );
-    const requested = outputValue(applyOutputRange(level, range), isPwm);
+    const moment = new Date(
+      day.getFullYear(),
+      day.getMonth(),
+      day.getDate(),
+      0,
+      minutes,
+    );
+    const varied = applyOutputVariation(level, variation, moment);
+    const requested = outputValue(applyOutputRange(varied, range), isPwm);
     if (
       output == null ||
       (requested !== output && (minutes - changedAt) * 60 >= timeoutSeconds)
@@ -410,7 +581,7 @@ export function previewCurve(
       output = requested;
       changedAt = minutes;
     }
-    if (minutes % PREVIEW_STEP_MINUTES === 0) {
+    if (minutes % step === 0) {
       preview.push({ minutes, curve: level, requested, output });
     }
   }
@@ -429,7 +600,12 @@ export function describeValue(level: number, isPwm: boolean): string {
   return level > 0 ? "On" : "Off";
 }
 
-export function describeLevel(
+export function describeLevel(level: ActionLevel, isPwm: boolean): string {
+  const isRandom = level.variation != null && (isPwm || level.curve != null);
+  return `${describeSource(level, isPwm)}${isRandom ? ", with random variation" : ""}`;
+}
+
+function describeSource(
   { value, curve, range }: ActionLevel,
   isPwm: boolean,
 ): string {

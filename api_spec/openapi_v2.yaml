@@ -6029,9 +6029,9 @@ paths:
         - "Output Actions"
       summary: Update an output action by Id.
       description: >
-        Changes an output action's value or curve, its range, its precedence, or any of them together.
-        Setting a value removes the curve, and setting a curve removes the value. A range that is left out
-        stays as it is, and a range of null removes it. The output follows the change right away, subject
+        Changes an output action's value or curve, its range, its variation, its precedence, or any of
+        them together. Setting a value removes the curve, and setting a curve removes the value. A range
+        or variation that is left out stays as it is, and null removes it. The output follows the change right away, subject
         to its automation timeout.
       parameters:
         - in: path
@@ -6057,6 +6057,8 @@ paths:
                   $ref: "#/components/schemas/OutputCurve"
                 range:
                   $ref: "#/components/schemas/OutputRange"
+                variation:
+                  $ref: "#/components/schemas/OutputVariation"
                 precedence:
                   type: string
                   enum:
@@ -14122,6 +14124,8 @@ components:
           $ref: "#/components/schemas/OutputCurve"
         range:
           $ref: "#/components/schemas/OutputRange"
+        variation:
+          $ref: "#/components/schemas/OutputVariation"
         precedence:
           type: string
           enum:
@@ -14249,6 +14253,77 @@ components:
             - "hold"
           default: "raise"
           example: "raise"
+
+    OutputVariation:
+      description: >
+        Random changes to an output action's fixed value or curve, applied before its range. The same seed
+        gives the same level at the same moment. A level of 0 stays 0, and a level above 0 stays above it.
+        Needs `drift`, `events` or both. Null means no variation.
+      type: object
+      nullable: true
+      properties:
+        seed:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+          description: "Tells one random pattern from another. Picked at random when it is left out."
+          example: 7
+        drift:
+          description: "Wanders slowly either side of the level."
+          type: object
+          nullable: true
+          required:
+            - amount
+            - everyMinutes
+          properties:
+            amount:
+              type: integer
+              minimum: 1
+              maximum: 100
+              description: "The most it moves from the level, in percentage points."
+              example: 10
+            everyMinutes:
+              type: integer
+              minimum: 1
+              maximum: 1440
+              description: "How long it takes to move from one random level to the next."
+              example: 30
+        events:
+          description: "Passing changes, such as clouds or gusts, each at a random moment."
+          type: object
+          nullable: true
+          required:
+            - change
+            - everyMinutes
+            - minMinutes
+            - maxMinutes
+          properties:
+            change:
+              type: integer
+              minimum: -100
+              maximum: 100
+              description: >
+                The most an event changes the level, as a percentage of it. Negative lowers it. Cannot be 0.
+                Each event does at least half of it.
+              example: -60
+            everyMinutes:
+              type: integer
+              minimum: 1
+              maximum: 1440
+              description: "There is one event in every period of this length."
+              example: 60
+            minMinutes:
+              type: integer
+              minimum: 1
+              maximum: 1440
+              description: "The shortest event."
+              example: 5
+            maxMinutes:
+              type: integer
+              minimum: 1
+              maximum: 1440
+              description: "The longest event. Cannot be below `minMinutes` or above `everyMinutes`."
+              example: 15
 
     OutputActionWarning:
       description: >

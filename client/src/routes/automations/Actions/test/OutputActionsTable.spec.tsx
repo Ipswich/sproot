@@ -107,7 +107,12 @@ describe("OutputActionsTable", () => {
       {
         method: "PATCH",
         path: "/output-actions/1",
-        body: { value: 0, range: null, precedence: "Emergency" },
+        body: {
+          value: 0,
+          range: null,
+          variation: null,
+          precedence: "Emergency",
+        },
       },
     ]);
   });
@@ -153,6 +158,7 @@ describe("OutputActionsTable", () => {
               points: [curve.points[0], { ...curve.points[1], level: 25 }],
             },
             range,
+            variation: null,
             precedence: "Normal",
           },
         },

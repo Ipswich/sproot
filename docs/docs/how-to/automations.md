@@ -262,3 +262,16 @@ A few things to know:
 - **The output's [automation timeout](/how-to/outputs#automation-timeout) still applies.** With a 10 minute timeout, the output moves at most once every 10 minutes, straight to wherever the curve is by then. The preview shows those steps.
 - **In a group, the action's settings apply to every output.** With a dimmable group, members that don't support PWM are on whenever the level is above 0%, and off at 0%.
 - **Times are the server's local time**, from the `TZ` setting in your compose file.
+
+#### Random Variation
+
+Real light and wind aren't perfectly steady. You can add two kinds of random change to a daily curve, or to a fixed level on an output that supports PWM:
+
+- `Random drift` wanders slowly above and below the level. Try 10% every 30 minutes for a light, or a few minutes for a fan that should feel like a breeze.
+- `Random events` change the level for a while, at a random moment in each period. `Lower, like clouds` with 60% every 60 minutes dims a light once an hour, by up to 60% of its level. `Higher, like gusts` does the opposite.
+
+You can use both at once. The `Minimum` and `Maximum` still apply, and random changes never turn an output on or off by themselves: 0% stays at 0%, and anything above it stays above it. The exceptions are the settings that switch an output off below a level, `Turns on at` and `Turn off` under `Below the minimum`. There, the output switches whenever the changes cross that level.
+
+The preview shows what will really happen today. Tomorrow will be different.
+
+If the output has a long [automation timeout](/how-to/outputs#automation-timeout), it can miss short events or hold them for longer. The editor warns you when that can happen.

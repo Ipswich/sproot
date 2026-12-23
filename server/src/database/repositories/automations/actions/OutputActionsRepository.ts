@@ -2,6 +2,7 @@ import type { IOutputActionsRepository } from "./IOutputActionsRepository";
 import { SDBOutputAction } from "@sproot/common/database/SDBOutputAction";
 import { OutputCurve } from "@sproot/common/automation/OutputCurve";
 import { OutputRange } from "@sproot/common/automation/OutputRange";
+import { OutputVariation } from "@sproot/common/automation/OutputVariation";
 import { Knex } from "knex";
 import { BaseKnexRepository } from "../../utils/BaseKnexRepository";
 
@@ -24,6 +25,7 @@ export class OutputActionsRepository
         "oa.value as value",
         "oa.curve as curve",
         "oa.range as range",
+        "oa.variation as variation",
         "oa.precedence as precedence",
         "a.name as automationName",
       ])
@@ -40,6 +42,7 @@ export class OutputActionsRepository
         "oa.value as value",
         "oa.curve as curve",
         "oa.range as range",
+        "oa.variation as variation",
         "oa.precedence as precedence",
         "a.name as automationName",
       ]);
@@ -52,6 +55,7 @@ export class OutputActionsRepository
     precedence: SDBOutputAction["precedence"],
     curve: OutputCurve | null = null,
     range: OutputRange | null = null,
+    variation: OutputVariation | null = null,
   ): Promise<number> {
     return this.insertAndGetIdAsync("output_actions", {
       automation_id: automationId,
@@ -59,6 +63,7 @@ export class OutputActionsRepository
       value,
       curve: serializeJson(curve),
       range: serializeJson(range),
+      variation: serializeJson(variation),
       precedence,
     });
   }
@@ -74,6 +79,7 @@ export class OutputActionsRepository
         "oa.value as value",
         "oa.curve as curve",
         "oa.range as range",
+        "oa.variation as variation",
         "oa.precedence as precedence",
         "a.name as automationName",
       ]);
@@ -90,6 +96,7 @@ export class OutputActionsRepository
         "oa.value as value",
         "oa.curve as curve",
         "oa.range as range",
+        "oa.variation as variation",
         "oa.precedence as precedence",
         "a.name as automationName",
       ]);
@@ -104,6 +111,7 @@ export class OutputActionsRepository
         value: action.value,
         curve: serializeJson(action.curve),
         range: serializeJson(action.range),
+        variation: serializeJson(action.variation),
         precedence: action.precedence,
       });
   }
@@ -113,6 +121,8 @@ export class OutputActionsRepository
   }
 }
 
-function serializeJson(value: OutputCurve | OutputRange | null | undefined): string | null {
+function serializeJson(
+  value: OutputCurve | OutputRange | OutputVariation | null | undefined,
+): string | null {
   return value == null ? null : JSON.stringify(value);
 }

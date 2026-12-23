@@ -1009,6 +1009,49 @@ describe("OutputActionManager.ts tests", () => {
       assert.equal(await evaluateAsync(at(8, 30), 1), 100);
     });
 
+    it("varies a fixed value over time, within the action's range", async () => {
+      const variation = { seed: 7, drift: { amount: 30, everyMinutes: 10 } };
+      const range = { minimum: 45, maximum: 60, fit: "clamp", belowMinimum: "raise" } as const;
+      const { manager, evaluateAsync } = await createHarnessAsync([
+        { id: 1, automationId: 1, value: 50, variation, range },
+        { id: 2, automationId: 2, value: 0, variation },
+      ]);
+      using _manager = manager;
+
+      const levels: (number | undefined)[] = [];
+      for (let minutes = 0; minutes < 240; minutes++) {
+        levels.push(await evaluateAsync(at(8, minutes), 1));
+      }
+      assert.include(levels, 45);
+      assert.include(levels, 60);
+      assert.isTrue(levels.every((level) => level! >= 45 && level! <= 60));
+      assert.equal(await evaluateAsync(at(13, 0), 1), await evaluateAsync(at(13, 0), 1));
+      assert.equal(await evaluateAsync(at(14, 0), 2), 0);
+    });
+
+    it("moves to a varying value once per timeout", async () => {
+      const variation = { seed: 7, drift: { amount: 40, everyMinutes: 5 } };
+      const { manager, evaluateAsync } = await createHarnessAsync(
+        [{ id: 1, automationId: 1, value: 50, variation }],
+        { timeout: 600 },
+      );
+      using _manager = manager;
+
+      const first = await evaluateAsync(at(8, 0), 1);
+      for (let minutes = 1; minutes < 10; minutes++) {
+        assert.equal(await evaluateAsync(at(8, minutes), 1), first);
+      }
+      let changes = 0;
+      let last = first;
+      for (let minutes = 10; minutes < 70; minutes++) {
+        const level = await evaluateAsync(at(8, minutes), 1);
+        changes += level === last ? 0 : 1;
+        last = level;
+      }
+      assert.isAtLeast(changes, 3);
+      assert.isAtMost(changes, 6);
+    });
+
     it("does not restart the timeout of a non-PWM output that stays on", async () => {
       const { manager, evaluateAsync } = await createHarnessAsync([curveAction], {
         timeout: 600,

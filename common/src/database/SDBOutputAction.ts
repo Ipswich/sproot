@@ -2,6 +2,7 @@ import { SDBAutomation } from "./SDBAutomation";
 import { OutputActionPrecedence } from "../automation/OutputActionPrecedence";
 import { OutputCurve } from "../automation/OutputCurve";
 import { OutputRange } from "../automation/OutputRange";
+import { OutputVariation } from "../automation/OutputVariation";
 
 type SDBOutputAction = {
   id: number;
@@ -10,7 +11,9 @@ type SDBOutputAction = {
   /** The fixed value, or null when the action follows a curve. */
   value: number | null;
   curve?: OutputCurve | null;
-  /** Limits on the value or curve, or null for none. */
+  /** Random changes to the value or curve, or null for none. */
+  variation?: OutputVariation | null;
+  /** Limits on the value or curve after its variation, or null for none. */
   range?: OutputRange | null;
   precedence: OutputActionPrecedence;
   automationName?: string;

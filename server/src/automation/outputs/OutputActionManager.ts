@@ -38,7 +38,7 @@ type OutputActionResolution = {
   triggeredBy: OutputActionParticipant[];
   conflict: OutputActionConflict | null;
   automationIds: number[];
-  followsCurve: boolean;
+  movesByItself: boolean;
 };
 
 type OutputActionChange = {
@@ -258,8 +258,8 @@ export class OutputActionManager implements Disposable {
   /**
    * Decides the value to send for an automation event: undefined while the timeout runs or when
    * the highest-precedence actions conflict. A change in the value the automations ask for is
-   * returned with whether it was applied, so it can be recorded. Values that a curve passes through
-   * during the timeout are not returned as blocked changes.
+   * returned with whether it was applied, so it can be recorded. Values that a curve or variation
+   * passes through during the timeout are not returned as blocked changes.
    */
   #handleAutomationEvent(
     event: AutomationsEvaluatedEvent,
@@ -272,14 +272,14 @@ export class OutputActionManager implements Disposable {
     this.#lastDesiredValue = resolution.value;
 
     const desiredSource = `${resolution.automationIds.join()}:${resolution.conflict != null}`;
-    const isMovingAlongCurve = resolution.followsCurve && desiredSource === this.#lastDesiredSource;
+    const isMovingByItself = resolution.movesByItself && desiredSource === this.#lastDesiredSource;
     this.#lastDesiredSource = desiredSource;
 
     const timeoutEndsAt =
       this.#lastRunAt === null ? null : this.#lastRunAt + this.#automationTimeout * 1000;
     if (timeoutEndsAt !== null && nowTimestamp < timeoutEndsAt) {
       const isBlockedChange =
-        isNewDesiredValue && !isMovingAlongCurve && resolution.value !== this.#lastActionValue;
+        isNewDesiredValue && !isMovingByItself && resolution.value !== this.#lastActionValue;
       return {
         value: undefined,
         change: isBlockedChange
@@ -333,7 +333,7 @@ export class OutputActionManager implements Disposable {
       value: number;
       precedence: OutputActionPrecedence;
       payload: IAutomationEventPayload;
-      followsCurve: boolean;
+      movesByItself: boolean;
     }[] = [];
 
     for (const action of this.#actionMap.values()) {
@@ -343,7 +343,7 @@ export class OutputActionManager implements Disposable {
           value: action.valueAt(now, event.payload.eventTimes),
           precedence: action.precedence,
           payload,
-          followsCurve: action.curve != null,
+          movesByItself: action.movesByItself,
         });
       }
     }
@@ -354,7 +354,7 @@ export class OutputActionManager implements Disposable {
         triggeredBy: [],
         conflict: null,
         automationIds: [],
-        followsCurve: false,
+        movesByItself: false,
       };
     }
 
@@ -375,7 +375,7 @@ export class OutputActionManager implements Disposable {
     }));
     const automationIds = highestPriorityActions.map((action) => action.payload.automationId);
 
-    const followsCurve = highestPriorityActions.some((action) => action.followsCurve);
+    const movesByItself = highestPriorityActions.some((action) => action.movesByItself);
 
     const distinctValues = new Set(highestPriorityActions.map((action) => action.value));
     if (distinctValues.size > 1) {
@@ -383,7 +383,7 @@ export class OutputActionManager implements Disposable {
         value: undefined,
         triggeredBy,
         automationIds,
-        followsCurve,
+        movesByItself,
         conflict: {
           precedence: highestPriorityActions[0]!.precedence,
           actions: highestPriorityActions.map((action) => ({
@@ -400,7 +400,7 @@ export class OutputActionManager implements Disposable {
       triggeredBy,
       conflict: null,
       automationIds,
-      followsCurve,
+      movesByItself,
     };
   }
 

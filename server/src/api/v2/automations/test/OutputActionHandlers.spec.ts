@@ -10,6 +10,7 @@ import {
 } from "../handlers/OutputActionHandlers";
 import { OutputCurve } from "@sproot/common/automation/OutputCurve";
 import { OutputRange } from "@sproot/common/automation/OutputRange";
+import { OutputVariation } from "@sproot/common/automation/OutputVariation";
 import { SDBOutputAction } from "@sproot/common/database/SDBOutputAction";
 
 import { assert } from "chai";
@@ -475,6 +476,7 @@ describe("OutputActionHandlers.ts tests", () => {
         value: 100,
         curve: null,
         range: null,
+        variation: null,
         precedence: "High",
       });
 
@@ -491,6 +493,7 @@ describe("OutputActionHandlers.ts tests", () => {
         value: 100,
         curve: null,
         range: null,
+        variation: null,
         precedence: "High",
       });
     });
@@ -616,6 +619,7 @@ describe("OutputActionHandlers.ts tests", () => {
       fit: "clamp",
       belowMinimum: "raise",
     };
+    const VARIATION: OutputVariation = { seed: 7, drift: { amount: 10, everyMinutes: 30 } };
     const EXISTING = {
       id: 1,
       automationId: 1,
@@ -659,6 +663,7 @@ describe("OutputActionHandlers.ts tests", () => {
           outputId,
           curve: CURVE,
           range: { maximum: 60 },
+          variation: VARIATION,
         });
 
         const result = (await addAsync(request, response)) as SuccessResponse;
@@ -671,6 +676,7 @@ describe("OutputActionHandlers.ts tests", () => {
           value: null,
           curve: CURVE,
           range: RANGE,
+          variation: VARIATION,
           precedence: "Normal",
         });
         sinon.assert.calledOnceWithExactly(
@@ -681,6 +687,7 @@ describe("OutputActionHandlers.ts tests", () => {
           "Normal",
           CURVE,
           RANGE,
+          VARIATION,
         );
       });
     }
@@ -697,6 +704,11 @@ describe("OutputActionHandlers.ts tests", () => {
         "an invalid range",
         { value: 5, range: { minimum: 61, maximum: 60 } },
         ["Range minimum cannot be above its maximum."],
+      ],
+      [
+        "an invalid variation",
+        { value: 5, variation: {} },
+        ["Variation needs drift, events or both."],
       ],
     ] as const) {
       it(`refuses to create an action with ${name}`, async () => {
@@ -750,6 +762,8 @@ describe("OutputActionHandlers.ts tests", () => {
       ["a value to a curve", { curve: CURVE }, { value: null, curve: CURVE }],
       ["the range alone", { range: RANGE }, { range: RANGE }],
       ["the range to none", { range: null }, { range: null }],
+      ["the variation alone", { variation: VARIATION }, { variation: VARIATION }],
+      ["the variation to none", { variation: null }, { variation: null }],
       ["the value", { value: 0, curve: null }, { value: 0, curve: null }],
     ] as const) {
       it(`updates ${name}`, async () => {
@@ -784,7 +798,7 @@ describe("OutputActionHandlers.ts tests", () => {
 
     it("refuses an update that is empty or invalid", async () => {
       for (const [body, details] of [
-        [undefined, ["Provide a value, a curve, a range or a precedence."]],
+        [undefined, ["Provide a value, a curve, a range, a variation or a precedence."]],
         [
           { value: 101, precedence: "Low" },
           [
@@ -794,6 +808,7 @@ describe("OutputActionHandlers.ts tests", () => {
         ],
         [{ value: 5, curve: CURVE }, ["Provide either a value or a curve, not both."]],
         [{ value: 5, range: 60 }, ["Range must be an object."]],
+        [{ variation: 60 }, ["Variation must be an object."]],
       ] as const) {
         const { request, response, actions } = await createHarnessAsync(body as object);
         const result = (await updateAsync(request, response)) as ErrorResponse;
