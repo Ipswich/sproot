@@ -99,6 +99,24 @@ describe("AddActionWidget", () => {
     });
   });
 
+  it("saves a repeating curve", async () => {
+    const widget = renderWidget();
+    await widget.user.click(screen.getByRole("radio", { name: "Repeating" }));
+
+    await widget.expectSaved({
+      outputId: 3,
+      curve: {
+        input: "cycle",
+        everySeconds: 600,
+        points: [
+          { atSeconds: 0, level: 0, transition: "smooth" },
+          { atSeconds: 300, level: 100, transition: "smooth" },
+        ],
+      },
+      precedence: "Normal",
+    });
+  });
+
   it("saves a curve with a range", async () => {
     const { api, user, save, onSaved } = renderWidget();
     await user.click(screen.getByRole("radio", { name: "Daily curve" }));

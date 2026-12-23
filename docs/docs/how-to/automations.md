@@ -263,9 +263,19 @@ A few things to know:
 - **In a group, the action's settings apply to every output.** With a dimmable group, members that don't support PWM are on whenever the level is above 0%, and off at 0%.
 - **Times are the server's local time**, from the `TZ` setting in your compose file.
 
+#### Repeating Curves
+
+A repeating curve goes through its points again and again, for example to make waves in a tank or to pulse a fan. Pick `Repeating` instead of `Daily curve`, then set how often it repeats, from 10 seconds to 24 hours. `Wave` and `Pulse` fill in the points for you.
+
+The points work the same way as in a daily curve, except that `At` is the time since the start of the cycle. For a fan that runs hard for 2 minutes out of every 10, set `Repeats every` to 10 minutes, with one point at 0 min and 80%, another at 2 min and 20%, and `Hold, then jump` for both. If you change how often it repeats, the points move along so the shape stays the same.
+
+- **Cycles don't start when the automation does.** They're counted from midnight, so if the length fits evenly into a day, like 10 minutes or 6 hours, a new cycle starts at midnight every day. Other lengths carry on past midnight without a break. Outputs with the same length stay in step.
+- **Mind the output's [automation timeout](/how-to/outputs#automation-timeout).** With a 1 minute timeout and a 2 minute cycle, the output only changes a couple of times per cycle. The editor warns you when the cycle is too short for the timeout.
+- **Charts won't show short cycles well.** Sproot saves output history once a minute.
+
 #### Random Variation
 
-Real light and wind aren't perfectly steady. You can add two kinds of random change to a daily curve, or to a fixed level on an output that supports PWM:
+Real light and wind aren't perfectly steady. You can add two kinds of random change to a daily or repeating curve, or to a fixed level on an output that supports PWM:
 
 - `Random drift` wanders slowly above and below the level. Try 10% every 30 minutes for a light, or a few minutes for a fan that should feel like a breeze.
 - `Random events` change the level for a while, at a random moment in each period. `Lower, like clouds` with 60% every 60 minutes dims a light once an hour, by up to 60% of its level. `Higher, like gusts` does the opposite.

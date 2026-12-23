@@ -4,7 +4,9 @@ import {
   MIN_CURVE_POINTS,
   parseOutputCurve,
   pointSecondsOfDay,
+  secondsOfCycle,
   type CurveTransition,
+  type CycleCurve,
   type OutputCurve,
 } from "@sproot/common/automation/OutputCurve";
 import {
@@ -36,6 +38,20 @@ export interface CurvePointValues {
   transition: CurveTransition;
 }
 
+export interface CyclePointValues {
+  /** Tells the rows of the form apart. */
+  key: number;
+  /** How far into the cycle the point is, from 0 to 1, so that it moves along with the length. */
+  position: number;
+  level: number | "";
+  transition: CurveTransition;
+}
+
+export interface CycleValues {
+  everySeconds: number;
+  points: CyclePointValues[];
+}
+
 /** The limits on a curve. For an output that is not PWM, only the minimum is used: the level it turns on at. */
 export interface RangeValues extends Pick<OutputRange, "fit" | "belowMinimum"> {
   minimum: number | "";
@@ -63,11 +79,12 @@ type ActionLevel = Pick<
   "value" | "curve" | "range" | "variation"
 >;
 
-/** What an output action sets its output to. Both kinds keep their values while the other is shown. */
+/** What an output action sets its output to. Each kind keeps its values while another is shown. */
 export interface OutputLevelValues {
-  kind: "fixed" | "curve";
+  kind: "fixed" | "curve" | "cycle";
   value: number;
   points: CurvePointValues[];
+  cycle: CycleValues;
   range: RangeValues;
   variation: VariationValues;
 }
@@ -108,6 +125,27 @@ const PRESET_POINTS: Record<
   ],
 };
 
+export type CyclePreset = "wave" | "pulse";
+
+export const CYCLE_PRESET_LABELS: Record<CyclePreset, string> = {
+  wave: "Wave",
+  pulse: "Pulse",
+};
+
+const PRESET_CYCLE_POINTS: Record<
+  CyclePreset,
+  [position: number, isPeak: boolean, transition: CurveTransition][]
+> = {
+  wave: [
+    [0, false, "smooth"],
+    [0.5, true, "smooth"],
+  ],
+  pulse: [
+    [0, true, "step"],
+    [0.5, false, "step"],
+  ],
+};
+
 const MAIN_EVENTS: DynamicTimePoint[] = ["sunrise", "solarNoon", "sunset"];
 
 const MINUTES_PER_DAY = 24 * 60;
@@ -128,8 +166,20 @@ export function presetPoints(
   }));
 }
 
+export function presetCyclePoints(
+  preset: CyclePreset,
+  peak: number,
+): CyclePointValues[] {
+  return PRESET_CYCLE_POINTS[preset].map(([position, isPeak, transition]) => ({
+    key: nextKey++,
+    position,
+    level: isPeak ? peak : 0,
+    transition,
+  }));
+}
+
 /** The highest level of the points, or 100 when there is none above 0. */
-export function peakOf(points: CurvePointValues[]): number {
+export function peakOf(points: { level: number | "" }[]): number {
   return Math.max(...points.map(({ level }) => level || 0)) || 100;
 }
 
@@ -139,6 +189,7 @@ export function defaultLevel(isPwm = false): OutputLevelValues {
     kind: "fixed",
     value: isPwm ? 50 : 100,
     points: presetPoints("halfSine", 100),
+    cycle: { everySeconds: 600, points: presetCyclePoints("wave", 100) },
     range: toRangeValues(null, isPwm),
     variation: toVariationValues(null),
   };
@@ -149,6 +200,23 @@ export function toLevelValues(
   isPwm: boolean,
 ): OutputLevelValues {
   const defaults = defaultLevel(isPwm);
+  if (curve?.input === "cycle") {
+    return {
+      ...defaults,
+      kind: "cycle",
+      cycle: {
+        everySeconds: curve.everySeconds,
+        points: curve.points.map(({ atSeconds, level, transition }) => ({
+          key: nextKey++,
+          position: atSeconds / curve.everySeconds,
+          level,
+          transition,
+        })),
+      },
+      range: toRangeValues(range, isPwm),
+      variation: toVariationValues(variation),
+    };
+  }
   return curve
     ? {
         ...defaults,
@@ -196,7 +264,8 @@ export function toOutputLevel(
   if (values.kind === "fixed") {
     return { value: values.value, ...modifiers };
   }
-  const curve = toCurve(values.points);
+  const curve =
+    values.kind === "cycle" ? toCycle(values.cycle) : toCurve(values.points);
   return curve && { curve, ...modifiers };
 }
 
@@ -206,7 +275,7 @@ export function isVaried(
   isPwm: boolean,
 ): boolean {
   return (
-    (kind === "curve" || isPwm) &&
+    (kind !== "fixed" || isPwm) &&
     (variation.drift.isOn || variation.events.isOn)
   );
 }
@@ -380,6 +449,48 @@ export function toCurve(points: CurvePointValues[]): OutputCurve | null {
   }).curve;
 }
 
+/** How many whole seconds after the start of its cycle a point is. */
+export function secondsInCycle(
+  { position }: Pick<CyclePointValues, "position">,
+  everySeconds: number,
+): number {
+  const seconds = Math.round(position * everySeconds);
+  return position < 1 ? Math.min(seconds, everySeconds - 1) : seconds;
+}
+
+export function toCycle({
+  everySeconds,
+  points,
+}: CycleValues): CycleCurve | null {
+  const { curve } = parseOutputCurve({
+    input: "cycle",
+    everySeconds,
+    points: points.map((point) => ({
+      atSeconds: secondsInCycle(point, everySeconds),
+      level: point.level,
+      transition: point.transition,
+    })),
+  });
+  return curve?.input === "cycle" ? curve : null;
+}
+
+/** What is wrong with each field of a cycle's points, in the order of the points. */
+export function cyclePointErrors({
+  everySeconds,
+  points,
+}: CycleValues): { place: string | null; level: string | null }[] {
+  const places = points.map((point) => secondsInCycle(point, everySeconds));
+  return points.map(({ level }, index) => ({
+    place:
+      places[index]! >= everySeconds
+        ? "After the end"
+        : places.indexOf(places[index]!) !== index
+          ? "Already used"
+          : null,
+    level: level === "" ? "Enter a level" : null,
+  }));
+}
+
 export interface PointErrors {
   time: string | null;
   offset: string | null;
@@ -476,39 +587,19 @@ export function addPoint(
     const seconds = secondsToday(point, eventTimes);
     return seconds == null ? null : Math.floor(seconds / 60);
   };
-  const placed = points
-    .flatMap((point) => {
-      const start = minutesToday(point);
-      return start == null ? [] : [{ start, transition: point.transition }];
-    })
-    .sort((left, right) => left.start - right.start);
-  const gaps = placed.map(({ start, transition }, index) => {
-    const end = placed[(index + 1) % placed.length]!.start;
-    return {
-      start,
-      length:
-        placed.length === 1
-          ? MINUTES_PER_DAY
-          : (end - start + MINUTES_PER_DAY) % MINUTES_PER_DAY,
-      transition,
-    };
-  });
-  const longest = gaps.reduce(
-    (best, gap) => (gap.length > best.length ? gap : best),
-    gaps[0] ?? {
-      start: 0,
-      length: MINUTES_PER_DAY,
-      transition: points[0]!.transition,
-    },
-  );
-  const minutes =
-    (longest.start + Math.floor(longest.length / 2)) % MINUTES_PER_DAY;
+  const { middle, transition } = longestGap(
+    points.flatMap(({ transition, ...point }) => {
+      const start = minutesToday({ ...point, transition });
+      return start == null ? [] : [{ start, transition }];
+    }),
+    MINUTES_PER_DAY,
+  ) ?? { middle: MINUTES_PER_DAY / 2, transition: points[0]!.transition };
   const added: CurvePointValues = {
     key: nextKey++,
-    time: toTime(minutes),
+    time: toTime(middle),
     offsetMinutes: "",
-    level: evaluateOutputCurveAt(curve, minutes * 60, eventTimes),
-    transition: longest.transition,
+    level: evaluateOutputCurveAt(curve, middle * 60, eventTimes),
+    transition,
   };
   return [...points, added].sort(
     (left, right) =>
@@ -517,11 +608,64 @@ export function addPoint(
   );
 }
 
-export function canRemovePoint(points: CurvePointValues[]): boolean {
+/** Adds a point on a repeating curve, in the middle of the longest gap, and puts the points in order. */
+export function addCyclePoint(cycle: CycleValues): CycleValues {
+  const curve = toCycle(cycle);
+  if (curve == null) {
+    return cycle;
+  }
+  const { everySeconds, points } = cycle;
+  const { middle, transition } = longestGap(
+    points.map((point) => ({
+      start: secondsInCycle(point, everySeconds),
+      transition: point.transition,
+    })),
+    everySeconds,
+  )!;
+  const added: CyclePointValues = {
+    key: nextKey++,
+    position: middle / everySeconds,
+    level: evaluateOutputCurveAt(curve, middle),
+    transition,
+  };
+  return {
+    ...cycle,
+    points: [...points, added].sort(
+      (left, right) => left.position - right.position,
+    ),
+  };
+}
+
+/** The middle of the longest time without a point in a period that repeats, or null when it has no points. */
+function longestGap(
+  points: { start: number; transition: CurveTransition }[],
+  length: number,
+): { middle: number; transition: CurveTransition } | null {
+  const placed = [...points].sort((left, right) => left.start - right.start);
+  const gaps = placed.map(({ start, transition }, index) => {
+    const end = placed[(index + 1) % placed.length]!.start;
+    const gap = placed.length === 1 ? length : (end - start + length) % length;
+    return {
+      gap,
+      middle: (start + Math.floor(gap / 2)) % length,
+      transition,
+    };
+  });
+  return gaps.reduce<(typeof gaps)[number] | null>(
+    (best, gap) => (best == null || gap.gap > best.gap ? gap : best),
+    null,
+  );
+}
+
+export function canRemovePoint(points: unknown[]): boolean {
   return points.length > MIN_CURVE_POINTS;
 }
 
+/** How many cycles the preview of a repeating curve shows. */
+export const PREVIEW_CYCLES = 3;
+
 export interface CurvePreviewPoint {
+  /** Since the start of the day, or of the first cycle shown. */
   minutes: number;
   /** The curve before its variation and range. */
   curve: number;
@@ -532,9 +676,10 @@ export interface CurvePreviewPoint {
 }
 
 /**
- * Today's curve from midnight to midnight, and what the output does with it when the automation is active
- * throughout: it varies, stays in the action's range, holds each value for its automation timeout, and only
- * turns on or off when it is not PWM.
+ * Today's curve from midnight to midnight, or a repeating one from the start of the current cycle, and
+ * what the output does with it when the automation is active throughout: it varies, stays in the
+ * action's range, holds each value for its automation timeout, and only turns on or off when it is not
+ * PWM.
  */
 export function previewCurve(
   curve: OutputCurve,
@@ -542,50 +687,96 @@ export function previewCurve(
     isPwm,
     range = null,
     variation = null,
-    day = new Date(),
+    now = new Date(),
     timeoutSeconds = 0,
     eventTimes = null,
   }: {
     isPwm: boolean;
     range?: OutputRange | null | undefined;
     variation?: OutputVariation | null | undefined;
-    /** Any moment of the day to show, which decides how the variation turns out. */
-    day?: Date;
+    /** Decides which day or cycles to show, and with that how the variation turns out. */
+    now?: Date;
     timeoutSeconds?: number;
     eventTimes?: EventTimes | null;
   },
 ): CurvePreviewPoint[] {
+  const { count, stepSeconds, periodSeconds, momentAt } = previewSteps(
+    curve,
+    now,
+  );
+  const shownSteps =
+    curve.input === "timeOfDay" && variation == null ? PREVIEW_STEP_MINUTES : 1;
   const preview: CurvePreviewPoint[] = [];
   let output: number | null = null;
   let changedAt = 0;
-  const step = variation == null ? PREVIEW_STEP_MINUTES : 1;
-  for (let minutes = 0; minutes <= MINUTES_PER_DAY; minutes++) {
+  for (let index = 0; index <= count; index++) {
+    const seconds = index * stepSeconds;
     const level = evaluateOutputCurveAt(
       curve,
-      (minutes % MINUTES_PER_DAY) * 60,
+      seconds % periodSeconds,
       eventTimes ?? {},
     );
-    const moment = new Date(
-      day.getFullYear(),
-      day.getMonth(),
-      day.getDate(),
-      0,
-      minutes,
-    );
-    const varied = applyOutputVariation(level, variation, moment);
+    const varied = applyOutputVariation(level, variation, momentAt(seconds));
     const requested = outputValue(applyOutputRange(varied, range), isPwm);
     if (
       output == null ||
-      (requested !== output && (minutes - changedAt) * 60 >= timeoutSeconds)
+      (requested !== output && seconds - changedAt >= timeoutSeconds)
     ) {
       output = requested;
-      changedAt = minutes;
+      changedAt = seconds;
     }
-    if (minutes % step === 0) {
-      preview.push({ minutes, curve: level, requested, output });
+    if (index % shownSteps === 0) {
+      preview.push({ minutes: seconds / 60, curve: level, requested, output });
     }
   }
   return preview;
+}
+
+function previewSteps(curve: OutputCurve, now: Date) {
+  if (curve.input === "cycle") {
+    const { everySeconds } = curve;
+    const start = cycleStart(curve, now);
+    const stepSeconds = Math.max(1, Math.ceil(everySeconds / 200));
+    return {
+      count: Math.floor((PREVIEW_CYCLES * everySeconds) / stepSeconds),
+      stepSeconds,
+      periodSeconds: everySeconds,
+      momentAt: (seconds: number) => new Date(start + seconds * 1000),
+    };
+  }
+  return {
+    count: MINUTES_PER_DAY,
+    stepSeconds: 60,
+    periodSeconds: MINUTES_PER_DAY * 60,
+    momentAt: (seconds: number) =>
+      new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, seconds),
+  };
+}
+
+/** When the cycle that `now` is in started, as a timestamp. */
+export function cycleStart(curve: CycleCurve, now: Date): number {
+  const started = now.getTime() - secondsOfCycle(curve, now) * 1000;
+  return Math.round(started / 1000) * 1000;
+}
+
+/** Whether a cycle is so short that an output with this timeout only gets to a few parts of it. */
+export function isTooShortForTimeout(
+  { everySeconds }: CycleCurve,
+  timeoutSeconds: number,
+): boolean {
+  return everySeconds < timeoutSeconds * 4;
+}
+
+/** A duration in at most two units, such as "90 min", "45 sec" or "2 min 30 sec". */
+export function describeDuration(seconds: number): string {
+  const wholeSeconds = Math.round(seconds);
+  const minutes = Math.floor(wholeSeconds / 60);
+  const rest = wholeSeconds % 60;
+  return (
+    [minutes > 0 ? `${minutes} min` : "", rest > 0 ? `${rest} sec` : ""]
+      .filter(Boolean)
+      .join(" ") || "0"
+  );
 }
 
 export function describeMinutes(minutes: number): string {
@@ -613,18 +804,24 @@ function describeSource(
     if (!isPwm) {
       const { minimum } = toRangeValues(range, isPwm);
       return minimum !== "" && minimum > 1
-        ? `Turn on while a daily curve is at ${minimum}% or more`
-        : "Turn on and off with a daily curve";
+        ? `Turn on while a ${describeKind(curve)} is at ${minimum}% or more`
+        : `Turn on and off with a ${describeKind(curve)}`;
     }
     const levels = curve.points.map(({ level }) =>
       applyOutputRange(level, range),
     );
-    return `Follow a daily curve from ${Math.min(...levels)}% to ${Math.max(...levels)}%`;
+    return `Follow a ${describeKind(curve)} from ${Math.min(...levels)}% to ${Math.max(...levels)}%`;
   }
   const level = applyOutputRange(value ?? 0, range);
   return isPwm
     ? `Set level to ${level}%`
     : `Turn ${describeValue(level, false)}`;
+}
+
+function describeKind(curve: OutputCurve): string {
+  return curve.input === "cycle"
+    ? `repeating ${describeDuration(curve.everySeconds)} curve`
+    : "daily curve";
 }
 
 function outputValue(level: number, isPwm: boolean): number {

@@ -5,9 +5,11 @@ import {
   CurveTransition,
   evaluateOutputCurve,
   evaluateOutputCurveAt,
-  OutputCurve,
   parseOutputCurve,
+  TimeOfDayCurve,
+  CycleCurve,
   pointSecondsOfDay,
+  secondsOfCycle,
 } from "../OutputCurve";
 
 const at = (hours: number, minutes = 0) => hours * 3600 + minutes * 60;
@@ -16,12 +18,88 @@ function curveOf(...points: [time: string, level: number, transition: CurveTrans
   return {
     input: "timeOfDay",
     points: points.map(([time, level, transition]) => ({ time, level, transition })),
-  } satisfies OutputCurve;
+  } satisfies TimeOfDayCurve;
 }
 
 describe("OutputCurve", () => {
+  describe("cycles", () => {
+    const pulse: CycleCurve = {
+      input: "cycle",
+      everySeconds: 600,
+      points: [
+        { atSeconds: 0, level: 80, transition: "step" },
+        { atSeconds: 120, level: 20, transition: "linear" },
+      ],
+    };
+
+    it("repeats every cycle, and leads from the last point to the first", () => {
+      for (const hour of [0, 9, 23]) {
+        for (const [minutes, level] of [
+          [0, 80],
+          [1, 80],
+          [2, 20],
+          [6, 50],
+          [10, 80],
+          [16, 50],
+        ] as const) {
+          assert.equal(evaluateOutputCurve(pulse, new Date(2026, 4, 10, hour, minutes)), level);
+        }
+      }
+    });
+
+    it("starts a cycle at midnight when its length divides a day", () => {
+      for (const everySeconds of [10, 600, 5400, 86400]) {
+        for (const midnight of [new Date(2026, 0, 1), new Date(2026, 6, 15)]) {
+          assert.equal(secondsOfCycle({ everySeconds }, midnight), 0);
+        }
+      }
+    });
+
+    it("carries a cycle of another length over midnight", () => {
+      const before = secondsOfCycle({ everySeconds: 420 }, new Date(2026, 4, 10, 23, 59, 59));
+      const after = secondsOfCycle({ everySeconds: 420 }, new Date(2026, 4, 11, 0, 0, 0));
+      assert.equal(after, (before + 1) % 420);
+    });
+
+    it("parses a cycle with its points in order and without unknown fields", () => {
+      const { curve, errors } = parseOutputCurve({
+        ...pulse,
+        extra: 1,
+        points: [{ ...pulse.points[1], time: "06:00" }, pulse.points[0]],
+      });
+      assert.deepEqual(errors, []);
+      assert.deepEqual(curve, pulse);
+      assert.deepEqual(curveEvents(pulse), []);
+    });
+
+    it("rejects an unusable length", () => {
+      for (const everySeconds of [undefined, null, "600", 9, 10.5, 86401]) {
+        assert.deepEqual(parseOutputCurve({ ...pulse, everySeconds }).errors, [
+          "Curve everySeconds must be a whole number from 10 to 86400.",
+        ]);
+      }
+    });
+
+    it("names every problem with the points", () => {
+      const at = (atSeconds: unknown) => ({ atSeconds, level: 5, transition: "step" });
+      assert.deepEqual(
+        parseOutputCurve({
+          ...pulse,
+          points: [at(0), at(0), at(600), at(-1), at("5"), { ...at(5), level: 101 }],
+        }).errors,
+        [
+          "Curve point 2: another point is already at 0 seconds.",
+          "Curve point 3: atSeconds must be a whole number from 0 to 599.",
+          "Curve point 4: atSeconds must be a whole number from 0 to 599.",
+          "Curve point 5: atSeconds must be a whole number from 0 to 599.",
+          "Curve point 6: level must be a whole number from 0 to 100.",
+        ],
+      );
+    });
+  });
+
   describe("solar and lunar points", () => {
-    const daylight: OutputCurve = {
+    const daylight: TimeOfDayCurve = {
       input: "timeOfDay",
       points: [
         { time: "sunrise", offsetSeconds: -3600, level: 0, transition: "linear" },
@@ -199,7 +277,7 @@ describe("OutputCurve", () => {
       const point = { time: "06:00", level: 1, transition: "step" };
       for (const points of [undefined, [], [point], Array(25).fill(point)]) {
         assert.deepEqual(parseOutputCurve({ input: "moon", points }).errors, [
-          "Curve input must be: timeOfDay.",
+          "Curve input must be one of: timeOfDay, cycle.",
           "Curve must have 2 to 24 points.",
         ]);
       }

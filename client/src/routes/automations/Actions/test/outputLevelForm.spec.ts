@@ -1,9 +1,14 @@
-import type { OutputCurve } from "@sproot/common/automation/OutputCurve";
+import type {
+  CycleCurve,
+  OutputCurve,
+} from "@sproot/common/automation/OutputCurve";
 import type { OutputRange } from "@sproot/common/automation/OutputRange";
 import type { OutputVariation } from "@sproot/common/automation/OutputVariation";
 import { describe, expect, it } from "vitest";
 import {
   addPoint,
+  cycleStart,
+  describeDuration,
   defaultLevel,
   describeEventToday,
   describeLevel,
@@ -125,6 +130,70 @@ describe("outputLevelForm", () => {
     ]);
   });
 
+  describe("cycles", () => {
+    const PULSE: CycleCurve = {
+      input: "cycle",
+      everySeconds: 420,
+      points: [
+        { atSeconds: 0, level: 80, transition: "step" },
+        { atSeconds: 125, level: 20, transition: "step" },
+      ],
+    };
+
+    it("sends a cycle back as it was read", () => {
+      const values = toLevelValues({ value: null, curve: PULSE }, true);
+      expect(toOutputLevel(values, true)).toEqual({
+        curve: PULSE,
+        range: null,
+        variation: null,
+      });
+      values.cycle.everySeconds = 9;
+      expect(toOutputLevel(values, true)).toBeNull();
+    });
+
+    it("previews three cycles, with the output's timeout", () => {
+      const preview = previewCurve(PULSE, { isPwm: true, timeoutSeconds: 200 });
+      const at = (seconds: number) =>
+        preview.find(({ minutes }) => minutes * 60 === seconds);
+      expect(preview.at(-1)!.minutes).toBe(21);
+      expect(at(126)).toMatchObject({ curve: 20, output: 80 });
+      expect(at(201)).toMatchObject({ curve: 20, output: 20 });
+      expect(at(420)).toMatchObject({ curve: 80, output: 80 });
+    });
+
+    it("previews variation from the start of the current cycle", () => {
+      const preview = (minutes: number) =>
+        previewCurve(PULSE, {
+          isPwm: true,
+          variation: VARIATION,
+          now: new Date(
+            cycleStart(PULSE, new Date(2026, 4, 10)) + minutes * 60000,
+          ),
+        });
+      expect(preview(6)).toEqual(preview(0));
+      expect(preview(7)).not.toEqual(preview(0));
+    });
+
+    it("describes a cycle", () => {
+      const level = { value: null, curve: PULSE };
+      expect(describeLevel(level, true)).toBe(
+        "Follow a repeating 7 min curve from 20% to 80%",
+      );
+      expect(describeLevel({ ...level, range: THRESHOLD }, false)).toBe(
+        "Turn on while a repeating 7 min curve is at 40% or more",
+      );
+    });
+
+    it.each([
+      [0, "0"],
+      [45, "45 sec"],
+      [150, "2 min 30 sec"],
+      [5400, "90 min"],
+    ])("describes %i seconds as %s", (seconds, text) => {
+      expect(describeDuration(seconds)).toBe(text);
+    });
+  });
+
   describe("variation", () => {
     const varied = { value: 50, range: RANGE, variation: VARIATION };
 
@@ -199,12 +268,12 @@ describe("outputLevelForm", () => {
     });
 
     it("previews a day of its own for each date, within the range", () => {
-      const preview = (day: Date) =>
+      const preview = (now: Date) =>
         previewCurve(flatCurve(50), {
           isPwm: true,
           variation: VARIATION,
           range: { ...RANGE, fit: "clamp", minimum: 30, maximum: 55 },
-          day,
+          now,
         });
       const first = preview(new Date(2026, 4, 10, 15));
       const outputs = first.map(({ output }) => output);

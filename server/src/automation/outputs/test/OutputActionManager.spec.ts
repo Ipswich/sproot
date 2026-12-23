@@ -1009,6 +1009,28 @@ describe("OutputActionManager.ts tests", () => {
       assert.equal(await evaluateAsync(at(8, 30), 1), 100);
     });
 
+    it("follows a repeating curve, one step per timeout", async () => {
+      const curve: OutputCurve = {
+        input: "cycle",
+        everySeconds: 60,
+        points: [
+          { atSeconds: 0, level: 0, transition: "linear" },
+          { atSeconds: 30, level: 90, transition: "step" },
+        ],
+      };
+      const { manager, evaluateAsync } = await createHarnessAsync(
+        [{ id: 1, automationId: 1, value: null, curve }],
+        { timeout: 10 },
+      );
+      using _manager = manager;
+
+      const levels: (number | undefined)[] = [];
+      for (let seconds = 0; seconds < 70; seconds += 5) {
+        levels.push(await evaluateAsync(at(8, 0, seconds), 1));
+      }
+      assert.deepEqual(levels, [0, 0, 30, 30, 60, 60, 90, 90, 90, 90, 90, 90, 0, 0]);
+    });
+
     it("varies a fixed value over time, within the action's range", async () => {
       const variation = { seed: 7, drift: { amount: 30, everyMinutes: 10 } };
       const range = { minimum: 45, maximum: 60, fit: "clamp", belowMinimum: "raise" } as const;
