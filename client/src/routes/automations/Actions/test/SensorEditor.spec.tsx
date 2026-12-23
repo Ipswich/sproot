@@ -1,5 +1,5 @@
 import type { ISensorBase } from "@sproot/common/sensors/ISensorBase";
-import { fireEvent, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it } from "vitest";
@@ -62,18 +62,13 @@ describe("SensorEditor", () => {
     expect(await screen.findByText("Now, at 70%rH: 50%")).toBeVisible();
   });
 
-  it("shows the fallback level without a recent reading", async () => {
-    const { curve } = renderEditor({
+  it("shows an output without a recent reading as off", async () => {
+    renderEditor({
       sensors: {
         1: { ...BENCH, lastReadingTime: new Date(Date.now() - 600_000) },
       },
     });
     expect(await screen.findByText("No recent reading: 0%")).toBeVisible();
-    fireEvent.change(screen.getByLabelText("Level without a reading"), {
-      target: { value: "35" },
-    });
-    expect(screen.getByText("No recent reading: 35%")).toBeVisible();
-    expect(curve()?.fallbackLevel).toBe(35);
   });
 
   it("changes the sensor and the reading, with points that fit", async () => {
@@ -89,14 +84,13 @@ describe("SensorEditor", () => {
 
   it("edits, adds and removes points", async () => {
     const { user, curve } = renderEditor();
-    await user.click(screen.getByRole("button", { name: "More when lower" }));
     await user.click(screen.getByRole("button", { name: "Add point" }));
     expect(
       curve()?.points.map(({ reading, level }) => [reading, level]),
     ).toEqual([
-      [60, 100],
+      [60, 0],
       [70, 50],
-      [80, 0],
+      [80, 100],
     ]);
 
     await user.click(screen.getByRole("button", { name: "Remove point 2" }));
@@ -107,12 +101,12 @@ describe("SensorEditor", () => {
     expect(curve()?.points[0]?.reading).toBe(55.5);
   });
 
-  it("switches the fallback of an output that is only on or off", async () => {
-    const { user, curve } = renderEditor({ isPwm: false });
-    await user.click(
-      await screen.findByRole("switch", { name: "On without a reading" }),
-    );
-    expect(curve()?.fallbackLevel).toBe(100);
+  it("shows when a switched output is on, and points to a sensor condition", async () => {
+    renderEditor({ isPwm: false });
+    expect(await screen.findByText(/^On at \d+% or more$/)).toBeVisible();
+    expect(
+      screen.getByText(/^This only switches.*a Sensor condition instead/),
+    ).toBeVisible();
   });
 
   it("asks for another sensor when it was deleted", async () => {

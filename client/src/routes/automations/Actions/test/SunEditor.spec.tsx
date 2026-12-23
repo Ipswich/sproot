@@ -36,15 +36,11 @@ function renderEditor({ settings = {}, sun = defaultSun(undefined) } = {}) {
 }
 
 describe("SunEditor", () => {
-  it("picks a part of the world, by name or by latitude", async () => {
-    const { user, curve } = renderEditor();
-    expect(screen.getByText(/^The equator\./)).toBeVisible();
-    await user.click(screen.getByRole("button", { name: "Tropics" }));
-    expect(curve()?.latitude).toBe(15);
-
+  it("picks a part of the world by latitude", () => {
+    const { curve } = renderEditor();
+    expect(curve()?.latitude).toBe(0);
     setNumber("Latitude", "-33.9");
     expect(curve()?.latitude).toBe(-33.9);
-    expect(screen.getByText(/^33.9° south\./)).toBeVisible();
 
     setNumber("Latitude", "");
     expect(screen.getByText("Enter a latitude")).toBeVisible();
@@ -55,7 +51,7 @@ describe("SunEditor", () => {
   it("stays at a date, which moves back in a shorter month", async () => {
     const { user, curve } = renderEditor();
     expect(curve()?.date).toBeNull();
-    await chooseOption(user, "Time of year", "Always the same date");
+    await user.click(screen.getByRole("switch", { name: "Fixed date" }));
     expect(curve()?.date).toBe("06-21");
 
     await chooseOption(user, "Month", "January");
@@ -64,45 +60,57 @@ describe("SunEditor", () => {
     await chooseOption(user, "Month", "April");
     expect(curve()?.date).toBe("04-30");
 
-    await chooseOption(user, "Time of year", "Follows the calendar");
+    await user.click(screen.getByRole("switch", { name: "Fixed date" }));
     expect(curve()?.date).toBeNull();
   });
 
   it("puts noon at a set time, or at the real one with a location", async () => {
     const { user, curve } = renderEditor({ settings: LOCATION });
-    fireEvent.change(screen.getByLabelText("Time"), {
+    fireEvent.change(screen.getByLabelText("Apex time"), {
       target: { value: "00:30" },
     });
     expect(curve()?.noon).toBe("00:30");
-    fireEvent.change(screen.getByLabelText("Time"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Apex time"), {
+      target: { value: "" },
+    });
     expect(screen.getByText("Enter a time")).toBeVisible();
     expect(curve()).toBeNull();
 
-    await screen.findByRole("button", { name: "Your location" });
-    await chooseOption(user, "Highest at", "The real solar noon");
-    expect(curve()?.noon).toBeNull();
-    expect(screen.queryByLabelText("Time")).toBeNull();
-  });
-
-  it("offers your own sun only with a location", async () => {
-    const { user, curve } = renderEditor({ settings: LOCATION });
-    await user.click(
-      await screen.findByRole("button", { name: "Your location" }),
-    );
-    expect(curve()?.latitude).toBe(45.5);
+    const isFixed = screen.getByRole("switch", { name: "Fixed solar apex" });
+    await waitFor(() => expect(isFixed).toBeEnabled());
     expect(screen.queryByText(/set the latitude and longitude/)).toBeNull();
+    await user.click(isFixed);
+    expect(curve()?.noon).toBeNull();
+    expect(screen.queryByLabelText("Apex time")).toBeNull();
+    await user.click(isFixed);
+    expect(curve()?.noon).toBe("12:00");
   });
 
-  it("warns when it needs a location that is gone", async () => {
+  it("keeps a set noon without a location", () => {
+    renderEditor();
+    const isFixed = screen.getByRole("switch", { name: "Fixed solar apex" });
+    expect(isFixed).toBeChecked();
+    expect(isFixed).toBeDisabled();
+  });
+
+  it("warns when it needs a location that is gone", () => {
     renderEditor({ sun: defaultSun(45.5) });
     expect(screen.getByText(/the curve is at 0%/)).toBeVisible();
     expect(screen.getByText(/set the latitude and longitude/)).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Your location" })).toBeNull();
+    expect(
+      screen.getByRole("switch", { name: "Fixed solar apex" }),
+    ).toBeEnabled();
   });
 
-  it("chooses the sun that counts as full", async () => {
+  it("scales the brightness to the season, or not", async () => {
     const { user, curve } = renderEditor();
-    await chooseOption(user, "100% is", "A sun straight overhead");
-    await waitFor(() => expect(curve()?.fullSun).toBe("overhead"));
+    const isScaled = screen.getByRole("switch", {
+      name: "Seasonal brightness",
+    });
+    expect(isScaled).toBeChecked();
+    await user.click(isScaled);
+    expect(curve()?.fullSun).toBe("day");
+    await user.click(isScaled);
+    expect(curve()?.fullSun).toBe("year");
   });
 });

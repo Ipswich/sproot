@@ -1,10 +1,10 @@
-import { Stack, Text } from "@mantine/core";
 import type { SensorCurve } from "@sproot/common/automation/OutputCurve";
 import type { OutputRange } from "@sproot/common/automation/OutputRange";
+import type { OutputVariation } from "@sproot/common/automation/OutputVariation";
 import type { ISensorBase } from "@sproot/common/sensors/ISensorBase";
-import { useMemo } from "react";
+import { memo, useDeferredValue, useMemo } from "react";
 import LevelChart from "./LevelChart";
-import { describeValue } from "./outputLevelForm";
+import { describeValue, turnOnLevel } from "./outputLevelForm";
 import {
   describeReading,
   previewSensorCurve,
@@ -17,22 +17,28 @@ interface SensorPreviewProps {
   curve: SensorCurve;
   sensor: ISensorBase | undefined;
   range: OutputRange | null;
-  isVaried: boolean;
+  variation: OutputVariation | null;
   isPwm: boolean;
 }
 
 /** The level of a sensor curve at each reading, with the current reading and level. */
-export default function SensorPreview({
+export default function SensorPreview(props: SensorPreviewProps) {
+  // The chart is slow to draw. Drawing it after the inputs keeps their own animations smooth.
+  const deferredProps = useDeferredValue(props);
+  return <SensorPreviewChart {...deferredProps} />;
+}
+
+const SensorPreviewChart = memo(function SensorPreviewChart({
   curve,
   sensor,
   range,
-  isVaried,
+  variation,
   isPwm,
 }: SensorPreviewProps) {
   const { readingType, fallbackLevel } = curve;
   const data = useMemo(
-    () => previewSensorCurve(curve, { isPwm, range }),
-    [curve, isPwm, range],
+    () => previewSensorCurve(curve, { isPwm, range, variation }),
+    [curve, isPwm, range, variation],
   );
   const start = data[0]!.reading;
   const end = data.at(-1)!.reading;
@@ -43,35 +49,30 @@ export default function SensorPreview({
     reading == null ? null : toShownReading(reading, readingType);
 
   return (
-    <Stack gap={4}>
-      <LevelChart
-        data={data}
-        axis={{
-          dataKey: "reading",
-          domain: [start, end],
-          ticks: [0, 0.25, 0.5, 0.75, 1].map(
-            (part) => first + (last - first) * part,
-          ),
-          describe: (place) => describeReading(place, readingType),
-          describeTick: (place) => String(Number(place.toFixed(1))),
-          now:
-            shownReading == null
-              ? null
-              : Math.min(end, Math.max(start, shownReading)),
-        }}
-        isPwm={isPwm}
-        curveLabel="Curve"
-        nowLabel={
-          reading == null || shownReading == null
-            ? `No recent reading: ${describeValue(fallbackLevel, isPwm)}`
-            : `Now, at ${describeReading(shownReading, readingType)}: ${describeValue(sensorLevel(curve, reading, range), isPwm)}`
-        }
-      />
-      <Text size="xs" c="dimmed">
-        Shows the level at each reading. Beyond the first and last point the
-        level stays the same.
-        {isVaried ? " The random changes are not shown." : null}
-      </Text>
-    </Stack>
+    <LevelChart
+      data={data}
+      axis={{
+        dataKey: "reading",
+        domain: [start, end],
+        ticks: [0, 0.25, 0.5, 0.75, 1].map(
+          (part) => first + (last - first) * part,
+        ),
+        describe: (place) => describeReading(place, readingType),
+        describeTick: (place) => String(Number(place.toFixed(1))),
+        now:
+          shownReading == null
+            ? null
+            : Math.min(end, Math.max(start, shownReading)),
+      }}
+      isPwm={isPwm}
+      turnsOnAt={isPwm ? null : turnOnLevel(range)}
+      isStepped={!isPwm}
+      curveLabel="Curve"
+      nowLabel={
+        reading == null || shownReading == null
+          ? `No recent reading: ${describeValue(fallbackLevel, isPwm)}`
+          : `Now, at ${describeReading(shownReading, readingType)}: ${describeValue(sensorLevel(curve, reading, range), isPwm)}`
+      }
+    />
   );
-}
+});

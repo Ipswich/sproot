@@ -54,7 +54,6 @@ describe("CycleEditor", () => {
       ],
     });
     expect(screen.getByText(/^Now, at/)).toBeVisible();
-    expect(screen.getByText(/^Shows 3 cycles/)).toBeVisible();
   });
 
   it("keeps the shape while the length is typed", () => {
@@ -89,16 +88,43 @@ describe("CycleEditor", () => {
     ).toBeDisabled();
   });
 
-  it("starts over from a pulse, at the same peak", async () => {
+  it("starts over from a square, at the same peak", async () => {
     const { user, row, curve } = renderEditor();
     fireEvent.change(row(2).getByRole("textbox", { name: "Level" }), {
       target: { value: "70" },
     });
-    await user.click(screen.getByRole("button", { name: "Pulse" }));
+    await user.click(screen.getByRole("button", { name: "Square" }));
     expect(curve()?.points).toEqual([
       { atSeconds: 0, level: 70, transition: "step" },
-      { atSeconds: 300, level: 0, transition: "step" },
+      { atSeconds: 300, level: 35, transition: "step" },
     ]);
+    expect(screen.queryByText(/^This only switches the output/)).toBeNull();
+  });
+
+  it.each([
+    ["Wave", ["smooth", "smooth"], 300],
+    ["Triangle", ["linear", "linear"], 300],
+    ["Sawtooth", ["linear", "step"], 570],
+  ])("starts over from a %s", async (name, transitions, peakAt) => {
+    const { user, curve } = renderEditor();
+    await user.click(screen.getByRole("button", { name }));
+    const points = curve()!.points;
+    expect(points.map(({ transition }) => transition)).toEqual(transitions);
+    expect(points.map(({ level }) => level > 0)).toEqual([false, true]);
+    expect(points[1]!.atSeconds).toBe(peakAt);
+  });
+
+  it("points to a periodic condition when it only switches the output", async () => {
+    const { user, row } = renderEditor();
+    await user.click(screen.getByRole("button", { name: "Square" }));
+    fireEvent.change(row(2).getByRole("textbox", { name: "Level" }), {
+      target: { value: "0" },
+    });
+    expect(
+      screen.getByText(/^This only switches the output.*Periodic instead/),
+    ).toBeVisible();
+    await user.click(screen.getByRole("switch", { name: "Random drift" }));
+    expect(screen.queryByText(/^This only switches the output/)).toBeNull();
   });
 
   it("explains points that share a place or come after the end", () => {
@@ -121,6 +147,8 @@ describe("CycleEditor", () => {
   it("shows a switched output as on and off", () => {
     renderEditor({ isPwm: false });
     expect(screen.getByText(/^Now, at .*: (On|Off)$/)).toBeVisible();
-    expect(screen.getByRole("textbox", { name: "Turns on at" })).toBeVisible();
+    expect(
+      screen.getByRole("textbox", { name: "Turn on when the curve reaches" }),
+    ).toBeVisible();
   });
 });

@@ -1,7 +1,6 @@
 import {
   Button,
   Group,
-  Paper,
   SegmentedControl,
   Select,
   SimpleGrid,
@@ -20,6 +19,7 @@ import {
 } from "../../../requests/automations";
 import { useState } from "react";
 import RequestErrorAlert from "../../../components/RequestErrorAlert";
+import FormPaper from "./FormPaper";
 import NotificationActionForm from "./NotificationActionForm";
 import OutputLevelField from "./OutputLevelField";
 import {
@@ -128,7 +128,7 @@ export default function AddActionWidget({
     >
       <Stack gap="md">
         <ActionTypePicker value={actionType} onChange={setActionType} />
-        <Paper withBorder radius="md" p="md">
+        <FormPaper>
           <Stack gap="md">
             <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
               <Select
@@ -173,7 +173,7 @@ export default function AddActionWidget({
               onChange={(level) => setTarget({ outputId: output.id, level })}
             />
           </Stack>
-        </Paper>
+        </FormPaper>
         <RequestErrorAlert
           title="Unable to save action"
           error={addActionMutation.error}
@@ -196,7 +196,7 @@ function ActionTypePicker({
   onChange: (value: ActionType) => void;
 }) {
   return (
-    <Paper withBorder radius="md" p="md">
+    <FormPaper>
       <Stack gap="sm">
         <Text size="sm" c="dimmed">
           Choose what happens when this automation is triggered.
@@ -212,6 +212,6 @@ function ActionTypePicker({
           onChange={(next) => onChange(next as ActionType)}
         />
       </Stack>
-    </Paper>
+    </FormPaper>
   );
 }

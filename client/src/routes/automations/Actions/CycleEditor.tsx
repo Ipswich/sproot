@@ -6,6 +6,7 @@ import {
 } from "@sproot/common/automation/OutputCurve";
 import { IconPlus } from "@tabler/icons-react";
 import { useMemo, useState } from "react";
+import ChartPlaceholder from "./ChartPlaceholder";
 import CurvePointRow from "./CurvePointRow";
 import CurvePreview from "./CurvePreview";
 import DurationSecondsInput from "./DurationSecondsInput";
@@ -29,6 +30,7 @@ import {
   type VariationValues,
 } from "./outputLevelForm";
 import RangeFields from "./RangeFields";
+import SwitchingHint from "./SwitchingHint";
 import VariationFields from "./VariationFields";
 
 /** Points of a cycle at least this long are entered in minutes, and those of a shorter one in seconds. */
@@ -45,7 +47,7 @@ interface CycleEditorProps {
   timeoutSeconds: number;
 }
 
-/** Edits the length, points, random changes and range of a repeating curve, next to a preview. */
+/** Edits the length, points, random changes and range of a cycle, below a preview. */
 export default function CycleEditor({
   cycle,
   onChange,
@@ -72,6 +74,46 @@ export default function CycleEditor({
 
   return (
     <Stack gap="sm">
+      {curve && isRangeValid(range) && isVariationValid(variation) ? (
+        <CurvePreview
+          curve={curve}
+          variation={outputVariation}
+          range={outputRange}
+          isPwm={isPwm}
+          timeoutSeconds={timeoutSeconds}
+          eventTimes={null}
+        />
+      ) : (
+        <ChartPlaceholder />
+      )}
+      {isPwm ? null : (
+        <RangeFields range={range} onChange={onRangeChange} isPwm={false} />
+      )}
+      <SwitchingHint
+        curve={curve}
+        range={outputRange}
+        isVaried={outputVariation != null}
+        isPwm={isPwm}
+      />
+      <Group gap="xs">
+        <Text size="sm" c="dimmed">
+          Shape:
+        </Text>
+        {Object.entries(CYCLE_PRESET_LABELS).map(([preset, label]) => (
+          <Button
+            key={preset}
+            size="compact-sm"
+            variant="light"
+            onClick={() =>
+              setPoints(
+                presetCyclePoints(preset as CyclePreset, peakOf(points), isPwm),
+              )
+            }
+          >
+            {label}
+          </Button>
+        ))}
+      </Group>
       <DurationSecondsInput
         label="Repeats every"
         value={everySeconds}
@@ -84,41 +126,6 @@ export default function CycleEditor({
             : null
         }
       />
-      <Group gap="xs">
-        <Text size="sm" c="dimmed">
-          Start from
-        </Text>
-        {Object.entries(CYCLE_PRESET_LABELS).map(([preset, label]) => (
-          <Button
-            key={preset}
-            size="compact-sm"
-            variant="light"
-            onClick={() =>
-              setPoints(
-                presetCyclePoints(preset as CyclePreset, peakOf(points)),
-              )
-            }
-          >
-            {label}
-          </Button>
-        ))}
-      </Group>
-
-      {curve && isRangeValid(range) && isVariationValid(variation) ? (
-        <CurvePreview
-          curve={curve}
-          variation={outputVariation}
-          range={outputRange}
-          isPwm={isPwm}
-          timeoutSeconds={timeoutSeconds}
-          eventTimes={null}
-        />
-      ) : (
-        <Text size="sm" c="dimmed">
-          Complete the fields to see the curve.
-        </Text>
-      )}
-
       {points.map((point, index) => (
         <CurvePointRow
           key={point.key}
@@ -154,7 +161,9 @@ export default function CycleEditor({
       </Button>
 
       <VariationFields variation={variation} onChange={onVariationChange} />
-      <RangeFields range={range} onChange={onRangeChange} isPwm={isPwm} />
+      {isPwm ? (
+        <RangeFields range={range} onChange={onRangeChange} isPwm />
+      ) : null}
     </Stack>
   );
 }

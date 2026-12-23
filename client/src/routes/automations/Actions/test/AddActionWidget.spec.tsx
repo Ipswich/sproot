@@ -105,9 +105,9 @@ describe("AddActionWidget", () => {
     });
   });
 
-  it("saves a repeating curve", async () => {
+  it("saves a cycle", async () => {
     const widget = renderWidget();
-    await widget.user.click(screen.getByRole("radio", { name: "Repeating" }));
+    await widget.user.click(screen.getByRole("radio", { name: "Cycle" }));
 
     await widget.expectSaved({
       outputId: 3,
@@ -132,7 +132,7 @@ describe("AddActionWidget", () => {
       expect(api.requests.some(({ path }) => path === "/settings")).toBe(true),
     );
     await new Promise((resolve) => setTimeout(resolve));
-    await user.click(screen.getByRole("radio", { name: "Sun" }));
+    await user.click(screen.getByRole("radio", { name: "Solar" }));
     await save();
 
     await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
@@ -171,7 +171,7 @@ describe("AddActionWidget", () => {
 
   it("starts at the equator and 12:00 without a location", async () => {
     const { api, user, save, onSaved } = renderWidget();
-    await user.click(screen.getByRole("radio", { name: "Sun" }));
+    await user.click(screen.getByRole("radio", { name: "Solar" }));
     await save();
 
     await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
@@ -183,20 +183,24 @@ describe("AddActionWidget", () => {
   it("saves a curve with a range", async () => {
     const { api, user, save, onSaved } = renderWidget();
     await user.click(screen.getByRole("radio", { name: "Daily" }));
-    setNumber("Maximum", "60");
+    await user.click(screen.getByRole("switch", { name: "Output limits" }));
+    setNumber("Maximum value", "60");
     await save();
 
     await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
     expect(api.changes()[0]?.body).toMatchObject({
-      range: { minimum: 0, maximum: 60, fit: "clamp", belowMinimum: "raise" },
+      range: { minimum: 0, maximum: 60, fit: "clamp", belowMinimum: "hold" },
     });
   });
 
   it("varies a fixed level within limits, with a preview", async () => {
     const { api, user, save, onSaved } = renderWidget();
-    expect(screen.queryByRole("textbox", { name: "Maximum" })).toBeNull();
+    const limits = screen.getByRole("switch", { name: "Output limits" });
+    expect(limits).toBeDisabled();
     await user.click(screen.getByRole("switch", { name: "Random drift" }));
-    setNumber("Maximum", "55");
+    expect(limits).toBeEnabled();
+    await user.click(limits);
+    setNumber("Maximum value", "55");
     expect(screen.getByText(/^Now, at/)).toBeVisible();
     await save();
 
@@ -206,6 +210,43 @@ describe("AddActionWidget", () => {
       range: { minimum: 0, maximum: 55 },
       variation: { drift: { amount: 10, everyMinutes: 30 } },
     });
+  });
+
+  it("shows the chart of a fixed level above its fields from the start", async () => {
+    const { user } = renderWidget();
+    const now = screen.getByText(/^Now, at .*: 50%$/);
+    const slider = screen.getByRole("slider", { name: "Target level" });
+    expect(
+      now.compareDocumentPosition(slider) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    await chooseOption(user, "Output", "Pump");
+    expect(screen.getByText(/^Now, at .*: On$/)).toBeVisible();
+    await user.click(screen.getByRole("switch", { name: "Power state" }));
+    expect(screen.getByText(/^Now, at .*: Off$/)).toBeVisible();
+    expect(screen.queryByText(/^On at/)).toBeNull();
+  });
+
+  it("offers to follow a sensor only for a dimmable output", async () => {
+    const { user } = renderWidget();
+    expect(screen.getByRole("radio", { name: "Sensor" })).toBeInTheDocument();
+    await chooseOption(user, "Output", "Pump");
+    expect(screen.queryByRole("radio", { name: "Sensor" })).toBeNull();
+    expect(screen.getByRole("radio", { name: "Solar" })).toBeInTheDocument();
+  });
+
+  it("says what each level type does while the conditions are met", async () => {
+    const { user } = renderWidget();
+    expect(
+      screen.getByText(
+        /^While the conditions are met, the output stays at one level/,
+      ),
+    ).toBeVisible();
+    await user.click(screen.getByRole("radio", { name: "Cycle" }));
+    expect(
+      screen.getByText(/^While the conditions are met, the level repeats/),
+    ).toBeVisible();
+    expect(screen.queryByRole("slider", { name: "Target level" })).toBeNull();
   });
 
   it("offers no random changes for a switched output at a fixed level", async () => {

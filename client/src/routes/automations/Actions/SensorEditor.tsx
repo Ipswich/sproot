@@ -1,26 +1,17 @@
-import {
-  Button,
-  Group,
-  NumberInput,
-  Select,
-  Stack,
-  Switch,
-  Text,
-} from "@mantine/core";
-import {
-  MAX_CURVE_POINTS,
-  MISSING_READING_SECONDS,
-} from "@sproot/common/automation/OutputCurve";
+import { Button, Group, NumberInput, Select, Stack, Text } from "@mantine/core";
+import { MAX_CURVE_POINTS } from "@sproot/common/automation/OutputCurve";
 import type { ReadingType } from "@sproot/common/sensors/ReadingType";
 import { IconPlus } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { sensorsQuery } from "../../../requests/sensors";
+import ChartPlaceholder from "./ChartPlaceholder";
 import CurvePointRow from "./CurvePointRow";
 import {
   canRemovePoint,
   isRangeValid,
   toRange,
+  isVariationValid,
   toVariation,
   type RangeValues,
   type VariationValues,
@@ -31,7 +22,6 @@ import {
   readingTypesOf,
   readingUnit,
   sensorPointErrors,
-  straightPoints,
   toSensorCurve,
   withReadingType,
   withSensor,
@@ -39,6 +29,7 @@ import {
   type SensorValues,
 } from "./sensorLevelForm";
 import SensorPreview from "./SensorPreview";
+import SwitchingHint from "./SwitchingHint";
 import VariationFields from "./VariationFields";
 
 const REFRESH_MILLISECONDS = 10_000;
@@ -54,7 +45,7 @@ interface SensorEditorProps {
   isPwm: boolean;
 }
 
-/** Edits a curve that follows a sensor: which one, the level at each reading, and the level without one. */
+/** Edits a curve that follows a sensor: which one, and the level at each reading. */
 export default function SensorEditor({
   value,
   onChange,
@@ -69,10 +60,14 @@ export default function SensorEditor({
     refetchInterval: REFRESH_MILLISECONDS,
   });
   const sensors = Object.values(sensorsResult.data ?? {});
-  const { sensorId, readingType, points, fallbackLevel } = value;
+  const { sensorId, readingType, points } = value;
   const sensor = sensors.find(({ id }) => Number(id) === sensorId);
   const curve = useMemo(() => toSensorCurve(value), [value]);
   const outputRange = useMemo(() => toRange(range, isPwm), [range, isPwm]);
+  const outputVariation = useMemo(
+    () => (isVariationValid(variation) ? toVariation(variation) : null),
+    [variation],
+  );
   const errors = sensorPointErrors(points);
   const setPoints = (next: SensorPointValues[]) =>
     onChange({ ...value, points: next });
@@ -93,6 +88,26 @@ export default function SensorEditor({
 
   return (
     <Stack gap="sm">
+      {curve && isRangeValid(range) ? (
+        <SensorPreview
+          curve={curve}
+          sensor={sensor}
+          range={outputRange}
+          variation={outputVariation}
+          isPwm={isPwm}
+        />
+      ) : (
+        <ChartPlaceholder />
+      )}
+      {isPwm ? null : (
+        <RangeFields range={range} onChange={onRangeChange} isPwm={false} />
+      )}
+      <SwitchingHint
+        curve={curve}
+        range={outputRange}
+        isVaried={toVariation(variation) != null}
+        isPwm={isPwm}
+      />
       <Group gap="xs" align="flex-start">
         <Select
           label="Sensor"
@@ -135,40 +150,6 @@ export default function SensorEditor({
           }
         />
       </Group>
-      <Group gap="xs">
-        <Text size="sm" c="dimmed">
-          Start from
-        </Text>
-        <Button
-          size="compact-sm"
-          variant="light"
-          onClick={() => setPoints(straightPoints(points, readingType, "up"))}
-        >
-          More when higher
-        </Button>
-        <Button
-          size="compact-sm"
-          variant="light"
-          onClick={() => setPoints(straightPoints(points, readingType, "down"))}
-        >
-          More when lower
-        </Button>
-      </Group>
-
-      {curve && isRangeValid(range) ? (
-        <SensorPreview
-          curve={curve}
-          sensor={sensor}
-          range={outputRange}
-          isVaried={toVariation(variation) != null}
-          isPwm={isPwm}
-        />
-      ) : (
-        <Text size="sm" c="dimmed">
-          Complete the fields to see the curve.
-        </Text>
-      )}
-
       {points.map((point, index) => (
         <CurvePointRow
           key={point.key}
@@ -204,48 +185,10 @@ export default function SensorEditor({
         Add point
       </Button>
 
-      <FallbackField
-        level={fallbackLevel}
-        onChange={(level) => onChange({ ...value, fallbackLevel: level })}
-        isPwm={isPwm}
-      />
       <VariationFields variation={variation} onChange={onVariationChange} />
-      <RangeFields range={range} onChange={onRangeChange} isPwm={isPwm} />
+      {isPwm ? (
+        <RangeFields range={range} onChange={onRangeChange} isPwm />
+      ) : null}
     </Stack>
-  );
-}
-
-function FallbackField({
-  level,
-  onChange,
-  isPwm,
-}: {
-  level: number | "";
-  onChange: (level: number | "") => void;
-  isPwm: boolean;
-}) {
-  const description = `Used when the sensor gives no reading for ${MISSING_READING_SECONDS / 60} minutes.`;
-  return isPwm ? (
-    <NumberInput
-      label="Level without a reading"
-      description={`${description} The range and random changes don't apply to it.`}
-      min={0}
-      max={100}
-      clampBehavior="strict"
-      allowDecimal={false}
-      allowNegative={false}
-      suffix="%"
-      value={level}
-      onChange={(next) => onChange(typeof next === "number" ? next : "")}
-      error={level === "" ? "Enter a level" : null}
-    />
-  ) : (
-    <Switch
-      label="On without a reading"
-      aria-label="On without a reading"
-      description={description}
-      checked={level !== "" && level > 0}
-      onChange={(event) => onChange(event.currentTarget.checked ? 100 : 0)}
-    />
   );
 }

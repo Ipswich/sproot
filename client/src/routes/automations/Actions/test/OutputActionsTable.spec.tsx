@@ -92,6 +92,30 @@ describe("OutputActionsTable", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
+  it("keeps the sensor choice of a switched output that already follows one", async () => {
+    const user = userEvent.setup();
+    renderTable([
+      {
+        ...action(1, 4, 0),
+        value: null,
+        curve: {
+          input: "sensor",
+          sensorId: 1,
+          readingType: "temperature",
+          points: [
+            { reading: 20, level: 0, transition: "linear" },
+            { reading: 30, level: 100, transition: "linear" },
+          ],
+          fallbackLevel: 0,
+        },
+      },
+    ]);
+    await user.click(await screen.findByRole("button", { name: "Edit Pump" }));
+    expect(screen.getByRole("radio", { name: "Sensor" })).toBeChecked();
+    await user.click(screen.getByRole("radio", { name: "Fixed" }));
+    expect(screen.getByRole("radio", { name: "Sensor" })).not.toBeChecked();
+  });
+
   it("edits a level and precedence in place", async () => {
     const user = userEvent.setup();
     const api = renderTable([action(1, 4, 100)]);

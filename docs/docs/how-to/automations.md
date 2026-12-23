@@ -222,14 +222,34 @@ You can add or remove actions by expanding the `Actions` accordion to reveal you
   - Selecting this action type will reveal a list of outputs to choose from.
   - `Fixed` sets one level: the slider for an output that supports PWM, or on and off for one that doesn't.
   - `Daily` changes the level over the day. See [Daily Curves](#daily-curves).
-  - `Repeating` runs through a curve again and again. See [Repeating Curves](#repeating-curves).
-  - `Sun` follows how strongly the sun shines. See [Following the Sun](#following-the-sun).
-  - `Sensor` follows the readings of a sensor. See [Following a Sensor](#following-a-sensor).
+  - `Cycle` goes through the same levels again and again. See [Cycles](#cycles).
+  - `Solar` follows how strongly the sun shines. See [Following the Sun](#following-the-sun).
+  - `Sensor` follows the readings of a sensor, for an output that supports PWM. See [Following a Sensor](#following-a-sensor).
   - Output actions also utilize "precedence".
     - Precedence has three levels, `Normal`, `High`, and `Emergency`. The action with the highest precedence will take effect.
     - When two output actions with the same precedence give an output conflicting instructions, neither action will take effect, and the output [keeps its current value](#conflicts). Agreeing instructions will take effect.
 - Notification Actions, used to send alerts
   - Selecting this action type will reveal the notification options so you can configure the alert that should be sent when the automation is triggered. Notifications appear in the app, and can also be sent to your phone, a chat, email or SMS. See [Notifications](/how-to/notifications) for the details.
+
+#### Condition or Action?
+
+Conditions decide **when** an automation applies. Actions decide **what the output does** in the meantime. A few of them look alike, so here's how to choose:
+
+| You want                                     | Use                                                       |
+| -------------------------------------------- | --------------------------------------------------------- |
+| A pump on for 5 minutes every hour           | A Time condition set to `Periodic`, with a `Fixed` action |
+| A fan that swings between 40% and 80%        | An action set to `Cycle`                                  |
+| A light on from 6:00 to 20:00                | A Time condition set to `Between`, with a `Fixed` action  |
+| A light that brightens and dims over the day | An action set to `Daily` or `Solar`                       |
+| A heater on below 18°C                       | A Sensor condition, with a `Fixed` action                 |
+| A fan that speeds up as it gets warmer       | An action set to `Sensor`                                 |
+
+If the output only switches on and off, use a condition. If its level changes while it's on, use the action. The editor lets you know when a curve only switches the output.
+
+Two things to know when several automations share an output:
+
+- **0% still counts.** While its conditions are met, an action at 0% holds the output off. With a higher [precedence](#actions), it wins over an action that asks for 50%. If you want another automation to take over, use a condition instead.
+- **Changing levels rarely agree.** Two active automations with the same precedence have to ask for the same level, or the output [keeps its current value](#conflicts). When one of them follows a curve, give them different precedences.
 
 #### Daily Curves
 
@@ -237,13 +257,13 @@ A daily curve moves an output gradually through the day instead of jumping betwe
 
 A curve is a list of points. Each one has a time, a level, and how to get to the next point:
 
-| Until the next point   | What happens                                      |
-| ---------------------- | ------------------------------------------------- |
-| Hold, then jump        | Stays at this level until the next point.         |
-| Change evenly          | Moves in a straight line.                         |
-| Start and end gently   | Eases away from this level and into the next one. |
-| Start fast, end gently | Moves quickly at first, then levels off.          |
-| Start gently, end fast | Moves slowly at first, then speeds up.            |
+| Transition | What happens                                      |
+| ---------- | ------------------------------------------------- |
+| Step       | Stays at this level until the next point.         |
+| Linear     | Moves in a straight line.                         |
+| Wave       | Eases away from this level and into the next one. |
+| Fast start | Moves quickly at first, then levels off.          |
+| Slow start | Moves slowly at first, then speeds up.            |
 
 `Half sine`, `Up and down` and `Soft on and off` fill in clock times for you, so you can adjust them from there. Half sine is close to how sunlight rises and falls. The preview shows the whole day and what the output would be doing right now.
 
@@ -251,26 +271,31 @@ A point can also follow the sun or moon instead of the clock, so the curve shift
 
 Under each of these points you'll see when it falls today. If an event doesn't happen on a given day, like sunset during a polar summer, that point is left out for the day. If that leaves fewer than two points, the curve is at 0%.
 
-You can also limit the output's level with a `Minimum` and `Maximum`, for example for a light that's too bright above 60% or flickers below 10%. The limits belong to this action, so another automation can still use the full range. Manual control ignores them.
+Turn on `Output limits` to limit the output's level with a `Minimum value` and `Maximum value`, for example for a light that's too bright above 60% or flickers below 10%. The limits belong to this action, so another automation can still use the full range. Manual control ignores them.
 
-- `Fit the curve` decides what the limits do. `Cut off at the range` only changes levels outside it, so a curve that peaks at 100% stays flat at 60% around noon. `Scale to the range` squeezes the whole curve in, keeping its shape.
-- `Below the minimum` decides what happens when the curve goes under it. `Minimum, but off at 0%` uses the minimum until the curve reaches 0%. `Turn off` switches the output off instead. `Minimum, even at 0%` never lets it switch off.
+- `Scale output to min/max values` decides what the limits do. With it off, only levels outside them change, so a curve that peaks at 100% stays flat at 60% around noon. With it on, the whole curve is squeezed in, keeping its shape.
+- `Below minimum value` decides what happens when the curve goes under it. `Hold minimum, off at 0%` uses the minimum until the curve reaches 0%. `Off` switches the output off instead. `Hold minimum` never lets it switch off.
 
-An output that doesn't support PWM has a single setting instead, `Turns on at`: it's on while the curve is at that level or above.
+An output that doesn't support PWM has a single setting instead, `Turn on when the curve reaches`, right under the chart. It's off below that level. The chart shows the curve, a line at that level, and when the output is on.
 
 A few things to know:
 
 - **The curve only sets the level.** The automation's conditions still decide when it applies, and the output turns off when they aren't met. To follow a curve all day, add a Time condition set to `Always`.
-- **It carries on past midnight.** The last point of the day leads to the first point of the next. Choose `Hold, then jump` on the last point if you want it to stay put overnight.
+- **It carries on past midnight.** The last point of the day leads to the first point of the next. Choose `Step` on the last point if you want it to stay put overnight.
 - **The output's [automation timeout](/how-to/outputs#automation-timeout) still applies.** With a 10 minute timeout, the output moves at most once every 10 minutes, straight to wherever the curve is by then. The preview shows those steps.
 - **In a group, the action's settings apply to every output.** With a dimmable group, members that don't support PWM are on whenever the level is above 0%, and off at 0%.
 - **Times are the server's local time**, from the `TZ` setting in your compose file.
 
-#### Repeating Curves
+#### Cycles
 
-A repeating curve goes through its points again and again, for example to make waves in a tank or to pulse a fan. Pick `Repeating`, then set how often it repeats, from 10 seconds to 24 hours. `Wave` and `Pulse` fill in the points for you.
+A cycle goes through its points again and again, for example to make waves in a tank or to vary a fan. Pick `Cycle`, then set how often it repeats, from 10 seconds to 24 hours. These shapes give you a start:
 
-The points work the same way as in a daily curve, except that `At` is the time since the start of the cycle. For a fan that runs hard for 2 minutes out of every 10, set `Repeats every` to 10 minutes, with one point at 0 min and 80%, another at 2 min and 20%, and `Hold, then jump` for both. If you change how often it repeats, the points move along so the shape stays the same.
+- `Wave` rises and falls smoothly.
+- `Triangle` rises and falls evenly.
+- `Square` switches between a high and a low level.
+- `Sawtooth` rises evenly, then drops back at once.
+
+The points work the same way as in a daily curve, except that `At` is the time since the start of the cycle. For a fan that runs hard for 2 minutes out of every 10, set `Repeats every` to 10 minutes, with one point at 0 min and 80%, another at 2 min and 20%, and `Step` for both. If you change how often it repeats, the points move along so the shape stays the same.
 
 - **Cycles don't start when the automation does.** They're counted from midnight, so if the length fits evenly into a day, like 10 minutes or 6 hours, a new cycle starts at midnight every day. Other lengths carry on past midnight without a break. Outputs with the same length stay in step.
 - **Mind the output's [automation timeout](/how-to/outputs#automation-timeout).** With a 1 minute timeout and a 2 minute cycle, the output only changes a couple of times per cycle. The editor warns you when the cycle is too short for the timeout.
@@ -278,36 +303,38 @@ The points work the same way as in a daily curve, except that `At` is the time s
 
 #### Following the Sun
 
-Pick `Sun` to have an output follow the sun itself. It rises, peaks and sets like the real one, and the days get longer and shorter over the year. There are no points to fill in, just a few choices:
+Pick `Solar` to have an output follow the sun itself. It rises, peaks and sets like the real one, and the days get longer and shorter over the year. There are no points to fill in, just a few choices:
 
-- `Latitude` is the part of the world whose sun you want. Use your own, pick one of the buttons, or enter any latitude. South is negative, and has its summer in December.
-- `100% is` decides how strong the output gets. With `The highest sun of the year`, winter days are weaker as well as shorter. With `The highest sun of the day`, every day reaches 100%, and only its length changes. `A sun straight overhead` keeps the real difference between places, so 100% is only reached in the tropics.
-- `Time of year` follows the calendar, or always stays at the same date. June 21 at a northern latitude gives you an endless summer.
-- `Highest at` is when the sun peaks. `The real solar noon` matches the sun outside, and needs your [latitude and longitude](/how-to/application-settings#solar-and-lunar-timing). With `A set time` you can move the whole day, even to midnight if you want your lights on at night.
+- `Latitude` is the part of the world whose sun you want. Use your own, or enter any latitude. South is negative, and has its summer in December.
+- `Seasonal brightness` decides how strong the output gets. With it on, winter days are weaker as well as shorter. With it off, every day reaches 100%, and only its length changes.
+- `Fixed date` always stays at the same date. With it off, the sun follows the calendar. June 21 at a northern latitude gives you an endless summer.
+- `Fixed solar apex` sets the time the sun peaks. With it off, the sun peaks at solar noon like the one outside, which needs your [latitude and longitude](/how-to/application-settings#solar-and-lunar-timing). With it on, you can center the whole day on any time, even midnight, if you want your lights on at night.
 
-Use `Minimum` and `Maximum` to fit it to your light: `Scale to the range` with a maximum of 60% keeps the shape and peaks at 60%.
+Use `Output limits` to fit it to your light: `Scale output to min/max values` with a maximum of 60% keeps the shape and peaks at 60%.
 
-This is the sun on a clear day. Add [random events](#random-variation) if you'd like some clouds.
+This is the sun on a clear day. Add [random dips](#random-variation) if you'd like some clouds.
 
 #### Following a Sensor
 
 Pick `Sensor` to have an output follow a reading, for example a fan that speeds up as it gets warmer. Choose the sensor and what it measures, then set the level at two or more readings. With 0% at 75°F and 100% at 85°F, the fan runs at 50% at 80°F. Below the first point and above the last one the level stays the same.
 
-`More when higher` and `More when lower` give you a straight line between your lowest and highest reading. Use `More when lower` for a heater. The chart shows the level at each reading, and where the sensor is now.
+For a heater, turn that around: put the high level at the low reading. The chart shows the level at each reading, and where the sensor is now.
 
-An output that doesn't support PWM turns on and off at the level you set in `Turns on at`. If the reading hovers around that point, the output's automation timeout keeps it from switching too often.
+`Sensor` is only there for outputs that support PWM. To switch an output on and off with a sensor, use a Sensor condition and a `Fixed` action.
 
-Sensors can fail, so decide what should happen then. When no reading arrives, the output follows the last one for 5 minutes. After that it goes to `Level without a reading`, exactly as you set it, until the sensor is back. The same happens if you delete the sensor. Pick a level that is safe for hours: usually off for a heater, and some airflow for a fan. An output with a long automation timeout can take that much longer to get there.
+If the sensor stops giving readings, the output follows the last one for 5 minutes. After that it turns off until the sensor is back.
 
 #### Random Variation
 
 Real light and wind aren't perfectly steady. You can add two kinds of random change to any curve, or to a fixed level on an output that supports PWM:
 
-- `Random drift` wanders slowly above and below the level. Try 10% every 30 minutes for a light, or a few minutes for a fan that should feel like a breeze.
-- `Random events` change the level for a while, at a random moment in each period. `Lower, like clouds` with 60% every 60 minutes dims a light once an hour, by up to 60% of its level. `Higher, like gusts` does the opposite.
+- `Random drift` means the level is rarely steady. It keeps wandering a little up and down. `Drift by` sets how far it can go, and `Drift update interval` sets the pace: it picks a new random value that often, and spends that whole time drifting there. Try 10% every 30 minutes for a light, or every few minutes for a fan that should feel like a breeze.
+- `Random dips or boosts` leave the level alone most of the time. Now and then it drops or rises for a few minutes, then comes back. Use `Dips` for clouds passing over a light, and `Boosts` for gusts from a fan.
 
-You can use both at once. The `Minimum` and `Maximum` still apply, and random changes never turn an output on or off by themselves: 0% stays at 0%, and anything above it stays above it. The exceptions are the settings that switch an output off below a level, `Turns on at` and `Turn off` under `Below the minimum`. There, the output switches whenever the changes cross that level.
+For dips and boosts, `Dip window` or `Boost window` sets how often they happen, and each one comes at a random moment in that time. `Dip limit` or `Boost limit` is a share of the current level, and each one reaches at least half of it. A 60% dip takes a light at 80% down to somewhere between 32% and 56%.
+
+You can use both at once. The `Minimum value` and `Maximum value` still apply, and random changes never turn an output on or off by themselves: 0% stays at 0%, and anything above it stays above it. The exceptions are the settings that switch an output off below a level, `Turn on when the curve reaches` and `Off` under `Below minimum value`. There, the output switches whenever the changes cross that level.
 
 The preview shows what will really happen today. Tomorrow will be different.
 
-If the output has a long [automation timeout](/how-to/outputs#automation-timeout), it can miss short events or hold them for longer. The editor warns you when that can happen.
+If the output has a long [automation timeout](/how-to/outputs#automation-timeout), it can miss short dips and boosts or hold them for longer. The editor warns you when that can happen.

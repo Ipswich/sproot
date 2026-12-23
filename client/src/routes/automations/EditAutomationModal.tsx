@@ -38,6 +38,7 @@ import { Fragment } from "react/jsx-runtime";
 import { useForm } from "@mantine/form";
 import ConditionsTable from "./Conditions/ConditionsTable";
 import AddActionWidget from "./Actions/AddActionWidget";
+import FormPaper from "./Actions/FormPaper";
 import OutputActionsTable from "./Actions/OutputActionsTable";
 import NotificationActionsTable from "./Actions/NotificationActionsTable";
 import {
@@ -337,7 +338,7 @@ export default function EditAutomationModal({
                             ? shownAutomation.operator == "or"
                               ? "Triggers when any condition group matches."
                               : "Triggers when all condition groups match."
-                            : "Manage the logic that decides when this automation runs."}
+                            : "Manage the logic that decides when this automation is active."}
                         </Text>
                       </Box>
                     </Group>
@@ -351,8 +352,8 @@ export default function EditAutomationModal({
                               Condition groups
                             </Text>
                             <Text size="sm" c="dimmed">
-                              Choose whether this automation runs when any group
-                              matches or when all groups match.
+                              Choose whether this automation is active when any
+                              group matches or when all groups match.
                             </Text>
                             <SegmentedControl
                               size="sm"
@@ -391,14 +392,14 @@ export default function EditAutomationModal({
                       <Box style={{ flex: 1, minWidth: 0 }}>
                         <Text fw={600}>Actions</Text>
                         <Text size="sm" c="dimmed">
-                          Pick what happens when this automation runs.
+                          Pick what happens when this automation is active.
                         </Text>
                       </Box>
                     </Group>
                   </Accordion.Control>
                   <Accordion.Panel>
-                    <Stack gap="md">
-                      <Paper withBorder radius="md" p="md">
+                    <Stack gap={isMobile ? "xl" : "md"}>
+                      <FormPaper>
                         <Stack gap="sm">
                           <Group
                             justify="space-between"
@@ -434,8 +435,8 @@ export default function EditAutomationModal({
                             />
                           )}
                         </Stack>
-                      </Paper>
-                      <Paper withBorder radius="md" p="md">
+                      </FormPaper>
+                      <FormPaper>
                         <Stack gap="sm">
                           <Group gap="xs">
                             <ThemeIcon
@@ -459,9 +460,9 @@ export default function EditAutomationModal({
                             readOnly={readOnly}
                           />
                         </Stack>
-                      </Paper>
+                      </FormPaper>
                       {readOnly ? null : (
-                        <Paper withBorder radius="md" p="md">
+                        <FormPaper>
                           <Stack gap="sm">
                             <Button
                               color="green"
@@ -496,7 +497,7 @@ export default function EditAutomationModal({
                               />
                             </Collapse>
                           </Stack>
-                        </Paper>
+                        </FormPaper>
                       )}
                     </Stack>
                   </Accordion.Panel>

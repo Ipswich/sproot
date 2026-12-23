@@ -6,10 +6,14 @@ import {
 import { IconPlus } from "@tabler/icons-react";
 import { useMemo } from "react";
 import { useEventTimes } from "../../common/useSolarLunarTimes";
+import Reveal from "../../../components/Reveal";
+import ChartPlaceholder from "./ChartPlaceholder";
 import CurvePointRow from "./CurvePointRow";
 import CurvePreview from "./CurvePreview";
+import PointEventDetails from "./PointEventDetails";
 import PointTimeField from "./PointTimeField";
 import RangeFields from "./RangeFields";
+import SwitchingHint from "./SwitchingHint";
 import VariationFields from "./VariationFields";
 import {
   addPoint,
@@ -70,9 +74,30 @@ export default function CurveEditor({
 
   return (
     <Stack gap="sm">
+      {curve && isRangeValid(range) && isVariationValid(variation) ? (
+        <CurvePreview
+          curve={curve}
+          variation={outputVariation}
+          range={outputRange}
+          isPwm={isPwm}
+          timeoutSeconds={timeoutSeconds}
+          eventTimes={eventTimes}
+        />
+      ) : (
+        <ChartPlaceholder />
+      )}
+      {isPwm ? null : (
+        <RangeFields range={range} onChange={onRangeChange} isPwm={false} />
+      )}
+      <SwitchingHint
+        curve={curve}
+        range={outputRange}
+        isVaried={outputVariation != null}
+        isPwm={isPwm}
+      />
       <Group gap="xs">
         <Text size="sm" c="dimmed">
-          Start from
+          Shape:
         </Text>
         {Object.entries(CURVE_PRESET_LABELS).map(([preset, label]) => (
           <Button
@@ -95,26 +120,13 @@ export default function CurveEditor({
         </Text>
       ) : null}
 
-      {curve && isRangeValid(range) && isVariationValid(variation) ? (
-        <CurvePreview
-          curve={curve}
-          variation={outputVariation}
-          range={outputRange}
-          isPwm={isPwm}
-          timeoutSeconds={timeoutSeconds}
-          eventTimes={eventTimes}
-        />
-      ) : (
-        <Text size="sm" c="dimmed">
-          Complete the fields below to see the curve.
-        </Text>
-      )}
-
-      {curve && points.length - leftOut < MIN_CURVE_POINTS ? (
+      <Reveal
+        expanded={curve != null && points.length - leftOut < MIN_CURVE_POINTS}
+      >
         <Text size="sm" c="orange">
           Fewer than two points happen today, so the curve is at 0%.
         </Text>
-      ) : null}
+      </Reveal>
 
       {points.map((point, index) => (
         <CurvePointRow
@@ -130,15 +142,14 @@ export default function CurveEditor({
               : undefined
           }
           footer={
-            eventsToday[index] ? (
-              <Text
-                mt={4}
-                size="xs"
-                c={eventsToday[index].isSkipped ? "orange" : "dimmed"}
-              >
-                {eventsToday[index].text}
-              </Text>
-            ) : null
+            <PointEventDetails
+              event={eventsToday[index]}
+              offsetMinutes={point.offsetMinutes}
+              onOffsetChange={(offsetMinutes) =>
+                updatePoint(point.key, { offsetMinutes })
+              }
+              offsetError={errors[index]?.offset}
+            />
           }
         >
           <PointTimeField
@@ -160,7 +171,9 @@ export default function CurveEditor({
       </Button>
 
       <VariationFields variation={variation} onChange={onVariationChange} />
-      <RangeFields range={range} onChange={onRangeChange} isPwm={isPwm} />
+      {isPwm ? (
+        <RangeFields range={range} onChange={onRangeChange} isPwm />
+      ) : null}
     </Stack>
   );
 }

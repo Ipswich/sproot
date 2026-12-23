@@ -7,10 +7,12 @@ import {
 import { Sparkline } from "@mantine/charts";
 import { ActionIcon, Badge, Group, Paper, Stack, Text } from "@mantine/core";
 import { IconPencil } from "@tabler/icons-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import PageLoadingOverlay from "../../../components/PageLoadingOverlay";
 import { IOutputBase } from "@sproot/outputs/IOutputBase";
 import { Fragment } from "react/jsx-runtime";
+import Reveal from "../../../components/Reveal";
+import useIsPhone from "./useIsPhone";
 import RequestErrorAlert from "../../../components/RequestErrorAlert";
 import PrecedenceConflictAlert from "./PrecedenceConflictAlert";
 import ConfirmDeleteButton from "../../../components/ConfirmDeleteButton";
@@ -86,6 +88,44 @@ export interface OutputActionsTableProps {
   readOnly?: boolean;
 }
 
+const FADE = "220ms ease";
+
+/** An action's box. On phones it opens up while editing, to lines between the form and other actions. */
+function ActionPaper({
+  isEditing,
+  isFirst,
+  isLast,
+  children,
+}: {
+  isEditing: boolean;
+  isFirst: boolean;
+  isLast: boolean;
+  children: ReactNode;
+}) {
+  const isOpen = useIsPhone() && isEditing;
+  return (
+    <Paper
+      withBorder
+      radius={isOpen ? 0 : "md"}
+      px={isOpen ? 0 : "sm"}
+      py="sm"
+      mx={isOpen ? -1 : 0}
+      style={{
+        transition: `padding ${FADE}, margin ${FADE}, border-color ${FADE}`,
+        ...(isOpen
+          ? {
+              borderInlineColor: "transparent",
+              ...(isFirst ? { borderTopColor: "transparent" } : {}),
+              ...(isLast ? { borderBottomColor: "transparent" } : {}),
+            }
+          : {}),
+      }}
+    >
+      {children}
+    </Paper>
+  );
+}
+
 export default function OutputActionsTable({
   automationId,
   outputs,
@@ -134,15 +174,21 @@ export default function OutputActionsTable({
           {outputActionsQueryFn.isSuccess && shownActions.length === 0 ? (
             <Text c="dimmed">None</Text>
           ) : (
-            shownActions.map(({ action, output }) => (
-              <Paper key={action.id} withBorder radius="md" p="sm">
-                {editingId === action.id ? (
+            shownActions.map(({ action, output }, index) => (
+              <ActionPaper
+                key={action.id}
+                isEditing={editingId === action.id}
+                isFirst={index === 0}
+                isLast={index === shownActions.length - 1}
+              >
+                <Reveal expanded={editingId === action.id}>
                   <EditOutputActionForm
                     action={action}
                     output={output}
                     onClose={() => setEditingId(null)}
                   />
-                ) : (
+                </Reveal>
+                <Reveal expanded={editingId !== action.id}>
                   <Group
                     align="center"
                     justify="space-between"
@@ -182,8 +228,8 @@ export default function OutputActionsTable({
                       </Group>
                     )}
                   </Group>
-                )}
-              </Paper>
+                </Reveal>
+              </ActionPaper>
             ))
           )}
         </Stack>

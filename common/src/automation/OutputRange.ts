@@ -47,7 +47,7 @@ function parseOutputRange(
     minimum = 0,
     maximum = 100,
     fit = "clamp",
-    belowMinimum = "raise",
+    belowMinimum = "hold",
   } = value as Record<string, unknown>;
   const errors: string[] = [];
   if (!isLevel(minimum)) {

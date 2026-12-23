@@ -50,7 +50,27 @@ function applyOutputVariation(
   if (events != null) {
     varied *= 1 + (events.change / 100) * eventStrengthAt(seed, events, minutes);
   }
-  return Math.min(Math.max(Math.round(varied), 1), 100);
+  return toVariedLevel(varied);
+}
+
+/** The lowest and highest level that a variation can turn a level into. */
+function outputVariationBounds(
+  level: number,
+  variation: OutputVariation | null | undefined,
+): [lowest: number, highest: number] {
+  if (variation == null || level === 0) {
+    return [level, level];
+  }
+  const drift = Math.min(variation.drift?.amount ?? 0, level);
+  const change = (variation.events?.change ?? 0) / 100;
+  return [
+    toVariedLevel((level - drift) * (1 + Math.min(change, 0))),
+    toVariedLevel((level + drift) * (1 + Math.max(change, 0))),
+  ];
+}
+
+function toVariedLevel(level: number): number {
+  return Math.min(Math.max(Math.round(level), 1), 100);
 }
 
 /** From -1 to 1, moving smoothly from one slot's target to the next. */
@@ -174,5 +194,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-export { applyOutputVariation, MAX_VARIATION_MINUTES, parseOutputVariation, randomSeed };
+export {
+  applyOutputVariation,
+  outputVariationBounds,
+  MAX_VARIATION_MINUTES,
+  parseOutputVariation,
+  randomSeed,
+};
 export type { OutputDrift, OutputVariation, OutputVariationEvents };

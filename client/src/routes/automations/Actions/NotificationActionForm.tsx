@@ -407,6 +407,7 @@ export default function NotificationActionForm({
             </SimpleGrid>
             <Divider />
             <Switch
+              withThumbIndicator={false}
               label="Notify when it resolves"
               checked={values.notifyOnResolve}
               onChange={(event) =>
@@ -423,6 +424,7 @@ export default function NotificationActionForm({
               />
               <Stack gap={6}>
                 <Switch
+                  withThumbIndicator={false}
                   label="Remind while it stays active"
                   checked={values.renotifySeconds != null}
                   onChange={(event) =>

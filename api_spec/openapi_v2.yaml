@@ -14408,12 +14408,11 @@ components:
         fullSun:
           type: string
           description: >
-            The sun that counts as 100: `day` is the highest of the day, `year` the highest of the year at
-            that latitude, and `overhead` one straight overhead.
+            The sun that counts as 100: `day` is the highest of the day, and `year` the highest of the year
+            at that latitude.
           enum:
             - "day"
             - "year"
-            - "overhead"
           example: "year"
 
     OutputRange:
@@ -14455,8 +14454,8 @@ components:
             - "raise"
             - "off"
             - "hold"
-          default: "raise"
-          example: "raise"
+          default: "hold"
+          example: "hold"
 
     OutputVariation:
       description: >

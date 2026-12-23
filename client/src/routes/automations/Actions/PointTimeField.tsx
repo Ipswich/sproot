@@ -1,4 +1,4 @@
-import { ActionIcon, NumberInput, Select } from "@mantine/core";
+import { ActionIcon, Select } from "@mantine/core";
 import { TimeInput } from "@mantine/dates";
 import {
   DYNAMIC_TIME_POINT_LABELS,
@@ -7,6 +7,8 @@ import {
   type EventTimes,
 } from "@sproot/common/automation/TimeConditionTimePoints";
 import { IconClock, IconSunset2 } from "@tabler/icons-react";
+import OffsetInput from "./OffsetInput";
+import useIsPhone from "./useIsPhone";
 import {
   toClockPoint,
   toEventPoint,
@@ -34,6 +36,7 @@ export default function PointTimeField({
   errors,
   eventTimes,
 }: PointTimeFieldProps) {
+  const isPhone = useIsPhone();
   if (!isDynamicTimePoint(point.time)) {
     return (
       <TimeInput
@@ -86,22 +89,13 @@ export default function PointTimeField({
           </ActionIcon>
         }
       />
-      <NumberInput
-        label="Offset"
-        style={{ flex: "1 1 90px" }}
-        allowDecimal={false}
-        step={5}
-        suffix=" min"
-        placeholder="0 min"
-        value={point.offsetMinutes}
-        onChange={(offset) =>
-          onChange({
-            ...point,
-            offsetMinutes: typeof offset === "number" ? offset : "",
-          })
-        }
-        error={errors?.offset}
-      />
+      {isPhone ? null : (
+        <OffsetInput
+          offsetMinutes={point.offsetMinutes}
+          onChange={(offsetMinutes) => onChange({ ...point, offsetMinutes })}
+          error={errors?.offset}
+        />
+      )}
     </>
   );
 }
