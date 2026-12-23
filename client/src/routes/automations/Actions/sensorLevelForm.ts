@@ -1,6 +1,5 @@
 import {
   evaluateSensorCurve,
-  MISSING_READING_SECONDS,
   parseOutputCurve,
   type CurveTransition,
   type SensorCurve,
@@ -14,6 +13,7 @@ import {
   type OutputVariation,
 } from "@sproot/common/automation/OutputVariation";
 import type { ISensorBase } from "@sproot/common/sensors/ISensorBase";
+import { MISSING_READING_MILLISECONDS } from "@sproot/common/sensors/MissingReading";
 import { ReadingType, Units } from "@sproot/common/sensors/ReadingType";
 import {
   convertCelsiusToFahrenheit,
@@ -80,10 +80,22 @@ export function toShownReading(
     : reading;
 }
 
+/** Is not rounded, so that a reading in Fahrenheit is the same when its curve is opened again. */
 function toSensorReading(reading: number, readingType: ReadingType): number {
-  return isInFahrenheit(readingType)
-    ? convertFahrenheitToCelsius(reading)!
-    : reading;
+  return isInFahrenheit(readingType) ? ((reading - 32) * 5) / 9 : reading;
+}
+
+/**
+ * A saved reading as it was entered. A temperature saved with three decimals can be a rounded one, such as
+ * 29.444 for 85°F, so it is shown as the reading in hundredths that rounds to it.
+ */
+function toEnteredReading(reading: number, readingType: ReadingType): number {
+  const shown = toShownReading(reading, readingType);
+  const hundredths = Number(shown.toFixed(2));
+  return isInFahrenheit(readingType) &&
+    convertFahrenheitToCelsius(hundredths) === reading
+    ? hundredths
+    : shown;
 }
 
 export function readingUnit(readingType: ReadingType): string {
@@ -157,7 +169,7 @@ export function toSensorValues({
     readingType,
     points: points.map(({ reading, level, transition }) => ({
       key: nextKey++,
-      reading: toShownReading(reading, readingType),
+      reading: toEnteredReading(reading, readingType),
       level,
       transition,
     })),
@@ -248,7 +260,7 @@ export function recentReading(
   const readAt = sensor?.lastReadingTime;
   return Number.isFinite(reading) &&
     readAt != null &&
-    now.getTime() - new Date(readAt).getTime() <= MISSING_READING_SECONDS * 1000
+    now.getTime() - new Date(readAt).getTime() <= MISSING_READING_MILLISECONDS
     ? reading
     : null;
 }

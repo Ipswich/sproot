@@ -71,6 +71,16 @@ describe("SensorEditor", () => {
     expect(await screen.findByText("No recent reading: 0%")).toBeVisible();
   });
 
+  it("shows a reading saved in Fahrenheit without its extra decimals, and keeps them", async () => {
+    const reading = ((85 - 32) * 5) / 9;
+    const value = defaultSensor(BENCH);
+    value.points[1]!.reading = reading;
+    const { curve } = renderEditor({ value });
+    await screen.findByRole("group", { name: "Point 2" });
+    expect(point(2).getByLabelText("At")).toHaveValue("29.444%rH");
+    expect(curve()!.points[0]!.reading).toBe(reading);
+  });
+
   it("changes the sensor and the reading, with points that fit", async () => {
     const { user, curve } = renderEditor();
     await screen.findByText(/^Now, at/);

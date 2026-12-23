@@ -2,6 +2,7 @@ import type { SensorCurve } from "@sproot/common/automation/OutputCurve";
 import type { ISensorBase } from "@sproot/common/sensors/ISensorBase";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { convertFahrenheitToCelsius } from "@sproot/common/utility/DisplayFormats";
 import * as conditionOptions from "../../Conditions/conditionOptions";
 import {
   defaultLevel,
@@ -72,9 +73,9 @@ describe("sensorLevelForm", () => {
     expect(toSensorCurve(values)).toBeNull();
     values.points[0]!.reading = 0;
     values.points[1]!.reading = 32;
-    expect(toSensorCurve(values)?.points.map(({ reading }) => reading)).toEqual(
-      [-17.778, 0],
-    );
+    const [below, freezing] = toSensorCurve(values)!.points;
+    expect(below!.reading).toBeCloseTo(-17.7778, 4);
+    expect(freezing!.reading).toBe(0);
     values.points[0]!.reading = 68;
     values.points[1]!.reading = "77.";
     expect(toSensorCurve(values)?.points.map(({ reading }) => reading)).toEqual(
@@ -88,13 +89,30 @@ describe("sensorLevelForm", () => {
   it("does not change a Fahrenheit reading that is saved and opened again", () => {
     fahrenheit = true;
     const values = toSensorValues(CURVE);
-    for (let reading = 32; reading <= 120; reading += 0.5) {
+    for (let tenths = -400; tenths <= 1990; tenths++) {
+      const reading = tenths / 10;
       values.points[0]!.reading = reading;
       values.points[1]!.reading = 200;
-      expect(
-        toSensorValues(toSensorCurve(values)!).points[0]!.reading,
-      ).toBeCloseTo(reading, 2);
+      expect(toSensorValues(toSensorCurve(values)!).points[0]!.reading).toBe(
+        reading,
+      );
     }
+  });
+
+  it("shows a Fahrenheit reading that was saved rounded as it was entered", () => {
+    fahrenheit = true;
+    const opened = (reading: number) =>
+      toSensorValues({
+        ...CURVE,
+        points: [{ ...CURVE.points[0]!, reading }, CURVE.points[1]!],
+      }).points[0]!.reading;
+    for (let tenths = -400; tenths <= 1990; tenths++) {
+      const entered = tenths / 10;
+      expect(opened(convertFahrenheitToCelsius(entered)!)).toBe(entered);
+    }
+    expect(opened(((84.999 - 32) * 5) / 9)).toBe(84.999);
+    fahrenheit = false;
+    expect(opened(29.444)).toBe(29.444);
   });
 
   it("describes a curve for a switched output", () => {

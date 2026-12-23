@@ -22,8 +22,6 @@ const SECONDS_PER_DAY = 24 * 60 * 60;
 const MAX_OFFSET_SECONDS = SECONDS_PER_DAY / 2;
 const MIN_CYCLE_SECONDS = 10;
 const MAX_CYCLE_SECONDS = SECONDS_PER_DAY;
-/** How long a sensor curve uses the last reading when no newer one arrives. */
-const MISSING_READING_SECONDS = 5 * 60;
 
 /**
  * How a curve gets from a point to the next one. `step` holds the level until the next point, `smooth`
@@ -465,7 +463,6 @@ export {
   MAX_OFFSET_SECONDS,
   MIN_CURVE_POINTS,
   MIN_CYCLE_SECONDS,
-  MISSING_READING_SECONDS,
   curveEvents,
   evaluateOutputCurve,
   evaluateOutputCurveAt,

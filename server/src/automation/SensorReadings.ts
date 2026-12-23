@@ -1,9 +1,7 @@
-import { MISSING_READING_SECONDS } from "@sproot/common/automation/OutputCurve";
+import { MISSING_READING_MILLISECONDS } from "@sproot/common/sensors/MissingReading";
 import type { ReadingType } from "@sproot/common/sensors/ReadingType";
 import winston from "winston";
 import type { SensorList } from "../sensors/list/SensorList";
-
-export const READING_HOLD_MILLISECONDS = MISSING_READING_SECONDS * 1000;
 
 /** A reading, null when it is missing, or undefined when the sensor may still give its first one. */
 export type SensorReading = number | null | undefined;
@@ -43,7 +41,7 @@ export class SensorReadings {
       this.#known.set(key, known);
     }
 
-    if (now.getTime() - known.at <= READING_HOLD_MILLISECONDS) {
+    if (now.getTime() - known.at <= MISSING_READING_MILLISECONDS) {
       return known.value;
     }
     if (!known.isReportedMissing) {

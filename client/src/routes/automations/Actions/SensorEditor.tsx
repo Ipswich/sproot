@@ -1,9 +1,10 @@
-import { Button, Group, NumberInput, Select, Stack, Text } from "@mantine/core";
+import { Button, Group, Select, Stack, Text } from "@mantine/core";
 import { MAX_CURVE_POINTS } from "@sproot/common/automation/OutputCurve";
 import type { ReadingType } from "@sproot/common/sensors/ReadingType";
 import { IconPlus } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
+import SignedNumberInput from "../../../components/SignedNumberInput";
 import { sensorsQuery } from "../../../requests/sensors";
 import ChartPlaceholder from "./ChartPlaceholder";
 import CurvePointRow from "./CurvePointRow";
@@ -164,7 +165,7 @@ export default function SensorEditor({
               : undefined
           }
         >
-          <NumberInput
+          <SignedNumberInput
             label="At"
             style={{ flex: "1 1 100px" }}
             decimalScale={3}

@@ -1,12 +1,10 @@
 import { ConditionGroupType, ConditionOperator } from "@sproot/automation/ConditionTypes";
 import { ReadingType } from "@sproot/sensors/ReadingType";
 import { SensorList } from "../../sensors/list/SensorList";
+import { MISSING_READING_MILLISECONDS } from "@sproot/common/sensors/MissingReading";
 import { evaluateNumber } from "./ConditionUtils";
 import { ISensorCondition } from "@sproot/automation/ISensorCondition";
 import type { ISensorConditionsRepository } from "../../database/repositories/automations/conditions/ISensorConditionsRepository";
-
-/** How old a sensor's latest reading may be before conditions count it as missing. */
-export const MISSING_READING_MILLISECONDS = 5 * 60 * 1000;
 
 export class SensorCondition implements ISensorCondition {
   id: number;
