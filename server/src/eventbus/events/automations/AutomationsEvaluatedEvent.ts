@@ -1,5 +1,6 @@
 import { IAutomationEventPayload } from "@sproot/automation/IAutomationEventPayload";
 import type { EventTimes } from "@sproot/common/automation/TimeConditionTimePoints";
+import type { SensorReadingLookup } from "../../../automation/SensorReadings";
 import { SprootEvent } from "../../IEventBus";
 import { Events } from "../Events";
 
@@ -23,4 +24,6 @@ export type AutomationsEvaluatedPayload = {
   evaluated: ReadonlyMap<number, IAutomationEventPayload>;
   /** When solar and lunar events fall on the day of the pass. */
   eventTimes?: EventTimes;
+  /** Gives the readings that output curves follow. */
+  readSensor?: SensorReadingLookup;
 };

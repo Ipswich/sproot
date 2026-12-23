@@ -644,6 +644,7 @@ describe("OutputActionHandlers.ts tests", () => {
       const services: Record<string, unknown> = {
         sprootDB,
         outputList,
+        sensorList: { sensors: { 5: { units: { temperature: "°C" } } } },
         automationService: await createAutomationServiceAsync(sprootDB),
       };
       const request = {
@@ -725,6 +726,37 @@ describe("OutputActionHandlers.ts tests", () => {
         sinon.assert.notCalled(actions.addAsync);
       });
     }
+
+    it("needs a sensor that measures the reading to create or change a curve", async () => {
+      const curve = {
+        input: "sensor",
+        sensorId: 5,
+        readingType: "temperature",
+        points: [
+          { reading: 24, level: 0, transition: "linear" },
+          { reading: 29, level: 100, transition: "linear" },
+        ],
+        fallbackLevel: 50,
+      };
+      for (const [changes, statusCode, details] of [
+        [{}, 200, undefined],
+        [{ sensorId: 6 }, 400, ["Curve sensor 6 not found."]],
+        [{ readingType: "humidity" }, 400, ["Curve sensor 5 does not measure humidity."]],
+      ] as const) {
+        const { request, response } = await createHarnessAsync({
+          automationId: 1,
+          outputId: 1,
+          curve: { ...curve, ...changes },
+        });
+        const created = await addAsync(request, response);
+        const updated = await updateAsync(request, response);
+        assert.equal(created.statusCode, statusCode === 200 ? 201 : statusCode);
+        assert.equal(updated.statusCode, statusCode);
+        for (const result of [created, updated]) {
+          assert.deepEqual((result as ErrorResponse).error?.details, details?.slice());
+        }
+      }
+    });
 
     it("needs a location to create or change a curve with events", async () => {
       const curve = {

@@ -27,10 +27,12 @@ const DIMMER_CHANNEL = testOutput({ id: 5, name: "Red", parentOutputId: 3 });
 function renderWidget(
   settings: object = {},
   outputs: IOutputBase[] = [DIMMER, PUMP, DIMMER_CHANNEL],
+  sensors: object = {},
 ) {
   const api = stubApi({
     "POST /output-actions": {},
     "GET /settings": settings,
+    "GET /sensors": sensors,
     "GET /notification-destinations": [],
     "GET /notification-status": { enabled: true },
   });
@@ -141,6 +143,28 @@ describe("AddActionWidget", () => {
         date: null,
         noon: null,
         fullSun: "year",
+      },
+    });
+  });
+
+  it("saves a curve of the first sensor", async () => {
+    const { api, user, save, onSaved } = renderWidget({}, undefined, {
+      3: { id: 3, name: "Bed", units: { moisture: "%" }, lastReading: {} },
+    });
+    await waitFor(() =>
+      expect(api.requests.some(({ path }) => path === "/sensors")).toBe(true),
+    );
+    await new Promise((resolve) => setTimeout(resolve));
+    await user.click(screen.getByRole("radio", { name: "Sensor" }));
+    await save();
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+    expect(api.changes()[0]?.body).toMatchObject({
+      curve: {
+        input: "sensor",
+        sensorId: 3,
+        readingType: "moisture",
+        fallbackLevel: 0,
       },
     });
   });

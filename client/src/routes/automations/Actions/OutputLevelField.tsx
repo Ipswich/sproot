@@ -7,7 +7,9 @@ import {
   Text,
 } from "@mantine/core";
 import type { IOutputBase } from "@sproot/common/outputs/IOutputBase";
+import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
+import { sensorsQuery } from "../../../requests/sensors";
 import { useCoordinates } from "../../common/useSolarLunarTimes";
 import CurveEditor from "./CurveEditor";
 import CycleEditor from "./CycleEditor";
@@ -23,6 +25,8 @@ import {
   type OutputLevelValues,
 } from "./outputLevelForm";
 import RangeFields from "./RangeFields";
+import SensorEditor from "./SensorEditor";
+import { defaultSensor } from "./sensorLevelForm";
 import SunEditor from "./SunEditor";
 import VariationFields from "./VariationFields";
 
@@ -32,17 +36,19 @@ interface OutputLevelFieldProps {
   onChange: (value: OutputLevelValues) => void;
 }
 
-/** Picks what an action sets its output to: a fixed level, or a curve that follows the day, a cycle or the sun. */
+/** Picks what an action sets its output to: a fixed level, or a curve that follows the day, a cycle, the sun or a sensor. */
 export default function OutputLevelField({
   output,
   value: level,
   onChange,
 }: OutputLevelFieldProps) {
   const coordinates = useCoordinates();
+  const { data: sensors } = useQuery(sensorsQuery);
   return (
     <Stack gap="md">
       <SegmentedControl
         fullWidth
+        size="xs"
         aria-label="Level type"
         styles={{ label: { paddingInline: 4 } }}
         data={[
@@ -50,6 +56,7 @@ export default function OutputLevelField({
           { value: "curve", label: "Daily" },
           { value: "cycle", label: "Repeating" },
           { value: "sun", label: "Sun" },
+          { value: "sensor", label: "Sensor" },
         ]}
         value={level.kind}
         onChange={(kind) =>
@@ -59,6 +66,11 @@ export default function OutputLevelField({
             sun:
               level.sun ??
               (kind === "sun" ? defaultSun(coordinates?.latitude) : null),
+            sensor:
+              level.sensor ??
+              (kind === "sensor"
+                ? defaultSensor(Object.values(sensors ?? {})[0])
+                : null),
           })
         }
       />
@@ -94,6 +106,16 @@ export default function OutputLevelField({
           onVariationChange={(variation) => onChange({ ...level, variation })}
           isPwm={output.isPwm}
           timeoutSeconds={output.automationTimeout}
+        />
+      ) : level.kind === "sensor" && level.sensor ? (
+        <SensorEditor
+          value={level.sensor}
+          onChange={(sensor) => onChange({ ...level, sensor })}
+          range={level.range}
+          onRangeChange={(range) => onChange({ ...level, range })}
+          variation={level.variation}
+          onVariationChange={(variation) => onChange({ ...level, variation })}
+          isPwm={output.isPwm}
         />
       ) : output.isPwm ? (
         <Stack gap="xs">

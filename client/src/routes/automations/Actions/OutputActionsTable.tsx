@@ -17,6 +17,8 @@ import ConfirmDeleteButton from "../../../components/ConfirmDeleteButton";
 import { useEventTimes } from "../../common/useSolarLunarTimes";
 import EditOutputActionForm from "./EditOutputActionForm";
 import { describeLevel, previewCurve } from "./outputLevelForm";
+import { previewSensorCurve } from "./sensorLevelForm";
+import { sensorsQuery } from "../../../requests/sensors";
 import { getOutputActionPrecedenceColor } from "@sproot/common/automation/OutputActionPrecedence";
 
 function ActionLabel({
@@ -27,25 +29,41 @@ function ActionLabel({
   outputAction: SDBOutputAction;
 }) {
   const eventTimes = useEventTimes();
+  const { curve, range, variation } = outputAction;
+  const { data: sensors } = useQuery({
+    ...sensorsQuery,
+    enabled: curve?.input === "sensor",
+  });
+  const sensorName =
+    curve?.input === "sensor" && sensors
+      ? (Object.values(sensors).find(({ id }) => Number(id) === curve.sensorId)
+          ?.name ?? "a deleted sensor")
+      : undefined;
+  const shape =
+    curve?.input === "sensor"
+      ? previewSensorCurve(curve, { isPwm: output.isPwm, range })
+      : curve
+        ? previewCurve(curve, {
+            isPwm: output.isPwm,
+            range,
+            variation,
+            eventTimes,
+          })
+        : null;
   return (
     <Stack gap={4}>
       <Text fw={500} ta="left">
         {output.name ?? `Output Id: ${output.id}`}
       </Text>
       <Text ta="left" size="sm">
-        {describeLevel(outputAction, output.isPwm)}
+        {describeLevel(outputAction, output.isPwm, sensorName)}
       </Text>
-      {outputAction.curve ? (
+      {shape ? (
         <Sparkline
           aria-hidden
           w={150}
           h={32}
-          data={previewCurve(outputAction.curve, {
-            isPwm: output.isPwm,
-            range: outputAction.range,
-            variation: outputAction.variation,
-            eventTimes,
-          }).map(({ output }) => output)}
+          data={shape.map(({ output }) => output)}
           curveType="linear"
           color="teal.6"
         />

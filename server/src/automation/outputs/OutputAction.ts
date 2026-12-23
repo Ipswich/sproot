@@ -1,6 +1,11 @@
 import { OutputActionPrecedence } from "@sproot/common/automation/OutputActionPrecedence";
-import { evaluateOutputCurve, OutputCurve } from "@sproot/common/automation/OutputCurve";
+import {
+  evaluateOutputCurve,
+  evaluateSensorCurve,
+  OutputCurve,
+} from "@sproot/common/automation/OutputCurve";
 import type { EventTimes } from "@sproot/common/automation/TimeConditionTimePoints";
+import type { SensorReadingLookup } from "../SensorReadings";
 import { applyOutputRange, OutputRange } from "@sproot/common/automation/OutputRange";
 import { applyOutputVariation, OutputVariation } from "@sproot/common/automation/OutputVariation";
 
@@ -45,10 +50,26 @@ export class OutputAction {
     return this.curve != null || this.variation != null;
   }
 
-  /** The value this action asks for at `now`, varied and then kept within its range. `eventTimes` are those of the same day. */
-  valueAt(now: Date, eventTimes?: EventTimes): number {
-    const level =
-      this.curve != null ? evaluateOutputCurve(this.curve, now, eventTimes) : (this.value ?? 0);
+  /**
+   * The value this action asks for at `now`, varied and then kept within its range, or undefined while
+   * its sensor may still give a first reading. The fallback level of a sensor curve is used as it is.
+   * `eventTimes` are those of the same day.
+   */
+  valueAt(
+    now: Date,
+    eventTimes?: EventTimes,
+    readSensor: SensorReadingLookup = () => null,
+  ): number | undefined {
+    let level = this.value ?? 0;
+    if (this.curve?.input === "sensor") {
+      const reading = readSensor(this.curve.sensorId, this.curve.readingType);
+      if (reading == null) {
+        return reading === null ? this.curve.fallbackLevel : undefined;
+      }
+      level = evaluateSensorCurve(this.curve, reading);
+    } else if (this.curve != null) {
+      level = evaluateOutputCurve(this.curve, now, eventTimes);
+    }
     return applyOutputRange(applyOutputVariation(level, this.variation, now), this.range);
   }
 }

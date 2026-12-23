@@ -1,0 +1,223 @@
+import type { SensorCurve } from "@sproot/common/automation/OutputCurve";
+import type { ISensorBase } from "@sproot/common/sensors/ISensorBase";
+import { ReadingType } from "@sproot/common/sensors/ReadingType";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as conditionOptions from "../../Conditions/conditionOptions";
+import {
+  defaultLevel,
+  describeLevel,
+  toLevelValues,
+  toOutputLevel,
+} from "../outputLevelForm";
+import {
+  addSensorPoint,
+  defaultSensor,
+  previewSensorCurve,
+  recentReading,
+  sensorPointErrors,
+  straightPoints,
+  toSensorCurve,
+  toSensorValues,
+  withReadingType,
+  withSensor,
+} from "../sensorLevelForm";
+
+const CURVE: SensorCurve = {
+  input: "sensor",
+  sensorId: 5,
+  readingType: ReadingType.temperature,
+  points: [
+    { reading: 20, level: 0, transition: "linear" },
+    { reading: 30, level: 100, transition: "linear" },
+  ],
+  fallbackLevel: 40,
+};
+const sensorWith = (changes: Partial<ISensorBase>) =>
+  ({
+    id: 5,
+    lastReading: {},
+    lastReadingTime: null,
+    units: {},
+    ...changes,
+  }) as ISensorBase;
+
+describe("sensorLevelForm", () => {
+  let fahrenheit = false;
+  beforeEach(() => {
+    fahrenheit = false;
+    vi.spyOn(conditionOptions, "usesFahrenheit").mockImplementation(
+      () => fahrenheit,
+    );
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it("sends a curve back as it was read", () => {
+    const values = toLevelValues({ value: null, curve: CURVE }, true);
+    expect(toOutputLevel(values, true)).toEqual({
+      curve: CURVE,
+      range: null,
+      variation: null,
+    });
+    values.sensor!.fallbackLevel = "";
+    expect(toOutputLevel(values, true)).toBeNull();
+    expect(
+      toOutputLevel({ ...defaultLevel(true), kind: "sensor" }, true),
+    ).toBeNull();
+  });
+
+  it("shows and takes temperatures in the user's units", () => {
+    fahrenheit = true;
+    const values = toSensorValues(CURVE);
+    expect(values.points.map(({ reading }) => reading)).toEqual([68, 86]);
+    values.points[1]!.reading = "-";
+    expect(toSensorCurve(values)).toBeNull();
+    values.points[0]!.reading = 0;
+    values.points[1]!.reading = 32;
+    expect(toSensorCurve(values)?.points.map(({ reading }) => reading)).toEqual(
+      [-17.778, 0],
+    );
+    values.points[0]!.reading = 68;
+    values.points[1]!.reading = "77.";
+    expect(toSensorCurve(values)?.points.map(({ reading }) => reading)).toEqual(
+      [20, 25],
+    );
+    expect(describeLevel({ value: null, curve: CURVE }, true, "Bench")).toBe(
+      "Follow the temperature of Bench, from 0% at 68°F to 100% at 86°F",
+    );
+  });
+
+  it("does not change a Fahrenheit reading that is saved and opened again", () => {
+    fahrenheit = true;
+    const values = toSensorValues(CURVE);
+    for (let reading = 32; reading <= 120; reading += 0.5) {
+      values.points[0]!.reading = reading;
+      values.points[1]!.reading = 200;
+      expect(
+        toSensorValues(toSensorCurve(values)!).points[0]!.reading,
+      ).toBeCloseTo(reading, 2);
+    }
+  });
+
+  it("describes a curve for a switched output", () => {
+    const level = { value: null, curve: CURVE };
+    expect(describeLevel(level, false, "Bench")).toBe(
+      "Turn on and off with the temperature of Bench",
+    );
+    const range = {
+      minimum: 40,
+      maximum: 100,
+      fit: "clamp",
+      belowMinimum: "off",
+    } as const;
+    expect(describeLevel({ ...level, range }, false, "Bench")).toBe(
+      "Turn on while the curve of the temperature of Bench is at 40% or more",
+    );
+  });
+
+  it("keeps the points for a sensor that measures the same, and replaces them otherwise", () => {
+    const values = toSensorValues(CURVE);
+    const same = withSensor(
+      values,
+      sensorWith({ id: 6, units: { temperature: "°C" } }),
+    );
+    expect(same).toEqual({ ...values, sensorId: 6 });
+
+    const other = withSensor(
+      values,
+      sensorWith({ id: 7, units: { voltage: "V" } }),
+    );
+    expect(other).toMatchObject({ sensorId: 7, readingType: "voltage" });
+    expect(other.points.map(({ reading }) => reading)).toEqual([0, 3]);
+    expect(withReadingType(values, ReadingType.temperature)).toBe(values);
+  });
+
+  it("starts from the first reading type of a sensor, or without one", () => {
+    expect(
+      defaultSensor(sensorWith({ units: { humidity: "%rH" } })),
+    ).toMatchObject({
+      sensorId: 5,
+      readingType: "humidity",
+    });
+    expect(toSensorCurve(defaultSensor(undefined))).toBeNull();
+  });
+
+  it("turns the points into a line that rises or falls", () => {
+    const { points } = toSensorValues({
+      ...CURVE,
+      points: [...CURVE.points, { reading: 40, level: 60, transition: "step" }],
+    });
+    const line = straightPoints(points, ReadingType.temperature, "down");
+    expect(line.map(({ reading, level }) => [reading, level])).toEqual([
+      [20, 100],
+      [40, 0],
+    ]);
+    points.forEach((point) => (point.reading = ""));
+    expect(
+      straightPoints(points, ReadingType.temperature, "up").map(
+        ({ reading }) => reading,
+      ),
+    ).toEqual([24, 30]);
+  });
+
+  it("adds a point on the curve in the widest gap", () => {
+    const values = toSensorValues({
+      ...CURVE,
+      points: [{ reading: 18, level: 0, transition: "step" }, ...CURVE.points],
+    });
+    const { points } = addSensorPoint(values);
+    expect(points.map(({ reading, level }) => [reading, level])).toEqual([
+      [18, 0],
+      [20, 0],
+      [25, 50],
+      [30, 100],
+    ]);
+    values.points[0]!.level = "";
+    expect(addSensorPoint(values)).toBe(values);
+  });
+
+  it("names what is wrong with each point", () => {
+    const { points } = toSensorValues(CURVE);
+    points[0]!.reading = 30;
+    points[1]!.level = "";
+    expect(sensorPointErrors(points)).toEqual([
+      { reading: null, level: null },
+      { reading: "Already used", level: "Enter a level" },
+    ]);
+  });
+
+  it("previews the level below, between and above the points", () => {
+    const range = {
+      minimum: 0,
+      maximum: 60,
+      fit: "clamp",
+      belowMinimum: "raise",
+    } as const;
+    const preview = previewSensorCurve(CURVE, { isPwm: true, range });
+    expect(preview[0]).toEqual({ reading: 19, curve: 0, output: 0 });
+    expect(preview.find(({ reading }) => reading === 25)).toMatchObject({
+      curve: 50,
+      output: 50,
+    });
+    expect(preview.at(-1)).toMatchObject({ curve: 100, output: 60 });
+    expect(previewSensorCurve(CURVE, { isPwm: false }).at(-1)!.output).toBe(
+      100,
+    );
+  });
+
+  it("only uses a reading that is recent", () => {
+    const now = new Date(2026, 4, 10, 12);
+    const read = (minutesAgo: number, temperature: string | undefined) =>
+      recentReading(
+        sensorWith({
+          lastReading: { temperature },
+          lastReadingTime: new Date(now.getTime() - minutesAgo * 60_000),
+        }),
+        ReadingType.temperature,
+        now,
+      );
+    expect(read(5, "21.5")).toBe(21.5);
+    expect(read(6, "21.5")).toBeNull();
+    expect(read(0, undefined)).toBeNull();
+    expect(recentReading(undefined, ReadingType.temperature, now)).toBeNull();
+  });
+});

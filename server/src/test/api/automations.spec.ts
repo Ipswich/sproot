@@ -1,4 +1,9 @@
-import { CycleCurve, evaluateOutputCurve, SunCurve } from "@sproot/common/automation/OutputCurve";
+import {
+  CycleCurve,
+  evaluateOutputCurve,
+  SensorCurve,
+  SunCurve,
+} from "@sproot/common/automation/OutputCurve";
 import { applyOutputVariation } from "@sproot/common/automation/OutputVariation";
 import { assert } from "chai";
 import { NotificationEpisodeTracker } from "../../automation/notifications/NotificationEpisodeTracker";
@@ -7,6 +12,8 @@ import { delayAsync, validateMiddlewareValues, validationDetail } from "../utils
 import { app, server } from "../setup";
 import { DI_KEYS } from "../../utils/DependencyInjectionConstants";
 import { AutomationService } from "../../automation/AutomationService";
+import { ReadingType } from "@sproot/common/sensors/ReadingType";
+import { SensorList } from "../../sensors/list/SensorList";
 
 describe("API Tests", function () {
   this.timeout(5000);
@@ -1113,6 +1120,69 @@ describe("API Tests", function () {
       const action = await request(server).get(`/api/v2/output-actions/${actionId}`).expect(200);
       assert.deepEqual(action.body.content.data.curve, curve);
       await waitForValueAsync(() => evaluateOutputCurve(curve, new Date()));
+    });
+
+    describe("following a sensor", () => {
+      const curve: SensorCurve = {
+        input: "sensor",
+        sensorId: 4,
+        readingType: ReadingType.voltage,
+        points: [
+          { reading: 1, level: 0, transition: "linear" },
+          { reading: 3, level: 100, transition: "linear" },
+        ],
+        fallbackLevel: 12,
+      };
+
+      it("drives the output with the reading, and with the fallback level when it is old", async () => {
+        const sensor = (app.get(DI_KEYS.SensorList) as SensorList).sensors[4]!;
+        const { lastReading, lastReadingTime } = sensor;
+        try {
+          sensor.lastReading = { ...lastReading, [ReadingType.voltage]: "2.5" };
+          sensor.lastReadingTime = new Date();
+          const actionId = await createActionAsync({ curve });
+          await request(server)
+            .post(`/api/v2/automations/${automationId}/conditions/time`)
+            .send({ groupType: "allOf", startTime: null, endTime: null })
+            .expect(201);
+
+          const action = await request(server)
+            .get(`/api/v2/output-actions/${actionId}`)
+            .expect(200);
+          assert.deepEqual(action.body.content.data.curve, curve);
+          await waitForValueAsync(75);
+
+          sensor.lastReadingTime = new Date(Date.now() - 10 * 60 * 1000);
+          await waitForValueAsync(12);
+        } finally {
+          sensor.lastReading = lastReading;
+          sensor.lastReadingTime = lastReadingTime;
+        }
+      });
+
+      it("rejects a sensor that does not exist or measures something else", async () => {
+        const actionId = await createActionAsync({ curve });
+        for (const [changes, detail] of [
+          [{ sensorId: 2000000 }, "Curve sensor 2000000 not found."],
+          [{ readingType: ReadingType.humidity }, "Curve sensor 4 does not measure humidity."],
+          [
+            { points: [curve.points[0], curve.points[0]] },
+            "Curve point 2: another point is already at 1.",
+          ],
+        ] as const) {
+          const body = { curve: { ...curve, ...changes } };
+          const created = await request(server)
+            .post("/api/v2/output-actions")
+            .send({ automationId, outputId: 5, precedence: "Normal", ...body })
+            .expect(400);
+          assert.deepEqual(created.body.error.details, [detail]);
+          const updated = await request(server)
+            .patch(`/api/v2/output-actions/${actionId}`)
+            .send(body)
+            .expect(400);
+          assert.deepEqual(updated.body.error.details, [detail]);
+        }
+      });
     });
 
     it("rejects a sun curve that is invalid, or needs a location when there is none", async () => {

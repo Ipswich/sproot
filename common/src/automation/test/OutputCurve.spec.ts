@@ -1,14 +1,17 @@
 import { assert } from "chai";
+import { ReadingType } from "../../sensors/ReadingType";
 import {
   CURVE_TRANSITIONS,
   curveEvents,
   CurveTransition,
   evaluateOutputCurve,
   evaluateOutputCurveAt,
+  evaluateSensorCurve,
   parseOutputCurve,
   TimeOfDayCurve,
   CycleCurve,
   SunCurve,
+  SensorCurve,
   pointSecondsOfDay,
   secondsOfCycle,
 } from "../OutputCurve";
@@ -337,7 +340,7 @@ describe("OutputCurve", () => {
       const point = { time: "06:00", level: 1, transition: "step" };
       for (const points of [undefined, [], [point], Array(25).fill(point)]) {
         assert.deepEqual(parseOutputCurve({ input: "moon", points }).errors, [
-          "Curve input must be one of: timeOfDay, cycle, sun.",
+          "Curve input must be one of: timeOfDay, cycle, sun, sensor.",
           "Curve must have 2 to 24 points.",
         ]);
       }
@@ -362,6 +365,79 @@ describe("OutputCurve", () => {
         "Curve point 3: another point is already at 06:00.",
         "Curve point 3: level must be a whole number from 0 to 100.",
         "Curve point 4 must be an object.",
+      ]);
+    });
+  });
+
+  describe("sensor", () => {
+    const COOLING: SensorCurve = {
+      input: "sensor",
+      sensorId: 1,
+      readingType: ReadingType.temperature,
+      points: [
+        { reading: 24, level: 0, transition: "linear" },
+        { reading: 29, level: 100, transition: "linear" },
+      ],
+      fallbackLevel: 50,
+    };
+
+    it("moves between its points, and holds the level beyond them", () => {
+      for (const [reading, level] of [
+        [-10, 0],
+        [24, 0],
+        [25, 20],
+        [26.5, 50],
+        [29, 100],
+        [60, 100],
+      ] as const) {
+        assert.equal(evaluateSensorCurve(COOLING, reading), level, `at ${reading}`);
+      }
+    });
+
+    it("follows transitions, falling levels and points out of order", () => {
+      const heating: SensorCurve = {
+        ...COOLING,
+        points: [
+          { reading: 20, level: 0, transition: "linear" },
+          { reading: -5, level: 100, transition: "step" },
+          { reading: 10, level: 40, transition: "linear" },
+        ],
+      };
+      assert.equal(evaluateSensorCurve(heating, 9.9), 100);
+      assert.equal(evaluateSensorCurve(heating, 10), 40);
+      assert.equal(evaluateSensorCurve(heating, 15), 20);
+      assert.equal(evaluateSensorCurve(heating, 20), 0);
+    });
+
+    it("parses a curve, in the order of its readings", () => {
+      const { curve } = parseOutputCurve({
+        ...COOLING,
+        points: [...COOLING.points].reverse(),
+        extra: true,
+      });
+      assert.deepEqual(curve, COOLING);
+      assert.deepEqual(curveEvents(COOLING), []);
+    });
+
+    it("names every problem", () => {
+      const { curve, errors } = parseOutputCurve({
+        input: "sensor",
+        sensorId: "1",
+        readingType: "mood",
+        points: [
+          { reading: "24", level: 0, transition: "linear" },
+          { reading: 25, level: 0, transition: "linear" },
+          { reading: 25, level: 101, transition: "linear" },
+        ],
+      });
+      assert.isNull(curve);
+      assert.deepEqual(errors, [
+        "Curve sensorId must be the id of a sensor.",
+        "Curve readingType must be one of: temperature, humidity, pressure, moisture, voltage.",
+        "Curve fallbackLevel must be a whole number from 0 to 100.",
+        "Curve point 1: reading must be a number.",
+        "Curve point 3: another point is already at 25.",
+        "Curve point 3: level must be a whole number from 0 to 100.",
       ]);
     });
   });

@@ -6769,7 +6769,14 @@ paths:
                   nullable: true
                 kind:
                   type: string
-                  enum: ["triggered", "renotify", "resolved", "data_unavailable", "data_restored"]
+                  enum:
+                    [
+                      "triggered",
+                      "renotify",
+                      "resolved",
+                      "data_unavailable",
+                      "data_restored",
+                    ]
                   default: "triggered"
       responses:
         200:
@@ -8233,7 +8240,17 @@ paths:
           required: false
           schema:
             type: string
-            enum: ["pending", "sending", "sent", "failed", "expired", "superseded", "suppressed", "cancelled"]
+            enum:
+              [
+                "pending",
+                "sending",
+                "sent",
+                "failed",
+                "expired",
+                "superseded",
+                "suppressed",
+                "cancelled",
+              ]
         - in: query
           name: limit
           required: false
@@ -10348,7 +10365,7 @@ paths:
               description: "Indicates that the content is a file attachment."
               schema:
                 type: string
-                example: 'attachment; filename=timelapse_2026-03-01_2026-03-31.mp4'
+                example: "attachment; filename=timelapse_2026-03-01_2026-03-31.mp4"
           content:
             video/mp4:
               schema:
@@ -11364,7 +11381,7 @@ paths:
                               example:
                                 - "Failed to add journal entry tag to database."
                                 - "Database connection failed."
-  
+
   /api/v2/tags/entries/{tagId}:
     patch:
       x-minimum-role: operator
@@ -11818,7 +11835,7 @@ paths:
                               example:
                                 - "Failed to add journal to database."
                                 - "Database connection failed."
-  
+
   /api/v2/journals/{journalId}:
     parameters:
       - in: path
@@ -12289,7 +12306,7 @@ paths:
                 allOf:
                   - $ref: "#/components/schemas/ErrorResponse"
                   - properties:
-                      statusCode: 
+                      statusCode:
                         example: 404
                       error:
                         properties:
@@ -12463,7 +12480,6 @@ paths:
                                 - "Failed to remove tag from journal in database."
                                 - "Database connection failed."
 
-  
   /api/v2/journals/{journalId}/entries:
     get:
       x-minimum-role: viewer
@@ -12517,7 +12533,7 @@ paths:
                                   type: array
                                   items:
                                     $ref: "#/components/schemas/SDBJournalEntryTag"
-        
+
         401:
           headers:
             X-Request-Id:
@@ -12723,7 +12739,7 @@ paths:
                               example:
                                 - "Failed to add journal entry to database."
                                 - "Database connection failed."
-  
+
   /api/v2/entries/{entryId}:
     get:
       x-minimum-role: viewer
@@ -13387,8 +13403,8 @@ paths:
                           url:
                             example: "/api/v2/entries/-1/tags/1"
                           details:
-                             items:
-                               example: "Journal entry tag with ID -1 not found in journal entry with ID 1."
+                            items:
+                              example: "Journal entry tag with ID -1 not found in journal entry with ID 1."
 
   /api/v2/settings:
     get:
@@ -13416,7 +13432,7 @@ paths:
                       content:
                         properties:
                           data:
-                             $ref: "#/components/schemas/SettingsSchema"
+                            $ref: "#/components/schemas/SettingsSchema"
         403:
           $ref: "#/components/responses/Forbidden"
         503:
@@ -13474,9 +13490,9 @@ paths:
                       statusCode:
                         example: 200
                       content:
-                       properties:
-                           data:
-                             $ref: "#/components/schemas/SettingsSchema"
+                        properties:
+                          data:
+                            $ref: "#/components/schemas/SettingsSchema"
         400:
           headers:
             X-Request-Id:
@@ -14144,6 +14160,7 @@ components:
         - $ref: "#/components/schemas/TimeOfDayCurve"
         - $ref: "#/components/schemas/CycleCurve"
         - $ref: "#/components/schemas/SunCurve"
+        - $ref: "#/components/schemas/SensorCurve"
 
     TimeOfDayCurve:
       description: >
@@ -14281,6 +14298,77 @@ components:
                   - "easeIn"
                 example: "easeOut"
 
+    SensorCurve:
+      description: >
+        A level that follows the readings of a sensor. It stays at the level of the first point below it,
+        and at that of the last point above it. When no reading arrives, the last one is used for 5
+        minutes and `fallbackLevel` after that.
+      type: object
+      required:
+        - "input"
+        - "sensorId"
+        - "readingType"
+        - "points"
+        - "fallbackLevel"
+      properties:
+        input:
+          type: string
+          enum:
+            - "sensor"
+          example: "sensor"
+        sensorId:
+          type: integer
+          minimum: 1
+          description: "A sensor that measures `readingType`."
+          example: 1
+        readingType:
+          type: string
+          enum:
+            - "temperature"
+            - "humidity"
+            - "pressure"
+            - "moisture"
+            - "voltage"
+          example: "temperature"
+        fallbackLevel:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: >
+            The level while the sensor has no recent reading. The variation and range do not change it.
+          example: 50
+        points:
+          type: array
+          minItems: 2
+          maxItems: 24
+          items:
+            type: object
+            required:
+              - "reading"
+              - "level"
+              - "transition"
+            properties:
+              reading:
+                type: number
+                description: >
+                  The reading at which the curve is at `level`, in the sensor's own units: °C for a
+                  temperature. Each point needs a different one.
+                example: 24
+              level:
+                type: integer
+                minimum: 0
+                maximum: 100
+                example: 0
+              transition:
+                type: string
+                description: "How the level changes between this reading and that of the next point."
+                enum:
+                  - "step"
+                  - "linear"
+                  - "smooth"
+                  - "easeOut"
+                  - "easeIn"
+                example: "linear"
     SunCurve:
       description: >
         A level that follows how strongly the sun shines on level ground at a latitude, from 0 while it is
@@ -14830,7 +14918,16 @@ components:
           example: "Bench temperature"
         group:
           type: string
-          enum: ["message", "episode", "conditions", "trigger", "resolve", "sensors", "outputs"]
+          enum:
+            [
+              "message",
+              "episode",
+              "conditions",
+              "trigger",
+              "resolve",
+              "sensors",
+              "outputs",
+            ]
           example: "sensors"
         description:
           type: string
@@ -14857,7 +14954,15 @@ components:
           example: 12
         kind:
           type: string
-          enum: ["triggered", "resolved", "renotify", "data_unavailable", "data_restored", "rate_limited"]
+          enum:
+            [
+              "triggered",
+              "resolved",
+              "renotify",
+              "data_unavailable",
+              "data_restored",
+              "rate_limited",
+            ]
           example: "triggered"
         title:
           type: string
@@ -14876,7 +14981,17 @@ components:
             suppressed was over the destination's hourly cap; expired waited longer than
             notifications.max_delivery_age; cancelled had its destination disabled or deleted before
             it was sent.
-          enum: ["pending", "sending", "sent", "failed", "expired", "superseded", "suppressed", "cancelled"]
+          enum:
+            [
+              "pending",
+              "sending",
+              "sent",
+              "failed",
+              "expired",
+              "superseded",
+              "suppressed",
+              "cancelled",
+            ]
           example: "sent"
         attempts:
           type: integer
@@ -15564,7 +15679,7 @@ components:
         name:
           type: string
           example: "Living Room"
-    
+
     SDBJournalTag:
       description: >
         A journal tag object that is stored in the database. Contains all the information needed to 
@@ -15583,7 +15698,7 @@ components:
         color:
           type: string
           example: "#0000ff"
-    
+
     SDBJournalEntryTag:
       description: >
         A journal entry tag object that is stored in the database. Contains all the information needed to 
@@ -15602,7 +15717,7 @@ components:
         color:
           type: string
           example: "#0000ff"
-    
+
     SDBJournal:
       description: >
         A journal object that is stored in the database. Contains all the information needed to 
@@ -15652,7 +15767,7 @@ components:
           type: string
           format: date-time
           example: "2021-12-31T23:59:59.000Z"
-    
+
     SDBJournalEntry:
       description: >
         A journal entry object that is stored in the database. Contains all the information needed to 
@@ -15697,7 +15812,7 @@ components:
         - $ref: "#/components/schemas/SDBJournalEntry"
       required:
         - "content"
-      
+
     ReadingTypes:
       description: >
         An obejct of active sensor reading types and their units.

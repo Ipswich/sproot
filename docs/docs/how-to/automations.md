@@ -224,6 +224,7 @@ You can add or remove actions by expanding the `Actions` accordion to reveal you
   - `Daily` changes the level over the day. See [Daily Curves](#daily-curves).
   - `Repeating` runs through a curve again and again. See [Repeating Curves](#repeating-curves).
   - `Sun` follows how strongly the sun shines. See [Following the Sun](#following-the-sun).
+  - `Sensor` follows the readings of a sensor. See [Following a Sensor](#following-a-sensor).
   - Output actions also utilize "precedence".
     - Precedence has three levels, `Normal`, `High`, and `Emergency`. The action with the highest precedence will take effect.
     - When two output actions with the same precedence give an output conflicting instructions, neither action will take effect, and the output [keeps its current value](#conflicts). Agreeing instructions will take effect.
@@ -287,6 +288,16 @@ Pick `Sun` to have an output follow the sun itself. It rises, peaks and sets lik
 Use `Minimum` and `Maximum` to fit it to your light: `Scale to the range` with a maximum of 60% keeps the shape and peaks at 60%.
 
 This is the sun on a clear day. Add [random events](#random-variation) if you'd like some clouds.
+
+#### Following a Sensor
+
+Pick `Sensor` to have an output follow a reading, for example a fan that speeds up as it gets warmer. Choose the sensor and what it measures, then set the level at two or more readings. With 0% at 75°F and 100% at 85°F, the fan runs at 50% at 80°F. Below the first point and above the last one the level stays the same.
+
+`More when higher` and `More when lower` give you a straight line between your lowest and highest reading. Use `More when lower` for a heater. The chart shows the level at each reading, and where the sensor is now.
+
+An output that doesn't support PWM turns on and off at the level you set in `Turns on at`. If the reading hovers around that point, the output's automation timeout keeps it from switching too often.
+
+Sensors can fail, so decide what should happen then. When no reading arrives, the output follows the last one for 5 minutes. After that it goes to `Level without a reading`, exactly as you set it, until the sensor is back. The same happens if you delete the sensor. Pick a level that is safe for hours: usually off for a heater, and some airflow for a fan. An output with a long automation timeout can take that much longer to get there.
 
 #### Random Variation
 

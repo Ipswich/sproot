@@ -542,6 +542,21 @@ describe("AutomationService", () => {
       return sensorList;
     };
 
+    it("lets output actions read the sensors", async () => {
+      const sensorList = sinon.createStubInstance(SensorList);
+      const now = new Date();
+      sinon.stub(sensorList, "sensors").get(() => ({
+        5: { lastReading: { [ReadingType.temperature]: "30.5" }, lastReadingTime: now },
+      }));
+      const service = await createServiceAsync(sensorList);
+
+      const { payload } = await captureNextTriggeredEvent(() =>
+        service.evaluateAllAutomationsAsync(now),
+      );
+      assert.equal(payload.readSensor?.(5, ReadingType.temperature), 30.5);
+      assert.isUndefined(payload.readSensor?.(6, ReadingType.temperature));
+    });
+
     it("records the conditions of an automation when it becomes met and unmet", async () => {
       let temperature = "30";
       const service = await createServiceAsync(createSensorList(() => temperature));
