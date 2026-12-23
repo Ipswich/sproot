@@ -9,12 +9,17 @@ import {
   applyOutputRange,
   type OutputRange,
 } from "@sproot/common/automation/OutputRange";
+import {
+  applyOutputVariation,
+  type OutputVariation,
+} from "@sproot/common/automation/OutputVariation";
 import type { EventTimes } from "@sproot/common/automation/TimeConditionTimePoints";
 import { useMemo, useState } from "react";
 import { formatTimeOfDay } from "../../common/timeExpression";
 import {
   describeMinutes,
   describeValue,
+  isFasterThanTimeout,
   previewCurve,
 } from "./outputLevelForm";
 
@@ -25,6 +30,9 @@ const OUTPUT_COLOR = "var(--mantine-color-teal-6)";
 
 interface CurvePreviewProps {
   curve: OutputCurve;
+  /** What to call the curve when the output leaves it. */
+  curveLabel?: string;
+  variation: OutputVariation | null;
   range: OutputRange | null;
   isPwm: boolean;
   timeoutSeconds: number;
@@ -35,6 +43,8 @@ interface CurvePreviewProps {
 /** What a curve does to an output over 24 hours, with the current time and value. */
 export default function CurvePreview({
   curve,
+  curveLabel = "Curve",
+  variation,
   range,
   isPwm,
   timeoutSeconds,
@@ -43,9 +53,26 @@ export default function CurvePreview({
   const [now, setNow] = useState(() => new Date());
   useInterval(() => setNow(new Date()), 30000, { autoInvoke: true });
 
+  const today = new Date(now).setHours(0, 0, 0, 0);
   const data = useMemo(
-    () => previewCurve(curve, { isPwm, range, timeoutSeconds, eventTimes }),
-    [curve, isPwm, range, timeoutSeconds, eventTimes],
+    () =>
+      previewCurve(curve, {
+        isPwm,
+        range,
+        variation,
+        day: new Date(today),
+        timeoutSeconds,
+        eventTimes,
+      }),
+    [curve, isPwm, range, variation, today, timeoutSeconds, eventTimes],
+  );
+  const levelNow = applyOutputRange(
+    applyOutputVariation(
+      evaluateOutputCurve(curve, now, eventTimes ?? {}),
+      variation,
+      now,
+    ),
+    range,
   );
   const movesInSteps =
     isPwm && data.some(({ requested, output }) => requested !== output);
@@ -56,7 +83,7 @@ export default function CurvePreview({
       ? [
           {
             name: "curve",
-            label: "Curve",
+            label: curveLabel,
             color: CURVE_COLOR,
             strokeDasharray: "4 4",
           },
@@ -75,7 +102,7 @@ export default function CurvePreview({
       <Group style={{ columnGap: 16, rowGap: 0 }}>
         <SeriesKey
           color={NOW_COLOR}
-          label={`Now, at ${formatTimeOfDay(now)}: ${describeValue(applyOutputRange(evaluateOutputCurve(curve, now, eventTimes ?? {}), range), isPwm)}`}
+          label={`Now, at ${formatTimeOfDay(now)}: ${describeValue(levelNow, isPwm)}`}
         />
         {leavesCurve
           ? series.map(({ name, label, color }) => (
@@ -136,7 +163,16 @@ export default function CurvePreview({
         {movesInSteps
           ? " The output moves in steps because of its automation timeout."
           : null}
+        {variation
+          ? " It shows today: the random changes are different every day."
+          : null}
       </Text>
+      {variation && isFasterThanTimeout(variation, timeoutSeconds) ? (
+        <Text size="xs" c="orange">
+          Some random changes are shorter than this output's automation timeout,
+          so it can miss them or hold them for longer.
+        </Text>
+      ) : null}
     </Stack>
   );
 }

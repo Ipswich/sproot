@@ -52,7 +52,7 @@ function renderWidget(outputs: IOutputBase[] = [DIMMER, PUMP, DIMMER_CHANNEL]) {
         {
           method: "POST",
           path: "/output-actions",
-          body: { automationId: 7, range: null, ...action },
+          body: { automationId: 7, range: null, variation: null, ...action },
         },
       ]);
     },
@@ -109,6 +109,28 @@ describe("AddActionWidget", () => {
     expect(api.changes()[0]?.body).toMatchObject({
       range: { minimum: 0, maximum: 60, fit: "clamp", belowMinimum: "raise" },
     });
+  });
+
+  it("varies a fixed level within limits, with a preview", async () => {
+    const { api, user, save, onSaved } = renderWidget();
+    expect(screen.queryByRole("textbox", { name: "Maximum" })).toBeNull();
+    await user.click(screen.getByRole("switch", { name: "Random drift" }));
+    setNumber("Maximum", "55");
+    expect(screen.getByText(/^Now, at/)).toBeVisible();
+    await save();
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+    expect(api.changes()[0]?.body).toMatchObject({
+      value: 50,
+      range: { minimum: 0, maximum: 55 },
+      variation: { drift: { amount: 10, everyMinutes: 30 } },
+    });
+  });
+
+  it("offers no random changes for a switched output at a fixed level", async () => {
+    const { user } = renderWidget();
+    await chooseOption(user, "Output", "Pump");
+    expect(screen.queryByRole("switch", { name: "Random drift" })).toBeNull();
   });
 
   it("does not save a curve with a mistake", async () => {

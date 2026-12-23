@@ -43,6 +43,7 @@ function ActionLabel({
           data={previewCurve(outputAction.curve, {
             isPwm: output.isPwm,
             range: outputAction.range,
+            variation: outputAction.variation,
             eventTimes,
           }).map(({ output }) => output)}
           curveType="linear"

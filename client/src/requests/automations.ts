@@ -18,6 +18,7 @@ import { SDBNotificationAction } from "@sproot/database/SDBNotificationAction";
 import type { OutputActionPrecedence } from "@sproot/common/automation/OutputActionPrecedence";
 import type { OutputCurve } from "@sproot/common/automation/OutputCurve";
 import type { OutputRange } from "@sproot/common/automation/OutputRange";
+import type { OutputVariation } from "@sproot/common/automation/OutputVariation";
 import { requestAsync } from "./api";
 
 export async function getAutomationsAsync(): Promise<IAutomation[]> {
@@ -287,9 +288,10 @@ export async function getOutputActionsByAutomationIdAsync(
   );
 }
 
-/** What an output action sets its output to. A null range means no limits. */
+/** What an output action sets its output to. A null range means no limits, and a null variation no random changes. */
 export type OutputLevel = ({ value: number } | { curve: OutputCurve }) & {
   range: OutputRange | null;
+  variation: OutputVariation | null;
 };
 
 export async function addOutputActionAsync(

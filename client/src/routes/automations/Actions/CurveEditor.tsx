@@ -19,10 +19,12 @@ import { useEventTimes } from "../../common/useSolarLunarTimes";
 import CurvePreview from "./CurvePreview";
 import PointTimeField from "./PointTimeField";
 import RangeFields from "./RangeFields";
+import VariationFields from "./VariationFields";
 import {
   addPoint,
   canRemovePoint,
   isRangeValid,
+  isVariationValid,
   CURVE_PRESET_LABELS,
   describeEventToday,
   peakOf,
@@ -30,9 +32,11 @@ import {
   presetPoints,
   toCurve,
   toRange,
+  toVariation,
   type CurvePointValues,
   type CurvePreset,
   type RangeValues,
+  type VariationValues,
 } from "./outputLevelForm";
 
 const TRANSITION_OPTIONS: { value: CurveTransition; label: string }[] = [
@@ -48,21 +52,26 @@ interface CurveEditorProps {
   onChange: (points: CurvePointValues[]) => void;
   range: RangeValues;
   onRangeChange: (range: RangeValues) => void;
+  variation: VariationValues;
+  onVariationChange: (variation: VariationValues) => void;
   isPwm: boolean;
   timeoutSeconds: number;
 }
 
-/** Edits the points and range of a daily curve, next to a preview of the day. */
+/** Edits the points, random changes and range of a daily curve, next to a preview of the day. */
 export default function CurveEditor({
   points,
   onChange,
   range,
   onRangeChange,
+  variation,
+  onVariationChange,
   isPwm,
   timeoutSeconds,
 }: CurveEditorProps) {
   const curve = useMemo(() => toCurve(points), [points]);
   const outputRange = useMemo(() => toRange(range, isPwm), [range, isPwm]);
+  const outputVariation = useMemo(() => toVariation(variation), [variation]);
   const errors = pointErrors(points);
   const eventTimes = useEventTimes();
   const eventsToday = points.map((point) =>
@@ -103,9 +112,10 @@ export default function CurveEditor({
         </Text>
       ) : null}
 
-      {curve && isRangeValid(range) ? (
+      {curve && isRangeValid(range) && isVariationValid(variation) ? (
         <CurvePreview
           curve={curve}
+          variation={outputVariation}
           range={outputRange}
           isPwm={isPwm}
           timeoutSeconds={timeoutSeconds}
@@ -205,6 +215,7 @@ export default function CurveEditor({
         Add point
       </Button>
 
+      <VariationFields variation={variation} onChange={onVariationChange} />
       <RangeFields range={range} onChange={onRangeChange} isPwm={isPwm} />
     </Stack>
   );

@@ -22,7 +22,7 @@ const SCALED_ZERO_OPTIONS: { value: BelowMinimumRule; label: string }[] = [
   { value: "hold", label: "Minimum" },
 ];
 
-const FIELD_STYLE = { flex: "1 1 120px" };
+const FIELD_STYLE = { flex: "1 1 100px" };
 const PERCENT_INPUT = {
   max: 100,
   clampBehavior: "strict",
@@ -36,13 +36,15 @@ interface RangeFieldsProps {
   range: RangeValues;
   onChange: (range: RangeValues) => void;
   isPwm: boolean;
+  fitLabel?: string;
 }
 
-/** Edits the limits on a curve's level, or the level that turns on an output that is not PWM. */
+/** Edits the limits on a level, or the level that turns on an output that is not PWM. */
 export default function RangeFields({
   range,
   onChange,
   isPwm,
+  fitLabel = "Fit the curve",
 }: RangeFieldsProps) {
   const errors = rangeErrors(range);
   const update = (changes: Partial<RangeValues>) =>
@@ -88,7 +90,7 @@ export default function RangeFields({
       />
       {isLimited ? (
         <Select
-          label="Fit the curve"
+          label={fitLabel}
           style={{ flex: "1 1 200px" }}
           allowDeselect={false}
           data={FIT_OPTIONS}

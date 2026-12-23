@@ -1,3 +1,4 @@
+import { applyOutputVariation } from "@sproot/common/automation/OutputVariation";
 import { assert } from "chai";
 import { NotificationEpisodeTracker } from "../../automation/notifications/NotificationEpisodeTracker";
 import request from "supertest";
@@ -946,17 +947,18 @@ describe("API Tests", function () {
       return response.body.content.data.id;
     };
 
-    const waitForValueAsync = async (value: number) => {
+    const waitForValueAsync = async (expected: number | (() => number)) => {
       const automationService = app.get(DI_KEYS.AutomationService) as AutomationService;
       for (let attempt = 0; attempt < 30; attempt++) {
         await automationService.evaluateAllAutomationsAsync(new Date());
+        const value = typeof expected === "number" ? expected : expected();
         const output = await request(server).get("/api/v2/outputs/5").expect(200);
         if (output.body.content.data[0].state.automatic.value === value) {
           return;
         }
         await delayAsync(100);
       }
-      assert.fail(`Output did not reach ${value}`);
+      assert.fail(`Output did not reach ${typeof expected === "number" ? expected : expected()}`);
     };
 
     it("drives the output with a curve, and with the new level after an update", async () => {
@@ -1071,6 +1073,61 @@ describe("API Tests", function () {
         curve: curveAt(30),
         range: null,
       });
+    });
+
+    it("varies the output as the action's seed and the time decide", async () => {
+      const variation = { seed: 7, drift: { amount: 40, everyMinutes: 1440 } };
+      await createActionAsync({ value: 50, variation });
+      await request(server)
+        .post(`/api/v2/automations/${automationId}/conditions/time`)
+        .send({ groupType: "allOf", startTime: null, endTime: null })
+        .expect(201);
+
+      await waitForValueAsync(() => applyOutputVariation(50, variation, new Date()));
+    });
+
+    it("stores a variation, keeps it when it is left out, and removes it with null", async () => {
+      const variation = {
+        seed: 7,
+        drift: { amount: 10, everyMinutes: 30 },
+        events: { change: -60, everyMinutes: 60, minMinutes: 5, maxMinutes: 15 },
+      };
+      const actionId = await createActionAsync({ curve: curveAt(20), variation });
+      const updateAsync = async (changes: object) => {
+        await request(server).patch(`/api/v2/output-actions/${actionId}`).send(changes).expect(200);
+        const response = await request(server)
+          .get(`/api/v2/output-actions/${actionId}`)
+          .expect(200);
+        return response.body.content.data.variation;
+      };
+
+      assert.deepEqual(await updateAsync({ value: 30 }), variation);
+      const { seed, ...unseeded } = await updateAsync({ variation: { drift: variation.drift } });
+      assert.deepEqual(unseeded, { drift: variation.drift });
+      assert.isNumber(seed);
+      assert.isNull(await updateAsync({ variation: null }));
+    });
+
+    it("rejects an invalid variation on create and update", async () => {
+      const actionId = await createActionAsync({ value: 10 });
+      const variation = {
+        events: { change: -60, everyMinutes: 10, minMinutes: 5, maxMinutes: 15 },
+      };
+      const responses = [
+        await request(server)
+          .post("/api/v2/output-actions")
+          .send({ automationId, outputId: 5, precedence: "Normal", value: 10, variation })
+          .expect(400),
+        await request(server)
+          .patch(`/api/v2/output-actions/${actionId}`)
+          .send({ variation })
+          .expect(400),
+      ];
+      for (const response of responses) {
+        assert.deepEqual(response.body.error.details, [
+          "Variation events maxMinutes cannot be above everyMinutes.",
+        ]);
+      }
     });
 
     it("rejects an invalid range on create and update", async () => {

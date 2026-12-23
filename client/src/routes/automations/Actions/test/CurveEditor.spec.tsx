@@ -11,6 +11,7 @@ import {
   presetPoints,
   toCurve,
   toRange,
+  toVariation,
 } from "../outputLevelForm";
 
 const LOCATION = { "system.latitude": "45.5", "system.longitude": "-122.6" };
@@ -23,18 +24,22 @@ function renderEditor({
 } = {}) {
   stubApi({ "GET /settings": settings });
   let points = initialPoints;
-  let range = defaultLevel(isPwm).range;
+  let { range, variation } = defaultLevel(isPwm);
   function Harness() {
     const [value, setValue] = useState(points);
     points = value;
     const [rangeValue, setRange] = useState(range);
     range = rangeValue;
+    const [variationValue, setVariation] = useState(variation);
+    variation = variationValue;
     return (
       <CurveEditor
         points={value}
         onChange={setValue}
         range={rangeValue}
         onRangeChange={setRange}
+        variation={variationValue}
+        onVariationChange={setVariation}
         isPwm={isPwm}
         timeoutSeconds={timeoutSeconds}
       />
@@ -53,6 +58,7 @@ function renderEditor({
         target: { value },
       }),
     range: () => toRange(range, isPwm),
+    variation: () => toVariation(variation),
     curve: () =>
       toCurve(points)?.points.map(({ time, level, transition }) => [
         time,
@@ -134,6 +140,35 @@ describe("CurveEditor", () => {
     vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 4, 10, 9, 0) });
     renderEditor({ isPwm });
     expect(screen.getByText(text)).toBeVisible();
+  });
+
+  it("adds random drift and events to a curve", async () => {
+    const { user, variation } = renderEditor({ timeoutSeconds: 600 });
+    expect(variation()).toBeNull();
+    await user.click(screen.getByRole("switch", { name: "Random drift" }));
+    setNumber("Drift by up to", "20");
+    expect(variation()).toMatchObject({
+      drift: { amount: 20, everyMinutes: 30 },
+    });
+    expect(variation()).not.toHaveProperty("events");
+    expect(screen.queryByText(/shorter than this output/)).toBeNull();
+
+    await user.click(screen.getByRole("switch", { name: "Random events" }));
+    await chooseOption(user, "Events go", "Higher, like gusts");
+    setNumber("By up to", "40");
+    expect(variation()?.events).toEqual({
+      change: 40,
+      everyMinutes: 60,
+      minMinutes: 5,
+      maxMinutes: 15,
+    });
+    expect(screen.getByText(/the random changes are different/)).toBeVisible();
+    expect(screen.getByText(/shorter than this output/)).toBeVisible();
+
+    setNumber("Longest", "4");
+    expect(screen.getByText("Must be the shortest or more")).toBeVisible();
+    expect(screen.getByText(/^Complete the fields/)).toBeVisible();
+    expect(variation()).toBeNull();
   });
 
   it("moves a point to an event with an offset, and back", async () => {

@@ -2,6 +2,7 @@ import { OutputActionPrecedence } from "@sproot/common/automation/OutputActionPr
 import { evaluateOutputCurve, OutputCurve } from "@sproot/common/automation/OutputCurve";
 import type { EventTimes } from "@sproot/common/automation/TimeConditionTimePoints";
 import { applyOutputRange, OutputRange } from "@sproot/common/automation/OutputRange";
+import { applyOutputVariation, OutputVariation } from "@sproot/common/automation/OutputVariation";
 
 /**
  * Maps an automation to an output and the value to set, which is either fixed or follows a curve.
@@ -13,6 +14,7 @@ export class OutputAction {
   value: number | null;
   curve: OutputCurve | null;
   range: OutputRange | null;
+  variation: OutputVariation | null;
   precedence: OutputActionPrecedence;
   automationName: string | undefined;
 
@@ -23,6 +25,7 @@ export class OutputAction {
     value: number | null;
     curve?: OutputCurve | null;
     range?: OutputRange | null;
+    variation?: OutputVariation | null;
     precedence: OutputActionPrecedence;
     automationName?: string;
   }) {
@@ -32,14 +35,20 @@ export class OutputAction {
     this.value = data.value;
     this.curve = data.curve ?? null;
     this.range = data.range ?? null;
+    this.variation = data.variation ?? null;
     this.precedence = data.precedence;
     this.automationName = data.automationName;
   }
 
-  /** The value this action asks for at `now`, within its range. `eventTimes` are those of the same day. */
+  /** Whether the value changes without anything else changing. */
+  get movesByItself(): boolean {
+    return this.curve != null || this.variation != null;
+  }
+
+  /** The value this action asks for at `now`, varied and then kept within its range. `eventTimes` are those of the same day. */
   valueAt(now: Date, eventTimes?: EventTimes): number {
     const level =
       this.curve != null ? evaluateOutputCurve(this.curve, now, eventTimes) : (this.value ?? 0);
-    return applyOutputRange(level, this.range);
+    return applyOutputRange(applyOutputVariation(level, this.variation, now), this.range);
   }
 }

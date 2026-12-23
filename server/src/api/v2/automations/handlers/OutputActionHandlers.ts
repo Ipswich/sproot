@@ -10,6 +10,7 @@ import {
 } from "@sproot/common/automation/OutputActionPrecedence";
 import { curveEvents, parseOutputCurve } from "@sproot/common/automation/OutputCurve";
 import { OutputRange, parseOutputRange } from "@sproot/common/automation/OutputRange";
+import { OutputVariation, parseOutputVariation } from "@sproot/common/automation/OutputVariation";
 import { SDBOutputAction } from "@sproot/common/database/SDBOutputAction";
 
 const INVALID_PRECEDENCE = "Precedence must be one of: Normal, High, Emergency.";
@@ -184,6 +185,8 @@ export async function addAsync(
   }
   const { range = null, errors: rangeErrors } = parseRange(request.body);
   invalidFields.push(...rangeErrors);
+  const { variation = null, errors: variationErrors } = parseVariation(request.body);
+  invalidFields.push(...variationErrors);
   if (!isOutputActionPrecedence(precedence)) {
     invalidFields.push(INVALID_PRECEDENCE);
   }
@@ -221,6 +224,7 @@ export async function addAsync(
       precedence as OutputActionPrecedence,
       level.curve,
       range,
+      variation,
     );
     automationResponse = {
       statusCode: 201,
@@ -231,6 +235,7 @@ export async function addAsync(
           automationId: automationId,
           ...level,
           range,
+          variation,
           precedence,
         },
       },
@@ -251,8 +256,8 @@ export async function addAsync(
 }
 
 /**
- * Changes the value or curve, the range, the precedence, or any of them together. Setting a value
- * removes the curve, and the other way around. A range of null removes the range.
+ * Changes the value or curve, the range, the variation, the precedence, or any of them together.
+ * Setting a value removes the curve, and the other way around. A range or variation of null removes it.
  * Possible statusCodes: 200, 400, 401, 404, 503
  */
 export async function updateAsync(
@@ -296,6 +301,12 @@ export async function updateAsync(
       changes.range = range;
     }
 
+    const { variation, errors: variationErrors } = parseVariation(body);
+    errors.push(...variationErrors);
+    if (variation !== undefined) {
+      changes.variation = variation;
+    }
+
     const precedence = body["precedence"];
     if (precedence != null) {
       if (typeof precedence === "string" && isOutputActionPrecedence(precedence)) {
@@ -305,7 +316,7 @@ export async function updateAsync(
       }
     }
     if (errors.length === 0 && Object.keys(changes).length === 0) {
-      errors.push("Provide a value, a curve, a range or a precedence.");
+      errors.push("Provide a value, a curve, a range, a variation or a precedence.");
     }
     if (errors.length > 0) {
       return errorResponse(400, "Bad Request", errors);
@@ -448,4 +459,15 @@ function parseRange(body: Record<string, unknown>): {
   }
   const { range, errors } = parseOutputRange(body["range"]);
   return { range: range ?? undefined, errors };
+}
+
+/** Reads the variation of a request: undefined when it is left out, and null when it is null. */
+function parseVariation(body: Record<string, unknown>): {
+  variation?: OutputVariation | null;
+  errors: string[];
+} {
+  const value = body["variation"];
+  return value == null
+    ? { ...(value === null ? { variation: null } : {}), errors: [] }
+    : parseOutputVariation(value);
 }
