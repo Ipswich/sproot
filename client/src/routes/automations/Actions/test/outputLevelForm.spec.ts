@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   addPoint,
   defaultLevel,
+  describeEventToday,
   describeLevel,
   describeMinutes,
   peakOf,
@@ -11,7 +12,9 @@ import {
   presetPoints,
   previewCurve,
   rangeErrors,
+  toClockPoint,
   toCurve,
+  toEventPoint,
   toLevelValues,
   toOutputLevel,
   toRange,
@@ -44,7 +47,13 @@ const point = (
   time: string,
   level: number | "",
   key = 0,
-): CurvePointValues => ({ key, time, level, transition: "linear" });
+): CurvePointValues => ({
+  key,
+  time,
+  offsetMinutes: "",
+  level,
+  transition: "linear",
+});
 
 const outputAt = (timeoutSeconds: number, isPwm: boolean, time: string) =>
   previewCurve(RAMP, { isPwm, timeoutSeconds }).find(
@@ -73,7 +82,7 @@ describe("outputLevelForm", () => {
     ).toBeNull();
   });
 
-  it.each(["halfSine", "ramp", "softEdges"] as const)(
+  it.each(["halfSine", "ramp", "softEdges", "daylight"] as const)(
     "makes a valid curve from the %s preset, up to the given peak",
     (preset) => {
       const points = presetPoints(preset, 60);
@@ -90,10 +99,117 @@ describe("outputLevelForm", () => {
     expect(
       pointErrors([point("06:00", 0), point("06:00", ""), point("", 5)]),
     ).toEqual([
-      { time: null, level: null },
-      { time: "Already used", level: "Enter a level" },
-      { time: "Enter a time", level: null },
+      { time: null, offset: null, level: null },
+      { time: "Already used", offset: null, level: "Enter a level" },
+      { time: "Enter a time", offset: null, level: null },
     ]);
+  });
+
+  describe("solar and lunar points", () => {
+    const hours = (count: number) => count * 3600;
+    const TODAY = {
+      sunrise: hours(8),
+      solarNoon: hours(12.5),
+      sunset: hours(17),
+      moonrise: null,
+    };
+    const SOLAR: OutputCurve = {
+      input: "timeOfDay",
+      points: [
+        {
+          time: "sunrise",
+          offsetSeconds: -1800,
+          level: 0,
+          transition: "linear",
+        },
+        { time: "solarNoon", level: 80, transition: "linear" },
+        { time: "20:00", level: 0, transition: "step" },
+      ],
+    };
+
+    it("sends events and offsets back as they were read", () => {
+      const values = toLevelValues({ value: null, curve: SOLAR }, true);
+      expect(values.points[0]).toMatchObject({ offsetMinutes: -30 });
+      expect(toOutputLevel(values, true)).toEqual({
+        curve: SOLAR,
+        range: null,
+      });
+    });
+
+    it("tells the same event with another offset apart", () => {
+      const sunset = point("sunset", 0);
+      const errors = pointErrors([
+        sunset,
+        { ...sunset, offsetMinutes: 30 },
+        { ...sunset, offsetMinutes: 0 },
+        { ...sunset, offsetMinutes: 721 },
+      ]);
+      expect(errors.map(({ time }) => time)).toEqual([
+        null,
+        null,
+        "Already used",
+        null,
+      ]);
+      expect(errors[3]?.offset).toBe("Up to 720 min");
+    });
+
+    it.each([
+      ["07:10", "sunrise"],
+      ["12:00", "solarNoon"],
+      ["23:00", "sunset"],
+      ["", "sunrise"],
+    ])("turns %j into %s and back into its time", (time, event) => {
+      const eventPoint = toEventPoint(point(time, 5), TODAY);
+      expect(eventPoint).toMatchObject({ time: event, level: 5 });
+      const clock = { sunrise: "08:00", solarNoon: "12:30", sunset: "17:00" };
+      expect(toClockPoint(eventPoint, TODAY).time).toBe(
+        clock[event as keyof typeof clock],
+      );
+    });
+
+    it("leaves the time empty for an event that does not happen", () => {
+      expect(toClockPoint(point("moonrise", 5), TODAY).time).toBe("");
+    });
+
+    it("says when an event is today", () => {
+      const late = { ...point("sunset", 0), offsetMinutes: 90 };
+      expect(describeEventToday(late, TODAY)).toEqual({
+        text: "Today at 6:30PM",
+        isSkipped: false,
+      });
+      expect(describeEventToday(point("moonrise", 0), TODAY)).toEqual({
+        text: "Left out today: it does not happen",
+        isSkipped: true,
+      });
+      expect(describeEventToday(late, null)?.isSkipped).toBe(true);
+      expect(describeEventToday(point("06:00", 0), TODAY)).toBeNull();
+    });
+
+    it("adds a point between events, in today's order", () => {
+      const points = addPoint(
+        [point("sunset", 60, 1), point("sunrise", 20, 2)],
+        { ...TODAY, sunrise: hours(3) },
+      );
+      expect(points).toMatchObject([
+        { key: 2 },
+        { time: "10:00", level: 40 },
+        { key: 1 },
+      ]);
+    });
+
+    it("can add a point when no other one happens today", () => {
+      const points = addPoint([point("moonrise", 60), point("moonset", 20)]);
+      expect(points[0]).toMatchObject({ time: "12:00", level: 0 });
+    });
+
+    it("previews today's event times", () => {
+      const levelAt = (eventTimes: object, minutes: number) =>
+        previewCurve(SOLAR, { isPwm: true, eventTimes }).find(
+          (entry) => entry.minutes === minutes,
+        )?.output;
+      expect(levelAt(TODAY, 750)).toBe(80);
+      expect(levelAt({ ...TODAY, solarNoon: hours(13.5) }, 810)).toBe(80);
+    });
   });
 
   describe("range", () => {

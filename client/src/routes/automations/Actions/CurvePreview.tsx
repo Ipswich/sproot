@@ -9,6 +9,7 @@ import {
   applyOutputRange,
   type OutputRange,
 } from "@sproot/common/automation/OutputRange";
+import type { EventTimes } from "@sproot/common/automation/TimeConditionTimePoints";
 import { useMemo, useState } from "react";
 import { formatTimeOfDay } from "../../common/timeExpression";
 import {
@@ -27,6 +28,8 @@ interface CurvePreviewProps {
   range: OutputRange | null;
   isPwm: boolean;
   timeoutSeconds: number;
+  /** When solar and lunar events are today, or null when that is not known. */
+  eventTimes: EventTimes | null;
 }
 
 /** What a curve does to an output over 24 hours, with the current time and value. */
@@ -35,13 +38,14 @@ export default function CurvePreview({
   range,
   isPwm,
   timeoutSeconds,
+  eventTimes,
 }: CurvePreviewProps) {
   const [now, setNow] = useState(() => new Date());
   useInterval(() => setNow(new Date()), 30000, { autoInvoke: true });
 
   const data = useMemo(
-    () => previewCurve(curve, { isPwm, range, timeoutSeconds }),
-    [curve, isPwm, range, timeoutSeconds],
+    () => previewCurve(curve, { isPwm, range, timeoutSeconds, eventTimes }),
+    [curve, isPwm, range, timeoutSeconds, eventTimes],
   );
   const movesInSteps =
     isPwm && data.some(({ requested, output }) => requested !== output);
@@ -71,7 +75,7 @@ export default function CurvePreview({
       <Group style={{ columnGap: 16, rowGap: 0 }}>
         <SeriesKey
           color={NOW_COLOR}
-          label={`Now, at ${formatTimeOfDay(now)}: ${describeValue(applyOutputRange(evaluateOutputCurve(curve, now), range), isPwm)}`}
+          label={`Now, at ${formatTimeOfDay(now)}: ${describeValue(applyOutputRange(evaluateOutputCurve(curve, now, eventTimes ?? {}), range), isPwm)}`}
         />
         {leavesCurve
           ? series.map(({ name, label, color }) => (

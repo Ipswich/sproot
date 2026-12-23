@@ -6102,7 +6102,7 @@ paths:
                             example: "/api/v2/output-actions/1"
                           details:
                             example:
-                              - "Curve point 1: time must be HH:MM."
+                              - "Curve point 1: time must be HH:MM or a supported solar/lunar point."
         401:
           headers:
             X-Request-Id:
@@ -14149,7 +14149,7 @@ components:
           type: array
           minItems: 2
           maxItems: 24
-          description: "Each point needs its own time. They are stored in time order."
+          description: "Each point needs its own time. They are stored in time order, unless some are at events. A point whose event does not happen on a day is left out that day, and the level is 0 when fewer than two are left."
           items:
             type: object
             required:
@@ -14159,9 +14159,36 @@ components:
             properties:
               time:
                 type: string
-                description: "Local time as HH:MM."
-                pattern: "^([01][0-9]|2[0-3]):([0-5][0-9])$"
-                example: "06:00"
+                description: >
+                  Local time as HH:MM, or a solar or lunar event. Events need system.latitude and
+                  system.longitude to be configured.
+                anyOf:
+                  - pattern: "^([01][0-9]|2[0-3]):([0-5][0-9])$"
+                  - enum:
+                      - "sunrise"
+                      - "sunriseEnd"
+                      - "goldenHourEnd"
+                      - "solarNoon"
+                      - "goldenHour"
+                      - "sunsetStart"
+                      - "sunset"
+                      - "dusk"
+                      - "nauticalDusk"
+                      - "night"
+                      - "nadir"
+                      - "nightEnd"
+                      - "nauticalDawn"
+                      - "dawn"
+                      - "moonrise"
+                      - "moonset"
+                example: "sunrise"
+              offsetSeconds:
+                type: integer
+                minimum: -43200
+                maximum: 43200
+                nullable: true
+                description: "How long after an event the point is, or before it when negative. Events only."
+                example: -1800
               level:
                 type: integer
                 minimum: 0

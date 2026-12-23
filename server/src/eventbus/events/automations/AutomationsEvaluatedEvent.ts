@@ -1,4 +1,5 @@
 import { IAutomationEventPayload } from "@sproot/automation/IAutomationEventPayload";
+import type { EventTimes } from "@sproot/common/automation/TimeConditionTimePoints";
 import { SprootEvent } from "../../IEventBus";
 import { Events } from "../Events";
 
@@ -20,4 +21,6 @@ export type AutomationsEvaluatedPayload = {
   triggered: Map<number, IAutomationEventPayload>;
   /** Every automation evaluated in this pass, triggered or not: the enabled ones. */
   evaluated: ReadonlyMap<number, IAutomationEventPayload>;
+  /** When solar and lunar events fall on the day of the pass. */
+  eventTimes?: EventTimes;
 };

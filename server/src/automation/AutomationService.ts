@@ -215,7 +215,14 @@ class AutomationService {
     );
     const publishAsync = () =>
       this.#eventBus.publishAsync(
-        new AutomationsEvaluatedEvent({ triggered: triggeredAutomationsMap, evaluated }, now),
+        new AutomationsEvaluatedEvent(
+          {
+            triggered: triggeredAutomationsMap,
+            evaluated,
+            eventTimes: this.#timeExpressionResolver.getEventTimes(now),
+          },
+          now,
+        ),
       );
 
     if (stateChanges.length === 0) {

@@ -14,6 +14,7 @@ import { Fragment } from "react/jsx-runtime";
 import RequestErrorAlert from "../../../components/RequestErrorAlert";
 import PrecedenceConflictAlert from "./PrecedenceConflictAlert";
 import ConfirmDeleteButton from "../../../components/ConfirmDeleteButton";
+import { useEventTimes } from "../../common/useSolarLunarTimes";
 import EditOutputActionForm from "./EditOutputActionForm";
 import { describeLevel, previewCurve } from "./outputLevelForm";
 import { getOutputActionPrecedenceColor } from "@sproot/common/automation/OutputActionPrecedence";
@@ -25,6 +26,7 @@ function ActionLabel({
   output: IOutputBase;
   outputAction: SDBOutputAction;
 }) {
+  const eventTimes = useEventTimes();
   return (
     <Stack gap={4}>
       <Text fw={500} ta="left">
@@ -36,11 +38,12 @@ function ActionLabel({
       {outputAction.curve ? (
         <Sparkline
           aria-hidden
-          w={160}
+          w={150}
           h={32}
           data={previewCurve(outputAction.curve, {
             isPwm: output.isPwm,
             range: outputAction.range,
+            eventTimes,
           }).map(({ output }) => output)}
           curveType="linear"
           color="teal.6"
@@ -121,7 +124,12 @@ export default function OutputActionsTable({
                     onClose={() => setEditingId(null)}
                   />
                 ) : (
-                  <Group align="center" justify="space-between" wrap="nowrap">
+                  <Group
+                    align="center"
+                    justify="space-between"
+                    wrap="nowrap"
+                    gap="xs"
+                  >
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <ActionLabel output={output} outputAction={action} />
                       <PrecedenceConflictAlert
@@ -131,7 +139,7 @@ export default function OutputActionsTable({
                       />
                     </div>
                     {readOnly ? null : (
-                      <Group gap="xs" wrap="nowrap">
+                      <Group gap={4} wrap="nowrap">
                         <ActionIcon
                           variant="light"
                           size="lg"

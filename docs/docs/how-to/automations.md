@@ -242,7 +242,11 @@ A curve is a list of points. Each one has a time, a level, and how to get to the
 | Start fast, end gently | Moves quickly at first, then levels off.          |
 | Start gently, end fast | Moves slowly at first, then speeds up.            |
 
-`Half sine`, `Up and down` and `Soft on and off` fill in the points for you, so you can adjust them from there. Half sine is close to how sunlight rises and falls. The preview shows the whole day and what the output would be doing right now.
+`Half sine`, `Up and down` and `Soft on and off` fill in clock times for you, so you can adjust them from there. Half sine is close to how sunlight rises and falls. The preview shows the whole day and what the output would be doing right now.
+
+A point can also follow the sun or moon instead of the clock, so the curve shifts with the seasons by itself. Click the sun icon in a point's `At` field, pick an event like `Sunrise` or `Solar Noon`, and add an offset in minutes if you want it earlier or later. `Sunrise to sunset` fills in a whole day of them. You'll need to set your [latitude and longitude](/how-to/application-settings#solar-and-lunar-timing) first.
+
+Under each of these points you'll see when it falls today. If an event doesn't happen on a given day, like sunset during a polar summer, that point is left out for the day. If that leaves fewer than two points, the curve is at 0%.
 
 You can also limit the output's level with a `Minimum` and `Maximum`, for example for a light that's too bright above 60% or flickers below 10%. The limits belong to this action, so another automation can still use the full range. Manual control ignores them.
 

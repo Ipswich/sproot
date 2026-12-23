@@ -1,7 +1,9 @@
 import {
   evaluateOutputCurveAt,
+  MAX_OFFSET_SECONDS,
   MIN_CURVE_POINTS,
   parseOutputCurve,
+  pointSecondsOfDay,
   type CurveTransition,
   type OutputCurve,
 } from "@sproot/common/automation/OutputCurve";
@@ -9,6 +11,11 @@ import {
   applyOutputRange,
   type OutputRange,
 } from "@sproot/common/automation/OutputRange";
+import {
+  isDynamicTimePoint,
+  type DynamicTimePoint,
+  type EventTimes,
+} from "@sproot/common/automation/TimeConditionTimePoints";
 import type { SDBOutputAction } from "@sproot/common/database/SDBOutputAction";
 import { formatMilitaryTime } from "@sproot/common/utility/TimeMethods";
 import type { OutputLevel } from "../../../requests/automations";
@@ -16,7 +23,10 @@ import type { OutputLevel } from "../../../requests/automations";
 export interface CurvePointValues {
   /** Tells the rows of the form apart. */
   key: number;
+  /** A clock time as HH:MM, or a solar or lunar event. */
   time: string;
+  /** Only a solar or lunar event has an offset. */
+  offsetMinutes: number | "";
   level: number | "";
   transition: CurveTransition;
 }
@@ -37,12 +47,13 @@ export interface OutputLevelValues {
   range: RangeValues;
 }
 
-export type CurvePreset = "halfSine" | "ramp" | "softEdges";
+export type CurvePreset = "halfSine" | "ramp" | "softEdges" | "daylight";
 
 export const CURVE_PRESET_LABELS: Record<CurvePreset, string> = {
   halfSine: "Half sine",
   ramp: "Up and down",
   softEdges: "Soft on and off",
+  daylight: "Sunrise to sunset",
 };
 
 const PRESET_POINTS: Record<
@@ -65,7 +76,14 @@ const PRESET_POINTS: Record<
     ["18:00", true, "smooth"],
     ["20:00", false, "step"],
   ],
+  daylight: [
+    ["sunrise", false, "easeOut"],
+    ["solarNoon", true, "easeIn"],
+    ["sunset", false, "step"],
+  ],
 };
+
+const MAIN_EVENTS: DynamicTimePoint[] = ["sunrise", "solarNoon", "sunset"];
 
 const MINUTES_PER_DAY = 24 * 60;
 const PREVIEW_STEP_MINUTES = 5;
@@ -79,6 +97,7 @@ export function presetPoints(
   return PRESET_POINTS[preset].map(([time, isPeak, transition]) => ({
     key: nextKey++,
     time,
+    offsetMinutes: "",
     level: isPeak ? peak : 0,
     transition,
   }));
@@ -108,7 +127,15 @@ export function toLevelValues(
     ? {
         ...defaults,
         kind: "curve",
-        points: curve.points.map((point) => ({ ...point, key: nextKey++ })),
+        points: curve.points.map(
+          ({ time, offsetSeconds, level, transition }) => ({
+            key: nextKey++,
+            time,
+            offsetMinutes: offsetSeconds ? offsetSeconds / 60 : "",
+            level,
+            transition,
+          }),
+        ),
         range: toRangeValues(range, isPwm),
       }
     : { ...defaults, value: applyOutputRange(value ?? 0, range) };
@@ -183,54 +210,154 @@ export function isRangeValid(range: RangeValues): boolean {
 }
 
 export function toCurve(points: CurvePointValues[]): OutputCurve | null {
-  return parseOutputCurve({ input: "timeOfDay", points }).curve;
+  return parseOutputCurve({
+    input: "timeOfDay",
+    points: points.map(({ time, offsetMinutes, level, transition }) => ({
+      time,
+      ...(isDynamicTimePoint(time) && offsetMinutes
+        ? { offsetSeconds: offsetMinutes * 60 }
+        : {}),
+      level,
+      transition,
+    })),
+  }).curve;
 }
 
-/** What is wrong with a point's time and level, in the order of the points. */
-export function pointErrors(
-  points: CurvePointValues[],
-): { time: string | null; level: string | null }[] {
-  return points.map(({ time, level }, index) => ({
-    time: !time
+export interface PointErrors {
+  time: string | null;
+  offset: string | null;
+  level: string | null;
+}
+
+/** What is wrong with each field of the points, in the order of the points. */
+export function pointErrors(points: CurvePointValues[]): PointErrors[] {
+  const timeOf = ({ time, offsetMinutes }: CurvePointValues) =>
+    isDynamicTimePoint(time) ? `${time} ${offsetMinutes || 0}` : time;
+  return points.map((point, index) => ({
+    time: !point.time
       ? "Enter a time"
-      : points.findIndex((point) => point.time === time) !== index
+      : points.findIndex((other) => timeOf(other) === timeOf(point)) !== index
         ? "Already used"
         : null,
-    level: level === "" ? "Enter a level" : null,
+    offset:
+      isDynamicTimePoint(point.time) &&
+      Math.abs(point.offsetMinutes || 0) * 60 > MAX_OFFSET_SECONDS
+        ? `Up to ${MAX_OFFSET_SECONDS / 60} min`
+        : null,
+    level: point.level === "" ? "Enter a level" : null,
   }));
 }
 
-/** Adds a point on the curve, in the middle of the longest gap, and puts the points in time order. */
-export function addPoint(points: CurvePointValues[]): CurvePointValues[] {
+/** Seconds after midnight at which a point falls today, or null when it does not. */
+function secondsToday(
+  point: CurvePointValues,
+  eventTimes: EventTimes,
+): number | null {
+  return pointSecondsOfDay(
+    { time: point.time, offsetSeconds: (point.offsetMinutes || 0) * 60 },
+    eventTimes,
+  );
+}
+
+/** Moves a point from a clock time to whichever of sunrise, solar noon and sunset is closest to it today. */
+export function toEventPoint(
+  point: CurvePointValues,
+  eventTimes: EventTimes,
+): CurvePointValues {
+  const seconds = point.time ? (secondsToday(point, eventTimes) ?? 0) : 0;
+  const distanceTo = (event: DynamicTimePoint) =>
+    Math.abs((eventTimes[event] ?? Infinity) - seconds);
+  const time = MAIN_EVENTS.reduce((closest, event) =>
+    distanceTo(event) < distanceTo(closest) ? event : closest,
+  );
+  return { ...point, time, offsetMinutes: "" };
+}
+
+/** Moves a point from an event to the clock time it falls at today. */
+export function toClockPoint(
+  point: CurvePointValues,
+  eventTimes: EventTimes,
+): CurvePointValues {
+  const seconds = secondsToday(point, eventTimes);
+  return {
+    ...point,
+    time: seconds == null ? "" : toTime(Math.floor(seconds / 60)),
+    offsetMinutes: "",
+  };
+}
+
+/** When a point at an event falls today, or null for one at a clock time. */
+export function describeEventToday(
+  point: CurvePointValues,
+  eventTimes: EventTimes | null,
+): { text: string; isSkipped: boolean } | null {
+  if (!isDynamicTimePoint(point.time)) {
+    return null;
+  }
+  if (eventTimes == null) {
+    return { text: "Left out: the location is not set", isSkipped: true };
+  }
+  const seconds = secondsToday(point, eventTimes);
+  return seconds == null
+    ? { text: "Left out today: it does not happen", isSkipped: true }
+    : {
+        text: `Today at ${describeMinutes(Math.floor(seconds / 60))}`,
+        isSkipped: false,
+      };
+}
+
+/** Adds a point on today's curve, in the middle of the longest gap, and puts the points in today's order. */
+export function addPoint(
+  points: CurvePointValues[],
+  eventTimes: EventTimes = {},
+): CurvePointValues[] {
   const curve = toCurve(points);
   if (curve == null) {
     return points;
   }
-  const gaps = curve.points.map((point, index) => {
-    const start = toMinutes(point.time);
-    const end = toMinutes(
-      curve.points[(index + 1) % curve.points.length]!.time,
-    );
+  const minutesToday = (point: CurvePointValues) => {
+    const seconds = secondsToday(point, eventTimes);
+    return seconds == null ? null : Math.floor(seconds / 60);
+  };
+  const placed = points
+    .flatMap((point) => {
+      const start = minutesToday(point);
+      return start == null ? [] : [{ start, transition: point.transition }];
+    })
+    .sort((left, right) => left.start - right.start);
+  const gaps = placed.map(({ start, transition }, index) => {
+    const end = placed[(index + 1) % placed.length]!.start;
     return {
       start,
-      length: (end - start + MINUTES_PER_DAY) % MINUTES_PER_DAY,
-      transition: point.transition,
+      length:
+        placed.length === 1
+          ? MINUTES_PER_DAY
+          : (end - start + MINUTES_PER_DAY) % MINUTES_PER_DAY,
+      transition,
     };
   });
-  const longest = gaps.reduce((best, gap) =>
-    gap.length > best.length ? gap : best,
+  const longest = gaps.reduce(
+    (best, gap) => (gap.length > best.length ? gap : best),
+    gaps[0] ?? {
+      start: 0,
+      length: MINUTES_PER_DAY,
+      transition: points[0]!.transition,
+    },
   );
   const minutes =
     (longest.start + Math.floor(longest.length / 2)) % MINUTES_PER_DAY;
-  return [
-    ...points,
-    {
-      key: nextKey++,
-      time: toTime(minutes),
-      level: evaluateOutputCurveAt(curve, minutes * 60),
-      transition: longest.transition,
-    },
-  ].sort((left, right) => left.time.localeCompare(right.time));
+  const added: CurvePointValues = {
+    key: nextKey++,
+    time: toTime(minutes),
+    offsetMinutes: "",
+    level: evaluateOutputCurveAt(curve, minutes * 60, eventTimes),
+    transition: longest.transition,
+  };
+  return [...points, added].sort(
+    (left, right) =>
+      (minutesToday(left) ?? MINUTES_PER_DAY) -
+      (minutesToday(right) ?? MINUTES_PER_DAY),
+  );
 }
 
 export function canRemovePoint(points: CurvePointValues[]): boolean {
@@ -248,7 +375,7 @@ export interface CurvePreviewPoint {
 }
 
 /**
- * The curve from midnight to midnight, and what the output does with it when the automation is active
+ * Today's curve from midnight to midnight, and what the output does with it when the automation is active
  * throughout: it stays in the action's range, holds each value for its automation timeout, and only
  * turns on or off when it is not PWM.
  */
@@ -258,10 +385,12 @@ export function previewCurve(
     isPwm,
     range = null,
     timeoutSeconds = 0,
+    eventTimes = null,
   }: {
     isPwm: boolean;
     range?: OutputRange | null | undefined;
     timeoutSeconds?: number;
+    eventTimes?: EventTimes | null;
   },
 ): CurvePreviewPoint[] {
   const preview: CurvePreviewPoint[] = [];
@@ -271,6 +400,7 @@ export function previewCurve(
     const level = evaluateOutputCurveAt(
       curve,
       (minutes % MINUTES_PER_DAY) * 60,
+      eventTimes ?? {},
     );
     const requested = outputValue(applyOutputRange(level, range), isPwm);
     if (
@@ -326,11 +456,6 @@ function outputValue(level: number, isPwm: boolean): number {
     return level;
   }
   return level > 0 ? 100 : 0;
-}
-
-function toMinutes(time: string): number {
-  const [hours, minutes] = time.split(":").map(Number);
-  return hours! * 60 + minutes!;
 }
 
 function toTime(minutes: number): string {

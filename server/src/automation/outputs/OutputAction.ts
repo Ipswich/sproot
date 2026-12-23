@@ -1,5 +1,6 @@
 import { OutputActionPrecedence } from "@sproot/common/automation/OutputActionPrecedence";
 import { evaluateOutputCurve, OutputCurve } from "@sproot/common/automation/OutputCurve";
+import type { EventTimes } from "@sproot/common/automation/TimeConditionTimePoints";
 import { applyOutputRange, OutputRange } from "@sproot/common/automation/OutputRange";
 
 /**
@@ -35,9 +36,10 @@ export class OutputAction {
     this.automationName = data.automationName;
   }
 
-  /** The value this action asks for at `now`, within its range. */
-  valueAt(now: Date): number {
-    const level = this.curve != null ? evaluateOutputCurve(this.curve, now) : (this.value ?? 0);
+  /** The value this action asks for at `now`, within its range. `eventTimes` are those of the same day. */
+  valueAt(now: Date, eventTimes?: EventTimes): number {
+    const level =
+      this.curve != null ? evaluateOutputCurve(this.curve, now, eventTimes) : (this.value ?? 0);
     return applyOutputRange(level, this.range);
   }
 }

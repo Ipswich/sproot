@@ -13,6 +13,7 @@ import { InMemoryTelemetry } from "../../../telemetry/test/InMemoryTelemetry";
 import { AUTOMATION_OUTPUT_ACTION_SPAN } from "../../../telemetry/Spans";
 import { AUTOMATION_OUTPUT_ACTIONS_METRIC } from "../../../telemetry/Metrics";
 import { OutputCurve } from "@sproot/common/automation/OutputCurve";
+import type { EventTimes } from "@sproot/common/automation/TimeConditionTimePoints";
 import { SDBOutputAction } from "@sproot/common/database/SDBOutputAction";
 import { IOutputActionsRepository } from "../../../database/repositories/automations/actions/IOutputActionsRepository";
 
@@ -46,9 +47,13 @@ describe("OutputActionManager.ts tests", () => {
     eventBus: MemoryEventBus,
     triggeredAutomations: Map<number, IAutomationEventPayload>,
     occurredAt = new Date(),
+    eventTimes: EventTimes = {},
   ) => {
     await eventBus.publishAsync(
-      new AutomationsEvaluatedEvent(triggeredPayload(triggeredAutomations), occurredAt),
+      new AutomationsEvaluatedEvent(
+        { ...triggeredPayload(triggeredAutomations), eventTimes },
+        occurredAt,
+      ),
     );
     await new Promise((resolve) => setImmediate(resolve));
   };
@@ -846,7 +851,11 @@ describe("OutputActionManager.ts tests", () => {
 
     const createHarnessAsync = async (
       actions: Partial<SDBOutputAction>[],
-      { timeout = 0, isPwm = true } = {},
+      {
+        timeout = 0,
+        isPwm = true,
+        eventTimes = {},
+      }: { timeout?: number; isPwm?: boolean; eventTimes?: EventTimes } = {},
     ) => {
       const sprootDB = createStubSprootDB();
       const eventBus = new MemoryEventBus(mockLogger);
@@ -879,6 +888,7 @@ describe("OutputActionManager.ts tests", () => {
             ]),
           ),
           now,
+          eventTimes,
         );
         return manager.lastResult;
       };
@@ -893,6 +903,24 @@ describe("OutputActionManager.ts tests", () => {
       assert.equal(await evaluateAsync(at(8, 30), 1), 40);
       assert.equal(await evaluateAsync(at(9, 0), 1), 70);
       assert.equal(await evaluateAsync(at(9, 1)), 0);
+    });
+
+    it("follows solar points at the times that come with the event", async () => {
+      const curve: OutputCurve = {
+        input: "timeOfDay",
+        points: [
+          { time: "sunrise", level: 25, transition: "step" },
+          { time: "sunset", offsetSeconds: -3600, level: 5, transition: "step" },
+        ],
+      };
+      const { manager, evaluateAsync } = await createHarnessAsync([{ ...curveAction, curve }], {
+        eventTimes: { sunrise: 7 * 3600, sunset: 17 * 3600 },
+      });
+      using _manager = manager;
+
+      assert.equal(await evaluateAsync(at(6, 59), 1), 5);
+      assert.equal(await evaluateAsync(at(7, 0), 1), 25);
+      assert.equal(await evaluateAsync(at(16, 0), 1), 5);
     });
 
     it("holds its value during the timeout, then goes to the curve's current value", async () => {
