@@ -187,6 +187,7 @@ The `Condition Type` drop down will give you the options for the variety of cond
 
 - Sensor
   - Evaluates to true when a sensor meets a certain threshold. Can also be set to be triggered only if that threshold has been met for a number of minutes.
+  - Evaluates to false when the sensor [stops giving readings](#when-a-sensor-stops-giving-readings).
 - Output
   - Evaluates to true when an output meets a certain threshold. Can also be set to be triggered only if that threshold has been met for a number of minutes.
 - Weekday
@@ -204,6 +205,14 @@ The `Condition Type` drop down will give you the options for the variety of cond
     - Configurable period anchor allows you to run this "always" or "between" with consistent behavior using a fixed date and time or a daily time.
 
 The `Condition Group` drop down will let you select which [condition group](#condition-groups) this particular condition will be added to.
+
+#### When a Sensor Stops Giving Readings
+
+If a sensor fails or is disconnected, its conditions keep using its last reading for 5 minutes. After that they evaluate to false, whatever the threshold is, until the sensor gives a reading again. If a condition's threshold has to be met for a number of minutes, that wait starts over when the readings return.
+
+A BME280 connected to an ESP32 is the exception: its conditions evaluate to false as soon as a reading fails, and the wait only starts over after 5 minutes without readings.
+
+This means a heater that runs while the temperature is below 55°F [turns off](#when-an-output-turns-off) when its thermometer fails, and so does a fan that runs while the temperature is above 80°F. If something has to keep running without its sensor, don't let it depend on that sensor alone: for example, add a Time condition to `Any Of` next to the Sensor condition.
 
 ### Actions
 

@@ -382,20 +382,22 @@ describe("Automation condition queries", function () {
     /** Years from the wall clock, so a lookback query that read the real time finds no readings. */
     const evaluatedAt = new Date("2023-05-17T12:00:00Z");
 
-    /**
-     * Builds an automation whose only condition is "temperature <operator> <comparisonValue>" with
-     * the given lookback, logs the readings for its sensor, and reports whether a new
-     * AutomationService triggers it at evaluatedAt while the sensor's latest reading is
-     * currentReading. The service loads every automation in the database, so only this
-     * automation's entry in the triggered event is checked.
-     */
-    async function evaluateAutomationAsync(options: {
+    type AutomationOptions = {
       operator: ConditionOperator;
       comparisonValue: number;
       lookbackMinutes: number | null;
       readings: Reading[];
       currentReading: string;
-    }): Promise<boolean> {
+    };
+
+    /**
+     * Builds an automation whose only condition is "temperature <operator> <comparisonValue>" with
+     * the given lookback, logs the readings for its sensor, and loads it into a new
+     * AutomationService. isTriggeredAtAsync reports whether the service triggers it at a time. The
+     * service loads every automation in the database, so only this automation's entry in the
+     * triggered event is checked.
+     */
+    async function createAutomationAsync(options: AutomationOptions) {
       const automationsRepository = new AutomationsRepository(knex);
       const sensorId = await insertSensorAsync();
       const automationId = await automationsRepository.addAsync("Lookback automation", "and");
@@ -411,11 +413,11 @@ describe("Automation condition queries", function () {
       );
       await insertSensorReadingsAsync(sensorId, options.readings, evaluatedAt);
 
-      const sensorList = {
-        sensors: {
-          [sensorId]: { lastReading: { [ReadingType.temperature]: options.currentReading } },
-        },
-      } as unknown as SensorList;
+      const sensor = {
+        lastReading: { [ReadingType.temperature]: options.currentReading },
+        lastReadingTime: evaluatedAt,
+      };
+      const sensorList = { sensors: { [sensorId]: sensor } } as unknown as SensorList;
       const outputList = { outputs: {} } as unknown as OutputList;
       const logger = winston.createLogger({ silent: true });
       const eventBus = new MemoryEventBus(logger);
@@ -432,10 +434,17 @@ describe("Automation condition queries", function () {
         logger,
       );
 
-      await service.evaluateAllAutomationsAsync(evaluatedAt);
+      const isTriggeredAtAsync = async (now: Date): Promise<boolean> => {
+        await service.evaluateAllAutomationsAsync(now);
+        assert.exists(triggered);
+        return triggered!.triggered.has(automationId);
+      };
+      return { sensor, isTriggeredAtAsync };
+    }
 
-      assert.exists(triggered);
-      return triggered!.triggered.has(automationId);
+    async function evaluateAutomationAsync(options: AutomationOptions): Promise<boolean> {
+      const { isTriggeredAtAsync } = await createAutomationAsync(options);
+      return isTriggeredAtAsync(evaluatedAt);
     }
 
     it("triggers when every reading in the lookback window satisfies the condition", async () => {
@@ -480,6 +489,27 @@ describe("Automation condition queries", function () {
       });
 
       assert.isTrue(triggered);
+    });
+
+    it("stops triggering when the sensor fails, and waits out the lookback after it recovers", async () => {
+      const { sensor, isTriggeredAtAsync } = await createAutomationAsync({
+        operator: "less",
+        comparisonValue: 18,
+        lookbackMinutes: 10,
+        readings: [{ minutesAgo: 3, value: 15 }],
+        currentReading: "15",
+      });
+      const minutesLater = (minutes: number) =>
+        new Date(evaluatedAt.getTime() + minutes * MINUTE_MS);
+
+      assert.isTrue(await isTriggeredAtAsync(evaluatedAt));
+      assert.isTrue(await isTriggeredAtAsync(minutesLater(5)));
+      assert.isFalse(await isTriggeredAtAsync(minutesLater(6)));
+
+      sensor.lastReadingTime = minutesLater(7);
+      assert.isFalse(await isTriggeredAtAsync(minutesLater(7)));
+      sensor.lastReadingTime = minutesLater(16);
+      assert.isTrue(await isTriggeredAtAsync(minutesLater(16)));
     });
   });
 });
