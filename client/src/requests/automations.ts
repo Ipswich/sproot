@@ -16,6 +16,7 @@ import { SDBMonthCondition } from "@sproot/database/SDBMonthCondition";
 import { SDBDateRangeCondition } from "@sproot/database/SDBDateRangeCondition";
 import { SDBNotificationAction } from "@sproot/database/SDBNotificationAction";
 import type { OutputActionPrecedence } from "@sproot/common/automation/OutputActionPrecedence";
+import type { OutputCurve } from "@sproot/common/automation/OutputCurve";
 import { requestAsync } from "./api";
 
 export async function getAutomationsAsync(): Promise<IAutomation[]> {
@@ -285,18 +286,34 @@ export async function getOutputActionsByAutomationIdAsync(
   );
 }
 
+/** What an output action sets its output to. */
+export type OutputLevel = { value: number } | { curve: OutputCurve };
+
 export async function addOutputActionAsync(
   automationId: number,
   outputId: number,
-  value: number,
+  level: OutputLevel,
   precedence: OutputActionPrecedence,
 ): Promise<void> {
   return requestAsync("POST", "/output-actions", "Error adding output action", {
     automationId,
     outputId,
-    value,
+    ...level,
     precedence,
   });
+}
+
+export async function updateOutputActionAsync(
+  id: number,
+  level: OutputLevel,
+  precedence: OutputActionPrecedence,
+): Promise<void> {
+  return requestAsync(
+    "PATCH",
+    `/output-actions/${id}`,
+    "Error updating output action",
+    { ...level, precedence },
+  );
 }
 
 export async function deleteOutputActionAsync(id: number): Promise<void> {

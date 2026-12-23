@@ -1,8 +1,8 @@
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { stubApi } from "../../../../test/api";
-import { confirmDelete } from "../../../../test/forms";
+import { chooseOption, confirmDelete } from "../../../../test/forms";
 import { renderWithProviders } from "../../../../test/render";
 import OutputActionsTable from "../OutputActionsTable";
 import { testOutput } from "../../../../test/outputs";
@@ -36,6 +36,7 @@ function renderTable(actions: object[], readOnly = false) {
   const api = stubApi({
     "GET /output-actions": actions,
     "DELETE /output-actions/1": {},
+    "PATCH /output-actions/1": {},
   });
   renderWithProviders(
     <OutputActionsTable
@@ -89,6 +90,87 @@ describe("OutputActionsTable", () => {
     renderTable([action(1, 4, 100)], true);
     await screen.findByText("Turn On");
     expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("edits a level and precedence in place", async () => {
+    const user = userEvent.setup();
+    const api = renderTable([action(1, 4, 100)]);
+    await user.click(await screen.findByRole("button", { name: "Edit Pump" }));
+    await user.click(screen.getByRole("switch", { name: "Power state" }));
+    await chooseOption(user, "Precedence", "Emergency");
+    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+
+    expect(
+      await screen.findByRole("button", { name: "Edit Pump" }),
+    ).toBeVisible();
+    expect(api.changes()).toEqual([
+      {
+        method: "PATCH",
+        path: "/output-actions/1",
+        body: { value: 0, precedence: "Emergency" },
+      },
+    ]);
+  });
+
+  it("edits a curve that is already there", async () => {
+    const user = userEvent.setup();
+    const curve = {
+      input: "timeOfDay",
+      points: [
+        { time: "08:00", level: 10, transition: "smooth" },
+        { time: "20:00", level: 40, transition: "step" },
+      ],
+    };
+    const api = renderTable([{ ...action(1, 3, 0), value: null, curve }]);
+    await user.click(
+      await screen.findByRole("button", { name: "Edit Dimmer" }),
+    );
+    fireEvent.change(
+      within(screen.getByRole("group", { name: "Point 2" })).getByRole(
+        "textbox",
+        { name: "Level" },
+      ),
+      { target: { value: "25" } },
+    );
+    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+
+    await waitFor(() =>
+      expect(api.changes()).toEqual([
+        {
+          method: "PATCH",
+          path: "/output-actions/1",
+          body: {
+            curve: {
+              ...curve,
+              points: [curve.points[0], { ...curve.points[1], level: 25 }],
+            },
+            precedence: "Normal",
+          },
+        },
+      ]),
+    );
+  });
+
+  it("changes nothing when editing is cancelled", async () => {
+    const user = userEvent.setup();
+    const api = renderTable([action(1, 4, 100)]);
+    await user.click(await screen.findByRole("button", { name: "Edit Pump" }));
+    await user.click(screen.getByRole("switch", { name: "Power state" }));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(screen.getByText("Turn On")).toBeVisible();
+    expect(api.changes()).toEqual([]);
+  });
+
+  it("stays open and says why when saving fails", async () => {
+    const user = userEvent.setup();
+    const api = renderTable([action(1, 4, 100)]);
+    api.fail("PATCH /output-actions/1", { status: 400, details: ["Refused"] });
+    await user.click(await screen.findByRole("button", { name: "Edit Pump" }));
+    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Refused");
+    expect(screen.getByRole("button", { name: "Save Changes" })).toBeVisible();
   });
 
   it("deletes an action", async () => {

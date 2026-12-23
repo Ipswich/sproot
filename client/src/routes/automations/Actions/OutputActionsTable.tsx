@@ -4,13 +4,18 @@ import {
   getOutputActionsByAutomationIdAsync,
   deleteOutputActionAsync,
 } from "../../../requests/automations";
-import { Badge, Stack, Text } from "@mantine/core";
+import { Sparkline } from "@mantine/charts";
+import { ActionIcon, Badge, Group, Paper, Stack, Text } from "@mantine/core";
+import { IconPencil } from "@tabler/icons-react";
+import { useState } from "react";
 import PageLoadingOverlay from "../../../components/PageLoadingOverlay";
 import { IOutputBase } from "@sproot/outputs/IOutputBase";
 import { Fragment } from "react/jsx-runtime";
 import RequestErrorAlert from "../../../components/RequestErrorAlert";
 import PrecedenceConflictAlert from "./PrecedenceConflictAlert";
-import DeletablesTable from "../../common/DeletablesTable";
+import ConfirmDeleteButton from "../../../components/ConfirmDeleteButton";
+import EditOutputActionForm from "./EditOutputActionForm";
+import { describeLevel, previewCurve } from "./outputLevelForm";
 import { getOutputActionPrecedenceColor } from "@sproot/common/automation/OutputActionPrecedence";
 
 function ActionLabel({
@@ -28,6 +33,18 @@ function ActionLabel({
       <Text ta="left" size="sm">
         {describeLevel(outputAction, output.isPwm)}
       </Text>
+      {outputAction.curve ? (
+        <Sparkline
+          aria-hidden
+          w={160}
+          h={32}
+          data={previewCurve(outputAction.curve, output.isPwm, 0).map(
+            ({ output }) => output,
+          )}
+          curveType="linear"
+          color="teal.6"
+        />
+      ) : null}
       <Badge
         variant="light"
         color={getOutputActionPrecedenceColor(outputAction.precedence)}
@@ -38,16 +55,6 @@ function ActionLabel({
       </Badge>
     </Stack>
   );
-}
-
-function describeLevel({ value, curve }: SDBOutputAction, isPwm: boolean) {
-  if (curve) {
-    const levels = curve.points.map(({ level }) => level);
-    return `Follow a daily curve from ${Math.min(...levels)}% to ${Math.max(...levels)}%`;
-  }
-  return isPwm
-    ? `Set level to ${value}%`
-    : `Turn ${value == 100 ? "On" : "Off"}`;
 }
 
 export interface OutputActionsTableProps {
@@ -62,6 +69,7 @@ export default function OutputActionsTable({
   readOnly = false,
 }: OutputActionsTableProps) {
   const queryClient = useQueryClient();
+  const [editingId, setEditingId] = useState<number | null>(null);
   const outputActionsQueryFn = useQuery({
     queryKey: ["outputActions", automationId],
     queryFn: () => getOutputActionsByAutomationIdAsync(automationId),
@@ -81,28 +89,10 @@ export default function OutputActionsTable({
     },
   });
 
-  const outputActionRows = (outputActionsQueryFn.data ?? []).flatMap(
-    (outputAction) => {
-      const output = outputs.find(({ id }) => id == outputAction.outputId);
-      if (output?.parentOutputId !== null) {
-        return [];
-      }
-      return {
-        id: outputAction.id,
-        displayLabel: (
-          <>
-            <ActionLabel output={output} outputAction={outputAction} />
-            <PrecedenceConflictAlert
-              automationId={automationId}
-              output={output}
-              precedence={outputAction.precedence}
-            />
-          </>
-        ),
-        deleteFn: (id: number) => deleteOutputActionMutation.mutate(id),
-      };
-    },
-  );
+  const shownActions = (outputActionsQueryFn.data ?? []).flatMap((action) => {
+    const output = outputs.find(({ id }) => id == action.outputId);
+    return output?.parentOutputId === null ? [{ action, output }] : [];
+  });
 
   return (
     <Fragment>
@@ -118,13 +108,55 @@ export default function OutputActionsTable({
             title="Could not load the actions"
             error={outputActionsQueryFn.error}
           />
-          {outputActionsQueryFn.isSuccess && outputActionRows.length === 0 ? (
+          {outputActionsQueryFn.isSuccess && shownActions.length === 0 ? (
             <Text c="dimmed">None</Text>
           ) : (
-            <DeletablesTable
-              deletables={outputActionRows}
-              readOnly={readOnly}
-            />
+            shownActions.map(({ action, output }) => (
+              <Paper key={action.id} withBorder radius="md" p="sm">
+                {editingId === action.id ? (
+                  <EditOutputActionForm
+                    action={action}
+                    output={output}
+                    onClose={() => setEditingId(null)}
+                  />
+                ) : (
+                  <Group align="center" justify="space-between" wrap="nowrap">
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <ActionLabel output={output} outputAction={action} />
+                      <PrecedenceConflictAlert
+                        automationId={automationId}
+                        output={output}
+                        precedence={action.precedence}
+                      />
+                    </div>
+                    {readOnly ? null : (
+                      <Group gap="xs" wrap="nowrap">
+                        <ActionIcon
+                          variant="light"
+                          size="lg"
+                          radius="xl"
+                          aria-label={`Edit ${output.name ?? `output ${output.id}`}`}
+                          onClick={() => setEditingId(action.id)}
+                        >
+                          <IconPencil size={16} />
+                        </ActionIcon>
+                        <ConfirmDeleteButton
+                          kind="icon"
+                          actionIconProps={{
+                            variant: "light",
+                            size: "lg",
+                            radius: "xl",
+                          }}
+                          onConfirm={() =>
+                            deleteOutputActionMutation.mutate(action.id)
+                          }
+                        />
+                      </Group>
+                    )}
+                  </Group>
+                )}
+              </Paper>
+            ))
           )}
         </Stack>
       )}
