@@ -60,10 +60,10 @@ function renderEditor({
     range: () => toRange(range, isPwm),
     variation: () => toVariation(variation),
     curve: () =>
-      toCurve(points)?.points.map(({ time, level, transition }) => [
-        time,
-        level,
-        transition,
+      toCurve(points)?.points.map((point) => [
+        "time" in point && point.time,
+        point.level,
+        point.transition,
       ]),
   };
 }

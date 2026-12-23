@@ -1,3 +1,4 @@
+import { CycleCurve, evaluateOutputCurve } from "@sproot/common/automation/OutputCurve";
 import { applyOutputVariation } from "@sproot/common/automation/OutputVariation";
 import { assert } from "chai";
 import { NotificationEpisodeTracker } from "../../automation/notifications/NotificationEpisodeTracker";
@@ -1073,6 +1074,44 @@ describe("API Tests", function () {
         curve: curveAt(30),
         range: null,
       });
+    });
+
+    it("drives the output with a repeating curve", async () => {
+      const curve: CycleCurve = {
+        input: "cycle",
+        everySeconds: 86400,
+        points: [
+          { atSeconds: 0, level: 20, transition: "linear" },
+          { atSeconds: 43200, level: 90, transition: "linear" },
+        ],
+      };
+      const actionId = await createActionAsync({ curve });
+      await request(server)
+        .post(`/api/v2/automations/${automationId}/conditions/time`)
+        .send({ groupType: "allOf", startTime: null, endTime: null })
+        .expect(201);
+
+      const action = await request(server).get(`/api/v2/output-actions/${actionId}`).expect(200);
+      assert.deepEqual(action.body.content.data.curve, curve);
+      await waitForValueAsync(() => evaluateOutputCurve(curve, new Date()));
+    });
+
+    it("rejects a repeating curve with a point after its end", async () => {
+      const curve = {
+        input: "cycle",
+        everySeconds: 60,
+        points: [
+          { atSeconds: 0, level: 20, transition: "step" },
+          { atSeconds: 60, level: 90, transition: "step" },
+        ],
+      };
+      const response = await request(server)
+        .post("/api/v2/output-actions")
+        .send({ automationId, outputId: 5, precedence: "Normal", curve })
+        .expect(400);
+      assert.deepEqual(response.body.error.details, [
+        "Curve point 2: atSeconds must be a whole number from 0 to 59.",
+      ]);
     });
 
     it("varies the output as the action's seed and the time decide", async () => {

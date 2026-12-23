@@ -9,6 +9,7 @@ import {
 import type { IOutputBase } from "@sproot/common/outputs/IOutputBase";
 import { useMemo } from "react";
 import CurveEditor from "./CurveEditor";
+import CycleEditor from "./CycleEditor";
 import CurvePreview from "./CurvePreview";
 import {
   flatCurve,
@@ -28,7 +29,7 @@ interface OutputLevelFieldProps {
   onChange: (value: OutputLevelValues) => void;
 }
 
-/** Picks what an action sets its output to: a fixed level, or a curve over the day. */
+/** Picks what an action sets its output to: a fixed level, a curve over the day, or one that repeats. */
 export default function OutputLevelField({
   output,
   value: level,
@@ -42,6 +43,7 @@ export default function OutputLevelField({
         data={[
           { value: "fixed", label: "Fixed" },
           { value: "curve", label: "Daily curve" },
+          { value: "cycle", label: "Repeating" },
         ]}
         value={level.kind}
         onChange={(kind) =>
@@ -52,6 +54,17 @@ export default function OutputLevelField({
         <CurveEditor
           points={level.points}
           onChange={(points) => onChange({ ...level, points })}
+          range={level.range}
+          onRangeChange={(range) => onChange({ ...level, range })}
+          variation={level.variation}
+          onVariationChange={(variation) => onChange({ ...level, variation })}
+          isPwm={output.isPwm}
+          timeoutSeconds={output.automationTimeout}
+        />
+      ) : level.kind === "cycle" ? (
+        <CycleEditor
+          cycle={level.cycle}
+          onChange={(cycle) => onChange({ ...level, cycle })}
           range={level.range}
           onRangeChange={(range) => onChange({ ...level, range })}
           variation={level.variation}

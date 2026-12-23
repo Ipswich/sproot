@@ -1,21 +1,12 @@
-import {
-  ActionIcon,
-  Button,
-  Group,
-  NumberInput,
-  Paper,
-  Select,
-  Stack,
-  Text,
-} from "@mantine/core";
+import { Button, Group, Stack, Text } from "@mantine/core";
 import {
   MAX_CURVE_POINTS,
   MIN_CURVE_POINTS,
-  type CurveTransition,
 } from "@sproot/common/automation/OutputCurve";
-import { IconPlus, IconTrash } from "@tabler/icons-react";
+import { IconPlus } from "@tabler/icons-react";
 import { useMemo } from "react";
 import { useEventTimes } from "../../common/useSolarLunarTimes";
+import CurvePointRow from "./CurvePointRow";
 import CurvePreview from "./CurvePreview";
 import PointTimeField from "./PointTimeField";
 import RangeFields from "./RangeFields";
@@ -38,14 +29,6 @@ import {
   type RangeValues,
   type VariationValues,
 } from "./outputLevelForm";
-
-const TRANSITION_OPTIONS: { value: CurveTransition; label: string }[] = [
-  { value: "step", label: "Hold, then jump" },
-  { value: "linear", label: "Change evenly" },
-  { value: "smooth", label: "Start and end gently" },
-  { value: "easeOut", label: "Start fast, end gently" },
-  { value: "easeIn", label: "Start gently, end fast" },
-];
 
 interface CurveEditorProps {
   points: CurvePointValues[];
@@ -134,76 +117,37 @@ export default function CurveEditor({
       ) : null}
 
       {points.map((point, index) => (
-        <Paper
+        <CurvePointRow
           key={point.key}
-          withBorder
-          radius="md"
-          p="xs"
-          role="group"
-          aria-label={`Point ${index + 1}`}
+          number={index + 1}
+          level={point.level}
+          levelError={errors[index]?.level}
+          transition={point.transition}
+          onChange={(changes) => updatePoint(point.key, changes)}
+          onRemove={
+            canRemovePoint(points)
+              ? () => onChange(points.filter(({ key }) => key !== point.key))
+              : undefined
+          }
+          footer={
+            eventsToday[index] ? (
+              <Text
+                mt={4}
+                size="xs"
+                c={eventsToday[index].isSkipped ? "orange" : "dimmed"}
+              >
+                {eventsToday[index].text}
+              </Text>
+            ) : null
+          }
         >
-          <Group gap="xs" align="flex-start">
-            <PointTimeField
-              point={point}
-              onChange={(changed) => updatePoint(point.key, changed)}
-              errors={errors[index]}
-              eventTimes={eventTimes}
-            />
-            <NumberInput
-              label="Level"
-              style={{ flex: "1 1 80px" }}
-              min={0}
-              max={100}
-              clampBehavior="strict"
-              allowDecimal={false}
-              allowNegative={false}
-              suffix="%"
-              value={point.level}
-              onChange={(level) =>
-                updatePoint(point.key, {
-                  level: typeof level === "number" ? level : "",
-                })
-              }
-              error={errors[index]?.level}
-            />
-            <Select
-              label="Until the next point"
-              rightSectionWidth={24}
-              styles={{ input: { paddingInlineStart: 8 } }}
-              style={{ flex: "2 1 180px" }}
-              allowDeselect={false}
-              data={TRANSITION_OPTIONS}
-              value={point.transition}
-              onChange={(transition) =>
-                updatePoint(point.key, {
-                  transition: transition as CurveTransition,
-                })
-              }
-            />
-            <ActionIcon
-              mt={25}
-              size="lg"
-              variant="light"
-              color="red"
-              aria-label={`Remove point ${index + 1}`}
-              disabled={!canRemovePoint(points)}
-              onClick={() =>
-                onChange(points.filter(({ key }) => key !== point.key))
-              }
-            >
-              <IconTrash size={16} />
-            </ActionIcon>
-          </Group>
-          {eventsToday[index] ? (
-            <Text
-              mt={4}
-              size="xs"
-              c={eventsToday[index].isSkipped ? "orange" : "dimmed"}
-            >
-              {eventsToday[index].text}
-            </Text>
-          ) : null}
-        </Paper>
+          <PointTimeField
+            point={point}
+            onChange={(changed) => updatePoint(point.key, changed)}
+            errors={errors[index]}
+            eventTimes={eventTimes}
+          />
+        </CurvePointRow>
       ))}
 
       <Button

@@ -23,6 +23,7 @@ export default function DurationSecondsInput({
   onChange,
   minSeconds = 0,
   maxSeconds,
+  error,
 }: {
   label: string;
   description?: string;
@@ -30,15 +31,17 @@ export default function DurationSecondsInput({
   onChange: (seconds: number) => void;
   minSeconds?: number;
   maxSeconds: number;
+  error?: string | null;
 }) {
   const [unit, setUnit] = useState<Unit>(() => largestUnit(value));
   const factor = UNIT_SECONDS[unit];
   return (
-    <Group gap="xs" align="flex-end" wrap="nowrap">
+    <Group gap="xs" align={error ? "center" : "flex-end"} wrap="nowrap">
       <NumberInput
         style={{ flex: 1 }}
         label={label}
         description={description}
+        error={error}
         min={Math.ceil(minSeconds / factor)}
         max={Math.floor(maxSeconds / factor)}
         allowDecimal={false}

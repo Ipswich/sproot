@@ -14136,10 +14136,19 @@ components:
 
     OutputCurve:
       description: >
-        A level that follows the server's local time of day. After the last point of the day, the curve
-        leads to the first point of the next day. An output that is not PWM is on at any level above 0.
-      type: object
+        A level that changes by itself, over the day or in a repeating cycle. An output that is not PWM is
+        on at any level above 0.
       nullable: true
+      type: object
+      oneOf:
+        - $ref: "#/components/schemas/TimeOfDayCurve"
+        - $ref: "#/components/schemas/CycleCurve"
+
+    TimeOfDayCurve:
+      description: >
+        A level that follows the server's local time of day. After the last point of the day, the curve
+        leads to the first point of the next day.
+      type: object
       required:
         - "input"
         - "points"
@@ -14193,6 +14202,65 @@ components:
                 nullable: true
                 description: "How long after an event the point is, or before it when negative. Events only."
                 example: -1800
+              level:
+                type: integer
+                minimum: 0
+                maximum: 100
+                example: 20
+              transition:
+                type: string
+                description: >
+                  How to get to the next point. `step` holds the level until then, `linear` changes evenly,
+                  `smooth` is flat at both ends, `easeOut` flattens towards the next point, and `easeIn`
+                  starts flat.
+                enum:
+                  - "step"
+                  - "linear"
+                  - "smooth"
+                  - "easeOut"
+                  - "easeIn"
+                example: "easeOut"
+
+    CycleCurve:
+      description: >
+        A level that repeats. After the last point, the curve leads to the first point of the next cycle.
+        Cycles run on without a break, and a length that divides a day starts a cycle at every local
+        midnight.
+      type: object
+      required:
+        - "input"
+        - "everySeconds"
+        - "points"
+      properties:
+        input:
+          type: string
+          enum:
+            - "cycle"
+          example: "cycle"
+        everySeconds:
+          type: integer
+          minimum: 10
+          maximum: 86400
+          description: "The length of a cycle."
+          example: 600
+        points:
+          type: array
+          minItems: 2
+          maxItems: 24
+          description: "Each point needs its own place in the cycle. They are stored in order."
+          items:
+            type: object
+            required:
+              - "atSeconds"
+              - "level"
+              - "transition"
+            properties:
+              atSeconds:
+                type: integer
+                minimum: 0
+                maximum: 86399
+                description: "How long after the start of the cycle the point is. Must be below `everySeconds`."
+                example: 120
               level:
                 type: integer
                 minimum: 0
