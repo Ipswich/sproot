@@ -1,4 +1,11 @@
 import {
+  dayOfYearOf,
+  FULL_SUN_VALUES,
+  type FullSun,
+  parseMonthAndDay,
+  sunStrength,
+} from "./SunStrength";
+import {
   type DynamicTimePoint,
   type EventTimes,
   isDynamicTimePoint,
@@ -52,7 +59,20 @@ interface CycleCurve {
   points: CyclePoint[];
 }
 
-type OutputCurve = TimeOfDayCurve | CycleCurve;
+/** A level that follows the strength of the sun at a latitude, from 0 while it is down to 100. */
+interface SunCurve {
+  input: "sun";
+  /** In degrees, negative in the south. */
+  latitude: number;
+  /** The date to stay at as MM-DD, or null to follow the calendar. */
+  date: string | null;
+  /** The local clock time as HH:MM at which the sun is highest, or null for the real solar noon. */
+  noon: string | null;
+  /** The sun that counts as 100. */
+  fullSun: FullSun;
+}
+
+type OutputCurve = TimeOfDayCurve | CycleCurve | SunCurve;
 
 /** The curve's level at `now`, in whole percent. `eventTimes` are those of the same local day. */
 function evaluateOutputCurve(curve: OutputCurve, now: Date, eventTimes?: EventTimes): number {
@@ -60,19 +80,24 @@ function evaluateOutputCurve(curve: OutputCurve, now: Date, eventTimes?: EventTi
     curve,
     curve.input === "cycle" ? secondsOfCycle(curve, now) : toSecondsOfDay(now),
     eventTimes,
+    now,
   );
 }
 
 /**
  * The curve's level at a number of seconds after local midnight, or after the start of its cycle, in
  * whole percent. Points whose event does not happen that day are left out, and the level is 0 when that
- * leaves too few points.
+ * leaves too few points. `day` is any moment of the day, for a curve that follows the sun.
  */
 function evaluateOutputCurveAt(
   curve: OutputCurve,
   seconds: number,
   eventTimes?: EventTimes,
+  day = new Date(),
 ): number {
+  if (curve.input === "sun") {
+    return sunLevelAt(curve, seconds, eventTimes, day);
+  }
   if (curve.input === "cycle") {
     return levelBetween(
       curve.points.map((point) => ({ ...point, seconds: point.atSeconds })),
@@ -87,6 +112,29 @@ function evaluateOutputCurveAt(
     }),
     seconds,
     SECONDS_PER_DAY,
+  );
+}
+
+/** The level of a sun curve, which is 0 when the real solar noon is needed but not known. */
+function sunLevelAt(
+  { latitude, date, noon, fullSun }: SunCurve,
+  secondsOfDay: number,
+  eventTimes: EventTimes | undefined,
+  day: Date,
+): number {
+  const noonSeconds = noon == null ? eventTimes?.solarNoon : clockSecondsOfDay(noon);
+  if (noonSeconds == null) {
+    return 0;
+  }
+  const dayOfYear = date == null ? null : parseMonthAndDay(date);
+  return Math.round(
+    100 *
+      sunStrength({
+        latitude,
+        dayOfYear: dayOfYear ?? dayOfYearOf(day),
+        secondsFromNoon: secondsOfDay - noonSeconds,
+        fullSun,
+      }),
   );
 }
 
@@ -131,11 +179,16 @@ function pointSecondsOfDay(
   return eventSeconds == null ? null : secondsForward(0, eventSeconds + offsetSeconds);
 }
 
-/** The solar and lunar events that a curve's points are at. */
+/** The solar and lunar events that a curve depends on. */
 function curveEvents(curve: OutputCurve): DynamicTimePoint[] {
-  return curve.input === "timeOfDay"
-    ? curve.points.map(({ time }) => time).filter(isDynamicTimePoint)
-    : [];
+  switch (curve.input) {
+    case "timeOfDay":
+      return curve.points.map(({ time }) => time).filter(isDynamicTimePoint);
+    case "sun":
+      return curve.noon == null ? ["solarNoon"] : [];
+    case "cycle":
+      return [];
+  }
 }
 
 /**
@@ -149,11 +202,15 @@ function parseOutputCurve(
     return { curve: null, errors: ["Curve must be an object."] };
   }
 
+  if (value["input"] === "sun") {
+    return parseSunCurve(value);
+  }
+
   const errors: string[] = [];
   const { input, everySeconds } = value;
   const isCycle = input === "cycle";
   if (!isCycle && input !== "timeOfDay") {
-    errors.push("Curve input must be one of: timeOfDay, cycle.");
+    errors.push("Curve input must be one of: timeOfDay, cycle, sun.");
   }
   const isLengthValid =
     isCycle && isWholeNumber(everySeconds, MIN_CYCLE_SECONDS, MAX_CYCLE_SECONDS);
@@ -207,6 +264,28 @@ function parseOutputCurve(
     curve.points.sort((left, right) => left.time.localeCompare(right.time));
   }
   return { curve, errors: [] };
+}
+
+function parseSunCurve(
+  value: Record<string, unknown>,
+): { curve: SunCurve; errors: [] } | { curve: null; errors: string[] } {
+  const { latitude, date = null, noon = null, fullSun } = value;
+  const errors: string[] = [];
+  if (!(typeof latitude === "number" && latitude >= -90 && latitude <= 90)) {
+    errors.push("Curve latitude must be a number from -90 to 90.");
+  }
+  if (date !== null && (typeof date !== "string" || parseMonthAndDay(date) == null)) {
+    errors.push("Curve date must be MM-DD, or null to follow the calendar.");
+  }
+  if (noon !== null && (typeof noon !== "string" || !CLOCK_TIME.test(noon))) {
+    errors.push("Curve noon must be HH:MM, or null for the real solar noon.");
+  }
+  if (!FULL_SUN_VALUES.includes(fullSun as FullSun)) {
+    errors.push(`Curve fullSun must be one of: ${FULL_SUN_VALUES.join(", ")}.`);
+  }
+  return errors.length > 0
+    ? { curve: null, errors }
+    : { curve: { input: "sun", latitude, date, noon, fullSun } as SunCurve, errors: [] };
 }
 
 /** Reads when a point of a cycle is, and adds what is wrong with it to `errors`. */
@@ -310,6 +389,7 @@ export type {
   CycleCurve,
   CyclePoint,
   OutputCurve,
+  SunCurve,
   TimeOfDayCurve,
   TimeOfDayPoint,
 };

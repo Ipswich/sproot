@@ -1,6 +1,7 @@
 import type {
   CycleCurve,
   OutputCurve,
+  SunCurve,
 } from "@sproot/common/automation/OutputCurve";
 import type { OutputRange } from "@sproot/common/automation/OutputRange";
 import type { OutputVariation } from "@sproot/common/automation/OutputVariation";
@@ -128,6 +129,60 @@ describe("outputLevelForm", () => {
       { time: "Already used", offset: null, level: "Enter a level" },
       { time: "Enter a time", offset: null, level: null },
     ]);
+  });
+
+  describe("sun", () => {
+    const SUN: SunCurve = {
+      input: "sun",
+      latitude: 45,
+      date: null,
+      noon: "12:00",
+      fullSun: "year",
+    };
+
+    it("sends a sun curve back as it was read", () => {
+      const values = toLevelValues({ value: null, curve: SUN }, true);
+      expect(toOutputLevel(values, true)).toEqual({
+        curve: SUN,
+        range: null,
+        variation: null,
+      });
+      values.sun!.latitude = "-";
+      expect(toOutputLevel(values, true)).toBeNull();
+    });
+
+    it("previews the sun of the given day", () => {
+      const peakOn = (month: number) =>
+        Math.max(
+          ...previewCurve(SUN, {
+            isPwm: true,
+            now: new Date(2026, month, 21),
+          }).map(({ output }) => output),
+        );
+      expect(peakOn(5)).toBe(100);
+      expect(peakOn(11)).toBe(40);
+    });
+
+    it("describes where and when the sun is", () => {
+      const level = { value: null, curve: SUN };
+      expect(describeLevel(level, true)).toBe("Follow the sun at 45° north");
+      expect(
+        describeLevel(
+          {
+            value: null,
+            curve: { ...SUN, latitude: -33.9, date: "06-21" },
+            range: RANGE,
+          },
+          true,
+        ),
+      ).toBe("Follow the sun at 33.9° south on June 21, up to 60%");
+      expect(
+        describeLevel(
+          { value: null, curve: { ...SUN, latitude: 0 }, range: THRESHOLD },
+          false,
+        ),
+      ).toBe("Turn on while the sun at the equator is at 40% or more");
+    });
   });
 
   describe("cycles", () => {
