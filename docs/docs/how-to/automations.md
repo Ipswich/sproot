@@ -221,7 +221,9 @@ You can add or remove actions by expanding the `Actions` accordion to reveal you
 - Output Actions, used to trigger output changes
   - Selecting this action type will reveal a list of outputs to choose from.
   - `Fixed` sets one level: the slider for an output that supports PWM, or on and off for one that doesn't.
-  - `Daily curve` changes the level over the day. See [Daily Curves](#daily-curves).
+  - `Daily` changes the level over the day. See [Daily Curves](#daily-curves).
+  - `Repeating` runs through a curve again and again. See [Repeating Curves](#repeating-curves).
+  - `Sun` follows how strongly the sun shines. See [Following the Sun](#following-the-sun).
   - Output actions also utilize "precedence".
     - Precedence has three levels, `Normal`, `High`, and `Emergency`. The action with the highest precedence will take effect.
     - When two output actions with the same precedence give an output conflicting instructions, neither action will take effect, and the output [keeps its current value](#conflicts). Agreeing instructions will take effect.
@@ -265,7 +267,7 @@ A few things to know:
 
 #### Repeating Curves
 
-A repeating curve goes through its points again and again, for example to make waves in a tank or to pulse a fan. Pick `Repeating` instead of `Daily curve`, then set how often it repeats, from 10 seconds to 24 hours. `Wave` and `Pulse` fill in the points for you.
+A repeating curve goes through its points again and again, for example to make waves in a tank or to pulse a fan. Pick `Repeating`, then set how often it repeats, from 10 seconds to 24 hours. `Wave` and `Pulse` fill in the points for you.
 
 The points work the same way as in a daily curve, except that `At` is the time since the start of the cycle. For a fan that runs hard for 2 minutes out of every 10, set `Repeats every` to 10 minutes, with one point at 0 min and 80%, another at 2 min and 20%, and `Hold, then jump` for both. If you change how often it repeats, the points move along so the shape stays the same.
 
@@ -273,9 +275,22 @@ The points work the same way as in a daily curve, except that `At` is the time s
 - **Mind the output's [automation timeout](/how-to/outputs#automation-timeout).** With a 1 minute timeout and a 2 minute cycle, the output only changes a couple of times per cycle. The editor warns you when the cycle is too short for the timeout.
 - **Charts won't show short cycles well.** Sproot saves output history once a minute.
 
+#### Following the Sun
+
+Pick `Sun` to have an output follow the sun itself. It rises, peaks and sets like the real one, and the days get longer and shorter over the year. There are no points to fill in, just a few choices:
+
+- `Latitude` is the part of the world whose sun you want. Use your own, pick one of the buttons, or enter any latitude. South is negative, and has its summer in December.
+- `100% is` decides how strong the output gets. With `The highest sun of the year`, winter days are weaker as well as shorter. With `The highest sun of the day`, every day reaches 100%, and only its length changes. `A sun straight overhead` keeps the real difference between places, so 100% is only reached in the tropics.
+- `Time of year` follows the calendar, or always stays at the same date. June 21 at a northern latitude gives you an endless summer.
+- `Highest at` is when the sun peaks. `The real solar noon` matches the sun outside, and needs your [latitude and longitude](/how-to/application-settings#solar-and-lunar-timing). With `A set time` you can move the whole day, even to midnight if you want your lights on at night.
+
+Use `Minimum` and `Maximum` to fit it to your light: `Scale to the range` with a maximum of 60% keeps the shape and peaks at 60%.
+
+This is the sun on a clear day. Add [random events](#random-variation) if you'd like some clouds.
+
 #### Random Variation
 
-Real light and wind aren't perfectly steady. You can add two kinds of random change to a daily or repeating curve, or to a fixed level on an output that supports PWM:
+Real light and wind aren't perfectly steady. You can add two kinds of random change to any curve, or to a fixed level on an output that supports PWM:
 
 - `Random drift` wanders slowly above and below the level. Try 10% every 30 minutes for a light, or a few minutes for a fan that should feel like a breeze.
 - `Random events` change the level for a while, at a random moment in each period. `Lower, like clouds` with 60% every 60 minutes dims a light once an hour, by up to 60% of its level. `Higher, like gusts` does the opposite.

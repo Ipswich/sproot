@@ -8,10 +8,12 @@ import {
 } from "@mantine/core";
 import type { IOutputBase } from "@sproot/common/outputs/IOutputBase";
 import { useMemo } from "react";
+import { useCoordinates } from "../../common/useSolarLunarTimes";
 import CurveEditor from "./CurveEditor";
 import CycleEditor from "./CycleEditor";
 import CurvePreview from "./CurvePreview";
 import {
+  defaultSun,
   flatCurve,
   isRangeValid,
   isVaried,
@@ -21,6 +23,7 @@ import {
   type OutputLevelValues,
 } from "./outputLevelForm";
 import RangeFields from "./RangeFields";
+import SunEditor from "./SunEditor";
 import VariationFields from "./VariationFields";
 
 interface OutputLevelFieldProps {
@@ -29,25 +32,34 @@ interface OutputLevelFieldProps {
   onChange: (value: OutputLevelValues) => void;
 }
 
-/** Picks what an action sets its output to: a fixed level, a curve over the day, or one that repeats. */
+/** Picks what an action sets its output to: a fixed level, or a curve that follows the day, a cycle or the sun. */
 export default function OutputLevelField({
   output,
   value: level,
   onChange,
 }: OutputLevelFieldProps) {
+  const coordinates = useCoordinates();
   return (
     <Stack gap="md">
       <SegmentedControl
         fullWidth
         aria-label="Level type"
+        styles={{ label: { paddingInline: 4 } }}
         data={[
           { value: "fixed", label: "Fixed" },
-          { value: "curve", label: "Daily curve" },
+          { value: "curve", label: "Daily" },
           { value: "cycle", label: "Repeating" },
+          { value: "sun", label: "Sun" },
         ]}
         value={level.kind}
         onChange={(kind) =>
-          onChange({ ...level, kind: kind as OutputLevelValues["kind"] })
+          onChange({
+            ...level,
+            kind: kind as OutputLevelValues["kind"],
+            sun:
+              level.sun ??
+              (kind === "sun" ? defaultSun(coordinates?.latitude) : null),
+          })
         }
       />
       {level.kind === "curve" ? (
@@ -65,6 +77,17 @@ export default function OutputLevelField({
         <CycleEditor
           cycle={level.cycle}
           onChange={(cycle) => onChange({ ...level, cycle })}
+          range={level.range}
+          onRangeChange={(range) => onChange({ ...level, range })}
+          variation={level.variation}
+          onVariationChange={(variation) => onChange({ ...level, variation })}
+          isPwm={output.isPwm}
+          timeoutSeconds={output.automationTimeout}
+        />
+      ) : level.kind === "sun" && level.sun ? (
+        <SunEditor
+          sun={level.sun}
+          onChange={(sun) => onChange({ ...level, sun })}
           range={level.range}
           onRangeChange={(range) => onChange({ ...level, range })}
           variation={level.variation}

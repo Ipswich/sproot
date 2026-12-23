@@ -8,6 +8,7 @@ import {
   parseOutputCurve,
   TimeOfDayCurve,
   CycleCurve,
+  SunCurve,
   pointSecondsOfDay,
   secondsOfCycle,
 } from "../OutputCurve";
@@ -22,6 +23,65 @@ function curveOf(...points: [time: string, level: number, transition: CurveTrans
 }
 
 describe("OutputCurve", () => {
+  describe("sun", () => {
+    const summer: SunCurve = {
+      input: "sun",
+      latitude: 45,
+      date: "06-21",
+      noon: "13:00",
+      fullSun: "year",
+    };
+    const winterDay = new Date(2026, 11, 21, 13);
+
+    it("peaks at its noon, and is 0 at night", () => {
+      assert.equal(evaluateOutputCurveAt(summer, at(13)), 100);
+      assert.equal(evaluateOutputCurveAt(summer, at(9)), evaluateOutputCurveAt(summer, at(17)));
+      assert.equal(evaluateOutputCurveAt(summer, at(2)), 0);
+      assert.equal(evaluateOutputCurveAt({ ...summer, noon: "00:00" }, at(23)), 98);
+    });
+
+    it("stays at its date, or follows the calendar without one", () => {
+      assert.equal(evaluateOutputCurve(summer, winterDay), 100);
+      assert.equal(evaluateOutputCurve({ ...summer, date: null }, winterDay), 40);
+    });
+
+    it("uses the real solar noon when it has no time, and is 0 when that is unknown", () => {
+      const curve = { ...summer, noon: null };
+      assert.equal(evaluateOutputCurveAt(curve, at(12, 9), { solarNoon: at(12, 9) }), 100);
+      assert.equal(evaluateOutputCurveAt(curve, at(12, 9)), 0);
+      assert.deepEqual(curveEvents(curve), ["solarNoon"]);
+      assert.deepEqual(curveEvents(summer), []);
+    });
+
+    it("parses a valid curve, without unknown fields and with null for what is left out", () => {
+      assert.deepEqual(parseOutputCurve({ ...summer, points: [] }), { curve: summer, errors: [] });
+      const { curve } = parseOutputCurve({ input: "sun", latitude: -33.9, fullSun: "day" });
+      assert.deepEqual(curve, {
+        input: "sun",
+        latitude: -33.9,
+        date: null,
+        noon: null,
+        fullSun: "day",
+      });
+    });
+
+    it("names every problem", () => {
+      const errors = [
+        "Curve latitude must be a number from -90 to 90.",
+        "Curve date must be MM-DD, or null to follow the calendar.",
+        "Curve noon must be HH:MM, or null for the real solar noon.",
+        "Curve fullSun must be one of: day, year, overhead.",
+      ];
+      for (const value of [
+        { latitude: 91, date: "02-30", noon: "24:00", fullSun: "week" },
+        { latitude: NaN, date: 5, noon: "sunrise" },
+        { latitude: "45", date: "", noon: 12, fullSun: null },
+      ]) {
+        assert.deepEqual(parseOutputCurve({ input: "sun", ...value }).errors, errors);
+      }
+    });
+  });
+
   describe("cycles", () => {
     const pulse: CycleCurve = {
       input: "cycle",
@@ -151,7 +211,7 @@ describe("OutputCurve", () => {
           { time: "06:00", offsetSeconds: null, level: 5, transition: "linear" },
         ],
       });
-      assert.deepEqual(curve?.points, [
+      assert.deepEqual((curve as TimeOfDayCurve).points, [
         { time: "sunset", level: 0, transition: "step" },
         { time: "sunset", offsetSeconds: -1800, level: 50, transition: "linear" },
         { time: "06:00", level: 5, transition: "linear" },
@@ -277,7 +337,7 @@ describe("OutputCurve", () => {
       const point = { time: "06:00", level: 1, transition: "step" };
       for (const points of [undefined, [], [point], Array(25).fill(point)]) {
         assert.deepEqual(parseOutputCurve({ input: "moon", points }).errors, [
-          "Curve input must be one of: timeOfDay, cycle.",
+          "Curve input must be one of: timeOfDay, cycle, sun.",
           "Curve must have 2 to 24 points.",
         ]);
       }

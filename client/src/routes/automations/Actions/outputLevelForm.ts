@@ -8,6 +8,8 @@ import {
   type CurveTransition,
   type CycleCurve,
   type OutputCurve,
+  type SunCurve,
+  type TimeOfDayCurve,
 } from "@sproot/common/automation/OutputCurve";
 import {
   applyOutputRange,
@@ -26,6 +28,7 @@ import {
 import type { SDBOutputAction } from "@sproot/common/database/SDBOutputAction";
 import { formatMilitaryTime } from "@sproot/common/utility/TimeMethods";
 import type { OutputLevel } from "../../../requests/automations";
+import { MONTHS } from "../Conditions/conditionOptions";
 
 export interface CurvePointValues {
   /** Tells the rows of the form apart. */
@@ -51,6 +54,11 @@ export interface CycleValues {
   everySeconds: number;
   points: CyclePointValues[];
 }
+
+/** A curve that follows the sun. The latitude is a string while it is not a number yet. */
+export type SunValues = Omit<SunCurve, "input" | "latitude"> & {
+  latitude: number | string;
+};
 
 /** The limits on a curve. For an output that is not PWM, only the minimum is used: the level it turns on at. */
 export interface RangeValues extends Pick<OutputRange, "fit" | "belowMinimum"> {
@@ -81,10 +89,12 @@ type ActionLevel = Pick<
 
 /** What an output action sets its output to. Each kind keeps its values while another is shown. */
 export interface OutputLevelValues {
-  kind: "fixed" | "curve" | "cycle";
+  kind: "fixed" | "curve" | "cycle" | "sun";
   value: number;
   points: CurvePointValues[];
   cycle: CycleValues;
+  /** Null until it is first shown, when it starts from the location. */
+  sun: SunValues | null;
   range: RangeValues;
   variation: VariationValues;
 }
@@ -190,6 +200,7 @@ export function defaultLevel(isPwm = false): OutputLevelValues {
     value: isPwm ? 50 : 100,
     points: presetPoints("halfSine", 100),
     cycle: { everySeconds: 600, points: presetCyclePoints("wave", 100) },
+    sun: null,
     range: toRangeValues(null, isPwm),
     variation: toVariationValues(null),
   };
@@ -200,6 +211,16 @@ export function toLevelValues(
   isPwm: boolean,
 ): OutputLevelValues {
   const defaults = defaultLevel(isPwm);
+  if (curve?.input === "sun") {
+    const { latitude, date, noon, fullSun } = curve;
+    return {
+      ...defaults,
+      kind: "sun",
+      sun: { latitude, date, noon, fullSun },
+      range: toRangeValues(range, isPwm),
+      variation: toVariationValues(variation),
+    };
+  }
   if (curve?.input === "cycle") {
     return {
       ...defaults,
@@ -264,8 +285,11 @@ export function toOutputLevel(
   if (values.kind === "fixed") {
     return { value: values.value, ...modifiers };
   }
-  const curve =
-    values.kind === "cycle" ? toCycle(values.cycle) : toCurve(values.points);
+  const curve = {
+    curve: () => toCurve(values.points),
+    cycle: () => toCycle(values.cycle),
+    sun: () => values.sun && toSun(values.sun),
+  }[values.kind]();
   return curve && { curve, ...modifiers };
 }
 
@@ -435,8 +459,8 @@ export function isRangeValid(range: RangeValues): boolean {
   return minimum == null && maximum == null;
 }
 
-export function toCurve(points: CurvePointValues[]): OutputCurve | null {
-  return parseOutputCurve({
+export function toCurve(points: CurvePointValues[]): TimeOfDayCurve | null {
+  const { curve } = parseOutputCurve({
     input: "timeOfDay",
     points: points.map(({ time, offsetMinutes, level, transition }) => ({
       time,
@@ -446,7 +470,8 @@ export function toCurve(points: CurvePointValues[]): OutputCurve | null {
       level,
       transition,
     })),
-  }).curve;
+  });
+  return curve?.input === "timeOfDay" ? curve : null;
 }
 
 /** How many whole seconds after the start of its cycle a point is. */
@@ -472,6 +497,51 @@ export function toCycle({
     })),
   });
   return curve?.input === "cycle" ? curve : null;
+}
+
+/** The sun at your latitude and solar noon, or at the equator and 12:00 when the location is not set. */
+export function defaultSun(latitude: number | undefined): SunValues {
+  return {
+    latitude: latitude ?? 0,
+    date: null,
+    noon: latitude == null ? "12:00" : null,
+    fullSun: "year",
+  };
+}
+
+export function toSun(sun: SunValues): SunCurve | null {
+  if (sunErrors(sun).latitude) {
+    return null;
+  }
+  const { curve } = parseOutputCurve({
+    input: "sun",
+    ...sun,
+    latitude: Number(sun.latitude),
+  });
+  return curve?.input === "sun" ? curve : null;
+}
+
+export function sunErrors({ latitude, noon }: SunValues): {
+  latitude: string | null;
+  noon: string | null;
+} {
+  const isNumber =
+    String(latitude).trim() !== "" && Number.isFinite(Number(latitude));
+  return {
+    latitude: isNumber ? null : "Enter a latitude",
+    noon: noon === "" ? "Enter a time" : null,
+  };
+}
+
+/** A date as a curve takes it: MM-DD. */
+export function toMonthAndDay(month: number, day: number): string {
+  return [month, day].map((part) => String(part).padStart(2, "0")).join("-");
+}
+
+export function describeLatitude(latitude: number): string {
+  return latitude === 0
+    ? "The equator"
+    : `${Math.abs(latitude)}° ${latitude > 0 ? "north" : "south"}`;
 }
 
 /** What is wrong with each field of a cycle's points, in the order of the points. */
@@ -705,7 +775,7 @@ export function previewCurve(
     now,
   );
   const shownSteps =
-    curve.input === "timeOfDay" && variation == null ? PREVIEW_STEP_MINUTES : 1;
+    curve.input !== "cycle" && variation == null ? PREVIEW_STEP_MINUTES : 1;
   const preview: CurvePreviewPoint[] = [];
   let output: number | null = null;
   let changedAt = 0;
@@ -715,6 +785,7 @@ export function previewCurve(
       curve,
       seconds % periodSeconds,
       eventTimes ?? {},
+      now,
     );
     const varied = applyOutputVariation(level, variation, momentAt(seconds));
     const requested = outputValue(applyOutputRange(varied, range), isPwm);
@@ -804,8 +875,12 @@ function describeSource(
     if (!isPwm) {
       const { minimum } = toRangeValues(range, isPwm);
       return minimum !== "" && minimum > 1
-        ? `Turn on while a ${describeKind(curve)} is at ${minimum}% or more`
-        : `Turn on and off with a ${describeKind(curve)}`;
+        ? `Turn on while ${curve.input === "sun" ? "the" : "a"} ${describeKind(curve)} is at ${minimum}% or more`
+        : `Turn on and off with ${curve.input === "sun" ? "the" : "a"} ${describeKind(curve)}`;
+    }
+    if (curve.input === "sun") {
+      const maximum = range?.maximum ?? 100;
+      return `Follow the ${describeKind(curve)}${maximum < 100 ? `, up to ${maximum}%` : ""}`;
     }
     const levels = curve.points.map(({ level }) =>
       applyOutputRange(level, range),
@@ -819,6 +894,11 @@ function describeSource(
 }
 
 function describeKind(curve: OutputCurve): string {
+  if (curve.input === "sun") {
+    const [month, day] = curve.date?.split("-").map(Number) ?? [];
+    const date = month && day ? ` on ${MONTHS[month - 1]} ${day}` : "";
+    return `sun at ${describeLatitude(curve.latitude).toLowerCase()}${date}`;
+  }
   return curve.input === "cycle"
     ? `repeating ${describeDuration(curve.everySeconds)} curve`
     : "daily curve";

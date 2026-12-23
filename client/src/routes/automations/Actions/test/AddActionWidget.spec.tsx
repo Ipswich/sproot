@@ -24,9 +24,13 @@ const PUMP = testOutput({
 });
 const DIMMER_CHANNEL = testOutput({ id: 5, name: "Red", parentOutputId: 3 });
 
-function renderWidget(outputs: IOutputBase[] = [DIMMER, PUMP, DIMMER_CHANNEL]) {
+function renderWidget(
+  settings: object = {},
+  outputs: IOutputBase[] = [DIMMER, PUMP, DIMMER_CHANNEL],
+) {
   const api = stubApi({
     "POST /output-actions": {},
+    "GET /settings": settings,
     "GET /notification-destinations": [],
     "GET /notification-status": { enabled: true },
   });
@@ -83,7 +87,7 @@ describe("AddActionWidget", () => {
   it.each(["Dimmer", "Pump"])("saves a curve for the %s", async (name) => {
     const widget = renderWidget();
     await chooseOption(widget.user, "Output", name);
-    await widget.user.click(screen.getByRole("radio", { name: "Daily curve" }));
+    await widget.user.click(screen.getByRole("radio", { name: "Daily" }));
 
     await widget.expectSaved({
       outputId: name === "Dimmer" ? 3 : 4,
@@ -117,9 +121,44 @@ describe("AddActionWidget", () => {
     });
   });
 
+  it("saves the sun of the location", async () => {
+    const { api, user, save, onSaved } = renderWidget({
+      "system.latitude": "45.5",
+      "system.longitude": "-122.6",
+    });
+    await waitFor(() =>
+      expect(api.requests.some(({ path }) => path === "/settings")).toBe(true),
+    );
+    await new Promise((resolve) => setTimeout(resolve));
+    await user.click(screen.getByRole("radio", { name: "Sun" }));
+    await save();
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+    expect(api.changes()[0]?.body).toMatchObject({
+      curve: {
+        input: "sun",
+        latitude: 45.5,
+        date: null,
+        noon: null,
+        fullSun: "year",
+      },
+    });
+  });
+
+  it("starts at the equator and 12:00 without a location", async () => {
+    const { api, user, save, onSaved } = renderWidget();
+    await user.click(screen.getByRole("radio", { name: "Sun" }));
+    await save();
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+    expect(api.changes()[0]?.body).toMatchObject({
+      curve: { input: "sun", latitude: 0, noon: "12:00" },
+    });
+  });
+
   it("saves a curve with a range", async () => {
     const { api, user, save, onSaved } = renderWidget();
-    await user.click(screen.getByRole("radio", { name: "Daily curve" }));
+    await user.click(screen.getByRole("radio", { name: "Daily" }));
     setNumber("Maximum", "60");
     await save();
 
@@ -153,7 +192,7 @@ describe("AddActionWidget", () => {
 
   it("does not save a curve with a mistake", async () => {
     const { api, user, save, onSaved } = renderWidget();
-    await user.click(screen.getByRole("radio", { name: "Daily curve" }));
+    await user.click(screen.getByRole("radio", { name: "Daily" }));
     fireEvent.change(screen.getAllByLabelText("At")[0]!, {
       target: { value: "12:00" },
     });
@@ -211,14 +250,14 @@ describe("AddActionWidget", () => {
   });
 
   it("chooses the first output once the outputs load", async () => {
-    const widget = renderWidget([]);
+    const widget = renderWidget({}, []);
     widget.setOutputs([DIMMER, PUMP]);
 
     await widget.expectSaved({ outputId: 3, value: 50, precedence: "Normal" });
   });
 
   it("offers nothing to save without outputs", () => {
-    renderWidget([]);
+    renderWidget({}, []);
 
     expect(screen.getByText(/^No outputs are available/)).toBeVisible();
     expect(screen.queryByRole("button", { name: "Save Action" })).toBeNull();

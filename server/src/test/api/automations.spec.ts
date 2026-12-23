@@ -1,4 +1,4 @@
-import { CycleCurve, evaluateOutputCurve } from "@sproot/common/automation/OutputCurve";
+import { CycleCurve, evaluateOutputCurve, SunCurve } from "@sproot/common/automation/OutputCurve";
 import { applyOutputVariation } from "@sproot/common/automation/OutputVariation";
 import { assert } from "chai";
 import { NotificationEpisodeTracker } from "../../automation/notifications/NotificationEpisodeTracker";
@@ -1094,6 +1094,44 @@ describe("API Tests", function () {
       const action = await request(server).get(`/api/v2/output-actions/${actionId}`).expect(200);
       assert.deepEqual(action.body.content.data.curve, curve);
       await waitForValueAsync(() => evaluateOutputCurve(curve, new Date()));
+    });
+
+    it("drives the output with the sun", async () => {
+      const curve: SunCurve = {
+        input: "sun",
+        latitude: 80,
+        date: "06-21",
+        noon: "12:00",
+        fullSun: "day",
+      };
+      const actionId = await createActionAsync({ curve });
+      await request(server)
+        .post(`/api/v2/automations/${automationId}/conditions/time`)
+        .send({ groupType: "allOf", startTime: null, endTime: null })
+        .expect(201);
+
+      const action = await request(server).get(`/api/v2/output-actions/${actionId}`).expect(200);
+      assert.deepEqual(action.body.content.data.curve, curve);
+      await waitForValueAsync(() => evaluateOutputCurve(curve, new Date()));
+    });
+
+    it("rejects a sun curve that is invalid, or needs a location when there is none", async () => {
+      const curve = { input: "sun", latitude: 45, fullSun: "year" };
+      for (const [changes, details] of [
+        [{ date: "02-30" }, "Curve date must be MM-DD, or null to follow the calendar."],
+        [{}, "Solar/lunar points require system.latitude and system.longitude to be configured."],
+      ] as const) {
+        const response = await request(server)
+          .post("/api/v2/output-actions")
+          .send({
+            automationId,
+            outputId: 5,
+            precedence: "Normal",
+            curve: { ...curve, ...changes },
+          })
+          .expect(400);
+        assert.include(response.body.error.details, details);
+      }
     });
 
     it("rejects a repeating curve with a point after its end", async () => {
