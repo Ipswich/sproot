@@ -14,6 +14,8 @@ import winston from "winston";
 import { OutputBase } from "../base/OutputBase";
 import { Models } from "@sproot/common/outputs/Models";
 import { MemoryEventBus } from "../../eventbus/MemoryEventBus";
+import { AutomationsEvaluatedEvent } from "../../eventbus/events/automations/AutomationsEvaluatedEvent";
+import { triggeredPayload } from "../../test/stubs";
 
 const createMockOutputsRepo = (): IOutputsRepository => ({
   getAllAsync: async () => [],
@@ -69,6 +71,94 @@ describe("PCA9685.ts tests", function () {
   afterEach(() => {
     sinon.restore();
   });
+
+  for (const { isPwm, expectedDutyCycles } of [
+    { isPwm: true, expectedDutyCycles: [0.1, 0.4] },
+    { isPwm: false, expectedDutyCycles: [1, 0] },
+  ]) {
+    it(`sends a curve to a ${isPwm ? "PWM" : "non-PWM"} output`, async function () {
+      const dutyCycle = stubPca9685DutyCycle();
+      const logger = {
+        info: () => {},
+        error: () => {},
+        debug: () => {},
+        verbose: () => {},
+      } as unknown as winston.Logger;
+      const eventBus = new MemoryEventBus(logger);
+      const actions = createMockOutputActionsRepo();
+      actions.getActionsByOutputIdAsync = async () => [
+        {
+          id: 1,
+          automationId: 1,
+          outputId: 1,
+          value: null,
+          curve: {
+            input: "timeOfDay",
+            points: [
+              { time: "08:00", level: 10, transition: "linear" },
+              { time: "09:00", level: 70, transition: "step" },
+            ],
+          },
+          precedence: "Normal",
+        },
+      ];
+      await using pca9685 = new PCA9685(
+        eventBus,
+        mockOutputsRepo,
+        actions,
+        mockSubcontrollersRepo,
+        5,
+        5,
+        5,
+        undefined,
+        logger,
+      );
+      await pca9685.createOutputAsync({
+        id: 1,
+        model: Models.PCA9685,
+        address: "0x40",
+        name: "test output",
+        pin: "0",
+        isPwm,
+        isInvertedPwm: false,
+        automationTimeout: 600,
+      } as SDBOutput);
+      dutyCycle.resetHistory();
+
+      const evaluateAsync = async (minutes: number, isTriggered: boolean) => {
+        const triggered = new Map(
+          isTriggered
+            ? [
+                [
+                  1,
+                  {
+                    automationId: 1,
+                    automationName: "Curve",
+                    operator: "or" as const,
+                    conditions: { allOf: [], anyOf: [], oneOf: [] },
+                  },
+                ],
+              ]
+            : [],
+        );
+        await eventBus.publishAsync(
+          new AutomationsEvaluatedEvent(
+            triggeredPayload(triggered),
+            new Date(2026, 4, 10, 8, minutes),
+          ),
+        );
+        await new Promise((resolve) => setImmediate(resolve));
+      };
+      await evaluateAsync(0, true);
+      await evaluateAsync(30, true);
+      await evaluateAsync(33, false);
+
+      assert.deepEqual(
+        dutyCycle.args.map(([, value]) => value),
+        expectedDutyCycles,
+      );
+    });
+  }
 
   it("should create and delete PCA9685 outputs", async function () {
     sinon.createStubInstance(Pca9685Driver);

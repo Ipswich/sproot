@@ -12,6 +12,8 @@ import { SpanStatusCode, trace } from "@opentelemetry/api";
 import { InMemoryTelemetry } from "../../../telemetry/test/InMemoryTelemetry";
 import { AUTOMATION_OUTPUT_ACTION_SPAN } from "../../../telemetry/Spans";
 import { AUTOMATION_OUTPUT_ACTIONS_METRIC } from "../../../telemetry/Metrics";
+import { OutputCurve } from "@sproot/common/automation/OutputCurve";
+import { SDBOutputAction } from "@sproot/common/database/SDBOutputAction";
 import { IOutputActionsRepository } from "../../../database/repositories/automations/actions/IOutputActionsRepository";
 
 const mockOutputActionsRepo: IOutputActionsRepository = {
@@ -815,6 +817,182 @@ describe("OutputActionManager.ts tests", () => {
       const [span] = await telemetry.getFinishedSpansAsync(AUTOMATION_OUTPUT_ACTION_SPAN);
       assert.equal(span!.status.code, SpanStatusCode.ERROR);
       assert.deepEqual(await telemetry.getDataPointsAsync(AUTOMATION_OUTPUT_ACTIONS_METRIC), []);
+    });
+  });
+
+  describe("curves", () => {
+    let telemetry: InMemoryTelemetry;
+
+    beforeEach(() => {
+      telemetry = new InMemoryTelemetry();
+      telemetry.register();
+    });
+
+    afterEach(async () => {
+      await telemetry.unregisterAsync();
+    });
+
+    /** Rises 1% a minute from 10% at 08:00 to 70% at 09:00. */
+    const RISING_CURVE: OutputCurve = {
+      input: "timeOfDay",
+      points: [
+        { time: "08:00", level: 10, transition: "linear" },
+        { time: "09:00", level: 70, transition: "step" },
+      ],
+    };
+    const curveAction = { id: 1, automationId: 1, value: null, curve: RISING_CURVE };
+    const at = (hours: number, minutes: number, seconds = 0) =>
+      new Date(2026, 4, 10, hours, minutes, seconds);
+
+    const createHarnessAsync = async (
+      actions: Partial<SDBOutputAction>[],
+      { timeout = 0, isPwm = true } = {},
+    ) => {
+      const sprootDB = createStubSprootDB();
+      const eventBus = new MemoryEventBus(mockLogger);
+      sprootDB.automations.actions.output.getActionsByOutputIdAsync.resolves(
+        actions.map(
+          (action) => ({ outputId: 1, precedence: "Normal", ...action }) as SDBOutputAction,
+        ),
+      );
+      const manager = await OutputActionManager.createInstanceAsync(
+        1,
+        async () => true,
+        eventBus,
+        sprootDB.automations.actions.output,
+        mockLogger,
+        timeout,
+        () => isPwm,
+      );
+      const evaluateAsync = async (now: Date, ...automationIds: number[]) => {
+        await publishAutomationEventAsync(
+          eventBus,
+          new Map(
+            automationIds.map((automationId) => [
+              automationId,
+              {
+                automationId,
+                automationName: `Automation ${automationId}`,
+                operator: "or",
+                conditions: { allOf: [], anyOf: [], oneOf: [] },
+              },
+            ]),
+          ),
+          now,
+        );
+        return manager.lastResult;
+      };
+      return { manager, evaluateAsync };
+    };
+
+    it("follows the curve while the automation is triggered, and turns off after", async () => {
+      const { manager, evaluateAsync } = await createHarnessAsync([curveAction]);
+      using _manager = manager;
+
+      assert.equal(await evaluateAsync(at(8, 0), 1), 10);
+      assert.equal(await evaluateAsync(at(8, 30), 1), 40);
+      assert.equal(await evaluateAsync(at(9, 0), 1), 70);
+      assert.equal(await evaluateAsync(at(9, 1)), 0);
+    });
+
+    it("holds its value during the timeout, then goes to the curve's current value", async () => {
+      const { manager, evaluateAsync } = await createHarnessAsync([curveAction], { timeout: 600 });
+      using _manager = manager;
+
+      assert.equal(await evaluateAsync(at(8, 0), 1), 10);
+      assert.equal(await evaluateAsync(at(8, 9, 59), 1), 10);
+      assert.equal(await evaluateAsync(at(8, 10), 1), 20);
+      assert.equal(await evaluateAsync(at(8, 19, 59), 1), 20);
+      assert.equal(await evaluateAsync(at(8, 20), 1), 30);
+    });
+
+    it("does not restart the timeout while the curve stays at the same percentage", async () => {
+      const { manager, evaluateAsync } = await createHarnessAsync([curveAction], { timeout: 600 });
+      using _manager = manager;
+
+      assert.equal(await evaluateAsync(at(9, 0), 1), 70);
+      assert.equal(await evaluateAsync(at(9, 10), 1), 70);
+      assert.equal(await evaluateAsync(at(9, 10, 1)), 0);
+    });
+
+    it("makes an Emergency action wait for the timeout", async () => {
+      const { manager, evaluateAsync } = await createHarnessAsync(
+        [curveAction, { id: 2, automationId: 2, value: 0, precedence: "Emergency" }],
+        { timeout: 600 },
+      );
+      using _manager = manager;
+
+      assert.equal(await evaluateAsync(at(8, 0), 1), 10);
+      assert.equal(await evaluateAsync(at(8, 10), 1), 20);
+      assert.equal(await evaluateAsync(at(8, 11), 1, 2), 20);
+      assert.equal(await evaluateAsync(at(8, 20), 1, 2), 0);
+    });
+
+    it("conflicts with an action of the same precedence only while their levels differ", async () => {
+      const { manager, evaluateAsync } = await createHarnessAsync([
+        curveAction,
+        { id: 2, automationId: 2, value: 40 },
+      ]);
+      using _manager = manager;
+
+      await evaluateAsync(at(8, 20), 1, 2);
+      assert.deepEqual(
+        manager.activeConflict?.actions.map((action) => action.value),
+        [30, 40],
+      );
+      assert.equal(await evaluateAsync(at(8, 30), 1, 2), 40);
+      assert.isNull(manager.activeConflict);
+    });
+
+    it("does not restart the timeout of a non-PWM output that stays on", async () => {
+      const { manager, evaluateAsync } = await createHarnessAsync([curveAction], {
+        timeout: 600,
+        isPwm: false,
+      });
+      using _manager = manager;
+
+      assert.equal(await evaluateAsync(at(8, 0), 1), 100);
+      assert.equal(await evaluateAsync(at(8, 10), 1), 100);
+      assert.equal(await evaluateAsync(at(8, 20), 1), 100);
+      assert.equal(await evaluateAsync(at(8, 23)), 0);
+    });
+
+    it("decides conflicts of a non-PWM output on the requested levels", async () => {
+      const { manager, evaluateAsync } = await createHarnessAsync(
+        [
+          { id: 1, automationId: 1, value: 40 },
+          { id: 2, automationId: 2, value: 60 },
+        ],
+        { isPwm: false },
+      );
+      using _manager = manager;
+
+      assert.isUndefined(await evaluateAsync(at(8, 0), 1, 2));
+      assert.isNotNull(manager.activeConflict);
+    });
+
+    it("records no blocked change for the levels a curve passes through, but does for turning off", async () => {
+      const { manager, evaluateAsync } = await createHarnessAsync([curveAction], { timeout: 600 });
+      using _manager = manager;
+
+      await evaluateAsync(at(8, 0), 1);
+      await evaluateAsync(at(8, 3), 1);
+      await evaluateAsync(at(8, 6), 1);
+      await evaluateAsync(at(8, 9));
+      await evaluateAsync(at(8, 10), 1);
+
+      const spans = await telemetry.getFinishedSpansAsync(AUTOMATION_OUTPUT_ACTION_SPAN);
+      assert.deepEqual(
+        spans.map(({ attributes }) => [
+          attributes["sproot.outcome"],
+          attributes["sproot.output.value"],
+        ]),
+        [
+          ["applied", 10],
+          ["blocked", 0],
+          ["applied", 20],
+        ],
+      );
     });
   });
 

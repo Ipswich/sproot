@@ -6020,6 +6020,156 @@ paths:
                                 - "Failed to get output action from database."
                                 - "Database connection failed."
 
+    patch:
+      x-minimum-role: operator
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Output Actions"
+      summary: Update an output action by Id.
+      description: >
+        Changes an output action's value or curve, its precedence, or both. Setting a value removes the
+        curve, and setting a curve removes the value. The output follows the change right away, subject to
+        its automation timeout.
+      parameters:
+        - in: path
+          name: outputActionId
+          required: true
+          description: "Output Action Id"
+          schema:
+            type: string
+          example: "1"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                value:
+                  type: number
+                  nullable: true
+                  description: "Cannot be sent together with a curve."
+                  example: 60
+                curve:
+                  $ref: "#/components/schemas/OutputCurve"
+                precedence:
+                  type: string
+                  enum:
+                    - "Normal"
+                    - "High"
+                    - "Emergency"
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            $ref: "#/components/schemas/OutputAction"
+        400:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Bad request"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 400
+                      error:
+                        properties:
+                          name:
+                            example: "Bad Request"
+                          url:
+                            example: "/api/v2/output-actions/1"
+                          details:
+                            example:
+                              - "Curve point 1: time must be HH:MM."
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 401
+                      error:
+                        properties:
+                          name:
+                            example: "Unauthorized"
+                          url:
+                            example: "/api/v2/output-actions/1"
+                          details:
+                            example: "Not logged in."
+        403:
+          $ref: "#/components/responses/Forbidden"
+        404:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Not Found"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 404
+                      error:
+                        properties:
+                          name:
+                            example: "Not Found"
+                          url:
+                            example: "/api/v2/output-actions/-1"
+                          details:
+                            items:
+                              example: "Output action with ID -1 not found."
+        503:
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          description: "Service unavailable"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 503
+                      error:
+                        properties:
+                          name:
+                            example: "Service Unavailable"
+                          url:
+                            example: "/api/v2/output-actions/1"
+                          details:
+                            items:
+                              example:
+                                - "Failed to update output action."
+                                - "Database connection failed."
+
     delete:
       x-minimum-role: operator
       security:
@@ -13943,12 +14093,12 @@ components:
     OutputAction:
       description: >
         An action object that is stored in the database. Contains the information needed to
-        create an output action based on an existing automation.
+        create an output action based on an existing automation. An action has either a fixed value or a
+        curve, and the other one is null.
       type: object
       required:
         - "automationId"
         - "outputId"
-        - "value"
         - "precedence"
       properties:
         id:
@@ -13962,7 +14112,11 @@ components:
           example: 2
         value:
           type: number
+          nullable: true
+          description: "Fixed value from 0 to 100, or null when the action follows a curve."
           example: 100
+        curve:
+          $ref: "#/components/schemas/OutputCurve"
         precedence:
           type: string
           enum:
@@ -13970,6 +14124,57 @@ components:
             - "High"
             - "Emergency"
           example: "High"
+
+    OutputCurve:
+      description: >
+        A level that follows the server's local time of day. After the last point of the day, the curve
+        leads to the first point of the next day. An output that is not PWM is on at any level above 0.
+      type: object
+      nullable: true
+      required:
+        - "input"
+        - "points"
+      properties:
+        input:
+          type: string
+          enum:
+            - "timeOfDay"
+          example: "timeOfDay"
+        points:
+          type: array
+          minItems: 2
+          maxItems: 24
+          description: "Each point needs its own time. They are stored in time order."
+          items:
+            type: object
+            required:
+              - "time"
+              - "level"
+              - "transition"
+            properties:
+              time:
+                type: string
+                description: "Local time as HH:MM."
+                pattern: "^([01][0-9]|2[0-3]):([0-5][0-9])$"
+                example: "06:00"
+              level:
+                type: integer
+                minimum: 0
+                maximum: 100
+                example: 20
+              transition:
+                type: string
+                description: >
+                  How to get to the next point. `step` holds the level until then, `linear` changes evenly,
+                  `smooth` is flat at both ends, `easeOut` flattens towards the next point, and `easeIn`
+                  starts flat.
+                enum:
+                  - "step"
+                  - "linear"
+                  - "smooth"
+                  - "easeOut"
+                  - "easeIn"
+                example: "easeOut"
 
     OutputActionWarning:
       description: >

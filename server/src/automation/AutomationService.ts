@@ -24,8 +24,10 @@ import {
   OutputActionDeletedEvent,
   OutputActionAddedEvent,
 } from "../eventbus/events/actions/OutputActionEvents";
+import { SDBOutputAction } from "@sproot/common/database/SDBOutputAction";
 import type { IAutomationsRepository } from "../database/repositories/automations/IAutomationsRepository";
 import { OutputActionPrecedence } from "@sproot/common/automation/OutputActionPrecedence";
+import { OutputCurve } from "@sproot/common/automation/OutputCurve";
 import { TimeConditionPhaseAnchorType } from "@sproot/common/automation/ITimeCondition";
 import { TimeExpressionResolver } from "./conditions/TimeExpressionResolver";
 import { recordAutomationEvaluation, startDurationTimer } from "../telemetry/Metrics";
@@ -483,14 +485,16 @@ class AutomationService {
   async addOutputActionAsync(
     automationId: number,
     outputId: number,
-    value: number,
+    value: number | null,
     precedence: OutputActionPrecedence,
+    curve: OutputCurve | null = null,
   ): Promise<number> {
     const result = await this.#automationsRepository.actions.output.addAsync(
       automationId,
       outputId,
       value,
       precedence,
+      curve,
     );
     const action = (
       await this.#automationsRepository.actions.output.getOutputActionAsync(result)
@@ -499,6 +503,22 @@ class AutomationService {
       await this.#eventBus.publishAsync(new OutputActionAddedEvent({ action }));
     }
     return result;
+  }
+
+  /** Returns the updated action, or null when it does not exist. */
+  async updateOutputActionAsync(
+    outputActionId: number,
+    changes: Partial<Pick<SDBOutputAction, "value" | "curve" | "precedence">>,
+  ): Promise<SDBOutputAction | null> {
+    const repository = this.#automationsRepository.actions.output;
+    const existing = (await repository.getOutputActionAsync(outputActionId))[0];
+    if (existing == null) {
+      return null;
+    }
+    const action = { ...existing, ...changes };
+    await repository.updateAsync(action.automationId, action);
+    await this.#eventBus.publishAsync(new OutputActionAddedEvent({ action }));
+    return action;
   }
 
   async deleteOutputActionAsync(outputActionId: number) {

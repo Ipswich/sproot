@@ -38,6 +38,7 @@ type OutputActionResolution = {
   triggeredBy: OutputActionParticipant[];
   conflict: OutputActionConflict | null;
   automationIds: number[];
+  followsCurve: boolean;
 };
 
 type OutputActionChange = {
@@ -57,6 +58,7 @@ export class OutputActionManager implements Disposable {
   #logger: winston.Logger;
   #lastRunAt: number | null = null;
   #lastActionValue: number | undefined = undefined;
+  #lastDesiredSource: string | null = null;
   #lastDesiredValue: number | undefined | typeof NO_DESIRED_VALUE = NO_DESIRED_VALUE;
   #actionMap: Map<number, OutputAction> = new Map();
   #actionWarnings: OutputActionWarning[] = [];
@@ -64,6 +66,7 @@ export class OutputActionManager implements Disposable {
   #triggeredBy: OutputActionParticipant[] = [];
   #automationTimeout: number; // Per-output timeout
   #triggeredActionFunction: OutputActionFunction;
+  #isPwm: () => boolean;
   #listenerCleanupFunction: () => void;
   #pendingAction: Promise<void> = Promise.resolve();
 
@@ -74,6 +77,7 @@ export class OutputActionManager implements Disposable {
     outputActionsRepository: IOutputActionsRepository,
     logger: winston.Logger,
     automationTimeout: number,
+    isPwm: () => boolean = () => true,
   ): Promise<OutputActionManager> {
     const manager = new OutputActionManager(
       outputId,
@@ -82,6 +86,7 @@ export class OutputActionManager implements Disposable {
       outputActionsRepository,
       logger,
       automationTimeout,
+      isPwm,
     );
     await manager.#reloadActionsAsync();
     return manager;
@@ -94,6 +99,7 @@ export class OutputActionManager implements Disposable {
     outputActionsRepository: IOutputActionsRepository,
     logger: winston.Logger,
     automationTimeout: number,
+    isPwm: () => boolean,
   ) {
     this.#outputId = outputId;
     this.#triggeredActionFunction = actionFunction;
@@ -101,6 +107,7 @@ export class OutputActionManager implements Disposable {
     this.#outputActionsRepository = outputActionsRepository;
     this.#logger = logger;
     this.#automationTimeout = automationTimeout;
+    this.#isPwm = isPwm;
 
     const actionAddedListener = async (event: OutputActionAddedEvent) => {
       if (
@@ -251,22 +258,28 @@ export class OutputActionManager implements Disposable {
   /**
    * Decides the value to send for an automation event: undefined while the timeout runs or when
    * the highest-precedence actions conflict. A change in the value the automations ask for is
-   * returned with whether it was applied, so it can be recorded.
+   * returned with whether it was applied, so it can be recorded. Values that a curve passes through
+   * during the timeout are not returned as blocked changes.
    */
   #handleAutomationEvent(
     event: AutomationsEvaluatedEvent,
     now: Date = event.occurredAt,
   ): OutputActionDecision {
     const nowTimestamp = now.getTime();
-    const resolution = this.#resolveActions(event);
+    const resolution = this.#resolveActions(event, now);
     const isNewDesiredValue =
       this.#lastDesiredValue === NO_DESIRED_VALUE || resolution.value !== this.#lastDesiredValue;
     this.#lastDesiredValue = resolution.value;
 
+    const desiredSource = `${resolution.automationIds.join()}:${resolution.conflict != null}`;
+    const isMovingAlongCurve = resolution.followsCurve && desiredSource === this.#lastDesiredSource;
+    this.#lastDesiredSource = desiredSource;
+
     const timeoutEndsAt =
       this.#lastRunAt === null ? null : this.#lastRunAt + this.#automationTimeout * 1000;
     if (timeoutEndsAt !== null && nowTimestamp < timeoutEndsAt) {
-      const isBlockedChange = isNewDesiredValue && resolution.value !== this.#lastActionValue;
+      const isBlockedChange =
+        isNewDesiredValue && !isMovingAlongCurve && resolution.value !== this.#lastActionValue;
       return {
         value: undefined,
         change: isBlockedChange
@@ -311,23 +324,38 @@ export class OutputActionManager implements Disposable {
     return { value: this.#lastActionValue, change };
   }
 
-  /** Resolves the value the automations triggered in `event` ask this output for. */
-  #resolveActions(event: AutomationsEvaluatedEvent): OutputActionResolution {
+  /**
+   * Resolves the value the automations triggered in `event` ask this output for. Conflicts are decided
+   * on the requested levels, so PWM and non-PWM members of a group agree on them.
+   */
+  #resolveActions(event: AutomationsEvaluatedEvent, now: Date): OutputActionResolution {
     const triggeredActions: {
       value: number;
       precedence: OutputActionPrecedence;
       payload: IAutomationEventPayload;
+      followsCurve: boolean;
     }[] = [];
 
     for (const action of this.#actionMap.values()) {
       const payload = event.payload.triggered.get(action.automationId);
       if (payload) {
-        triggeredActions.push({ value: action.value, precedence: action.precedence, payload });
+        triggeredActions.push({
+          value: action.valueAt(now),
+          precedence: action.precedence,
+          payload,
+          followsCurve: action.curve != null,
+        });
       }
     }
 
     if (triggeredActions.length === 0) {
-      return { value: 0, triggeredBy: [], conflict: null, automationIds: [] };
+      return {
+        value: 0,
+        triggeredBy: [],
+        conflict: null,
+        automationIds: [],
+        followsCurve: false,
+      };
     }
 
     let highestPriority = -Infinity;
@@ -347,12 +375,15 @@ export class OutputActionManager implements Disposable {
     }));
     const automationIds = highestPriorityActions.map((action) => action.payload.automationId);
 
+    const followsCurve = highestPriorityActions.some((action) => action.followsCurve);
+
     const distinctValues = new Set(highestPriorityActions.map((action) => action.value));
     if (distinctValues.size > 1) {
       return {
         value: undefined,
         triggeredBy,
         automationIds,
+        followsCurve,
         conflict: {
           precedence: highestPriorityActions[0]!.precedence,
           actions: highestPriorityActions.map((action) => ({
@@ -364,7 +395,21 @@ export class OutputActionManager implements Disposable {
       };
     }
 
-    return { value: highestPriorityActions[0]!.value, triggeredBy, conflict: null, automationIds };
+    return {
+      value: this.#toOutputValue(highestPriorityActions[0]!.value),
+      triggeredBy,
+      conflict: null,
+      automationIds,
+      followsCurve,
+    };
+  }
+
+  /** A non-PWM output is on at any level above 0, so moving between those levels is not a change. */
+  #toOutputValue(level: number): number {
+    if (this.#isPwm()) {
+      return level;
+    }
+    return level > 0 ? 100 : 0;
   }
 
   #logConflict(conflict: OutputActionConflict): void {
