@@ -1,11 +1,14 @@
 import { SDBAutomation } from "./SDBAutomation";
 import { OutputActionPrecedence } from "../automation/OutputActionPrecedence";
+import { OutputCurve } from "../automation/OutputCurve";
 
 type SDBOutputAction = {
   id: number;
   outputId: number;
   automationId: number;
-  value: number;
+  /** The fixed value, or null when the action follows a curve. */
+  value: number | null;
+  curve?: OutputCurve | null;
   precedence: OutputActionPrecedence;
   automationName?: string;
 };
@@ -13,7 +16,7 @@ type SDBOutputAction = {
 type SDBOutputActionView = SDBAutomation & {
   actionId: string;
   outputId: string;
-  value: number;
+  value: number | null;
   precedence: OutputActionPrecedence;
 };
 

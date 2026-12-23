@@ -1,5 +1,6 @@
 import { SDBOutputAction } from "@sproot/common/database/SDBOutputAction";
 import { OutputActionPrecedence } from "@sproot/common/automation/OutputActionPrecedence";
+import { OutputCurve } from "@sproot/common/automation/OutputCurve";
 import { IActionBaseRepository } from "../conditions/IBaseConditionsRepository";
 
 export interface IOutputActionsRepository extends IActionBaseRepository<SDBOutputAction> {
@@ -8,8 +9,9 @@ export interface IOutputActionsRepository extends IActionBaseRepository<SDBOutpu
   addAsync(
     automationId: number,
     outputId: number,
-    value: number,
+    value: number | null,
     precedence: OutputActionPrecedence,
+    curve?: OutputCurve | null,
   ): Promise<number>;
   getOutputActionAsync(actionId: number): Promise<SDBOutputAction[]>;
   getActionsByOutputIdAsync(outputId: number): Promise<SDBOutputAction[]>;

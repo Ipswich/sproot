@@ -1,5 +1,6 @@
 import type { IOutputActionsRepository } from "./IOutputActionsRepository";
 import { SDBOutputAction } from "@sproot/common/database/SDBOutputAction";
+import { OutputCurve } from "@sproot/common/automation/OutputCurve";
 import { Knex } from "knex";
 import { BaseKnexRepository } from "../../utils/BaseKnexRepository";
 
@@ -20,6 +21,7 @@ export class OutputActionsRepository
         "oa.automation_id as automationId",
         "oa.output_id as outputId",
         "oa.value as value",
+        "oa.curve as curve",
         "oa.precedence as precedence",
         "a.name as automationName",
       ])
@@ -34,6 +36,7 @@ export class OutputActionsRepository
         "oa.automation_id as automationId",
         "oa.output_id as outputId",
         "oa.value as value",
+        "oa.curve as curve",
         "oa.precedence as precedence",
         "a.name as automationName",
       ]);
@@ -42,13 +45,15 @@ export class OutputActionsRepository
   async addAsync(
     automationId: number,
     outputId: number,
-    value: number,
+    value: number | null,
     precedence: SDBOutputAction["precedence"],
+    curve: OutputCurve | null = null,
   ): Promise<number> {
     return this.insertAndGetIdAsync("output_actions", {
       automation_id: automationId,
       output_id: outputId,
       value,
+      curve: serializeCurve(curve),
       precedence,
     });
   }
@@ -62,6 +67,7 @@ export class OutputActionsRepository
         "oa.automation_id as automationId",
         "oa.output_id as outputId",
         "oa.value as value",
+        "oa.curve as curve",
         "oa.precedence as precedence",
         "a.name as automationName",
       ]);
@@ -76,6 +82,7 @@ export class OutputActionsRepository
         "oa.automation_id as automationId",
         "oa.output_id as outputId",
         "oa.value as value",
+        "oa.curve as curve",
         "oa.precedence as precedence",
         "a.name as automationName",
       ]);
@@ -88,6 +95,7 @@ export class OutputActionsRepository
       .update({
         output_id: action.outputId,
         value: action.value,
+        curve: serializeCurve(action.curve),
         precedence: action.precedence,
       });
   }
@@ -95,4 +103,8 @@ export class OutputActionsRepository
   async deleteAsync(actionId: number): Promise<void> {
     return this.connection("output_actions").where("id", actionId).delete();
   }
+}
+
+function serializeCurve(curve: OutputCurve | null | undefined): string | null {
+  return curve == null ? null : JSON.stringify(curve);
 }

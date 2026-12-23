@@ -1,7 +1,14 @@
 import { MockSprootDB } from "../../../../test/stubs";
 import { ErrorResponse, SuccessResponse } from "@sproot/api/v2/Responses";
 import { Request, Response } from "express";
-import { addAsync, deleteAsync, getAsync, getByIdAsync } from "../handlers/OutputActionHandlers";
+import {
+  addAsync,
+  deleteAsync,
+  getAsync,
+  getByIdAsync,
+  updateAsync,
+} from "../handlers/OutputActionHandlers";
+import { OutputCurve } from "@sproot/common/automation/OutputCurve";
 import { SDBOutputAction } from "@sproot/common/database/SDBOutputAction";
 
 import { assert } from "chai";
@@ -69,6 +76,7 @@ const createStubSprootDB = () => {
         getAsync: sinon.stub(),
         getOutputActionAsync: sinon.stub().resolves([]),
         addAsync: sinon.stub(),
+        updateAsync: sinon.stub().resolves(),
         deleteAsync: sinon.stub(),
       },
       notification: {
@@ -464,6 +472,7 @@ describe("OutputActionHandlers.ts tests", () => {
         automationId: 1,
         outputId: 1,
         value: 100,
+        curve: null,
         precedence: "High",
       });
 
@@ -478,6 +487,7 @@ describe("OutputActionHandlers.ts tests", () => {
         automationId: 1,
         outputId: 2,
         value: 100,
+        curve: null,
         precedence: "High",
       });
     });
@@ -586,6 +596,178 @@ describe("OutputActionHandlers.ts tests", () => {
       assert.equal(error.error.name, "Service Unavailable");
       assert.deepEqual(error.error.details, ["Database unreachable"]);
       assert.equal(error.error.url, mockRequest.originalUrl);
+    });
+  });
+
+  describe("curves and updates", () => {
+    const CURVE: OutputCurve = {
+      input: "timeOfDay",
+      points: [
+        { time: "06:00", level: 0, transition: "easeOut" },
+        { time: "12:00", level: 60, transition: "easeIn" },
+      ],
+    };
+    const EXISTING = {
+      id: 1,
+      automationId: 1,
+      outputId: 1,
+      value: 40,
+      curve: null,
+      precedence: "Normal",
+    } as SDBOutputAction;
+
+    const createHarnessAsync = async (body: object, outputActionId = "1") => {
+      const sprootDB = createStubSprootDB();
+      sprootDB.automations.getAllAsync.resolves([]);
+      sprootDB.automations.getByIdAsync.resolves([{ id: 1 } as SDBAutomation]);
+      sprootDB.automations.actions.output.addAsync.resolves(7);
+      sprootDB.automations.actions.output.getOutputActionAsync.resolves([EXISTING]);
+      const outputList = sinon.createStubInstance(OutputList);
+      const outputs: Record<number, { id: number; isPwm: boolean }> = {
+        1: { id: 1, isPwm: true },
+        2: { id: 2, isPwm: false },
+      };
+      sinon.stub(outputList, "outputs").value(outputs);
+      const services: Record<string, unknown> = {
+        sprootDB,
+        outputList,
+        automationService: await createAutomationServiceAsync(sprootDB),
+      };
+      const request = {
+        app: { get: (key: string) => services[key] },
+        params: { outputActionId },
+        body,
+        originalUrl: "/api/v2/output-actions",
+      } as unknown as Request;
+      const response = { locals: { defaultProperties: {} } } as unknown as Response;
+      return { request, response, outputs, actions: sprootDB.automations.actions.output };
+    };
+
+    for (const outputId of [1, 2]) {
+      it(`creates an action with a curve for output ${outputId}`, async () => {
+        const { request, response, actions } = await createHarnessAsync({
+          automationId: 1,
+          outputId,
+          curve: CURVE,
+        });
+
+        const result = (await addAsync(request, response)) as SuccessResponse;
+
+        assert.equal(result.statusCode, 201);
+        assert.deepEqual(result.content?.data, {
+          id: 7,
+          automationId: 1,
+          outputId,
+          value: null,
+          curve: CURVE,
+          precedence: "Normal",
+        });
+        sinon.assert.calledOnceWithExactly(actions.addAsync, 1, outputId, null, "Normal", CURVE);
+      });
+    }
+
+    for (const [name, level, details] of [
+      ["both", { value: 5, curve: CURVE }, ["Provide either a value or a curve, not both."]],
+      ["neither", {}, ["Invalid or missing value."]],
+      [
+        "an invalid curve",
+        { curve: { input: "timeOfDay", points: [] } },
+        ["Curve must have 2 to 24 points."],
+      ],
+    ] as const) {
+      it(`refuses to create an action with ${name}`, async () => {
+        const { request, response, actions } = await createHarnessAsync({
+          automationId: 1,
+          outputId: 1,
+          ...level,
+        });
+
+        const result = (await addAsync(request, response)) as ErrorResponse;
+
+        assert.equal(result.statusCode, 400);
+        assert.deepEqual(result.error.details, [...details]);
+        sinon.assert.notCalled(actions.addAsync);
+      });
+    }
+
+    for (const [name, body, expected] of [
+      ["the precedence alone", { precedence: "High" }, { precedence: "High" }],
+      ["a value to a curve", { curve: CURVE }, { value: null, curve: CURVE }],
+      ["the value", { value: 0, curve: null }, { value: 0, curve: null }],
+    ] as const) {
+      it(`updates ${name}`, async () => {
+        const { request, response, actions } = await createHarnessAsync(body);
+
+        const result = (await updateAsync(request, response)) as SuccessResponse;
+
+        const updated = { ...EXISTING, ...expected };
+        assert.equal(result.statusCode, 200);
+        assert.deepEqual(result.content?.data, updated);
+        sinon.assert.calledOnceWithExactly(actions.updateAsync, 1, updated as SDBOutputAction);
+      });
+    }
+
+    it("stores any positive value as 100 for a non-PWM output", async () => {
+      const { request, response, outputs } = await createHarnessAsync({ value: 30 });
+      outputs[1]!.isPwm = false;
+
+      const result = (await updateAsync(request, response)) as SuccessResponse;
+
+      assert.equal((result.content?.data as SDBOutputAction).value, 100);
+    });
+
+    it("keeps the value as sent when the output is not loaded", async () => {
+      const { request, response, outputs } = await createHarnessAsync({ value: 30 });
+      delete outputs[1];
+
+      const result = (await updateAsync(request, response)) as SuccessResponse;
+
+      assert.equal((result.content?.data as SDBOutputAction).value, 30);
+    });
+
+    it("refuses an update that is empty or invalid", async () => {
+      for (const [body, details] of [
+        [undefined, ["Provide a value, a curve or a precedence."]],
+        [
+          { value: 101, precedence: "Low" },
+          [
+            "Value must be between 0 and 100.",
+            "Precedence must be one of: Normal, High, Emergency.",
+          ],
+        ],
+        [{ value: 5, curve: CURVE }, ["Provide either a value or a curve, not both."]],
+      ] as const) {
+        const { request, response, actions } = await createHarnessAsync(body as object);
+        const result = (await updateAsync(request, response)) as ErrorResponse;
+        assert.equal(result.statusCode, 400);
+        assert.deepEqual(result.error.details, [...details]);
+        sinon.assert.notCalled(actions.updateAsync);
+      }
+    });
+
+    it("refuses to update an invalid id", async () => {
+      const { request, response } = await createHarnessAsync({ value: 5 }, "1abc");
+      const result = (await updateAsync(request, response)) as ErrorResponse;
+      assert.equal(result.statusCode, 400);
+      assert.deepEqual(result.error.details, ["Invalid or missing output action Id."]);
+    });
+
+    it("returns a 404 when the action does not exist, or is deleted meanwhile", async () => {
+      const { request, response, actions } = await createHarnessAsync({ value: 5 });
+      actions.getOutputActionAsync.onSecondCall().resolves([]);
+      assert.equal((await updateAsync(request, response)).statusCode, 404);
+
+      actions.getOutputActionAsync.resolves([]);
+      assert.equal((await updateAsync(request, response)).statusCode, 404);
+      sinon.assert.notCalled(actions.updateAsync);
+    });
+
+    it("returns a 503 when the database is unreachable", async () => {
+      const { request, response, actions } = await createHarnessAsync({ value: 5 });
+      actions.updateAsync.rejects(new Error("Database unreachable"));
+      const result = (await updateAsync(request, response)) as ErrorResponse;
+      assert.equal(result.statusCode, 503);
+      assert.deepEqual(result.error.details, ["Database unreachable"]);
     });
   });
 

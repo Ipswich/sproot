@@ -1,6 +1,12 @@
 import express, { Request, Response } from "express";
 
-import { getAsync, getByIdAsync, addAsync, deleteAsync } from "./handlers/OutputActionHandlers";
+import {
+  getAsync,
+  getByIdAsync,
+  addAsync,
+  updateAsync,
+  deleteAsync,
+} from "./handlers/OutputActionHandlers";
 
 const router = express.Router();
 router.get("/", async (req: Request, res: Response) => {
@@ -19,6 +25,13 @@ router.get("/:outputActionId", async (req: Request, res: Response) => {
 
 router.post("/", async (req: Request, res: Response) => {
   const response = await addAsync(req, res);
+
+  res.status(response.statusCode).json(response);
+  return;
+});
+
+router.patch("/:outputActionId", async (req: Request, res: Response) => {
+  const response = await updateAsync(req, res);
 
   res.status(response.statusCode).json(response);
   return;

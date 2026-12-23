@@ -8,6 +8,10 @@ import {
   isOutputActionPrecedence,
   OutputActionPrecedence,
 } from "@sproot/common/automation/OutputActionPrecedence";
+import { parseOutputCurve } from "@sproot/common/automation/OutputCurve";
+import { SDBOutputAction } from "@sproot/common/database/SDBOutputAction";
+
+const INVALID_PRECEDENCE = "Precedence must be one of: Normal, High, Emergency.";
 
 /**
  * Possible statusCodes: 200, 401, 503
@@ -149,10 +153,9 @@ export async function addAsync(
 
   const automationId = parseInt(request.body["automationId"] ?? "");
   const outputId = parseInt(request.body["outputId"] ?? "");
-  let value = parseInt(request.body["value"] ?? "");
   const precedence = (request.body["precedence"] ?? "Normal") as string;
 
-  const invalidFields = [];
+  const invalidFields: string[] = [];
   if (isNaN(automationId)) {
     invalidFields.push("Invalid or missing automation Id.");
   }
@@ -170,21 +173,18 @@ export async function addAsync(
     };
     return automationResponse;
   }
-  if (isNaN(value)) {
+  const { level, errors } = parseLevel(
+    request.body,
+    outputList.outputs[outputId]?.isPwm ? "pwm" : "onOff",
+  );
+  invalidFields.push(...errors);
+  if (level == null && errors.length === 0) {
     invalidFields.push("Invalid or missing value.");
-  } else {
-    if (value < 0 || value > 100) {
-      invalidFields.push("Value must be between 0 and 100.");
-    }
-    if (!outputList.outputs[outputId]?.isPwm && value != 0 && value != 100) {
-      // Value should be set to 100 if it's greater than 0 since non-PWM outputs only support on/off states
-      value = value > 0 ? 100 : 0;
-    }
   }
   if (!isOutputActionPrecedence(precedence)) {
-    invalidFields.push("Precedence must be one of: Normal, High, Emergency.");
+    invalidFields.push(INVALID_PRECEDENCE);
   }
-  if (invalidFields.length > 0) {
+  if (level == null || invalidFields.length > 0) {
     automationResponse = {
       statusCode: 400,
       error: {
@@ -214,8 +214,9 @@ export async function addAsync(
     const automation = await automationService.addOutputActionAsync(
       automationId,
       outputId,
-      value,
+      level.value,
       precedence as OutputActionPrecedence,
+      level.curve,
     );
     automationResponse = {
       statusCode: 201,
@@ -224,7 +225,7 @@ export async function addAsync(
           id: automation,
           outputId: outputId,
           automationId: automationId,
-          value: value,
+          ...level,
           precedence,
         },
       },
@@ -242,6 +243,74 @@ export async function addAsync(
     };
   }
   return automationResponse;
+}
+
+/**
+ * Changes the value or curve, the precedence, or both. Setting a value removes the curve, and the
+ * other way around.
+ * Possible statusCodes: 200, 400, 401, 404, 503
+ */
+export async function updateAsync(
+  request: Request,
+  response: Response,
+): Promise<SuccessResponse | ErrorResponse> {
+  const outputList = request.app.get(DI_KEYS.OutputList) as OutputList;
+  const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
+  const automationService = request.app.get(DI_KEYS.AutomationService) as AutomationService;
+  const errorResponse = (statusCode: number, name: string, details: string[]): ErrorResponse => ({
+    statusCode,
+    error: { name, url: request.originalUrl, details },
+    ...response.locals["defaultProperties"],
+  });
+
+  const idParameter = request.params["outputActionId"] as string;
+  if (!/^\d+$/.test(idParameter ?? "")) {
+    return errorResponse(400, "Bad Request", ["Invalid or missing output action Id."]);
+  }
+  const outputActionId = parseInt(idParameter, 10);
+  const notFound = () =>
+    errorResponse(404, "Not Found", [`OutputAction with Id ${idParameter} not found.`]);
+
+  try {
+    const existing = (
+      await sprootDB.automations.actions.output.getOutputActionAsync(outputActionId)
+    )[0];
+    if (existing == null) {
+      return notFound();
+    }
+
+    const body = (request.body ?? {}) as Record<string, unknown>;
+    const output = outputList.outputs[existing.outputId];
+    const { level, errors } = parseLevel(body, output != null && !output.isPwm ? "onOff" : "pwm");
+    const changes: Partial<SDBOutputAction> = { ...level };
+
+    const precedence = body["precedence"];
+    if (precedence != null) {
+      if (typeof precedence === "string" && isOutputActionPrecedence(precedence)) {
+        changes.precedence = precedence;
+      } else {
+        errors.push(INVALID_PRECEDENCE);
+      }
+    }
+    if (errors.length === 0 && Object.keys(changes).length === 0) {
+      errors.push("Provide a value, a curve or a precedence.");
+    }
+    if (errors.length > 0) {
+      return errorResponse(400, "Bad Request", errors);
+    }
+
+    const updated = await automationService.updateOutputActionAsync(outputActionId, changes);
+    if (updated == null) {
+      return notFound();
+    }
+    return {
+      statusCode: 200,
+      content: { data: updated },
+      ...response.locals["defaultProperties"],
+    };
+  } catch (error) {
+    return errorResponse(503, "Service Unavailable", [(error as Error).message]);
+  }
 }
 
 /**
@@ -314,4 +383,37 @@ export async function deleteAsync(
     };
   }
   return automationResponse;
+}
+
+type Level = Required<Pick<SDBOutputAction, "value" | "curve">>;
+
+/** Reads the fixed value or the curve of a request. Null counts as absent, and `level` is null when both are. */
+function parseLevel(
+  body: Record<string, unknown>,
+  outputKind: "pwm" | "onOff",
+): { level: Level | null; errors: string[] } {
+  if (body["value"] != null && body["curve"] != null) {
+    return { level: null, errors: ["Provide either a value or a curve, not both."] };
+  }
+
+  if (body["curve"] != null) {
+    const { curve, errors } = parseOutputCurve(body["curve"]);
+    return { level: curve == null ? null : { value: null, curve }, errors };
+  }
+
+  if (body["value"] == null) {
+    return { level: null, errors: [] };
+  }
+  const value = parseInt(String(body["value"]));
+  if (isNaN(value)) {
+    return { level: null, errors: ["Invalid or missing value."] };
+  }
+  if (value < 0 || value > 100) {
+    return { level: null, errors: ["Value must be between 0 and 100."] };
+  }
+  const isOn = value > 0;
+  return {
+    level: { value: outputKind === "pwm" ? value : isOn ? 100 : 0, curve: null },
+    errors: [],
+  };
 }

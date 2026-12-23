@@ -1,7 +1,7 @@
 import { assert } from "chai";
 import { NotificationEpisodeTracker } from "../../automation/notifications/NotificationEpisodeTracker";
 import request from "supertest";
-import { validateMiddlewareValues, validationDetail } from "../utils";
+import { delayAsync, validateMiddlewareValues, validationDetail } from "../utils";
 import { app, server } from "../setup";
 import { DI_KEYS } from "../../utils/DependencyInjectionConstants";
 import { AutomationService } from "../../automation/AutomationService";
@@ -913,6 +913,125 @@ describe("API Tests", function () {
           assert.lengthOf(await app.get("sprootDB").automations.actions.output.getAllAsync(), 5);
         });
       });
+    });
+  });
+
+  describe("Output Action Curves", async () => {
+    const curveAt = (level: number) => ({
+      input: "timeOfDay",
+      points: [
+        { time: "06:00", level, transition: "step" },
+        { time: "18:00", level, transition: "step" },
+      ],
+    });
+    let automationId: number;
+
+    beforeEach(async () => {
+      const automation = await request(server)
+        .post("/api/v2/automations")
+        .send({ name: "Curves", operator: "or" })
+        .expect(201);
+      automationId = automation.body.content.data.id;
+    });
+
+    afterEach(async () => {
+      await request(server).delete(`/api/v2/automations/${automationId}`).expect(200);
+    });
+
+    const createActionAsync = async (action: object): Promise<number> => {
+      const response = await request(server)
+        .post("/api/v2/output-actions")
+        .send({ automationId, outputId: 5, precedence: "Emergency", ...action })
+        .expect(201);
+      return response.body.content.data.id;
+    };
+
+    it("drives the output with a curve, and with the new level after an update", async () => {
+      const actionId = await createActionAsync({ curve: curveAt(37) });
+      await request(server)
+        .post(`/api/v2/automations/${automationId}/conditions/time`)
+        .send({ groupType: "allOf", startTime: null, endTime: null })
+        .expect(201);
+      const automationService = app.get(DI_KEYS.AutomationService) as AutomationService;
+      const waitForValueAsync = async (value: number) => {
+        for (let attempt = 0; attempt < 30; attempt++) {
+          await automationService.evaluateAllAutomationsAsync(new Date());
+          const output = await request(server).get("/api/v2/outputs/5").expect(200);
+          if (output.body.content.data[0].state.automatic.value === value) {
+            return;
+          }
+          await delayAsync(100);
+        }
+        assert.fail(`Output did not reach ${value}`);
+      };
+
+      await waitForValueAsync(37);
+      await request(server)
+        .patch(`/api/v2/output-actions/${actionId}`)
+        .send({ curve: curveAt(12) })
+        .expect(200);
+      await waitForValueAsync(12);
+    });
+
+    it("stores a curve, and replaces it with a value and back", async () => {
+      const actionId = await createActionAsync({ curve: curveAt(20) });
+      const readAsync = async () =>
+        (await request(server).get(`/api/v2/output-actions/${actionId}`).expect(200)).body.content
+          .data;
+      assert.deepInclude(await readAsync(), { value: null, curve: curveAt(20) });
+
+      const response = await request(server)
+        .patch(`/api/v2/output-actions/${actionId}`)
+        .send({ value: 55, precedence: "High" })
+        .expect(200);
+      validateMiddlewareValues(response);
+      assert.deepInclude(await readAsync(), { value: 55, curve: null, precedence: "High" });
+
+      await request(server)
+        .patch(`/api/v2/output-actions/${actionId}`)
+        .send({ curve: curveAt(30) })
+        .expect(200);
+      assert.deepInclude(await readAsync(), {
+        value: null,
+        curve: curveAt(30),
+        precedence: "High",
+      });
+    });
+
+    it("rejects invalid levels on create and update", async () => {
+      const actionId = await createActionAsync({ value: 10 });
+      const duplicateTime = curveAt(10);
+      duplicateTime.points[1]!.time = "06:00";
+
+      for (const [level, detail] of [
+        [{ value: 5, curve: curveAt(5) }, "Provide either a value or a curve, not both."],
+        [{ curve: duplicateTime }, "Curve point 2: another point is already at 06:00."],
+      ] as const) {
+        const created = await request(server)
+          .post("/api/v2/output-actions")
+          .send({ automationId, outputId: 5, precedence: "Normal", ...level })
+          .expect(400);
+        assert.deepEqual(created.body.error.details, [detail]);
+        const updated = await request(server)
+          .patch(`/api/v2/output-actions/${actionId}`)
+          .send(level)
+          .expect(400);
+        assert.deepEqual(updated.body.error.details, [detail]);
+      }
+
+      await request(server)
+        .patch(`/api/v2/output-actions/${actionId}`)
+        .send({ curve: { input: "timeOfDay", points: [] } })
+        .expect(400);
+      await request(server).patch(`/api/v2/output-actions/${actionId}`).send({}).expect(400);
+    });
+
+    it("returns 404 when updating an action that does not exist", async () => {
+      const response = await request(server)
+        .patch("/api/v2/output-actions/999999")
+        .send({ value: 5 })
+        .expect(404);
+      assert.deepEqual(response.body.error.details, ["OutputAction with Id 999999 not found."]);
     });
   });
 

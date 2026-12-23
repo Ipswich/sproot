@@ -181,6 +181,7 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
       this.outputActionsRepository,
       this.logger,
       this.automationTimeout,
+      () => this.isPwm,
     );
 
     return this;

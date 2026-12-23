@@ -26,9 +26,7 @@ function ActionLabel({
         {output.name ?? `Output Id: ${output.id}`}
       </Text>
       <Text ta="left" size="sm">
-        {output.isPwm
-          ? `Set level to ${outputAction.value}%`
-          : `Turn ${outputAction.value == 100 ? "On" : "Off"}`}
+        {describeLevel(outputAction, output.isPwm)}
       </Text>
       <Badge
         variant="light"
@@ -40,6 +38,16 @@ function ActionLabel({
       </Badge>
     </Stack>
   );
+}
+
+function describeLevel({ value, curve }: SDBOutputAction, isPwm: boolean) {
+  if (curve) {
+    const levels = curve.points.map(({ level }) => level);
+    return `Follow a daily curve from ${Math.min(...levels)}% to ${Math.max(...levels)}%`;
+  }
+  return isPwm
+    ? `Set level to ${value}%`
+    : `Turn ${value == 100 ? "On" : "Off"}`;
 }
 
 export interface OutputActionsTableProps {

@@ -181,6 +181,39 @@ describe("Migration round trip", function () {
     );
   });
 
+  it("keeps output actions when output curves are rolled back, with a value of 0 for a curve", async () => {
+    const db = scratchConnection!;
+    await db.migrate.latest();
+    await db("automations").insert({ id: 1, name: "Curves", operator: "or" });
+    await db("outputs").insert({
+      id: 1,
+      model: "PCA9685",
+      address: "0x40",
+      name: "Lamp",
+      color: "#ffffff",
+      pin: "0",
+      isPwm: true,
+      isInvertedPwm: false,
+      automationTimeout: 0,
+    });
+    const action = { automation_id: 1, output_id: 1 };
+    await db("output_actions").insert([
+      { ...action, id: 1, value: 40 },
+      { ...action, id: 2, curve: JSON.stringify({ input: "timeOfDay", points: [] }) },
+    ]);
+
+    while (await db.schema.hasColumn("output_actions", "curve")) {
+      await db.migrate.down();
+    }
+
+    assert.deepEqual(await db("output_actions").select("id", "value").orderBy("id"), [
+      { id: 1, value: 40 },
+      { id: 2, value: 0 },
+    ]);
+    await db("automations").delete();
+    await db("outputs").delete();
+  });
+
   it("refuses to roll back the irreversible migration and leaves the schema as it was", async () => {
     const db = scratchConnection!;
     await db.migrate.latest();

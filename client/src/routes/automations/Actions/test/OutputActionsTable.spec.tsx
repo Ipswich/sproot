@@ -50,6 +50,21 @@ function renderTable(actions: object[], readOnly = false) {
 describe("OutputActionsTable", () => {
   it.each([
     ["Set level to 40%", action(1, 3, 40)],
+    [
+      "Follow a daily curve from 10% to 60%",
+      {
+        ...action(1, 3, 0),
+        value: null,
+        curve: {
+          input: "timeOfDay",
+          points: [
+            { time: "06:00", level: 10, transition: "easeOut" },
+            { time: "12:00", level: 60, transition: "easeIn" },
+            { time: "18:00", level: 20, transition: "step" },
+          ],
+        },
+      },
+    ],
     ["Turn On", action(1, 4, 100)],
     ["Turn Off", action(1, 4, 0)],
   ])("describes an action as %j", async (text, outputAction) => {
