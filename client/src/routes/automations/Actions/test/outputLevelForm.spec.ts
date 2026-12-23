@@ -232,10 +232,10 @@ describe("outputLevelForm", () => {
     it("describes a cycle", () => {
       const level = { value: null, curve: PULSE };
       expect(describeLevel(level, true)).toBe(
-        "Follow a repeating 7 min curve from 20% to 80%",
+        "Follow a 7 min cycle from 20% to 80%",
       );
       expect(describeLevel({ ...level, range: THRESHOLD }, false)).toBe(
-        "Turn on while a repeating 7 min curve is at 40% or more",
+        "Turn on while a 7 min cycle is at 40% or more",
       );
     });
 
@@ -308,11 +308,17 @@ describe("outputLevelForm", () => {
       ]);
       expect(errorsOf({ drift: { ...noDrift, isOn: false } })).toEqual([]);
       expect(errorsOf({ events: { ...events, minMinutes: 13 } })).toEqual([
-        ["eventMaxMinutes", "Must be the shortest or more"],
+        [
+          "eventMaxMinutes",
+          "Must be equal or greater than the minimum duration",
+        ],
       ]);
-      expect(errorsOf({ events: { ...events, maxMinutes: 91 } })).toEqual([
-        ["eventMaxMinutes", "Must fit in the time between events"],
-      ]);
+      expect(
+        errorsOf({ events: { ...events, direction: "down", maxMinutes: 91 } }),
+      ).toEqual([["eventMaxMinutes", "Must fit within the dip window"]]);
+      expect(
+        errorsOf({ events: { ...events, direction: "up", maxMinutes: 91 } }),
+      ).toEqual([["eventMaxMinutes", "Must fit within the boost window"]]);
     });
 
     it("sends nothing while the variation is incomplete", () => {
@@ -479,9 +485,26 @@ describe("outputLevelForm", () => {
     });
 
     it("sends none when it limits nothing", () => {
-      const range = { ...RANGE, minimum: 0, maximum: 100 };
+      const range = { ...RANGE, isOn: true, minimum: 0, maximum: 100 };
       expect(toRange(range, true)).toBeNull();
-      expect(toRange({ ...THRESHOLD, minimum: 1 }, false)).toBeNull();
+      expect(
+        toRange({ ...THRESHOLD, isOn: true, minimum: 1 }, false),
+      ).toBeNull();
+    });
+
+    it("ignores limits that are off, even when they are wrong", () => {
+      const range = { ...RANGE, isOn: false, maximum: "" as const };
+      expect(rangeErrors(range)).toEqual({ minimum: null, maximum: null });
+      expect(
+        toOutputLevel({ ...toLevelValues(LAMP, true), range }, true),
+      ).toEqual({ curve: RAMP, range: null, variation: null });
+    });
+
+    it("has the limits on only for an action that has some", () => {
+      expect(toLevelValues(LAMP, true).range.isOn).toBe(false);
+      expect(toLevelValues({ ...LAMP, range: RANGE }, true).range.isOn).toBe(
+        true,
+      );
     });
 
     it("starts without a switching level for a range that was not one", () => {
@@ -511,7 +534,7 @@ describe("outputLevelForm", () => {
       ],
       [{ maximum: 10 }, { minimum: null, maximum: null }],
     ] as const)("checks %j", (changes, errors) => {
-      const range = { ...RANGE, ...changes };
+      const range = { ...RANGE, isOn: true, ...changes };
       expect(rangeErrors(range)).toEqual(errors);
       const isValid = errors.minimum == null && errors.maximum == null;
       const level = toOutputLevel(
@@ -568,6 +591,22 @@ describe("outputLevelForm", () => {
         preview.find((entry) => entry.minutes === minutes)?.output;
       expect(outputWhere(9 * 60 + 55)).toBe(0);
       expect(outputWhere(10 * 60)).toBe(100);
+    });
+
+    it("shows a switched output's random changes in its curve, where they cross the level that turns it on", () => {
+      const preview = previewCurve(RAMP, {
+        isPwm: false,
+        range: THRESHOLD,
+        variation: { seed: 7, drift: { amount: 20, everyMinutes: 30 } },
+      });
+      expect(preview.map(({ output }) => output > 0)).toEqual(
+        preview.map(({ curve }) => curve >= THRESHOLD.minimum),
+      );
+      const switches = preview.filter(
+        ({ output }, index) =>
+          index > 0 && output !== preview[index - 1]!.output,
+      );
+      expect(switches.length).toBeGreaterThan(0);
     });
 
     it("holds each value for the timeout", () => {

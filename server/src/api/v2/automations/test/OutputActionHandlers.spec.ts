@@ -617,7 +617,7 @@ describe("OutputActionHandlers.ts tests", () => {
       minimum: 0,
       maximum: 60,
       fit: "clamp",
-      belowMinimum: "raise",
+      belowMinimum: "hold",
     };
     const VARIATION: OutputVariation = { seed: 7, drift: { amount: 10, everyMinutes: 30 } };
     const EXISTING = {

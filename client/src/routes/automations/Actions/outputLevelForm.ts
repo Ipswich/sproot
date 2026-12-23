@@ -6,6 +6,7 @@ import {
   pointSecondsOfDay,
   secondsOfCycle,
   type CurveTransition,
+  type SensorCurve,
   type CycleCurve,
   type OutputCurve,
   type SensorPoint,
@@ -71,6 +72,8 @@ export type SunValues = Omit<SunCurve, "input" | "latitude"> & {
 
 /** The limits on a curve. For an output that is not PWM, only the minimum is used: the level it turns on at. */
 export interface RangeValues extends Pick<OutputRange, "fit" | "belowMinimum"> {
+  /** Always on for an output that is not PWM, whose minimum is the level that turns it on. */
+  isOn: boolean;
   minimum: number | "";
   maximum: number | "";
 }
@@ -146,11 +149,13 @@ const PRESET_POINTS: Record<
   ],
 };
 
-export type CyclePreset = "wave" | "pulse";
+export type CyclePreset = "wave" | "triangle" | "square" | "sawtooth";
 
 export const CYCLE_PRESET_LABELS: Record<CyclePreset, string> = {
   wave: "Wave",
-  pulse: "Pulse",
+  triangle: "Triangle",
+  square: "Square",
+  sawtooth: "Sawtooth",
 };
 
 const PRESET_CYCLE_POINTS: Record<
@@ -161,9 +166,17 @@ const PRESET_CYCLE_POINTS: Record<
     [0, false, "smooth"],
     [0.5, true, "smooth"],
   ],
-  pulse: [
+  triangle: [
+    [0, false, "linear"],
+    [0.5, true, "linear"],
+  ],
+  square: [
     [0, true, "step"],
     [0.5, false, "step"],
+  ],
+  sawtooth: [
+    [0, false, "linear"],
+    [0.95, true, "step"],
   ],
 };
 
@@ -187,14 +200,17 @@ export function presetPoints(
   }));
 }
 
+/** A square cycle of a dimmable output goes down to half its peak, since turning it off is up to conditions. */
 export function presetCyclePoints(
   preset: CyclePreset,
   peak: number,
+  isPwm = true,
 ): CyclePointValues[] {
+  const low = preset === "square" && isPwm ? Math.round(peak / 2) : 0;
   return PRESET_CYCLE_POINTS[preset].map(([position, isPeak, transition]) => ({
     key: nextKey++,
     position,
-    level: isPeak ? peak : 0,
+    level: isPeak ? peak : low,
     transition,
   }));
 }
@@ -376,9 +392,9 @@ export function variationErrors({ drift, events }: VariationValues) {
     ),
     eventMinMinutes: missing(events.isOn, events.minMinutes, "Enter a time"),
     eventMaxMinutes: isAbove(events.minMinutes, events.maxMinutes)
-      ? "Must be the shortest or more"
+      ? "Must be equal or greater than the minimum duration"
       : isAbove(events.maxMinutes, events.everyMinutes)
-        ? "Must fit in the time between events"
+        ? `Must fit within the ${events.direction === "up" ? "boost" : "dip"} window`
         : missing(events.isOn, events.maxMinutes, "Enter a time"),
   };
 }
@@ -419,24 +435,31 @@ function toRangeValues(
   if (!isPwm) {
     const hasThreshold = range?.fit === "clamp" && range.belowMinimum === "off";
     return {
+      isOn: true,
       minimum: hasThreshold ? Math.max(range.minimum, 1) : 1,
       maximum: 100,
       fit: "clamp",
       belowMinimum: "off",
     };
   }
-  return (
-    range ?? { minimum: 0, maximum: 100, fit: "clamp", belowMinimum: "raise" }
-  );
+  return {
+    isOn: range != null,
+    minimum: 0,
+    maximum: 100,
+    fit: "clamp",
+    belowMinimum: "hold",
+    ...range,
+  };
 }
 
 /** The range to send, or null when it limits nothing. */
 export function toRange(
-  { minimum, maximum, fit, belowMinimum }: RangeValues,
+  { isOn, minimum, maximum, fit, belowMinimum }: RangeValues,
   isPwm: boolean,
 ): OutputRange | null {
   const lowest = isPwm ? 0 : 1;
   if (
+    !isOn ||
     minimum === "" ||
     maximum === "" ||
     (minimum <= lowest && maximum === 100)
@@ -446,10 +469,13 @@ export function toRange(
   return { minimum, maximum, fit, belowMinimum };
 }
 
-export function rangeErrors({ minimum, maximum }: RangeValues): {
+export function rangeErrors({ isOn, minimum, maximum }: RangeValues): {
   minimum: string | null;
   maximum: string | null;
 } {
+  if (!isOn) {
+    return { minimum: null, maximum: null };
+  }
   return {
     minimum: minimum === "" ? "Enter a level" : null,
     maximum:
@@ -685,7 +711,7 @@ export function addPoint(
   );
 }
 
-/** Adds a point on a repeating curve, in the middle of the longest gap, and puts the points in order. */
+/** Adds a point on a cycle, in the middle of the longest gap, and puts the points in order. */
 export function addCyclePoint(cycle: CycleValues): CycleValues {
   const curve = toCycle(cycle);
   if (curve == null) {
@@ -738,13 +764,32 @@ export function canRemovePoint(points: unknown[]): boolean {
   return points.length > MIN_CURVE_POINTS;
 }
 
-/** How many cycles the preview of a repeating curve shows. */
+/** Whether a curve only turns its output on and off, which a condition can do too. */
+export function onlySwitches(
+  curve: TimeOfDayCurve | CycleCurve | SensorCurve,
+  range: OutputRange | null,
+  isPwm: boolean,
+): boolean {
+  if (!isPwm) {
+    return true;
+  }
+  const levels = new Set(
+    curve.points.map(({ level }) => applyOutputRange(level, range)),
+  );
+  return (
+    levels.size === 2 &&
+    levels.has(0) &&
+    curve.points.every(({ transition }) => transition === "step")
+  );
+}
+
+/** How many cycles the preview of a cycle shows. */
 export const PREVIEW_CYCLES = 3;
 
 export interface CurvePreviewPoint extends Record<string, number> {
   /** Since the start of the day, or of the first cycle shown. */
   minutes: number;
-  /** The curve before its variation and range. */
+  /** The curve before its variation and range, or with its variation for an output that is not PWM. */
   curve: number;
   /** What the action asks for, after the variation and range. */
   requested: number;
@@ -753,7 +798,7 @@ export interface CurvePreviewPoint extends Record<string, number> {
 }
 
 /**
- * Today's curve from midnight to midnight, or a repeating one from the start of the current cycle, and
+ * Today's curve from midnight to midnight, or cycles from the start of the current one, and
  * what the output does with it when the automation is active throughout: it varies, stays in the
  * action's range, holds each value for its automation timeout, and only turns on or off when it is not
  * PWM.
@@ -804,7 +849,12 @@ export function previewCurve(
       changedAt = seconds;
     }
     if (index % shownSteps === 0) {
-      preview.push({ minutes: seconds / 60, curve: level, requested, output });
+      preview.push({
+        minutes: seconds / 60,
+        curve: isPwm ? level : varied,
+        requested,
+        output,
+      });
     }
   }
   return preview;
@@ -862,6 +912,11 @@ export function describeMinutes(minutes: number): string {
 }
 
 /** A level as the output shows it: a percentage, or on and off for one that is only switched. */
+/** The lowest level at which an output that is not PWM is on. */
+export function turnOnLevel(range: OutputRange | null): number {
+  return Math.max(1, range?.minimum ?? 1);
+}
+
 export function describeValue(level: number, isPwm: boolean): string {
   if (isPwm) {
     return `${level}%`;
@@ -922,7 +977,7 @@ function describeKind(curve: OutputCurve, sensorName: string): string {
     return `the sun at ${describeLatitude(curve.latitude).toLowerCase()}${date}`;
   }
   return curve.input === "cycle"
-    ? `a repeating ${describeDuration(curve.everySeconds)} curve`
+    ? `a ${describeDuration(curve.everySeconds)} cycle`
     : "a daily curve";
 }
 

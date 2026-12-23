@@ -73,10 +73,10 @@ describe("OutputCurve", () => {
         "Curve latitude must be a number from -90 to 90.",
         "Curve date must be MM-DD, or null to follow the calendar.",
         "Curve noon must be HH:MM, or null for the real solar noon.",
-        "Curve fullSun must be one of: day, year, overhead.",
+        "Curve fullSun must be one of: day, year.",
       ];
       for (const value of [
-        { latitude: 91, date: "02-30", noon: "24:00", fullSun: "week" },
+        { latitude: 91, date: "02-30", noon: "24:00", fullSun: "overhead" },
         { latitude: NaN, date: 5, noon: "sunrise" },
         { latitude: "45", date: "", noon: 12, fullSun: null },
       ]) {

@@ -9,7 +9,7 @@ const strength = (
   latitude: number,
   dayOfYear: number,
   hoursFromNoon = 0,
-  fullSun: FullSun = "overhead",
+  fullSun: FullSun = "year",
 ) => sunStrength({ latitude, dayOfYear, secondsFromNoon: hoursFromNoon * 3600, fullSun });
 const sineOf = (degrees: number) => Math.sin((degrees * Math.PI) / 180);
 
@@ -22,15 +22,15 @@ const dayLength = (latitude: number, dayOfYear: number) =>
 describe("SunStrength", () => {
   describe("sunStrength", () => {
     it("follows the height of the noon sun through the year", () => {
-      assert.closeTo(strength(45, JUNE_SOLSTICE), sineOf(68.44), 0.002);
-      assert.closeTo(strength(45, DECEMBER_SOLSTICE), sineOf(21.56), 0.002);
-      assert.closeTo(strength(45, MARCH_EQUINOX), sineOf(45), 0.01);
+      assert.closeTo(strength(45, JUNE_SOLSTICE), 1, 0.002);
+      assert.closeTo(strength(45, DECEMBER_SOLSTICE), sineOf(21.56) / sineOf(68.44), 0.002);
+      assert.closeTo(strength(45, MARCH_EQUINOX), sineOf(45) / sineOf(68.44), 0.01);
       assert.closeTo(strength(0, MARCH_EQUINOX), 1, 0.001);
     });
 
     it("has the seasons the other way around in the south", () => {
-      assert.closeTo(strength(-45, DECEMBER_SOLSTICE), sineOf(68.44), 0.002);
-      assert.closeTo(strength(-45, JUNE_SOLSTICE), sineOf(21.56), 0.002);
+      assert.closeTo(strength(-45, DECEMBER_SOLSTICE), 1, 0.002);
+      assert.closeTo(strength(-45, JUNE_SOLSTICE), sineOf(21.56) / sineOf(68.44), 0.002);
     });
 
     it("has long days in summer and short ones in winter", () => {
@@ -58,7 +58,7 @@ describe("SunStrength", () => {
     });
 
     it("stays down in a polar winter, and up in a polar summer", () => {
-      for (const fullSun of ["day", "year", "overhead"] as const) {
+      for (const fullSun of ["day", "year"] as const) {
         assert.equal(strength(80, DECEMBER_SOLSTICE, 0, fullSun), 0);
         assert.isAbove(strength(80, JUNE_SOLSTICE, 12, fullSun), 0);
       }

@@ -44,13 +44,13 @@ describe("OutputRange", () => {
   describe("parseOutputRange", () => {
     it("fills in defaults and drops unknown fields", () => {
       assert.deepEqual(parseOutputRange({ maximum: 60, extra: true }), {
-        range: { minimum: 0, maximum: 60, fit: "clamp", belowMinimum: "raise" },
+        range: { minimum: 0, maximum: 60, fit: "clamp", belowMinimum: "hold" },
         errors: [],
       });
     });
 
     it("keeps every setting", () => {
-      const range = { minimum: 10, maximum: 60, fit: "scale", belowMinimum: "hold" } as const;
+      const range = { minimum: 10, maximum: 60, fit: "scale", belowMinimum: "raise" } as const;
       assert.deepEqual(parseOutputRange(range), { range, errors: [] });
     });
 

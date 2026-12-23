@@ -15,7 +15,6 @@ import {
   previewSensorCurve,
   recentReading,
   sensorPointErrors,
-  straightPoints,
   toSensorCurve,
   toSensorValues,
   withReadingType,
@@ -141,24 +140,6 @@ describe("sensorLevelForm", () => {
     expect(toSensorCurve(defaultSensor(undefined))).toBeNull();
   });
 
-  it("turns the points into a line that rises or falls", () => {
-    const { points } = toSensorValues({
-      ...CURVE,
-      points: [...CURVE.points, { reading: 40, level: 60, transition: "step" }],
-    });
-    const line = straightPoints(points, ReadingType.temperature, "down");
-    expect(line.map(({ reading, level }) => [reading, level])).toEqual([
-      [20, 100],
-      [40, 0],
-    ]);
-    points.forEach((point) => (point.reading = ""));
-    expect(
-      straightPoints(points, ReadingType.temperature, "up").map(
-        ({ reading }) => reading,
-      ),
-    ).toEqual([24, 30]);
-  });
-
   it("adds a point on the curve in the widest gap", () => {
     const values = toSensorValues({
       ...CURVE,
@@ -202,6 +183,27 @@ describe("sensorLevelForm", () => {
     expect(previewSensorCurve(CURVE, { isPwm: false }).at(-1)!.output).toBe(
       100,
     );
+  });
+
+  it("previews how far random changes can move the level, within the range", () => {
+    const variation = { seed: 7, drift: { amount: 20, everyMinutes: 30 } };
+    const range = {
+      minimum: 10,
+      maximum: 60,
+      fit: "clamp",
+      belowMinimum: "hold",
+    } as const;
+    const bandAt25 = (options: object) =>
+      previewSensorCurve(CURVE, { isPwm: true, ...options }).find(
+        ({ reading }) => reading === 25,
+      )!.band;
+    expect(bandAt25({ variation })).toEqual([30, 70]);
+    expect(bandAt25({ variation, range })).toEqual([30, 60]);
+    expect(bandAt25({})).toBeUndefined();
+    expect(bandAt25({ variation, isPwm: false })).toBeUndefined();
+    expect(
+      previewSensorCurve(CURVE, { isPwm: true, range, variation })[0]!.band,
+    ).toEqual([10, 10]);
   });
 
   it("only uses a reading that is recent", () => {

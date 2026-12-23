@@ -9,6 +9,10 @@ import {
   applyOutputRange,
   type OutputRange,
 } from "@sproot/common/automation/OutputRange";
+import {
+  outputVariationBounds,
+  type OutputVariation,
+} from "@sproot/common/automation/OutputVariation";
 import type { ISensorBase } from "@sproot/common/sensors/ISensorBase";
 import { ReadingType, Units } from "@sproot/common/sensors/ReadingType";
 import {
@@ -34,13 +38,15 @@ export interface SensorValues {
   fallbackLevel: number | "";
 }
 
-export interface SensorPreviewPoint extends Record<string, number> {
+export type SensorPreviewPoint = {
   /** In the units the user sees. */
   reading: number;
   /** The curve before its range. */
   curve: number;
   output: number;
-}
+  /** The lowest and highest output that the random changes can lead to. */
+  band?: number[];
+};
 
 const DEFAULT_READINGS: Record<ReadingType, [low: number, high: number]> = {
   [ReadingType.temperature]: [24, 30],
@@ -138,30 +144,6 @@ export function withReadingType(
   return readingType === values.readingType
     ? values
     : { ...values, readingType, points: defaultSensorPoints(readingType) };
-}
-
-/** A straight line between the lowest and highest reading of the points, going up or down. */
-export function straightPoints(
-  points: SensorPointValues[],
-  readingType: ReadingType,
-  direction: "up" | "down",
-): SensorPointValues[] {
-  const readings = points.flatMap(({ reading }) => toNumber(reading) ?? []);
-  const peak = Math.max(...points.map(({ level }) => level || 0)) || 100;
-  const [low, high] = defaultSensorPoints(readingType);
-  const hasSpan = new Set(readings).size > 1;
-  return [
-    {
-      ...low!,
-      reading: hasSpan ? Math.min(...readings) : low!.reading,
-      level: direction === "up" ? 0 : peak,
-    },
-    {
-      ...high!,
-      reading: hasSpan ? Math.max(...readings) : high!.reading,
-      level: direction === "up" ? peak : 0,
-    },
-  ];
 }
 
 export function toSensorValues({
@@ -282,7 +264,15 @@ export function sensorLevel(
 /** The level at readings from just below the first point to just above the last one. */
 export function previewSensorCurve(
   curve: SensorCurve,
-  { isPwm, range }: { isPwm: boolean; range?: OutputRange | null | undefined },
+  {
+    isPwm,
+    range = null,
+    variation = null,
+  }: {
+    isPwm: boolean;
+    range?: OutputRange | null | undefined;
+    variation?: OutputVariation | null;
+  },
 ): SensorPreviewPoint[] {
   const readings = curve.points.map(({ reading }) => reading);
   const first = Math.min(...readings);
@@ -298,10 +288,18 @@ export function previewSensorCurve(
   ].sort((left, right) => left - right);
   return shown.map((reading) => {
     const level = sensorLevel(curve, reading, range);
+    const curveLevel = evaluateSensorCurve(curve, reading);
     return {
       reading: toShownReading(reading, curve.readingType),
-      curve: evaluateSensorCurve(curve, reading),
+      curve: curveLevel,
       output: isPwm ? level : level > 0 ? 100 : 0,
+      ...(isPwm && variation
+        ? {
+            band: outputVariationBounds(curveLevel, variation).map((bound) =>
+              applyOutputRange(bound, range),
+            ),
+          }
+        : {}),
     };
   });
 }

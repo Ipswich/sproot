@@ -5,9 +5,9 @@ const DEGREES = Math.PI / 180;
 const MAX_DECLINATION_SINE = 0.39779;
 const MONTH_AND_DAY = /^(\d{2})-(\d{2})$/;
 
-const FULL_SUN_VALUES = ["day", "year", "overhead"] as const;
+const FULL_SUN_VALUES = ["day", "year"] as const;
 
-/** The sun that counts as full strength: the day's highest, the year's highest there, or one straight overhead. */
+/** The sun that counts as full strength: the day's highest, or the year's highest there. */
 type FullSun = (typeof FULL_SUN_VALUES)[number];
 
 /**
@@ -35,7 +35,6 @@ function sunStrength({
       noonStrength(latitude, -Math.asin(MAX_DECLINATION_SINE)),
       Math.abs(latitude) * DEGREES <= Math.asin(MAX_DECLINATION_SINE) ? 1 : 0,
     ),
-    overhead: 1,
   }[fullSun];
   if (fullStrength <= 0) {
     return 0;

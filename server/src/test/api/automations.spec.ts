@@ -1075,7 +1075,7 @@ describe("API Tests", function () {
       assert.deepInclude(await updateAsync({ curve: curveAt(30) }), { curve: curveAt(30), range });
       assert.deepInclude(await updateAsync({ range: { maximum: 40 } }), {
         curve: curveAt(30),
-        range: { minimum: 0, maximum: 40, fit: "clamp", belowMinimum: "raise" },
+        range: { minimum: 0, maximum: 40, fit: "clamp", belowMinimum: "hold" },
       });
       assert.deepInclude(await updateAsync({ range: null }), {
         curve: curveAt(30),

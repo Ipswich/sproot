@@ -71,18 +71,15 @@ function renderEditor({
 describe("CurveEditor", () => {
   afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   it("changes a point's time, level and transition", async () => {
     const { user, row, setTime, setLevel, curve } = renderEditor();
     setTime(1, "07:30");
     setLevel(1, "15");
-    await user.click(
-      row(1).getByRole("combobox", { name: "Until the next point" }),
-    );
-    await user.click(
-      await screen.findByRole("option", { name: "Hold, then jump" }),
-    );
+    await user.click(row(1).getByRole("combobox", { name: "Transition" }));
+    await user.click(await screen.findByRole("option", { name: "Step" }));
 
     expect(curve()).toEqual([
       ["07:30", 15, "step"],
@@ -146,27 +143,34 @@ describe("CurveEditor", () => {
     const { user, variation } = renderEditor({ timeoutSeconds: 600 });
     expect(variation()).toBeNull();
     await user.click(screen.getByRole("switch", { name: "Random drift" }));
-    setNumber("Drift by up to", "20");
+    setNumber("Drift by", "20");
     expect(variation()).toMatchObject({
       drift: { amount: 20, everyMinutes: 30 },
     });
     expect(variation()).not.toHaveProperty("events");
     expect(screen.queryByText(/shorter than this output/)).toBeNull();
 
-    await user.click(screen.getByRole("switch", { name: "Random events" }));
-    await chooseOption(user, "Events go", "Higher, like gusts");
-    setNumber("By up to", "40");
+    await user.click(
+      screen.getByRole("switch", { name: "Random dips or boosts" }),
+    );
+    await user.click(screen.getByRole("radio", { name: "Boosts" }));
+    setNumber("Boost limit", "40");
     expect(variation()?.events).toEqual({
       change: 40,
       everyMinutes: 60,
       minMinutes: 5,
       maxMinutes: 15,
     });
-    expect(screen.getByText(/the random changes are different/)).toBeVisible();
     expect(screen.getByText(/shorter than this output/)).toBeVisible();
 
-    setNumber("Longest", "4");
-    expect(screen.getByText("Must be the shortest or more")).toBeVisible();
+    expect(
+      screen.getByText("One boost per window, at a random time"),
+    ).toBeVisible();
+
+    setNumber("Maximum duration", "4");
+    expect(
+      screen.getByText("Must be equal or greater than the minimum duration"),
+    ).toBeVisible();
     expect(screen.getByText(/^Complete the fields/)).toBeVisible();
     expect(variation()).toBeNull();
   });
@@ -188,6 +192,30 @@ describe("CurveEditor", () => {
     await user.click(row(1).getByRole("button", { name: "Use a clock time" }));
     expect(row(1).queryByText(/^Today at/)).toBeNull();
     expect(curve()?.map(([time]) => time)).not.toContain("dawn");
+  });
+
+  it("sets an event's offset under the point on a phone", async () => {
+    const matchMedia = window.matchMedia;
+    vi.spyOn(window, "matchMedia").mockImplementation((query) => ({
+      ...matchMedia(query),
+      matches: matchMedia(query).matches || query === "(max-width: 48em)",
+    }));
+    const { user, row, curve } = renderEditor({ settings: LOCATION });
+    const toEvent = row(1).getByRole("button", {
+      name: "Use a solar or lunar event",
+    });
+    await waitFor(() => expect(toEvent).toBeEnabled());
+    await user.click(toEvent);
+    expect(row(1).getAllByLabelText("Offset")).toHaveLength(1);
+    expect(row(1).getByText(/^Today at/)).toBeInTheDocument();
+    setNumber("Offset", "-15");
+    expect(screen.getByLabelText("Offset")).toHaveValue("-15 min");
+
+    await user.click(row(1).getByRole("button", { name: "Use a clock time" }));
+    await waitFor(() =>
+      expect(screen.queryByLabelText("Offset")).not.toBeInTheDocument(),
+    );
+    expect(curve()).toHaveLength(3);
   });
 
   it("starts from sunrise to sunset", async () => {
@@ -227,20 +255,24 @@ describe("CurveEditor", () => {
     vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 4, 10, 12, 0) });
     const { user, range } = renderEditor();
     expect(range()).toBeNull();
-    expect(
-      screen.queryByRole("combobox", { name: "Fit the curve" }),
-    ).toBeNull();
+    expect(screen.queryByRole("textbox", { name: "Maximum value" })).toBeNull();
+    const limits = screen.getByRole("switch", { name: "Output limits" });
+    await user.click(limits);
     expect(screen.queryByText("Output")).toBeNull();
 
-    setNumber("Maximum", "50");
+    setNumber("Maximum value", "50");
     expect(screen.getByText("Now, at 12:00PM: 50%")).toBeVisible();
     expect(screen.getByText("Output")).toBeVisible();
     expect(
-      screen.queryByRole("combobox", { name: "Below the minimum" }),
+      screen.queryByRole("combobox", { name: "Below minimum value" }),
     ).toBeNull();
 
-    setNumber("Minimum", "10");
-    await chooseOption(user, "Below the minimum", "Turn off");
+    setNumber("Minimum value", "10");
+    expect(
+      screen.getByRole("combobox", { name: "Below minimum value" }),
+    ).toHaveValue("Hold minimum");
+    expect(range()?.belowMinimum).toBe("hold");
+    await chooseOption(user, "Below minimum value", "Off");
     expect(range()).toEqual({
       minimum: 10,
       maximum: 50,
@@ -248,17 +280,34 @@ describe("CurveEditor", () => {
       belowMinimum: "off",
     });
 
-    await chooseOption(user, "Fit the curve", "Scale to the range");
+    const isScaled = screen.getByRole("switch", {
+      name: "Scale output to min/max values",
+    });
+    expect(isScaled).not.toBeChecked();
+    await user.click(isScaled);
+    expect(range()?.fit).toBe("scale");
     expect(screen.getByText("Now, at 12:00PM: 34%")).toBeVisible();
-    expect(screen.getByRole("combobox", { name: "At 0%" })).toHaveValue(
-      "Turn off",
-    );
+    const isOffAtMinimum = screen.getByRole("switch", {
+      name: "Off at minimum",
+    });
+    expect(isOffAtMinimum).toBeChecked();
+    await user.click(isOffAtMinimum);
+    expect(range()?.belowMinimum).toBe("hold");
+    await user.click(isOffAtMinimum);
+    expect(range()?.belowMinimum).toBe("raise");
+
+    await user.click(limits);
+    expect(range()).toBeNull();
+    expect(screen.getByText("Now, at 12:00PM: 60%")).toBeVisible();
+    await user.click(limits);
+    expect(range()).toMatchObject({ minimum: 10, maximum: 50, fit: "scale" });
   });
 
-  it("explains a range that is the wrong way around", () => {
-    renderEditor();
-    setNumber("Minimum", "40");
-    setNumber("Maximum", "30");
+  it("explains a range that is the wrong way around", async () => {
+    const { user } = renderEditor();
+    await user.click(screen.getByRole("switch", { name: "Output limits" }));
+    setNumber("Minimum value", "40");
+    setNumber("Maximum value", "30");
 
     expect(screen.getByText("Must be the minimum or more")).toBeVisible();
     expect(screen.queryByText(/^Now, at/)).toBeNull();
@@ -267,11 +316,21 @@ describe("CurveEditor", () => {
   it("sets the level that turns a switched output on", () => {
     vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 4, 10, 9, 0) });
     const { range } = renderEditor({ isPwm: false });
-    expect(screen.queryByRole("textbox", { name: "Maximum" })).toBeNull();
+    expect(screen.queryByRole("textbox", { name: "Maximum value" })).toBeNull();
 
-    setNumber("Turns on at", "31");
+    expect(
+      screen
+        .getByRole("textbox", { name: "Turn on when the curve reaches" })
+        .compareDocumentPosition(
+          screen.getByRole("group", { name: "Point 1" }),
+        ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.getByText("Curve")).toBeVisible();
+    expect(screen.getByText("On at 1% or more")).toBeVisible();
+    setNumber("Turn on when the curve reaches", "31");
+    expect(screen.getByText("On at 31% or more")).toBeVisible();
     expect(screen.getByText("Now, at 9:00AM: Off")).toBeVisible();
-    setNumber("Turns on at", "30");
+    setNumber("Turn on when the curve reaches", "30");
     expect(screen.getByText("Now, at 9:00AM: On")).toBeVisible();
     expect(range()).toEqual({
       minimum: 30,
@@ -279,10 +338,5 @@ describe("CurveEditor", () => {
       fit: "clamp",
       belowMinimum: "off",
     });
-  });
-
-  it("mentions the steps only when the automation timeout causes them", () => {
-    renderEditor({ timeoutSeconds: 600 });
-    expect(screen.getByText(/moves in steps/)).toBeVisible();
   });
 });

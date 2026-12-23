@@ -13,8 +13,9 @@ import {
   type OutputVariation,
 } from "@sproot/common/automation/OutputVariation";
 import type { EventTimes } from "@sproot/common/automation/TimeConditionTimePoints";
-import { useEffect, useMemo, useState } from "react";
+import { memo, useDeferredValue, useEffect, useMemo, useState } from "react";
 import { formatTimeOfDay } from "../../common/timeExpression";
+import Reveal from "../../../components/Reveal";
 import LevelChart from "./LevelChart";
 import {
   cycleStart,
@@ -25,6 +26,7 @@ import {
   isTooShortForTimeout,
   PREVIEW_CYCLES,
   previewCurve,
+  turnOnLevel,
 } from "./outputLevelForm";
 
 const HOUR_TICKS = [0, 6, 12, 18, 24].map((hours) => hours * 60);
@@ -36,18 +38,27 @@ interface CurvePreviewProps {
   variation: OutputVariation | null;
   range: OutputRange | null;
   isPwm: boolean;
+  /** Leaves out the curve of an output that is not PWM, and shows only on and off. */
+  hidesCurve?: boolean;
   timeoutSeconds: number;
   /** When solar and lunar events are today, or null when that is not known. */
   eventTimes: EventTimes | null;
 }
 
 /** What a curve does to an output over 24 hours or a few cycles, with the current time and value. */
-export default function CurvePreview({
+export default function CurvePreview(props: CurvePreviewProps) {
+  // The chart is slow to draw. Drawing it after the inputs keeps their own animations smooth.
+  const deferredProps = useDeferredValue(props);
+  return <CurvePreviewChart {...deferredProps} />;
+}
+
+const CurvePreviewChart = memo(function CurvePreviewChart({
   curve,
   curveLabel = "Curve",
   variation,
   range,
   isPwm,
+  hidesCurve = false,
   timeoutSeconds,
   eventTimes,
 }: CurvePreviewProps) {
@@ -115,34 +126,28 @@ export default function CurvePreview({
         data={data}
         axis={axis}
         isPwm={isPwm}
+        turnsOnAt={isPwm || hidesCurve ? null : turnOnLevel(range)}
         curveLabel={curveLabel}
         nowLabel={`Now, at ${formatTimeOfDay(now)}: ${describeValue(levelNow, isPwm)}`}
         isStepped={movesInSteps || !isPwm}
       />
-      <Text size="xs" c="dimmed">
-        {cycle
-          ? `Shows ${PREVIEW_CYCLES} cycles while the automation is active.`
-          : "Shows a day on which the automation is active throughout."}
-        {movesInSteps
-          ? " The output moves in steps because of its automation timeout."
-          : null}
-        {variation
-          ? cycle
-            ? " It starts with the current cycle: the random changes are different every time."
-            : " It shows today: the random changes are different every day."
-          : null}
-      </Text>
-      {cycle && isTooShortForTimeout(cycle, timeoutSeconds) ? (
+      <Reveal
+        expanded={cycle != null && isTooShortForTimeout(cycle, timeoutSeconds)}
+      >
         <Text size="xs" c="orange">
           {`This output changes at most every ${describeDuration(timeoutSeconds)} because of its automation timeout, so it can't follow a cycle this short well.`}
         </Text>
-      ) : null}
-      {variation && isFasterThanTimeout(variation, timeoutSeconds) ? (
+      </Reveal>
+      <Reveal
+        expanded={
+          variation != null && isFasterThanTimeout(variation, timeoutSeconds)
+        }
+      >
         <Text size="xs" c="orange">
           Some random changes are shorter than this output's automation timeout,
           so it can miss them or hold them for longer.
         </Text>
-      ) : null}
+      </Reveal>
     </Stack>
   );
-}
+});

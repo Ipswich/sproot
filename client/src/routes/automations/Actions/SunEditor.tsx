@@ -1,6 +1,13 @@
-import { Button, Group, NumberInput, Select, Stack, Text } from "@mantine/core";
+import {
+  Box,
+  Group,
+  NumberInput,
+  Select,
+  Stack,
+  Switch,
+  Text,
+} from "@mantine/core";
 import { TimeInput } from "@mantine/dates";
-import type { FullSun } from "@sproot/common/automation/SunStrength";
 import { useMemo } from "react";
 import { useCoordinates, useEventTimes } from "../../common/useSolarLunarTimes";
 import {
@@ -8,9 +15,10 @@ import {
   formatOrdinal,
   MONTHS,
 } from "../Conditions/conditionOptions";
+import ChartPlaceholder from "./ChartPlaceholder";
+import Reveal from "../../../components/Reveal";
 import CurvePreview from "./CurvePreview";
 import {
-  describeLatitude,
   isRangeValid,
   isVariationValid,
   sunErrors,
@@ -25,16 +33,6 @@ import {
 import RangeFields from "./RangeFields";
 import VariationFields from "./VariationFields";
 
-const LATITUDE_PRESETS = [
-  { label: "Equator", latitude: 0 },
-  { label: "Tropics", latitude: 15 },
-  { label: "Temperate", latitude: 45 },
-];
-const FULL_SUN_OPTIONS: { value: FullSun; label: string }[] = [
-  { value: "year", label: "The highest sun of the year" },
-  { value: "day", label: "The highest sun of the day" },
-  { value: "overhead", label: "A sun straight overhead" },
-];
 const MONTH_OPTIONS = MONTHS.map((label, index) => ({
   value: String(index + 1),
   label,
@@ -43,6 +41,12 @@ const DEFAULT_DATE = "06-21";
 const DEFAULT_NOON = "12:00";
 
 const HALF_ROW = { flex: "1 1 200px" };
+const INPUT_HEIGHT = 36;
+/** Skips the height of an input's label, where the row is wide enough for two fields. */
+const BESIDE_INPUT = { base: 0, xs: 25 };
+/** Has no gap between lines, so that a hidden field leaves no space where it wraps under its switch. */
+const SWITCH_ROW_GAP = "0 var(--mantine-spacing-xs)";
+const UNDER_SWITCH = { base: "xs", xs: 0 };
 
 interface SunEditorProps {
   sun: SunValues;
@@ -81,31 +85,10 @@ export default function SunEditor({
 
   return (
     <Stack gap="sm">
-      <Group gap="xs">
-        <Text size="sm" c="dimmed">
-          Sun of
-        </Text>
-        {[
-          ...(coordinates
-            ? [{ label: "Your location", latitude: coordinates.latitude }]
-            : []),
-          ...LATITUDE_PRESETS,
-        ].map(({ label, latitude }) => (
-          <Button
-            key={label}
-            size="compact-sm"
-            variant="light"
-            onClick={() => update({ latitude })}
-          >
-            {label}
-          </Button>
-        ))}
-      </Group>
-
       {curve && isRangeValid(range) && isVariationValid(variation) ? (
         <CurvePreview
           curve={curve}
-          curveLabel="Sun"
+          curveLabel="Solar"
           variation={outputVariation}
           range={outputRange}
           isPwm={isPwm}
@@ -113,25 +96,21 @@ export default function SunEditor({
           eventTimes={eventTimes}
         />
       ) : (
-        <Text size="sm" c="dimmed">
-          Complete the fields below to see the curve.
-        </Text>
+        <ChartPlaceholder />
+      )}
+      {isPwm ? null : (
+        <RangeFields range={range} onChange={onRangeChange} isPwm={false} />
       )}
       {sun.noon == null && coordinates == null ? (
         <Text size="sm" c="orange">
-          The location is not set, so the real solar noon is unknown and the
-          curve is at 0%.
+          The location is not set, so solar noon is unknown and the curve is at
+          0%.
         </Text>
       ) : null}
 
       <Group gap="xs" align="flex-start">
         <NumberInput
           label="Latitude"
-          description={
-            errors.latitude
-              ? "South is negative."
-              : `${describeLatitude(Number(sun.latitude))}. South is negative.`
-          }
           style={HALF_ROW}
           min={-90}
           max={90}
@@ -142,90 +121,106 @@ export default function SunEditor({
           onChange={(latitude) => update({ latitude })}
           error={errors.latitude}
         />
-        <Select
-          label="100% is"
-          description="How strong the sun counts as full."
+        <Stack
+          justify="center"
           style={HALF_ROW}
-          allowDeselect={false}
-          data={FULL_SUN_OPTIONS}
-          value={sun.fullSun}
-          onChange={(fullSun) => update({ fullSun: fullSun as FullSun })}
-        />
-      </Group>
-
-      <Group gap="xs" align="flex-start">
-        <Select
-          label="Time of year"
-          style={HALF_ROW}
-          allowDeselect={false}
-          data={[
-            { value: "calendar", label: "Follows the calendar" },
-            { value: "fixed", label: "Always the same date" },
-          ]}
-          value={sun.date == null ? "calendar" : "fixed"}
-          onChange={(mode) =>
-            update({ date: mode === "fixed" ? DEFAULT_DATE : null })
-          }
-        />
-        {sun.date == null ? null : (
-          <Group gap="xs" wrap="nowrap" style={HALF_ROW}>
-            <Select
-              label="Month"
-              style={{ flex: 3 }}
-              allowDeselect={false}
-              data={MONTH_OPTIONS}
-              value={String(month)}
-              onChange={(selected) => {
-                const next = Number(selected);
-                update({
-                  date: toMonthAndDay(next, Math.min(day, daysInMonth(next))),
-                });
-              }}
-            />
-            <Select
-              label="Day"
-              style={{ flex: 2 }}
-              allowDeselect={false}
-              data={Array.from({ length: daysInMonth(month) }, (_, index) => ({
-                value: String(index + 1),
-                label: formatOrdinal(index + 1),
-              }))}
-              value={String(day)}
-              onChange={(selected) =>
-                update({ date: toMonthAndDay(month, Number(selected)) })
-              }
-            />
-          </Group>
-        )}
-      </Group>
-
-      <Group gap="xs" align="flex-start">
-        <Select
-          label="Highest at"
-          style={HALF_ROW}
-          allowDeselect={false}
-          data={[
-            {
-              value: "solar",
-              label: "The real solar noon",
-              disabled: coordinates == null,
-            },
-            { value: "clock", label: "A set time" },
-          ]}
-          value={sun.noon == null ? "solar" : "clock"}
-          onChange={(mode) =>
-            update({ noon: mode === "clock" ? DEFAULT_NOON : null })
-          }
-        />
-        {sun.noon == null ? null : (
-          <TimeInput
-            label="Time"
-            style={HALF_ROW}
-            value={sun.noon}
-            onChange={(event) => update({ noon: event.currentTarget.value })}
-            error={errors.noon}
+          mih={INPUT_HEIGHT}
+          mt={BESIDE_INPUT}
+        >
+          <Switch
+            withThumbIndicator={false}
+            label="Seasonal brightness"
+            aria-label="Seasonal brightness"
+            description="Lower peak in winter, higher in summer"
+            checked={sun.fullSun === "year"}
+            onChange={(event) =>
+              update({
+                fullSun: event.currentTarget.checked ? "year" : "day",
+              })
+            }
           />
-        )}
+        </Stack>
+      </Group>
+
+      <Group gap={SWITCH_ROW_GAP} align="flex-start">
+        <Stack justify="center" style={HALF_ROW} mih={INPUT_HEIGHT}>
+          <Switch
+            withThumbIndicator={false}
+            label="Fixed date"
+            aria-label="Fixed date"
+            description="Same day of the year, every day"
+            checked={sun.date != null}
+            onChange={(event) =>
+              update({
+                date: event.currentTarget.checked ? DEFAULT_DATE : null,
+              })
+            }
+          />
+        </Stack>
+        <Box style={HALF_ROW}>
+          <Reveal expanded={sun.date != null}>
+            <Group pt={UNDER_SWITCH} gap="xs" wrap="nowrap" grow>
+              <Select
+                aria-label="Month"
+                style={{ flex: 3 }}
+                allowDeselect={false}
+                data={MONTH_OPTIONS}
+                value={String(month)}
+                onChange={(selected) => {
+                  const next = Number(selected);
+                  update({
+                    date: toMonthAndDay(next, Math.min(day, daysInMonth(next))),
+                  });
+                }}
+              />
+              <Select
+                aria-label="Day"
+                style={{ flex: 2 }}
+                allowDeselect={false}
+                data={Array.from(
+                  { length: daysInMonth(month) },
+                  (_, index) => ({
+                    value: String(index + 1),
+                    label: formatOrdinal(index + 1),
+                  }),
+                )}
+                value={String(day)}
+                onChange={(selected) =>
+                  update({ date: toMonthAndDay(month, Number(selected)) })
+                }
+              />
+            </Group>
+          </Reveal>
+        </Box>
+      </Group>
+
+      <Group gap={SWITCH_ROW_GAP} align="flex-start">
+        <Stack justify="center" style={HALF_ROW} mih={INPUT_HEIGHT}>
+          <Switch
+            withThumbIndicator={false}
+            label="Fixed solar apex"
+            aria-label="Fixed solar apex"
+            description="Set time of peak brightness"
+            checked={sun.noon != null}
+            disabled={sun.noon != null && coordinates == null}
+            onChange={(event) =>
+              update({
+                noon: event.currentTarget.checked ? DEFAULT_NOON : null,
+              })
+            }
+          />
+        </Stack>
+        <Box style={HALF_ROW}>
+          <Reveal expanded={sun.noon != null}>
+            <TimeInput
+              pt={UNDER_SWITCH}
+              aria-label="Apex time"
+              value={sun.noon ?? DEFAULT_NOON}
+              onChange={(event) => update({ noon: event.currentTarget.value })}
+              error={errors.noon}
+            />
+          </Reveal>
+        </Box>
       </Group>
       {coordinates == null ? (
         <Text size="xs" c="dimmed">
@@ -235,7 +230,9 @@ export default function SunEditor({
       ) : null}
 
       <VariationFields variation={variation} onChange={onVariationChange} />
-      <RangeFields range={range} onChange={onRangeChange} isPwm={isPwm} />
+      {isPwm ? (
+        <RangeFields range={range} onChange={onRangeChange} isPwm />
+      ) : null}
     </Stack>
   );
 }

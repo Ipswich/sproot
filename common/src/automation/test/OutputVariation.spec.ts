@@ -1,5 +1,10 @@
 import { assert } from "chai";
-import { applyOutputVariation, OutputVariation, parseOutputVariation } from "../OutputVariation";
+import {
+  applyOutputVariation,
+  OutputVariation,
+  outputVariationBounds,
+  parseOutputVariation,
+} from "../OutputVariation";
 
 const MIDNIGHT = new Date(2026, 4, 10).getTime();
 const at = (minutes: number) => new Date(MIDNIGHT + minutes * 60 * 1000);
@@ -15,6 +20,38 @@ const CLOUDS: OutputVariation = {
 };
 
 describe("OutputVariation", () => {
+  describe("outputVariationBounds", () => {
+    const GUSTS: OutputVariation = { ...CLOUDS, events: { ...CLOUDS.events!, change: 40 } };
+
+    it("is the level itself without a variation, or at 0", () => {
+      assert.deepEqual(outputVariationBounds(37, null), [37, 37]);
+      assert.deepEqual(outputVariationBounds(0, { ...DRIFT, ...CLOUDS }), [0, 0]);
+    });
+
+    it("drifts both ways, by at most the level itself", () => {
+      assert.deepEqual(outputVariationBounds(50, DRIFT), [40, 60]);
+      assert.deepEqual(outputVariationBounds(6, DRIFT), [1, 12]);
+      assert.deepEqual(outputVariationBounds(95, DRIFT), [85, 100]);
+    });
+
+    it("only goes down for dips, and up for boosts", () => {
+      assert.deepEqual(outputVariationBounds(50, CLOUDS), [20, 50]);
+      assert.deepEqual(outputVariationBounds(50, GUSTS), [50, 70]);
+      assert.deepEqual(outputVariationBounds(50, { ...CLOUDS, ...DRIFT }), [16, 60]);
+    });
+
+    it("contains every level that the variation leads to", () => {
+      for (const variation of [DRIFT, CLOUDS, GUSTS, { ...DRIFT, ...CLOUDS }]) {
+        for (const level of [1, 6, 50, 95]) {
+          const [lowest, highest] = outputVariationBounds(level, variation);
+          const levels = levelsOver(14400, level, variation);
+          assert.isAtLeast(Math.min(...levels), lowest);
+          assert.isAtMost(Math.max(...levels), highest);
+        }
+      }
+    });
+  });
+
   describe("applyOutputVariation", () => {
     it("leaves the level alone without a variation", () => {
       assert.equal(applyOutputVariation(37, null, at(0)), 37);
