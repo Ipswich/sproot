@@ -946,24 +946,25 @@ describe("API Tests", function () {
       return response.body.content.data.id;
     };
 
+    const waitForValueAsync = async (value: number) => {
+      const automationService = app.get(DI_KEYS.AutomationService) as AutomationService;
+      for (let attempt = 0; attempt < 30; attempt++) {
+        await automationService.evaluateAllAutomationsAsync(new Date());
+        const output = await request(server).get("/api/v2/outputs/5").expect(200);
+        if (output.body.content.data[0].state.automatic.value === value) {
+          return;
+        }
+        await delayAsync(100);
+      }
+      assert.fail(`Output did not reach ${value}`);
+    };
+
     it("drives the output with a curve, and with the new level after an update", async () => {
       const actionId = await createActionAsync({ curve: curveAt(37) });
       await request(server)
         .post(`/api/v2/automations/${automationId}/conditions/time`)
         .send({ groupType: "allOf", startTime: null, endTime: null })
         .expect(201);
-      const automationService = app.get(DI_KEYS.AutomationService) as AutomationService;
-      const waitForValueAsync = async (value: number) => {
-        for (let attempt = 0; attempt < 30; attempt++) {
-          await automationService.evaluateAllAutomationsAsync(new Date());
-          const output = await request(server).get("/api/v2/outputs/5").expect(200);
-          if (output.body.content.data[0].state.automatic.value === value) {
-            return;
-          }
-          await delayAsync(100);
-        }
-        assert.fail(`Output did not reach ${value}`);
-      };
 
       await waitForValueAsync(37);
       await request(server)
@@ -996,6 +997,61 @@ describe("API Tests", function () {
         curve: curveAt(30),
         precedence: "High",
       });
+    });
+
+    it("limits the output to the action's range", async () => {
+      await createActionAsync({
+        curve: curveAt(80),
+        range: { minimum: 10, maximum: 60, fit: "scale" },
+      });
+      await request(server)
+        .post(`/api/v2/automations/${automationId}/conditions/time`)
+        .send({ groupType: "allOf", startTime: null, endTime: null })
+        .expect(201);
+
+      await waitForValueAsync(50);
+    });
+
+    it("stores a range, keeps it when it is left out, and removes it with null", async () => {
+      const range = { minimum: 10, maximum: 60, fit: "clamp", belowMinimum: "off" };
+      const actionId = await createActionAsync({ curve: curveAt(20), range });
+      const updateAsync = async (changes: object) => {
+        await request(server).patch(`/api/v2/output-actions/${actionId}`).send(changes).expect(200);
+        const response = await request(server)
+          .get(`/api/v2/output-actions/${actionId}`)
+          .expect(200);
+        return response.body.content.data;
+      };
+
+      assert.deepInclude(await updateAsync({ curve: curveAt(30) }), { curve: curveAt(30), range });
+      assert.deepInclude(await updateAsync({ range: { maximum: 40 } }), {
+        curve: curveAt(30),
+        range: { minimum: 0, maximum: 40, fit: "clamp", belowMinimum: "raise" },
+      });
+      assert.deepInclude(await updateAsync({ range: null }), {
+        curve: curveAt(30),
+        range: null,
+      });
+    });
+
+    it("rejects an invalid range on create and update", async () => {
+      const actionId = await createActionAsync({ value: 10 });
+      const range = { minimum: 70, maximum: 60 };
+      const responses = [
+        await request(server)
+          .post("/api/v2/output-actions")
+          .send({ automationId, outputId: 5, precedence: "Normal", value: 10, range })
+          .expect(400),
+        await request(server)
+          .patch(`/api/v2/output-actions/${actionId}`)
+          .send({ range })
+          .expect(400),
+      ];
+      for (const response of responses) {
+        assert.deepEqual(response.body.error.details, [
+          "Range minimum cannot be above its maximum.",
+        ]);
+      }
     });
 
     it("rejects invalid levels on create and update", async () => {

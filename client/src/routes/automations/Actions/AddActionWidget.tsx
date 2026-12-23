@@ -120,7 +120,7 @@ export default function AddActionWidget({
     <form
       onSubmit={(event) => {
         event.preventDefault();
-        const outputLevel = toOutputLevel(level);
+        const outputLevel = toOutputLevel(level, output.isPwm);
         if (outputLevel) {
           addActionMutation.mutate({ outputId: output.id, outputLevel });
         }

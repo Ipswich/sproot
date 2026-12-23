@@ -9,6 +9,7 @@ import {
   updateAsync,
 } from "../handlers/OutputActionHandlers";
 import { OutputCurve } from "@sproot/common/automation/OutputCurve";
+import { OutputRange } from "@sproot/common/automation/OutputRange";
 import { SDBOutputAction } from "@sproot/common/database/SDBOutputAction";
 
 import { assert } from "chai";
@@ -473,6 +474,7 @@ describe("OutputActionHandlers.ts tests", () => {
         outputId: 1,
         value: 100,
         curve: null,
+        range: null,
         precedence: "High",
       });
 
@@ -488,6 +490,7 @@ describe("OutputActionHandlers.ts tests", () => {
         outputId: 2,
         value: 100,
         curve: null,
+        range: null,
         precedence: "High",
       });
     });
@@ -607,6 +610,12 @@ describe("OutputActionHandlers.ts tests", () => {
         { time: "12:00", level: 60, transition: "easeIn" },
       ],
     };
+    const RANGE: OutputRange = {
+      minimum: 0,
+      maximum: 60,
+      fit: "clamp",
+      belowMinimum: "raise",
+    };
     const EXISTING = {
       id: 1,
       automationId: 1,
@@ -649,6 +658,7 @@ describe("OutputActionHandlers.ts tests", () => {
           automationId: 1,
           outputId,
           curve: CURVE,
+          range: { maximum: 60 },
         });
 
         const result = (await addAsync(request, response)) as SuccessResponse;
@@ -660,9 +670,18 @@ describe("OutputActionHandlers.ts tests", () => {
           outputId,
           value: null,
           curve: CURVE,
+          range: RANGE,
           precedence: "Normal",
         });
-        sinon.assert.calledOnceWithExactly(actions.addAsync, 1, outputId, null, "Normal", CURVE);
+        sinon.assert.calledOnceWithExactly(
+          actions.addAsync,
+          1,
+          outputId,
+          null,
+          "Normal",
+          CURVE,
+          RANGE,
+        );
       });
     }
 
@@ -673,6 +692,11 @@ describe("OutputActionHandlers.ts tests", () => {
         "an invalid curve",
         { curve: { input: "timeOfDay", points: [] } },
         ["Curve must have 2 to 24 points."],
+      ],
+      [
+        "an invalid range",
+        { value: 5, range: { minimum: 61, maximum: 60 } },
+        ["Range minimum cannot be above its maximum."],
       ],
     ] as const) {
       it(`refuses to create an action with ${name}`, async () => {
@@ -693,6 +717,8 @@ describe("OutputActionHandlers.ts tests", () => {
     for (const [name, body, expected] of [
       ["the precedence alone", { precedence: "High" }, { precedence: "High" }],
       ["a value to a curve", { curve: CURVE }, { value: null, curve: CURVE }],
+      ["the range alone", { range: RANGE }, { range: RANGE }],
+      ["the range to none", { range: null }, { range: null }],
       ["the value", { value: 0, curve: null }, { value: 0, curve: null }],
     ] as const) {
       it(`updates ${name}`, async () => {
@@ -727,7 +753,7 @@ describe("OutputActionHandlers.ts tests", () => {
 
     it("refuses an update that is empty or invalid", async () => {
       for (const [body, details] of [
-        [undefined, ["Provide a value, a curve or a precedence."]],
+        [undefined, ["Provide a value, a curve, a range or a precedence."]],
         [
           { value: 101, precedence: "Low" },
           [
@@ -736,6 +762,7 @@ describe("OutputActionHandlers.ts tests", () => {
           ],
         ],
         [{ value: 5, curve: CURVE }, ["Provide either a value or a curve, not both."]],
+        [{ value: 5, range: 60 }, ["Range must be an object."]],
       ] as const) {
         const { request, response, actions } = await createHarnessAsync(body as object);
         const result = (await updateAsync(request, response)) as ErrorResponse;

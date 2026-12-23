@@ -944,6 +944,43 @@ describe("OutputActionManager.ts tests", () => {
       assert.isNull(manager.activeConflict);
     });
 
+    it("keeps a curve and a fixed value within the action's range", async () => {
+      const range = { minimum: 20, maximum: 50, fit: "clamp", belowMinimum: "off" } as const;
+      const { manager, evaluateAsync } = await createHarnessAsync([
+        { ...curveAction, range },
+        { id: 2, automationId: 2, value: 90, range },
+      ]);
+      using _manager = manager;
+
+      assert.equal(await evaluateAsync(at(8, 9), 1), 0);
+      assert.equal(await evaluateAsync(at(8, 10), 1), 20);
+      assert.equal(await evaluateAsync(at(9, 0), 1), 50);
+      assert.equal(await evaluateAsync(at(9, 1), 2), 50);
+    });
+
+    it("does not restart the timeout while the range holds a moving curve in place", async () => {
+      const range = { minimum: 0, maximum: 20, fit: "clamp", belowMinimum: "raise" } as const;
+      const { manager, evaluateAsync } = await createHarnessAsync([{ ...curveAction, range }], {
+        timeout: 600,
+      });
+      using _manager = manager;
+
+      assert.equal(await evaluateAsync(at(8, 10), 1), 20);
+      assert.equal(await evaluateAsync(at(8, 19), 1), 20);
+      assert.equal(await evaluateAsync(at(8, 20)), 0);
+    });
+
+    it("switches a non-PWM output at the range's minimum", async () => {
+      const range = { minimum: 40, maximum: 100, fit: "clamp", belowMinimum: "off" } as const;
+      const { manager, evaluateAsync } = await createHarnessAsync([{ ...curveAction, range }], {
+        isPwm: false,
+      });
+      using _manager = manager;
+
+      assert.equal(await evaluateAsync(at(8, 29), 1), 0);
+      assert.equal(await evaluateAsync(at(8, 30), 1), 100);
+    });
+
     it("does not restart the timeout of a non-PWM output that stays on", async () => {
       const { manager, evaluateAsync } = await createHarnessAsync([curveAction], {
         timeout: 600,

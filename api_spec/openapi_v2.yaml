@@ -6029,9 +6029,10 @@ paths:
         - "Output Actions"
       summary: Update an output action by Id.
       description: >
-        Changes an output action's value or curve, its precedence, or both. Setting a value removes the
-        curve, and setting a curve removes the value. The output follows the change right away, subject to
-        its automation timeout.
+        Changes an output action's value or curve, its range, its precedence, or any of them together.
+        Setting a value removes the curve, and setting a curve removes the value. A range that is left out
+        stays as it is, and a range of null removes it. The output follows the change right away, subject
+        to its automation timeout.
       parameters:
         - in: path
           name: outputActionId
@@ -6054,6 +6055,8 @@ paths:
                   example: 60
                 curve:
                   $ref: "#/components/schemas/OutputCurve"
+                range:
+                  $ref: "#/components/schemas/OutputRange"
                 precedence:
                   type: string
                   enum:
@@ -14117,6 +14120,8 @@ components:
           example: 100
         curve:
           $ref: "#/components/schemas/OutputCurve"
+        range:
+          $ref: "#/components/schemas/OutputRange"
         precedence:
           type: string
           enum:
@@ -14175,6 +14180,48 @@ components:
                   - "easeOut"
                   - "easeIn"
                 example: "easeOut"
+
+    OutputRange:
+      description: >
+        Limits on the level that an output action asks for, whether it is a fixed value or a curve. Manual
+        control ignores them. Null means no limits.
+      type: object
+      nullable: true
+      properties:
+        minimum:
+          type: integer
+          minimum: 0
+          maximum: 100
+          default: 0
+          example: 10
+        maximum:
+          type: integer
+          minimum: 0
+          maximum: 100
+          default: 100
+          description: "Cannot be below the minimum."
+          example: 60
+        fit:
+          type: string
+          description: >
+            `clamp` cuts levels off at the ends of the range. `scale` stretches 0 to 100 over the range.
+          enum:
+            - "clamp"
+            - "scale"
+          default: "clamp"
+          example: "clamp"
+        belowMinimum:
+          type: string
+          description: >
+            What happens to a level below the minimum. `raise` lifts it to the minimum but leaves 0 off,
+            `off` turns the output off, and `hold` lifts every level to the minimum, 0 included. With
+            `scale`, `off` does the same as `raise`.
+          enum:
+            - "raise"
+            - "off"
+            - "hold"
+          default: "raise"
+          example: "raise"
 
     OutputActionWarning:
       description: >

@@ -5,6 +5,10 @@ import {
   evaluateOutputCurve,
   type OutputCurve,
 } from "@sproot/common/automation/OutputCurve";
+import {
+  applyOutputRange,
+  type OutputRange,
+} from "@sproot/common/automation/OutputRange";
 import { useMemo, useState } from "react";
 import { formatTimeOfDay } from "../../common/timeExpression";
 import {
@@ -20,6 +24,7 @@ const OUTPUT_COLOR = "var(--mantine-color-teal-6)";
 
 interface CurvePreviewProps {
   curve: OutputCurve;
+  range: OutputRange | null;
   isPwm: boolean;
   timeoutSeconds: number;
 }
@@ -27,6 +32,7 @@ interface CurvePreviewProps {
 /** What a curve does to an output over 24 hours, with the current time and value. */
 export default function CurvePreview({
   curve,
+  range,
   isPwm,
   timeoutSeconds,
 }: CurvePreviewProps) {
@@ -34,13 +40,15 @@ export default function CurvePreview({
   useInterval(() => setNow(new Date()), 30000, { autoInvoke: true });
 
   const data = useMemo(
-    () => previewCurve(curve, isPwm, timeoutSeconds),
-    [curve, isPwm, timeoutSeconds],
+    () => previewCurve(curve, { isPwm, range, timeoutSeconds }),
+    [curve, isPwm, range, timeoutSeconds],
   );
   const movesInSteps =
+    isPwm && data.some(({ requested, output }) => requested !== output);
+  const leavesCurve =
     isPwm && data.some(({ curve, output }) => curve !== output);
   const series = [
-    ...(movesInSteps
+    ...(leavesCurve
       ? [
           {
             name: "curve",
@@ -63,9 +71,9 @@ export default function CurvePreview({
       <Group style={{ columnGap: 16, rowGap: 0 }}>
         <SeriesKey
           color={NOW_COLOR}
-          label={`Now, at ${formatTimeOfDay(now)}: ${describeValue(evaluateOutputCurve(curve, now), isPwm)}`}
+          label={`Now, at ${formatTimeOfDay(now)}: ${describeValue(applyOutputRange(evaluateOutputCurve(curve, now), range), isPwm)}`}
         />
-        {movesInSteps
+        {leavesCurve
           ? series.map(({ name, label, color }) => (
               <SeriesKey key={name} color={color} label={label} />
             ))

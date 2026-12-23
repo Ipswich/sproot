@@ -16,16 +16,20 @@ import {
 import { IconPlus, IconTrash } from "@tabler/icons-react";
 import { useMemo } from "react";
 import CurvePreview from "./CurvePreview";
+import RangeFields from "./RangeFields";
 import {
   addPoint,
   canRemovePoint,
+  isRangeValid,
   CURVE_PRESET_LABELS,
   peakOf,
   pointErrors,
   presetPoints,
   toCurve,
+  toRange,
   type CurvePointValues,
   type CurvePreset,
+  type RangeValues,
 } from "./outputLevelForm";
 
 const TRANSITION_OPTIONS: { value: CurveTransition; label: string }[] = [
@@ -39,18 +43,23 @@ const TRANSITION_OPTIONS: { value: CurveTransition; label: string }[] = [
 interface CurveEditorProps {
   points: CurvePointValues[];
   onChange: (points: CurvePointValues[]) => void;
+  range: RangeValues;
+  onRangeChange: (range: RangeValues) => void;
   isPwm: boolean;
   timeoutSeconds: number;
 }
 
-/** Edits the points of a daily curve, next to a preview of the day. */
+/** Edits the points and range of a daily curve, next to a preview of the day. */
 export default function CurveEditor({
   points,
   onChange,
+  range,
+  onRangeChange,
   isPwm,
   timeoutSeconds,
 }: CurveEditorProps) {
   const curve = useMemo(() => toCurve(points), [points]);
+  const outputRange = useMemo(() => toRange(range, isPwm), [range, isPwm]);
   const errors = pointErrors(points);
   const updatePoint = (key: number, changes: Partial<CurvePointValues>) =>
     onChange(
@@ -79,15 +88,16 @@ export default function CurveEditor({
         ))}
       </Group>
 
-      {curve ? (
+      {curve && isRangeValid(range) ? (
         <CurvePreview
           curve={curve}
+          range={outputRange}
           isPwm={isPwm}
           timeoutSeconds={timeoutSeconds}
         />
       ) : (
         <Text size="sm" c="dimmed">
-          Complete the points to see the curve.
+          Complete the fields below to see the curve.
         </Text>
       )}
 
@@ -166,6 +176,8 @@ export default function CurveEditor({
       >
         Add point
       </Button>
+
+      <RangeFields range={range} onChange={onRangeChange} isPwm={isPwm} />
     </Stack>
   );
 }

@@ -47,7 +47,7 @@ export default function EditOutputActionForm({
     <form
       onSubmit={(event) => {
         event.preventDefault();
-        const outputLevel = toOutputLevel(level);
+        const outputLevel = toOutputLevel(level, output.isPwm);
         if (outputLevel) {
           updateMutation.mutate(outputLevel);
         }

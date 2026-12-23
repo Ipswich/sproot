@@ -17,6 +17,7 @@ import { SDBDateRangeCondition } from "@sproot/database/SDBDateRangeCondition";
 import { SDBNotificationAction } from "@sproot/database/SDBNotificationAction";
 import type { OutputActionPrecedence } from "@sproot/common/automation/OutputActionPrecedence";
 import type { OutputCurve } from "@sproot/common/automation/OutputCurve";
+import type { OutputRange } from "@sproot/common/automation/OutputRange";
 import { requestAsync } from "./api";
 
 export async function getAutomationsAsync(): Promise<IAutomation[]> {
@@ -286,8 +287,10 @@ export async function getOutputActionsByAutomationIdAsync(
   );
 }
 
-/** What an output action sets its output to. */
-export type OutputLevel = { value: number } | { curve: OutputCurve };
+/** What an output action sets its output to. A null range means no limits. */
+export type OutputLevel = ({ value: number } | { curve: OutputCurve }) & {
+  range: OutputRange | null;
+};
 
 export async function addOutputActionAsync(
   automationId: number,

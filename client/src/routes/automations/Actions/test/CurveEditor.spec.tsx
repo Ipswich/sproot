@@ -4,17 +4,28 @@ import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../../../test/render";
 import CurveEditor from "../CurveEditor";
-import { presetPoints, toCurve } from "../outputLevelForm";
+import { chooseOption, setNumber } from "../../../../test/forms";
+import {
+  defaultLevel,
+  presetPoints,
+  toCurve,
+  toRange,
+} from "../outputLevelForm";
 
 function renderEditor({ isPwm = true, timeoutSeconds = 0 } = {}) {
   let points = presetPoints("ramp", 60);
+  let range = defaultLevel(isPwm).range;
   function Harness() {
     const [value, setValue] = useState(points);
     points = value;
+    const [rangeValue, setRange] = useState(range);
+    range = rangeValue;
     return (
       <CurveEditor
         points={value}
         onChange={setValue}
+        range={rangeValue}
+        onRangeChange={setRange}
         isPwm={isPwm}
         timeoutSeconds={timeoutSeconds}
       />
@@ -32,6 +43,7 @@ function renderEditor({ isPwm = true, timeoutSeconds = 0 } = {}) {
       fireEvent.change(row(number).getByRole("textbox", { name: "Level" }), {
         target: { value },
       }),
+    range: () => toRange(range, isPwm),
     curve: () =>
       toCurve(points)?.points.map(({ time, level, transition }) => [
         time,
@@ -113,6 +125,64 @@ describe("CurveEditor", () => {
     vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 4, 10, 9, 0) });
     renderEditor({ isPwm });
     expect(screen.getByText(text)).toBeVisible();
+  });
+
+  it("limits a curve, and shows the current value after the limit", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 4, 10, 12, 0) });
+    const { user, range } = renderEditor();
+    expect(range()).toBeNull();
+    expect(
+      screen.queryByRole("combobox", { name: "Fit the curve" }),
+    ).toBeNull();
+    expect(screen.queryByText("Output")).toBeNull();
+
+    setNumber("Maximum", "50");
+    expect(screen.getByText("Now, at 12:00PM: 50%")).toBeVisible();
+    expect(screen.getByText("Output")).toBeVisible();
+    expect(
+      screen.queryByRole("combobox", { name: "Below the minimum" }),
+    ).toBeNull();
+
+    setNumber("Minimum", "10");
+    await chooseOption(user, "Below the minimum", "Turn off");
+    expect(range()).toEqual({
+      minimum: 10,
+      maximum: 50,
+      fit: "clamp",
+      belowMinimum: "off",
+    });
+
+    await chooseOption(user, "Fit the curve", "Scale to the range");
+    expect(screen.getByText("Now, at 12:00PM: 34%")).toBeVisible();
+    expect(screen.getByRole("combobox", { name: "At 0%" })).toHaveValue(
+      "Turn off",
+    );
+  });
+
+  it("explains a range that is the wrong way around", () => {
+    renderEditor();
+    setNumber("Minimum", "40");
+    setNumber("Maximum", "30");
+
+    expect(screen.getByText("Must be the minimum or more")).toBeVisible();
+    expect(screen.queryByText(/^Now, at/)).toBeNull();
+  });
+
+  it("sets the level that turns a switched output on", () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 4, 10, 9, 0) });
+    const { range } = renderEditor({ isPwm: false });
+    expect(screen.queryByRole("textbox", { name: "Maximum" })).toBeNull();
+
+    setNumber("Turns on at", "31");
+    expect(screen.getByText("Now, at 9:00AM: Off")).toBeVisible();
+    setNumber("Turns on at", "30");
+    expect(screen.getByText("Now, at 9:00AM: On")).toBeVisible();
+    expect(range()).toEqual({
+      minimum: 30,
+      maximum: 100,
+      fit: "clamp",
+      belowMinimum: "off",
+    });
   });
 
   it("mentions the steps only when the automation timeout causes them", () => {
