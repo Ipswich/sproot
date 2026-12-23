@@ -35,6 +35,7 @@ import { TimeExpressionResolver } from "./conditions/TimeExpressionResolver";
 import { recordAutomationEvaluation, startDurationTimer } from "../telemetry/Metrics";
 import { AutomationStateChange, withAutomationStateChangesAsync } from "./AutomationTelemetry";
 import { epochMilliseconds } from "../telemetry/Spans";
+import { SensorReadings } from "./SensorReadings";
 
 /**
  * Central automation evaluator and event emitter.
@@ -50,6 +51,7 @@ class AutomationService {
   #timeExpressionResolver: TimeExpressionResolver;
   #sensorList: SensorList;
   #outputList: OutputList;
+  #sensorReadings: SensorReadings;
 
   static async createInstanceAsync(
     automationsRepository: IAutomationsRepository,
@@ -86,6 +88,7 @@ class AutomationService {
     this.#timeExpressionResolver = timeExpressionResolver;
     this.#sensorList = sensorList;
     this.#outputList = outputList;
+    this.#sensorReadings = new SensorReadings(sensorList, logger);
   }
 
   get timeExpressionResolver(): TimeExpressionResolver {
@@ -221,6 +224,8 @@ class AutomationService {
             triggered: triggeredAutomationsMap,
             evaluated,
             eventTimes: this.#timeExpressionResolver.getEventTimes(now),
+            readSensor: (sensorId, readingType) =>
+              this.#sensorReadings.read(sensorId, readingType, now),
           },
           now,
         ),

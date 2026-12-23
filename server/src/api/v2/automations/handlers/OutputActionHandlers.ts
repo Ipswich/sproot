@@ -2,6 +2,7 @@ import { ISprootDB } from "../../../../database/ISprootDB";
 import { SuccessResponse, ErrorResponse } from "@sproot/api/v2/Responses";
 import { Request, Response } from "express";
 import { OutputList } from "../../../../outputs/list/OutputList";
+import { SensorList } from "../../../../sensors/list/SensorList";
 import { AutomationService } from "../../../../automation/AutomationService";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
 import {
@@ -149,6 +150,7 @@ export async function addAsync(
   response: Response,
 ): Promise<SuccessResponse | ErrorResponse> {
   const outputList = request.app.get(DI_KEYS.OutputList) as OutputList;
+  const sensorList = request.app.get(DI_KEYS.SensorList) as SensorList;
   const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
   const automationService = request.app.get(DI_KEYS.AutomationService) as AutomationService;
   let automationResponse: SuccessResponse | ErrorResponse;
@@ -179,7 +181,11 @@ export async function addAsync(
     request.body,
     outputList.outputs[outputId]?.isPwm ? "pwm" : "onOff",
   );
-  invalidFields.push(...errors, ...checkLocation(level, automationService));
+  invalidFields.push(
+    ...errors,
+    ...checkLocation(level, automationService),
+    ...checkSensor(level, sensorList),
+  );
   if (level == null && errors.length === 0) {
     invalidFields.push("Invalid or missing value.");
   }
@@ -265,6 +271,7 @@ export async function updateAsync(
   response: Response,
 ): Promise<SuccessResponse | ErrorResponse> {
   const outputList = request.app.get(DI_KEYS.OutputList) as OutputList;
+  const sensorList = request.app.get(DI_KEYS.SensorList) as SensorList;
   const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
   const automationService = request.app.get(DI_KEYS.AutomationService) as AutomationService;
   const errorResponse = (statusCode: number, name: string, details: string[]): ErrorResponse => ({
@@ -292,7 +299,7 @@ export async function updateAsync(
     const body = (request.body ?? {}) as Record<string, unknown>;
     const output = outputList.outputs[existing.outputId];
     const { level, errors } = parseLevel(body, output != null && !output.isPwm ? "onOff" : "pwm");
-    errors.push(...checkLocation(level, automationService));
+    errors.push(...checkLocation(level, automationService), ...checkSensor(level, sensorList));
     const changes: Partial<SDBOutputAction> = { ...level };
 
     const { range, errors: rangeErrors } = parseRange(body);
@@ -446,6 +453,21 @@ function checkLocation(level: Level | null, automationService: AutomationService
   const needsLocation = level?.curve != null && curveEvents(level.curve).length > 0;
   return needsLocation && !automationService.timeExpressionResolver.hasCoordinates
     ? ["Solar/lunar points require system.latitude and system.longitude to be configured."]
+    : [];
+}
+
+/** A curve can only follow a sensor that exists and measures what it asks for. */
+function checkSensor(level: Level | null, sensorList: SensorList): string[] {
+  if (level?.curve?.input !== "sensor") {
+    return [];
+  }
+  const { sensorId, readingType } = level.curve;
+  const sensor = sensorList.sensors[sensorId];
+  if (sensor == null) {
+    return [`Curve sensor ${sensorId} not found.`];
+  }
+  return sensor.units[readingType] == null
+    ? [`Curve sensor ${sensorId} does not measure ${readingType}.`]
     : [];
 }
 

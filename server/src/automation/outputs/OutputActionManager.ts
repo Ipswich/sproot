@@ -39,6 +39,8 @@ type OutputActionResolution = {
   conflict: OutputActionConflict | null;
   automationIds: number[];
   movesByItself: boolean;
+  /** Whether an action has no value yet, because its sensor may still give a first reading. */
+  isWaiting: boolean;
 };
 
 type OutputActionChange = {
@@ -258,7 +260,8 @@ export class OutputActionManager implements Disposable {
   /**
    * Decides the value to send for an automation event: undefined while the timeout runs or when
    * the highest-precedence actions conflict. A change in the value the automations ask for is
-   * returned with whether it was applied, so it can be recorded. Values that a curve or variation
+   * returned with whether it was applied, so it can be recorded. Waiting for a sensor sends undefined
+   * too, and leaves everything as it was. Values that a curve or variation
    * passes through during the timeout are not returned as blocked changes.
    */
   #handleAutomationEvent(
@@ -267,6 +270,9 @@ export class OutputActionManager implements Disposable {
   ): OutputActionDecision {
     const nowTimestamp = now.getTime();
     const resolution = this.#resolveActions(event, now);
+    if (resolution.isWaiting) {
+      return { value: undefined, change: null };
+    }
     const isNewDesiredValue =
       this.#lastDesiredValue === NO_DESIRED_VALUE || resolution.value !== this.#lastDesiredValue;
     this.#lastDesiredValue = resolution.value;
@@ -330,7 +336,7 @@ export class OutputActionManager implements Disposable {
    */
   #resolveActions(event: AutomationsEvaluatedEvent, now: Date): OutputActionResolution {
     const triggeredActions: {
-      value: number;
+      value: number | undefined;
       precedence: OutputActionPrecedence;
       payload: IAutomationEventPayload;
       movesByItself: boolean;
@@ -340,7 +346,7 @@ export class OutputActionManager implements Disposable {
       const payload = event.payload.triggered.get(action.automationId);
       if (payload) {
         triggeredActions.push({
-          value: action.valueAt(now, event.payload.eventTimes),
+          value: action.valueAt(now, event.payload.eventTimes, event.payload.readSensor),
           precedence: action.precedence,
           payload,
           movesByItself: action.movesByItself,
@@ -355,6 +361,7 @@ export class OutputActionManager implements Disposable {
         conflict: null,
         automationIds: [],
         movesByItself: false,
+        isWaiting: false,
       };
     }
 
@@ -377,30 +384,44 @@ export class OutputActionManager implements Disposable {
 
     const movesByItself = highestPriorityActions.some((action) => action.movesByItself);
 
-    const distinctValues = new Set(highestPriorityActions.map((action) => action.value));
+    const values = highestPriorityActions.flatMap(({ value }) => value ?? []);
+    if (values.length < highestPriorityActions.length) {
+      return {
+        value: undefined,
+        triggeredBy,
+        conflict: null,
+        automationIds,
+        movesByItself,
+        isWaiting: true,
+      };
+    }
+
+    const distinctValues = new Set(values);
     if (distinctValues.size > 1) {
       return {
         value: undefined,
         triggeredBy,
         automationIds,
         movesByItself,
+        isWaiting: false,
         conflict: {
           precedence: highestPriorityActions[0]!.precedence,
-          actions: highestPriorityActions.map((action) => ({
+          actions: highestPriorityActions.map((action, index) => ({
             automationId: action.payload.automationId,
             automationName: action.payload.automationName,
-            value: action.value,
+            value: values[index]!,
           })),
         },
       };
     }
 
     return {
-      value: this.#toOutputValue(highestPriorityActions[0]!.value),
+      value: this.#toOutputValue(values[0]!),
       triggeredBy,
       conflict: null,
       automationIds,
       movesByItself,
+      isWaiting: false,
     };
   }
 

@@ -1,3 +1,4 @@
+import { ReadingType } from "../sensors/ReadingType";
 import {
   dayOfYearOf,
   FULL_SUN_VALUES,
@@ -21,6 +22,8 @@ const SECONDS_PER_DAY = 24 * 60 * 60;
 const MAX_OFFSET_SECONDS = SECONDS_PER_DAY / 2;
 const MIN_CYCLE_SECONDS = 10;
 const MAX_CYCLE_SECONDS = SECONDS_PER_DAY;
+/** How long a sensor curve uses the last reading when no newer one arrives. */
+const MISSING_READING_SECONDS = 5 * 60;
 
 /**
  * How a curve gets from a point to the next one. `step` holds the level until the next point, `smooth`
@@ -72,10 +75,30 @@ interface SunCurve {
   fullSun: FullSun;
 }
 
-type OutputCurve = TimeOfDayCurve | CycleCurve | SunCurve;
+interface SensorPoint {
+  /** The reading at which the curve is at `level`, in the sensor's own units. */
+  reading: number;
+  /** Whole percent, from 0 to 100. */
+  level: number;
+  transition: CurveTransition;
+}
+
+/** A level that follows a sensor. It stays at the level of the first point below it, and of the last above it. */
+interface SensorCurve {
+  input: "sensor";
+  sensorId: number;
+  readingType: ReadingType;
+  points: SensorPoint[];
+  /** The level while the sensor has no recent reading. */
+  fallbackLevel: number;
+}
+
+/** A curve that depends on nothing but the time. */
+type TimedCurve = TimeOfDayCurve | CycleCurve | SunCurve;
+type OutputCurve = TimedCurve | SensorCurve;
 
 /** The curve's level at `now`, in whole percent. `eventTimes` are those of the same local day. */
-function evaluateOutputCurve(curve: OutputCurve, now: Date, eventTimes?: EventTimes): number {
+function evaluateOutputCurve(curve: TimedCurve, now: Date, eventTimes?: EventTimes): number {
   return evaluateOutputCurveAt(
     curve,
     curve.input === "cycle" ? secondsOfCycle(curve, now) : toSecondsOfDay(now),
@@ -90,7 +113,7 @@ function evaluateOutputCurve(curve: OutputCurve, now: Date, eventTimes?: EventTi
  * leaves too few points. `day` is any moment of the day, for a curve that follows the sun.
  */
 function evaluateOutputCurveAt(
-  curve: OutputCurve,
+  curve: TimedCurve,
   seconds: number,
   eventTimes?: EventTimes,
   day = new Date(),
@@ -113,6 +136,19 @@ function evaluateOutputCurveAt(
     seconds,
     SECONDS_PER_DAY,
   );
+}
+
+/** The level of a sensor curve at a reading, in whole percent. */
+function evaluateSensorCurve({ points }: Pick<SensorCurve, "points">, reading: number): number {
+  const sorted = [...points].sort((left, right) => left.reading - right.reading);
+  const next = sorted.findIndex((point) => point.reading > reading);
+  if (next <= 0) {
+    return sorted.at(next)!.level;
+  }
+  const from = sorted[next - 1]!;
+  const to = sorted[next]!;
+  const progress = (reading - from.reading) / (to.reading - from.reading);
+  return Math.round(from.level + (to.level - from.level) * ease(from.transition, progress));
 }
 
 /** The level of a sun curve, which is 0 when the real solar noon is needed but not known. */
@@ -187,12 +223,13 @@ function curveEvents(curve: OutputCurve): DynamicTimePoint[] {
     case "sun":
       return curve.noon == null ? ["solarNoon"] : [];
     case "cycle":
+    case "sensor":
       return [];
   }
 }
 
 /**
- * Checks an untrusted curve. Returns it, or what is wrong with it. Its points are put in time order
+ * Checks an untrusted curve. Returns it, or what is wrong with it. Its points are put in order
  * unless some are at events, since their order can differ from day to day.
  */
 function parseOutputCurve(
@@ -209,8 +246,12 @@ function parseOutputCurve(
   const errors: string[] = [];
   const { input, everySeconds } = value;
   const isCycle = input === "cycle";
-  if (!isCycle && input !== "timeOfDay") {
-    errors.push("Curve input must be one of: timeOfDay, cycle, sun.");
+  const isSensor = input === "sensor";
+  if (!isCycle && !isSensor && input !== "timeOfDay") {
+    errors.push("Curve input must be one of: timeOfDay, cycle, sun, sensor.");
+  }
+  if (isSensor) {
+    errors.push(...sensorFieldErrors(value));
   }
   const isLengthValid =
     isCycle && isWholeNumber(everySeconds, MIN_CYCLE_SECONDS, MAX_CYCLE_SECONDS);
@@ -240,7 +281,9 @@ function parseOutputCurve(
     }
     const place = isCycle
       ? parseCyclePlace(rawPoint, name, cycleSeconds, usedPlaces, errors)
-      : parseDayPlace(rawPoint, name, usedPlaces, errors);
+      : isSensor
+        ? parseReadingPlace(rawPoint, name, usedPlaces, errors)
+        : parseDayPlace(rawPoint, name, usedPlaces, errors);
     const { level, transition } = rawPoint;
     if (!isWholeNumber(level, 0, 100)) {
       errors.push(`${name}: level must be a whole number from 0 to 100.`);
@@ -258,6 +301,15 @@ function parseOutputCurve(
     const cyclePoints = points as CyclePoint[];
     cyclePoints.sort((left, right) => left.atSeconds - right.atSeconds);
     return { curve: { input, everySeconds: cycleSeconds, points: cyclePoints }, errors: [] };
+  }
+  if (isSensor) {
+    const { sensorId, readingType, fallbackLevel } = value as unknown as SensorCurve;
+    const sensorPoints = points as SensorPoint[];
+    sensorPoints.sort((left, right) => left.reading - right.reading);
+    return {
+      curve: { input, sensorId, readingType, points: sensorPoints, fallbackLevel },
+      errors: [],
+    };
   }
   const curve: TimeOfDayCurve = { input: "timeOfDay", points: points as TimeOfDayPoint[] };
   if (curveEvents(curve).length === 0) {
@@ -286,6 +338,42 @@ function parseSunCurve(
   return errors.length > 0
     ? { curve: null, errors }
     : { curve: { input: "sun", latitude, date, noon, fullSun } as SunCurve, errors: [] };
+}
+
+function sensorFieldErrors({
+  sensorId,
+  readingType,
+  fallbackLevel,
+}: Record<string, unknown>): string[] {
+  const readingTypes = Object.values(ReadingType);
+  return [
+    isWholeNumber(sensorId, 1, Number.MAX_SAFE_INTEGER)
+      ? null
+      : "Curve sensorId must be the id of a sensor.",
+    readingTypes.includes(readingType as ReadingType)
+      ? null
+      : `Curve readingType must be one of: ${readingTypes.join(", ")}.`,
+    isWholeNumber(fallbackLevel, 0, 100)
+      ? null
+      : "Curve fallbackLevel must be a whole number from 0 to 100.",
+  ].filter((error) => error != null);
+}
+
+/** Reads the reading a point is at, and adds what is wrong with it to `errors`. */
+function parseReadingPlace(
+  { reading }: Record<string, unknown>,
+  name: string,
+  usedPlaces: Set<string>,
+  errors: string[],
+): Record<string, unknown> {
+  if (typeof reading !== "number" || !Number.isFinite(reading)) {
+    errors.push(`${name}: reading must be a number.`);
+  } else if (usedPlaces.has(String(reading))) {
+    errors.push(`${name}: another point is already at ${reading}.`);
+  } else {
+    usedPlaces.add(String(reading));
+  }
+  return { reading };
 }
 
 /** Reads when a point of a cycle is, and adds what is wrong with it to `errors`. */
@@ -377,9 +465,11 @@ export {
   MAX_OFFSET_SECONDS,
   MIN_CURVE_POINTS,
   MIN_CYCLE_SECONDS,
+  MISSING_READING_SECONDS,
   curveEvents,
   evaluateOutputCurve,
   evaluateOutputCurveAt,
+  evaluateSensorCurve,
   parseOutputCurve,
   pointSecondsOfDay,
   secondsOfCycle,
@@ -389,7 +479,10 @@ export type {
   CycleCurve,
   CyclePoint,
   OutputCurve,
+  SensorCurve,
+  SensorPoint,
   SunCurve,
+  TimedCurve,
   TimeOfDayCurve,
   TimeOfDayPoint,
 };

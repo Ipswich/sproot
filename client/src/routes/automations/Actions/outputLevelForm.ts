@@ -8,7 +8,9 @@ import {
   type CurveTransition,
   type CycleCurve,
   type OutputCurve,
+  type SensorPoint,
   type SunCurve,
+  type TimedCurve,
   type TimeOfDayCurve,
 } from "@sproot/common/automation/OutputCurve";
 import {
@@ -29,6 +31,13 @@ import type { SDBOutputAction } from "@sproot/common/database/SDBOutputAction";
 import { formatMilitaryTime } from "@sproot/common/utility/TimeMethods";
 import type { OutputLevel } from "../../../requests/automations";
 import { MONTHS } from "../Conditions/conditionOptions";
+import {
+  describeReading,
+  toSensorCurve,
+  toSensorValues,
+  toShownReading,
+  type SensorValues,
+} from "./sensorLevelForm";
 
 export interface CurvePointValues {
   /** Tells the rows of the form apart. */
@@ -89,12 +98,14 @@ type ActionLevel = Pick<
 
 /** What an output action sets its output to. Each kind keeps its values while another is shown. */
 export interface OutputLevelValues {
-  kind: "fixed" | "curve" | "cycle" | "sun";
+  kind: "fixed" | "curve" | "cycle" | "sun" | "sensor";
   value: number;
   points: CurvePointValues[];
   cycle: CycleValues;
   /** Null until it is first shown, when it starts from the location. */
   sun: SunValues | null;
+  /** Null until it is first shown, when it starts from the first sensor. */
+  sensor: SensorValues | null;
   range: RangeValues;
   variation: VariationValues;
 }
@@ -201,6 +212,7 @@ export function defaultLevel(isPwm = false): OutputLevelValues {
     points: presetPoints("halfSine", 100),
     cycle: { everySeconds: 600, points: presetCyclePoints("wave", 100) },
     sun: null,
+    sensor: null,
     range: toRangeValues(null, isPwm),
     variation: toVariationValues(null),
   };
@@ -211,36 +223,15 @@ export function toLevelValues(
   isPwm: boolean,
 ): OutputLevelValues {
   const defaults = defaultLevel(isPwm);
-  if (curve?.input === "sun") {
-    const { latitude, date, noon, fullSun } = curve;
-    return {
-      ...defaults,
-      kind: "sun",
-      sun: { latitude, date, noon, fullSun },
-      range: toRangeValues(range, isPwm),
-      variation: toVariationValues(variation),
-    };
-  }
-  if (curve?.input === "cycle") {
-    return {
-      ...defaults,
-      kind: "cycle",
-      cycle: {
-        everySeconds: curve.everySeconds,
-        points: curve.points.map(({ atSeconds, level, transition }) => ({
-          key: nextKey++,
-          position: atSeconds / curve.everySeconds,
-          level,
-          transition,
-        })),
-      },
-      range: toRangeValues(range, isPwm),
-      variation: toVariationValues(variation),
-    };
-  }
-  return curve
-    ? {
-        ...defaults,
+  const varied = {
+    ...defaults,
+    range: toRangeValues(range, isPwm),
+    variation: toVariationValues(variation),
+  };
+  switch (curve?.input) {
+    case "timeOfDay":
+      return {
+        ...varied,
         kind: "curve",
         points: curve.points.map(
           ({ time, offsetSeconds, level, transition }) => ({
@@ -251,17 +242,32 @@ export function toLevelValues(
             transition,
           }),
         ),
-        range: toRangeValues(range, isPwm),
-        variation: toVariationValues(variation),
-      }
-    : isPwm && variation
-      ? {
-          ...defaults,
-          value: value ?? 0,
-          range: toRangeValues(range, isPwm),
-          variation: toVariationValues(variation),
-        }
-      : { ...defaults, value: applyOutputRange(value ?? 0, range) };
+      };
+    case "cycle":
+      return {
+        ...varied,
+        kind: "cycle",
+        cycle: {
+          everySeconds: curve.everySeconds,
+          points: curve.points.map(({ atSeconds, level, transition }) => ({
+            key: nextKey++,
+            position: atSeconds / curve.everySeconds,
+            level,
+            transition,
+          })),
+        },
+      };
+    case "sun": {
+      const { latitude, date, noon, fullSun } = curve;
+      return { ...varied, kind: "sun", sun: { latitude, date, noon, fullSun } };
+    }
+    case "sensor":
+      return { ...varied, kind: "sensor", sensor: toSensorValues(curve) };
+    default:
+      return isPwm && variation
+        ? { ...varied, value: value ?? 0 }
+        : { ...defaults, value: applyOutputRange(value ?? 0, range) };
+  }
 }
 
 /**
@@ -289,6 +295,7 @@ export function toOutputLevel(
     curve: () => toCurve(values.points),
     cycle: () => toCycle(values.cycle),
     sun: () => values.sun && toSun(values.sun),
+    sensor: () => values.sensor && toSensorCurve(values.sensor),
   }[values.kind]();
   return curve && { curve, ...modifiers };
 }
@@ -395,7 +402,7 @@ export function isFasterThanTimeout(
 }
 
 /** A curve that stays at one level, to preview a fixed level with. */
-export function flatCurve(level: number): OutputCurve {
+export function flatCurve(level: number): TimedCurve {
   return {
     input: "timeOfDay",
     points: [
@@ -734,7 +741,7 @@ export function canRemovePoint(points: unknown[]): boolean {
 /** How many cycles the preview of a repeating curve shows. */
 export const PREVIEW_CYCLES = 3;
 
-export interface CurvePreviewPoint {
+export interface CurvePreviewPoint extends Record<string, number> {
   /** Since the start of the day, or of the first cycle shown. */
   minutes: number;
   /** The curve before its variation and range. */
@@ -752,7 +759,7 @@ export interface CurvePreviewPoint {
  * PWM.
  */
 export function previewCurve(
-  curve: OutputCurve,
+  curve: TimedCurve,
   {
     isPwm,
     range = null,
@@ -803,7 +810,7 @@ export function previewCurve(
   return preview;
 }
 
-function previewSteps(curve: OutputCurve, now: Date) {
+function previewSteps(curve: TimedCurve, now: Date) {
   if (curve.input === "cycle") {
     const { everySeconds } = curve;
     const start = cycleStart(curve, now);
@@ -862,30 +869,42 @@ export function describeValue(level: number, isPwm: boolean): string {
   return level > 0 ? "On" : "Off";
 }
 
-export function describeLevel(level: ActionLevel, isPwm: boolean): string {
+/** What an action does. A curve that follows a sensor needs the sensor's name. */
+export function describeLevel(
+  level: ActionLevel,
+  isPwm: boolean,
+  sensorName = "a sensor",
+): string {
   const isRandom = level.variation != null && (isPwm || level.curve != null);
-  return `${describeSource(level, isPwm)}${isRandom ? ", with random variation" : ""}`;
+  return `${describeSource(level, isPwm, sensorName)}${isRandom ? ", with random variation" : ""}`;
 }
 
 function describeSource(
   { value, curve, range }: ActionLevel,
   isPwm: boolean,
+  sensorName: string,
 ): string {
   if (curve) {
+    const source = describeKind(curve, sensorName);
     if (!isPwm) {
       const { minimum } = toRangeValues(range, isPwm);
       return minimum !== "" && minimum > 1
-        ? `Turn on while ${curve.input === "sun" ? "the" : "a"} ${describeKind(curve)} is at ${minimum}% or more`
-        : `Turn on and off with ${curve.input === "sun" ? "the" : "a"} ${describeKind(curve)}`;
+        ? `Turn on while ${curve.input === "sensor" ? `the curve of ${source}` : source} is at ${minimum}% or more`
+        : `Turn on and off with ${source}`;
     }
     if (curve.input === "sun") {
       const maximum = range?.maximum ?? 100;
-      return `Follow the ${describeKind(curve)}${maximum < 100 ? `, up to ${maximum}%` : ""}`;
+      return `Follow ${source}${maximum < 100 ? `, up to ${maximum}%` : ""}`;
+    }
+    if (curve.input === "sensor") {
+      const describePoint = ({ reading, level }: SensorPoint) =>
+        `${applyOutputRange(level, range)}% at ${describeReading(toShownReading(reading, curve.readingType), curve.readingType)}`;
+      return `Follow ${source}, from ${describePoint(curve.points[0]!)} to ${describePoint(curve.points.at(-1)!)}`;
     }
     const levels = curve.points.map(({ level }) =>
       applyOutputRange(level, range),
     );
-    return `Follow a ${describeKind(curve)} from ${Math.min(...levels)}% to ${Math.max(...levels)}%`;
+    return `Follow ${source} from ${Math.min(...levels)}% to ${Math.max(...levels)}%`;
   }
   const level = applyOutputRange(value ?? 0, range);
   return isPwm
@@ -893,15 +912,18 @@ function describeSource(
     : `Turn ${describeValue(level, false)}`;
 }
 
-function describeKind(curve: OutputCurve): string {
+function describeKind(curve: OutputCurve, sensorName: string): string {
+  if (curve.input === "sensor") {
+    return `the ${curve.readingType} of ${sensorName}`;
+  }
   if (curve.input === "sun") {
     const [month, day] = curve.date?.split("-").map(Number) ?? [];
     const date = month && day ? ` on ${MONTHS[month - 1]} ${day}` : "";
-    return `sun at ${describeLatitude(curve.latitude).toLowerCase()}${date}`;
+    return `the sun at ${describeLatitude(curve.latitude).toLowerCase()}${date}`;
   }
   return curve.input === "cycle"
-    ? `repeating ${describeDuration(curve.everySeconds)} curve`
-    : "daily curve";
+    ? `a repeating ${describeDuration(curve.everySeconds)} curve`
+    : "a daily curve";
 }
 
 function outputValue(level: number, isPwm: boolean): number {

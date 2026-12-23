@@ -1,3 +1,5 @@
+import type { SensorReadingLookup } from "../../SensorReadings";
+import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import { MockSprootDB, triggeredPayload } from "../../../test/stubs";
 import { OutputActionFunction, OutputActionManager } from "../OutputActionManager";
 import { OutputAction } from "../OutputAction";
@@ -48,10 +50,15 @@ describe("OutputActionManager.ts tests", () => {
     triggeredAutomations: Map<number, IAutomationEventPayload>,
     occurredAt = new Date(),
     eventTimes: EventTimes = {},
+    readSensor?: SensorReadingLookup,
   ) => {
     await eventBus.publishAsync(
       new AutomationsEvaluatedEvent(
-        { ...triggeredPayload(triggeredAutomations), eventTimes },
+        {
+          ...triggeredPayload(triggeredAutomations),
+          eventTimes,
+          ...(readSensor ? { readSensor } : {}),
+        },
         occurredAt,
       ),
     );
@@ -855,7 +862,13 @@ describe("OutputActionManager.ts tests", () => {
         timeout = 0,
         isPwm = true,
         eventTimes = {},
-      }: { timeout?: number; isPwm?: boolean; eventTimes?: EventTimes } = {},
+        readSensor,
+      }: {
+        timeout?: number;
+        isPwm?: boolean;
+        eventTimes?: EventTimes;
+        readSensor?: SensorReadingLookup;
+      } = {},
     ) => {
       const sprootDB = createStubSprootDB();
       const eventBus = new MemoryEventBus(mockLogger);
@@ -889,11 +902,79 @@ describe("OutputActionManager.ts tests", () => {
           ),
           now,
           eventTimes,
+          readSensor,
         );
         return manager.lastResult;
       };
       return { manager, evaluateAsync };
     };
+
+    describe("of a sensor", () => {
+      const curve: OutputCurve = {
+        input: "sensor",
+        sensorId: 5,
+        readingType: ReadingType.temperature,
+        points: [
+          { reading: 20, level: 0, transition: "linear" },
+          { reading: 30, level: 100, transition: "linear" },
+        ],
+        fallbackLevel: 35,
+      };
+      const sensorAction = { id: 1, automationId: 1, value: null, curve };
+
+      it("follows the reading, within the range", async () => {
+        let reading = 24;
+        const readSensor = sinon.spy((_sensorId: number, _readingType: ReadingType) => reading);
+        const range = { minimum: 10, maximum: 60, fit: "clamp", belowMinimum: "raise" } as const;
+        const { manager, evaluateAsync } = await createHarnessAsync([{ ...sensorAction, range }], {
+          readSensor,
+        });
+        using _manager = manager;
+
+        assert.equal(await evaluateAsync(at(8, 0), 1), 40);
+        reading = 29;
+        assert.equal(await evaluateAsync(at(8, 1), 1), 60);
+        reading = 20.5;
+        assert.equal(await evaluateAsync(at(8, 2), 1), 10);
+        sinon.assert.alwaysCalledWithExactly(readSensor, 5, ReadingType.temperature);
+      });
+
+      it("uses the fallback level as it is when the reading is missing", async () => {
+        const range = { minimum: 50, maximum: 60, fit: "clamp", belowMinimum: "raise" } as const;
+        const { manager, evaluateAsync } = await createHarnessAsync([{ ...sensorAction, range }], {
+          readSensor: () => null,
+        });
+        using _manager = manager;
+        assert.equal(await evaluateAsync(at(8, 0), 1), 35);
+      });
+
+      it("keeps the output as it is while it waits, without starting the timeout", async () => {
+        let reading: number | undefined = 25;
+        const { manager, evaluateAsync } = await createHarnessAsync([sensorAction], {
+          timeout: 60,
+          readSensor: () => reading,
+        });
+        using _manager = manager;
+
+        reading = undefined;
+        assert.isUndefined(await evaluateAsync(at(8, 0), 1));
+        reading = 25;
+        assert.equal(await evaluateAsync(at(8, 0, 1), 1), 50);
+        reading = undefined;
+        assert.equal(await evaluateAsync(at(8, 5), 1), 50);
+      });
+
+      it("only waits for the actions that decide the value", async () => {
+        const { manager, evaluateAsync } = await createHarnessAsync(
+          [sensorAction, { id: 2, automationId: 2, value: 80, precedence: "High" }],
+          { readSensor: () => undefined },
+        );
+        using _manager = manager;
+        assert.equal(await evaluateAsync(at(8, 0), 1, 2), 80);
+        assert.equal(await evaluateAsync(at(8, 1), 1), 80);
+        assert.equal(await evaluateAsync(at(8, 2)), 0);
+      });
+    });
 
     it("follows the curve while the automation is triggered, and turns off after", async () => {
       const { manager, evaluateAsync } = await createHarnessAsync([curveAction]);
