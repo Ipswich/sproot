@@ -40,6 +40,8 @@ export default function OutputLevelField({
         <CurveEditor
           points={level.points}
           onChange={(points) => onChange({ ...level, points })}
+          range={level.range}
+          onRangeChange={(range) => onChange({ ...level, range })}
           isPwm={output.isPwm}
           timeoutSeconds={output.automationTimeout}
         />

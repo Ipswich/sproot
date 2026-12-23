@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import type { IOutputBase } from "@sproot/common/outputs/IOutputBase";
 import { describe, expect, it, vi } from "vitest";
 import { stubApi } from "../../../../test/api";
-import { chooseOption } from "../../../../test/forms";
+import { chooseOption, setNumber } from "../../../../test/forms";
 import { renderWithProviders } from "../../../../test/render";
 import AddActionWidget from "../AddActionWidget";
 import { testOutput } from "../../../../test/outputs";
@@ -52,7 +52,7 @@ function renderWidget(outputs: IOutputBase[] = [DIMMER, PUMP, DIMMER_CHANNEL]) {
         {
           method: "POST",
           path: "/output-actions",
-          body: { automationId: 7, ...action },
+          body: { automationId: 7, range: null, ...action },
         },
       ]);
     },
@@ -96,6 +96,18 @@ describe("AddActionWidget", () => {
         ],
       },
       precedence: "Normal",
+    });
+  });
+
+  it("saves a curve with a range", async () => {
+    const { api, user, save, onSaved } = renderWidget();
+    await user.click(screen.getByRole("radio", { name: "Daily curve" }));
+    setNumber("Maximum", "60");
+    await save();
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+    expect(api.changes()[0]?.body).toMatchObject({
+      range: { minimum: 0, maximum: 60, fit: "clamp", belowMinimum: "raise" },
     });
   });
 

@@ -1,5 +1,6 @@
 import { OutputActionPrecedence } from "@sproot/common/automation/OutputActionPrecedence";
 import { evaluateOutputCurve, OutputCurve } from "@sproot/common/automation/OutputCurve";
+import { applyOutputRange, OutputRange } from "@sproot/common/automation/OutputRange";
 
 /**
  * Maps an automation to an output and the value to set, which is either fixed or follows a curve.
@@ -10,6 +11,7 @@ export class OutputAction {
   outputId: number;
   value: number | null;
   curve: OutputCurve | null;
+  range: OutputRange | null;
   precedence: OutputActionPrecedence;
   automationName: string | undefined;
 
@@ -19,6 +21,7 @@ export class OutputAction {
     outputId: number;
     value: number | null;
     curve?: OutputCurve | null;
+    range?: OutputRange | null;
     precedence: OutputActionPrecedence;
     automationName?: string;
   }) {
@@ -27,12 +30,14 @@ export class OutputAction {
     this.outputId = data.outputId;
     this.value = data.value;
     this.curve = data.curve ?? null;
+    this.range = data.range ?? null;
     this.precedence = data.precedence;
     this.automationName = data.automationName;
   }
 
-  /** The value this action asks for at `now`. */
+  /** The value this action asks for at `now`, within its range. */
   valueAt(now: Date): number {
-    return this.curve != null ? evaluateOutputCurve(this.curve, now) : (this.value ?? 0);
+    const level = this.curve != null ? evaluateOutputCurve(this.curve, now) : (this.value ?? 0);
+    return applyOutputRange(level, this.range);
   }
 }

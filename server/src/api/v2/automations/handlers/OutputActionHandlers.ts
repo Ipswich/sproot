@@ -9,6 +9,7 @@ import {
   OutputActionPrecedence,
 } from "@sproot/common/automation/OutputActionPrecedence";
 import { parseOutputCurve } from "@sproot/common/automation/OutputCurve";
+import { OutputRange, parseOutputRange } from "@sproot/common/automation/OutputRange";
 import { SDBOutputAction } from "@sproot/common/database/SDBOutputAction";
 
 const INVALID_PRECEDENCE = "Precedence must be one of: Normal, High, Emergency.";
@@ -181,6 +182,8 @@ export async function addAsync(
   if (level == null && errors.length === 0) {
     invalidFields.push("Invalid or missing value.");
   }
+  const { range = null, errors: rangeErrors } = parseRange(request.body);
+  invalidFields.push(...rangeErrors);
   if (!isOutputActionPrecedence(precedence)) {
     invalidFields.push(INVALID_PRECEDENCE);
   }
@@ -217,6 +220,7 @@ export async function addAsync(
       level.value,
       precedence as OutputActionPrecedence,
       level.curve,
+      range,
     );
     automationResponse = {
       statusCode: 201,
@@ -226,6 +230,7 @@ export async function addAsync(
           outputId: outputId,
           automationId: automationId,
           ...level,
+          range,
           precedence,
         },
       },
@@ -246,8 +251,8 @@ export async function addAsync(
 }
 
 /**
- * Changes the value or curve, the precedence, or both. Setting a value removes the curve, and the
- * other way around.
+ * Changes the value or curve, the range, the precedence, or any of them together. Setting a value
+ * removes the curve, and the other way around. A range of null removes the range.
  * Possible statusCodes: 200, 400, 401, 404, 503
  */
 export async function updateAsync(
@@ -284,6 +289,12 @@ export async function updateAsync(
     const { level, errors } = parseLevel(body, output != null && !output.isPwm ? "onOff" : "pwm");
     const changes: Partial<SDBOutputAction> = { ...level };
 
+    const { range, errors: rangeErrors } = parseRange(body);
+    errors.push(...rangeErrors);
+    if (range !== undefined) {
+      changes.range = range;
+    }
+
     const precedence = body["precedence"];
     if (precedence != null) {
       if (typeof precedence === "string" && isOutputActionPrecedence(precedence)) {
@@ -293,7 +304,7 @@ export async function updateAsync(
       }
     }
     if (errors.length === 0 && Object.keys(changes).length === 0) {
-      errors.push("Provide a value, a curve or a precedence.");
+      errors.push("Provide a value, a curve, a range or a precedence.");
     }
     if (errors.length > 0) {
       return errorResponse(400, "Bad Request", errors);
@@ -416,4 +427,16 @@ function parseLevel(
     level: { value: outputKind === "pwm" ? value : isOn ? 100 : 0, curve: null },
     errors: [],
   };
+}
+
+/** Reads the range of a request: undefined when it is absent or invalid, null when it is to be removed. */
+function parseRange(body: Record<string, unknown>): {
+  range: OutputRange | null | undefined;
+  errors: string[];
+} {
+  if (body["range"] == null) {
+    return { range: body["range"] as null | undefined, errors: [] };
+  }
+  const { range, errors } = parseOutputRange(body["range"]);
+  return { range: range ?? undefined, errors };
 }

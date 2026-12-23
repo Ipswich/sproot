@@ -1,6 +1,7 @@
 import type { IOutputActionsRepository } from "./IOutputActionsRepository";
 import { SDBOutputAction } from "@sproot/common/database/SDBOutputAction";
 import { OutputCurve } from "@sproot/common/automation/OutputCurve";
+import { OutputRange } from "@sproot/common/automation/OutputRange";
 import { Knex } from "knex";
 import { BaseKnexRepository } from "../../utils/BaseKnexRepository";
 
@@ -22,6 +23,7 @@ export class OutputActionsRepository
         "oa.output_id as outputId",
         "oa.value as value",
         "oa.curve as curve",
+        "oa.range as range",
         "oa.precedence as precedence",
         "a.name as automationName",
       ])
@@ -37,6 +39,7 @@ export class OutputActionsRepository
         "oa.output_id as outputId",
         "oa.value as value",
         "oa.curve as curve",
+        "oa.range as range",
         "oa.precedence as precedence",
         "a.name as automationName",
       ]);
@@ -48,12 +51,14 @@ export class OutputActionsRepository
     value: number | null,
     precedence: SDBOutputAction["precedence"],
     curve: OutputCurve | null = null,
+    range: OutputRange | null = null,
   ): Promise<number> {
     return this.insertAndGetIdAsync("output_actions", {
       automation_id: automationId,
       output_id: outputId,
       value,
-      curve: serializeCurve(curve),
+      curve: serializeJson(curve),
+      range: serializeJson(range),
       precedence,
     });
   }
@@ -68,6 +73,7 @@ export class OutputActionsRepository
         "oa.output_id as outputId",
         "oa.value as value",
         "oa.curve as curve",
+        "oa.range as range",
         "oa.precedence as precedence",
         "a.name as automationName",
       ]);
@@ -83,6 +89,7 @@ export class OutputActionsRepository
         "oa.output_id as outputId",
         "oa.value as value",
         "oa.curve as curve",
+        "oa.range as range",
         "oa.precedence as precedence",
         "a.name as automationName",
       ]);
@@ -95,7 +102,8 @@ export class OutputActionsRepository
       .update({
         output_id: action.outputId,
         value: action.value,
-        curve: serializeCurve(action.curve),
+        curve: serializeJson(action.curve),
+        range: serializeJson(action.range),
         precedence: action.precedence,
       });
   }
@@ -105,6 +113,6 @@ export class OutputActionsRepository
   }
 }
 
-function serializeCurve(curve: OutputCurve | null | undefined): string | null {
-  return curve == null ? null : JSON.stringify(curve);
+function serializeJson(value: OutputCurve | OutputRange | null | undefined): string | null {
+  return value == null ? null : JSON.stringify(value);
 }

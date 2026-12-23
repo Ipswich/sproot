@@ -38,9 +38,10 @@ function ActionLabel({
           aria-hidden
           w={160}
           h={32}
-          data={previewCurve(outputAction.curve, output.isPwm, 0).map(
-            ({ output }) => output,
-          )}
+          data={previewCurve(outputAction.curve, {
+            isPwm: output.isPwm,
+            range: outputAction.range,
+          }).map(({ output }) => output)}
           curveType="linear"
           color="teal.6"
         />

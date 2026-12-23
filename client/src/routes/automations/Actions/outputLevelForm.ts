@@ -5,6 +5,10 @@ import {
   type CurveTransition,
   type OutputCurve,
 } from "@sproot/common/automation/OutputCurve";
+import {
+  applyOutputRange,
+  type OutputRange,
+} from "@sproot/common/automation/OutputRange";
 import type { SDBOutputAction } from "@sproot/common/database/SDBOutputAction";
 import { formatMilitaryTime } from "@sproot/common/utility/TimeMethods";
 import type { OutputLevel } from "../../../requests/automations";
@@ -17,11 +21,20 @@ export interface CurvePointValues {
   transition: CurveTransition;
 }
 
+/** The limits on a curve. For an output that is not PWM, only the minimum is used: the level it turns on at. */
+export interface RangeValues extends Pick<OutputRange, "fit" | "belowMinimum"> {
+  minimum: number | "";
+  maximum: number | "";
+}
+
+type ActionLevel = Pick<SDBOutputAction, "value" | "curve" | "range">;
+
 /** What an output action sets its output to. Both kinds keep their values while the other is shown. */
 export interface OutputLevelValues {
   kind: "fixed" | "curve";
   value: number;
   points: CurvePointValues[];
+  range: RangeValues;
 }
 
 export type CurvePreset = "halfSine" | "ramp" | "softEdges";
@@ -82,11 +95,12 @@ export function defaultLevel(isPwm = false): OutputLevelValues {
     kind: "fixed",
     value: isPwm ? 50 : 100,
     points: presetPoints("halfSine", 100),
+    range: toRangeValues(null, isPwm),
   };
 }
 
 export function toLevelValues(
-  { value, curve }: Pick<SDBOutputAction, "value" | "curve">,
+  { value, curve, range }: ActionLevel,
   isPwm: boolean,
 ): OutputLevelValues {
   const defaults = defaultLevel(isPwm);
@@ -95,17 +109,77 @@ export function toLevelValues(
         ...defaults,
         kind: "curve",
         points: curve.points.map((point) => ({ ...point, key: nextKey++ })),
+        range: toRangeValues(range, isPwm),
       }
-    : { ...defaults, value: value ?? 0 };
+    : { ...defaults, value: applyOutputRange(value ?? 0, range) };
 }
 
-/** The level to send, or null while the curve has errors. */
-export function toOutputLevel(values: OutputLevelValues): OutputLevel | null {
+/** The level to send, or null while the curve or its range has errors. */
+export function toOutputLevel(
+  values: OutputLevelValues,
+  isPwm: boolean,
+): OutputLevel | null {
   if (values.kind === "fixed") {
-    return { value: values.value };
+    return { value: values.value, range: null };
   }
   const curve = toCurve(values.points);
-  return curve && { curve };
+  return curve && isRangeValid(values.range)
+    ? { curve, range: toRange(values.range, isPwm) }
+    : null;
+}
+
+function toRangeValues(
+  range: OutputRange | null | undefined,
+  isPwm: boolean,
+): RangeValues {
+  if (!isPwm) {
+    const hasThreshold = range?.fit === "clamp" && range.belowMinimum === "off";
+    return {
+      minimum: hasThreshold ? Math.max(range.minimum, 1) : 1,
+      maximum: 100,
+      fit: "clamp",
+      belowMinimum: "off",
+    };
+  }
+  return (
+    range ?? { minimum: 0, maximum: 100, fit: "clamp", belowMinimum: "raise" }
+  );
+}
+
+/** The range to send, or null when it limits nothing. */
+export function toRange(
+  { minimum, maximum, fit, belowMinimum }: RangeValues,
+  isPwm: boolean,
+): OutputRange | null {
+  const lowest = isPwm ? 0 : 1;
+  if (
+    minimum === "" ||
+    maximum === "" ||
+    (minimum <= lowest && maximum === 100)
+  ) {
+    return null;
+  }
+  return { minimum, maximum, fit, belowMinimum };
+}
+
+export function rangeErrors({ minimum, maximum }: RangeValues): {
+  minimum: string | null;
+  maximum: string | null;
+} {
+  return {
+    minimum: minimum === "" ? "Enter a level" : null,
+    maximum:
+      maximum === ""
+        ? "Enter a level"
+        : minimum !== "" && maximum < minimum
+          ? "Must be the minimum or more"
+          : null,
+  };
+}
+
+export function isRangeValid(range: RangeValues): boolean {
+  const { minimum, maximum } = rangeErrors(range);
+  return minimum == null && maximum == null;
 }
 
 export function toCurve(points: CurvePointValues[]): OutputCurve | null {
@@ -165,18 +239,30 @@ export function canRemovePoint(points: CurvePointValues[]): boolean {
 
 export interface CurvePreviewPoint {
   minutes: number;
+  /** The curve before its range. */
   curve: number;
+  /** What the action asks for, after the range. */
+  requested: number;
+  /** What the output does, after its automation timeout. */
   output: number;
 }
 
 /**
- * The curve from midnight to midnight, and what the output does with it when the automation is active throughout: it holds each
- * value for its automation timeout, and only turns on or off when it is not PWM.
+ * The curve from midnight to midnight, and what the output does with it when the automation is active
+ * throughout: it stays in the action's range, holds each value for its automation timeout, and only
+ * turns on or off when it is not PWM.
  */
 export function previewCurve(
   curve: OutputCurve,
-  isPwm: boolean,
-  timeoutSeconds: number,
+  {
+    isPwm,
+    range = null,
+    timeoutSeconds = 0,
+  }: {
+    isPwm: boolean;
+    range?: OutputRange | null | undefined;
+    timeoutSeconds?: number;
+  },
 ): CurvePreviewPoint[] {
   const preview: CurvePreviewPoint[] = [];
   let output: number | null = null;
@@ -186,16 +272,16 @@ export function previewCurve(
       curve,
       (minutes % MINUTES_PER_DAY) * 60,
     );
-    const wanted = outputValue(level, isPwm);
+    const requested = outputValue(applyOutputRange(level, range), isPwm);
     if (
       output == null ||
-      (wanted !== output && (minutes - changedAt) * 60 >= timeoutSeconds)
+      (requested !== output && (minutes - changedAt) * 60 >= timeoutSeconds)
     ) {
-      output = wanted;
+      output = requested;
       changedAt = minutes;
     }
     if (minutes % PREVIEW_STEP_MINUTES === 0) {
-      preview.push({ minutes, curve: level, output });
+      preview.push({ minutes, curve: level, requested, output });
     }
   }
   return preview;
@@ -214,19 +300,25 @@ export function describeValue(level: number, isPwm: boolean): string {
 }
 
 export function describeLevel(
-  { value, curve }: Pick<SDBOutputAction, "value" | "curve">,
+  { value, curve, range }: ActionLevel,
   isPwm: boolean,
 ): string {
   if (curve) {
     if (!isPwm) {
-      return "Turn on and off with a daily curve";
+      const { minimum } = toRangeValues(range, isPwm);
+      return minimum !== "" && minimum > 1
+        ? `Turn on while a daily curve is at ${minimum}% or more`
+        : "Turn on and off with a daily curve";
     }
-    const levels = curve.points.map(({ level }) => level);
+    const levels = curve.points.map(({ level }) =>
+      applyOutputRange(level, range),
+    );
     return `Follow a daily curve from ${Math.min(...levels)}% to ${Math.max(...levels)}%`;
   }
+  const level = applyOutputRange(value ?? 0, range);
   return isPwm
-    ? `Set level to ${value}%`
-    : `Turn ${describeValue(value ?? 0, false)}`;
+    ? `Set level to ${level}%`
+    : `Turn ${describeValue(level, false)}`;
 }
 
 function outputValue(level: number, isPwm: boolean): number {

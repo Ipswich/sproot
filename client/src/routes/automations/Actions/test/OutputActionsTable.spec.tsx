@@ -107,7 +107,7 @@ describe("OutputActionsTable", () => {
       {
         method: "PATCH",
         path: "/output-actions/1",
-        body: { value: 0, precedence: "Emergency" },
+        body: { value: 0, range: null, precedence: "Emergency" },
       },
     ]);
   });
@@ -121,7 +121,15 @@ describe("OutputActionsTable", () => {
         { time: "20:00", level: 40, transition: "step" },
       ],
     };
-    const api = renderTable([{ ...action(1, 3, 0), value: null, curve }]);
+    const range = {
+      minimum: 15,
+      maximum: 60,
+      fit: "clamp",
+      belowMinimum: "hold",
+    };
+    const api = renderTable([
+      { ...action(1, 3, 0), value: null, curve, range },
+    ]);
     await user.click(
       await screen.findByRole("button", { name: "Edit Dimmer" }),
     );
@@ -144,6 +152,7 @@ describe("OutputActionsTable", () => {
               ...curve,
               points: [curve.points[0], { ...curve.points[1], level: 25 }],
             },
+            range,
             precedence: "Normal",
           },
         },

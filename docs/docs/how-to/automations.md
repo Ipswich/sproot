@@ -244,10 +244,17 @@ A curve is a list of points. Each one has a time, a level, and how to get to the
 
 `Half sine`, `Up and down` and `Soft on and off` fill in the points for you, so you can adjust them from there. Half sine is close to how sunlight rises and falls. The preview shows the whole day and what the output would be doing right now.
 
+You can also limit the output's level with a `Minimum` and `Maximum`, for example for a light that's too bright above 60% or flickers below 10%. The limits belong to this action, so another automation can still use the full range. Manual control ignores them.
+
+- `Fit the curve` decides what the limits do. `Cut off at the range` only changes levels outside it, so a curve that peaks at 100% stays flat at 60% around noon. `Scale to the range` squeezes the whole curve in, keeping its shape.
+- `Below the minimum` decides what happens when the curve goes under it. `Minimum, but off at 0%` uses the minimum until the curve reaches 0%. `Turn off` switches the output off instead. `Minimum, even at 0%` never lets it switch off.
+
+An output that doesn't support PWM has a single setting instead, `Turns on at`: it's on while the curve is at that level or above.
+
 A few things to know:
 
 - **The curve only sets the level.** The automation's conditions still decide when it applies, and the output turns off when they aren't met. To follow a curve all day, add a Time condition set to `Always`.
 - **It carries on past midnight.** The last point of the day leads to the first point of the next. Choose `Hold, then jump` on the last point if you want it to stay put overnight.
 - **The output's [automation timeout](/how-to/outputs#automation-timeout) still applies.** With a 10 minute timeout, the output moves at most once every 10 minutes, straight to wherever the curve is by then. The preview shows those steps.
-- **Outputs that don't support PWM are on whenever the curve is above 0%**, and off at 0%. That includes outputs in a group with dimmable ones.
+- **In a group, the action's settings apply to every output.** With a dimmable group, members that don't support PWM are on whenever the level is above 0%, and off at 0%.
 - **Times are the server's local time**, from the `TZ` setting in your compose file.
