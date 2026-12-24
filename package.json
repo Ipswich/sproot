@@ -14,6 +14,8 @@
     "release:esp32": "node esp32/scripts/release-firmware.mjs",
     "clean": "npm run clean --workspaces --if-present",
     "coverage": "npm run coverage --workspaces --if-present",
+    "coverage:camera": "cd camera && python3 -m coverage run -m unittest && python3 -m coverage report",
+    "coverage:esp32": "rm -rf esp32/.pio/build/native-coverage && pio test -d esp32 -e native-coverage && gcovr -r esp32 --filter esp32/lib/sproot_core/ esp32/.pio/build/native-coverage",
     "prettier:check": "npm run prettier:check --workspaces --if-present",
     "prettier:write": "npm run prettier:write --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present",

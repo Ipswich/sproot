@@ -72,6 +72,8 @@ Both need the `pio` command on your `PATH`:
 
 The first build downloads the ESP32 toolchain (a few hundred MB) into `~/.platformio`. Tests download only a small native toolchain.
 
+`npm run coverage:esp32` reports unit test coverage. It also needs `gcovr`, which the development container has; elsewhere install it with `pipx install gcovr`.
+
 To flash a board over USB from Linux, install PlatformIO's udev rules and add yourself to the `dialout` group, then log out and back in:
 
 ```

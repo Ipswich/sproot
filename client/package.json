@@ -5,6 +5,7 @@
   "description": "sproot-client, the frontend for the sproot project",
   "scripts": {
     "clean": "rimraf tsconfig.tsbuildinfo && rimraf ./dist && rimraf ./dist-node",
+    "coverage": "vitest run --coverage",
     "build": "tsc --build && vite build",
     "lint": "eslint . --report-unused-disable-directives --max-warnings 0",
     "prettier:write": "prettier . --write",
@@ -24,6 +25,7 @@
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
     "@vitejs/plugin-react": "^5.1.0",
+    "@vitest/coverage-v8": "^5.1.2",
     "esbuild": "^0.28.1",
     "eslint": "^10.8.0",
     "eslint-plugin-react-hooks": "^7.1.1",

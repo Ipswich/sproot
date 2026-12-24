@@ -1,4 +1,13 @@
 {
   "extends": "@istanbuljs/nyc-config-typescript",
-  "exclude": ["src/**/*.spec.ts", "src/database/*.ts"]
+  "all": true,
+  "skip-empty": true,
+  "include": ["src/**/*.ts"],
+  "exclude": [
+    "src/**/*.spec.ts",
+    "src/**/test/**",
+    "src/database/*.ts",
+    "src/database/migrations/**",
+    "src/database/seeds/**"
+  ]
 }
