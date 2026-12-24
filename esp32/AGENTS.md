@@ -21,6 +21,7 @@ Run these from `esp32/`:
 |---|---|
 | Unit tests (on this machine, no board needed) | `pio test -e native` |
 | One test suite | `pio test -e native -f test_i2c_address` |
+| Unit test coverage of `lib/sproot_core/` (needs `pip install gcovr`) | `npm run coverage:esp32` from the repository root |
 | Build firmware | `pio run -e esp32doit-devkit-v1` |
 | Flash a connected board | `pio run -e esp32doit-devkit-v1 -t upload` |
 | Serial output from a connected board | `pio device monitor` |

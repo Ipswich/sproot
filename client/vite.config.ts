@@ -72,6 +72,12 @@ export default defineConfig(({ mode }) => {
       testTimeout: 20000,
       restoreMocks: true,
       unstubGlobals: true,
+      coverage: {
+        provider: "v8",
+        include: ["src/**/*.{ts,tsx}"],
+        exclude: ["src/**/test/**"],
+        reporter: ["text"],
+      },
     },
     define: {},
     css: {

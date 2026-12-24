@@ -76,6 +76,8 @@ pip install -r requirements-test.txt
 python3 -m unittest -v
 ```
 
+For a coverage report, run `npm run coverage:camera` from the repository root.
+
 ## Local Run
 
 ```bash

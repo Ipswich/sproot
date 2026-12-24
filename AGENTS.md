@@ -32,6 +32,9 @@ npm 12 blocks dependency install scripts unless the root `package.json` `allowSc
 | Build server or client with common | `npm run build:server`, `npm run build:client` |
 | Unit tests (common + server + client) | `npm test` |
 | Integration tests: API and database (needs Postgres) | `npm run test:integration` |
+| Unit test coverage (common + server + client) | `npm run coverage` |
+| Camera test coverage (needs the camera's Python test packages) | `npm run coverage:camera` |
+| ESP32 firmware unit test coverage (needs `pio` and `gcovr`) | `npm run coverage:esp32` |
 | Format | `npm run prettier:write` |
 | Check formatting | `npm run prettier:check` |
 | Lint | `npm run lint` |

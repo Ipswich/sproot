@@ -29,7 +29,7 @@ React 19, React Router 7 (`createBrowserRouter` data routes, defined in `src/mai
 
 ## Testing
 
-Tests run with Vitest in jsdom, configured in `vite.config.ts`: `npm test` once, `npm run test:watch` while working. Add tests for logic you add or change, and for components whose behaviour matters.
+Tests run with Vitest in jsdom, configured in `vite.config.ts`: `npm test` once, `npm run test:watch` while working, `npm run coverage` for coverage. Add tests for logic you add or change, and for components whose behaviour matters.
 
 - Logic tests are `*.spec.ts` and component tests `*.spec.tsx`, in a `test/` folder next to the code. Import `describe`, `it`, `expect` and `vi` from `vitest`; there are no globals.
 - Render components with `renderWithProviders` from `src/test/render.tsx`, which adds the Mantine, React Query and router providers. Find elements by role or label and click with `@testing-library/user-event`.

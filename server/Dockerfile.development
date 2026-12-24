@@ -24,13 +24,14 @@ RUN set -eux; \
   apt-get install -y --no-install-recommends gh postgresql-client-18; \
   rm -rf /var/lib/apt/lists/*
 
-# PlatformIO for the ESP32 firmware (npm run test:esp32, npm run build:esp32).
+# PlatformIO for the ESP32 firmware (npm run test:esp32, npm run build:esp32), and gcovr for npm run coverage:esp32.
 # Debian's system Python refuses pip installs, so it gets its own venv.
 ARG PLATFORMIO_VERSION=6.2.0
 RUN set -eux; \
   python3 -m venv /opt/platformio; \
-  /opt/platformio/bin/pip install --no-cache-dir "platformio==${PLATFORMIO_VERSION}"; \
+  /opt/platformio/bin/pip install --no-cache-dir "platformio==${PLATFORMIO_VERSION}" gcovr; \
   ln -s /opt/platformio/bin/pio /usr/local/bin/pio; \
+  ln -s /opt/platformio/bin/gcovr /usr/local/bin/gcovr; \
   ln -s /opt/platformio/bin/platformio /usr/local/bin/platformio
 
 COPY --from=ffmpeg /ffmpeg /usr/local/bin/ffmpeg
