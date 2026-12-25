@@ -5,23 +5,14 @@ import {
   fetchSensorDataAsync,
   getSensorsAsync,
 } from "../../../requests/sensors";
-import {
-  getQueryPointLimit,
-  resolveSelectedDownsample,
-  type Aggregate,
-  type SensorDataQueryRequest,
-} from "../../../requests/queryTypes";
+import type { Aggregate } from "../../../requests/queryTypes";
 import {
   buildChartTimeline,
   convertTemperatureSeries,
-  getChartIntervalMs,
-  getEffectiveEndDate,
-  getEffectiveDisplayEndDate,
-  getLastCompleteBucketEnd,
   mergeDataIntoTimeline,
-  scalePercentile,
 } from "../../../requests/chartDataTypes";
-import { fetchFanOutPaginatedChartData } from "../../../requests/chartDataPagination";
+import { itemsInOpenZones } from "../../common/groupByDeviceZone";
+import { useChartData } from "../../common/useChartData";
 import { ReadingsChartTransformer } from "./ReadingsChartTransformer";
 import ReadingsChart from "./ReadingsChart";
 import { isUnitlessAggregate } from "../../../requests/queryTypes";
@@ -55,10 +46,6 @@ export default function ReadingsChartContainer({
   showReferenceLines,
   onToggleReferenceLines,
 }: ReadingsChartContainerProps) {
-  const hiddenDeviceZoneIds = useMemo(
-    () => new Set(toggledDeviceZones),
-    [toggledDeviceZones],
-  );
   const hiddenSensorKeys = useMemo(
     () => new Set(toggledSensors),
     [toggledSensors],
@@ -78,103 +65,41 @@ export default function ReadingsChartContainer({
     refetchOnWindowFocus: false,
   });
 
-  const timeRange = useMemo(() => {
-    if (customTimeRange) {
-      return [customTimeRange.start, customTimeRange.end] as [Date, Date];
-    }
-
-    const end = new Date();
-    const start = new Date(end.getTime() - getChartIntervalMs(chartInterval));
-    return [start, end] as [Date, Date];
-  }, [chartInterval, customTimeRange]);
-
-  const effectiveEnd = getEffectiveEndDate(timeRange[1]);
-  const now = new Date();
-  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const selectedDayStart = new Date(
-    effectiveEnd.getFullYear(),
-    effectiveEnd.getMonth(),
-    effectiveEnd.getDate(),
-  );
-  const isEndToday = selectedDayStart.getTime() === todayStart.getTime();
-
-  const queryEnd = isEndToday
-    ? getLastCompleteBucketEnd(
-        now,
-        resolveSelectedDownsample(
-          downsampleSelection,
-          effectiveEnd.getTime() - timeRange[0].getTime(),
-        ),
-      )
-    : effectiveEnd;
-  const effectiveEndForQuery = queryEnd;
-
-  const durationMs = effectiveEndForQuery.getTime() - timeRange[0].getTime();
-  const downsample = resolveSelectedDownsample(downsampleSelection, durationMs);
-  const queryLimit = getQueryPointLimit(durationMs, downsample);
-
   const sensors = useMemo(() => sensorsQuery.data ?? [], [sensorsQuery.data]);
   const visibleSensors = useMemo(
     () =>
-      sensors.filter((sensor) => {
-        const deviceZoneId = sensor.deviceZoneId ?? -1;
-        return (
-          !hiddenDeviceZoneIds.has(String(deviceZoneId)) &&
+      itemsInOpenZones(sensors, toggledDeviceZones).filter(
+        (sensor) =>
           !hiddenSensorKeys.has(String(sensor.id)) &&
-          !hiddenSensorKeys.has(sensor.name)
-        );
-      }),
-    [hiddenDeviceZoneIds, hiddenSensorKeys, sensors],
+          !hiddenSensorKeys.has(sensor.name),
+      ),
+    [hiddenSensorKeys, sensors, toggledDeviceZones],
   );
   const ids = useMemo(
     () => visibleSensors.map((sensor) => sensor.id),
     [visibleSensors],
   );
 
-  const dataQuery = useQuery({
-    queryKey: [
-      "sensorData",
-      readingType,
-      timeRange[0].toISOString(),
-      effectiveEndForQuery.toISOString(),
-      downsample,
+  const { start, end, downsample, data, isLoading, error, isPartial } =
+    useChartData({
+      kind: "sensorData",
+      chartInterval,
+      customTimeRange,
+      downsampleSelection,
       aggregate,
       percentile,
-      ...ids,
-    ],
-    queryFn: async () => {
-      const request: SensorDataQueryRequest = {
-        timeRange: {
-          start: timeRange[0].toISOString(),
-          end: effectiveEndForQuery.toISOString(),
-        },
-        readingTypes: [readingType],
-        downsample,
-        limit: queryLimit,
-        aggregates: [aggregate],
-        ...(percentile !== undefined && {
-          percentile: scalePercentile(percentile),
-        }),
-      };
-      return fetchFanOutPaginatedChartData(fetchSensorDataAsync, request, ids);
-    },
-    enabled: sensorsQuery.isSuccess && ids.length > 0,
-    staleTime: Infinity,
-    refetchOnMount: false,
-    refetchOnReconnect: false,
-    refetchOnWindowFocus: false,
-  });
+      extraRequest: { readingTypes: [readingType] },
+      ids,
+      enabled: sensorsQuery.isSuccess,
+      fetchFn: fetchSensorDataAsync,
+    });
 
   const transformed = useMemo(
     () =>
-      dataQuery.data?.data && dataQuery.data.data.data.length > 0
-        ? ReadingsChartTransformer.transform(
-            dataQuery.data.data,
-            visibleSensors,
-            aggregate,
-          )
+      data
+        ? ReadingsChartTransformer.transform(data, visibleSensors, aggregate)
         : null,
-    [aggregate, dataQuery.data?.data, visibleSensors],
+    [aggregate, data, visibleSensors],
   );
 
   const displayDataSeries = useMemo(() => {
@@ -182,9 +107,8 @@ export default function ReadingsChartContainer({
       return [];
     }
 
-    const effectiveDisplayEnd = getEffectiveDisplayEndDate(timeRange[1]);
     const mergedDataSeries = mergeDataIntoTimeline(
-      buildChartTimeline(timeRange[0], effectiveDisplayEnd, downsample),
+      buildChartTimeline(start, end, downsample),
       transformed.dataSeries,
     );
 
@@ -199,8 +123,9 @@ export default function ReadingsChartContainer({
   }, [
     aggregate,
     downsample,
+    end,
     readingType,
-    timeRange,
+    start,
     transformed,
     useAlternateUnits,
   ]);
@@ -212,51 +137,43 @@ export default function ReadingsChartContainer({
     ),
   );
 
-  const isInitialLoading =
-    sensorsQuery.isLoading || (dataQuery.isLoading && !dataQuery.data);
+  const isInitialLoading = sensorsQuery.isLoading || isLoading;
 
-  if (dataQuery.error) {
+  if (error !== undefined) {
     return (
       <Box>
-        <Text c="red">
-          Error loading chart data: {(dataQuery.error as Error).message}
-        </Text>
-      </Box>
-    );
-  }
-
-  if (dataQuery.data?.error) {
-    return (
-      <Box>
-        <Text c="yellow.7">
-          Unable to fetch all data. Showing partial results.
-        </Text>
+        <Text c="red">Error loading chart data: {error}</Text>
       </Box>
     );
   }
 
   return (
-    <ReadingsChart
-      dataSeries={displayDataSeries}
-      chartSeries={transformed?.chartSeries ?? []}
-      readingType={readingType}
-      chartRendering={
-        isInitialLoading || (dataQuery.isFetching && !dataQuery.data)
-      }
-      showEmptyState={!isInitialLoading && !hasVisibleValues}
-      allSensorsHidden={
-        !isInitialLoading &&
-        !hasVisibleValues &&
-        sensors.length > 0 &&
-        visibleSensors.length === 0
-      }
-      showReferenceLines={showReferenceLines}
-      {...(onToggleReferenceLines ? { onToggleReferenceLines } : {})}
-      downsample={downsample}
-      aggregate={aggregate}
-      {...(displayDataSeries[0]?.units
-        ? { units: displayDataSeries[0].units as string }
-        : {})}
-    />
+    <Box>
+      {isPartial ? (
+        <Text c="yellow.7">
+          Unable to fetch all data. Showing partial results.
+        </Text>
+      ) : null}
+      <ReadingsChart
+        dataSeries={displayDataSeries}
+        chartSeries={transformed?.chartSeries ?? []}
+        readingType={readingType}
+        chartRendering={isInitialLoading}
+        showEmptyState={!isInitialLoading && !hasVisibleValues}
+        allSensorsHidden={
+          !isInitialLoading &&
+          !hasVisibleValues &&
+          sensors.length > 0 &&
+          visibleSensors.length === 0
+        }
+        showReferenceLines={showReferenceLines}
+        {...(onToggleReferenceLines ? { onToggleReferenceLines } : {})}
+        downsample={downsample}
+        aggregate={aggregate}
+        {...(displayDataSeries[0]?.units
+          ? { units: displayDataSeries[0].units as string }
+          : {})}
+      />
+    </Box>
   );
 }
