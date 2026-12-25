@@ -10,11 +10,20 @@ import fs from "fs";
 
 describe("Backups.ts", () => {
   let logger: winston.Logger;
+  let tempDir: string;
 
   before(() => {
     logger = winston.createLogger({
       transports: [new winston.transports.Console({ silent: true })],
     });
+  });
+
+  beforeEach(async () => {
+    tempDir = await mkdtemp(path.join(tmpdir(), "test-backup-"));
+  });
+
+  afterEach(async () => {
+    await fs.promises.rm(tempDir, { recursive: true, force: true });
   });
 
   describe("getByFileNameAsync", () => {
@@ -35,10 +44,6 @@ describe("Backups.ts", () => {
     });
 
     it("should return file stream and size for existing file", async () => {
-      const tempDir = await mkdtemp(path.join(tmpdir(), "test-backup-"));
-      if (!fs.existsSync(tempDir)) {
-        fs.mkdirSync(tempDir);
-      }
       const tempFile = tempDir + "/test-backup-file.sproot";
       fs.writeFileSync(tempFile, "test data");
 
@@ -46,22 +51,13 @@ describe("Backups.ts", () => {
       assert.isNotNull(result);
       assert.equal(result!.name, "test-backup-file.sproot");
       assert.equal(result!.size, fs.statSync(tempFile).size);
+      result!.stream.destroy();
     });
   });
 
   describe("getLatestAsync", () => {
-    let directory: string;
-
-    beforeEach(async () => {
-      directory = await mkdtemp(path.join(tmpdir(), "test-backup-"));
-    });
-
-    afterEach(async () => {
-      await fs.promises.rm(directory, { recursive: true, force: true });
-    });
-
     async function writeFileAsync(name: string, contents: string, modifiedAt: Date) {
-      const file = path.join(directory, name);
+      const file = path.join(tempDir, name);
       await fs.promises.writeFile(file, contents);
       await fs.promises.utimes(file, modifiedAt, modifiedAt);
     }
@@ -72,15 +68,15 @@ describe("Backups.ts", () => {
       await writeFileAsync("new.sproot", "newest", newest);
       await writeFileAsync("next.sproot.partial", "partial", new Date("2026-12-21T00:00:30Z"));
 
-      assert.deepEqual(await Backups.getLatestAsync(directory), {
+      assert.deepEqual(await Backups.getLatestAsync(tempDir), {
         sizeBytes: 6,
         completedAt: newest,
       });
     });
 
     it("should return null when there is no backup or no directory", async () => {
-      assert.isNull(await Backups.getLatestAsync(directory));
-      assert.isNull(await Backups.getLatestAsync(path.join(directory, "missing")));
+      assert.isNull(await Backups.getLatestAsync(tempDir));
+      assert.isNull(await Backups.getLatestAsync(path.join(tempDir, "missing")));
     });
   });
 
@@ -127,10 +123,6 @@ describe("Backups.ts", () => {
 
   describe("getCompletedFileNamesAsync", () => {
     it("should return an array of file names with the suffix `.sproot`", async () => {
-      const tempDir = await mkdtemp(path.join(tmpdir(), "test-backup-"));
-      if (!fs.existsSync(tempDir)) {
-        fs.mkdirSync(tempDir);
-      }
       fs.writeFileSync(tempDir + "/backup1.sproot", "data1");
       fs.writeFileSync(tempDir + "/backup2.sproot", "data2");
       fs.writeFileSync(tempDir + "/backup3", "data3");
@@ -191,10 +183,6 @@ describe("Backups.ts", () => {
     // });
 
     it("should return file names sorted by modification time descending", async () => {
-      const tempDir = await mkdtemp(path.join(tmpdir(), "test-backup-"));
-      if (!fs.existsSync(tempDir)) {
-        fs.mkdirSync(tempDir);
-      }
       const file1 = tempDir + "/backup1.sproot";
       const file2 = tempDir + "/backup2.sproot";
       const file3 = tempDir + "/backup3.sproot";
@@ -212,11 +200,6 @@ describe("Backups.ts", () => {
     });
 
     it("should return an empty array if no backup files exist", async () => {
-      const tempDir = await mkdtemp(path.join(tmpdir(), "test-backup-"));
-      if (!fs.existsSync(tempDir)) {
-        fs.mkdirSync(tempDir);
-      }
-
       const result = await Backups.getCompletedFileNamesAsync(tempDir);
       assert.isArray(result);
       assert.lengthOf(result, 0);
@@ -231,10 +214,6 @@ describe("Backups.ts", () => {
 
   describe("runRetentionPolicyAsync", () => {
     it("should delete files older than the configured retention duration", async () => {
-      const tempDir = await mkdtemp(path.join(tmpdir(), "test-backup-"));
-      if (!fs.existsSync(tempDir)) {
-        fs.mkdirSync(tempDir);
-      }
       const oldFile = tempDir + "/old-backup.sproot";
       const newFile = tempDir + "/new-backup.sproot";
       fs.writeFileSync(oldFile, "old data");
@@ -252,7 +231,6 @@ describe("Backups.ts", () => {
     });
 
     it("should warn and delete nothing for an invalid retention duration", async () => {
-      const tempDir = await mkdtemp(path.join(tmpdir(), "test-backup-"));
       const oldFile = tempDir + "/old-backup.sproot";
       fs.writeFileSync(oldFile, "old data");
       const oldDate = new Date();

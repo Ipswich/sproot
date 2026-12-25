@@ -533,30 +533,34 @@ describe("Timelapse.ts tests", function () {
     assert.equal(addImageSpy.callCount, 0);
   });
 
-  it("should handle errors from add function gracefully", async function () {
-    // Create a add function that throws an error
-    const erroringAddFunctionAsync = async (): Promise<void> => {
-      throw new Error("Add failed");
-    };
+  it("should keep capturing after a capture fails", async function () {
+    const addImageStub = sinon.stub().rejects(new Error("Add failed"));
+    const unhandledRejection = sinon.stub();
+    process.on("unhandledRejection", unhandledRejection);
 
-    using timelapse = new Timelapse(erroringAddFunctionAsync, logger);
-    timelapse.updateSettings({
-      name: "testCamera",
-      enabled: true,
-      timelapseEnabled: true,
-      timelapseInterval: 1,
-      timelapseStartTime: null,
-      timelapseEndTime: null,
-    } as SDBCameraSettings);
+    try {
+      using timelapse = new Timelapse(addImageStub, logger);
+      timelapse.updateSettings({
+        name: "testCamera",
+        enabled: true,
+        timelapseEnabled: true,
+        timelapseInterval: 1,
+        timelapseStartTime: null,
+        timelapseEndTime: null,
+      } as SDBCameraSettings);
 
-    // This should not throw even though the add function throws
-    await clock.tickAsync(1 * 60 * 1000);
+      await clock.tickAsync(1 * 60 * 1000);
+      await waitForCallCountAsync(addImageStub, 1);
 
-    // It should continue scheduling adds even if one fails
-    await clock.tickAsync(1 * 60 * 1000);
+      await clock.tickAsync(1 * 60 * 1000);
+      await waitForCallCountAsync(addImageStub, 2);
+      await new Promise((resolve) => setImmediate(resolve));
 
-    // No files should be created since the add function errors
-    assert.equal(countFilesInDir(), 0);
+      assert.isTrue(unhandledRejection.notCalled);
+      assert.equal(countFilesInDir(), 0);
+    } finally {
+      process.off("unhandledRejection", unhandledRejection);
+    }
   });
 
   describe("capture spans", function () {

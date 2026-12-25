@@ -112,7 +112,8 @@ class Timelapse implements Disposable {
 
     this.#timer = setTimeout(async () => {
       if (this.#isInWindow(new Date())) {
-        await this.addImage();
+        // addImage logs its own failures.
+        await this.addImage().catch(() => undefined);
       }
 
       this.scheduleNextExecution();
