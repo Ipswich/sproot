@@ -14,6 +14,10 @@ import {
   Aggregate,
   isUnitlessAggregate,
 } from "../../../requests/queryTypes";
+import ActiveDot from "../../common/ActiveDot";
+import { CHART_HEIGHT } from "../../common/chartHeight";
+import { lineStyle } from "../../common/lineHighlight";
+import { getReadingsTicks } from "./readingsScale";
 
 export interface ReadingsChartProps {
   dataSeries: DataSeries;
@@ -26,7 +30,6 @@ export interface ReadingsChartProps {
   units?: string;
   aggregate?: Aggregate;
   downsample?: string;
-  onToggleReferenceLines?: (value: boolean) => void;
 }
 
 export default function ReadingsChart({
@@ -41,6 +44,10 @@ export default function ReadingsChart({
   downsample,
 }: ReadingsChartProps) {
   const stats = useMemo(() => getSeriesStats(dataSeries), [dataSeries]);
+  const ticks = useMemo(
+    () => (stats ? getReadingsTicks(stats.min, stats.max) : null),
+    [stats],
+  );
   const data = useMemo(
     () =>
       dataSeries.map((dataPoint) => {
@@ -70,7 +77,7 @@ export default function ReadingsChart({
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            height: 300,
+            height: CHART_HEIGHT,
             borderRadius: 8,
           }}
         >
@@ -112,11 +119,14 @@ export default function ReadingsChart({
             ml={-28}
             curveType="linear"
             connectNulls={false}
-            h={300}
+            h={CHART_HEIGHT}
             data={data}
             withLegend={false}
             withDots={false}
-            lineProps={{ activeDot: <ActiveDot /> }}
+            lineProps={({ name }) => ({
+              activeDot: <ActiveDot />,
+              style: lineStyle(chartSeries, name),
+            })}
             withYAxis
             tickLine="xy"
             xAxisProps={{
@@ -128,7 +138,8 @@ export default function ReadingsChart({
               allowDataOverflow: true,
               padding: { top: 5 },
               type: "number",
-              domain: ["auto", "auto"],
+              domain: ticks ? [ticks[0]!, ticks.at(-1)!] : ["auto", "auto"],
+              ...(ticks ? { ticks } : {}),
               tickFormatter: formatTickValue,
             }}
             referenceLines={
@@ -254,17 +265,4 @@ function getSeriesStats(dataSeries: DataSeries) {
     max,
     units: detectedUnits,
   };
-}
-
-interface ActiveDotProps {
-  cx?: number;
-  cy?: number | null;
-  fill?: string;
-}
-
-function ActiveDot(props: ActiveDotProps) {
-  if (props.cy == null || props.cy < 0 || props.cy > 300) {
-    return null;
-  }
-  return <circle cx={props.cx} cy={props.cy} r={5} fill={props.fill} />;
 }

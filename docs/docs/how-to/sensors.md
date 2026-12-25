@@ -128,13 +128,15 @@ A toggle button that overlays reference lines on the chart showing the overall *
 
 #### Alternate Units (Temperature Only)
 
-For temperature sensors, a switch toggles between Celsius and Fahrenheit. This affects both the chart display and the table values.
+For temperature sensors, a switch toggles between Celsius and Fahrenheit. This affects both the chart display and the values in the list.
 
-### Sensor Table
+### Sensor List
 
-This table contains each sensor you have configured, grouped according to their device zones.
+This list contains each sensor you have configured, grouped according to their device zones.
 
-- Virtually everything in this table is reorderable. If there's a more significant zone, or a more significant sensor, drag it to the top!
-- If you collapse or expand a zone, it'll automatically hide or show its data on the chart. Display only the data you care about!
-- Each sensor row has a toggle switch to show or hide that individual sensor's line on the chart.
+- Virtually everything in this list is reorderable. If there's a more significant zone, or a more significant sensor, drag it to the top!
+- Select the eye button next to a sensor to hide or show its line on the chart. The one next to a zone does the same for the whole zone. Display only the data you care about!
+- To see a single line, hover over its row and select **Only**, or press and hold its name on a touch screen. Do it again to bring the others back.
+- Hovering over a row or a zone highlights its lines on the chart.
+- Collapsing a zone only shortens the list. Its lines stay on the chart.
 - Sensor order is saved per reading type, as is zone order and per-zone sensor order. It's saved in your browser, so each device you use Sproot on has its own order.

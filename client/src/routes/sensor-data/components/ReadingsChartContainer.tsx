@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Box, Text } from "@mantine/core";
-import { useMemo } from "react";
+import { memo, useMemo } from "react";
 import {
   fetchSensorDataAsync,
   getSensorsAsync,
@@ -11,7 +11,7 @@ import {
   convertTemperatureSeries,
   mergeDataIntoTimeline,
 } from "../../../requests/chartDataTypes";
-import { itemsInOpenZones } from "../../common/groupByDeviceZone";
+import { isLineShown } from "../../common/lineVisibility";
 import { useChartData } from "../../common/useChartData";
 import { ReadingsChartTransformer } from "./ReadingsChartTransformer";
 import ReadingsChart from "./ReadingsChart";
@@ -22,35 +22,26 @@ import { ReadingType } from "@sproot/common/sensors/ReadingType";
 interface ReadingsChartContainerProps {
   readingType: string;
   chartInterval: string;
-  toggledSensors: string[];
-  toggledDeviceZones: string[];
+  hiddenSensors: string[];
   useAlternateUnits: boolean;
   customTimeRange?: { start: Date; end: Date } | null;
   aggregate: Aggregate;
   downsampleSelection: string;
   percentile?: number;
   showReferenceLines: boolean;
-  onToggleReferenceLines?: (value: boolean) => void;
 }
 
-export default function ReadingsChartContainer({
+function ReadingsChartContainer({
   readingType,
   chartInterval,
-  toggledSensors,
-  toggledDeviceZones,
+  hiddenSensors,
   useAlternateUnits,
   customTimeRange,
   aggregate,
   downsampleSelection,
   percentile,
   showReferenceLines,
-  onToggleReferenceLines,
 }: ReadingsChartContainerProps) {
-  const hiddenSensorKeys = useMemo(
-    () => new Set(toggledSensors),
-    [toggledSensors],
-  );
-
   const sensorsQuery = useQuery({
     queryKey: ["sensors", readingType],
     queryFn: async () => {
@@ -67,14 +58,10 @@ export default function ReadingsChartContainer({
 
   const sensors = useMemo(() => sensorsQuery.data ?? [], [sensorsQuery.data]);
   const visibleSensors = useMemo(
-    () =>
-      itemsInOpenZones(sensors, toggledDeviceZones).filter(
-        (sensor) =>
-          !hiddenSensorKeys.has(String(sensor.id)) &&
-          !hiddenSensorKeys.has(sensor.name),
-      ),
-    [hiddenSensorKeys, sensors, toggledDeviceZones],
+    () => sensors.filter((sensor) => isLineShown(sensor, hiddenSensors)),
+    [hiddenSensors, sensors],
   );
+  const allIds = useMemo(() => sensors.map(({ id }) => id), [sensors]);
   const ids = useMemo(
     () => visibleSensors.map((sensor) => sensor.id),
     [visibleSensors],
@@ -89,6 +76,7 @@ export default function ReadingsChartContainer({
       aggregate,
       percentile,
       extraRequest: { readingTypes: [readingType] },
+      allIds,
       ids,
       enabled: sensorsQuery.isSuccess,
       fetchFn: fetchSensorDataAsync,
@@ -167,7 +155,6 @@ export default function ReadingsChartContainer({
           visibleSensors.length === 0
         }
         showReferenceLines={showReferenceLines}
-        {...(onToggleReferenceLines ? { onToggleReferenceLines } : {})}
         downsample={downsample}
         aggregate={aggregate}
         {...(displayDataSeries[0]?.units
@@ -177,3 +164,5 @@ export default function ReadingsChartContainer({
     </Box>
   );
 }
+
+export default memo(ReadingsChartContainer);

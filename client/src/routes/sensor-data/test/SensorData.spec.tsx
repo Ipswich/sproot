@@ -1,4 +1,4 @@
-import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ISensorBase } from "@sproot/common/sensors/ISensorBase";
 import { useLoaderData } from "react-router-dom";
@@ -64,13 +64,15 @@ function renderPage(sensors: ISensorBase[]) {
   };
 }
 
+/** The name and reading of each line in the list. */
 const rows = () =>
   screen
-    .getAllByRole("row")
-    .slice(1)
-    .map((row) => row.textContent);
-const sensorSwitch = (name: string) =>
-  within(screen.getByText(name).closest("tr")!).getByRole("switch");
+    .getAllByRole("button", { name: /^Show only/ })
+    .map(({ parentElement }) =>
+      parentElement!.textContent.replace("Only", " "),
+    );
+const line = (name: string) =>
+  screen.getByRole("button", { name: `Show ${name}` });
 
 describe("SensorData", () => {
   it("lists the readings of its reading type in the saved order", async () => {
@@ -80,18 +82,18 @@ describe("SensorData", () => {
     );
     const { goTo } = renderPage([BENCH, SHELF]);
     await screen.findByText("Bench");
-    expect(rows()).toEqual(["Shelf21 °C", "Bench20 °C"]);
+    expect(rows()).toEqual(["Shelf 21 °C", "Bench 20 °C"]);
 
     goTo("humidity");
-    await waitFor(() => expect(rows()).toEqual(["Bench50 %rH"]));
+    await waitFor(() => expect(rows()).toEqual(["Bench 50 %rH"]));
   });
 
   it("groups the sensors by zone", async () => {
     renderPage([BENCH, sensor(3, "Vent", { temperature: "25" }, 1)]);
     expect(
-      await screen.findByRole("button", { name: /Greenhouse/ }),
+      await screen.findByRole("button", { name: "Greenhouse" }),
     ).toBeVisible();
-    expect(screen.getByRole("button", { name: /Default/ })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Default" })).toBeVisible();
   });
 
   it("shows new readings as they come in", async () => {
@@ -113,17 +115,32 @@ describe("SensorData", () => {
   it("remembers the sensors hidden for each reading type", async () => {
     const { user, goTo } = renderPage([BENCH, SHELF]);
     await screen.findByText("Bench");
-    await user.click(sensorSwitch("Bench"));
-    await waitFor(() => expect(sensorSwitch("Bench")).not.toBeChecked());
+    await user.click(line("Bench"));
+    await waitFor(() =>
+      expect(line("Bench")).toHaveAttribute("aria-pressed", "false"),
+    );
     expect(
       JSON.parse(localStorage.getItem(sensorsToggledKey("temperature"))!),
-    ).toEqual(["Bench"]);
+    ).toEqual(["1"]);
 
     goTo("humidity");
-    await waitFor(() => expect(sensorSwitch("Bench")).toBeChecked());
+    await waitFor(() =>
+      expect(line("Bench")).toHaveAttribute("aria-pressed", "true"),
+    );
 
     goTo("temperature");
-    await waitFor(() => expect(sensorSwitch("Bench")).not.toBeChecked());
+    await waitFor(() =>
+      expect(line("Bench")).toHaveAttribute("aria-pressed", "false"),
+    );
+  });
+
+  it("keeps sensors hidden that were stored by name", async () => {
+    localStorage.setItem(sensorsToggledKey("temperature"), '["Bench"]');
+    const { user } = renderPage([BENCH, SHELF]);
+    await screen.findByText("1 of 2 shown");
+    await user.click(line("Bench"));
+    expect(line("Bench")).toHaveAttribute("aria-pressed", "true");
+    expect(localStorage.getItem(sensorsToggledKey("temperature"))).toBe("[]");
   });
 
   it("shows temperatures in Fahrenheit from when they are asked for", async () => {

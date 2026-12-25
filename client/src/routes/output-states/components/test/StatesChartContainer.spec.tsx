@@ -29,7 +29,7 @@ afterEach(() => {
 
 function renderChart(
   outputs: IOutputBase[],
-  closedZoneIds: string[] = [],
+  hiddenOutputs: string[] = [],
   downsample = "auto",
 ) {
   const byId = Object.fromEntries(outputs.map((o) => [o.id, o]));
@@ -38,12 +38,12 @@ function renderChart(
     defaultOptions: { queries: { retry: false } },
   });
   queryClient.setQueryData(["outputs"], byId);
-  const element = (chartInterval: string) => (
+  const element = (chartInterval: string, hidden = hiddenOutputs) => (
     <MantineProvider env="test">
       <QueryClientProvider client={queryClient}>
         <StatesChartContainer
           chartInterval={chartInterval}
-          toggledDeviceZones={closedZoneIds}
+          hiddenOutputs={hidden}
           aggregate="avg"
           downsampleSelection={downsample}
         />
@@ -51,7 +51,11 @@ function renderChart(
     </MantineProvider>
   );
   const { rerender } = render(element("24"));
-  return { api, showHours: (hours: string) => rerender(element(hours)) };
+  return {
+    api,
+    showHours: (hours: string) => rerender(element(hours)),
+    hide: (...names: string[]) => rerender(element("24", names)),
+  };
 }
 
 const shown = () => chart.mock.lastCall![0];
@@ -161,13 +165,54 @@ describe("StatesChartContainer", () => {
     expect(await screen.findByTestId("chart")).toBeVisible();
   });
 
-  it("leaves out closed zones, unless there is only one zone", async () => {
-    renderChart([PUMP, FAN], ["1"]);
+  it("leaves out hidden outputs without loading them", async () => {
+    const { api } = renderChart([PUMP, FAN], ["4"]);
     await waitFor(() => expect(shownSeries()).toEqual(["Fan"]));
+    expect(api.requests.map(({ path }) => path)).toEqual(["/outputs/5/data"]);
   });
 
-  it("shows the outputs of the only zone even when it was closed before", async () => {
-    renderChart([PUMP], ["1"]);
+  it("hides and shows an output again without loading anything", async () => {
+    const { api, hide } = renderChart([PUMP, FAN]);
+    await waitFor(() => expect(shownSeries()).toEqual(["Pump", "Fan"]));
+    chart.mockClear();
+    hide("4");
+    expect(shownSeries()).toEqual(["Fan"]);
+    expect(shown().dataSeries.some((point) => "Pump" in point)).toBe(false);
+
+    hide();
+    expect(shownSeries()).toEqual(["Pump", "Fan"]);
+    expect(api.requests).toHaveLength(2);
+    expect(chart.mock.calls.some(([props]) => props.chartRendering)).toBe(
+      false,
+    );
+  });
+
+  it("keeps the other lines while an output that was hidden loads", async () => {
+    const { hide } = renderChart([PUMP, FAN], ["4"]);
+    await waitFor(() => expect(shownSeries()).toEqual(["Fan"]));
+    chart.mockClear();
+    hide();
+    await waitFor(() => expect(shownSeries()).toEqual(["Pump", "Fan"]));
+    expect(chart.mock.calls.some(([props]) => props.chartRendering)).toBe(
+      false,
+    );
+    expect(chart.mock.calls.some(([props]) => props.showEmptyState)).toBe(
+      false,
+    );
+  });
+
+  it("says so when every output is hidden, and loads the first one shown", async () => {
+    const { hide } = renderChart([PUMP, FAN], ["4", "5"]);
+    await waitFor(() => expect(shown().showEmptyState).toBe(true));
+    expect(shown().allOutputsHidden).toBe(true);
+
+    hide("5");
+    expect(shown().chartRendering).toBe(true);
+    await waitFor(() => expect(shownSeries()).toEqual(["Pump"]));
+  });
+
+  it("leaves out the channels of a group", async () => {
+    renderChart([PUMP, testOutput({ id: 6, name: "Red", parentOutputId: 4 })]);
     await waitFor(() => expect(shownSeries()).toEqual(["Pump"]));
   });
 });
