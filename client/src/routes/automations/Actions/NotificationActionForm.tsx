@@ -1,4 +1,5 @@
 import { SyntheticEvent, useRef, useState } from "react";
+import FormButtons from "../../../components/FormButtons";
 import {
   Alert,
   Anchor,
@@ -200,6 +201,16 @@ export default function NotificationActionForm({
 
   const destinations = destinationsQuery.data ?? [];
   const deliveryOff = statusQuery.data != null && !statusQuery.data.enabled;
+
+  const saveButton = (
+    <Button
+      type="submit"
+      loading={saveMutation.isPending}
+      fullWidth={onCancel == null}
+    >
+      {action == null ? "Save Action" : "Save changes"}
+    </Button>
+  );
 
   return (
     <form
@@ -454,20 +465,18 @@ export default function NotificationActionForm({
           </Alert>
         ) : null}
 
-        <Group justify="flex-end">
-          {onCancel ? (
-            <Button variant="default" onClick={onCancel}>
-              Cancel
-            </Button>
-          ) : null}
-          <Button
-            type="submit"
-            loading={saveMutation.isPending}
-            fullWidth={onCancel == null}
-          >
-            {action == null ? "Save Action" : "Save changes"}
-          </Button>
-        </Group>
+        {onCancel ? (
+          <FormButtons
+            negative={
+              <Button variant="default" onClick={onCancel}>
+                Cancel
+              </Button>
+            }
+            positive={saveButton}
+          />
+        ) : (
+          saveButton
+        )}
       </Stack>
     </form>
   );

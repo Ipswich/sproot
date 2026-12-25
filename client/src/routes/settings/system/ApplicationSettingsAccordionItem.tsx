@@ -2,7 +2,6 @@ import {
   Alert,
   Box,
   Button,
-  Group,
   LoadingOverlay,
   Paper,
   SegmentedControl,
@@ -19,6 +18,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import RequestErrorAlert from "../../../components/RequestErrorAlert";
+import FormButtons from "../../../components/FormButtons";
 import {
   applicationSettingsQuery,
   patchApplicationSettingsAsync,
@@ -191,13 +191,13 @@ export default function ApplicationSettingsAccordionItem() {
               </Alert>
             ) : null}
 
-            <Group justify="space-between" align="center">
-              <Text size="sm" c={isDirty ? "yellow.7" : "dimmed"}>
-                {isDirty
-                  ? "You have unsaved changes."
-                  : "Settings are in sync with the server."}
-              </Text>
-              <Group>
+            <Text size="sm" c={isDirty ? "yellow.7" : "dimmed"}>
+              {isDirty
+                ? "You have unsaved changes."
+                : "Settings are in sync with the server."}
+            </Text>
+            <FormButtons
+              negative={
                 <Button
                   variant="default"
                   leftSection={<IconRefresh size={16} />}
@@ -206,6 +206,8 @@ export default function ApplicationSettingsAccordionItem() {
                 >
                   Reset
                 </Button>
+              }
+              positive={
                 <Button
                   variant="light"
                   type="submit"
@@ -215,8 +217,8 @@ export default function ApplicationSettingsAccordionItem() {
                 >
                   Save settings
                 </Button>
-              </Group>
-            </Group>
+              }
+            />
           </Stack>
         </form>
       </Box>

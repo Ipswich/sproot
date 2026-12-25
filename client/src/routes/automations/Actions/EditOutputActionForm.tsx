@@ -1,4 +1,4 @@
-import { Button, Group, Select, Stack, Text } from "@mantine/core";
+import { Button, Select, Stack, Text } from "@mantine/core";
 import {
   OUTPUT_ACTION_PRECEDENCE_VALUES,
   type OutputActionPrecedence,
@@ -8,6 +8,7 @@ import type { IOutputBase } from "@sproot/common/outputs/IOutputBase";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import RequestErrorAlert from "../../../components/RequestErrorAlert";
+import FormButtons from "../../../components/FormButtons";
 import {
   updateOutputActionAsync,
   type OutputLevel,
@@ -74,14 +75,18 @@ export default function EditOutputActionForm({
           title="Unable to save action"
           error={updateMutation.error}
         />
-        <Group justify="flex-end">
-          <Button variant="default" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="submit" loading={updateMutation.isPending}>
-            Save Changes
-          </Button>
-        </Group>
+        <FormButtons
+          negative={
+            <Button variant="default" onClick={onClose}>
+              Cancel
+            </Button>
+          }
+          positive={
+            <Button type="submit" loading={updateMutation.isPending}>
+              Save Changes
+            </Button>
+          }
+        />
       </Stack>
     </form>
   );

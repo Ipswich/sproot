@@ -1,8 +1,9 @@
-import { Button, Group, Paper, Stack, Text, TextInput } from "@mantine/core";
+import { Button, Paper, Stack, Text, TextInput } from "@mantine/core";
 import type { ISubcontroller } from "@sproot/common/system/ISubcontroller";
 import { type FormEvent, useState } from "react";
 import ConfirmDeleteButton from "../../../components/ConfirmDeleteButton";
 import RequestErrorAlert from "../../../components/RequestErrorAlert";
+import FormButtons from "../../../components/FormButtons";
 import {
   deleteSubcontrollerAsync,
   renameSubcontrollerAsync,
@@ -11,8 +12,6 @@ import {
 import { useDeviceMutation } from "../shared/useDeviceMutation";
 import { ConnectionStatusPanel } from "./ConnectionStatusPanel";
 import UpdateFirmwareContainer from "./UpdateFirmwareContainer";
-
-const BUTTON_WIDTH = { base: "100%", sm: "auto" };
 
 interface SubcontrollerFormProps {
   subcontroller: ISubcontroller;
@@ -69,21 +68,20 @@ export default function SubcontrollerForm({
         />
         <RequestErrorAlert title="Could not save" error={rename.error} />
         <RequestErrorAlert title="Could not delete" error={remove.error} />
-        <Group justify="space-between" mt="xs" wrap="wrap">
-          <Button
-            variant="light"
-            type="submit"
-            disabled={isBusy}
-            w={BUTTON_WIDTH}
-          >
-            Save Changes
-          </Button>
-          <ConfirmDeleteButton
-            disabled={isBusy}
-            buttonProps={{ variant: "light", w: BUTTON_WIDTH }}
-            onConfirm={() => remove.mutate(id, { onSuccess: onDone })}
-          />
-        </Group>
+        <FormButtons
+          negative={
+            <ConfirmDeleteButton
+              disabled={isBusy}
+              buttonProps={{ variant: "light" }}
+              onConfirm={() => remove.mutate(id, { onSuccess: onDone })}
+            />
+          }
+          positive={
+            <Button variant="light" type="submit" disabled={isBusy}>
+              Save Changes
+            </Button>
+          }
+        />
       </Stack>
     </form>
   );
