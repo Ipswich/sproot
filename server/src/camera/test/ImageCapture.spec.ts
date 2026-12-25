@@ -32,7 +32,6 @@ describe("ImageCapture.ts tests", () => {
       debug: sinon.spy(),
       warn: sinon.spy(),
     } as unknown as winston.Logger;
-    fetchStub = sinon.stub(global, "fetch");
 
     // Create temp directory for tests
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "image-capture-test-"));
@@ -49,7 +48,7 @@ describe("ImageCapture.ts tests", () => {
     (mockLogger.info as sinon.SinonSpy).resetHistory();
     (mockLogger.error as sinon.SinonSpy).resetHistory();
     (mockLogger.debug as sinon.SinonSpy).resetHistory();
-    fetchStub.reset();
+    fetchStub = sinon.stub(global, "fetch");
 
     // Ensure directory exists and is empty
     fs.mkdirSync(tempDir, { recursive: true });
@@ -65,9 +64,6 @@ describe("ImageCapture.ts tests", () => {
       value: originalImageDir,
       configurable: true,
     });
-
-    // Restore stubs
-    fetchStub.restore();
 
     // Clean up temp directory
     await fs.promises.rm(tempDir, { recursive: true, force: true });
