@@ -40,5 +40,5 @@ Outbound notifications go through an Apprise API server (the `apprise` compose s
 
 ## Tests
 
-- `npm test` runs unit tests: `src/**/*.spec.ts`, excluding `src/test/`. HTTP calls are mocked with `nock`, TP-Link devices with `tplink-smarthome-simulator`.
+- `npm test` runs unit tests: `src/**/*.spec.ts`, excluding `src/test/`. `src/test/unitSetup.ts` calls `sinon.restore()` after every unit test, so create stubs in `beforeEach` or the test, not in `before`. HTTP calls are mocked with `nock`, TP-Link devices with `tplink-smarthome-simulator`.
 - `npm run test:integration` runs `src/test/` with `src/test/setup.ts`, which starts the real app on a random port with the PCA9685 driver stubbed. The API specs are in `src/test/api/`, one file per domain, and the database specs are directly in `src/test/`; `src/test/utils.ts` has shared helpers such as `validateMiddlewareValues` and `waitForOutputAsync`.
