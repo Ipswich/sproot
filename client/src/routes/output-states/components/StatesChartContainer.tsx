@@ -2,22 +2,13 @@ import { useQuery } from "@tanstack/react-query";
 import { Box, Text } from "@mantine/core";
 import { fetchOutputDataAsync, outputsQuery } from "../../../requests/outputs";
 import { useMemo } from "react";
-import {
-  getQueryPointLimit,
-  resolveSelectedDownsample,
-  type Aggregate,
-  type OutputDataQueryRequest,
-} from "../../../requests/queryTypes";
+import type { Aggregate } from "../../../requests/queryTypes";
 import {
   buildChartTimeline,
-  getChartIntervalMs,
-  getEffectiveEndDate,
-  getEffectiveDisplayEndDate,
-  getLastCompleteBucketEnd,
   mergeDataIntoTimeline,
-  scalePercentile,
 } from "../../../requests/chartDataTypes";
-import { fetchFanOutPaginatedChartData } from "../../../requests/chartDataPagination";
+import { itemsInOpenZones } from "../../common/groupByDeviceZone";
+import { useChartData } from "../../common/useChartData";
 import { OutputDataTransformer } from "./OutputDataTransformer";
 import StatesChart from "./StatesChart";
 
@@ -42,10 +33,6 @@ export default function StatesChartContainer({
   percentile,
   valueSuffix,
 }: StatesChartContainerProps) {
-  const hiddenDeviceZoneIds = useMemo(
-    () => new Set(toggledDeviceZones),
-    [toggledDeviceZones],
-  );
   const hiddenOutputIds = useMemo(
     () => new Set(toggledOutputs),
     [toggledOutputs],
@@ -59,102 +46,44 @@ export default function StatesChartContainer({
     refetchOnWindowFocus: false,
   });
 
-  const timeRange = useMemo(() => {
-    if (customTimeRange) {
-      return [customTimeRange.start, customTimeRange.end] as [Date, Date];
-    }
-
-    const end = new Date();
-    const start = new Date(end.getTime() - getChartIntervalMs(chartInterval));
-    return [start, end] as [Date, Date];
-  }, [chartInterval, customTimeRange]);
-
-  const effectiveEnd = getEffectiveEndDate(timeRange[1]);
-  const now = new Date();
-  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const selectedDayStart = new Date(
-    effectiveEnd.getFullYear(),
-    effectiveEnd.getMonth(),
-    effectiveEnd.getDate(),
-  );
-  const isEndToday = selectedDayStart.getTime() === todayStart.getTime();
-
-  const initialDurationMs = effectiveEnd.getTime() - timeRange[0].getTime();
-  const initialDownsample = resolveSelectedDownsample(
-    downsampleSelection,
-    initialDurationMs,
-  );
-  const queryEnd = isEndToday
-    ? getLastCompleteBucketEnd(now, initialDownsample)
-    : effectiveEnd;
-
-  const durationMs = queryEnd.getTime() - timeRange[0].getTime();
-  const downsample = resolveSelectedDownsample(downsampleSelection, durationMs);
-  const queryLimit = getQueryPointLimit(durationMs, downsample);
-
   const outputs = useMemo(
     () => Object.values(loadedOutputs.data ?? {}),
     [loadedOutputs.data],
   );
   const visibleOutputs = useMemo(
     () =>
-      outputs.filter((output) => {
-        const deviceZoneId = output.deviceZoneId ?? -1;
-        return (
+      itemsInOpenZones(outputs, toggledDeviceZones).filter(
+        (output) =>
           output.parentOutputId == null &&
-          !hiddenDeviceZoneIds.has(String(deviceZoneId)) &&
-          !hiddenOutputIds.has(String(output.id))
-        );
-      }),
-    [hiddenDeviceZoneIds, hiddenOutputIds, outputs],
+          !hiddenOutputIds.has(String(output.id)),
+      ),
+    [hiddenOutputIds, outputs, toggledDeviceZones],
   );
   const ids = useMemo(
     () => visibleOutputs.map((output) => output.id),
     [visibleOutputs],
   );
 
-  const dataQuery = useQuery({
-    queryKey: [
-      "outputData",
-      timeRange[0].toISOString(),
-      queryEnd.toISOString(),
-      downsample,
+  const { start, end, downsample, data, isLoading, error, isPartial } =
+    useChartData({
+      kind: "outputData",
+      chartInterval,
+      customTimeRange,
+      downsampleSelection,
       aggregate,
       percentile,
-      ...ids,
-    ],
-    queryFn: async () => {
-      const request: OutputDataQueryRequest = {
-        timeRange: {
-          start: timeRange[0].toISOString(),
-          end: queryEnd.toISOString(),
-        },
-        downsample,
-        limit: queryLimit,
-        aggregates: [aggregate],
-        ...(percentile !== undefined && {
-          percentile: scalePercentile(percentile),
-        }),
-      };
-      return fetchFanOutPaginatedChartData(fetchOutputDataAsync, request, ids);
-    },
-    enabled: loadedOutputs.isSuccess && ids.length > 0,
-    staleTime: Infinity,
-    refetchOnMount: false,
-    refetchOnReconnect: false,
-    refetchOnWindowFocus: false,
-  });
+      extraRequest: {},
+      ids,
+      enabled: loadedOutputs.isSuccess,
+      fetchFn: fetchOutputDataAsync,
+    });
 
   const transformed = useMemo(
     () =>
-      dataQuery.data?.data && dataQuery.data.data.data.length > 0
-        ? OutputDataTransformer.transform(
-            dataQuery.data.data,
-            visibleOutputs,
-            aggregate,
-          )
+      data
+        ? OutputDataTransformer.transform(data, visibleOutputs, aggregate)
         : null,
-    [aggregate, dataQuery.data?.data, visibleOutputs],
+    [aggregate, data, visibleOutputs],
   );
 
   const displayDataSeries = useMemo(() => {
@@ -162,12 +91,11 @@ export default function StatesChartContainer({
       return [];
     }
 
-    const effectiveDisplayEnd = getEffectiveDisplayEndDate(timeRange[1]);
     return mergeDataIntoTimeline(
-      buildChartTimeline(timeRange[0], effectiveDisplayEnd, downsample),
+      buildChartTimeline(start, end, downsample),
       transformed.dataSeries,
     );
-  }, [downsample, timeRange, transformed]);
+  }, [downsample, end, start, transformed]);
 
   const hasVisibleValues = displayDataSeries.some((dataPoint) =>
     Object.keys(dataPoint).some(
@@ -176,37 +104,27 @@ export default function StatesChartContainer({
     ),
   );
 
-  const isInitialLoading =
-    loadedOutputs.isLoading || (dataQuery.isLoading && !dataQuery.data);
+  const isInitialLoading = loadedOutputs.isLoading || isLoading;
 
-  if (dataQuery.error) {
+  if (error !== undefined) {
     return (
       <Box>
-        <Text c="red">
-          Error loading chart data: {(dataQuery.error as Error).message}
-        </Text>
-      </Box>
-    );
-  }
-
-  if (dataQuery.data?.error) {
-    return (
-      <Box>
-        <Text c="yellow.7">
-          Unable to fetch all data. Showing partial results.
-        </Text>
+        <Text c="red">Error loading chart data: {error}</Text>
       </Box>
     );
   }
 
   return (
     <Box>
+      {isPartial ? (
+        <Text c="yellow.7">
+          Unable to fetch all data. Showing partial results.
+        </Text>
+      ) : null}
       <StatesChart
         dataSeries={displayDataSeries}
         chartSeries={transformed?.chartSeries ?? []}
-        chartRendering={
-          isInitialLoading || (dataQuery.isFetching && !dataQuery.data)
-        }
+        chartRendering={isInitialLoading}
         showEmptyState={!isInitialLoading && !hasVisibleValues}
         valueSuffix={valueSuffix ?? transformed?.units ?? "%"}
         aggregate={aggregate}
