@@ -11,6 +11,7 @@ import { renderWithProviders } from "../../../test/render";
 import {
   outputStateOrderKey,
   outputStateToggledZonesKey,
+  outputsToggledKey,
   outputZoneOrderKey,
 } from "../../utility/LocalStorageKeys";
 import OutputStates from "../OutputStates";
@@ -46,12 +47,11 @@ function renderPage(outputs: IOutputBase[]) {
   };
 }
 
-/** The text of the accordion headers, which are the zones and the outputs of the open ones. */
-const headers = () =>
+/** The names of the zones, and of the outputs of the open ones, from top to bottom. */
+const names = () =>
   screen
-    .getAllByRole("button")
-    .filter((button) => button.matches(".mantine-Accordion-control"))
-    .map((button) => button.textContent);
+    .getAllByLabelText(/^Move /)
+    .map((handle) => handle.getAttribute("aria-label")!.replace("Move ", ""));
 
 describe("OutputStates", () => {
   describe("listing outputs", () => {
@@ -66,7 +66,7 @@ describe("OutputStates", () => {
     it("groups them by zone, with those without a zone first", async () => {
       renderPage(outputs);
       await screen.findByText("Pump");
-      expect(headers()).toEqual([
+      expect(names()).toEqual([
         "Default",
         "Heater",
         "Bench",
@@ -80,7 +80,7 @@ describe("OutputStates", () => {
     it("leaves out the zone when there is only one", async () => {
       renderPage(outputs.slice(1, 2));
       await screen.findByText("Pump");
-      expect(headers()).toEqual(["Pump"]);
+      expect(names()).toEqual(["Pump"]);
     });
 
     it("keeps the saved order, with new ones last", async () => {
@@ -91,7 +91,7 @@ describe("OutputStates", () => {
       localStorage.setItem(outputStateOrderKey(1), JSON.stringify([{ id: 4 }]));
       renderPage(outputs);
       await screen.findByText("Pump");
-      expect(headers()).toEqual([
+      expect(names()).toEqual([
         "Propagator",
         "Fan",
         "Default",
@@ -104,10 +104,10 @@ describe("OutputStates", () => {
 
     it("remembers which zones are closed", async () => {
       const { user } = renderPage(outputs);
-      await user.click(await screen.findByRole("button", { name: /Bench/ }));
+      await user.click(await screen.findByRole("button", { name: "Bench" }));
 
       await waitFor(() =>
-        expect(screen.getByRole("button", { name: /Bench/ })).toHaveAttribute(
+        expect(screen.getByRole("button", { name: "Bench" })).toHaveAttribute(
           "aria-expanded",
           "false",
         ),
@@ -115,6 +115,30 @@ describe("OutputStates", () => {
       expect(
         JSON.parse(localStorage.getItem(outputStateToggledZonesKey())!),
       ).toEqual(["1"]);
+    });
+
+    it("shows the value of the mode that each output is in", async () => {
+      renderPage([
+        testOutput({
+          id: 1,
+          name: "Fan",
+          state: {
+            controlMode: ControlMode.automatic,
+            manual: { value: 10 },
+            automatic: { value: 60 },
+          } as IOutputBase["state"],
+        }),
+      ]);
+      expect(await screen.findByText("60%")).toBeVisible();
+    });
+
+    it("remembers which outputs are hidden", async () => {
+      const { user } = renderPage(outputs);
+      await user.click(
+        await screen.findByRole("button", { name: "Show Pump" }),
+      );
+      expect(screen.getByText("3 of 4 shown")).toBeVisible();
+      expect(localStorage.getItem(outputsToggledKey())).toBe('["2"]');
     });
 
     it("still lists an output whose zone is not known", async () => {
@@ -152,7 +176,9 @@ describe("OutputStates", () => {
 
     async function openFan(output: IOutputBase) {
       const page = renderPage([output]);
-      await page.user.click(await screen.findByRole("button", { name: /Fan/ }));
+      await page.user.click(
+        await screen.findByRole("button", { name: "Control Fan" }),
+      );
       await screen.findByRole("radio", { name: "Manual" });
       return page;
     }
@@ -263,7 +289,7 @@ describe("OutputStates", () => {
           triggeredBy: [{ automationId: 7, automationName: "Vent" }],
         }),
       );
-      expect(screen.getByText("40%")).toBeVisible();
+      expect(screen.getAllByText("40%")[0]).toBeVisible();
       expect(screen.getByText("• Vent")).toBeVisible();
     });
 

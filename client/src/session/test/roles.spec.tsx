@@ -141,7 +141,9 @@ describe("controls that need a role", () => {
   ])("let a %s control outputs: %s", async (role, allowed) => {
     const user = userEvent.setup();
     renderWithProviders(<OutputStates />, sessionOf(role));
-    await user.click(await screen.findByRole("button", { name: /Pump/ }));
+    await user.click(
+      await screen.findByRole("button", { name: "Control Pump" }),
+    );
     const controls = [
       await screen.findByRole("switch", { name: "Power" }),
       screen.getByRole("radio", { name: "Automatic" }),

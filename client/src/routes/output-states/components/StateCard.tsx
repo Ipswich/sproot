@@ -45,11 +45,20 @@ export default function StateCard({ output }: { output: IOutputBase }) {
   return (
     <Stack justify="space-around">
       <Group justify="space-around">
-        <Paper shadow="xs" radius="md" withBorder my="4" p="sm" w={rem(360)}>
+        <Paper
+          shadow="xs"
+          radius="md"
+          withBorder
+          my="4"
+          p="sm"
+          w="100%"
+          maw={rem(360)}
+        >
           <Stack gap="sm">
-            <Group justify="space-between" h="80">
+            <Group justify="space-between" h="80" wrap="nowrap">
               <SegmentedControl
-                miw={rem(140)}
+                w={rem(140)}
+                miw={rem(108)}
                 styles={{
                   root: {
                     outline: `1px solid var(--mantine-color-${color}-3)`,
@@ -66,7 +75,7 @@ export default function StateCard({ output }: { output: IOutputBase }) {
                 disabled={modeMutation.isPending || !canControl}
                 onChange={(mode) => modeMutation.mutate(mode as ControlMode)}
               />
-              <Stack justify="space-around" flex={1}>
+              <Stack justify="space-around" flex={`1 0 ${rem(132)}`}>
                 {isManual ? (
                   <ManualControl
                     isPwm={output.isPwm}

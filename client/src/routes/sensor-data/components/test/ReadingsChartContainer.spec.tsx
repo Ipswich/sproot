@@ -35,7 +35,7 @@ afterEach(() => {
 
 function renderChart(
   sensors: ISensorBase[],
-  { closedZoneIds = [] as string[], failing = [] as string[] } = {},
+  { hiddenSensors = [] as string[], failing = [] as string[] } = {},
 ) {
   const api = stubChartApi({
     responses: {
@@ -48,8 +48,7 @@ function renderChart(
     <ReadingsChartContainer
       readingType="temperature"
       chartInterval="24"
-      toggledSensors={[]}
-      toggledDeviceZones={closedZoneIds}
+      hiddenSensors={hiddenSensors}
       useAlternateUnits={false}
       aggregate="avg"
       downsampleSelection="auto"
@@ -89,14 +88,14 @@ describe("ReadingsChartContainer", () => {
     expect(screen.queryByTestId("chart")).toBeNull();
   });
 
-  it("leaves out closed zones", async () => {
-    renderChart([BENCH, SHELF], { closedZoneIds: ["1"] });
+  it.each(["1", "Bench"])("leaves out a sensor hidden as %s", async (entry) => {
+    renderChart([BENCH, SHELF], { hiddenSensors: [entry] });
     await waitFor(() => expect(shownSeries()).toEqual(["Shelf"]));
   });
 
-  it("shows the sensors of the only zone even when it was closed before", async () => {
-    renderChart([BENCH], { closedZoneIds: ["1"] });
-    await waitFor(() => expect(shownSeries()).toEqual(["Bench"]));
-    expect(shown().allSensorsHidden).toBe(false);
+  it("says so when every sensor is hidden", async () => {
+    renderChart([BENCH], { hiddenSensors: ["1"] });
+    await waitFor(() => expect(shown().allSensorsHidden).toBe(true));
+    expect(shown().chartRendering).toBe(false);
   });
 });
