@@ -179,13 +179,25 @@ describe("BackupHandlers.ts", () => {
 
   describe("systemBackupRestoreHandlerAsync", () => {
     let clock: sinon.SinonFakeTimers;
+    let uploadRoot: string;
+    let originalTmpdir: string | undefined;
 
     beforeEach(() => {
+      originalTmpdir = process.env["TMPDIR"];
+      uploadRoot = fs.mkdtempSync(path.join(tmpdir(), "backup-handlers-test-"));
+      // The handler keeps a validated upload for the restore, under os.tmpdir(), which reads TMPDIR.
+      process.env["TMPDIR"] = uploadRoot;
       clock = sinon.useFakeTimers({ toFake: ["setTimeout"] });
     });
 
     afterEach(() => {
       clock.restore();
+      if (originalTmpdir === undefined) {
+        delete process.env["TMPDIR"];
+      } else {
+        process.env["TMPDIR"] = originalTmpdir;
+      }
+      fs.rmSync(uploadRoot, { recursive: true, force: true });
     });
 
     it("should return a 202 when restore is initiated", async () => {
