@@ -28,14 +28,6 @@ export function scalePercentile(value: number): number {
   return Math.min(1, Math.max(0, value / 100));
 }
 
-export function getEffectiveEndDate(selectedEnd: Date): Date {
-  return selectedEnd;
-}
-
-export function getEffectiveDisplayEndDate(selectedEnd: Date): Date {
-  return selectedEnd;
-}
-
 export function getLastCompleteBucketEnd(now: Date, downsample: string): Date {
   const intervalMs = getDownsampleMinutes(downsample) * 60 * 1000;
   const lastCompleteBucket =
