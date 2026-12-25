@@ -1,4 +1,5 @@
 import { useState } from "react";
+import FormButtons from "../../../components/FormButtons";
 import {
   Alert,
   Box,
@@ -242,20 +243,22 @@ function PreferencesForm({ saved }: { saved: NotificationSettings }) {
           </Alert>
         ) : null}
 
-        <Group justify="flex-end">
-          <Button
-            variant="light"
-            leftSection={<IconDeviceFloppy size={16} />}
-            disabled={!dirty}
-            loading={saveMutation.isPending}
-            onClick={() => {
-              setMessage(null);
-              saveMutation.mutate();
-            }}
-          >
-            Save settings
-          </Button>
-        </Group>
+        <FormButtons
+          positive={
+            <Button
+              variant="light"
+              leftSection={<IconDeviceFloppy size={16} />}
+              disabled={!dirty}
+              loading={saveMutation.isPending}
+              onClick={() => {
+                setMessage(null);
+                saveMutation.mutate();
+              }}
+            >
+              Save settings
+            </Button>
+          }
+        />
       </Stack>
     </Paper>
   );

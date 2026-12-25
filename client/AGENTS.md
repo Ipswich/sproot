@@ -14,6 +14,12 @@ React 19, React Router 7 (`createBrowserRouter` data routes, defined in `src/mai
 - `src/session/useSession.ts`: the logged-in user. Hide or disable a control the user's role does not allow with `useHasRole`; the server is what enforces roles.
 - `src/components/`: shared components. `src/shell/`: header and navigation.
 
+## Buttons in forms and dialogs
+
+End a form or dialog with `FormButtons` from `src/components/`. It puts the negative button (cancel, close, reset, delete) on the left edge and the positive one (save, confirm, next, done) on the right edge, on phones too. A button on its own stays on its side.
+
+Full-width buttons are for the login page and the builders inside the automation editor. In list rows, edit or save comes before delete, both on the right.
+
 ## Imports
 
 - Shared code: `@sproot/common/<path>`, resolved to `../common/src`, so the dev server compiles it directly and does not need `common` built first.

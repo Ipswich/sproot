@@ -1,6 +1,7 @@
-import { Button, Group, Modal, Stack } from "@mantine/core";
+import { Button, Modal, Stack } from "@mantine/core";
 import type { UseMutationResult } from "@tanstack/react-query";
 import type { ReactNode } from "react";
+import FormButtons from "./FormButtons";
 import RequestErrorAlert from "./RequestErrorAlert";
 
 interface ConfirmModalProps {
@@ -39,19 +40,23 @@ export default function ConfirmModal({
       <Stack>
         {children}
         <RequestErrorAlert title={errorTitle} error={mutation.error} />
-        <Group justify="space-between">
-          <Button variant="light" color="red" onClick={close}>
-            Cancel
-          </Button>
-          <Button
-            variant="light"
-            color="grape"
-            loading={mutation.isPending}
-            onClick={() => mutation.mutate(undefined, { onSuccess: close })}
-          >
-            Confirm
-          </Button>
-        </Group>
+        <FormButtons
+          negative={
+            <Button variant="light" color="red" onClick={close}>
+              Cancel
+            </Button>
+          }
+          positive={
+            <Button
+              variant="light"
+              color="grape"
+              loading={mutation.isPending}
+              onClick={() => mutation.mutate(undefined, { onSuccess: close })}
+            >
+              Confirm
+            </Button>
+          }
+        />
       </Stack>
     </Modal>
   );

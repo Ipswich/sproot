@@ -2,6 +2,7 @@ import { Alert, Button, Code, Group, Loader, Stack, Text } from "@mantine/core";
 import { type Dispatch, type SetStateAction, useState } from "react";
 import CopyIconButton from "../../../components/CopyIconButton";
 import FormModal from "../../../components/FormModal";
+import FormButtons from "../../../components/FormButtons";
 import type { WifiDetails } from "./esp32/runSetup";
 import { getWebSerial } from "./esp32/SerialLink";
 import SetupForm from "./setup/SetupForm";
@@ -209,37 +210,45 @@ function SetupESP32({
       {log.length > 0 ? <SetupLog lines={log} /> : null}
 
       {isSettingUp && progress.step !== "flash" ? (
-        <Group justify="flex-end">
-          <Button
-            variant="light"
-            color="gray"
-            onClick={setup.cancel}
-            disabled={
-              progress.step === "adopt" || progress.step === "provision"
-            }
-          >
-            Cancel
-          </Button>
-        </Group>
+        <FormButtons
+          negative={
+            <Button
+              variant="light"
+              color="gray"
+              onClick={setup.cancel}
+              disabled={
+                progress.step === "adopt" || progress.step === "provision"
+              }
+            >
+              Cancel
+            </Button>
+          }
+        />
       ) : null}
 
       {phase.kind === "failed" || phase.kind === "reset" ? (
-        <Group justify="space-between">
-          <Button variant="light" onClick={goBack}>
-            Back to setup
-          </Button>
-          <Button variant="light" color="gray" onClick={onClose}>
-            Close
-          </Button>
-        </Group>
+        <FormButtons
+          negative={
+            <Button variant="light" color="gray" onClick={onClose}>
+              Close
+            </Button>
+          }
+          positive={
+            <Button variant="light" onClick={goBack}>
+              Back to setup
+            </Button>
+          }
+        />
       ) : null}
 
       {phase.kind === "succeeded" ? (
-        <Group justify="flex-end">
-          <Button variant="light" onClick={onClose}>
-            Done
-          </Button>
-        </Group>
+        <FormButtons
+          positive={
+            <Button variant="light" onClick={onClose}>
+              Done
+            </Button>
+          }
+        />
       ) : null}
     </Stack>
   );

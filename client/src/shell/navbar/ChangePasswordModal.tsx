@@ -1,4 +1,5 @@
 import { useState } from "react";
+import FormButtons from "../../components/FormButtons";
 import { Alert, Button, Modal, PasswordInput, Stack } from "@mantine/core";
 import { useMutation } from "@tanstack/react-query";
 import { changeOwnPasswordAsync } from "../../requests/users";
@@ -33,7 +34,7 @@ function ChangePasswordForm({ onDone }: { onDone: () => void }) {
         <Alert color="teal" variant="light" title="Password changed">
           You were logged out everywhere else.
         </Alert>
-        <Button onClick={onDone}>Done</Button>
+        <FormButtons positive={<Button onClick={onDone}>Done</Button>} />
       </Stack>
     );
   }
@@ -75,13 +76,17 @@ function ChangePasswordForm({ onDone }: { onDone: () => void }) {
             {mutation.error.message}
           </Alert>
         ) : null}
-        <Button
-          type="submit"
-          loading={mutation.isPending}
-          disabled={newPassword !== repeatedPassword}
-        >
-          Change password
-        </Button>
+        <FormButtons
+          positive={
+            <Button
+              type="submit"
+              loading={mutation.isPending}
+              disabled={newPassword !== repeatedPassword}
+            >
+              Change password
+            </Button>
+          }
+        />
       </Stack>
     </form>
   );
