@@ -1,7 +1,8 @@
-import { Button, Group } from "@mantine/core";
+import { Button } from "@mantine/core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import ConfirmDeleteButton from "../../components/ConfirmDeleteButton";
 import RequestErrorAlert from "../../components/RequestErrorAlert";
+import FormButtons from "../../components/FormButtons";
 import { JOURNALS_KEY } from "../../requests/journals";
 
 interface FormActionsProps {
@@ -31,30 +32,33 @@ export default function FormActions({
       void queryClient.invalidateQueries({ queryKey: JOURNALS_KEY });
     },
   });
-  const buttonProps = { variant: "light", w: { base: "100%", sm: "auto" } };
 
   return (
     <>
       <RequestErrorAlert title="Could not save" error={saveError} />
       <RequestErrorAlert title="Could not delete" error={remove.error} />
-      <Group justify={onDelete ? "space-between" : "flex-end"} mt="xs">
-        <Button
-          type="submit"
-          loading={isSaving}
-          disabled={disabled || remove.isPending}
-          {...buttonProps}
-        >
-          {submitLabel}
-        </Button>
-        {onDelete ? (
-          <ConfirmDeleteButton
-            disabled={isSaving}
-            loading={remove.isPending}
-            buttonProps={buttonProps}
-            onConfirm={() => remove.mutate()}
-          />
-        ) : null}
-      </Group>
+      <FormButtons
+        negative={
+          onDelete ? (
+            <ConfirmDeleteButton
+              disabled={isSaving}
+              loading={remove.isPending}
+              buttonProps={{ variant: "light" }}
+              onConfirm={() => remove.mutate()}
+            />
+          ) : null
+        }
+        positive={
+          <Button
+            type="submit"
+            loading={isSaving}
+            disabled={disabled || remove.isPending}
+            variant="light"
+          >
+            {submitLabel}
+          </Button>
+        }
+      />
     </>
   );
 }

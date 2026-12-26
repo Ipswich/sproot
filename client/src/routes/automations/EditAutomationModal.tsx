@@ -50,6 +50,7 @@ import {
 } from "@tabler/icons-react";
 import ConfirmDeleteButton from "../../components/ConfirmDeleteButton";
 import RequestErrorAlert from "../../components/RequestErrorAlert";
+import FormButtons from "../../components/FormButtons";
 import BuilderToggleIcon from "./BuilderToggleIcon";
 
 type AutomationChanges = Partial<
@@ -293,15 +294,17 @@ export default function EditAutomationModal({
                       {...mutateAutomationForm.getInputProps("name")}
                     />
                     {targetAutomation == null ? (
-                      <Group justify="flex-end" mt="xs">
-                        <Button
-                          variant="light"
-                          type="submit"
-                          form="add-automation-form"
-                        >
-                          Next
-                        </Button>
-                      </Group>
+                      <FormButtons
+                        positive={
+                          <Button
+                            variant="light"
+                            type="submit"
+                            form="add-automation-form"
+                          >
+                            Next
+                          </Button>
+                        }
+                      />
                     ) : null}
                   </Stack>
                 </form>
@@ -510,15 +513,17 @@ export default function EditAutomationModal({
                     title="Unable to delete automation"
                     error={deleteAutomationMutation.error}
                   />
-                  <Group justify="space-between">
-                    <ConfirmDeleteButton
-                      onConfirm={() =>
-                        deleteAutomationMutation.mutate(shownAutomation.id)
-                      }
-                      loading={deleteAutomationMutation.isPending}
-                      buttonProps={{ variant: "light" }}
-                    />
-                  </Group>
+                  <FormButtons
+                    negative={
+                      <ConfirmDeleteButton
+                        onConfirm={() =>
+                          deleteAutomationMutation.mutate(shownAutomation.id)
+                        }
+                        loading={deleteAutomationMutation.isPending}
+                        buttonProps={{ variant: "light" }}
+                      />
+                    }
+                  />
                 </Stack>
               )}
             </Fragment>

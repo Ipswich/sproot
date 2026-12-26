@@ -12,6 +12,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import ConfirmDeleteButton from "../../../../components/ConfirmDeleteButton";
+import FormButtons from "../../../../components/FormButtons";
 import { firmwareManifestQuery } from "../../../../requests/subcontrollers";
 import {
   type SetupOptions,
@@ -23,8 +24,6 @@ import DeviceReadSummary from "./DeviceReadSummary";
 import { planSetup, type SetupChoices, type SetupTarget } from "./setupPlan";
 import { useDeviceRead } from "./useDeviceRead";
 import WifiFields from "./WifiFields";
-
-const BUTTON_WIDTH = { base: "100%", sm: "auto" };
 
 interface SetupFormProps {
   target: SetupTarget | undefined;
@@ -173,28 +172,31 @@ export default function SetupForm({
         </Stack>
       </Paper>
       {wifiError ? <Alert color="red">{wifiError}</Alert> : null}
-      <Group justify="space-between" wrap="wrap">
-        <Button
-          variant="light"
-          disabled={!canFlash || plan.isWrongBoard}
-          onClick={submit}
-          w={BUTTON_WIDTH}
-        >
-          {flash ? "Flash" : "Configure"}
-        </Button>
-        <ConfirmDeleteButton
-          disabled={!plan.canReset}
-          confirmLabel="Confirm erase"
-          buttonProps={{ variant: "light", w: BUTTON_WIDTH }}
-          onConfirm={() => {
-            if (port) {
-              onReset(port);
-            }
-          }}
-        >
-          Erase Wi-Fi and key
-        </ConfirmDeleteButton>
-      </Group>
+      <FormButtons
+        negative={
+          <ConfirmDeleteButton
+            disabled={!plan.canReset}
+            confirmLabel="Confirm erase"
+            buttonProps={{ variant: "light" }}
+            onConfirm={() => {
+              if (port) {
+                onReset(port);
+              }
+            }}
+          >
+            Erase Wi-Fi and key
+          </ConfirmDeleteButton>
+        }
+        positive={
+          <Button
+            variant="light"
+            disabled={!canFlash || plan.isWrongBoard}
+            onClick={submit}
+          >
+            {flash ? "Flash" : "Configure"}
+          </Button>
+        }
+      />
     </>
   );
 }

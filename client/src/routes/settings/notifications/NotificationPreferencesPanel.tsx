@@ -1,4 +1,5 @@
 import { useState } from "react";
+import FormButtons from "../../../components/FormButtons";
 import {
   Alert,
   Box,
@@ -73,7 +74,14 @@ function pick(settings: ApplicationSettings): NotificationSettings {
   };
 }
 
+interface SaveMessage {
+  ok: boolean;
+  text: string;
+}
+
 export default function NotificationPreferencesPanel() {
+  /** Kept here because the form starts over when the saved settings change. */
+  const [message, setMessage] = useState<SaveMessage | null>(null);
   const settingsQuery = useQuery(applicationSettingsQuery);
   return settingsQuery.data == null ? (
     <Paper withBorder shadow="xs" radius="lg" p="lg">
@@ -87,19 +95,26 @@ export default function NotificationPreferencesPanel() {
     <PreferencesForm
       key={JSON.stringify(pick(settingsQuery.data))}
       saved={pick(settingsQuery.data)}
+      message={message}
+      setMessage={setMessage}
     />
   );
 }
 
-function PreferencesForm({ saved }: { saved: NotificationSettings }) {
+function PreferencesForm({
+  saved,
+  message,
+  setMessage,
+}: {
+  saved: NotificationSettings;
+  message: SaveMessage | null;
+  setMessage: (message: SaveMessage | null) => void;
+}) {
   const queryClient = useQueryClient();
   const [values, setValues] = useState<NotificationSettings>(saved);
   const savedHeartbeat = saved["notifications.heartbeat_url"];
   const [heartbeatInput, setHeartbeatInput] = useState("");
   const [removeHeartbeat, setRemoveHeartbeat] = useState(false);
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(
-    null,
-  );
 
   const current: NotificationSettings = {
     ...values,
@@ -124,6 +139,9 @@ function PreferencesForm({ saved }: { saved: NotificationSettings }) {
       await queryClient.invalidateQueries({
         queryKey: applicationSettingsQuery.queryKey,
       });
+      // The address comes back masked, so a new one can look the same as the last and not start the form over.
+      setHeartbeatInput("");
+      setRemoveHeartbeat(false);
     },
     onError: (error) =>
       setMessage({
@@ -236,26 +254,28 @@ function PreferencesForm({ saved }: { saved: NotificationSettings }) {
           })}
         </SimpleGrid>
 
-        {message ? (
+        {message && !(message.ok && dirty) ? (
           <Alert color={message.ok ? "teal" : "red"} variant="light">
             {message.text}
           </Alert>
         ) : null}
 
-        <Group justify="flex-end">
-          <Button
-            variant="light"
-            leftSection={<IconDeviceFloppy size={16} />}
-            disabled={!dirty}
-            loading={saveMutation.isPending}
-            onClick={() => {
-              setMessage(null);
-              saveMutation.mutate();
-            }}
-          >
-            Save settings
-          </Button>
-        </Group>
+        <FormButtons
+          positive={
+            <Button
+              variant="light"
+              leftSection={<IconDeviceFloppy size={16} />}
+              disabled={!dirty}
+              loading={saveMutation.isPending}
+              onClick={() => {
+                setMessage(null);
+                saveMutation.mutate();
+              }}
+            >
+              Save settings
+            </Button>
+          }
+        />
       </Stack>
     </Paper>
   );

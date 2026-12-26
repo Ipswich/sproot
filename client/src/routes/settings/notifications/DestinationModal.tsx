@@ -1,4 +1,5 @@
 import { useState } from "react";
+import FormButtons from "../../../components/FormButtons";
 import {
   Alert,
   Button,
@@ -284,14 +285,18 @@ function DestinationForm({
           </Alert>
         ) : null}
 
-        <Group justify="flex-end">
-          <Button variant="default" onClick={onDone}>
-            Cancel
-          </Button>
-          <Button type="submit" loading={saveMutation.isPending}>
-            Save
-          </Button>
-        </Group>
+        <FormButtons
+          negative={
+            <Button variant="default" onClick={onDone}>
+              Cancel
+            </Button>
+          }
+          positive={
+            <Button type="submit" loading={saveMutation.isPending}>
+              Save
+            </Button>
+          }
+        />
       </Stack>
     </form>
   );

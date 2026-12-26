@@ -1,5 +1,6 @@
-import { Alert, Button, Group, Paper, Stack, Text } from "@mantine/core";
+import { Alert, Button, Paper, Stack, Text } from "@mantine/core";
 import { useState } from "react";
+import FormButtons from "../../../../components/FormButtons";
 import {
   type DeviceIdentity,
   type WifiDetails,
@@ -42,9 +43,7 @@ export default function WifiPrompt({
         </Text>
         <WifiFields wifi={wifi} onChange={onChange} />
         {error ? <Alert color="red">{error}</Alert> : null}
-        <Group justify="flex-end">
-          <Button onClick={submit}>Continue</Button>
-        </Group>
+        <FormButtons positive={<Button onClick={submit}>Continue</Button>} />
       </Stack>
     </Paper>
   );

@@ -13,6 +13,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import ConfirmDeleteButton from "../../../../components/ConfirmDeleteButton";
 import RequestErrorAlert from "../../../../components/RequestErrorAlert";
+import FormButtons from "../../../../components/FormButtons";
 import {
   cameraSettingsQuery,
   clearAllImagesAsync,
@@ -115,29 +116,33 @@ export default function CameraItem({
       <Accordion.Panel>
         <Paper withBorder radius="md" p="lg" shadow="xs">
           <Stack gap="md">
-            <Group>
-              <Button
-                leftSection={<IconDeviceFloppy size={16} />}
-                variant="light"
-                loading={save.isPending}
-                disabled={errors.length > 0}
-                onClick={() =>
-                  save.mutate(undefined, { onSuccess: handleSaved })
-                }
-              >
-                Save
-              </Button>
-              <ConfirmDeleteButton
-                buttonProps={{ variant: "light" }}
-                loading={remove.isPending}
-                confirmLabel={
-                  camera ? "Delete camera and its images" : "Confirm"
-                }
-                onConfirm={() =>
-                  camera ? remove.mutate(undefined) : onDiscard?.()
-                }
-              />
-            </Group>
+            <FormButtons
+              negative={
+                <ConfirmDeleteButton
+                  buttonProps={{ variant: "light" }}
+                  loading={remove.isPending}
+                  confirmLabel={
+                    camera ? "Delete camera and its images" : "Confirm"
+                  }
+                  onConfirm={() =>
+                    camera ? remove.mutate(undefined) : onDiscard?.()
+                  }
+                />
+              }
+              positive={
+                <Button
+                  leftSection={<IconDeviceFloppy size={16} />}
+                  variant="light"
+                  loading={save.isPending}
+                  disabled={errors.length > 0}
+                  onClick={() =>
+                    save.mutate(undefined, { onSuccess: handleSaved })
+                  }
+                >
+                  Save
+                </Button>
+              }
+            />
             <RequestErrorAlert
               title="Could not save the camera"
               error={save.error}

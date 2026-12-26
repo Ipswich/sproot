@@ -1,8 +1,8 @@
 import { useState } from "react";
+import FormButtons from "../../../components/FormButtons";
 import {
   Alert,
   Button,
-  Group,
   Modal,
   PasswordInput,
   Select,
@@ -119,14 +119,18 @@ function UserForm({
             {saveMutation.error.message}
           </Alert>
         ) : null}
-        <Group justify="flex-end">
-          <Button variant="default" onClick={onDone}>
-            Cancel
-          </Button>
-          <Button type="submit" loading={saveMutation.isPending}>
-            Save
-          </Button>
-        </Group>
+        <FormButtons
+          negative={
+            <Button variant="default" onClick={onDone}>
+              Cancel
+            </Button>
+          }
+          positive={
+            <Button type="submit" loading={saveMutation.isPending}>
+              Save
+            </Button>
+          }
+        />
       </Stack>
     </form>
   );

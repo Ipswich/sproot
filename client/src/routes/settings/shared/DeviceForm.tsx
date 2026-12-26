@@ -2,7 +2,6 @@ import {
   Button,
   ColorInput,
   ColorPicker,
-  Group,
   Paper,
   Stack,
   Text,
@@ -13,6 +12,7 @@ import type { UseMutationResult } from "@tanstack/react-query";
 import type { FormEventHandler, ReactNode } from "react";
 import ConfirmDeleteButton from "../../../components/ConfirmDeleteButton";
 import RequestErrorAlert from "../../../components/RequestErrorAlert";
+import FormButtons from "../../../components/FormButtons";
 
 type MutationState = Pick<
   UseMutationResult<unknown, Error, never>,
@@ -45,7 +45,6 @@ export default function DeviceForm({
   children,
 }: DeviceFormProps) {
   const isBusy = save.isPending || remove.isPending;
-  const buttonWidth = { base: "100%", sm: "auto" };
 
   return (
     <form onSubmit={onSubmit}>
@@ -78,27 +77,22 @@ export default function DeviceForm({
         </Paper>
         <RequestErrorAlert title="Could not save" error={save.error} />
         <RequestErrorAlert title="Could not delete" error={remove.error} />
-        <Group
-          justify={onDelete ? "space-between" : "flex-end"}
-          mt="xs"
-          wrap="wrap"
-        >
-          <Button
-            variant="light"
-            type="submit"
-            disabled={isBusy}
-            w={buttonWidth}
-          >
-            {submitLabel}
-          </Button>
-          {onDelete ? (
-            <ConfirmDeleteButton
-              disabled={isBusy}
-              buttonProps={{ variant: "light", w: buttonWidth }}
-              onConfirm={onDelete}
-            />
-          ) : null}
-        </Group>
+        <FormButtons
+          negative={
+            onDelete ? (
+              <ConfirmDeleteButton
+                disabled={isBusy}
+                buttonProps={{ variant: "light" }}
+                onConfirm={onDelete}
+              />
+            ) : null
+          }
+          positive={
+            <Button variant="light" type="submit" disabled={isBusy}>
+              {submitLabel}
+            </Button>
+          }
+        />
       </Stack>
     </form>
   );
