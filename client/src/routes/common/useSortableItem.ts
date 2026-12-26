@@ -14,7 +14,7 @@ export function useSortableItem(id: number) {
   return {
     itemProps: {
       ref: setNodeRef,
-      style: { transform: CSS.Transform.toString(transform), transition },
+      style: { transform: CSS.Translate.toString(transform), transition },
     },
     handleProps: { ref: setActivatorNodeRef, ...attributes, ...listeners },
   };

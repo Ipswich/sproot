@@ -1,14 +1,20 @@
 import { Center } from "@mantine/core";
-import type { ReadingType } from "@sproot/common/sensors/ReadingType";
+import type { ISensorBase } from "@sproot/common/sensors/ISensorBase";
+import { ReadingType } from "@sproot/common/sensors/ReadingType";
+import { convertCelsiusToFahrenheit } from "@sproot/common/utility/DisplayFormats";
 import { useQuery } from "@tanstack/react-query";
 import { memo } from "react";
 import PageLoadingOverlay from "../../../components/PageLoadingOverlay";
 import RequestErrorAlert from "../../../components/RequestErrorAlert";
 import { deviceZonesQuery } from "../../../requests/deviceZones";
 import { sensorsQuery } from "../../../requests/sensors";
-import DeviceZoneAccordion from "../../common/DeviceZoneAccordion";
-import { sensorAccordionOrderKey } from "../../utility/LocalStorageKeys";
-import SensorTable from "./SensorTable";
+import ChartLineList, {
+  type LineHighlighter,
+} from "../../common/ChartLineList";
+import {
+  sensorAccordionOrderKey,
+  sensorDataOrderKey,
+} from "../../utility/LocalStorageKeys";
 
 interface SensorZonesProps {
   readingType: ReadingType;
@@ -16,6 +22,7 @@ interface SensorZonesProps {
   onHiddenSensorsChange: (hiddenSensors: string[]) => void;
   closedZoneIds: string[];
   onClosedZoneIdsChange: (closedZoneIds: string[]) => void;
+  onHighlight: LineHighlighter;
   useAlternateUnits: boolean;
 }
 
@@ -25,6 +32,7 @@ function SensorZones({
   onHiddenSensorsChange,
   closedZoneIds,
   onClosedZoneIdsChange,
+  onHighlight,
   useAlternateUnits,
 }: SensorZonesProps) {
   const sensors = useQuery({ ...sensorsQuery, refetchInterval: 60000 });
@@ -37,26 +45,22 @@ function SensorZones({
       {sensors.isLoading || zones.isLoading ? (
         <PageLoadingOverlay />
       ) : (
-        <DeviceZoneAccordion
-          items={Object.values(sensors.data ?? {}).filter(
+        <ChartLineList
+          lines={Object.values(sensors.data ?? {}).filter(
             ({ units }) => readingType in (units ?? {}),
           )}
           zones={zones.data ?? []}
-          orderKey={sensorAccordionOrderKey(readingType)}
+          zoneOrderKey={sensorAccordionOrderKey(readingType)}
+          lineOrderKey={(zoneId) => sensorDataOrderKey(readingType, zoneId)}
+          hidden={hiddenSensors}
+          onHiddenChange={onHiddenSensorsChange}
           closedZoneIds={closedZoneIds}
           onClosedZoneIdsChange={onClosedZoneIdsChange}
-        >
-          {(zone) => (
-            <SensorTable
-              readingType={readingType}
-              deviceZoneId={zone.id}
-              sensors={zone.items}
-              hiddenSensors={hiddenSensors}
-              onHiddenSensorsChange={onHiddenSensorsChange}
-              useAlternateUnits={useAlternateUnits}
-            />
-          )}
-        </DeviceZoneAccordion>
+          onHighlight={onHighlight}
+          renderValue={(sensor) =>
+            describeReading(sensor, readingType, useAlternateUnits)
+          }
+        />
       )}
       {sensors.data ? (
         <Center>
@@ -68,6 +72,20 @@ function SensorZones({
       ) : null}
     </>
   );
+}
+
+function describeReading(
+  { lastReading, units }: ISensorBase,
+  readingType: ReadingType,
+  useAlternateUnits: boolean,
+): string {
+  const reading = lastReading[readingType];
+  if (reading == null) {
+    return "—";
+  }
+  return useAlternateUnits && readingType === ReadingType.temperature
+    ? `${convertCelsiusToFahrenheit(reading)} °F`
+    : `${reading} ${units[readingType]}`;
 }
 
 export default memo(SensorZones);

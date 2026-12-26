@@ -1,12 +1,12 @@
-import { Group, Slider, Switch } from "@mantine/core";
-import { useState } from "react";
+import { Slider, Switch } from "@mantine/core";
 
 interface ManualControlProps {
   isPwm: boolean;
   value: number;
   disabled: boolean;
-  /** Settles once `value` is up to date again. */
-  onChange: (value: number) => Promise<unknown>;
+  /** Called with each level that the slider passes while it is dragged. */
+  onDrag: (value: number) => void;
+  onChange: (value: number) => void;
 }
 
 /** A slider for a dimmable output, or a switch for one that is only on or off. */
@@ -14,26 +14,22 @@ export default function ManualControl({
   isPwm,
   value,
   disabled,
+  onDrag,
   onChange,
 }: ManualControlProps) {
-  const [draggedValue, setDraggedValue] = useState<number | null>(null);
-
   if (!isPwm) {
     return (
-      <Group justify="space-around">
-        <Switch
-          size="xl"
-          aria-label="Power"
-          disabled={disabled}
-          onLabel="On"
-          offLabel="Off"
-          withThumbIndicator={false}
-          checked={value === 100}
-          onChange={(event) =>
-            void onChange(event.currentTarget.checked ? 100 : 0)
-          }
-        />
-      </Group>
+      <Switch
+        size="xl"
+        mx="auto"
+        aria-label="Power"
+        disabled={disabled}
+        onLabel="On"
+        offLabel="Off"
+        withThumbIndicator={false}
+        checked={value === 100}
+        onChange={(event) => onChange(event.currentTarget.checked ? 100 : 0)}
+      />
     );
   }
 
@@ -41,13 +37,9 @@ export default function ManualControl({
     <Slider
       thumbLabel="Level"
       disabled={disabled}
-      value={draggedValue ?? value}
-      onChange={setDraggedValue}
-      onChangeEnd={(level) => {
-        void onChange(level).finally(() =>
-          setDraggedValue((current) => (current === level ? null : current)),
-        );
-      }}
+      value={value}
+      onChange={onDrag}
+      onChangeEnd={onChange}
       label={(level) => `${level}%`}
       size="xl"
       color="blue"

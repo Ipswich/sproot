@@ -160,15 +160,19 @@ Controls the time bucket size for chart data points. Available options:
 
 Visible only when the **Percentile** aggregate is selected. Enter a value between 1 and 99.9 (default: 95) to compute the corresponding percentile rank.
 
-### Output Table
+### Output List
 
-This table contains each output you have configured, zoned according to their device zones. It also lets you control the state of the output.
+This list contains each output you have configured, zoned according to their device zones. It also lets you control the state of the output.
 
-- Virtually everything in this table is reorderable. If there's a more significant zone, or a more significant output, drag it to the top!
-- If you collapse or expand a zone, it'll automatically hide or show its data on the chart. Display only the data you care about!
+- Virtually everything in this list is reorderable. If there's a more significant zone, or a more significant output, drag it to the top!
+- Select the eye button next to an output to hide or show its line on the chart. The one next to a zone does the same for the whole zone. Display only the data you care about!
+- To see a single line, hover over its row and select **Only**, or press and hold its name on a touch screen. Do it again to bring the others back.
+- A blue hand icon means that an output is in `Manual`, and a yellow warning icon means that automations are in [conflict](/how-to/automations#conflicts) over an output.
+- Hovering over a row or a zone highlights its lines on the chart.
+- Collapsing a zone only shortens the list. Its lines stay on the chart.
 - Output order is saved per zone, and so is the order of the zones. It's saved in your browser, so each device you use Sproot on has its own order.
 
-If you expand an output, you'll be greeted by a toggleable control for `Manual` and `Automatic` and some information about the current state of the output next to it.
+If you select an output's name, you'll be greeted by a toggleable control for `Manual` and `Automatic` and some information about the current state of the output next to it.
 
 - When set to `Manual`, Sproot will override any automations with the values you have set in the neighboring control.
 - When set to `Automatic`, Sproot will keep this output in sync with any automations that you have configured for it, and turn it off when [none of them ask for it](/how-to/automations#when-an-output-turns-off). The neighboring control will display the current state of the output.

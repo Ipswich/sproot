@@ -52,6 +52,7 @@ export const OutputDataTransformer = {
       }
 
       chartSeries.push({
+        id: output.id,
         name: output.name || responseEntry.name || "",
         color:
           output.color ??
@@ -68,6 +69,7 @@ export const OutputDataTransformer = {
       }
 
       chartSeries.push({
+        id: Number(responseEntry.id),
         name: responseEntry.name || "",
         color: DefaultColors[colorIndex % DefaultColors.length] ?? "#2e2e2e",
       });
@@ -92,11 +94,10 @@ export const OutputDataTransformer = {
         const output = outputById.get(Number(responseEntry.id));
         const key = (output?.name || responseEntry.name || "") as string;
         const stats = responseEntry.statistics?.[aggregate];
-        const rawValue = stats?.[timeIndex];
-        const value = normalizeOutputValue(rawValue, aggregate);
+        const value = stats?.[timeIndex];
 
         if (value != null) {
-          point[key] = value;
+          point[key] = Number(value.toFixed(3));
         }
       }
 
@@ -122,18 +123,3 @@ export const OutputDataTransformer = {
     };
   },
 };
-
-function normalizeOutputValue(
-  value: number | null | undefined,
-  aggregate: Aggregate,
-): number | null | undefined {
-  if (value == null) {
-    return value;
-  }
-
-  if (aggregate === "percentile" || aggregate === "stddev") {
-    return Number(value.toFixed(3));
-  }
-
-  return Math.round(value);
-}

@@ -1,0 +1,53 @@
+.card {
+  max-width: 28rem;
+  margin-inline: auto;
+  padding: calc(var(--mantine-spacing-sm) + 1px);
+}
+
+.controls {
+  display: flex;
+  gap: var(--mantine-spacing-md);
+  align-items: center;
+}
+
+.settings {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The height of the slider, so that the card stays the same size in both modes. */
+.detail {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 2.75rem;
+  margin-top: var(--mantine-spacing-xs);
+}
+
+.triggeredBy,
+.idle {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
+  border-radius: var(--mantine-radius-md);
+}
+
+.triggeredBy {
+  align-content: center;
+  align-items: start;
+  background: var(--mantine-color-green-light);
+}
+
+/* Beside the label when there is room for a name there, and below it otherwise. */
+.automations {
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+
+.idle {
+  justify-content: center;
+  padding-block: 0;
+  border: 1px dashed var(--mantine-color-default-border);
+  text-align: center;
+}

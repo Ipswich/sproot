@@ -25,6 +25,10 @@ export function outputStateOrderKey(deviceZone: number): string {
   return `${deviceZone}-outputStateOrder`;
 }
 
+export function outputsToggledKey(): string {
+  return `outputs-toggledOutputs`;
+}
+
 export function outputStateToggledZonesKey(): string {
   return `outputs-toggledDeviceZones`;
 }

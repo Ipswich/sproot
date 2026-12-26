@@ -1,6 +1,6 @@
 import { SENSOR_AGGREGATE_TABLES } from "@sproot/common/api/v2/QueryTypes";
 import { hashKey, useQuery } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
   type ChartDataFetchFn,
   type ChartDataPaginationResult,
@@ -58,7 +58,9 @@ interface ChartDataOptions<TRequest, TData> {
   percentile?: number | undefined;
   /** What is requested besides the time range and the statistic. */
   extraRequest: Omit<TRequest, keyof OutputDataQueryRequest>;
-  /** The sensors or outputs to load. */
+  /** Every sensor or output that the chart could show. */
+  allIds: number[];
+  /** The ones it shows. */
   ids: number[];
   enabled: boolean;
   fetchFn: ChartDataFetchFn<TRequest & OutputDataQueryRequest, TData>;
@@ -66,7 +68,7 @@ interface ChartDataOptions<TRequest, TData> {
 
 /**
  * Loads a chart's data, and loads it again as new data becomes available. The previous data stays while that happens,
- * but not after a change of settings.
+ * but not after a change of settings. What was shown before keeps being loaded, so it can be shown again at once.
  */
 export function useChartData<TRequest extends OutputDataQueryRequest, TData>({
   kind,
@@ -76,6 +78,7 @@ export function useChartData<TRequest extends OutputDataQueryRequest, TData>({
   aggregate,
   percentile,
   extraRequest,
+  allIds,
   ids,
   enabled,
   fetchFn,
@@ -98,6 +101,15 @@ export function useChartData<TRequest extends OutputDataQueryRequest, TData>({
   const endsInPast = end < lastCompleteBucket;
   const queryEnd = endsInPast ? end : lastCompleteBucket;
 
+  const [everShownIds, setEverShownIds] = useState(ids);
+  const newIds = ids.filter((id) => !everShownIds.includes(id));
+  if (newIds.length > 0) {
+    setEverShownIds([...everShownIds, ...newIds]);
+  }
+  const loadedIds = allIds.filter(
+    (id) => everShownIds.includes(id) || newIds.includes(id),
+  );
+
   const settings = {
     chartInterval,
     customTimeRange,
@@ -105,10 +117,15 @@ export function useChartData<TRequest extends OutputDataQueryRequest, TData>({
     aggregate,
     percentile,
     extraRequest,
-    ids,
   };
   const query = useQuery<ChartDataPaginationResult<TData>>({
-    queryKey: [kind, settings, start.toISOString(), queryEnd.toISOString()],
+    queryKey: [
+      kind,
+      settings,
+      loadedIds,
+      start.toISOString(),
+      queryEnd.toISOString(),
+    ],
     queryFn: () =>
       fetchFanOutPaginatedChartData(
         fetchFn,
@@ -128,7 +145,7 @@ export function useChartData<TRequest extends OutputDataQueryRequest, TData>({
             percentile: scalePercentile(percentile),
           }),
         } as TRequest & OutputDataQueryRequest,
-        ids,
+        loadedIds,
       ),
     enabled: enabled && ids.length > 0,
     placeholderData: (previous, previousQuery) =>
@@ -152,7 +169,19 @@ export function useChartData<TRequest extends OutputDataQueryRequest, TData>({
     refetchOnWindowFocus: false,
   });
 
-  const data = query.data?.data ?? null;
+  const loaded = query.data?.data;
+  const data = useMemo(
+    () =>
+      loaded
+        ? {
+            ...loaded,
+            data: loaded.data.filter((entry) =>
+              ids.includes(Number((entry as { id: number | string }).id)),
+            ),
+          }
+        : null,
+    [ids, loaded],
+  );
   const failure = query.error?.message ?? query.data?.error;
   const hasData = data !== null && data.data.length > 0;
 
@@ -161,9 +190,11 @@ export function useChartData<TRequest extends OutputDataQueryRequest, TData>({
     end,
     downsample,
     data: hasData ? data : null,
-    isLoading: query.isFetching && !query.data,
+    isLoading:
+      query.isFetching &&
+      (!query.data || (query.isPlaceholderData && !hasData)),
     /** Why nothing could be loaded. */
-    error: hasData ? undefined : failure,
+    error: hasData || ids.length === 0 ? undefined : failure,
     /** Whether some of the data could not be loaded. */
     isPartial: hasData && failure !== undefined,
   };

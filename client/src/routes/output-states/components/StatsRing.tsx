@@ -1,5 +1,6 @@
 import { RingProgress, Center, Group, rem } from "@mantine/core";
 import { IconPower } from "@tabler/icons-react";
+import { IconPowerOff } from "./IconPowerOff";
 
 export interface StatsRingProps {
   value: number;
@@ -7,7 +8,7 @@ export interface StatsRingProps {
 }
 
 export function StatsRing({ value, color }: StatsRingProps) {
-  const Icon = IconPower;
+  const Icon = value === 0 ? IconPowerOff : IconPower;
   return (
     // <Paper withBorder radius="md" p="xs" key={output.id}>
     <Group>

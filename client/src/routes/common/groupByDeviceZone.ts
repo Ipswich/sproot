@@ -28,16 +28,3 @@ export function groupByDeviceZone<T extends { deviceZoneId: number | null }>(
     }),
   );
 }
-
-/** The items whose zone is not closed. The zone of a list with only one is always open, since it has no header. */
-export function itemsInOpenZones<T extends { deviceZoneId: number | null }>(
-  items: T[],
-  closedZoneIds: string[],
-): T[] {
-  const zoneIdOf = ({ deviceZoneId }: T) => deviceZoneId ?? DEFAULT_ZONE_ID;
-  if (new Set(items.map(zoneIdOf)).size === 1) {
-    return items;
-  }
-  const closed = new Set(closedZoneIds);
-  return items.filter((item) => !closed.has(String(zoneIdOf(item))));
-}

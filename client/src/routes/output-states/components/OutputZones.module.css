@@ -1,0 +1,11 @@
+.percentage {
+  display: grid;
+  justify-items: end;
+}
+
+/* Reserves the width of the longest value, so that nothing beside it moves when the value changes. */
+.percentage::before {
+  content: "100%";
+  height: 0;
+  visibility: hidden;
+}

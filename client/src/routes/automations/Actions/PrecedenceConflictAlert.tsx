@@ -32,7 +32,7 @@ export default function PrecedenceConflictAlert({
       title="Potential precedence conflict"
       mt="xs"
     >
-      <Stack gap={4} ta="left">
+      <Stack gap="xs" ta="left">
         <Text size="sm">
           {otherAutomations.length === 1
             ? "Another automation also controls"

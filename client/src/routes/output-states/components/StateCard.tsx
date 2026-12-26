@@ -2,11 +2,9 @@ import {
   Alert,
   Badge,
   Group,
-  Paper,
   SegmentedControl,
   Stack,
   Text,
-  rem,
 } from "@mantine/core";
 import { getOutputActionPrecedenceColor } from "@sproot/common/automation/OutputActionPrecedence";
 import {
@@ -15,17 +13,20 @@ import {
   type OutputActionConflict,
   type OutputActionParticipant,
 } from "@sproot/common/outputs/IOutputBase";
+import { useState } from "react";
 import RequestErrorAlert from "../../../components/RequestErrorAlert";
 import {
   setOutputControlModeAsync,
   setOutputManualStateAsync,
 } from "../../../requests/outputs";
 import ManualControl from "./ManualControl";
+import classes from "./StateCard.module.css";
 import { StatsRing } from "./StatsRing";
 import { useOutputMutation } from "./useOutputMutation";
 import { useHasRole } from "../../../session/useSession";
 
 export default function StateCard({ output }: { output: IOutputBase }) {
+  const [draggedValue, setDraggedValue] = useState<number | null>(null);
   const canControl = useHasRole("operator");
   const modeMutation = useOutputMutation((mode: ControlMode) =>
     setOutputControlModeAsync(output.id, mode),
@@ -36,77 +37,84 @@ export default function StateCard({ output }: { output: IOutputBase }) {
   const controlMode = modeMutation.isPending
     ? modeMutation.variables
     : output.state.controlMode;
-  const manualValue = valueMutation.isPending
-    ? valueMutation.variables
-    : (output.state.manual.value ?? 0);
+  const manualValue =
+    draggedValue ??
+    (valueMutation.isPending
+      ? valueMutation.variables
+      : (output.state.manual.value ?? 0));
   const isManual = controlMode === ControlMode.manual;
+  const conflict = isManual ? null : output.activeConflict;
   const color = isManual ? "blue" : "teal";
 
+  const setManualValue = (value: number) => {
+    setDraggedValue(value);
+    void valueMutation
+      .mutateAsync(value)
+      .catch(() => undefined)
+      .finally(() =>
+        setDraggedValue((current) => (current === value ? null : current)),
+      );
+  };
+
   return (
-    <Stack justify="space-around">
-      <Group justify="space-around">
-        <Paper shadow="xs" radius="md" withBorder my="4" p="sm" w={rem(360)}>
-          <Stack gap="sm">
-            <Group justify="space-between" h="80">
-              <SegmentedControl
-                miw={rem(140)}
-                styles={{
-                  root: {
-                    outline: `1px solid var(--mantine-color-${color}-3)`,
-                  },
-                  label: { whiteSpace: "nowrap" },
-                }}
-                color={color}
-                orientation="vertical"
-                value={controlMode}
-                data={[
-                  { label: "Manual", value: ControlMode.manual },
-                  { label: "Automatic", value: ControlMode.automatic },
-                ]}
-                disabled={modeMutation.isPending || !canControl}
-                onChange={(mode) => modeMutation.mutate(mode as ControlMode)}
-              />
-              <Stack justify="space-around" flex={1}>
+    <div className={classes["card"]}>
+      <Stack gap="sm">
+        <div className={classes["controls"]}>
+          <StatsRing
+            value={isManual ? manualValue : output.state.automatic.value}
+            color={color}
+          />
+          <div className={classes["settings"]}>
+            <SegmentedControl
+              fullWidth
+              styles={{
+                root: { outline: `1px solid var(--mantine-color-${color}-3)` },
+                label: { paddingInline: 0 },
+              }}
+              color={color}
+              value={controlMode}
+              data={[
+                { label: "Manual", value: ControlMode.manual },
+                { label: "Automatic", value: ControlMode.automatic },
+              ]}
+              disabled={modeMutation.isPending || !canControl}
+              onChange={(mode) => modeMutation.mutate(mode as ControlMode)}
+            />
+            {conflict ? null : (
+              <div className={classes["detail"]}>
                 {isManual ? (
                   <ManualControl
                     isPwm={output.isPwm}
                     value={manualValue}
                     disabled={!canControl}
-                    onChange={(value) =>
-                      valueMutation.mutateAsync(value).catch(() => undefined)
-                    }
+                    onDrag={setDraggedValue}
+                    onChange={setManualValue}
                   />
+                ) : output.triggeredBy.length > 0 ? (
+                  <TriggeredBy automations={output.triggeredBy} />
                 ) : (
-                  <Group justify="space-around">
-                    <StatsRing
-                      value={output.state.automatic.value}
-                      color="teal"
-                    />
-                  </Group>
+                  <Text className={classes["idle"]} size="sm" c="dimmed">
+                    No active automations
+                  </Text>
                 )}
-              </Stack>
-            </Group>
-            <RequestErrorAlert
-              title="Unable to change output"
-              error={modeMutation.error ?? valueMutation.error}
-            />
-            {isManual ? null : output.activeConflict ? (
-              <ConflictAlert conflict={output.activeConflict} />
-            ) : output.state.automatic.value > 0 &&
-              output.triggeredBy.length > 0 ? (
-              <TriggeredByAlert automations={output.triggeredBy} />
-            ) : null}
-          </Stack>
-        </Paper>
-      </Group>
-    </Stack>
+              </div>
+            )}
+          </div>
+        </div>
+        <RequestErrorAlert
+          title="Unable to change output"
+          error={modeMutation.error ?? valueMutation.error}
+        />
+        {conflict ? <ConflictAlert conflict={conflict} /> : null}
+      </Stack>
+    </div>
   );
 }
 
 function ConflictAlert({ conflict }: { conflict: OutputActionConflict }) {
   return (
     <Alert color="yellow" variant="light" title="Automation conflict detected">
-      <Stack gap={4} ta="left">
+      <Stack gap="xs" ta="left">
         <Text size="sm">
           This output received conflicting{" "}
           <Text
@@ -119,11 +127,13 @@ function ConflictAlert({ conflict }: { conflict: OutputActionConflict }) {
           </Text>{" "}
           precedence requests, so no automatic action was applied.
         </Text>
-        {conflict.actions.map(({ automationId, automationName }) => (
-          <Badge key={automationId} radius="sm" color="yellow">
-            {`• ${automationName}`}
-          </Badge>
-        ))}
+        <Group gap="xs">
+          {conflict.actions.map(({ automationId, automationName }) => (
+            <Badge key={automationId} radius="sm" color="yellow">
+              {automationName}
+            </Badge>
+          ))}
+        </Group>
         <Text size="sm">
           Verify the related automations and output actions so they do not
           request different states at the same precedence.
@@ -133,23 +143,21 @@ function ConflictAlert({ conflict }: { conflict: OutputActionConflict }) {
   );
 }
 
-function TriggeredByAlert({
+function TriggeredBy({
   automations,
 }: {
   automations: OutputActionParticipant[];
 }) {
   return (
-    <Alert color="green" variant="light">
-      <Stack gap={6} ta="left">
-        <Text size="sm">Currently triggered automations:</Text>
-        <Group gap="xs" wrap="wrap">
-          {automations.map(({ automationId, automationName }) => (
-            <Badge key={automationId} color="green" radius="sm">
-              {`• ${automationName}`}
-            </Badge>
-          ))}
-        </Group>
-      </Stack>
-    </Alert>
+    <Group className={classes["triggeredBy"]} gap="xs">
+      <Text size="sm">Triggered by:</Text>
+      <Group className={classes["automations"]} gap="xs">
+        {automations.map(({ automationId, automationName }) => (
+          <Badge key={automationId} color="green" radius="sm">
+            {automationName}
+          </Badge>
+        ))}
+      </Group>
+    </Group>
   );
 }

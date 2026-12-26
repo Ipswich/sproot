@@ -1,21 +1,21 @@
 import { useQuery } from "@tanstack/react-query";
 import { Box, Text } from "@mantine/core";
 import { fetchOutputDataAsync, outputsQuery } from "../../../requests/outputs";
-import { useMemo } from "react";
+import { memo, useMemo } from "react";
 import type { Aggregate } from "../../../requests/queryTypes";
 import {
   buildChartTimeline,
   mergeDataIntoTimeline,
 } from "../../../requests/chartDataTypes";
-import { itemsInOpenZones } from "../../common/groupByDeviceZone";
+import { isLineShown } from "../../common/lineVisibility";
 import { useChartData } from "../../common/useChartData";
 import { OutputDataTransformer } from "./OutputDataTransformer";
+import { listOutputs } from "./listOutputs";
 import StatesChart from "./StatesChart";
 
 interface StatesChartContainerProps {
   chartInterval: string;
-  toggledOutputs?: string[];
-  toggledDeviceZones: string[];
+  hiddenOutputs: string[];
   customTimeRange?: { start: Date; end: Date } | null;
   aggregate: Aggregate;
   downsampleSelection: string;
@@ -23,21 +23,15 @@ interface StatesChartContainerProps {
   valueSuffix?: string;
 }
 
-export default function StatesChartContainer({
+function StatesChartContainer({
   chartInterval,
-  toggledOutputs = [],
-  toggledDeviceZones,
+  hiddenOutputs,
   customTimeRange,
   aggregate,
   downsampleSelection,
   percentile,
   valueSuffix,
 }: StatesChartContainerProps) {
-  const hiddenOutputIds = useMemo(
-    () => new Set(toggledOutputs),
-    [toggledOutputs],
-  );
-
   const loadedOutputs = useQuery({
     ...outputsQuery,
     staleTime: 60000,
@@ -47,18 +41,14 @@ export default function StatesChartContainer({
   });
 
   const outputs = useMemo(
-    () => Object.values(loadedOutputs.data ?? {}),
+    () => listOutputs(loadedOutputs.data ?? {}),
     [loadedOutputs.data],
   );
   const visibleOutputs = useMemo(
-    () =>
-      itemsInOpenZones(outputs, toggledDeviceZones).filter(
-        (output) =>
-          output.parentOutputId == null &&
-          !hiddenOutputIds.has(String(output.id)),
-      ),
-    [hiddenOutputIds, outputs, toggledDeviceZones],
+    () => outputs.filter((output) => isLineShown(output, hiddenOutputs)),
+    [hiddenOutputs, outputs],
   );
+  const allIds = useMemo(() => outputs.map(({ id }) => id), [outputs]);
   const ids = useMemo(
     () => visibleOutputs.map((output) => output.id),
     [visibleOutputs],
@@ -73,6 +63,7 @@ export default function StatesChartContainer({
       aggregate,
       percentile,
       extraRequest: {},
+      allIds,
       ids,
       enabled: loadedOutputs.isSuccess,
       fetchFn: fetchOutputDataAsync,
@@ -126,6 +117,7 @@ export default function StatesChartContainer({
         chartSeries={transformed?.chartSeries ?? []}
         chartRendering={isInitialLoading}
         showEmptyState={!isInitialLoading && !hasVisibleValues}
+        allOutputsHidden={outputs.length > 0 && visibleOutputs.length === 0}
         valueSuffix={valueSuffix ?? transformed?.units ?? "%"}
         aggregate={aggregate}
         downsample={downsample}
@@ -133,3 +125,5 @@ export default function StatesChartContainer({
     </Box>
   );
 }
+
+export default memo(StatesChartContainer);
