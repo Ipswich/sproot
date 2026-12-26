@@ -167,6 +167,7 @@ This list contains each output you have configured, zoned according to their dev
 - Virtually everything in this list is reorderable. If there's a more significant zone, or a more significant output, drag it to the top!
 - Select the eye button next to an output to hide or show its line on the chart. The one next to a zone does the same for the whole zone. Display only the data you care about!
 - To see a single line, hover over its row and select **Only**, or press and hold its name on a touch screen. Do it again to bring the others back.
+- A blue hand icon means that an output is in `Manual`, and a yellow warning icon means that automations are in [conflict](/how-to/automations#conflicts) over an output.
 - Hovering over a row or a zone highlights its lines on the chart.
 - Collapsing a zone only shortens the list. Its lines stay on the chart.
 - Output order is saved per zone, and so is the order of the zones. It's saved in your browser, so each device you use Sproot on has its own order.

@@ -1,7 +1,6 @@
 import {
   ActionIcon,
   Badge,
-  Box,
   Button,
   Collapse,
   Group,
@@ -55,6 +54,8 @@ interface ChartLineListProps<T extends ListedLine> {
   onClosedZoneIdsChange: (closedZoneIds: string[]) => void;
   onHighlight: LineHighlighter;
   renderValue: (line: T) => ReactNode;
+  /** Marks shown next to the value, also while the controls are closed. */
+  renderStatus?: (line: T) => ReactNode;
   /** Controls that open below a line when its name is pressed. */
   renderControls?: (line: T) => ReactNode;
 }
@@ -204,6 +205,7 @@ function ZoneLines<T extends ListedLine>({
   onHiddenChange,
   onHighlight,
   renderValue,
+  renderStatus,
   renderControls,
 }: ChartLineListProps<T> & { zoneId: number; zoneLines: T[] }) {
   const [orderedLines, moveLine] = useSavedOrder(
@@ -222,6 +224,7 @@ function ZoneLines<T extends ListedLine>({
             line={line}
             isShown={isShown}
             value={renderValue(line)}
+            status={renderStatus?.(line)}
             controls={renderControls?.(line)}
             isControlled={controlledId === line.id}
             onToggleControls={
@@ -246,6 +249,7 @@ function LineRow({
   line,
   isShown,
   value,
+  status,
   controls,
   isControlled,
   onToggleControls,
@@ -256,6 +260,7 @@ function LineRow({
   line: ListedLine;
   isShown: boolean;
   value: ReactNode;
+  status: ReactNode;
   controls: ReactNode;
   isControlled: boolean;
   onToggleControls: (() => void) | undefined;
@@ -314,6 +319,7 @@ function LineRow({
         >
           Only
         </Button>
+        {status}
         <Text size="sm" className={classes["value"]}>
           {value}
         </Text>
@@ -321,9 +327,7 @@ function LineRow({
       </div>
       {controls ? (
         <Fold isOpen={isControlled} keepMounted={false}>
-          <Box px="xs" pt={4} pb="sm">
-            {controls}
-          </Box>
+          <div className={classes["controls"]}>{controls}</div>
         </Fold>
       ) : null}
     </div>

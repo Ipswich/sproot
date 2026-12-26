@@ -12,6 +12,8 @@ import {
   outputZoneOrderKey,
 } from "../../utility/LocalStorageKeys";
 import { listOutputs } from "./listOutputs";
+import OutputStatus from "./OutputStatus";
+import classes from "./OutputZones.module.css";
 import StateCard from "./StateCard";
 
 interface OutputZonesProps {
@@ -49,7 +51,12 @@ function OutputZones({
         closedZoneIds={closedZoneIds}
         onClosedZoneIdsChange={onClosedZoneIdsChange}
         onHighlight={onHighlight}
-        renderValue={({ state }) => `${state[state.controlMode].value}%`}
+        renderValue={({ state }) => (
+          <span className={classes["percentage"]}>
+            {`${state[state.controlMode].value}%`}
+          </span>
+        )}
+        renderStatus={(output) => <OutputStatus output={output} />}
         renderControls={(output) => <StateCard output={output} />}
       />
     </>
