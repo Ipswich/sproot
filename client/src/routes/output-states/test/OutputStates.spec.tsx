@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   ControlMode,
@@ -183,10 +183,7 @@ describe("OutputStates", () => {
       return page;
     }
     const mode = (name: string) => screen.getByRole("radio", { name });
-    const cardSwitch = () => {
-      const panel = mode("Manual").closest<HTMLElement>(".mantine-Paper-root")!;
-      return within(panel).getByRole("switch");
-    };
+    const cardSwitch = () => screen.getByRole("switch");
 
     it("switches between manual and automatic", async () => {
       const { api, user, setOutputs } = await openFan(manual(0));
@@ -283,6 +280,24 @@ describe("OutputStates", () => {
       );
     });
 
+    it("shows the level that the slider is dragged to", async () => {
+      await openFan(manual(40, true));
+      const ring = document.querySelector(".mantine-RingProgress-label")!;
+      expect(ring).toHaveTextContent("40%");
+      fireEvent.keyDown(screen.getByRole("slider"), { key: "ArrowRight" });
+      expect(ring).toHaveTextContent("41%");
+    });
+
+    it.each([
+      [0, ".tabler-icon-power-off"],
+      [100, ".tabler-icon-power"],
+    ])("shows a power icon in place of %i%%", async (value, icon) => {
+      await openFan(automatic(value));
+      const ring = document.querySelector(".mantine-RingProgress-label")!;
+      expect(ring.querySelectorAll("svg")).toHaveLength(1);
+      expect(ring.querySelector(icon)).toBeVisible();
+    });
+
     it("shows the automatic level and what triggered it", async () => {
       await openFan(
         automatic(40, {
@@ -290,25 +305,64 @@ describe("OutputStates", () => {
         }),
       );
       expect(screen.getAllByText("40%")[0]).toBeVisible();
-      expect(screen.getByText("• Vent")).toBeVisible();
+      expect(screen.getByText("Triggered by:")).toBeVisible();
+      expect(screen.getByText("Vent")).toBeVisible();
     });
 
-    it("names the automations that conflict", async () => {
+    it("names an automation that keeps the output off", async () => {
       await openFan(
         automatic(0, {
-          activeConflict: {
-            precedence: "High",
-            actions: [
-              { automationId: 7, automationName: "Vent", value: 100 },
-              { automationId: 8, automationName: "Heat", value: 0 },
-            ],
-          },
+          triggeredBy: [{ automationId: 7, automationName: "Vent" }],
         }),
       );
+      expect(screen.getByText("Vent")).toBeVisible();
+    });
+
+    it("tells when no automation is active", async () => {
+      await openFan(automatic(0));
+      expect(screen.getByText("No active automations")).toBeVisible();
+    });
+
+    const conflict: IOutputBase["activeConflict"] = {
+      precedence: "High",
+      actions: [
+        { automationId: 7, automationName: "Vent", value: 100 },
+        { automationId: 8, automationName: "Heat", value: 0 },
+      ],
+    };
+
+    it("names the automations that conflict", async () => {
+      await openFan(automatic(0, { activeConflict: conflict }));
       const alert = screen.getByRole("alert");
       expect(alert).toHaveTextContent("High");
       expect(alert).toHaveTextContent("Vent");
       expect(alert).toHaveTextContent("Heat");
+    });
+
+    describe("while its controls are closed", () => {
+      const conflictIcon = () =>
+        screen.queryByRole("img", { name: "Automation conflict detected" });
+
+      it("marks a conflict", async () => {
+        renderPage([automatic(0, { activeConflict: conflict })]);
+        await screen.findByText("Fan");
+        expect(conflictIcon()).toBeVisible();
+        expect(conflictIcon()).toHaveTextContent("Conflict");
+        expect(screen.queryByText("Manual")).toBeNull();
+      });
+
+      it("marks an output in manual, whose conflict has no effect", async () => {
+        renderPage([{ ...manual(0), activeConflict: conflict }]);
+        expect(await screen.findByText("Manual")).toBeVisible();
+        expect(conflictIcon()).toBeNull();
+      });
+
+      it("marks nothing on an output that follows its automations", async () => {
+        renderPage([automatic(40)]);
+        await screen.findByText("Fan");
+        expect(screen.queryByText("Manual")).toBeNull();
+        expect(conflictIcon()).toBeNull();
+      });
     });
   });
 });

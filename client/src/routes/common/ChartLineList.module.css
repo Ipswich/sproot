@@ -27,6 +27,8 @@
 }
 
 .row {
+  position: relative;
+  container: line-row / inline-size;
   border-top: 1px solid var(--mantine-color-default-border);
 }
 
@@ -115,5 +117,25 @@
 @media (hover: none) {
   .only {
     display: none;
+  }
+}
+
+/* On a narrow row the name gets as much of the width as possible, to stay on one line. */
+@container line-row (max-width: 28rem) {
+  .name {
+    gap: 0.25rem;
+    padding-inline: 0;
+  }
+
+  .badge {
+    padding-inline: 0.5rem;
+    font-size: 0.75rem;
+  }
+
+  /* Covers the value while the row is hovered, instead of keeping room for itself. */
+  .only {
+    position: absolute;
+    right: 2.25rem;
+    background: var(--mantine-color-body);
   }
 }
