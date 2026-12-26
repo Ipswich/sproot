@@ -4,6 +4,7 @@ import { ReadingType, Units } from "@sproot/common/sensors/ReadingType";
 import { useLoaderData } from "react-router-dom";
 import SensorZones from "./components/SensorZones";
 import ChartQueryControls from "../common/ChartQueryControls";
+import ChartWithLineList from "../common/ChartWithLineList";
 import { useChartQuerySettings } from "../common/useChartQuerySettings";
 import { useStoredNames, useStoredValue } from "../common/useStoredValue";
 import ReadingsChartContainer from "./components/ReadingsChartContainer";
@@ -24,9 +25,6 @@ export default function SensorData() {
   const [showReferenceLines, setShowReferenceLines] = useStoredValue(
     `${readingTypeString}-showReferenceLines`,
     (stored) => stored !== "false",
-  );
-  const [hiddenSensors, setHiddenSensors] = useStoredNames(
-    sensorsToggledKey(readingTypeString),
   );
   const [closedZoneIds, setClosedZoneIds] = useStoredNames(
     sensorToggledDeviceZonesKey(readingTypeString),
@@ -76,25 +74,29 @@ export default function SensorData() {
             </Button>
           </Flex>
         </Group>
-        <ReadingsChartContainer
-          {...chartSettings}
-          readingType={readingTypeString}
-          toggledSensors={hiddenSensors}
-          toggledDeviceZones={closedZoneIds}
-          useAlternateUnits={useAlternateUnits}
-          showReferenceLines={showReferenceLines}
-          onToggleReferenceLines={(value) =>
-            startTransition(() => setShowReferenceLines(value))
-          }
-        />
-        <ChartQueryControls {...controlProps} />
-        <SensorZones
-          readingType={readingTypeString as ReadingType}
-          hiddenSensors={hiddenSensors}
-          onHiddenSensorsChange={setHiddenSensors}
-          closedZoneIds={closedZoneIds}
-          onClosedZoneIdsChange={setClosedZoneIds}
-          useAlternateUnits={useAlternateUnits}
+        <ChartWithLineList
+          hiddenKey={sensorsToggledKey(readingTypeString)}
+          renderChart={(hidden) => (
+            <ReadingsChartContainer
+              {...chartSettings}
+              readingType={readingTypeString}
+              hiddenSensors={hidden}
+              useAlternateUnits={useAlternateUnits}
+              showReferenceLines={showReferenceLines}
+            />
+          )}
+          controls={<ChartQueryControls {...controlProps} />}
+          renderList={({ hidden, onHiddenChange, onHighlight }) => (
+            <SensorZones
+              readingType={readingTypeString as ReadingType}
+              hiddenSensors={hidden}
+              onHiddenSensorsChange={onHiddenChange}
+              closedZoneIds={closedZoneIds}
+              onClosedZoneIdsChange={setClosedZoneIds}
+              onHighlight={onHighlight}
+              useAlternateUnits={useAlternateUnits}
+            />
+          )}
         />
       </Paper>
     </Box>

@@ -10,7 +10,7 @@ vi.mock("@mantine/charts", () => ({ LineChart: lineChart }));
 
 const DATA = {
   dataSeries: [{ name: "a", Pump: 1 }, { name: "b" }, { name: "c", Pump: 3 }],
-  chartSeries: [{ name: "Pump", color: "teal" }],
+  chartSeries: [{ id: 1, name: "Pump", color: "teal" }],
   chartRendering: false,
 };
 

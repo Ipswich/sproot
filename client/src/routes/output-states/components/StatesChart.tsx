@@ -7,18 +7,27 @@ import {
   formatTickValue,
 } from "@sproot/common/utility/DisplayFormats";
 import { useMemo } from "react";
-import { DataSeries, ChartSeries } from "../../../requests/chartDataTypes";
+import {
+  ChartSeries,
+  DataPoint,
+  DataSeries,
+} from "../../../requests/chartDataTypes";
 import {
   getDownsampleMinutes,
   Aggregate,
   isUnitlessAggregate,
 } from "../../../requests/queryTypes";
+import ActiveDot from "../../common/ActiveDot";
+import { CHART_HEIGHT } from "../../common/chartHeight";
+import { lineStyle } from "../../common/lineHighlight";
+import { smoothSteps } from "./smoothSteps";
 
 export interface StatesChartProps {
   dataSeries: DataSeries;
   chartSeries: ChartSeries[];
   chartRendering: boolean;
   showEmptyState?: boolean;
+  allOutputsHidden?: boolean;
   valueSuffix?: string;
   aggregate?: Aggregate;
   downsample?: string;
@@ -29,17 +38,24 @@ export default function StatesChart({
   chartSeries,
   chartRendering,
   showEmptyState,
+  allOutputsHidden,
   valueSuffix = "%",
   aggregate,
   downsample,
 }: StatesChartProps) {
   const data = useMemo(
     () =>
-      dataSeries.map((dataPoint) => {
+      (isPercentage(aggregate)
+        ? smoothSteps(
+            dataSeries,
+            chartSeries.map(({ name }) => name),
+          )
+        : dataSeries
+      ).map((dataPoint) => {
         const { units: _, ...rest } = dataPoint;
         return rest;
       }),
-    [dataSeries],
+    [aggregate, chartSeries, dataSeries],
   );
   const isMobile = useMediaQuery("(max-width: 768px)");
 
@@ -61,12 +77,16 @@ export default function StatesChart({
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            height: 300,
+            height: CHART_HEIGHT,
             borderRadius: 8,
           }}
         >
           {!chartRendering ? (
-            <Text c="dimmed">No data found for this interval</Text>
+            <Text c="dimmed">
+              {allOutputsHidden
+                ? "No outputs selected"
+                : "No data found for this interval"}
+            </Text>
           ) : null}
         </div>
       ) : (
@@ -78,13 +98,12 @@ export default function StatesChart({
               return (
                 <ChartTooltip
                   label={String(props.label ?? "")}
-                  payload={
-                    (props.payload || []) as unknown as {
-                      name: string;
-                      color: string;
-                      value: string;
-                    }[]
-                  }
+                  payload={withRecordedValues(
+                    (props.payload || []) as unknown as TooltipItem[],
+                    dataSeries.find(
+                      (point) => point.rawTimestamp === rawTimestamp,
+                    ),
+                  )}
                   valueSuffix={valueSuffix}
                   aggregate={aggregate}
                   downsample={downsample ?? undefined}
@@ -98,9 +117,12 @@ export default function StatesChart({
           ml={-28}
           curveType="linear"
           connectNulls={false}
-          h={300}
+          h={CHART_HEIGHT}
           withDots={false}
-          lineProps={{ activeDot: <ActiveDot /> }}
+          lineProps={({ name }) => ({
+            activeDot: <ActiveDot />,
+            style: lineStyle(chartSeries, name),
+          })}
           data={data}
           withLegend={false}
           withXAxis
@@ -125,9 +147,31 @@ export default function StatesChart({
   );
 }
 
+/** Whether the values are levels of the outputs, rather than calculated from them. */
+function isPercentage(aggregate: Aggregate = "avg") {
+  return !isUnitlessAggregate(aggregate) && aggregate !== "stddev";
+}
+
+interface TooltipItem {
+  name: string;
+  color: string;
+  value: string;
+}
+
+/** The items of the tooltip with the values as recorded, instead of the smoothed ones of the lines. */
+function withRecordedValues(
+  items: TooltipItem[],
+  recorded: DataPoint | undefined,
+): TooltipItem[] {
+  return items.map((item) => ({
+    ...item,
+    value: String(recorded?.[item.name] ?? item.value),
+  }));
+}
+
 interface ChartTooltipProps {
   label: string;
-  payload: { name: string; color: string; value: string }[] | undefined;
+  payload: TooltipItem[] | undefined;
   valueSuffix: string;
   aggregate?: Aggregate | undefined;
   downsample: string | undefined;
@@ -165,17 +209,4 @@ function ChartTooltip({
       ))}
     </Paper>
   );
-}
-
-interface ActiveDotProps {
-  cx?: number;
-  cy?: number | null;
-  fill?: string;
-}
-
-function ActiveDot(props: ActiveDotProps) {
-  if (props.cy == null || props.cy < 0 || props.cy > 300) {
-    return null;
-  }
-  return <circle cx={props.cx} cy={props.cy} r={5} fill={props.fill} />;
 }

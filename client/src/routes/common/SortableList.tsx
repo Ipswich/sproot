@@ -9,7 +9,7 @@ import {
 import {
   SortableContext,
   sortableKeyboardCoordinates,
-  verticalListSortingStrategy,
+  rectSortingStrategy,
 } from "@dnd-kit/sortable";
 import type { ReactNode } from "react";
 
@@ -19,7 +19,7 @@ interface SortableListProps {
   children: ReactNode;
 }
 
-/** Lets its children, which use `useSortableItem`, be dragged into another order. */
+/** Lets its children, which use `useSortableItem` and may be in several columns, be dragged into another order. */
 export default function SortableList({
   ids,
   onMove,
@@ -41,7 +41,7 @@ export default function SortableList({
         }
       }}
     >
-      <SortableContext items={ids} strategy={verticalListSortingStrategy}>
+      <SortableContext items={ids} strategy={rectSortingStrategy}>
         {children}
       </SortableContext>
     </DndContext>

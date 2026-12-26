@@ -15,6 +15,7 @@ export type DataPoint = {
 export type DataSeries = DataPoint[];
 
 export type ChartSeries = {
+  id: number;
   name: string;
   color: string;
 };
