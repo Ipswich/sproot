@@ -111,6 +111,7 @@ export default function ReadingsChart({
             mt={12}
             ml={-28}
             curveType="linear"
+            connectNulls={false}
             h={300}
             data={data}
             withLegend={false}

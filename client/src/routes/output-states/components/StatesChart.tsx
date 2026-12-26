@@ -97,6 +97,7 @@ export default function StatesChart({
           mt={12}
           ml={-28}
           curveType="linear"
+          connectNulls={false}
           h={300}
           withDots={false}
           lineProps={{ activeDot: <ActiveDot /> }}
