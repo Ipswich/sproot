@@ -33,6 +33,9 @@ services:
     volumes:
       - /run/udev:/run/udev:ro
       - /sys:/sys
+      # Docker does not copy the vidbuf_cached symlink into a container, and Picamera2 uses it to pick
+      # the heap for frame buffers: system memory on a Pi 5, CMA on earlier boards.
+      - /dev/dma_heap:/dev/dma_heap
     network_mode: "host"
     privileged: true
     expose:
