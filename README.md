@@ -1,16 +1,58 @@
 # Sproot
 
-Sproot is a Raspberry Pi-based greenhouse controller and monitoring system with an eye towards extensibility and ease of maintenance. By utilizing 3D printed parts, easy to acquire electronics, and flexible software, Sproot aims to be a comprehensive approach to hands-off environmental regulation.
+Sproot monitors and automates an indoor garden or greenhouse from a Raspberry Pi. It reads sensors, controls lights, fans and anything else with a plug or a wire, and puts it all in a web app that works on your phone.
+
+It's built from easy to acquire electronics, 3D printed parts, and software designed to be extended and maintained.
+
 <div>
-<img width="24%" alt="Sproot Sensor Data" src="docs/static/img/SensorData.png">
-<img width="24%" alt="Sproot Output States" src="docs/static/img/OutputStates.png">
-<img width="24%" alt="Sproot Automations" src="docs/static/img/Automations.png">
-<img width="24%" alt="Sproot Sensor Configuration" src="docs/static/img/SensorSettings.png">
+<img width="24%" alt="Charts of temperature readings from several sensors" src="docs/static/img/SensorData.png">
+<img width="24%" alt="Output states over time" src="docs/static/img/OutputStates.png">
+<img width="24%" alt="List of automations" src="docs/static/img/Automations.png">
+<img width="24%" alt="Live camera view of a potted plant" src="docs/static/img/LiveView.png">
 </div>
 
+## Features
 
-## Running for Production 
-Grab the `docker-compose.yaml` file (or clone the repo), and run `sudo docker compose [--profile camera] up -d` . Images exist for `linux/amd64` and `linux/arm64`.
+- **Sensors:** temperature, humidity, pressure and soil moisture, with history and charts
+- **Automations:** control outputs based on sensor readings, time of day, sunrise and sunset, or other outputs
+- **Subcontrollers:** add ESP32 boards over Wi-Fi to reach plants away from the Raspberry Pi
+- **Camera:** live view and timelapses
+- **Notifications:** in the app, or by phone, chat, email or SMS
+- **Journals and backups:** keep notes on what you grow, and scheduled copies of your data
+
+The [documentation](docs/docs/home.md) covers each of these, and is also served by the app itself at `/docs`.
+
+## How it works
+
+```mermaid
+flowchart LR
+  app["Web app<br>React"] --> gateway["Gateway<br>nginx"]
+  gateway --> server["Server<br>Node.js, Express"]
+  server --> db[("PostgreSQL<br>TimescaleDB")]
+  server --> pi["Sensors and outputs<br>on the Raspberry Pi"]
+  server <-->|encrypted WebSocket| esp["ESP32 subcontrollers<br>C++"]
+  server --> camera["Camera service<br>Python, FastAPI"]
+```
+
+The server reads sensors, runs automations and sets outputs. Each ESP32 has its own key, and only talks to Sproot over an encrypted connection. The server, camera and gateway can also send OpenTelemetry data to a collector of your choice.
+
+## Quick start
+
+You'll need Docker on a 64-bit Raspberry Pi. To try Sproot without any hardware, a regular Linux computer works too: images exist for `linux/arm64` and `linux/amd64`, and Sproot runs fine without sensors attached.
+
+1. Download [`docker-compose.yaml`](docker-compose.yaml), or clone the repo.
+2. Change the passwords and keys at the top of the file. Logins are off by default, so anyone on your network can use Sproot until you [turn them on](docs/docs/getting-started/setup.md#authentication).
+3. Start it:
+
+   ```
+   sudo docker compose up -d
+   ```
+
+   Add `--profile camera` before `up` if you have a Raspberry Pi camera.
+
+4. Open `http://<your-pi's-address>` in a browser.
+
+See [Setup](docs/docs/getting-started/setup.md) for the details.
 
 ### Building locally
 If you'd rather build the project yourself, clone the repo and edit the relevant lines in the `docker-compose.yaml` file and run `docker compose build [server | client]` from the root of the project.
@@ -107,7 +149,7 @@ Foremost, I'd like to note that my implementation is soldered. This can still be
 
 The parts used in my implementation of Sproot are fairly common and easily acquired. I've ordered everything off of Amazon, but you could likely just as easily source things from Digikey, Mouser, or any other electronics supply store. Any links to parts are intended to be used as reference; however, for the most part, these are the parts I used (I tend to order plenty of replacements).
 
-Lastly, this section is scoped for a basic "preconfigured" option, though you should be able to extrapolate from the [circuitry](/schematics//Sproot%20Circuit.pdf) fairly easily if you want to expand on what's here.
+Lastly, this section is scoped for a basic "preconfigured" option, though you should be able to extrapolate from the [circuitry](/schematics/Sproot%20Circuit.pdf) fairly easily if you want to expand on what's here.
 I'm no electrical engineer, so sort of a "take it as a starting point" plan.
 
 #### Raspberry Pi
@@ -138,4 +180,4 @@ You need one. I've been using a Raspberry Pi 3B+, but there's no reason this cou
 * [BME280](https://www.amazon.com/dp/B07KR24P6P)
 * [DS18B20](https://www.amazon.com/dp/B08W27W7LJ)
 * [ADS1115](https://www.amazon.com/dp/B0DP43DDZG)
-* [Capacitive Moisture Sensors](www.amazon.com/dp/B094J8XD83)
+* [Capacitive Moisture Sensors](https://www.amazon.com/dp/B094J8XD83)

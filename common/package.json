@@ -15,7 +15,7 @@
     "test": "mocha -r ts-node/register --colors './src/**/*.spec.ts'"
   },
   "author": "Ben Steele",
-  "license": "ISC",
+  "license": "GPL-3.0-only",
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@istanbuljs/nyc-config-typescript": "^1.0.2",
