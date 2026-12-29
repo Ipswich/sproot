@@ -9,6 +9,9 @@ export const CRON = {
   DAILY_AT_MIDNIGHT: "0 0 0 * * *",
 };
 
+/** Must match the schedule of the database update job. */
+export const OUTPUT_HISTORY_INTERVAL_MINUTES = 1;
+
 // Cache Constants
 export const INITIAL_CACHE_LOOKBACK = 30;
 export const MAX_CACHE_SIZE = 30;

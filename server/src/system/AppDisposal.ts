@@ -28,6 +28,7 @@ async function disposeOnceAsync(app: Express): Promise<void> {
   app.get(DI_KEYS.MdnsService)?.[Symbol.dispose]();
   await app.get(DI_KEYS.DatabaseUpdateCronJob)?.stop();
   await app.get(DI_KEYS.AutomationsCronJob)?.stop();
+  await app.get(DI_KEYS.PowerReadingsCronJob)?.stop();
   await app.get(DI_KEYS.BackupCronJob)?.stop();
   await app.get(DI_KEYS.HistoryPurgeCronJob)?.stop();
   await app.get(DI_KEYS.CameraMaintenanceCronJob)?.stop();

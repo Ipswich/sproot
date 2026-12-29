@@ -83,6 +83,18 @@ export function createDatabaseUpdateCronJob(
   });
 }
 
+/** Every 10 seconds, away from the readings write at second 0. */
+const POWER_READINGS_SCHEDULE = "4/10 * * * * *";
+
+export function createPowerReadingsCronJob(outputList: OutputList, logger: winston.Logger) {
+  return createTracedCronJob(logger, {
+    job: "power-readings",
+    label: "Power readings",
+    schedule: POWER_READINGS_SCHEDULE,
+    runAsync: () => outputList.updatePowerAsync(),
+  });
+}
+
 export function createBackupCronJob(
   systemRepository: ISystemRepository,
   settingsRepository: ISettingsRepository,

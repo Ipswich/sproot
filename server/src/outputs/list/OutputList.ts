@@ -382,9 +382,28 @@ class OutputList implements AsyncDisposable {
   }
 
   async updateDataStoresAsync(): Promise<void> {
+    // A group sums its children's minutes, so all of them end before any is stored.
+    for (const output of Object.values(this.#outputs)) {
+      output.closePowerMinute();
+    }
     await settleAllAsync(
       Object.values(this.#outputs).map((output) => output.updateDataStoresAsync()),
       "Could not save the state of every output",
+    );
+  }
+
+  async updatePowerAsync(): Promise<void> {
+    const outputsByAddress: Record<string, OutputBase[]> = {};
+    for (const output of Object.values(this.#outputs)) {
+      (outputsByAddress[output.address] ??= []).push(output);
+    }
+    await settleAllAsync(
+      Object.values(outputsByAddress).map(async (outputs) => {
+        for (const output of outputs) {
+          await output.updatePowerAsync();
+        }
+      }),
+      "Could not read the power of every output",
     );
   }
 

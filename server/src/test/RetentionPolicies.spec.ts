@@ -8,7 +8,15 @@ import { RetentionRepository } from "../database/repositories/retention/Retentio
 import { SettingsRepository } from "../database/settings/SettingsRepository";
 
 const SENSOR_TABLES = ["sensor_data", "sensor_data_5m", "sensor_data_1h", "sensor_data_1d"];
-const OUTPUT_TABLES = ["output_data", "output_data_5m", "output_data_1h", "output_data_1d"];
+const OUTPUT_TABLES = [
+  "output_data",
+  "output_data_5m",
+  "output_data_1h",
+  "output_data_1d",
+  "output_power_5m",
+  "output_power_1h",
+  "output_power_1d",
+];
 
 type RetentionKey = "sensors.data_retention" | "outputs.data_retention";
 

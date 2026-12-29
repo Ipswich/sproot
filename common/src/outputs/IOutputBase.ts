@@ -25,7 +25,21 @@ interface IOutputBase {
   actionWarnings: OutputActionWarning[];
   activeConflict: OutputActionConflict | null;
   triggeredBy: OutputActionParticipant[];
+  /** Null when the output has no meter. With a meter but no current reading, its values are null. */
+  power: OutputPower | null;
 }
+
+type OutputPowerValues = {
+  watts: number | null;
+  volts: number | null;
+  amps: number | null;
+};
+
+type OutputPower = OutputPowerValues & {
+  /** True when a group's watts leave out children that have no meter. */
+  isPartial: boolean;
+  logTime: string | null;
+};
 
 type IOutputState = {
   manual: SDBOutputState;
@@ -60,4 +74,6 @@ export type {
   OutputActionConflict,
   OutputActionParticipant,
   OutputActionWarning,
+  OutputPower,
+  OutputPowerValues,
 };

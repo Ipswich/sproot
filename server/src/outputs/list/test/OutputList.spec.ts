@@ -597,4 +597,82 @@ describe("OutputList.ts tests", function () {
       assert.isTrue(workingUpdate.calledOnce);
     });
   });
+
+  it("ends every output's power minute before it stores any of them", async function () {
+    sinon
+      .stub(mockOutputsRepo, "getAllAsync")
+      .resolves([
+        { id: 1, model: Models.PCA9685, address: "0x40", name: "one", pin: "0" } as SDBOutput,
+        { id: 2, model: Models.PCA9685, address: "0x40", name: "two", pin: "1" } as SDBOutput,
+      ]);
+    const logger = winston.createLogger({ silent: true });
+    await using outputList = await OutputList.createInstanceAsync(
+      new MemoryEventBus(logger),
+      mockOutputsRepo,
+      mockOutputActionsRepo,
+      mockSubcontrollersRepo,
+      sinon.createStubInstance(ESP32ConnectionRegistry),
+      5,
+      5,
+      5,
+      logger,
+    );
+    const calls: string[] = [];
+    for (const output of Object.values(outputList.outputs)) {
+      sinon.stub(output, "closePowerMinute").callsFake(() => void calls.push("close"));
+      sinon.stub(output, "updateDataStoresAsync").callsFake(async () => void calls.push("store"));
+    }
+
+    await outputList.updateDataStoresAsync();
+
+    assert.deepEqual(calls, ["close", "close", "store", "store"]);
+  });
+
+  describe("updatePowerAsync", function () {
+    it("reads outputs at one address in turn, and other addresses despite a failure", async function () {
+      const esp32Connections = sinon.createStubInstance(ESP32ConnectionRegistry);
+      sinon
+        .stub(mockOutputsRepo, "getAllAsync")
+        .resolves([
+          { id: 1, model: Models.PCA9685, address: "0x40", name: "one", pin: "0" } as SDBOutput,
+          { id: 2, model: Models.PCA9685, address: "0x40", name: "two", pin: "1" } as SDBOutput,
+          { id: 3, model: Models.PCA9685, address: "0x41", name: "three", pin: "0" } as SDBOutput,
+        ]);
+      const logger = winston.createLogger({ silent: true });
+      await using outputList = await OutputList.createInstanceAsync(
+        new MemoryEventBus(logger),
+        mockOutputsRepo,
+        mockOutputActionsRepo,
+        mockSubcontrollersRepo,
+        esp32Connections,
+        5,
+        5,
+        5,
+        logger,
+      );
+      let finishFirst!: () => void;
+      sinon.stub(outputList.outputs["1"]!, "updatePowerAsync").returns(
+        new Promise<void>((resolve) => {
+          finishFirst = resolve;
+        }),
+      );
+      const second = sinon.stub(outputList.outputs["2"]!, "updatePowerAsync").resolves();
+      const failure = new Error("read failed");
+      const third = sinon.stub(outputList.outputs["3"]!, "updatePowerAsync").rejects(failure);
+
+      const update = outputList.updatePowerAsync().then(
+        () => undefined,
+        (error: unknown) => error,
+      );
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.isTrue(third.calledOnce);
+      assert.isTrue(second.notCalled);
+      finishFirst();
+      const thrown = await update;
+
+      assert.isTrue(second.calledOnce);
+      assert.instanceOf(thrown, Error);
+      assert.equal((thrown as Error).cause, failure);
+    });
+  });
 });

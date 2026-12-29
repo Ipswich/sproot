@@ -2,8 +2,14 @@ import type { IOutputsRepository } from "../../database/repositories/outputs/IOu
 import type { IOutputActionsRepository } from "../../database/repositories/automations/actions/IOutputActionsRepository";
 import { SDBOutput } from "@sproot/common/database/SDBOutput";
 import { SDBOutputState } from "@sproot/common/database/SDBOutputState";
-import { IOutputBase, ControlMode } from "@sproot/common/outputs/IOutputBase";
+import {
+  IOutputBase,
+  ControlMode,
+  OutputPower,
+  OutputPowerValues,
+} from "@sproot/common/outputs/IOutputBase";
 import { OutputCache } from "./OutputCache";
+import { NO_POWER_VALUES } from "./PowerReadings";
 import winston from "winston";
 import { OutputState } from "./OutputState";
 import { OutputActionManager } from "../../automation/outputs/OutputActionManager";
@@ -111,6 +117,14 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
     return this.#actionManager?.triggeredBy ?? [];
   }
 
+  get power(): OutputPower | null {
+    return null;
+  }
+
+  get minutePower(): OutputPowerValues {
+    return NO_POWER_VALUES;
+  }
+
   get outputData(): IOutputBase {
     const {
       id,
@@ -147,6 +161,7 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
       actionWarnings: this.actionWarnings,
       activeConflict: this.activeConflict,
       triggeredBy: this.triggeredBy,
+      power: this.power,
     };
   }
 
@@ -155,6 +170,10 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
    * (respecting the current ControlMode).
    */
   abstract executeStateAsync(forceExecution?: boolean): Promise<void>;
+
+  async updatePowerAsync(): Promise<void> {}
+
+  closePowerMinute(): void {}
 
   /**
    * Dispose of the output, cleaning up event listeners.
@@ -244,7 +263,7 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
     this.addCurrentStateToCache();
 
     try {
-      await this.state.addCurrentStateToDatabaseAsync();
+      await this.state.addCurrentStateToDatabaseAsync(this.minutePower);
     } catch (error) {
       this.logger.error("Error adding state to database for output", {
         ...this.logFields,

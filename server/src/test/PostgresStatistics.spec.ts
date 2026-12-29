@@ -6,12 +6,15 @@ import { DI_KEYS } from "../utils/DependencyInjectionConstants";
 import { SystemRepository } from "../database/repositories/system/SystemRepository";
 
 const LIMITED_ROLE = `sproot_statistics_${process.pid}`;
-const HISTORY_TABLES = ["sensor_data", "output_data"].flatMap((table) => [
-  table,
-  `${table}_5m`,
-  `${table}_1h`,
-  `${table}_1d`,
-]);
+const HISTORY_TABLES = [
+  "sensor_data",
+  "output_data",
+  ...["sensor_data", "output_data", "output_power"].flatMap((name) => [
+    `${name}_5m`,
+    `${name}_1h`,
+    `${name}_1d`,
+  ]),
+];
 
 describe("Postgres statistics", function () {
   this.timeout(20000);

@@ -42,6 +42,7 @@ describe("AppDisposal", () => {
     const cronJobs = [
       DI_KEYS.DatabaseUpdateCronJob,
       DI_KEYS.AutomationsCronJob,
+      DI_KEYS.PowerReadingsCronJob,
       DI_KEYS.BackupCronJob,
       DI_KEYS.HistoryPurgeCronJob,
       DI_KEYS.CameraMaintenanceCronJob,

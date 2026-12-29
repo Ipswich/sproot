@@ -32,6 +32,30 @@ export const MAX_LIMIT = 10000;
 export const MAX_ARRAY_SIZE = 1000;
 export const DEFAULT_AGGREGATES: Aggregate[] = ["avg", "min", "max"];
 
+export const VALID_OUTPUT_METRICS = ["value", "watts", "volts", "amps", "energy"] as const;
+export type OutputMetric = (typeof VALID_OUTPUT_METRICS)[number];
+export type OutputPowerMetric = Exclude<OutputMetric, "value">;
+
+export const OUTPUT_METRIC_UNITS: Record<OutputMetric, string> = {
+  value: "%",
+  watts: "W",
+  volts: "V",
+  amps: "A",
+  energy: "kWh",
+};
+
+const OUTPUT_METRIC_AGGREGATES: Record<OutputMetric, readonly Aggregate[]> = {
+  value: VALID_AGGREGATES,
+  watts: ["min", "max", "avg", "count"],
+  volts: ["min", "max", "avg", "count"],
+  amps: ["min", "max", "avg", "count"],
+  energy: ["sum"],
+};
+
+export function getDefaultOutputAggregates(metric: OutputMetric = "value"): Aggregate[] {
+  return metric === "energy" ? ["sum"] : [...DEFAULT_AGGREGATES];
+}
+
 // ---------------------------------------------------------------------------
 // Table name mappings for TimescaleDB continuous aggregates
 // ---------------------------------------------------------------------------
@@ -46,6 +70,12 @@ export const OUTPUT_AGGREGATE_TABLES: Record<string, string> = {
   "5m": "output_data_5m",
   "1h": "output_data_1h",
   "1d": "output_data_1d",
+};
+
+export const OUTPUT_POWER_AGGREGATE_TABLES: Record<string, string> = {
+  "5m": "output_power_5m",
+  "1h": "output_power_1h",
+  "1d": "output_power_1d",
 };
 
 export const BUCKET_MINUTES_TO_SENSOR_TABLE: Record<number, string> = {
@@ -83,6 +113,7 @@ export interface SensorDataQueryRequest extends DataQueryRequestBase {
 
 export interface OutputDataQueryRequest extends DataQueryRequestBase {
   id: number;
+  metric?: OutputMetric;
   aggregates?: Aggregate[];
   percentile?: number; // 0-1, default 0.5
 }
@@ -364,6 +395,31 @@ function validateAggregates(
   return { valid: true };
 }
 
+function validateMetric(
+  metric: unknown,
+  aggregates: unknown,
+): { valid: true } | { valid: false; errors: string[] } {
+  if (metric === undefined) {
+    return { valid: true };
+  }
+  if (!VALID_OUTPUT_METRICS.includes(metric as OutputMetric)) {
+    return { valid: false, errors: [`metric must be one of: ${VALID_OUTPUT_METRICS.join(", ")}`] };
+  }
+  const allowed = OUTPUT_METRIC_AGGREGATES[metric as OutputMetric];
+  if (
+    Array.isArray(aggregates) &&
+    aggregates.some(
+      (aggregate) => VALID_AGGREGATES.includes(aggregate) && !allowed.includes(aggregate),
+    )
+  ) {
+    return {
+      valid: false,
+      errors: [`aggregates for ${String(metric)} must be among: ${allowed.join(", ")}`],
+    };
+  }
+  return { valid: true };
+}
+
 function validateReadingTypes(
   readingTypes: unknown,
 ): { valid: true } | { valid: false; errors: string[] } {
@@ -421,7 +477,8 @@ type ValidationField =
   | { name: "id"; required: true }
   | { name: "readingTypes"; required: false; arraySizeValidator?: true }
   | { name: "aggregates"; required: false }
-  | { name: "percentile"; required: false };
+  | { name: "percentile"; required: false }
+  | { name: "metric"; required: false };
 
 function runValidationChecks(req: Record<string, unknown>, fields: ValidationField[]): string[] {
   const errors: string[] = [];
@@ -472,6 +529,11 @@ function runValidationChecks(req: Record<string, unknown>, fields: ValidationFie
         if (!result.valid) errors.push(...result.errors);
         break;
       }
+      case "metric": {
+        const result = validateMetric(req["metric"], req["aggregates"]);
+        if (!result.valid) errors.push(...result.errors);
+        break;
+      }
     }
   }
 
@@ -490,6 +552,7 @@ function buildValidationData(
   aggregates: Aggregate[];
   percentile: number;
   readingTypes?: string[];
+  metric?: OutputMetric;
 } {
   const data: {
     timeRange: { start: string; end: string };
@@ -500,13 +563,16 @@ function buildValidationData(
     aggregates: Aggregate[];
     percentile: number;
     readingTypes?: string[];
+    metric?: OutputMetric;
   } = {
     timeRange: req["timeRange"] as { start: string; end: string },
     downsample: req["downsample"] as Downsample | undefined,
     cursor: req["cursor"] as string | undefined,
     limit: (req["limit"] as number) ?? DEFAULT_LIMIT,
     id: req["id"] as number,
-    aggregates: (req["aggregates"] as Aggregate[] | undefined) ?? [...DEFAULT_AGGREGATES],
+    aggregates:
+      (req["aggregates"] as Aggregate[] | undefined) ??
+      getDefaultOutputAggregates(req["metric"] as OutputMetric | undefined),
     percentile: (req["percentile"] as number) ?? 0.5,
   };
 
@@ -515,6 +581,9 @@ function buildValidationData(
     if (rt !== undefined) {
       data.readingTypes = rt;
     }
+  }
+  if (req["metric"] !== undefined) {
+    data.metric = req["metric"] as OutputMetric;
   }
 
   return data;
@@ -551,7 +620,16 @@ const SENSOR_VALIDATOR_CONFIG: ValidatorConfig = {
 };
 
 const OUTPUT_VALIDATOR_CONFIG: ValidatorConfig = {
-  allowedFields: ["timeRange", "downsample", "cursor", "limit", "id", "aggregates", "percentile"],
+  allowedFields: [
+    "timeRange",
+    "downsample",
+    "cursor",
+    "limit",
+    "id",
+    "aggregates",
+    "percentile",
+    "metric",
+  ],
   validationFields: [
     { name: "timeRange", required: true },
     { name: "downsample", required: false },
@@ -560,6 +638,7 @@ const OUTPUT_VALIDATOR_CONFIG: ValidatorConfig = {
     { name: "id", required: true },
     { name: "aggregates", required: false },
     { name: "percentile", required: false },
+    { name: "metric", required: false },
   ],
   castType: "output",
 };

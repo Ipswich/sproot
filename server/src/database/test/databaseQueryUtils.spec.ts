@@ -257,6 +257,11 @@ describe("extractRowAggregates", () => {
     assert.strictEqual(v["stddev"], null);
   });
 
+  it("should prefer the row's own sum over one from avg and count", () => {
+    const row = { bucket: "2024-01-01", average_value: 1, sample_count: 60, sum_value: "0.25" };
+    assert.strictEqual(extractRowAggregates(row, ["sum"], "_value")["sum"], 0.25);
+  });
+
   it("should return null for sum when avg or count is NaN", () => {
     const row = {
       bucket: "2024-01-15T10:00:00.000Z",

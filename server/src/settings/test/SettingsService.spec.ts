@@ -157,7 +157,15 @@ describe("SettingsService", () => {
 
       assert.isTrue(
         transactionRetention.replaceRetentionPoliciesAsync.calledOnceWithExactly(
-          ["output_data", "output_data_5m", "output_data_1h", "output_data_1d"],
+          [
+            "output_data",
+            "output_data_5m",
+            "output_data_1h",
+            "output_data_1d",
+            "output_power_5m",
+            "output_power_1h",
+            "output_power_1d",
+          ],
           null,
         ),
       );

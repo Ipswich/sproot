@@ -1,6 +1,6 @@
 import { SDBOutput } from "@sproot/common/database/SDBOutput";
 import { SDBOutputState } from "@sproot/common/database/SDBOutputState";
-import { IOutputBase, ControlMode } from "@sproot/common/outputs/IOutputBase";
+import { IOutputBase, ControlMode, OutputPowerValues } from "@sproot/common/outputs/IOutputBase";
 import { OutputDataQueryRequest, OutputDataQueryResponse } from "@sproot/api/v2/QueryTypes";
 
 export interface IOutputsRepository {
@@ -15,11 +15,13 @@ export interface IOutputsRepository {
     controlMode: ControlMode;
   }): Promise<void>;
   getLastOutputStateAsync(outputId: number): Promise<SDBOutputState[]>;
-  addOutputStateAsync(output: {
-    id: number;
-    value: number;
-    controlMode: ControlMode;
-  }): Promise<void>;
+  addOutputStateAsync(
+    output: {
+      id: number;
+      value: number;
+      controlMode: ControlMode;
+    } & Partial<OutputPowerValues>,
+  ): Promise<void>;
   getOutputStatesAsync(
     output: IOutputBase | { id: number },
     since: Date,

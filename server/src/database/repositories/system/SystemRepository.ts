@@ -1,4 +1,8 @@
-import { OUTPUT_AGGREGATE_TABLES, SENSOR_AGGREGATE_TABLES } from "@sproot/common/api/v2/QueryTypes";
+import {
+  OUTPUT_AGGREGATE_TABLES,
+  OUTPUT_POWER_AGGREGATE_TABLES,
+  SENSOR_AGGREGATE_TABLES,
+} from "@sproot/common/api/v2/QueryTypes";
 import type {
   DatabaseJobRuns,
   ISystemRepository,
@@ -347,6 +351,10 @@ export class SystemRepository extends BaseKnexRepository implements ISystemRepos
         rawTable: "sensor_data",
       })),
       ...Object.entries(OUTPUT_AGGREGATE_TABLES).map(([, name]) => ({
+        name,
+        rawTable: "output_data",
+      })),
+      ...Object.values(OUTPUT_POWER_AGGREGATE_TABLES).map((name) => ({
         name,
         rawTable: "output_data",
       })),
