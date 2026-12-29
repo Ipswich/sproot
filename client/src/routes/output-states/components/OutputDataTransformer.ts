@@ -25,7 +25,7 @@ export interface TransformedOutputData {
 export const OutputDataTransformer = {
   transform(
     mergedData: MergedChartData | null,
-    outputs: IOutputBase[],
+    outputs: Pick<IOutputBase, "id" | "name" | "color">[],
     aggregate: Aggregate,
   ): TransformedOutputData | null {
     if (

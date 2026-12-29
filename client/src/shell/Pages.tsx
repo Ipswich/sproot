@@ -12,6 +12,7 @@ import {
   IconBucketDroplet,
   IconCircuitVoltmeter,
   IconNotebook,
+  IconPlug,
   IconSettingsAutomation,
   IconTemperature,
   IconVideo,
@@ -56,13 +57,23 @@ export function getNavbarItems(
     };
   }
 
-  if (outputs.length > 0) {
-    pages["outputStates"] = {
-      navLinkText: "Output States",
-      headerText: "Output States",
-      href: "/output-states",
+  if (outputs.some(({ power }) => power)) {
+    pages["outputs"] = {
+      navLinkText: "Outputs",
+      headerText: "Outputs",
       icon: (props?: IconProps) => <IconBolt {...props} />,
+      links: [
+        { ...outputStatesPage, navLinkText: "States" },
+        {
+          navLinkText: "Power",
+          headerText: "Output Power",
+          href: "/output-power",
+          icon: (props?: IconProps) => <IconPlug {...props} />,
+        },
+      ],
     };
+  } else if (outputs.length > 0) {
+    pages["outputStates"] = outputStatesPage;
   }
 
   pages["automations"] = {
@@ -132,6 +143,13 @@ export function getNavbarItems(
 
   return pages;
 }
+
+const outputStatesPage: Page = {
+  navLinkText: "Output States",
+  headerText: "Output States",
+  href: "/output-states",
+  icon: (props?: IconProps) => <IconBolt {...props} />,
+};
 
 const sensorDataLinks: Record<ReadingType, Page> = {
   temperature: {

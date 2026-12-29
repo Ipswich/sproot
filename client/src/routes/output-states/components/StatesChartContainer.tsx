@@ -1,3 +1,4 @@
+import type { IOutputBase } from "@sproot/common/outputs/IOutputBase";
 import { useQuery } from "@tanstack/react-query";
 import { Box, Text } from "@mantine/core";
 import { fetchOutputDataAsync, outputsQuery } from "../../../requests/outputs";
@@ -12,6 +13,17 @@ import { useChartData } from "../../common/useChartData";
 import { OutputDataTransformer } from "./OutputDataTransformer";
 import { listOutputs } from "./listOutputs";
 import StatesChart from "./StatesChart";
+
+const NO_OUTPUTS: ReturnType<typeof listChartOutputs> = [];
+
+/** Leaves out what changes with each reading, so that the chart is not drawn again for it. */
+function listChartOutputs(outputs: Record<string, IOutputBase>) {
+  return listOutputs(outputs).map(({ id, name, color }) => ({
+    id,
+    name,
+    color,
+  }));
+}
 
 interface StatesChartContainerProps {
   chartInterval: string;
@@ -34,16 +46,14 @@ function StatesChartContainer({
 }: StatesChartContainerProps) {
   const loadedOutputs = useQuery({
     ...outputsQuery,
+    select: listChartOutputs,
     staleTime: 60000,
     refetchOnMount: false,
     refetchOnReconnect: false,
     refetchOnWindowFocus: false,
   });
 
-  const outputs = useMemo(
-    () => listOutputs(loadedOutputs.data ?? {}),
-    [loadedOutputs.data],
-  );
+  const outputs = loadedOutputs.data ?? NO_OUTPUTS;
   const visibleOutputs = useMemo(
     () => outputs.filter((output) => isLineShown(output, hiddenOutputs)),
     [hiddenOutputs, outputs],

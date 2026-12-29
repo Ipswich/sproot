@@ -20,6 +20,7 @@ import HomeRouter from "./routes/HomeRouter";
 import LiveView from "./routes/live-view/LiveView";
 import SensorData from "./routes/sensor-data/SensorData";
 import OutputStates from "./routes/output-states/OutputStates";
+import OutputPower from "./routes/output-power/OutputPower";
 import Automations from "./routes/automations/Automations";
 import Journals from "./routes/journals/Journals";
 import JournalEntries from "./routes/journals/entries/JournalEntries";
@@ -129,6 +130,13 @@ const outputStatesLoader = async () => {
   return { outputs };
 };
 
+const outputPowerLoader = async () => {
+  const { outputs } = await rootLoader();
+  return Object.values(outputs).some(({ power }) => power)
+    ? null
+    : redirect("/output-states");
+};
+
 const router = createBrowserRouter([
   {
     path: LOGIN_PATH,
@@ -162,6 +170,11 @@ const router = createBrowserRouter([
         path: "/output-states",
         element: <OutputStates />,
         loader: outputStatesLoader,
+      },
+      {
+        path: "/output-power",
+        element: <OutputPower />,
+        loader: outputPowerLoader,
       },
       {
         path: "/automations",

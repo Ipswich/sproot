@@ -19,6 +19,7 @@ import {
   setOutputControlModeAsync,
   setOutputManualStateAsync,
 } from "../../../requests/outputs";
+import { formatPowerValue } from "../../output-power/powerMetrics";
 import ManualControl from "./ManualControl";
 import classes from "./StateCard.module.css";
 import { StatsRing } from "./StatsRing";
@@ -60,10 +61,17 @@ export default function StateCard({ output }: { output: IOutputBase }) {
     <div className={classes["card"]}>
       <Stack gap="sm">
         <div className={classes["controls"]}>
-          <StatsRing
-            value={isManual ? manualValue : output.state.automatic.value}
-            color={color}
-          />
+          <div>
+            <StatsRing
+              value={isManual ? manualValue : output.state.automatic.value}
+              color={color}
+            />
+            {output.power ? (
+              <Text size="xs" c="dimmed" ta="center">
+                {formatPowerValue(output.power.watts, "watts")}
+              </Text>
+            ) : null}
+          </div>
           <div className={classes["settings"]}>
             <SegmentedControl
               className={classes["mode"] ?? ""}

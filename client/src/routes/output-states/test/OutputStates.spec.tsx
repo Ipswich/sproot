@@ -132,6 +132,31 @@ describe("OutputStates", () => {
       expect(await screen.findByText("60%")).toBeVisible();
     });
 
+    it("shows the power of an output with a meter in its card", async () => {
+      const { user } = renderPage([
+        testOutput({
+          id: 1,
+          name: "Fan",
+          power: {
+            watts: 42.46,
+            volts: 120,
+            amps: 0.4,
+            isPartial: false,
+            logTime: null,
+          },
+        }),
+        testOutput({ id: 2, name: "Pump" }),
+      ]);
+      await user.click(
+        await screen.findByRole("button", { name: "Control Fan" }),
+      );
+      expect(await screen.findByText("42.5 W")).toBeVisible();
+
+      await user.click(screen.getByRole("button", { name: "Control Pump" }));
+      await waitFor(() => expect(screen.queryByText("42.5 W")).toBeNull());
+      expect(screen.queryByText(/ W$/)).toBeNull();
+    });
+
     it("remembers which outputs are hidden", async () => {
       const { user } = renderPage(outputs);
       await user.click(

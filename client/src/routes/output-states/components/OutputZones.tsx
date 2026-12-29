@@ -11,6 +11,7 @@ import {
   outputStateOrderKey,
   outputZoneOrderKey,
 } from "../../utility/LocalStorageKeys";
+import { POWER_REFRESH_MS } from "../../output-power/powerMetrics";
 import { listOutputs } from "./listOutputs";
 import OutputStatus from "./OutputStatus";
 import classes from "./OutputZones.module.css";
@@ -31,7 +32,10 @@ function OutputZones({
   onClosedZoneIdsChange,
   onHighlight,
 }: OutputZonesProps) {
-  const outputs = useQuery({ ...outputsQuery, refetchInterval: 60000 });
+  const outputs = useQuery({
+    ...outputsQuery,
+    refetchInterval: POWER_REFRESH_MS,
+  });
   const zones = useQuery({ ...deviceZonesQuery, refetchInterval: 60000 });
 
   if (outputs.isLoading || zones.isLoading) {
