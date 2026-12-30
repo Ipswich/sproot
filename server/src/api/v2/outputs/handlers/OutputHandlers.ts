@@ -68,7 +68,8 @@ export async function addAsync(
   const deviceZoneId = parseDeviceZoneId(request.body["deviceZoneId"]);
   const newOutput: Omit<SDBOutput, "id"> = {
     model: request.body["model"],
-    subcontrollerId: request.body["subcontrollerId"],
+    subcontrollerId:
+      request.body["model"] === Models.ESP32_PCA9685 ? request.body["subcontrollerId"] : null,
     address: request.body["address"],
     name: request.body["name"],
     pin: request.body["pin"],

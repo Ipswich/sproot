@@ -15,6 +15,9 @@ import { Ads1115Device } from "../../ADS1115";
 import { BME280 } from "../../BME280";
 import { MemoryEventBus } from "../../../eventbus/MemoryEventBus";
 import { Models } from "@sproot/common/sensors/Models";
+import { MISSING_READING_MILLISECONDS } from "@sproot/common/sensors/MissingReading";
+import { ReadingType } from "@sproot/common/sensors/ReadingType";
+import { SensorCondition } from "../../../automation/conditions/SensorCondition";
 
 const createMockSensorsRepo = (): ISensorsRepository => ({
   getAllAsync: async () => [],
@@ -317,14 +320,76 @@ describe("SensorList.ts tests", function () {
       await using _sensorList = sensorList;
       sinon.stub(Ads1115Device, "getRawReadingAsync").resolves(24000);
       const updateCalibration = sinon.spy(mockSensorsRepo, "updateSensorCalibrationAsync");
+      const changed = { ...sensor, lowCalibrationPoint: 12000, highCalibrationPoint: 23000 };
 
-      getAllAsyncStub.resolves([
-        { ...sensor, lowCalibrationPoint: 12000, highCalibrationPoint: 23000 },
-      ]);
-      await sensorList.regenerateAsync();
+      getAllAsyncStub.resolves([changed]);
+      await sensorList.updateSensorAsync(changed);
       await sensorList.sensors["1"]!.takeReadingAsync();
 
       assert.deepEqual(updateCalibration.args, [[1, 12000, 24000]]);
+    });
+
+    it("keeps a recalibration made while an update is running", async function () {
+      const { sensorList } = await createListAsync([sensor]);
+      await using _sensorList = sensorList;
+      sinon.stub(Ads1115Device, "getRawReadingAsync").resolves(24000);
+      let finishRead!: () => void;
+      sinon.stub(mockSubcontrollersRepo, "getAllAsync").returns(
+        new Promise((resolve) => {
+          finishRead = () => resolve([]);
+        }),
+      );
+
+      const update = sensorList.regenerateAsync();
+      await new Promise((resolve) => setImmediate(resolve));
+      await sensorList.sensors["1"]!.takeReadingAsync();
+      finishRead();
+      await update;
+
+      assert.equal(sensorList.sensors["1"]!.highCalibrationPoint, 24000);
+    });
+
+    it("keeps a sensor condition met until a replaced sensor gives a reading", async function () {
+      const { sensorList, getAllAsyncStub } = await createListAsync([sensor]);
+      await using _sensorList = sensorList;
+      const read = sinon.stub(Ads1115Device, "getRawReadingAsync").resolves(14000);
+      await sensorList.sensors["1"]!.takeReadingAsync();
+      const condition = new SensorCondition(
+        1,
+        "allOf",
+        1,
+        ReadingType.moisture,
+        "greater",
+        50,
+        null,
+      );
+      const now = Date.now();
+      assert.isTrue(condition.evaluate(sensorList, new Date(now)));
+      let finishCache!: () => void;
+      sinon.stub(mockSensorsRepo, "getSensorReadingsAsync").returns(
+        new Promise((resolve) => {
+          finishCache = () => resolve([]);
+        }),
+      );
+
+      getAllAsyncStub.resolves([{ ...sensor, pin: "2" }]);
+      const update = sensorList.regenerateAsync();
+      await new Promise((resolve) => setImmediate(resolve));
+      const isMetDuringUpdate = condition.evaluate(sensorList, new Date(now + 1000));
+      finishCache();
+      await update;
+
+      assert.isTrue(isMetDuringUpdate);
+      assert.isTrue(condition.evaluate(sensorList, new Date(now + 2000)));
+      const tooLate = new Date(now + MISSING_READING_MILLISECONDS + 1000);
+      assert.isFalse(condition.evaluate(sensorList, tooLate));
+      read.resolves(21000);
+      await sensorList.sensors["1"]!.takeReadingAsync();
+      assert.isFalse(condition.evaluate(sensorList, new Date()));
+
+      getAllAsyncStub.resolves([]);
+      await sensorList.regenerateAsync();
+      assert.isFalse(condition.evaluate(sensorList, new Date()));
     });
 
     it("rounds the readings in sensorData and not the sensor's own", async function () {

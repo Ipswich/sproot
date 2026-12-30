@@ -16,6 +16,7 @@ import { IEventBus } from "../eventbus/IEventBus";
 /** A power change waits for a read in progress on the same outlet, so this also limits that wait. */
 const POWER_READ_TIMEOUT_MS = 800;
 const POWER_CHANGE_TIMEOUT_MS = 800;
+const POWER_CHANGE_ATTEMPTS = 3;
 
 class TPLinkSmartPlugs extends MultiOutputBase<string[]> {
   readonly plugRegistry = new PlugRegistry();
@@ -157,6 +158,14 @@ class TPLinkSmartPlugs extends MultiOutputBase<string[]> {
     return this.outputs[output.id];
   }
 
+  /** Follows a plug to the address its device now has. The outlet stays the same. */
+  updateAddress(output: TPLinkPlug, address: string): void {
+    this.freePin(output);
+    output.address = address;
+    this.boardRecord[address] ??= [output.pin];
+    ((this.usedPins[address] ??= []) as string[]).push(output.pin);
+  }
+
   override async [Symbol.asyncDispose](): Promise<void> {
     for (const output of Object.values(this.outputs)) {
       await output[Symbol.asyncDispose]();
@@ -284,29 +293,34 @@ class TPLinkPlug extends OutputBase {
       );
       return;
     }
-    await this.executeStateHelperAsync(async (value) => {
-      const targetState = !!value;
-      let retryCount = 0;
-      let result = false;
-      while (!result && retryCount < 3) {
-        try {
-          retryCount++;
-          result = await this.tplinkPlug!.setPowerState(targetState, {
-            timeout: POWER_CHANGE_TIMEOUT_MS,
-          });
-        } catch (error) {
-          this.logger.error("Error setting power state for TPLink Smart Plug. Retrying...", {
-            ...this.logFields,
-            err: error,
-          });
+    await this.executeStateHelperAsync(
+      (value) => this.#setPowerStateAsync(!!value),
+      forceExecution,
+    );
+  }
+
+  /** Throws when every attempt fails. */
+  async #setPowerStateAsync(isOn: boolean): Promise<void> {
+    for (let attempt = 1; attempt <= POWER_CHANGE_ATTEMPTS; attempt++) {
+      try {
+        if (await this.tplinkPlug!.setPowerState(isOn, { timeout: POWER_CHANGE_TIMEOUT_MS })) {
+          return;
         }
+      } catch (error) {
+        this.logger.error("Error setting power state for TPLink Smart Plug. Retrying...", {
+          ...this.logFields,
+          err: error,
+        });
       }
-      if (!result) {
-        throw new Error(
-          `Failed to set power state for TPLink Smart Plug ${this.id} after 3 attempts.`,
-        );
-      }
-    }, forceExecution);
+    }
+    throw new Error(
+      `Failed to set power state for TPLink Smart Plug ${this.id} after ${POWER_CHANGE_ATTEMPTS} attempts.`,
+    );
+  }
+
+  /** An outlet keeps its id when its device gets another address. */
+  override isSameDevice(saved: Pick<SDBOutput, "model" | "pin">): boolean {
+    return this.model === saved.model && this.pin === saved.pin;
   }
 
   override get power(): OutputPower | null {
@@ -367,10 +381,9 @@ class TPLinkPlug extends OutputBase {
     if (!this.tplinkPlug || this.controlMode === ControlMode.automatic) {
       return;
     }
-    this.tplinkPlug.removeAllListeners("power-on");
-    this.tplinkPlug.removeAllListeners("power-off");
+    this.#stopListening(this.tplinkPlug);
     try {
-      await this.tplinkPlug.setPowerState(false, { timeout: POWER_CHANGE_TIMEOUT_MS });
+      await this.#setPowerStateAsync(false);
     } catch (err) {
       this.logger.error("Could not turn off the TPLink Smart Plug that the output moved from", {
         ...this.logFields,
@@ -383,15 +396,19 @@ class TPLinkPlug extends OutputBase {
     await super[Symbol.asyncDispose]();
     this.plugRegistry.off("registered", this.#onPlugAdded);
     this.plugRegistry.off("unregistered", this.#onPlugRemoved);
-    this.tplinkPlug?.removeAllListeners("power-on");
-    this.tplinkPlug?.removeAllListeners("power-off");
+    if (this.tplinkPlug) {
+      this.#stopListening(this.tplinkPlug);
+    }
 
-    if (this.controlMode == ControlMode.automatic) {
+    if (this.controlMode == ControlMode.automatic && !this.isDeviceShared) {
       this.tplinkPlug?.setPowerState(false).catch(() => {
         this.logger.error("Disposal error turning off TPLink Smart Plug", this.logFields);
       });
     }
   }
+
+  #onPowerOn = () => this.#powerUpdateFunctionAsync(true);
+  #onPowerOff = () => this.#powerUpdateFunctionAsync(false);
 
   #onPlugAdded = (plug: Plug) => {
     if (plug.childId !== this.pin) {
@@ -411,17 +428,18 @@ class TPLinkPlug extends OutputBase {
   #attach(plug: Plug) {
     this.tplinkPlug = plug;
     this.#hasMeter = plug.supportsEmeter;
-    plug.on("power-on", async () => {
-      await this.#powerUpdateFunctionAsync(true);
-    });
-    plug.on("power-off", async () => {
-      await this.#powerUpdateFunctionAsync(false);
-    });
+    plug.on("power-on", this.#onPowerOn);
+    plug.on("power-off", this.#onPowerOff);
+  }
+
+  /** Leaves the listeners of other outputs on the same outlet in place. */
+  #stopListening(plug: Plug) {
+    plug.off("power-on", this.#onPowerOn);
+    plug.off("power-off", this.#onPowerOff);
   }
 
   #detach(plug: Plug) {
-    plug.removeAllListeners("power-on");
-    plug.removeAllListeners("power-off");
+    this.#stopListening(plug);
     if (this.tplinkPlug === plug) {
       this.tplinkPlug = undefined;
     }

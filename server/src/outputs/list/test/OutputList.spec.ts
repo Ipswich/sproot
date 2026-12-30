@@ -19,6 +19,7 @@ import { ESP32ConnectionRegistry } from "../../../esp32/ESP32ConnectionRegistry"
 import { OutputGroup } from "../../OutputGroup";
 import { PCA9685Output } from "../../PCA9685";
 import { MemoryEventBus } from "../../../eventbus/MemoryEventBus";
+import { OutputCondition } from "../../../automation/conditions/OutputCondition";
 
 const createMockOutputsRepo = (): IOutputsRepository => ({
   getAllAsync: async () => [],
@@ -498,6 +499,183 @@ describe("OutputList.ts tests", function () {
         setDutyCycle.args.filter(([writtenChannel]) => writtenChannel === channel).at(-1)![1];
       assert.equal(lastValueOf(4), 0.4);
       assert.equal(lastValueOf(3), 0.7);
+    });
+
+    it("keeps an output on when another one leaves its pin", async function () {
+      const other = { ...output, id: 3, pin: "4" };
+      const { outputList, getAllAsyncStub, setDutyCycle } = await createListAsync([output, other]);
+      await using _outputList = outputList;
+      await setManualAsync(outputList, "1", 40);
+      await setManualAsync(outputList, "3", 70);
+
+      getAllAsyncStub.resolves([{ ...output, pin: "4" }, other]);
+      await outputList.regenerateAsync();
+      getAllAsyncStub.resolves([
+        { ...output, pin: "4" },
+        { ...other, pin: "3" },
+      ]);
+      await outputList.regenerateAsync();
+
+      const lastValueOf = (channel: number) =>
+        setDutyCycle.args.filter(([writtenChannel]) => writtenChannel === channel).at(-1)![1];
+      assert.equal(lastValueOf(4), 0.4);
+      assert.equal(lastValueOf(3), 0.7);
+    });
+
+    it("keeps the value and failsafe of an ESP32 output when another one leaves its pin", async function () {
+      const other = { ...hosted, id: 3, failsafeValue: 60 };
+      const { outputList, getAllAsyncStub, esp32Connections } = await createListAsync([
+        hosted,
+        other,
+      ]);
+      await using _outputList = outputList;
+      await setManualAsync(outputList, "1", 40);
+
+      getAllAsyncStub.resolves([hosted]);
+      await outputList.regenerateAsync();
+      await new Promise((resolve) => setImmediate(resolve));
+
+      const lastValueOf = (operation: string) =>
+        esp32Connections.requestAsync.args.filter(([, op]) => op === operation).at(-1)![2];
+      assert.deepEqual(lastValueOf("pca9685Write"), { address: "0x40", pin: 3, value: 40 });
+      assert.deepEqual(lastValueOf("pca9685Failsafe"), { address: "0x40", pin: 3, value: 20 });
+    });
+
+    it("keeps a plug on and listened to when another output leaves its outlet", async function () {
+      const other = { ...plugOutput, id: 3 };
+      const { outputList, getAllAsyncStub, client } = await createListAsync([plugOutput]);
+      await using _outputList = outputList;
+      getAllAsyncStub.resolves([plugOutput, other]);
+      await outputList.regenerateAsync();
+      const plug = createPlug("outlet-1");
+      client.emit("plug-new", plug);
+      await setManualAsync(outputList, "1", 100);
+      await setManualAsync(outputList, "3", 100);
+      plug.setPowerState.resetHistory();
+
+      getAllAsyncStub.resolves([plugOutput, { ...other, pin: "outlet-2" }]);
+      await outputList.regenerateAsync();
+
+      assert.isTrue(plug.setPowerState.neverCalledWith(false));
+      plug.emit("power-off");
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.equal(outputList.outputs["1"]!.value, 0);
+    });
+
+    it("sends the value again when PWM or inversion changes", async function () {
+      const inverted = { ...output, isInvertedPwm: true };
+      const { outputList, getAllAsyncStub, setDutyCycle } = await createListAsync([inverted]);
+      await using _outputList = outputList;
+      await setManualAsync(outputList, "1", 40);
+      const lastWrite = () => setDutyCycle.args.at(-1)!.slice(0, 2);
+      assert.deepEqual(lastWrite(), [3, 0.6]);
+
+      getAllAsyncStub.resolves([output]);
+      await outputList.regenerateAsync();
+      assert.deepEqual(lastWrite(), [3, 0.4]);
+
+      getAllAsyncStub.resolves([{ ...output, isPwm: false }]);
+      await outputList.regenerateAsync();
+      assert.deepEqual(lastWrite(), [3, 1]);
+      assert.equal(outputList.outputs["1"]!.value, 100);
+    });
+
+    it("leaves a plug as it is when only its address changes", async function () {
+      const { outputList, getAllAsyncStub, client } = await createListAsync([plugOutput]);
+      await using _outputList = outputList;
+      const plug = createPlug("outlet-1");
+      client.emit("plug-new", plug);
+      await setManualAsync(outputList, "1", 100);
+      plug.setPowerState.resetHistory();
+
+      const address = "192.0.2.9";
+      plug.host = address;
+      getAllAsyncStub.resolves([{ ...plugOutput, address }]);
+      await outputList.regenerateAsync();
+
+      assert.isTrue(plug.setPowerState.notCalled);
+      assert.equal(outputList.outputs["1"]!.address, address);
+      const freeOutletsAsync = () =>
+        outputList.getAvailableDevices(Models.TPLINK_SMART_PLUG, address, true);
+      assert.isEmpty(await freeOutletsAsync());
+
+      getAllAsyncStub.resolves([]);
+      await outputList.regenerateAsync();
+      assert.lengthOf(await freeOutletsAsync(), 1);
+    });
+
+    it("keeps an output condition met while its output is replaced", async function () {
+      const { outputList, getAllAsyncStub } = await createListAsync([output]);
+      await using _outputList = outputList;
+      await setManualAsync(outputList, "1", 40);
+      const condition = new OutputCondition(1, "allOf", 1, "greater", 10, null);
+      assert.isTrue(condition.evaluate(outputList, new Date()));
+      let finishLoad!: () => void;
+      sinon.stub(mockOutputsRepo, "getLastOutputStateAsync").returns(
+        new Promise((resolve) => {
+          finishLoad = () => resolve([]);
+        }),
+      );
+
+      getAllAsyncStub.resolves([{ ...output, pin: "5" }]);
+      const update = outputList.regenerateAsync();
+      await new Promise((resolve) => setImmediate(resolve));
+      const isMetDuringUpdate = condition.evaluate(outputList, new Date());
+      finishLoad();
+      await update;
+
+      assert.isTrue(isMetDuringUpdate);
+      assert.isTrue(condition.evaluate(outputList, new Date()));
+      getAllAsyncStub.resolves([]);
+      await outputList.regenerateAsync();
+      assert.isFalse(condition.evaluate(outputList, new Date()));
+    });
+
+    it("turns off and frees a local output that has a subcontroller", async function () {
+      const { outputList, getAllAsyncStub, setDutyCycle } = await createListAsync([
+        { ...output, subcontrollerId: 7 },
+      ]);
+      await using _outputList = outputList;
+      await setManualAsync(outputList, "1", 40);
+
+      getAllAsyncStub.resolves([]);
+      await outputList.regenerateAsync();
+
+      assert.deepEqual(setDutyCycle.args.at(-1)!.slice(0, 2), [3, 0]);
+      const [device] = await outputList.getAvailableDevices(Models.PCA9685, "0x40", true);
+      assert.include(device!.pins!, "3");
+    });
+
+    it("tries again when the old plug does not turn off the first time", async function () {
+      const { outputList, getAllAsyncStub, client } = await createListAsync([plugOutput]);
+      await using _outputList = outputList;
+      const oldPlug = createPlug("outlet-1");
+      client.emit("plug-new", oldPlug);
+      await setManualAsync(outputList, "1", 100);
+      oldPlug.setPowerState.resetHistory();
+      oldPlug.setPowerState.onFirstCall().rejects(new Error("timeout"));
+
+      getAllAsyncStub.resolves([{ ...plugOutput, pin: "outlet-2" }]);
+      await outputList.regenerateAsync();
+
+      assert.deepEqual(
+        oldPlug.setPowerState.args.map(([isOn]) => isOn),
+        [false, false],
+      );
+    });
+
+    it("rounds a group's value when its last PWM output moves and leaves it", async function () {
+      const child = { ...output, parentOutputId: group.id };
+      const relay = { ...output, id: 3, pin: "4", isPwm: false, parentOutputId: group.id };
+      const { outputList, getAllAsyncStub } = await createListAsync([child, relay, group]);
+      await using _outputList = outputList;
+      await setManualAsync(outputList, "2", 50);
+
+      getAllAsyncStub.resolves([{ ...child, pin: "5", parentOutputId: null }, relay, group]);
+      await outputList.regenerateAsync();
+
+      assert.isFalse(outputList.outputs["2"]!.isPwm);
+      assert.equal(outputList.outputs["2"]!.value, 100);
     });
 
     it("puts the replacement in its group and keeps the group and its value", async function () {

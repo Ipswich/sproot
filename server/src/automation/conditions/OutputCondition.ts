@@ -41,9 +41,13 @@ export class OutputCondition implements IOutputCondition {
     return this.#lastObservedAt;
   }
 
+  /** An output that is being replaced counts as still having its last value. */
   evaluate(outputList: OutputList, now: Date): boolean {
-    this.#lastObservedValue = outputList.outputs[this.outputId]?.value ?? null;
-    this.#lastObservedAt = this.#lastObservedValue == null ? null : now;
+    const output = outputList.outputs[this.outputId];
+    if (output || !outputList.isReplacing(this.outputId)) {
+      this.#lastObservedValue = output?.value ?? null;
+      this.#lastObservedAt = this.#lastObservedValue == null ? null : now;
+    }
     if (this.#lastObservedValue == null) {
       return false;
     }

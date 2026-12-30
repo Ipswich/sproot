@@ -39,7 +39,7 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
   readonly id: number;
   readonly model: keyof typeof Models;
   readonly subcontrollerId: number | null = null;
-  readonly address: string;
+  address: string;
   readonly pin: string;
   deviceZoneId: number | null;
   parentOutputId: number | null;
@@ -50,6 +50,8 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
   color: string;
   automationTimeout: number;
   failsafeValue: number | null;
+  /** Set before disposal when another output drives the same device, so that disposal does not turn it off. */
+  isDeviceShared = false;
   readonly eventBus: IEventBus;
   readonly outputsRepository: IOutputsRepository;
   readonly outputActionsRepository: IOutputActionsRepository;
@@ -203,6 +205,21 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
     );
 
     return this;
+  }
+
+  /** Whether this instance drives the device that `saved` describes. */
+  isSameDevice(saved: Pick<SDBOutput, "model" | "subcontrollerId" | "address" | "pin">): boolean {
+    return (
+      this.model === saved.model &&
+      this.address === saved.address &&
+      this.pin === saved.pin &&
+      this.subcontrollerId == saved.subcontrollerId
+    );
+  }
+
+  /** Sends everything the device holds for this output again, after another output has written to the device. */
+  async resendAsync(): Promise<void> {
+    await this.executeStateAsync(true);
   }
 
   /** Called before the output moves to another device, to turn off a device that disposal would leave on. */

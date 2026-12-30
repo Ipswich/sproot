@@ -93,6 +93,11 @@ class ESP32_PCA9685 extends MultiOutputBase {
     return this.outputs[output.id];
   }
 
+  protected override getUsedPins(output: OutputBase): string[] | undefined {
+    const usedPins = this.usedPins[output.subcontrollerId!] as Record<string, string[]> | undefined;
+    return usedPins?.[output.address];
+  }
+
   override async getAvailableDevices(
     address?: string,
     filterUsed: boolean = true,
@@ -284,6 +289,12 @@ class ESP32_PCA9685Output extends OutputBase {
     }
   }
 
+  override async resendAsync(): Promise<void> {
+    if (this.#isConnected()) {
+      void this.resyncAsync();
+    }
+  }
+
   override updateFailsafeValue(failsafeValue: number | null): void {
     super.updateFailsafeValue(failsafeValue);
     if (this.#isConnected()) {
@@ -302,6 +313,9 @@ class ESP32_PCA9685Output extends OutputBase {
     this.#endResyncWait?.();
     this.#esp32Connections.off("event", this.#onEvent);
     await super[Symbol.asyncDispose]();
+    if (this.isDeviceShared) {
+      return;
+    }
     try {
       await this.#setPCA9685ValueAsync(0);
       await this.#sendFailsafeAsync(null);

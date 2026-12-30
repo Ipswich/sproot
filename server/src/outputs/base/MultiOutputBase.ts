@@ -72,29 +72,29 @@ export abstract class MultiOutputBase<TBoard = unknown> implements AsyncDisposab
   setAndExecuteStateAsync = async (outputId: string, newState: SDBOutputState) =>
     this.outputs[outputId]?.setAndExecuteStateAsync(newState);
 
-  disposeOutputAsync(output: OutputBase): Promise<void> {
-    if (output.subcontrollerId != undefined) {
-      const usedPins = (
-        this.usedPins[output.subcontrollerId] as Record<string, string[]> | undefined
-      )?.[output.address];
-      return this.#disposeOutputHelperAsync(output, usedPins);
-    } else {
-      const usedPins = this.usedPins[output.address];
-      return this.#disposeOutputHelperAsync(output, usedPins as string[]);
+  async disposeOutputAsync(output: OutputBase): Promise<void> {
+    if (this.outputs[output.id] !== output) {
+      return;
     }
+    await output[Symbol.asyncDispose]();
+    delete this.outputs[output.id];
+    this.freePin(output);
   }
 
-  async #disposeOutputHelperAsync(output: OutputBase, usedPins?: string[]): Promise<void> {
-    if (usedPins) {
-      if (usedPins.includes(output.pin)) {
-        await output[Symbol.asyncDispose]();
-        usedPins.splice(usedPins.indexOf(output.pin), 1);
-        delete this.outputs[output.id];
-        if (usedPins.length === 0) {
-          delete this.boardRecord[output.address];
-          delete this.usedPins[output.address];
-        }
-      }
+  protected getUsedPins(output: OutputBase): string[] | undefined {
+    return this.usedPins[output.address] as string[] | undefined;
+  }
+
+  protected freePin(output: OutputBase): void {
+    const usedPins = this.getUsedPins(output);
+    const index = usedPins?.indexOf(output.pin) ?? -1;
+    if (!usedPins || index === -1) {
+      return;
+    }
+    usedPins.splice(index, 1);
+    if (usedPins.length === 0) {
+      delete this.boardRecord[output.address];
+      delete this.usedPins[output.address];
     }
   }
 }

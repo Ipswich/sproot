@@ -33,6 +33,7 @@ class SensorList {
   #sensors: Record<string, SensorBase> = {};
   #logger: winston.Logger;
   #sensorDependencies: SensorDependencies;
+  #replacedIds = new Set<number>();
   #updates = new UpdateQueue(() => this.#updateSensorsAsync());
   #listenerCleanupFunction: () => void;
 
@@ -98,6 +99,11 @@ class SensorList {
     return this.#sensors;
   }
 
+  /** True while a sensor is missing from `sensors` because its new instance is not ready yet. */
+  isReplacing(sensorId: number): boolean {
+    return this.#replacedIds.has(sensorId);
+  }
+
   get sensorData(): Record<string, ISensorBase> {
     const cleanObject: Record<string, ISensorBase> = {};
     for (const key in this.#sensors) {
@@ -153,9 +159,13 @@ class SensorList {
     const savedSensors = await this.#sensorsRepository.getAllAsync();
     const subcontrollers = await this.#subcontrollersRepository.getAllAsync();
 
-    await this.#removeOutdatedSensorsAsync(savedSensors);
-    this.#updateCurrentSensors(savedSensors, subcontrollers);
-    await this.#createMissingSensorsAsync(savedSensors, subcontrollers);
+    try {
+      await this.#removeOutdatedSensorsAsync(savedSensors);
+      this.#updateCurrentSensors(savedSensors, subcontrollers);
+      await this.#createMissingSensorsAsync(savedSensors, subcontrollers);
+    } finally {
+      this.#replacedIds.clear();
+    }
 
     profiler.done({
       message: "SensorList regenerate time",
@@ -173,6 +183,9 @@ class SensorList {
       this.#logger.info(
         `${saved ? "Replacing" : "Deleting"} sensor {model: ${sensor.model}, id: ${sensor.id}}`,
       );
+      if (saved) {
+        this.#replacedIds.add(sensor.id);
+      }
       try {
         await this.#disposeSensorAsync(sensor);
       } catch (err) {
@@ -259,15 +272,6 @@ class SensorList {
       sensor.deviceZoneId = saved.deviceZoneId;
     }
 
-    if (
-      sensor.lowCalibrationPoint != saved.lowCalibrationPoint ||
-      sensor.highCalibrationPoint != saved.highCalibrationPoint
-    ) {
-      changeList.push("Calibration");
-      sensor.lowCalibrationPoint = saved.lowCalibrationPoint;
-      sensor.highCalibrationPoint = saved.highCalibrationPoint;
-    }
-
     if (changeList.length > 0) {
       this.#logger.info(
         `Updating sensor {model: ${sensor.model}, id: ${sensor.id}}. Changes: ${changeList.join(", ")}`,
@@ -340,8 +344,22 @@ class SensorList {
     return newSensorId;
   }
 
+  /**
+   * Changed calibration points are applied here and not by the update that follows, since a sensor also recalibrates
+   * itself and the rows an update has read can be older than that.
+   */
   async updateSensorAsync(sensor: SDBSensor): Promise<void> {
+    const { lowCalibrationPoint, highCalibrationPoint } = sensor;
+    const current = this.#sensors[sensor.id];
+    const calibrationChanged =
+      current?.lowCalibrationPoint != lowCalibrationPoint ||
+      current?.highCalibrationPoint != highCalibrationPoint;
     await this.#sensorsRepository.updateAsync(sensor);
+    const running = this.#sensors[sensor.id];
+    if (running && calibrationChanged) {
+      running.lowCalibrationPoint = toNumberOrNull(lowCalibrationPoint);
+      running.highCalibrationPoint = toNumberOrNull(highCalibrationPoint);
+    }
     await this.#eventBus.publishAsync(new SensorModifiedEvent({}));
   }
 
@@ -509,6 +527,11 @@ class SensorList {
   #formatReadingForDisplay(data: string): string {
     return parseFloat(data).toFixed(3);
   }
+}
+
+/** A request can hold a number as text, which the database accepts. */
+function toNumberOrNull(value: number | null): number | null {
+  return value == null ? null : Number(value);
 }
 
 export { SensorList };
