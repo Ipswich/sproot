@@ -16,7 +16,6 @@ interface TagsSectionProps {
   onChange: (ids: number[]) => void;
 }
 
-/** Selects the tags of a journal or an entry. */
 export default function TagsSection({
   kind,
   currentTags,

@@ -350,7 +350,6 @@ export async function generateDataQuerySeedData(
 }> {
   const zoneId = 1;
 
-  // Ensure device zones exist
   const existingZones = await knex("device_zones").select("id").whereIn("id", [1, 2]);
   const existingZoneIds = existingZones.map((z) => z.id);
   if (!existingZoneIds.includes(1)) {
@@ -360,7 +359,6 @@ export async function generateDataQuerySeedData(
     await knex("device_zones").insert({ id: 2, name: "Zone 2" });
   }
 
-  // Ensure sensors 1-4 exist for data query tests
   const existingSensors = await knex("sensors").select("id").whereIn("id", [1, 2, 3, 4]);
   const existingSensorIds = existingSensors.map((s) => s.id);
   const missingSensors = [1, 2, 3, 4].filter((id) => !existingSensorIds.includes(id));
@@ -419,7 +417,6 @@ export async function generateDataQuerySeedData(
     voltage: "V",
   };
 
-  // Ensure outputs 1 and 5 exist for data query tests
   const existingOutputs = await knex("outputs").select("id").whereIn("id", [1, 5]);
   const existingIds = existingOutputs.map((o) => o.id);
   const missingOutputs = [1, 5].filter((id) => !existingIds.includes(id));

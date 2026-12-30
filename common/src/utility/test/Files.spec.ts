@@ -11,11 +11,9 @@ import {
 } from "../Files";
 
 describe("Files Utility", () => {
-  // Base temp directory for all tests
   const testDir = path.join(os.tmpdir(), "sproot-files-test");
 
   beforeEach(async () => {
-    // Create test directory
     if (fs.existsSync(testDir)) {
       await fs.promises.rm(testDir, { recursive: true, force: true });
     }
@@ -23,7 +21,6 @@ describe("Files Utility", () => {
   });
 
   afterEach(async () => {
-    // Clean up test directory after each test
     if (fs.existsSync(testDir)) {
       await fs.promises.rm(testDir, { recursive: true, force: true });
     }
@@ -39,7 +36,6 @@ describe("Files Utility", () => {
     });
 
     it("should calculate size of a directory with only files", async () => {
-      // Create test files with known sizes
       const file1 = path.join(testDir, "file1.txt");
       const file2 = path.join(testDir, "file2.txt");
 
@@ -52,7 +48,6 @@ describe("Files Utility", () => {
     });
 
     it("should calculate size of a directory with subdirectories", async () => {
-      // Create subdirectory and files
       const subdir = path.join(testDir, "subdir");
       await fs.promises.mkdir(subdir);
 
@@ -78,14 +73,12 @@ describe("Files Utility", () => {
     });
 
     it("should return null if directory is empty", async () => {
-      // Directory exists but is empty
       const result = await getSortedFileAsync(testDir, () => 0);
 
       assert.strictEqual(result, null);
     });
 
     it("should only consider files, not directories when sorting", async () => {
-      // Create a subdirectory and files
       const subdir = path.join(testDir, "subdir");
       await fs.promises.mkdir(subdir);
 
@@ -116,7 +109,6 @@ describe("Files Utility", () => {
     });
 
     it("should sort files using the provided sort function", async () => {
-      // Create files with different sizes
       const file1 = path.join(testDir, "file1.txt");
       const file2 = path.join(testDir, "file2.txt");
       const file3 = path.join(testDir, "file3.txt");
@@ -135,7 +127,6 @@ describe("Files Utility", () => {
     });
 
     it("should handle errors and return null", async () => {
-      // Create directory with no read permissions
       const noAccessDir = path.join(testDir, "no-access");
       await fs.promises.mkdir(noAccessDir);
       await fs.promises.chmod(noAccessDir, 0);
@@ -146,7 +137,6 @@ describe("Files Utility", () => {
     });
 
     it("should ignore specified files when sorting", async () => {
-      // Create files
       const file1 = path.join(testDir, "file1.txt");
       const file2 = path.join(testDir, "file2.txt");
       const file3 = path.join(testDir, "file3.txt");
@@ -174,7 +164,6 @@ describe("Files Utility", () => {
 
   describe("getOldestFilePathAsync", () => {
     it("should return the oldest file based on modification time", async () => {
-      // Some paths
       const newerFile = path.join(testDir, "newer.txt");
       const middleFile = path.join(testDir, "middle.txt");
       const oldestFile = path.join(testDir, "oldest.txt");
@@ -183,7 +172,6 @@ describe("Files Utility", () => {
       await fs.promises.writeFile(middleFile, "middle");
       await fs.promises.writeFile(oldestFile, "oldest");
 
-      // Set modification times
       const now = new Date();
       const oneDayAgo = new Date(now.getTime() - 86400000); // 1 day ago
       const twoDaysAgo = new Date(now.getTime() - 172800000); // 2 days ago
@@ -206,7 +194,6 @@ describe("Files Utility", () => {
     });
 
     it("should ignore specified files when determining the oldest file", async () => {
-      // Create files
       const file1 = path.join(testDir, "file1.txt");
       const file2 = path.join(testDir, "file2.txt");
       const file3 = path.join(testDir, "file3.txt");

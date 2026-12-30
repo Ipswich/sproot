@@ -116,7 +116,6 @@ export function evaluateTimeWindow(
   const windowType = getTimeWindowType(startTime, endTime);
 
   if (windowType == "always") {
-    // if neither startTime nor endTime, return true
     return true;
   } else if (windowType == "between") {
     const bounds = deriveTimeWindowBounds(
@@ -143,7 +142,6 @@ export function evaluateTimeWindow(
       start.getFullYear() == now.getFullYear()
     );
   }
-  // anything else, return false.
   return false;
 }
 

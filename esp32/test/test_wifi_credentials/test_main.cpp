@@ -12,8 +12,6 @@ static std::string repeat(char c, size_t count)
   return std::string(count, c);
 }
 
-// ===== SSID =====
-
 void test_accepts_ssid_of_1_to_32_bytes()
 {
   TEST_ASSERT_TRUE(checkWifiCredentials("a", "") == WifiCredentialsError::None);
@@ -43,8 +41,6 @@ void test_ssid_limit_counts_bytes_not_characters()
   TEST_ASSERT_TRUE(checkWifiCredentials(euros.substr(3).c_str(), "") == WifiCredentialsError::None);
 }
 
-// ===== Password =====
-
 void test_accepts_empty_password_for_open_networks()
 {
   TEST_ASSERT_TRUE(checkWifiCredentials("home", "") == WifiCredentialsError::None);
@@ -72,8 +68,6 @@ void test_ssid_is_checked_before_password()
 {
   TEST_ASSERT_TRUE(checkWifiCredentials("", "p") == WifiCredentialsError::SsidMissing);
 }
-
-// ===== Messages =====
 
 void test_error_messages()
 {

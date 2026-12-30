@@ -10,7 +10,10 @@ export const NEGATED_SQL_OPERATORS: Readonly<Record<ConditionOperator, string>> 
   lessOrEqual: ">",
 };
 
-/** Builds a raw SQL predicate, with one `?` binding for the comparison value, that matches values violating the condition. */
+/**
+ * Builds a raw SQL predicate, with one `?` binding for the comparison value, that matches values
+ * violating the condition.
+ */
 export function buildViolationPredicate(
   valueExpression: string,
   operator: ConditionOperator,

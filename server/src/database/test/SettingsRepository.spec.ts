@@ -5,10 +5,6 @@ import { SettingsRepository } from "../settings/SettingsRepository";
 import { SETTINGS, type SettingsKey } from "../settings/SettingsSchema";
 import { decrypt, encrypt } from "@sproot/common/utility/Crypto";
 
-// ---------------------------------------------------------------------------
-// Helpers — sinon-based Knex stubs (mirroring SprootDB.spec.ts pattern)
-// ---------------------------------------------------------------------------
-
 const CHAIN_METHODS = [
   "select",
   "where",
@@ -62,10 +58,6 @@ function createKnexStub(rows: unknown[]): FakeKnex {
     }),
   });
 }
-
-// ---------------------------------------------------------------------------
-// get tests
-// ---------------------------------------------------------------------------
 
 describe("SettingsRepository", () => {
   describe("get", () => {
@@ -149,7 +141,6 @@ describe("SettingsRepository", () => {
       const result = await repo.getAllAsync();
 
       assert.equal(result[SETTINGS.sensors.data_retention], "30 days");
-      // Verify the result has exactly the expected known keys, not unknown ones.
       const keys = Object.keys(result) as SettingsKey[];
       assert.equal(keys.length, 11);
       assert.deepEqual(keys.sort(), [
@@ -186,9 +177,6 @@ describe("SettingsRepository", () => {
       for (const key of Object.values(SETTINGS.notifications) as SettingsKey[]) {
         assert.isUndefined(result[key]);
       }
-      // Guard: ensures emptySettingsMap covers all SettingsSchema keys.
-      // If a new key is added to SettingsSchema but SETTINGS isn't updated,
-      // this assertion fails, surfacing the mismatch early.
       assert.equal(
         Object.keys(result).length,
         11,

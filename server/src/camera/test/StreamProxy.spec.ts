@@ -423,7 +423,6 @@ describe("UpstreamConnection", () => {
     // Just test that disconnect doesn't throw
     upstream.disconnect();
 
-    // Should still be disconnected
     const state = upstream.getState();
     assert.equal(state.status, "disconnected");
   });

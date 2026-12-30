@@ -40,12 +40,10 @@ const REPLACES: Record<
 const TRIGGER_ON_ITS_WAY_OR_SENT: NotificationDeliveryStatus[] = ["sending", "sent"];
 
 /**
- * Queues a message for each of its action's destinations that is enabled, has a readable address
- * and accepts the action's severity. A newer message replaces the unsent ones it makes out of date
- * (see `REPLACES`); a resolve is dropped unless its episode's trigger reached the destination or is
- * being sent, a "data restored" that replaces an unsent "data unavailable" is dropped with it, and
- * a reminder is dropped while its episode's trigger is unsent. A message already being sent is never replaced. A destination past its hourly cap
- * records the message as suppressed, and gets one notice that the cap was reached.
+ * Queues a message for each of its action's destinations that is enabled, has a readable address and
+ * accepts the action's severity. Unsent messages that it makes out of date are superseded, and it is
+ * superseded itself when an earlier message makes it pointless, such as a resolve whose trigger was
+ * never sent. Past a destination's hourly cap, messages are recorded as suppressed.
  */
 export class NotificationDispatcher implements INotificationSink {
   readonly #isDeliveryEnabled: () => boolean;

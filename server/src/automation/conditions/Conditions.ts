@@ -159,7 +159,6 @@ export class Conditions {
       return false;
     };
 
-    // If no conditions, false.
     if (this.allOf.length == 0 && this.anyOf.length == 0 && this.oneOf.length == 0) {
       return {
         result: false,
@@ -167,11 +166,8 @@ export class Conditions {
       };
     }
 
-    // Things get weird if any of the lists are empty. If we default to returning true and
-    // the conditionOperator is "or", it'll always result in true (even if one of the condition
-    // types is false). Conversely, if we default to returning false and the conditionOperator
-    // is "false", it'll always result in false (even if one of the condition types is true).
-    // Basically, we need to "ignore" empty condition types.
+    // An empty group must not decide the result, so it counts as met for "and" and as not met for
+    // "or".
     const defaultReturnValue = operator == "and";
 
     const allOfEvaluationMap = this.#evaluateGroup(this.allOf, evaluateByConditionFlavor);
@@ -296,7 +292,6 @@ export class Conditions {
 
   /** Loads the automation's conditions. Lookback state is initialized by the first evaluation. */
   async loadAsync(): Promise<void> {
-    //Clear any old ones out
     this.#isLookbackStateInitialized = false;
     this.#sensorConditions = {};
     this.#outputConditions = {};

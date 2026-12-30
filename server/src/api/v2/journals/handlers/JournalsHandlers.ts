@@ -5,7 +5,7 @@ import { JournalService } from "../../../../journals/JournalService";
 import { SDBJournal } from "@sproot/database/SDBJournal";
 
 /**
- * Possible statusCodes 200, 400, 404, 503
+ * Possible statusCodes: 200, 400, 404, 503
  */
 export async function getAsync(
   req: Request,
@@ -182,8 +182,6 @@ export async function updateAsync(
         ? existingJournal[0]!.journal.archived
         : Boolean(req.body["archived"] === true || req.body["archived"] === "true");
 
-    // If trying to make changes to an already archived journal,
-    // or trying to archive a journal that is already archived, return an error
     const title: string =
       req.body["title"] === undefined
         ? existingJournal[0]!.journal.title

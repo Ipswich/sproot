@@ -10,9 +10,7 @@ import { SensorBase } from "./base/SensorBase";
 
 export class ESP32_CapacitiveMoistureSensor extends SensorBase {
   static readonly GAIN: Ads1115Gain = "1";
-  // These values are based on 0 to 32767 - signed 16 bit range
-  // Also worth calling out that these values are "inverted" for moisture - lower readings are
-  // wetter, higher readings are drier.
+  // Raw readings, from the range of a signed 16-bit integer. Lower readings are wetter.
   static readonly MAX_SENSOR_READING = 29000;
   static readonly MIN_SENSOR_READING = 10000;
   static readonly DEFAULT_LOW_CALIBRATION_VOLTAGE = 14000;
@@ -102,13 +100,13 @@ export class ESP32_CapacitiveMoistureSensor extends SensorBase {
   }
 
   #normalizeRawReading(rawReading: number) {
-    const MAX_READINGS_COUNT = 10; // Maximum number of readings to consider for averaging
+    const MAX_READINGS_COUNT = 10;
     const MAX_HISTORICAL_READING_AGE = 600000; // 10 minutes in milliseconds
 
     const rawAsPercentMoisture = this.#getPercentMoisture(rawReading);
     const historicalReadings = this.getCachedReadings(-MAX_READINGS_COUNT);
 
-    // Remove any stale readings (don't want to have ancient values on startup)
+    // After a restart, the cached readings can be old.
     const now = new Date();
     const relevantReadings =
       (historicalReadings.moisture ?? [])
@@ -118,7 +116,6 @@ export class ESP32_CapacitiveMoistureSensor extends SensorBase {
         })
         .map((reading) => parseFloat(reading.data)) ?? [];
 
-    // Take an average
     const filteredSum = relevantReadings.reduce((acc, reading) => acc + reading, 0);
     const averageReading = (filteredSum + rawAsPercentMoisture) / (relevantReadings.length + 1);
     if (isNaN(averageReading)) {
@@ -136,8 +133,8 @@ export class ESP32_CapacitiveMoistureSensor extends SensorBase {
   }
 
   async #recalibrateAsync(rawReading: number) {
-    // Set defaults if calibration points are not set.
-    // This should give us a big ol range as a starting point, as opposed to a small one that needs to be built
+    // The defaults give a wide range to start from, instead of one built up from the first
+    // readings.
     let shouldUpdateCalibration = false;
     if (this.lowCalibrationPoint == null) {
       shouldUpdateCalibration = true;
@@ -148,7 +145,6 @@ export class ESP32_CapacitiveMoistureSensor extends SensorBase {
       this.highCalibrationPoint = ESP32_CapacitiveMoistureSensor.DEFAULT_HIGH_CALIBRATION_VOLTAGE;
     }
 
-    // Update calibration points, maxing if necessary
     if (rawReading < this.lowCalibrationPoint) {
       shouldUpdateCalibration = true;
       this.lowCalibrationPoint =
@@ -175,12 +171,10 @@ export class ESP32_CapacitiveMoistureSensor extends SensorBase {
     }
   }
 
-  // Two points - a low and a high - meaning this is linear. That's not strictly accurate,
-  // as I'm lead to believe that the curve of moisture content for these sensors is more of
-  // a power curve, but in order to map that accurately you'd need to manually calibrate each
-  // sensor before placement, which seems like a lot of work. Ultimately, the intent of
-  // sensors like these is to basically be like "SHOULD WATER OR NAH?", rather than have a
-  // strictly scientifically accurate reading.
+  /**
+   * Linear between the two calibration points. The sensors' real response is closer to a power curve,
+   * which would need each one calibrated by hand.
+   */
   #getPercentMoisture(rawReading: number): number {
     if (this.lowCalibrationPoint == null || this.highCalibrationPoint == null) {
       throw new Error(

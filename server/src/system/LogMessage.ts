@@ -1,7 +1,6 @@
 /** Prefix of the structured fields that describe what a log record is about. */
 export const LOG_FIELD_PREFIX = "sproot.";
 
-/** Field that carries the error of a log record. */
 export const LOG_ERROR_FIELD = "err";
 
 /**

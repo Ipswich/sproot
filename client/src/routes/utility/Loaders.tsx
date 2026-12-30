@@ -25,7 +25,10 @@ export function clearRootData(): void {
   cached = null;
 }
 
-/** The data that the navigation and several pages are built from. Redirects to the login page when nobody is logged in. */
+/**
+ * The data that the navigation and several pages are built from. Redirects to the login page when
+ * nobody is logged in.
+ */
 export function rootLoader(): Promise<RootLoaderData> {
   if (cached && Date.now() - cached.loadedAt < CACHE_TTL_MS) {
     return cached.data;

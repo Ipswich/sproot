@@ -79,7 +79,10 @@ function isReadingType(value: string): value is ReadingType {
   return READING_TYPES.has(value);
 }
 
-/** Splits a `trigger.` or `resolve.` prefix, which reads conditions as they were at that moment, from a placeholder name. */
+/**
+ * Splits a `trigger.` or `resolve.` prefix, which reads conditions as they were at that moment,
+ * from a placeholder name.
+ */
 function splitSnapshot(name: string): {
   snapshot: (typeof SNAPSHOTS)[number] | null;
   reference: string;

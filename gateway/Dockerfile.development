@@ -15,7 +15,6 @@ RUN set -eux; \
   apt-get install -y --no-install-recommends gh; \
   rm -rf /var/lib/apt/lists/*
 
-# Copy project
 COPY . /sproot
 WORKDIR /sproot
 ENV NODE_OPTIONS="--max-old-space-size=8192"

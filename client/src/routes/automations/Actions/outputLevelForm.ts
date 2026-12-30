@@ -41,7 +41,6 @@ import {
 } from "./sensorLevelForm";
 
 export interface CurvePointValues {
-  /** Tells the rows of the form apart. */
   key: number;
   /** A clock time as HH:MM, or a solar or lunar event. */
   time: string;
@@ -52,7 +51,6 @@ export interface CurvePointValues {
 }
 
 export interface CyclePointValues {
-  /** Tells the rows of the form apart. */
   key: number;
   /** How far into the cycle the point is, from 0 to 1, so that it moves along with the length. */
   position: number;
@@ -783,7 +781,6 @@ export function onlySwitches(
   );
 }
 
-/** How many cycles the preview of a cycle shows. */
 export const PREVIEW_CYCLES = 3;
 
 export interface CurvePreviewPoint extends Record<string, number> {

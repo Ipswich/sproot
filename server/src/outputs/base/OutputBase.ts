@@ -180,11 +180,7 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
 
   closePowerMinute(): void {}
 
-  /**
-   * Dispose of the output, cleaning up event listeners.
-   */
   async [Symbol.asyncDispose](): Promise<void> {
-    // Remove event listener to prevent memory leaks
     const actionManager = this.#actionManager;
     if (actionManager != null) {
       actionManager[Symbol.dispose]();
@@ -192,9 +188,7 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
     }
   }
 
-  /**
-   * Initialize the output, including creating the action manager and registering as an event listener.
-   */
+  /** Loads the output's state and cache, and starts handling its automation actions. */
   protected async initializeAsync(): Promise<this> {
     await this.state.loadAsync();
     await this.loadCacheFromDatabaseAsync();
@@ -238,10 +232,7 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
   }
 
   /**
-   * Sets a new state to the targeted control mode, and executes it. This keeps the physical state
-   * of the output in sync with the logical state.
-   * @param newState The new state
-   * @param targetControlMode The control mode to apply it to
+   * Sets the state of `newState`'s control mode and executes it, so the device matches the state.
    */
   async setAndExecuteStateAsync(newState: SDBOutputState): Promise<void> {
     await this.setStateAsync(newState);
@@ -379,7 +370,7 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
     }
 
     await this.setStateAsync({
-      value: actionValue ?? 0, // default to off if no action or collision
+      value: actionValue ?? 0,
       controlMode: ControlMode.automatic,
       logTime: toDbDate(),
     } as SDBOutputState);

@@ -13,7 +13,6 @@ export interface IRetentionRepository {
   /** Returns the job id of the table's retention policy, or null when it has none. */
   getPolicyJobIdAsync(tableName: string): Promise<number | null>;
 
-  /** Runs a TimescaleDB job immediately. */
   runPolicyJobAsync(jobId: number): Promise<void>;
 
   /** Returns whether PostgreSQL can parse the interval and subtract it from the current time. */

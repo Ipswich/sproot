@@ -64,7 +64,6 @@ describe("Conditions.ts tests", () => {
     it("should return true or false, depending on the condition and comparator", async () => {
       const conditionsRepo = createStubConditionsRepository();
       const conditions = new Conditions(1, conditionsRepo);
-      // Sensor stubs
       const sensor = sinon.createStubInstance(SensorBase);
       sensor.lastReading = {
         temperature: "50",
@@ -75,12 +74,10 @@ describe("Conditions.ts tests", () => {
       };
       const sensorList = sinon.createStubInstance(SensorList);
       sinon.stub(sensorList, "sensors").value({ 1: sensor });
-      // Output stubs
       const output = sinon.createStubInstance(OutputBase);
       sinon.stub(output, "value").value(50);
       const outputList = sinon.createStubInstance(OutputList);
       sinon.stub(outputList, "outputs").value({ 1: output });
-      // Time stubs
       const now = new Date();
       now.setHours(12, 0);
 
@@ -103,7 +100,6 @@ describe("Conditions.ts tests", () => {
       conditionsRepo.month.getAsync.resolves(monthConditions);
       conditionsRepo.dateRange.getAsync.resolves(dateRangeConditions);
 
-      // Add some sensor Conditions
       sensorConditions.push({
         automationId: 1,
         id: 1,
@@ -233,10 +229,8 @@ describe("Conditions.ts tests", () => {
         },
       );
 
-      // Clean up that last one
       sensorConditions.pop();
 
-      // Add some output Conditions
       outputConditions.push({
         automationId: 1,
         id: 1,
@@ -306,7 +300,6 @@ describe("Conditions.ts tests", () => {
         },
       );
 
-      // Add some time Conditions
       timeConditions.push({
         automationId: 1,
         id: 1,
@@ -386,200 +379,6 @@ describe("Conditions.ts tests", () => {
       );
     });
   });
-
-  // describe("addSensorConditionAsync", () => {
-  //   it("should add a sensor condition to the conditions list", async () => {
-  //     const sprootDB = createStubSprootDB();
-  //     sprootDB.automations.conditions.addSensorConditionAsync.resolves(1);
-
-  //     const conditions = new Conditions(1, sprootDB);
-  //     await conditions.addSensorConditionAsync("allOf", "equal", 50, 1, ReadingType.temperature);
-
-  //     assert.equal(conditions.groupedConditions.sensor.allOf.length, 1);
-  //     assert.equal(conditions.allOf.length, 1);
-  //     assert.equal(conditions.groupedConditions.sensor.allOf[0]?.id, 1);
-  //     assert.equal(conditions.groupedConditions.sensor.allOf[0]?.groupType, "allOf");
-  //     assert.equal(conditions.groupedConditions.sensor.allOf[0]?.operator, "equal");
-  //     assert.equal(conditions.groupedConditions.sensor.allOf[0]?.comparisonValue, 50);
-  //     assert.equal(conditions.groupedConditions.sensor.allOf[0]?.sensorId, 1);
-  //     assert.equal(conditions.groupedConditions.sensor.allOf[0]?.readingType, ReadingType.temperature);
-  //   });
-  // });
-
-  // describe("addOutputConditionAsync", () => {
-  //   it("should add an output condition to the conditions list", async () => {
-  //     const sprootDB = createStubSprootDB();
-  //     sprootDB.automations.conditions.addOutputConditionAsync.resolves(1);
-
-  //     const conditions = new Conditions(1, sprootDB);
-  //     await conditions.addOutputConditionAsync("anyOf", "equal", 50, 1);
-
-  //     assert.equal(conditions.groupedConditions.output.anyOf.length, 1);
-  //     assert.equal(conditions.anyOf.length, 1);
-  //     assert.equal(conditions.groupedConditions.output.anyOf[0]?.id, 1);
-  //     assert.equal(conditions.groupedConditions.output.anyOf[0]?.groupType, "anyOf");
-  //     assert.equal(conditions.groupedConditions.output.anyOf[0]?.operator, "equal");
-  //     assert.equal(conditions.groupedConditions.output.anyOf[0]?.comparisonValue, 50);
-  //     assert.equal(conditions.groupedConditions.output.anyOf[0]?.outputId, 1);
-  //   });
-  // });
-
-  // describe("addTimeConditionAsync", () => {
-  //   it("should add a time condition to the conditions list", async () => {
-  //     const sprootDB = createStubSprootDB();
-  //     sprootDB.automations.conditions.addTimeConditionAsync.resolves(1);
-
-  //     const conditions = new Conditions(1, sprootDB);
-  //     await conditions.addTimeConditionAsync("oneOf", "00:00", "01:00");
-
-  //     assert.equal(conditions.groupedConditions.time.oneOf.length, 1);
-  //     assert.equal(conditions.oneOf.length, 1);
-  //     assert.equal(conditions.groupedConditions.time.oneOf[0]?.id, 1);
-  //     assert.equal(conditions.groupedConditions.time.oneOf[0]?.groupType, "oneOf");
-  //     assert.equal(conditions.groupedConditions.time.oneOf[0]?.startTime, "00:00");
-  //     assert.equal(conditions.groupedConditions.time.oneOf[0]?.endTime, "01:00");
-  //   });
-  // });
-
-  // describe("updateConditionAsync", () => {
-  //   it("should update a sensorCondition", async () => {
-  //     const sprootDB = createStubSprootDB();
-  //     sprootDB.automations.conditions.updateSensorConditionAsync.resolves();
-
-  //     const conditions = new Conditions(1, sprootDB);
-  //     const sensorCondition = await conditions.addSensorConditionAsync("allOf", "equal", 50, 1, ReadingType.temperature);
-
-  //     sensorCondition.groupType = "anyOf";
-  //     sensorCondition.operator = "greater";
-  //     sensorCondition.comparisonValue = 60;
-  //     sensorCondition.sensorId = 2;
-  //     sensorCondition.readingType = ReadingType.humidity;
-  //     await conditions.updateConditionAsync(sensorCondition);
-
-  //     assert.equal(conditions.groupedConditions.sensor.anyOf[0]?.groupType, "anyOf");
-  //     assert.equal(conditions.groupedConditions.sensor.anyOf[0]?.operator, "greater");
-  //     assert.equal(conditions.groupedConditions.sensor.anyOf[0]?.comparisonValue, 60);
-  //     assert.equal(conditions.groupedConditions.sensor.anyOf[0]?.sensorId, 2);
-  //     assert.equal(conditions.groupedConditions.sensor.anyOf[0]?.readingType, ReadingType.humidity);
-  //   });
-
-  //   it("should update an outputCondition", async () => {
-  //     const sprootDB = createStubSprootDB();
-  //     sprootDB.automations.conditions.updateOutputConditionAsync.resolves();
-
-  //     const conditions = new Conditions(1, sprootDB);
-  //     const outputCondition = await conditions.addOutputConditionAsync("allOf", "equal", 50, 1);
-
-  //     outputCondition.groupType = "anyOf";
-  //     outputCondition.operator = "greater";
-  //     outputCondition.comparisonValue = 60;
-  //     outputCondition.outputId = 2;
-  //     await conditions.updateConditionAsync(outputCondition);
-
-  //     assert.equal(conditions.groupedConditions.output.anyOf[0]?.groupType, "anyOf");
-  //     assert.equal(conditions.groupedConditions.output.anyOf[0]?.operator, "greater");
-  //     assert.equal(conditions.groupedConditions.output.anyOf[0]?.comparisonValue, 60);
-  //     assert.equal(conditions.groupedConditions.output.anyOf[0]?.outputId, 2);
-  //   });
-
-  //   it("should update a timeCondition", async () => {
-  //     const sprootDB = createStubSprootDB();
-  //     sprootDB.automations.conditions.updateTimeConditionAsync.resolves();
-
-  //     const conditions = new Conditions(1, sprootDB);
-  //     const timeCondition = await conditions.addTimeConditionAsync("allOf", "00:00", "01:00");
-
-  //     timeCondition.groupType = "anyOf";
-  //     timeCondition.startTime = "01:00";
-  //     timeCondition.endTime = null;
-  //     await conditions.updateConditionAsync(timeCondition);
-
-  //     assert.equal(conditions.groupedConditions.time.anyOf[0]?.groupType, "anyOf");
-  //     assert.equal(conditions.groupedConditions.time.anyOf[0]?.startTime, "01:00");
-  //     assert.equal(conditions.groupedConditions.time.anyOf[0]?.endTime, null);
-  //   });
-  // });
-
-  // describe("deleteSensorConditionAsync", () => {
-  //   it("should delete a sensorCondition", async () => {
-  //     const sprootDB = createStubSprootDB();
-  //     sprootDB.automations.conditions.addSensorConditionAsync.resolves(1);
-  //     sprootDB.automations.conditions.deleteSensorConditionAsync.resolves();
-
-  //     const conditions = new Conditions(1, sprootDB);
-  //     const sensorCondition = await conditions.addSensorConditionAsync("allOf", "equal", 50, 1, ReadingType.temperature);
-
-  //     await conditions.deleteSensorConditionAsync(sensorCondition.id);
-
-  //     assert.equal(conditions.groupedConditions.sensor.allOf.length, 0);
-  //     assert.equal(conditions.allOf.length, 0);
-  //   });
-
-  //   it("should not delete a sensorCondition that doesn't exist", async () => {
-  //     const sprootDB = createStubSprootDB();
-  //     sprootDB.automations.conditions.deleteSensorConditionAsync.resolves();
-
-  //     const conditions = new Conditions(1, sprootDB);
-  //     await conditions.deleteSensorConditionAsync(1);
-
-  //     assert.equal(conditions.groupedConditions.sensor.allOf.length, 0);
-  //     assert.equal(conditions.allOf.length, 0);
-  //   });
-  // });
-
-  // describe("deleteOutputConditionAsync", () => {
-  //   it("should delete an outputCondition", async () => {
-  //     const sprootDB = createStubSprootDB();
-  //     sprootDB.automations.conditions.addOutputConditionAsync.resolves(1);
-  //     sprootDB.automations.conditions.deleteOutputConditionAsync.resolves();
-
-  //     const conditions = new Conditions(1, sprootDB);
-  //     const outputCondition = await conditions.addOutputConditionAsync("allOf", "equal", 50, 1);
-
-  //     await conditions.deleteOutputConditionAsync(outputCondition.id);
-
-  //     assert.equal(conditions.groupedConditions.output.allOf.length, 0);
-  //     assert.equal(conditions.allOf.length, 0);
-  //   });
-
-  //   it("should not delete an outputCondition that doesn't exist", async () => {
-  //     const sprootDB = createStubSprootDB();
-  //     sprootDB.automations.conditions.deleteOutputConditionAsync.resolves();
-
-  //     const conditions = new Conditions(1, sprootDB);
-  //     await conditions.deleteOutputConditionAsync(1);
-
-  //     assert.equal(conditions.groupedConditions.output.allOf.length, 0);
-  //     assert.equal(conditions.allOf.length, 0);
-  //   });
-  // });
-
-  // describe("deleteTimeConditionAsync", () => {
-  //   it("should delete a timeCondition", async () => {
-  //     const sprootDB = createStubSprootDB();
-  //     sprootDB.automations.conditions.addTimeConditionAsync.resolves(1);
-  //     sprootDB.automations.conditions.deleteTimeConditionAsync.resolves();
-
-  //     const conditions = new Conditions(1, sprootDB);
-  //     const timeCondition = await conditions.addTimeConditionAsync("allOf", "00:00", "01:00");
-
-  //     await conditions.deleteTimeConditionAsync(timeCondition.id);
-
-  //     assert.equal(conditions.groupedConditions.time.allOf.length, 0);
-  //     assert.equal(conditions.allOf.length, 0);
-  //   });
-
-  //   it("should not delete a timeCondition that doesn't exist", async () => {
-  //     const sprootDB = createStubSprootDB();
-  //     sprootDB.automations.conditions.deleteTimeConditionAsync.resolves();
-
-  //     const conditions = new Conditions(1, sprootDB);
-  //     await conditions.deleteTimeConditionAsync(1);
-
-  //     assert.equal(conditions.groupedConditions.time.allOf.length, 0);
-  //     assert.equal(conditions.allOf.length, 0);
-  //   });
-  // });
 
   describe("loadAsync", () => {
     it("should load all conditions from the database", async () => {

@@ -67,7 +67,6 @@ export class OutputGroup extends OutputBase {
     // when going from pwm to non-pwm.
     await super.setStateAsync(this.state.get());
 
-    // Immediately sync state and control mode of new output.
     await output.setStateAsync(this.state.get());
     await output.updateControlModeAsync(this.state.controlMode);
     await output.executeStateAsync();

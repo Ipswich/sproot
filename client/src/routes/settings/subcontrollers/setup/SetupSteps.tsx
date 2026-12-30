@@ -25,7 +25,6 @@ interface SetupStepsProps {
   outcome: "succeeded" | "failed" | null;
 }
 
-/** The steps of setting up a device, with how far it is. */
 export default function SetupSteps({ progress, outcome }: SetupStepsProps) {
   const { step, flash, notice, flashProgress, identity, connectionStatus } =
     progress;

@@ -4,7 +4,6 @@ import * as JournalEntryTagHandlers from "./handlers/JournalEntryTagHandlers";
 
 const router = express.Router();
 
-// Journal Tag Endpoints
 router.get("/journals", async (req: Request, res: Response) => {
   const result = await JournalTagHandlers.getAsync(req, res);
   res.status(result.statusCode).json(result);
@@ -29,7 +28,6 @@ router.delete("/journals/:tagId", async (req: Request, res: Response) => {
   return;
 });
 
-// Journal Entry Tag Endpoints
 router.get("/entries", async (req: Request, res: Response) => {
   const result = await JournalEntryTagHandlers.getAsync(req, res);
   res.status(result.statusCode).json(result);

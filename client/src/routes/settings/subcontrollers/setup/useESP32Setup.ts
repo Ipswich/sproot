@@ -34,7 +34,6 @@ export interface LogLine {
 
 export interface SetupProgress {
   step: SetupStep | null;
-  /** Whether this setup flashes the firmware. */
   flash: boolean;
   notice: string | null;
   flashProgress: number;

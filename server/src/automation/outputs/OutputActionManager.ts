@@ -66,7 +66,7 @@ export class OutputActionManager implements Disposable {
   #actionWarnings: OutputActionWarning[] = [];
   #activeConflict: OutputActionConflict | null = null;
   #triggeredBy: OutputActionParticipant[] = [];
-  #automationTimeout: number; // Per-output timeout
+  #automationTimeout: number;
   #triggeredActionFunction: OutputActionFunction;
   #isPwm: () => boolean;
   #listenerCleanupFunction: () => void;
@@ -197,9 +197,6 @@ export class OutputActionManager implements Disposable {
     return this.#triggeredBy;
   }
 
-  /**
-   * Reload output actions from the database
-   */
   async #reloadActionsAsync(): Promise<void> {
     try {
       const outputActions = await this.#outputActionsRepository.getActionsByOutputIdAsync(
@@ -258,11 +255,9 @@ export class OutputActionManager implements Disposable {
   }
 
   /**
-   * Decides the value to send for an automation event: undefined while the timeout runs or when
-   * the highest-precedence actions conflict. A change in the value the automations ask for is
-   * returned with whether it was applied, so it can be recorded. Waiting for a sensor sends undefined
-   * too, and leaves everything as it was. Values that a curve or variation
-   * passes through during the timeout are not returned as blocked changes.
+   * Decides the value to send for an automation event: undefined during the timeout, during a conflict,
+   * or while a sensor may still give its first reading. `change` is set when the value the automations
+   * ask for changed, except for values that a curve or variation passes through during the timeout.
    */
   #handleAutomationEvent(
     event: AutomationsEvaluatedEvent,

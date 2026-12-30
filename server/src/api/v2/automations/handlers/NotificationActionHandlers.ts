@@ -147,9 +147,7 @@ async function findUnknownDestinationsAsync(
 }
 
 /**
- * Possible statusCodes: 200, 400, 401, 404, 503
- * @param request
- * @param response
+ * Possible statusCodes: 200, 400, 401, 503
  */
 export async function getAsync(
   request: Request,
@@ -200,9 +198,6 @@ export async function getAsync(
 
 /**
  * Possible statusCodes: 200, 400, 401, 404, 503
- * @param request
- * @param response
- * @returns
  */
 export async function getByIdAsync(
   request: Request,
@@ -273,9 +268,6 @@ export async function getByIdAsync(
 
 /**
  * Possible statusCodes: 201, 400, 401, 404, 503
- * @param request
- * @param response
- * @returns
  */
 export async function addAsync(
   request: Request,
@@ -408,10 +400,7 @@ export async function updateAsync(
 }
 
 /**
- * Possible statusCodes: 200, 400, 401, 503
- * @param request
- * @param response
- * @returns
+ * Possible statusCodes: 200, 400, 401, 404, 503
  */
 export async function deleteAsync(
   request: Request,
@@ -483,9 +472,6 @@ export async function deleteAsync(
 
 /**
  * Possible statusCodes: 200, 401, 503
- * @param request
- * @param response
- * @returns
  */
 export async function getActiveNotificationsAsync(
   request: Request,

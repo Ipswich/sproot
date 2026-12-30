@@ -20,8 +20,9 @@ interface ChartWithLineListProps {
 }
 
 /**
- * Shows the list of a chart's lines below the chart, and highlights the lines that the list points out. It keeps which
- * lines are hidden, so that changing them only renders the chart and the list again. The chart follows after the list.
+ * Shows a chart above the list of its lines, and highlights the lines that the list points out. It keeps which lines are
+ * hidden, so that changing them only renders the chart and the list again. The list updates first, since the chart is
+ * slow to draw.
  */
 export default function ChartWithLineList({
   hiddenKey,

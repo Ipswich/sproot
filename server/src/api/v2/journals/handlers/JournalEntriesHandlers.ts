@@ -7,7 +7,7 @@ import { SDBJournalEntryTag } from "@sproot/common/database/SDBJournalEntryTag";
 import { toDbDate, isoToDb } from "../../../../utils/dateUtils";
 
 /**
- * Possible statusCodes 200, 400, 404, 503
+ * Possible statusCodes: 200, 400, 404, 503
  */
 export async function getByJournalIdAsync(
   req: Request,
@@ -91,7 +91,7 @@ export async function getByJournalIdAsync(
 }
 
 /**
- * Possible statusCodes 200, 400, 404, 503
+ * Possible statusCodes: 200, 400, 404, 503
  */
 export async function getByEntryIdAsync(
   req: Request,

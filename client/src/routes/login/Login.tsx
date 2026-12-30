@@ -90,7 +90,10 @@ export default function Login() {
   );
 }
 
-/** Shown over plain HTTP, except on localhost, which browsers treat as secure, and on the dev server, which has no HTTPS. */
+/**
+ * Shown over plain HTTP, except on localhost, which browsers treat as secure, and on the dev
+ * server, which has no HTTPS.
+ */
 function HttpsNotice() {
   if (window.isSecureContext || import.meta.env.DEV) {
     return null;

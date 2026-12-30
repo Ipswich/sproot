@@ -86,7 +86,10 @@ export class NotificationMessageRenderer {
     this.#timeZone = timeZone;
   }
 
-  /** The placeholders in `templates` that refer to a missing sensor, output or condition, given the automation's conditions as `kind:id`. */
+  /**
+   * The placeholders in `templates` that refer to a missing sensor, output or condition, given the
+   * automation's conditions as `kind:id`.
+   */
   findMissingReferences(templates: readonly string[], conditions: ReadonlySet<string>): string[] {
     return findMissingReferences(templates, { lookup: this.#lookup, conditions });
   }

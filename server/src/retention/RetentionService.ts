@@ -41,7 +41,6 @@ export class RetentionService {
     this.#retentionRepo = retentionRepo;
   }
 
-  /** Returns whether the setting controls retention policies. */
   isRetentionSetting(settingKey: string): boolean {
     return RETENTION_REGISTRY[settingKey] !== undefined;
   }

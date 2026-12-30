@@ -37,7 +37,10 @@ interface OutputLevelFieldProps {
   onChange: (value: OutputLevelValues) => void;
 }
 
-/** Picks what an action sets its output to: a fixed level, or a curve that follows the day, a cycle, the sun or a sensor. An output that is not PWM follows a sensor through a condition, so that choice is only there when its action already uses it. */
+/**
+ * Picks what an action sets its output to: a fixed level or a curve. An output that is not PWM follows a sensor through
+ * a condition, so a sensor curve is only offered when its action already uses one.
+ */
 export default function OutputLevelField({
   output,
   value: level,

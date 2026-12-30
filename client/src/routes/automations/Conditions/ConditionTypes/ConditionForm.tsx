@@ -4,7 +4,6 @@ import type { UseMutationResult } from "@tanstack/react-query";
 import type { ReactNode, SubmitEvent } from "react";
 import RequestErrorAlert from "../../../../components/RequestErrorAlert";
 
-/** The props every condition form takes. */
 export interface ConditionFormProps {
   toggleAddNewCondition: () => void;
   automationId: number;

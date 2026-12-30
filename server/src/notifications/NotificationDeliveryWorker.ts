@@ -19,10 +19,9 @@ export function retryDelayMs(attempts: number): number {
 }
 
 /**
- * Sends due messages from the outbox through Apprise. A rejected URL (HTTP 400) fails a message
- * at once; any other failure retries it until it is older than `notifications.max_delivery_age`,
- * when it expires. Messages are claimed before they are sent, so a newer message cannot replace
- * one already on its way. Destinations are sent to in parallel, each one message at a time.
+ * Sends due messages from the outbox through Apprise, one at a time for each destination. A failed
+ * message is retried until it is older than `notifications.max_delivery_age`, unless its URL is
+ * rejected or cannot be decrypted, which fails it at once.
  */
 export class NotificationDeliveryWorker {
   readonly #db: WorkerDB;

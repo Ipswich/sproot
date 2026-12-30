@@ -10,7 +10,6 @@ export interface StatsRingProps {
 export function StatsRing({ value, color }: StatsRingProps) {
   const Icon = value === 0 ? IconPowerOff : IconPower;
   return (
-    // <Paper withBorder radius="md" p="xs" key={output.id}>
     <Group>
       <RingProgress
         size={80}
@@ -27,16 +26,6 @@ export function StatsRing({ value, color }: StatsRingProps) {
           </Center>
         }
       />
-
-      {/* <div>
-            <Text c="dimmed" size="xs" tt="uppercase" fw={700}>
-              {stat.label}
-            </Text>
-            <Text fw={700} size="xl">
-              {stat.stats}
-            </Text>
-          </div> */}
     </Group>
-    // </Paper>
   );
 }
