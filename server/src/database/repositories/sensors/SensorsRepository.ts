@@ -194,10 +194,13 @@ export class SensorsRepository extends BaseKnexRepository implements ISensorsRep
   }
 
   async getDataAsync(request: SensorDataQueryRequest): Promise<SensorDataQueryResponse> {
-    const tableName = SENSOR_AGGREGATE_TABLES[request.downsample ?? "5m"];
+    const downsample = request.downsample ?? "5m";
+    const tableName = Object.hasOwn(SENSOR_AGGREGATE_TABLES, downsample)
+      ? SENSOR_AGGREGATE_TABLES[downsample]
+      : undefined;
     if (tableName) {
       return this.querySensorDataAggregateAsync(request, tableName);
     }
-    return this.querySensorDataRawAsync(request, request.downsample ?? "5m");
+    return this.querySensorDataRawAsync(request, downsample);
   }
 }

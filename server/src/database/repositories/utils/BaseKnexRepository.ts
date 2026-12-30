@@ -29,6 +29,17 @@ import { buildOutputRawQuery, buildSensorRawQuery } from "../../rawDataQueryHelp
  */
 const BACKUP_WORK_SHARE = 0.25;
 
+/** SQLSTATE class 22 covers malformed, out-of-range and non-positive intervals. */
+const DATA_EXCEPTION_CLASS = "22";
+
+/** SQLSTATE that `time_bucket` reports for intervals that mix months with days or time. */
+const FEATURE_NOT_SUPPORTED = "0A000";
+
+function isUnusableValueError(error: unknown): boolean {
+  const code = String((error as { code?: unknown }).code);
+  return code.startsWith(DATA_EXCEPTION_CLASS) || code === FEATURE_NOT_SUPPORTED;
+}
+
 export abstract class BaseKnexRepository {
   protected readonly connection: Knex;
 
@@ -325,7 +336,7 @@ export abstract class BaseKnexRepository {
     const whereRaw = this.buildRawFilters(request, "sensor_id", request.readingTypes);
     const query = buildSensorRawQuery(this.connection, interval, whereRaw, limit);
 
-    const rows = (await query) as Array<Record<string, unknown>>;
+    const rows = await this.runDownsampledQueryAsync(query, interval);
     const hasMoreRows = rows.length > limit;
     const truncated = hasMoreRows ? rows.slice(0, limit) : rows;
 
@@ -351,7 +362,7 @@ export abstract class BaseKnexRepository {
     const whereRaw = this.buildRawFilters(request, "output_id", undefined);
     const query = buildOutputRawQuery(this.connection, interval, whereRaw, limit);
 
-    const rows = (await query) as Array<Record<string, unknown>>;
+    const rows = await this.runDownsampledQueryAsync(query, interval);
     const hasMoreRows = rows.length > limit;
     const truncated = hasMoreRows ? rows.slice(0, limit) : rows;
 
@@ -367,6 +378,33 @@ export abstract class BaseKnexRepository {
       [...(request.aggregates ?? DEFAULT_AGGREGATES)],
       nextCursor,
     );
+  }
+
+  /** Runs the query, and throws `InvalidDownsampleError` when it failed because of the interval. */
+  private async runDownsampledQueryAsync(
+    query: PromiseLike<unknown>,
+    interval: string,
+  ): Promise<Array<Record<string, unknown>>> {
+    try {
+      return (await query) as Array<Record<string, unknown>>;
+    } catch (error) {
+      if (isUnusableValueError(error) && !(await this.isUsableBucketWidthAsync(interval))) {
+        throw new InvalidDownsampleError("downsample must be a valid, positive interval");
+      }
+      throw error;
+    }
+  }
+
+  private async isUsableBucketWidthAsync(interval: string): Promise<boolean> {
+    try {
+      await this.connection.raw("SELECT time_bucket(?::interval, now())", [interval]);
+      return true;
+    } catch (error) {
+      if (isUnusableValueError(error)) {
+        return false;
+      }
+      throw error;
+    }
   }
 
   protected parseCursor(cursor: string | undefined): Date | undefined {
@@ -828,6 +866,12 @@ COMMIT;`,
       { databaseName },
       logger,
     );
+  }
+}
+
+export class InvalidDownsampleError extends Error {
+  constructor(message: string) {
+    super(message);
   }
 }
 

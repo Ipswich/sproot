@@ -1,4 +1,4 @@
-import { SprootDB } from "../SprootDB";
+import { InvalidDownsampleError, SprootDB } from "../SprootDB";
 import {
   SensorDataQueryRequest,
   OutputDataQueryRequest,
@@ -613,6 +613,93 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
   });
 
   // ---- cursor base64 decoding ----
+
+  describe("unusable downsample", () => {
+    function createFailingKnexStub(queryCode: string | null, checkCode: string | null) {
+      const queryError = Object.assign(new Error("query failed"), { code: queryCode });
+      const raw = sinon.stub().callsFake((sql: string) => {
+        return checkCode && sql.startsWith("SELECT time_bucket")
+          ? Promise.reject(Object.assign(new Error("check failed"), { code: checkCode }))
+          : createRaw(sql);
+      });
+      const builder = createQueryBuilderStub([]);
+      if (queryCode) {
+        builder["then"] = (
+          onfulfilled: (value: unknown) => unknown,
+          onrejected: (reason: unknown) => unknown,
+        ) => Promise.reject(queryError).then(onfulfilled, onrejected);
+      }
+      const knex = Object.assign(() => builder, { raw });
+      return { knex: knex as unknown as Knex, raw, queryError };
+    }
+
+    const CHECK_SQL = "SELECT time_bucket(?::interval, now())";
+    const request = {
+      id: 1,
+      timeRange: { start: "2024-01-01T00:00:00.000Z", end: "2024-01-01T01:00:00.000Z" },
+    };
+
+    async function captureErrorAsync(promise: Promise<unknown>): Promise<unknown> {
+      return promise.then(
+        () => assert.fail("Expected the query to be rejected"),
+        (error: unknown) => error,
+      );
+    }
+
+    for (const repository of ["sensors", "outputs"] as const) {
+      for (const code of ["22007", "22023", "0A000"]) {
+        it(`${repository}: throws InvalidDownsampleError for SQLSTATE ${code}`, async () => {
+          const { knex, raw } = createFailingKnexStub(code, code);
+
+          const error = await captureErrorAsync(
+            new SprootDB(knex)[repository].getDataAsync({ ...request, downsample: "nope" }),
+          );
+
+          assert.instanceOf(error, InvalidDownsampleError);
+          assert.isTrue(raw.calledWith(CHECK_SQL, ["nope"]));
+        });
+      }
+
+      it(`${repository}: does not check the interval when the query succeeds`, async () => {
+        const { knex, raw } = createFailingKnexStub(null, null);
+
+        await new SprootDB(knex)[repository].getDataAsync({ ...request, downsample: "15 minutes" });
+
+        assert.isFalse(raw.calledWith(CHECK_SQL));
+      });
+
+      it(`${repository}: rethrows a value error that the interval did not cause`, async () => {
+        const { knex, queryError } = createFailingKnexStub("22008", null);
+
+        const error = await captureErrorAsync(
+          new SprootDB(knex)[repository].getDataAsync({ ...request, downsample: "15 minutes" }),
+        );
+
+        assert.strictEqual(error, queryError);
+      });
+
+      it(`${repository}: rethrows other errors without checking the interval`, async () => {
+        const { knex, raw, queryError } = createFailingKnexStub("57P01", null);
+
+        const error = await captureErrorAsync(
+          new SprootDB(knex)[repository].getDataAsync({ ...request, downsample: "15 minutes" }),
+        );
+
+        assert.strictEqual(error, queryError);
+        assert.isFalse(raw.calledWith(CHECK_SQL));
+      });
+
+      it(`${repository}: does not take an inherited property name for a table`, async () => {
+        const { knex } = createFailingKnexStub("22007", "22007");
+
+        const error = await captureErrorAsync(
+          new SprootDB(knex)[repository].getDataAsync({ ...request, downsample: "constructor" }),
+        );
+
+        assert.instanceOf(error, InvalidDownsampleError);
+      });
+    }
+  });
 
   describe("cursor decoding — base64 cursor decoded before Date()", () => {
     it("should decode base64 cursor before using it as a Date (sensor aggregate path)", async () => {
