@@ -84,6 +84,7 @@ export default function OutputPower() {
       chartInterval,
       customTimeRange,
       downsampleSelection: isEnergy ? "1h" : settings.downsampleSelection,
+      wholeBuckets: isEnergy,
       aggregate,
       extraRequest: { metric },
       allIds: ids,

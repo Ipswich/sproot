@@ -139,6 +139,26 @@ describe("OutputPower", () => {
     expect(screen.getAllByText("1.50 kWh")).toHaveLength(2);
   });
 
+  it("shows the energy of as many whole hours as the interval has", async () => {
+    await user.click(screen.getByRole("radio", { name: "Energy" }));
+    await waitFor(() => expect(barChart).toHaveBeenCalled());
+
+    const hour = 60 * 60_000;
+    const { searchParams } = requests.find(
+      (url) => url.searchParams.get("metric") === "energy",
+    )!;
+    const [start, lastHour] = ["timeRange.start", "timeRange.end"].map((name) =>
+      new Date(searchParams.get(name)!).getTime(),
+    );
+    expect(start! % hour).toBe(0);
+    expect(lastHour! - start!).toBe(23 * hour);
+
+    const { data } = barChart.mock.lastCall![0];
+    expect(data).toHaveLength(24);
+    expect(data[0]!["start"]).toBe(start);
+    expect(data.at(-1)!["start"]).toBe(lastHour);
+  });
+
   it("totals the shown outputs in the tooltip of the energy", async () => {
     await user.click(screen.getByRole("radio", { name: "Energy" }));
     await waitFor(() => expect(barChart).toHaveBeenCalled());
