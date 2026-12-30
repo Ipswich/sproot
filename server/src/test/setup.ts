@@ -4,11 +4,14 @@ import { Server } from "http";
 import { AddressInfo } from "net";
 import { Pca9685Driver } from "pca9685";
 import * as sinon from "sinon";
+import { Client } from "tplink-smarthome-api";
 import mainAsync, { gracefulHaltAsync } from "../program";
 
 let server: Server;
 let app: Express;
 let baseUrl: string;
+/** Tests announce TP-Link devices by emitting its events. */
+let tplinkClient: Client;
 before(async function () {
   this.timeout(0);
   process.env["NODE_ENV"] = "test";
@@ -20,6 +23,9 @@ before(async function () {
       callback(undefined);
     }
   });
+
+  // Keeps the tests away from the TP-Link devices on the network.
+  const startDiscovery = sinon.stub(Client.prototype, "startDiscovery").returnsThis();
 
   await fs.promises.mkdir("images/1/timelapse", { recursive: true });
   await fs.promises.mkdir("images/1/archive", { recursive: true });
@@ -47,6 +53,7 @@ before(async function () {
   await fs.promises.writeFile("backups/test-backup.sproot", "This is a test backup file.");
 
   app = await mainAsync();
+  tplinkClient = startDiscovery.firstCall.thisValue as Client;
   server = app.listen(0);
   await new Promise<void>((resolve) => server.once("listening", () => resolve()));
   const address = server.address() as AddressInfo;
@@ -63,4 +70,4 @@ after(async () => {
   console.log("Server closed!");
 });
 
-export { app, server, baseUrl };
+export { app, server, baseUrl, tplinkClient };

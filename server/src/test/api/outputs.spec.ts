@@ -1,5 +1,6 @@
 import { assert } from "chai";
 import request from "supertest";
+import { EventEmitter } from "events";
 import {
   flushAsync,
   validateMiddlewareValues,
@@ -7,12 +8,14 @@ import {
   waitForOutputAsync,
   waitForOutputDataAsync,
 } from "../utils";
-import { app, server } from "../setup";
+import { app, server, tplinkClient } from "../setup";
 import { DI_KEYS } from "../../utils/DependencyInjectionConstants";
 import { AutomationsEvaluatedEvent } from "../../eventbus/events/automations/AutomationsEvaluatedEvent";
 import { OutputList } from "../../outputs/list/OutputList";
 import { triggeredPayload } from "../stubs";
 import { Knex } from "knex";
+import { Plug } from "tplink-smarthome-api";
+import { Device as SimulatedDevice } from "tplink-smarthome-simulator";
 import { refreshContinuousAggregateAsync } from "../../database/ContinuousAggregateUtilities";
 
 describe("API Tests", function () {
@@ -892,6 +895,76 @@ describe("API Tests", function () {
           assert.isNull(firstBoard.subcontrollerId);
           assert.isArray(firstBoard.pins);
           assert.notInclude(firstBoard.pins, "0");
+        });
+
+        describe("a TP-Link plug with a single outlet", () => {
+          const simulatedPlug = new SimulatedDevice({
+            model: "hs110",
+            address: "127.0.0.2",
+            port: 9999,
+          });
+          let plug: Plug;
+          let createdOutputId: number | undefined;
+
+          before(async () => {
+            await simulatedPlug.start();
+            plug = (await tplinkClient.getDevice({ host: simulatedPlug.address })) as Plug;
+            (tplinkClient as EventEmitter).emit("new", plug);
+          });
+
+          after(async () => {
+            if (createdOutputId !== undefined) {
+              await request(server).delete(`/api/v2/outputs/${createdOutputId}`);
+            }
+            (tplinkClient as EventEmitter).emit("offline", plug);
+            await simulatedPlug.stop();
+          });
+
+          const getPlugsAsync = async () => {
+            const response = await request(server)
+              .get("/api/v2/outputs/available-devices/TPLINK_SMART_PLUG")
+              .expect(200);
+            validateMiddlewareValues(response);
+            return response.body["content"].data;
+          };
+
+          it("should be offered under its device id, and switch as an output", async () => {
+            assert.deepEqual(await getPlugsAsync(), [
+              {
+                alias: plug.alias,
+                address: "127.0.0.2",
+                externalId: plug.deviceId,
+                pins: null,
+                subcontrollerId: null,
+              },
+            ]);
+
+            const response = await request(server)
+              .post("/api/v2/outputs")
+              .send({
+                model: "TPLINK_SMART_PLUG",
+                address: "127.0.0.2",
+                name: "Single Plug",
+                pin: plug.deviceId,
+                isPwm: false,
+                isInvertedPwm: false,
+                color: "#82c91e",
+                automationTimeout: 1,
+              })
+              .expect(201);
+            createdOutputId = response.body["content"].data.id;
+            assert.isEmpty(await getPlugsAsync());
+
+            await request(server)
+              .put(`/api/v2/outputs/${createdOutputId}/control-mode`)
+              .send({ controlMode: "manual" })
+              .expect(200);
+            await request(server)
+              .put(`/api/v2/outputs/${createdOutputId}/manual-state`)
+              .send({ value: 100 })
+              .expect(200);
+            assert.isTrue(await plug.getPowerState());
+          });
         });
       });
     });

@@ -8,11 +8,12 @@ import { SDBOutput } from "@sproot/common/database/SDBOutput";
 import { SDBOutputState } from "@sproot/common/database/SDBOutputState";
 import { SDBOutputAction } from "@sproot/common/database/SDBOutputAction";
 import { Device as SimulatedDevice, UdpServer } from "tplink-smarthome-simulator";
-import { Plug } from "tplink-smarthome-api";
+import { Client, Plug } from "tplink-smarthome-api";
 
 import chai, { assert } from "chai";
 import chaiAsPromised from "chai-as-promised";
 chai.use(chaiAsPromised);
+import { EventEmitter } from "events";
 import * as sinon from "sinon";
 import winston from "winston";
 import { OutputBase } from "../base/OutputBase";
@@ -1003,6 +1004,143 @@ describe("tplinkPlug.ts tests", async function () {
       );
       assert.isTrue(outputs.every(({ tplinkPlug }) => !tplinkPlug!.relayState));
     });
+  });
+
+  describe("plugs with a single outlet", function () {
+    const logger = winston.createLogger({ silent: true });
+    let simulatedPlug: SimulatedDevice;
+    let deviceId: string;
+
+    async function startPlugAsync(model: "hs100" | "hs110") {
+      simulatedPlug = new SimulatedDevice({ model, address: "127.0.0.2", port: 9999 });
+      await simulatedPlug.start();
+      const { responseForLog } = simulatedPlug.processTcpMessage(
+        JSON.stringify({ system: { get_sysinfo: {} } }),
+      );
+      deviceId = JSON.parse(String(responseForLog)).system.get_sysinfo.deviceId;
+    }
+
+    afterEach(async () => {
+      await simulatedPlug.stop();
+    });
+
+    async function createSmartPlugsAsync() {
+      const smartPlugs = new TPLinkSmartPlugs(
+        new MemoryEventBus(logger),
+        mockOutputsRepo,
+        mockOutputActionsRepo,
+        mockSubcontrollersRepo,
+        5,
+        5,
+        5,
+        logger,
+        5000,
+        "127.0.0.2",
+      );
+      for (let attempt = 0; !smartPlugs.getHosts().length && attempt < 100; attempt++) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      return smartPlugs;
+    }
+
+    const createOutputAsync = async (smartPlugs: TPLinkSmartPlugs) =>
+      (await smartPlugs.createOutputAsync({
+        id: 1,
+        model: "TPLINK_SMART_PLUG",
+        address: "127.0.0.2",
+        name: "single",
+        pin: deviceId,
+        isPwm: false,
+        isInvertedPwm: false,
+        parentOutputId: null,
+      } as SDBOutput)) as TPLinkPlug;
+
+    const isRelayOnAsync = async (output: TPLinkPlug) => {
+      const { relay_state } = (await output.tplinkPlug!.getSysInfo()) as { relay_state?: number };
+      return relay_state === 1;
+    };
+
+    const setAsync = (output: TPLinkPlug, controlMode: ControlMode, value: number) =>
+      output.setAndExecuteStateAsync({ controlMode, value, logTime: toDbDate() });
+
+    it("are available under their device id until an output uses them", async function () {
+      await startPlugAsync("hs110");
+      await using smartPlugs = await createSmartPlugsAsync();
+
+      const [plug, ...others] = await smartPlugs.getAvailableDevices();
+      assert.isEmpty(others);
+      assert.include(plug!, { externalId: deviceId, address: "127.0.0.2" });
+
+      const output = await createOutputAsync(smartPlugs);
+      assert.isEmpty(await smartPlugs.getAvailableDevices("127.0.0.2"));
+      assert.lengthOf(await smartPlugs.getAvailableDevices("127.0.0.2", false), 1);
+
+      await smartPlugs.disposeOutputAsync(output);
+      assert.lengthOf(await smartPlugs.getAvailableDevices(), 1);
+    });
+
+    it("can be switched and metered", async function () {
+      await startPlugAsync("hs110");
+      await using smartPlugs = await createSmartPlugsAsync();
+      const output = await createOutputAsync(smartPlugs);
+      await output.updateControlModeAsync(ControlMode.manual);
+
+      await setAsync(output, ControlMode.manual, 100);
+      assert.isTrue(await isRelayOnAsync(output));
+      await setAsync(output, ControlMode.manual, 0);
+      assert.isFalse(await isRelayOnAsync(output));
+
+      await smartPlugs.updatePowerAsync();
+      assert.isNotNull(output.power!.watts);
+    });
+
+    it("have no power without a meter", async function () {
+      await startPlugAsync("hs100");
+      await using smartPlugs = await createSmartPlugsAsync();
+      const output = await createOutputAsync(smartPlugs);
+
+      await smartPlugs.updatePowerAsync();
+
+      assert.isNull(output.power);
+      assert.isFalse(output.isMeterUnknown);
+    });
+
+    it("are released while offline, and get their manual value when they return", async function () {
+      await startPlugAsync("hs110");
+      const discovery = sinon.spy(Client.prototype, "startDiscovery");
+      await using smartPlugs = await createSmartPlugsAsync();
+      const client = discovery.firstCall.thisValue as Client;
+      const output = await createOutputAsync(smartPlugs);
+      await output.updateControlModeAsync(ControlMode.manual);
+      const plug = output.tplinkPlug!;
+
+      (client as EventEmitter).emit("offline", plug);
+      assert.isUndefined(output.tplinkPlug);
+      assert.isEmpty(await smartPlugs.getAvailableDevices(undefined, false));
+      await setAsync(output, ControlMode.manual, 100);
+      assert.equal(output.value, 100);
+
+      (client as EventEmitter).emit("online", plug);
+      assert.strictEqual(output.tplinkPlug, plug);
+      assert.isTrue(await isRelayOnAsync(output));
+    });
+
+    for (const { controlMode, isOnAfter } of [
+      { controlMode: ControlMode.automatic, isOnAfter: false },
+      { controlMode: ControlMode.manual, isOnAfter: true },
+    ]) {
+      it(`are left ${isOnAfter ? "on" : "off"} when an ${controlMode} output is disposed of`, async function () {
+        await startPlugAsync("hs110");
+        await using smartPlugs = await createSmartPlugsAsync();
+        const output = await createOutputAsync(smartPlugs);
+        await output.updateControlModeAsync(controlMode);
+        await setAsync(output, controlMode, 100);
+
+        await smartPlugs.disposeOutputAsync(output);
+
+        assert.equal(await isRelayOnAsync(output), isOnAfter);
+      });
+    }
   });
 
   describe("sending a manual value after a power change", function () {

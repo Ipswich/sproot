@@ -21,6 +21,11 @@ const POWER_READ_TIMEOUT_MS = 800;
 const POWER_CHANGE_TIMEOUT_MS = 800;
 const POWER_CHANGE_ATTEMPTS = 3;
 
+/** What an output stores as its pin: the outlet's id, or the device's when it has a single outlet. */
+function outletIdOf(plug: Plug): string {
+  return plug.childId ?? plug.deviceId;
+}
+
 class TPLinkSmartPlugs extends MultiOutputBase<string[]> {
   readonly plugRegistry = new PlugRegistry();
   readonly initializingPlugs: Record<string, string[]> = {};
@@ -57,20 +62,14 @@ class TPLinkSmartPlugs extends MultiOutputBase<string[]> {
     this.#client = new Client();
 
     this.#client.on("plug-new", (plug: Plug) => {
-      if (plug.childId != undefined) {
-        this.#connections.route(plug);
-        this.plugRegistry.register(plug);
-      }
+      this.#connections.route(plug);
+      this.plugRegistry.register(plug);
     });
     this.#client.on("plug-online", (plug: Plug) => {
-      if (plug.childId != undefined) {
-        this.plugRegistry.register(plug);
-      }
+      this.plugRegistry.register(plug);
     });
-    this.#client.on("plug-offline", async (plug: Plug) => {
-      if (plug.childId != undefined) {
-        this.plugRegistry.unregister(plug.childId);
-      }
+    this.#client.on("plug-offline", (plug: Plug) => {
+      this.plugRegistry.unregister(outletIdOf(plug));
     });
 
     this.#client.on("error", (error: unknown) => {
@@ -90,9 +89,7 @@ class TPLinkSmartPlugs extends MultiOutputBase<string[]> {
     let plugs = this.plugRegistry.getAll();
 
     if (host != undefined) {
-      plugs = plugs.filter((plug) => plug.host == host && plug.childId !== undefined);
-    } else {
-      plugs = plugs.filter((plug) => plug.childId !== undefined);
+      plugs = plugs.filter((plug) => plug.host == host);
     }
 
     if (filterUsed) {
@@ -100,7 +97,7 @@ class TPLinkSmartPlugs extends MultiOutputBase<string[]> {
         const usedForHost = Array.isArray(this.usedPins[plug.host])
           ? (this.usedPins[plug.host] as string[])
           : [];
-        return !usedForHost.includes(plug.childId!);
+        return !usedForHost.includes(outletIdOf(plug));
       });
     }
 
@@ -109,7 +106,7 @@ class TPLinkSmartPlugs extends MultiOutputBase<string[]> {
       address: plug.host,
       pins: null,
       subcontrollerId: null,
-      externalId: plug.childId!,
+      externalId: outletIdOf(plug),
     }));
   }
 
@@ -503,7 +500,7 @@ class TPLinkPlug extends OutputBase implements MeteredPlug {
   }
 
   #onPlugAdded = (plug: Plug) => {
-    if (plug.childId !== this.pin) {
+    if (outletIdOf(plug) !== this.pin) {
       return;
     }
     this.#attach(plug);
@@ -511,7 +508,7 @@ class TPLinkPlug extends OutputBase implements MeteredPlug {
   };
 
   #onPlugRemoved = (plug: Plug) => {
-    if (plug.childId !== this.pin) {
+    if (outletIdOf(plug) !== this.pin) {
       return;
     }
     this.#detach(plug);
@@ -594,26 +591,27 @@ class PlugRegistry extends EventEmitter {
   private plugs = new Map<string, Plug>();
 
   register(plug: Plug) {
-    if (!plug.childId || this.plugs.has(plug.childId)) {
+    const outletId = outletIdOf(plug);
+    if (this.plugs.has(outletId)) {
       return;
     }
 
-    this.plugs.set(plug.childId, plug);
+    this.plugs.set(outletId, plug);
     this.emit("registered", plug);
   }
 
-  unregister(childId: string) {
-    const plug = this.plugs.get(childId);
+  unregister(outletId: string) {
+    const plug = this.plugs.get(outletId);
     if (!plug) {
       return;
     }
 
-    this.plugs.delete(childId);
+    this.plugs.delete(outletId);
     this.emit("unregistered", plug);
   }
 
-  get(childId: string): Plug | undefined {
-    return this.plugs.get(childId);
+  get(outletId: string): Plug | undefined {
+    return this.plugs.get(outletId);
   }
 
   getAll(): Plug[] {

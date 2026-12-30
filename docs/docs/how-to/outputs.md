@@ -28,7 +28,7 @@ These are effectively the same instructions for integrating with a [subcontrolle
 
 You'll need to go through setting up your TP-Link Smart Plug through the Kasa Home App so that it's connected and visible on the network. From there, Sproot should be able to see it, so long as your networking rules allow this.
 
-Sproot only finds TP-Link devices with more than one outlet, like the ones listed above. Plugs with a single outlet don't show up.
+Each outlet is its own entry in the `Plug ID` list when you add an output. A plug with a single outlet has one entry, and an HS300 has six.
 
 Some of these, like the HS300, also measure the power that each outlet draws. Sproot picks this up on its own, and you can see it on the [power page](#viewing-power-usage).
 
