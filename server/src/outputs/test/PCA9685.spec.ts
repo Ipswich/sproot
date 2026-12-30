@@ -222,16 +222,81 @@ describe("PCA9685.ts tests", function () {
     });
   }
 
+  describe("restoring a saved manual value", function () {
+    const logger = winston.createLogger({ silent: true });
+
+    for (const { name, value, isPwm, isInvertedPwm, expectedDutyCycles } of [
+      {
+        name: "a PWM output",
+        value: 40,
+        isPwm: true,
+        isInvertedPwm: false,
+        expectedDutyCycles: [0, 0.4],
+      },
+      {
+        name: "a relay",
+        value: 100,
+        isPwm: false,
+        isInvertedPwm: false,
+        expectedDutyCycles: [0, 1],
+      },
+      {
+        name: "an inverted output",
+        value: 0,
+        isPwm: true,
+        isInvertedPwm: true,
+        expectedDutyCycles: [1],
+      },
+    ]) {
+      it(`sends it to ${name} on creation`, async function () {
+        const dutyCycle = stubPca9685DutyCycle();
+        const outputsRepo = createMockOutputsRepo();
+        outputsRepo.getLastOutputStateAsync = async () => [
+          { controlMode: ControlMode.manual, value, logTime: "" } as SDBOutputState,
+        ];
+        await using pca9685 = new PCA9685(
+          new MemoryEventBus(logger),
+          outputsRepo,
+          mockOutputActionsRepo,
+          mockSubcontrollersRepo,
+          5,
+          5,
+          5,
+          undefined,
+          logger,
+        );
+
+        const output = await pca9685.createOutputAsync({
+          id: 1,
+          model: Models.PCA9685,
+          address: "0x40",
+          name: "test output",
+          pin: "3",
+          isPwm,
+          isInvertedPwm,
+        } as SDBOutput);
+
+        assert.equal(output!.value, value);
+        assert.deepEqual(
+          dutyCycle.args.map(([pin, dutyCycle]) => [pin, dutyCycle]),
+          expectedDutyCycles.map((expected) => [3, expected]),
+        );
+      });
+    }
+  });
+
   describe("with the real driver on a fake I2C bus", function () {
     const logger = winston.createLogger({ silent: true });
     let bus: FakePca9685Bus;
     let pca9685: PCA9685;
+    let outputsRepo: IOutputsRepository;
 
     beforeEach(() => {
       bus = new FakePca9685Bus();
+      outputsRepo = createMockOutputsRepo();
       pca9685 = new PCA9685(
         new MemoryEventBus(logger),
-        createMockOutputsRepo(),
+        outputsRepo,
         mockOutputActionsRepo,
         mockSubcontrollersRepo,
         5,
@@ -302,6 +367,21 @@ describe("PCA9685.ts tests", function () {
       const output = await createOutputAsync({ isInvertedPwm: true });
       bus.isMissing = false;
 
+      await output.executeStateAsync();
+
+      assert.isTrue(bus.isFullyOn(3));
+    });
+
+    it("creates an output with a saved manual value while the board is missing", async function () {
+      bus.isMissing = true;
+      outputsRepo.getLastOutputStateAsync = async () => [
+        { controlMode: ControlMode.manual, value: 100, logTime: "" } as SDBOutputState,
+      ];
+      const output = await createOutputAsync();
+      assert.equal(output.value, 100);
+      assert.isNull(output.state.lastValue);
+
+      bus.isMissing = false;
       await output.executeStateAsync();
 
       assert.isTrue(bus.isFullyOn(3));

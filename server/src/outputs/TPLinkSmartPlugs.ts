@@ -174,6 +174,8 @@ class TPLinkPlug extends OutputBase {
   #failedPowerReads = 0;
   /** Undefined until the plug is first discovered, unless it has recorded power before. */
   #hasMeter: boolean | undefined;
+  /** False until the saved state is loaded and, for an output in a group, replaced by the group's. */
+  #isStateReady = false;
 
   static createInstanceAsync(
     plugRegistry: PlugRegistry,
@@ -237,7 +239,28 @@ class TPLinkPlug extends OutputBase {
     if (this.#hasMeter === undefined && (await this.#hasPowerHistoryAsync())) {
       this.#hasMeter ??= true;
     }
+    if (this.parentOutputId == null) {
+      this.#isStateReady = true;
+      void this.#restoreManualValueAsync();
+    }
     return this;
+  }
+
+  override async updateControlModeAsync(controlMode: ControlMode): Promise<void> {
+    await super.updateControlModeAsync(controlMode);
+    if (!this.#isStateReady) {
+      this.#isStateReady = true;
+      await this.#restoreManualValueAsync();
+    }
+  }
+
+  /** Switches the plug to the manual value when its relay does not match. */
+  async #restoreManualValueAsync(): Promise<void> {
+    if (!this.tplinkPlug || !this.#isStateReady || this.controlMode !== ControlMode.manual) {
+      return;
+    }
+    this.state.updateLastState(this.tplinkPlug.relayState ? 100 : 0);
+    await this.executeStateAsync();
   }
 
   async #hasPowerHistoryAsync(): Promise<boolean> {
@@ -355,6 +378,7 @@ class TPLinkPlug extends OutputBase {
       return;
     }
     this.#attach(plug);
+    void this.#restoreManualValueAsync();
   };
 
   #onPlugRemoved = (plug: Plug) => {
