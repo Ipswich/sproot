@@ -145,6 +145,7 @@ describe("OutputList.ts tests", function () {
           ({
             info: () => {},
             error: () => {},
+            warn: () => {},
             debug: () => {},
             startTimer: () => ({ done: () => {} }) as winston.Profiler,
           }) as unknown as winston.Logger,
@@ -342,6 +343,7 @@ describe("OutputList.ts tests", function () {
       const logger = {
         info: () => {},
         error: () => {},
+        warn: () => {},
         debug: () => {},
         verbose: () => {},
         startTimer: () => ({ done: () => {} }) as winston.Profiler,
@@ -398,6 +400,7 @@ describe("OutputList.ts tests", function () {
           ({
             info: () => {},
             error: () => {},
+            warn: () => {},
             debug: () => {},
             startTimer: () => ({ done: () => {} }) as winston.Profiler,
           }) as unknown as winston.Logger,
@@ -478,6 +481,7 @@ describe("OutputList.ts tests", function () {
           ({
             info: () => {},
             error: () => {},
+            warn: () => {},
             debug: () => {},
             startTimer: () => ({ done: () => {} }) as winston.Profiler,
           }) as unknown as winston.Logger,
@@ -514,6 +518,7 @@ describe("OutputList.ts tests", function () {
       const logger = {
         info: () => {},
         error: () => {},
+        warn: () => {},
         debug: () => {},
         startTimer: () => ({ done: () => {} }),
       } as unknown as winston.Logger;
@@ -565,6 +570,7 @@ describe("OutputList.ts tests", function () {
       const logger = {
         info: () => {},
         error: () => {},
+        warn: () => {},
         debug: () => {},
         startTimer: () => ({ done: () => {} }),
       } as unknown as winston.Logger;
