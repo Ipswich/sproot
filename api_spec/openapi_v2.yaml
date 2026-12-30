@@ -3743,6 +3743,23 @@ paths:
             maximum: 10000
             default: 500
           description: "Maximum number of data points"
+        - name: metric
+          in: query
+          schema:
+            type: string
+            enum:
+              - "value"
+              - "watts"
+              - "volts"
+              - "amps"
+              - "energy"
+            default: "value"
+          description: >
+            What to return: the output's state (value, in %), its power (watts, volts or amps), or the
+            energy it used (energy, in kWh). watts, volts and amps accept the aggregates min, max, avg
+            and count, where min and max are the extremes of one-minute averages. energy accepts only
+            sum, which is its default, and leaves out minutes without a reading. Buckets without a
+            reading are not returned.
         - name: aggregates
           in: query
           style: form
@@ -14068,6 +14085,50 @@ components:
               nullable: true
               allOf:
                 - $ref: "#/components/schemas/OutputActionConflict"
+            power:
+              description: >
+                What the output draws, or null when it has no meter. The values are null when it has a
+                meter, or may have one, but no current reading.
+              type: object
+              nullable: true
+              allOf:
+                - $ref: "#/components/schemas/OutputPower"
+
+    OutputPower:
+      description: >
+        The latest reading of an output's meter, which is read every 10 seconds. The last good reading
+        is kept for 30 seconds while reads fail. For a group, watts is the sum of its outputs that have
+        a meter, and is null when any of those has no current reading; volts and amps are always null.
+      type: object
+      required:
+        - watts
+        - volts
+        - amps
+        - isPartial
+        - logTime
+      properties:
+        watts:
+          type: number
+          nullable: true
+          example: 42.5
+        volts:
+          type: number
+          nullable: true
+          example: 120.4
+        amps:
+          type: number
+          nullable: true
+          example: 0.36
+        isPartial:
+          description: >
+            True for a group that also has outputs without a meter, or that have not been found since
+            the server started and have no recorded power. watts leaves those out.
+          type: boolean
+          example: false
+        logTime:
+          type: string
+          nullable: true
+          example: "2021-01-01T00:00:00.000Z"
 
     SDBOutputState:
       description: >

@@ -6,11 +6,15 @@ import type { IOutputActionsRepository } from "../database/repositories/automati
 import type { ISubcontrollersRepository } from "../database/repositories/subcontrollers/ISubcontrollersRepository";
 import winston from "winston";
 import { MultiOutputBase } from "./base/MultiOutputBase";
+import { PowerReadings } from "./base/PowerReadings";
 import { AvailableDevice } from "@sproot/common/outputs/AvailableDevice";
-import { ControlMode } from "@sproot/common/outputs/IOutputBase";
+import { ControlMode, OutputPower, OutputPowerValues } from "@sproot/common/outputs/IOutputBase";
 import { EventEmitter } from "events";
 import { toDbDate } from "../utils/dateUtils";
 import { IEventBus } from "../eventbus/IEventBus";
+
+/** A power change waits for a read in progress on the same outlet, so this also limits that wait. */
+const POWER_READ_TIMEOUT_MS = 800;
 
 class TPLinkSmartPlugs extends MultiOutputBase<string[]> {
   readonly plugRegistry = new PlugRegistry();
@@ -167,6 +171,10 @@ class TPLinkPlug extends OutputBase {
   plugRegistry: PlugRegistry;
   tplinkPlug: Plug | undefined;
   #powerUpdateEventRunning = false;
+  readonly #powerReadings = new PowerReadings();
+  #failedPowerReads = 0;
+  /** Undefined until the plug is first discovered, unless it has recorded power before. */
+  #hasMeter: boolean | undefined;
 
   static createInstanceAsync(
     plugRegistry: PlugRegistry,
@@ -225,6 +233,26 @@ class TPLinkPlug extends OutputBase {
     this.plugRegistry.on("unregistered", this.#onPlugRemoved);
   }
 
+  protected override async initializeAsync(): Promise<this> {
+    await super.initializeAsync();
+    if (this.#hasMeter === undefined && (await this.#hasPowerHistoryAsync())) {
+      this.#hasMeter ??= true;
+    }
+    return this;
+  }
+
+  async #hasPowerHistoryAsync(): Promise<boolean> {
+    try {
+      return await this.outputsRepository.hasPowerHistoryAsync(this.id);
+    } catch (err) {
+      this.logger.error("Failed to check whether a TPLink Smart Plug has recorded power", {
+        ...this.logFields,
+        err,
+      });
+      return false;
+    }
+  }
+
   async executeStateAsync(forceExecution: boolean = false): Promise<void> {
     if (!this.tplinkPlug) {
       this.logger.error(
@@ -254,6 +282,59 @@ class TPLinkPlug extends OutputBase {
         );
       }
     }, forceExecution);
+  }
+
+  override get power(): OutputPower | null {
+    return this.#hasMeter === false ? null : this.#powerReadings.current;
+  }
+
+  override get isMeterUnknown(): boolean {
+    return this.#hasMeter === undefined;
+  }
+
+  override get minutePower(): OutputPowerValues {
+    return this.#powerReadings.minuteAverage;
+  }
+
+  override closePowerMinute(): void {
+    this.#powerReadings.closeMinute();
+  }
+
+  override async updatePowerAsync(): Promise<void> {
+    const plug = this.tplinkPlug;
+    if (!plug || !this.#hasMeter) {
+      return;
+    }
+
+    try {
+      await plug.emeter.getRealtime({ timeout: POWER_READ_TIMEOUT_MS });
+      const { power, voltage, current } = plug.emeter.realtime;
+      if (power === undefined && voltage === undefined && current === undefined) {
+        throw new Error("The meter returned no power, voltage or current");
+      }
+      this.#powerReadings.add({
+        watts: power ?? null,
+        volts: voltage ?? null,
+        amps: current ?? null,
+      });
+    } catch (error) {
+      if (this.#failedPowerReads === 0) {
+        this.logger.warn("TPLink Smart Plug stopped answering power reads", {
+          ...this.logFields,
+          err: error,
+        });
+      }
+      this.#failedPowerReads++;
+      return;
+    }
+
+    if (this.#failedPowerReads > 0) {
+      this.logger.info(
+        `TPLink Smart Plug is answering power reads again after ${this.#failedPowerReads} failed`,
+        this.logFields,
+      );
+      this.#failedPowerReads = 0;
+    }
   }
 
   override async [Symbol.asyncDispose](): Promise<void> {
@@ -287,6 +368,7 @@ class TPLinkPlug extends OutputBase {
 
   #attach(plug: Plug) {
     this.tplinkPlug = plug;
+    this.#hasMeter = plug.supportsEmeter;
     plug.on("power-on", async () => {
       await this.#powerUpdateFunctionAsync(true);
     });

@@ -2,8 +2,9 @@ import { SDBOutput } from "@sproot/common/database/SDBOutput";
 import type { IOutputsRepository } from "../database/repositories/outputs/IOutputsRepository";
 import type { IOutputActionsRepository } from "../database/repositories/automations/actions/IOutputActionsRepository";
 import { OutputBase } from "./base/OutputBase";
+import { NO_POWER_VALUES } from "./base/PowerReadings";
 import { SDBOutputState } from "@sproot/common/database/SDBOutputState";
-import { ControlMode } from "@sproot/common/outputs/IOutputBase";
+import { ControlMode, OutputPower, OutputPowerValues } from "@sproot/common/outputs/IOutputBase";
 import winston from "winston";
 import { IEventBus } from "../eventbus/IEventBus";
 
@@ -92,6 +93,43 @@ export class OutputGroup extends OutputBase {
     return Object.values(this.outputs);
   }
 
+  /** Volts and amps stay null, since combining them depends on how the children are wired. */
+  override get power(): OutputPower | null {
+    const readings = this.#getMeteredChildren()
+      .map((output) => output.power)
+      .filter((power) => power !== null);
+    if (readings.length === 0) {
+      return this.getChildren().some((output) => output.isMeterUnknown)
+        ? { ...NO_POWER_VALUES, isPartial: false, logTime: null }
+        : null;
+    }
+
+    const watts = sumUnlessMissing(readings.map((power) => power.watts));
+    const logTimes = readings.map((power) => power.logTime).filter((logTime) => logTime !== null);
+    return {
+      ...NO_POWER_VALUES,
+      watts,
+      isPartial:
+        readings.length < this.getChildren().length || readings.some((power) => power.isPartial),
+      logTime: watts === null ? null : (logTimes.sort()[0] ?? null),
+    };
+  }
+
+  #getMeteredChildren(): OutputBase[] {
+    return this.getChildren().filter((output) => output.power !== null && !output.isMeterUnknown);
+  }
+
+  override get minutePower(): OutputPowerValues {
+    const metered = this.#getMeteredChildren();
+    if (metered.length === 0) {
+      return NO_POWER_VALUES;
+    }
+    return {
+      ...NO_POWER_VALUES,
+      watts: sumUnlessMissing(metered.map((output) => output.minutePower.watts)),
+    };
+  }
+
   override setStateAsync(newState: SDBOutputState): Promise<void> {
     return this.#runFunctionOnAllOutputsAsync(
       (output) => {
@@ -154,4 +192,15 @@ export class OutputGroup extends OutputBase {
     }
     return false;
   }
+}
+
+function sumUnlessMissing(values: (number | null)[]): number | null {
+  let sum = 0;
+  for (const value of values) {
+    if (value === null) {
+      return null;
+    }
+    sum += value;
+  }
+  return sum;
 }

@@ -59,4 +59,20 @@ describe("OutputBase updateDataStoresAsync", () => {
     );
     assert.lengthOf(output.getCachedReadings(), 1);
   });
+
+  it("stores the minute's power with the state", async () => {
+    const minutePower = { watts: 12.5, volts: 120, amps: null };
+    sinon.stub(output, "minutePower").get(() => minutePower);
+
+    await output.updateDataStoresAsync();
+
+    sinon.assert.calledOnceWithMatch(addOutputStateAsync, { id: 3, ...minutePower });
+  });
+
+  it("stores empty power for an output without a meter", async () => {
+    await output.updateDataStoresAsync();
+
+    assert.isNull(output.power);
+    sinon.assert.calledOnceWithMatch(addOutputStateAsync, { watts: null, volts: null, amps: null });
+  });
 });

@@ -31,6 +31,7 @@ export const DI_KEYS = {
   // Cron Jobs
   AutomationsCronJob: "automationsCronJob",
   DatabaseUpdateCronJob: "updateDatabaseCronJob",
+  PowerReadingsCronJob: "powerReadingsCronJob",
   BackupCronJob: "backupCronJob",
   HistoryPurgeCronJob: "historyPurgeCronJob",
   CameraMaintenanceCronJob: "cameraMaintenanceCronJob",

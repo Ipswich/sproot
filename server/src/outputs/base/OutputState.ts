@@ -1,6 +1,6 @@
 import type { IOutputsRepository } from "../../database/repositories/outputs/IOutputsRepository";
 import { SDBOutputState } from "@sproot/common/database/SDBOutputState";
-import { IOutputState, ControlMode } from "@sproot/common/outputs/IOutputBase";
+import { IOutputState, ControlMode, OutputPowerValues } from "@sproot/common/outputs/IOutputBase";
 
 export class OutputState implements IOutputState {
   /** The value last sent to the device, or null when it is unknown. */
@@ -116,11 +116,12 @@ export class OutputState implements IOutputState {
   /**
    * Adds the current state of the output to the database.
    */
-  async addCurrentStateToDatabaseAsync(): Promise<void> {
+  async addCurrentStateToDatabaseAsync(power?: OutputPowerValues): Promise<void> {
     await this.#outputsRepository.addOutputStateAsync({
       id: this.#outputId,
       value: this.value,
       controlMode: this.controlMode,
+      ...power,
     });
   }
 }

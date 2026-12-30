@@ -35,6 +35,7 @@ import { SystemStatusMonitor } from "./system/StatusMonitor";
 import { getKnexConnectionAsync } from "./database/KnexUtilities";
 import {
   createDatabaseUpdateCronJob,
+  createPowerReadingsCronJob,
   createAutomationsCronJob,
   createBackupCronJob,
   createHistoryPurgeCronJob,
@@ -271,6 +272,8 @@ async function initializeServicesAsync(
 
   const updateDatabaseCronJob = createDatabaseUpdateCronJob(sensorList, outputList, logger);
   app.set(DI_KEYS.DatabaseUpdateCronJob, updateDatabaseCronJob);
+
+  app.set(DI_KEYS.PowerReadingsCronJob, createPowerReadingsCronJob(outputList, logger));
 
   const backupCronJob = createBackupCronJob(sprootDB.system, sprootDB.settings, logger);
   app.set(DI_KEYS.BackupCronJob, backupCronJob);

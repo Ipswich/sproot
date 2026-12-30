@@ -12,6 +12,8 @@ import { DI_KEYS } from "../../utils/DependencyInjectionConstants";
 import { AutomationsEvaluatedEvent } from "../../eventbus/events/automations/AutomationsEvaluatedEvent";
 import { OutputList } from "../../outputs/list/OutputList";
 import { triggeredPayload } from "../stubs";
+import { Knex } from "knex";
+import { refreshContinuousAggregateAsync } from "../../database/ContinuousAggregateUtilities";
 
 describe("API Tests", function () {
   this.timeout(5000);
@@ -33,6 +35,7 @@ describe("API Tests", function () {
       "actionWarnings",
       "activeConflict",
       "triggeredBy",
+      "power",
     ];
     const stateKeys = ["controlMode", "logTime", "value"];
     describe("Outputs", async () => {
@@ -594,6 +597,144 @@ describe("API Tests", function () {
             ]);
           });
         });
+      });
+    });
+
+    describe("Power history", () => {
+      const HOUR_MS = 60 * 60 * 1000;
+      const hourStart = Math.floor(Date.now() / HOUR_MS) * HOUR_MS - 30 * HOUR_MS;
+      let knex: Knex;
+      let outputId: number;
+
+      const queryAsync = (query: Record<string, unknown>, status = 200) =>
+        request(server)
+          .get(`/api/v2/outputs/${outputId}/data`)
+          .query({
+            "timeRange.start": new Date(hourStart).toISOString(),
+            "timeRange.end": new Date(hourStart + 2 * HOUR_MS - 1).toISOString(),
+            ...query,
+          })
+          .expect(status);
+
+      before(async function () {
+        this.timeout(20000);
+        knex = app.get(DI_KEYS.KnexConnection);
+        const [row] = await knex("outputs")
+          .insert({
+            model: "PCA9685",
+            address: "0x40",
+            name: "Metered",
+            color: "#ffffff",
+            pin: "15",
+            isPwm: false,
+            isInvertedPwm: false,
+            automationTimeout: 0,
+          })
+          .returning("id");
+        outputId = row.id;
+        await knex("output_data").insert(
+          Array.from({ length: 120 }, (_, minute) => ({
+            output_id: outputId,
+            value: 100,
+            controlMode: "manual",
+            logTime: new Date(hourStart + minute * 60_000),
+            watts: minute < 30 ? 120 : minute < 60 ? 60 : null,
+            volts: minute < 30 ? 119.5 : null,
+            amps: minute < 60 ? 0.125 : null,
+          })),
+        );
+        for (const view of ["output_power_5m", "output_power_1h", "output_power_1d"]) {
+          await refreshContinuousAggregateAsync(knex, view);
+        }
+      });
+
+      after(async () => {
+        await knex("output_data").where("output_id", outputId).delete();
+        await knex("outputs").where("id", outputId).delete();
+      });
+
+      it("returns watts, volts and amps, without the hours that have no reading", async () => {
+        const expected = {
+          watts: { units: "W", avg: [90], min: [60], max: [120], count: [60] },
+          volts: { units: "V", avg: [119.5], min: [119.5], max: [119.5], count: [30] },
+          amps: { units: "A", avg: [0.125], min: [0.125], max: [0.125], count: [60] },
+        };
+        for (const [metric, { units, ...statistics }] of Object.entries(expected)) {
+          const response = await queryAsync({
+            metric,
+            downsample: "1h",
+            aggregates: ["avg", "min", "max", "count"],
+          });
+          validateMiddlewareValues(response);
+          const { data, xAxis } = response.body["content"];
+          assert.deepEqual(xAxis.values, [new Date(hourStart).toISOString()]);
+          assert.deepEqual(data, { id: outputId, name: "Metered", units, statistics });
+        }
+      });
+
+      it("returns the same energy from the summaries and from the raw rows", async () => {
+        for (const downsample of ["5m", "1h", "30 minutes"]) {
+          const response = await queryAsync({ metric: "energy", downsample });
+          const { data } = response.body["content"];
+          assert.equal(data.units, "kWh");
+          assert.deepEqual(Object.keys(data.statistics), ["sum"]);
+          const total = data.statistics.sum.reduce((sum: number, kwh: number) => sum + kwh, 0);
+          assert.closeTo(total, 0.09, 1e-9);
+        }
+      });
+
+      it("pages through the readings, newest first", async () => {
+        const first = await queryAsync({ metric: "energy", downsample: "30 minutes", limit: 1 });
+        assert.deepEqual(first.body["content"].data.statistics.sum, [0.03]);
+        const cursor = first.body["content"].nextCursor;
+        assert.isString(cursor);
+
+        const second = await queryAsync({
+          metric: "energy",
+          downsample: "30 minutes",
+          limit: 1,
+          cursor,
+        });
+        assert.deepEqual(second.body["content"].data.statistics.sum, [0.06]);
+        assert.notProperty(second.body["content"], "nextCursor");
+      });
+
+      it("still returns the state when no metric is given", async () => {
+        const response = await queryAsync({ downsample: "30 minutes", aggregates: "avg" });
+        assert.equal(response.body["content"].data.units, "%");
+        assert.deepEqual(response.body["content"].data.statistics.avg, [100, 100, 100, 100]);
+      });
+
+      it("returns no data for an output without a meter", async () => {
+        const response = await request(server)
+          .get("/api/v2/outputs/5/data")
+          .query({
+            "timeRange.start": new Date(hourStart).toISOString(),
+            "timeRange.end": new Date().toISOString(),
+            metric: "watts",
+          })
+          .expect(200);
+        assert.isNull(response.body["content"].data);
+      });
+
+      it("returns 400 for a downsample that is not a usable interval", async () => {
+        for (const metric of ["watts", "energy"]) {
+          for (const downsample of ["nope", "0 minutes", "1 month 1 day", "constructor"]) {
+            const response = await queryAsync({ metric, downsample }, 400);
+            assert.deepEqual(response.body["error"].details, [
+              "downsample must be a valid, positive interval",
+            ]);
+          }
+        }
+      });
+
+      it("returns 400 for an unknown metric or an aggregate it does not have", async () => {
+        const unknown = await queryAsync({ metric: "power" }, 400);
+        assert.isNotEmpty(unknown.body["error"].details);
+        const aggregate = await queryAsync({ metric: "energy", aggregates: "avg" }, 400);
+        assert.deepEqual(aggregate.body["error"].details, [
+          "aggregates for energy must be among: sum",
+        ]);
       });
     });
 

@@ -6,6 +6,7 @@ import {
   createAutomationsCronJob,
   createBackupCronJob,
   createDatabaseUpdateCronJob,
+  createPowerReadingsCronJob,
   createCameraMaintenanceCronJob,
   createHistoryPurgeCronJob,
   createNotificationDeliveryCronJob,
@@ -212,6 +213,25 @@ describe("CronJobs", () => {
       assert.sameDeepMembers(await telemetry.getHistogramCountsAsync(CRON_RUN_DURATION_METRIC), [
         { "sproot.cron.job": "database-update", "sproot.outcome": "failure", count: 1 },
       ]);
+    });
+  });
+
+  describe("createPowerReadingsCronJob", () => {
+    it("reads power every 10 seconds, and keeps going after a failure", async () => {
+      const clock = sinon.useFakeTimers({ now: new Date("2026-01-01T00:00:30Z") });
+      const logger = { warn: sinon.stub(), error: sinon.stub() };
+      const updatePowerAsync = sinon.stub().resolves();
+      updatePowerAsync.onFirstCall().rejects(new Error("Read failed"));
+      const job = createPowerReadingsCronJob(
+        { updatePowerAsync } as unknown as OutputList,
+        logger as unknown as winston.Logger,
+      );
+
+      await clock.tickAsync(30_000);
+      await job.stop();
+
+      assert.equal(updatePowerAsync.callCount, 3);
+      assert.isTrue(logger.error.calledOnceWith("Exception in power readings loop"));
     });
   });
 

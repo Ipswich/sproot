@@ -20,6 +20,7 @@ export function testOutput(
     isPwm: false,
     actionWarnings: [],
     activeConflict: null,
+    power: null,
     ...output,
   } as unknown as IOutputBase;
 }

@@ -503,3 +503,64 @@ describe("QueryTypes validation — array size limits", () => {
     assert.isTrue(result.valid);
   });
 });
+
+describe("QueryTypes validation — output metric", () => {
+  const validate = (query: Record<string, unknown>) =>
+    validateOutputDataQueryRequest(
+      { id: "1" },
+      {
+        "timeRange.start": "2024-01-01T00:00:00.000Z",
+        "timeRange.end": "2024-01-02T00:00:00.000Z",
+        ...query,
+      },
+    );
+
+  it("leaves the metric out when it is not given", () => {
+    const result = validate({});
+    assert.isTrue(result.valid);
+    assert.notProperty(result.valid ? result.data : {}, "metric");
+  });
+
+  it("defaults to the sum for energy and the usual aggregates for the others", () => {
+    const energy = validate({ metric: "energy" });
+    assert.deepInclude(energy.valid ? energy.data : {}, { metric: "energy", aggregates: ["sum"] });
+    const watts = validate({ metric: "watts" });
+    assert.deepInclude(watts.valid ? watts.data : {}, {
+      metric: "watts",
+      aggregates: DEFAULT_AGGREGATES,
+    });
+  });
+
+  it("rejects an unknown metric", () => {
+    for (const metric of ["power", ["watts", "volts"]]) {
+      const result = validate({ metric });
+      assert.deepEqual(result.valid ? [] : result.errors, [
+        "metric must be one of: value, watts, volts, amps, energy",
+      ]);
+    }
+  });
+
+  it("rejects aggregates the metric does not have", () => {
+    const energy = validate({ metric: "energy", aggregates: ["sum", "avg"] });
+    assert.deepEqual(energy.valid ? [] : energy.errors, [
+      "aggregates for energy must be among: sum",
+    ]);
+    const watts = validate({ metric: "watts", aggregates: "percentile" });
+    assert.deepEqual(watts.valid ? [] : watts.errors, [
+      "aggregates for watts must be among: min, max, avg, count",
+    ]);
+    assert.isTrue(validate({ metric: "value", aggregates: "percentile" }).valid);
+  });
+
+  it("does not accept a metric for sensors", () => {
+    const result = validateSensorDataQueryRequest(
+      { id: "1" },
+      {
+        "timeRange.start": "2024-01-01T00:00:00.000Z",
+        "timeRange.end": "2024-01-02T00:00:00.000Z",
+        metric: "watts",
+      },
+    );
+    assert.isFalse(result.valid);
+  });
+});

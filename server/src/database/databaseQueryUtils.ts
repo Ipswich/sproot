@@ -79,6 +79,7 @@ export function extractRowAggregates(
   const rawMin = row[`minimum${columnSuffix}`];
   const rawMax = row[`maximum${columnSuffix}`];
   const rawCount = row["sample_count"];
+  const rawSum = row[`sum${columnSuffix}`];
   const rawStddev = row[`stddev${columnSuffix}`];
   const rawPercentile = row[`percentile${columnSuffix}`];
   const rawFirst = row[`first${columnSuffix}`];
@@ -99,6 +100,10 @@ export function extractRowAggregates(
         value["count"] = safeNumber(rawCount);
         break;
       case "sum": {
+        if (rawSum !== undefined) {
+          value["sum"] = safeNumber(rawSum);
+          break;
+        }
         const avg = safeNumber(rawAvg);
         const count = safeNumber(rawCount);
         value["sum"] = avg != null && count != null ? avg * count : null;

@@ -1,15 +1,24 @@
 import {
   BUCKET_MINUTES_TO_OUTPUT_TABLE,
+  DEFAULT_LIMIT,
+  MAX_LIMIT,
   OUTPUT_AGGREGATE_TABLES,
+  OUTPUT_METRIC_UNITS,
+  OUTPUT_POWER_AGGREGATE_TABLES,
   OutputDataQueryRequest,
   OutputDataQueryResponse,
+  OutputPowerMetric,
+  getDefaultOutputAggregates,
 } from "@sproot/common/api/v2/QueryTypes";
 import type { IOutputsRepository } from "./IOutputsRepository";
 import { SDBOutput } from "@sproot/common/database/SDBOutput";
 import { SDBOutputState } from "@sproot/common/database/SDBOutputState";
-import { ControlMode, IOutputBase } from "@sproot/common/outputs/IOutputBase";
+import { ControlMode, IOutputBase, OutputPowerValues } from "@sproot/common/outputs/IOutputBase";
 import { Knex } from "knex";
+import { OUTPUT_HISTORY_INTERVAL_MINUTES } from "@sproot/common/utility/Constants";
+import { dbToIso } from "../../../utils/dateUtils";
 import {
+  formatOutputDataQueryRows,
   getLookbackDate,
   getRecentTailStart,
   normalizeBucketMinutes,
@@ -74,16 +83,21 @@ export class OutputsRepository extends BaseKnexRepository implements IOutputsRep
     return this.connection("outputs").where("id", id).delete();
   }
 
-  async addOutputStateAsync(output: {
-    id: number;
-    value: number;
-    controlMode: ControlMode;
-  }): Promise<void> {
+  async addOutputStateAsync(
+    output: {
+      id: number;
+      value: number;
+      controlMode: ControlMode;
+    } & Partial<OutputPowerValues>,
+  ): Promise<void> {
     return this.connection("output_data").insert({
       output_id: output.id,
       value: output.value,
       controlMode: output.controlMode,
       logTime: this.getCurrentTimestampValue(),
+      watts: output.watts ?? null,
+      volts: output.volts ?? null,
+      amps: output.amps ?? null,
     });
   }
 
@@ -183,7 +197,19 @@ export class OutputsRepository extends BaseKnexRepository implements IOutputsRep
     );
   }
 
+  /** The daily summary outlives the 5 minute one, but does not include the current day. */
+  async hasPowerHistoryAsync(outputId: number): Promise<boolean> {
+    const [recent, daily] = await Promise.all([
+      this.connection("output_power_5m").where("output_id", outputId).first("output_id"),
+      this.connection("output_power_1d").where("output_id", outputId).first("output_id"),
+    ]);
+    return recent !== undefined || daily !== undefined;
+  }
+
   async getDataAsync(request: OutputDataQueryRequest): Promise<OutputDataQueryResponse> {
+    if (request.metric !== undefined && request.metric !== "value") {
+      return this.#queryPowerAsync(request, request.metric);
+    }
     const downsample = request.downsample ?? "5m";
     const tableName = Object.hasOwn(OUTPUT_AGGREGATE_TABLES, downsample)
       ? OUTPUT_AGGREGATE_TABLES[downsample]
@@ -193,4 +219,73 @@ export class OutputsRepository extends BaseKnexRepository implements IOutputsRep
     }
     return this.queryOutputDataRawAsync(request, downsample);
   }
+
+  async #queryPowerAsync(
+    request: OutputDataQueryRequest,
+    metric: OutputPowerMetric,
+  ): Promise<OutputDataQueryResponse> {
+    const limit = Math.min(request.limit ?? DEFAULT_LIMIT, MAX_LIMIT);
+    const interval = request.downsample ?? "5m";
+    const viewName = Object.hasOwn(OUTPUT_POWER_AGGREGATE_TABLES, interval)
+      ? OUTPUT_POWER_AGGREGATE_TABLES[interval]
+      : undefined;
+    const column = metric === "energy" ? "watts" : metric;
+
+    const buckets = viewName
+      ? this.connection(viewName)
+          .select(
+            "bucket",
+            "output_id",
+            `${column}_count as sample_count`,
+            `${column}_average as average_value`,
+            `${column}_minimum as minimum_value`,
+            `${column}_maximum as maximum_value`,
+            "watts_sum",
+          )
+          .where(this.buildAggregateFilters(request, "output_id", undefined))
+          .where(`${column}_count`, ">", 0)
+      : this.connection("output_data")
+          .select(
+            this.connection.raw('time_bucket(?::interval, "logTime") AS bucket', [interval]),
+            "output_id",
+          )
+          .count(`${column} as sample_count`)
+          .avg(`${column} as average_value`)
+          .min(`${column} as minimum_value`)
+          .max(`${column} as maximum_value`)
+          .sum("watts as watts_sum")
+          .where(this.buildRawFilters(request, "output_id", undefined))
+          .whereNotNull(column)
+          .groupBy("bucket", "output_id");
+
+    const query = this.connection
+      .from(buckets.as("power"))
+      .join("outputs", "power.output_id", "outputs.id")
+      .select("power.*", "outputs.name as output_name")
+      .orderBy("power.bucket", "desc")
+      .limit(limit + 1);
+    const rows = await this.runDownsampledQueryAsync(query, interval);
+
+    const page = rows.slice(0, limit).map((row) => ({
+      ...row,
+      output_units: OUTPUT_METRIC_UNITS[metric],
+      ...(metric === "energy" ? { sum_value: wattsToKilowattHours(row["watts_sum"]) } : {}),
+    }));
+    const oldestBucket = (page.at(-1) as Record<string, unknown> | undefined)?.["bucket"] as
+      Date | string | undefined;
+    const nextCursor =
+      rows.length > limit && oldestBucket !== undefined
+        ? Buffer.from(dbToIso(oldestBucket) ?? String(oldestBucket)).toString("base64")
+        : undefined;
+
+    return formatOutputDataQueryRows(
+      page,
+      request.aggregates ?? getDefaultOutputAggregates(metric),
+      nextCursor,
+    );
+  }
+}
+
+function wattsToKilowattHours(sumOfWatts: unknown): number {
+  return (Number(sumOfWatts) * OUTPUT_HISTORY_INTERVAL_MINUTES) / 60 / 1000;
 }

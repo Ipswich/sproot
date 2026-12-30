@@ -1,3 +1,4 @@
+import { OutputBase } from "../base/OutputBase";
 import type { IOutputsRepository } from "../../database/repositories/outputs/IOutputsRepository";
 import type { IOutputActionsRepository } from "../../database/repositories/automations/actions/IOutputActionsRepository";
 import type { ISubcontrollersRepository } from "../../database/repositories/subcontrollers/ISubcontrollersRepository";
@@ -11,7 +12,7 @@ import * as sinon from "sinon";
 import winston from "winston";
 import { Models } from "@sproot/common/outputs/Models";
 import { SDBOutputState } from "@sproot/database/SDBOutputState";
-import { ControlMode } from "@sproot/common/outputs/IOutputBase";
+import { ControlMode, OutputPower } from "@sproot/common/outputs/IOutputBase";
 import { MemoryEventBus } from "../../eventbus/MemoryEventBus";
 import { DeviceDataQueryRow } from "@sproot/common/api/v2/QueryTypes";
 
@@ -26,6 +27,7 @@ const createMockOutputsRepo = (): IOutputsRepository => ({
   addOutputStateAsync: async () => {},
   getOutputStatesAsync: async () => [],
   getBucketedOutputStatesAsync: async () => [],
+  hasPowerHistoryAsync: async () => false,
   getDataAsync: async () => ({
     xAxis: { field: "time", values: [] },
     data: null as unknown as DeviceDataQueryRow,
@@ -410,5 +412,116 @@ describe("OutputGroup.ts tests", function () {
     assert.equal(output1?.controlMode, ControlMode.manual);
     assert.equal(output2?.controlMode, ControlMode.manual);
     assert.equal(outputGroup.controlMode, ControlMode.manual);
+  });
+
+  describe("power", () => {
+    const NO_READING = { watts: null, volts: null, amps: null, isPartial: false, logTime: null };
+    const reading = (watts: number, logTime = "2026-01-01T00:00:00.000Z"): OutputPower => ({
+      watts,
+      volts: 120,
+      amps: 1,
+      isPartial: false,
+      logTime,
+    });
+
+    async function createGroupAsync(
+      children: {
+        power: OutputPower | null;
+        minuteWatts?: number | null;
+        isMeterUnknown?: boolean;
+      }[],
+    ): Promise<OutputGroup> {
+      const group = await OutputGroup.createInstanceAsync(
+        outputGroupSettings,
+        eventBus,
+        createMockOutputsRepo(),
+        createMockOutputActionsRepo(),
+        5,
+        5,
+        5,
+        logger,
+      );
+      children.forEach(({ power, minuteWatts = null, isMeterUnknown = false }, index) => {
+        group.outputs[index + 2] = {
+          id: index + 2,
+          power,
+          isMeterUnknown,
+          minutePower: { watts: minuteWatts, volts: 120, amps: 1 },
+        } as unknown as OutputBase;
+      });
+      return group;
+    }
+
+    it("adds up watts, and leaves volts and amps empty", async () => {
+      const group = await createGroupAsync([
+        { power: reading(100, "2026-01-01T00:00:10.000Z"), minuteWatts: 90 },
+        { power: reading(20, "2026-01-01T00:00:05.000Z"), minuteWatts: 0 },
+      ]);
+
+      assert.deepEqual(group.outputData.power, {
+        watts: 120,
+        volts: null,
+        amps: null,
+        isPartial: false,
+        logTime: "2026-01-01T00:00:05.000Z",
+      });
+      assert.deepEqual(group.minutePower, { watts: 90, volts: null, amps: null });
+    });
+
+    it("has no reading when a child with a meter has none", async () => {
+      const group = await createGroupAsync([
+        { power: reading(100), minuteWatts: 90 },
+        { power: NO_READING },
+      ]);
+
+      assert.deepEqual(group.power, NO_READING);
+      assert.isNull(group.minutePower.watts);
+    });
+
+    it("keeps the minute when a child only lacks a current reading", async () => {
+      const group = await createGroupAsync([
+        { power: reading(100), minuteWatts: 90 },
+        { power: NO_READING, minuteWatts: 10 },
+      ]);
+
+      assert.isNull(group.power!.watts);
+      assert.equal(group.minutePower.watts, 100);
+    });
+
+    it("skips children without a meter, and says the watts are partial", async () => {
+      const group = await createGroupAsync([
+        { power: reading(100), minuteWatts: 90 },
+        { power: null },
+      ]);
+
+      assert.equal(group.power!.watts, 100);
+      assert.isTrue(group.power!.isPartial);
+      assert.equal(group.minutePower.watts, 90);
+    });
+
+    it("skips children that may not have a meter, and says the watts are partial", async () => {
+      const group = await createGroupAsync([
+        { power: reading(100), minuteWatts: 90 },
+        { power: NO_READING, isMeterUnknown: true },
+      ]);
+
+      assert.equal(group.power!.watts, 100);
+      assert.isTrue(group.power!.isPartial);
+      assert.equal(group.minutePower.watts, 90);
+    });
+
+    it("has no reading while it is unknown whether any child has a meter", async () => {
+      const group = await createGroupAsync([{ power: NO_READING, isMeterUnknown: true }]);
+
+      assert.deepEqual(group.power, NO_READING);
+      assert.isNull(group.minutePower.watts);
+    });
+
+    it("has no power when no child has a meter", async () => {
+      const group = await createGroupAsync([{ power: null }]);
+
+      assert.isNull(group.power);
+      assert.isNull(group.minutePower.watts);
+    });
   });
 });

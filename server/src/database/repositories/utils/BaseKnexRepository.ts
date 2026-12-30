@@ -381,7 +381,7 @@ export abstract class BaseKnexRepository {
   }
 
   /** Runs the query, and throws `InvalidDownsampleError` when it failed because of the interval. */
-  private async runDownsampledQueryAsync(
+  protected async runDownsampledQueryAsync(
     query: PromiseLike<unknown>,
     interval: string,
   ): Promise<Array<Record<string, unknown>>> {

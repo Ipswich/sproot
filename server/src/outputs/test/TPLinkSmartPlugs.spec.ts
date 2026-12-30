@@ -32,6 +32,7 @@ const createMockOutputsRepo = (): IOutputsRepository => ({
   addOutputStateAsync: async () => {},
   getOutputStatesAsync: async () => [],
   getBucketedOutputStatesAsync: async () => [],
+  hasPowerHistoryAsync: async () => false,
   getDataAsync: async () => ({
     xAxis: { field: "time", values: [] },
     data: null as unknown as DeviceDataQueryRow,
@@ -679,5 +680,202 @@ describe("tplinkPlug.ts tests", async function () {
     await waitForCallCountAsync(callCountBeforeTrigger + 1);
     assert.isAtLeast(setStatePowerStub.callCount, callCountBeforeTrigger + 1);
     assert.equal(setStatePowerStub.lastCall.args[0], true);
+  });
+
+  describe("power", function () {
+    const logger = winston.createLogger({ silent: true });
+
+    async function createPlugAsync(tplinkSmartPlugs: TPLinkSmartPlugs): Promise<TPLinkPlug> {
+      const output = (await tplinkSmartPlugs.createOutputAsync({
+        id: 1,
+        model: "TPLINK_SMART_PLUG",
+        address: simulatedHS300.address,
+        name: "test output 1",
+        pin: simulatedHS300.children[0]?.sysinfo.id,
+        isPwm: false,
+        isInvertedPwm: false,
+      } as SDBOutput)) as TPLinkPlug;
+      for (let attempt = 0; !output.tplinkPlug && attempt < 100; attempt++) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      assert.exists(output.tplinkPlug);
+      return output;
+    }
+
+    const createSmartPlugs = () =>
+      new TPLinkSmartPlugs(
+        new MemoryEventBus(logger),
+        mockOutputsRepo,
+        mockOutputActionsRepo,
+        mockSubcontrollersRepo,
+        5,
+        5,
+        5,
+        logger,
+        5000,
+        "127.0.0.1",
+      );
+
+    it("reads the outlet's meter and includes it in the output's data", async function () {
+      await using tplinkSmartPlugs = createSmartPlugs();
+      const output = await createPlugAsync(tplinkSmartPlugs);
+      assert.deepEqual(output.outputData.power, {
+        watts: null,
+        volts: null,
+        amps: null,
+        isPartial: false,
+        logTime: null,
+      });
+
+      await output.updatePowerAsync();
+
+      const { current_ma, power_mw, voltage_mv } = output.tplinkPlug!.emeter.realtime;
+      const power = output.outputData.power!;
+      assert.isNumber(power_mw);
+      assert.equal(power.watts, power_mw! / 1000);
+      assert.equal(power.volts, voltage_mv! / 1000);
+      assert.equal(power.amps, current_ma! / 1000);
+      assert.isFalse(Number.isNaN(Date.parse(power.logTime!)));
+    });
+
+    it("keeps the last reading when a read fails, and leaves the read out of the minute", async function () {
+      await using tplinkSmartPlugs = createSmartPlugs();
+      const output = await createPlugAsync(tplinkSmartPlugs);
+      await output.updatePowerAsync();
+      const reading = output.power;
+      output.closePowerMinute();
+      assert.equal(output.minutePower.watts, reading!.watts);
+      sinon.stub(output.tplinkPlug!.emeter, "getRealtime").rejects(new Error("timeout"));
+
+      await output.updatePowerAsync();
+      output.closePowerMinute();
+
+      assert.deepEqual(output.power, reading);
+      assert.deepEqual(output.minutePower, { watts: null, volts: null, amps: null });
+    });
+
+    it("logs once when a plug stops answering and once when it answers again", async function () {
+      await using tplinkSmartPlugs = createSmartPlugs();
+      const output = await createPlugAsync(tplinkSmartPlugs);
+      const warn = sinon.stub(logger, "warn");
+      const info = sinon.stub(logger, "info");
+      const getRealtime = sinon.stub(output.tplinkPlug!.emeter, "getRealtime");
+      getRealtime.rejects(new Error("timeout"));
+
+      await output.updatePowerAsync();
+      await output.updatePowerAsync();
+      await output.updatePowerAsync();
+      sinon.assert.calledOnce(warn);
+      sinon.assert.notCalled(info);
+
+      getRealtime.restore();
+      await output.updatePowerAsync();
+      await output.updatePowerAsync();
+
+      sinon.assert.calledOnce(warn);
+      sinon.assert.calledOnceWithMatch(info, sinon.match("after 3 failed"));
+    });
+
+    it("counts a response without any value as a failed read", async function () {
+      await using tplinkSmartPlugs = createSmartPlugs();
+      const output = await createPlugAsync(tplinkSmartPlugs);
+      sinon.stub(output.tplinkPlug!.emeter, "getRealtime").resolves({});
+      sinon.stub(output.tplinkPlug!.emeter, "realtime").get(() => ({}));
+      const warn = sinon.stub(logger, "warn");
+
+      await output.updatePowerAsync();
+
+      sinon.assert.calledOnce(warn);
+      assert.isNull(output.power!.watts);
+    });
+
+    it("has no power and is not read when the plug has no meter", async function () {
+      await using tplinkSmartPlugs = createSmartPlugs();
+      const output = await createPlugAsync(tplinkSmartPlugs);
+      const plug = output.tplinkPlug!;
+      sinon.stub(plug, "supportsEmeter").get(() => false);
+      const getRealtime = sinon.stub(plug.emeter, "getRealtime");
+      tplinkSmartPlugs.plugRegistry.unregister(plug.childId!);
+      tplinkSmartPlugs.plugRegistry.register(plug);
+
+      await output.updatePowerAsync();
+
+      assert.isNull(output.power);
+      sinon.assert.notCalled(getRealtime);
+    });
+
+    const createMissingPlugAsync = async (tplinkSmartPlugs: TPLinkSmartPlugs) =>
+      (await tplinkSmartPlugs.createOutputAsync({
+        id: 2,
+        model: "TPLINK_SMART_PLUG",
+        address: simulatedHS300.address,
+        name: "missing",
+        pin: "missing",
+        isPwm: false,
+        isInvertedPwm: false,
+      } as SDBOutput)) as TPLinkPlug;
+
+    it("does not know whether a plug without power history has a meter until it is found", async function () {
+      await using tplinkSmartPlugs = createSmartPlugs();
+      const missing = await createMissingPlugAsync(tplinkSmartPlugs);
+      const found = await createPlugAsync(tplinkSmartPlugs);
+
+      assert.isTrue(missing.isMeterUnknown);
+      assert.isFalse(found.isMeterUnknown);
+    });
+
+    it("counts a plug with power history as metered before it is found", async function () {
+      const hasPowerHistory = sinon.stub(mockOutputsRepo, "hasPowerHistoryAsync").resolves(true);
+      await using tplinkSmartPlugs = createSmartPlugs();
+      const missing = await createMissingPlugAsync(tplinkSmartPlugs);
+
+      sinon.assert.calledOnceWithExactly(hasPowerHistory, 2);
+      assert.isFalse(missing.isMeterUnknown);
+      assert.isNotNull(missing.power);
+      assert.isNull(missing.power!.watts);
+    });
+
+    it("goes by the plug instead of its power history once it is found", async function () {
+      sinon.stub(mockOutputsRepo, "hasPowerHistoryAsync").resolves(true);
+      await using tplinkSmartPlugs = createSmartPlugs();
+      const output = await createMissingPlugAsync(tplinkSmartPlugs);
+      const plug = {
+        childId: "missing",
+        supportsEmeter: false,
+        on: sinon.stub(),
+        removeAllListeners: sinon.stub(),
+        setPowerState: sinon.stub().resolves(true),
+      } as unknown as Plug;
+
+      tplinkSmartPlugs.plugRegistry.register(plug);
+
+      assert.isNull(output.power);
+      assert.isFalse(output.isMeterUnknown);
+    });
+
+    it("still creates the output when its power history cannot be read", async function () {
+      sinon.stub(mockOutputsRepo, "hasPowerHistoryAsync").rejects(new Error("no database"));
+      const logError = sinon.stub(logger, "error");
+      await using tplinkSmartPlugs = createSmartPlugs();
+      const missing = await createMissingPlugAsync(tplinkSmartPlugs);
+
+      assert.isTrue(missing.isMeterUnknown);
+      sinon.assert.calledWithMatch(logError, sinon.match("recorded power"));
+    });
+
+    it("still counts as metered, and is not read, while the plug is offline", async function () {
+      await using tplinkSmartPlugs = createSmartPlugs();
+      const output = await createPlugAsync(tplinkSmartPlugs);
+      const plug = output.tplinkPlug!;
+      const getRealtime = sinon.stub(plug.emeter, "getRealtime");
+      tplinkSmartPlugs.plugRegistry.unregister(plug.childId!);
+
+      await output.updatePowerAsync();
+
+      assert.isNotNull(output.power);
+      assert.isNull(output.power!.watts);
+      assert.isFalse(output.isMeterUnknown);
+      sinon.assert.notCalled(getRealtime);
+    });
   });
 });

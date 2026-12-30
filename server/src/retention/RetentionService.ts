@@ -20,6 +20,9 @@ const OUTPUT_TARGETS: Readonly<RetentionTarget[]> = [
   { table: "output_data_5m", type: "continuous_aggregate" },
   { table: "output_data_1h", type: "continuous_aggregate" },
   { table: "output_data_1d", type: "continuous_aggregate" },
+  { table: "output_power_5m", type: "continuous_aggregate" },
+  { table: "output_power_1h", type: "continuous_aggregate" },
+  { table: "output_power_1d", type: "continuous_aggregate" },
 ];
 
 /** Maps the data retention settings to the TimescaleDB retention policies of their tables. */
