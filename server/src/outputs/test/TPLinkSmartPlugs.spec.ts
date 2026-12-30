@@ -680,6 +680,129 @@ describe("tplinkPlug.ts tests", async function () {
     assert.equal(setStatePowerStub.lastCall.args[0], true);
   });
 
+  describe("sending a manual value after a power change", function () {
+    const logger = winston.createLogger({ silent: true });
+    const manualState = (value: number): SDBOutputState => ({
+      controlMode: ControlMode.manual,
+      value,
+      logTime: toDbDate(),
+    });
+
+    /** Emits power events when the relay changes, as the library does for its own and external changes. */
+    async function createManualPlugAsync(tplinkSmartPlugs: TPLinkSmartPlugs) {
+      let isRelayOn = false;
+      const output = (await tplinkSmartPlugs.createOutputAsync({
+        id: 1,
+        model: "TPLINK_SMART_PLUG",
+        address: simulatedHS300.address,
+        name: "test output 1",
+        pin: simulatedHS300.children[0]?.sysinfo.id,
+        isPwm: false,
+        isInvertedPwm: false,
+      } as SDBOutput)) as TPLinkPlug;
+      for (let attempt = 0; !output.tplinkPlug && attempt < 100; attempt++) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      assert.exists(output.tplinkPlug);
+
+      const changeRelay = (isOn: boolean) => {
+        if (isRelayOn !== isOn) {
+          isRelayOn = isOn;
+          output.tplinkPlug!.emit(isOn ? "power-on" : "power-off");
+        }
+      };
+      const setPowerState = sinon.stub(Plug.prototype, "setPowerState").callsFake(async (value) => {
+        changeRelay(value);
+        return true;
+      });
+      await output.updateControlModeAsync(ControlMode.manual);
+
+      return {
+        output,
+        sentValues: () => setPowerState.args.map(([value]) => value),
+        changeRelayExternallyAsync: async (isOn: boolean) => {
+          changeRelay(isOn);
+          await new Promise((resolve) => setImmediate(resolve));
+        },
+      };
+    }
+
+    const createSmartPlugs = (outputsRepo: IOutputsRepository = mockOutputsRepo) =>
+      new TPLinkSmartPlugs(
+        new MemoryEventBus(logger),
+        outputsRepo,
+        mockOutputActionsRepo,
+        mockSubcontrollersRepo,
+        5,
+        5,
+        5,
+        logger,
+        5000,
+        "127.0.0.1",
+      );
+
+    for (const { value, sent } of [
+      { value: 100, sent: [true, true] },
+      { value: 0, sent: [true, false, false] },
+    ]) {
+      it(`sends ${value} again after the plug was switched ${value ? "off" : "on"} externally`, async function () {
+        await using tplinkSmartPlugs = createSmartPlugs();
+        const { output, sentValues, changeRelayExternallyAsync } =
+          await createManualPlugAsync(tplinkSmartPlugs);
+        await output.setAndExecuteStateAsync(manualState(100));
+        if (value === 0) {
+          await output.setAndExecuteStateAsync(manualState(0));
+        }
+
+        await changeRelayExternallyAsync(value === 0);
+        assert.equal(output.value, value === 0 ? 100 : 0);
+        await output.setAndExecuteStateAsync(manualState(value));
+
+        assert.equal(output.value, value);
+        assert.deepEqual(sentValues(), sent);
+      });
+    }
+
+    it("sends nothing when the external change already matches the new value", async function () {
+      await using tplinkSmartPlugs = createSmartPlugs();
+      const { output, sentValues, changeRelayExternallyAsync } =
+        await createManualPlugAsync(tplinkSmartPlugs);
+
+      await changeRelayExternallyAsync(true);
+      await output.setAndExecuteStateAsync(manualState(100));
+
+      assert.deepEqual(sentValues(), []);
+    });
+
+    it("sends each value once when the power events come from Sproot's own changes", async function () {
+      await using tplinkSmartPlugs = createSmartPlugs();
+      const { output, sentValues } = await createManualPlugAsync(tplinkSmartPlugs);
+
+      for (const value of [100, 100, 0, 0, 100]) {
+        await output.setAndExecuteStateAsync(manualState(value));
+        assert.equal(output.value, value);
+        assert.equal(output.state.lastValue, value);
+      }
+
+      assert.deepEqual(sentValues(), [true, false, true]);
+    });
+
+    it("sends the value again when saving the external change failed", async function () {
+      const outputsRepo = createMockOutputsRepo();
+      await using tplinkSmartPlugs = createSmartPlugs(outputsRepo);
+      const { output, sentValues, changeRelayExternallyAsync } =
+        await createManualPlugAsync(tplinkSmartPlugs);
+      await output.setAndExecuteStateAsync(manualState(100));
+
+      const save = sinon.stub(outputsRepo, "updateLastOutputStateAsync").rejects(new Error("down"));
+      await changeRelayExternallyAsync(false);
+      save.resolves();
+      await output.setAndExecuteStateAsync(manualState(100));
+
+      assert.deepEqual(sentValues(), [true, true]);
+    });
+  });
+
   describe("restoring a saved manual value", function () {
     const logger = winston.createLogger({ silent: true });
     let isRelayOn: boolean;

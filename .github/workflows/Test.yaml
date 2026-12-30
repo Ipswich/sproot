@@ -62,8 +62,26 @@ jobs:
       - name: Run ESLint
         run: npm run lint
 
-  test:
-    name: Run Tests
+  unit-tests:
+    name: Unit Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Use Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install npm
+        run: npm install -g npm@12.2.3
+      - name: Install dependencies
+        run: npm ci
+      - name: Run unit tests
+        run: npm test
+
+  integration-tests:
+    name: Integration Tests
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -105,10 +123,26 @@ jobs:
         run: npm install -g npm@12.2.3
       - name: Install dependencies
         run: npm ci
-      - name: Run unit tests
-        run: npm test
       - name: Run integration tests (API and database)
         run: npm run test:integration
+
+  # The branch protection on main requires this check by name. It runs even when a test job did not succeed, because
+  # a skipped check counts as passed.
+  test:
+    name: Run Tests
+    needs: [unit-tests, integration-tests]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require both test jobs to succeed
+        env:
+          UNIT_RESULT: ${{ needs.unit-tests.result }}
+          INTEGRATION_RESULT: ${{ needs.integration-tests.result }}
+        run: |
+          echo "Unit tests: $UNIT_RESULT, integration tests: $INTEGRATION_RESULT"
+          [ "$UNIT_RESULT" = success ] && [ "$INTEGRATION_RESULT" = success ]
+
   gateway:
     name: Gateway Tests
     runs-on: ubuntu-latest

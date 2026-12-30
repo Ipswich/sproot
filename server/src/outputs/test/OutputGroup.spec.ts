@@ -206,8 +206,8 @@ describe("OutputGroup.ts tests", function () {
   });
 
   for (const { groupMode, expectedDutyCycles } of [
-    { groupMode: ControlMode.manual, expectedDutyCycles: [0.4] },
-    { groupMode: ControlMode.automatic, expectedDutyCycles: [] },
+    { groupMode: ControlMode.manual, expectedDutyCycles: [0, 0.4] },
+    { groupMode: ControlMode.automatic, expectedDutyCycles: [0] },
   ]) {
     it(`gives a child saved in manual the state of its ${groupMode} group`, async function () {
       const dutyCycle = stubPca9685DutyCycle();
