@@ -161,6 +161,95 @@ describe("PCA9685.ts tests", function () {
     });
   }
 
+  describe("restoring a saved manual value", function () {
+    const logger = winston.createLogger({ silent: true });
+
+    for (const { name, value, isPwm, isInvertedPwm, expectedDutyCycle } of [
+      {
+        name: "a PWM output",
+        value: 40,
+        isPwm: true,
+        isInvertedPwm: false,
+        expectedDutyCycle: 0.4,
+      },
+      { name: "a relay", value: 100, isPwm: false, isInvertedPwm: false, expectedDutyCycle: 1 },
+      {
+        name: "an inverted output",
+        value: 0,
+        isPwm: true,
+        isInvertedPwm: true,
+        expectedDutyCycle: 1,
+      },
+    ]) {
+      it(`sends it to ${name} on creation`, async function () {
+        const dutyCycle = stubPca9685DutyCycle();
+        const outputsRepo = createMockOutputsRepo();
+        outputsRepo.getLastOutputStateAsync = async () => [
+          { controlMode: ControlMode.manual, value, logTime: "" } as SDBOutputState,
+        ];
+        await using pca9685 = new PCA9685(
+          new MemoryEventBus(logger),
+          outputsRepo,
+          mockOutputActionsRepo,
+          mockSubcontrollersRepo,
+          5,
+          5,
+          5,
+          undefined,
+          logger,
+        );
+
+        const output = await pca9685.createOutputAsync({
+          id: 1,
+          model: Models.PCA9685,
+          address: "0x40",
+          name: "test output",
+          pin: "3",
+          isPwm,
+          isInvertedPwm,
+        } as SDBOutput);
+
+        assert.equal(output!.value, value);
+        assert.deepEqual(
+          dutyCycle.args.map(([pin, dutyCycle]) => [pin, dutyCycle]),
+          [[3, expectedDutyCycle]],
+        );
+      });
+    }
+
+    it("still creates the output when the driver never answers", async function () {
+      const dutyCycle = sinon.stub(Pca9685Driver.prototype, "setDutyCycle");
+      const outputsRepo = createMockOutputsRepo();
+      outputsRepo.getLastOutputStateAsync = async () => [
+        { controlMode: ControlMode.manual, value: 100, logTime: "" } as SDBOutputState,
+      ];
+      await using pca9685 = new PCA9685(
+        new MemoryEventBus(logger),
+        outputsRepo,
+        mockOutputActionsRepo,
+        mockSubcontrollersRepo,
+        5,
+        5,
+        5,
+        undefined,
+        logger,
+      );
+
+      const output = await pca9685.createOutputAsync({
+        id: 1,
+        model: Models.PCA9685,
+        address: "0x40",
+        name: "test output",
+        pin: "3",
+        isPwm: false,
+        isInvertedPwm: false,
+      } as SDBOutput);
+
+      assert.exists(output);
+      assert.equal(dutyCycle.callCount, 1);
+    });
+  });
+
   it("should create and delete PCA9685 outputs", async function () {
     sinon.createStubInstance(Pca9685Driver);
     sinon

@@ -680,6 +680,146 @@ describe("tplinkPlug.ts tests", async function () {
     assert.equal(setStatePowerStub.lastCall.args[0], true);
   });
 
+  describe("restoring a saved manual value", function () {
+    const logger = winston.createLogger({ silent: true });
+    let isRelayOn: boolean;
+    let setPowerState: sinon.SinonStub;
+
+    beforeEach(() => {
+      isRelayOn = false;
+      sinon.stub(Plug.prototype, "relayState").get(() => isRelayOn);
+      setPowerState = sinon.stub(Plug.prototype, "setPowerState").callsFake(async (value) => {
+        isRelayOn = value;
+        return true;
+      });
+    });
+
+    const createSmartPlugs = (controlMode: ControlMode, value: number) => {
+      const outputsRepo = createMockOutputsRepo();
+      outputsRepo.getLastOutputStateAsync = async () => [
+        { controlMode, value, logTime: "" } as SDBOutputState,
+      ];
+      return new TPLinkSmartPlugs(
+        new MemoryEventBus(logger),
+        outputsRepo,
+        mockOutputActionsRepo,
+        mockSubcontrollersRepo,
+        5,
+        5,
+        5,
+        logger,
+        5000,
+        "127.0.0.1",
+      );
+    };
+
+    const createPlugAsync = async (
+      tplinkSmartPlugs: TPLinkSmartPlugs,
+      parentOutputId: number | null = null,
+    ) =>
+      (await tplinkSmartPlugs.createOutputAsync({
+        id: 1,
+        model: "TPLINK_SMART_PLUG",
+        address: simulatedHS300.address,
+        name: "test output 1",
+        pin: simulatedHS300.children[0]?.sysinfo.id,
+        isPwm: false,
+        isInvertedPwm: false,
+        parentOutputId,
+      } as SDBOutput)) as TPLinkPlug;
+
+    const waitForDiscoveryAsync = async (tplinkSmartPlugs: TPLinkSmartPlugs): Promise<Plug> => {
+      const childId = simulatedHS300.children[0]!.sysinfo.id;
+      for (
+        let attempt = 0;
+        !tplinkSmartPlugs.plugRegistry.get(childId) && attempt < 100;
+        attempt++
+      ) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      await new Promise((resolve) => setImmediate(resolve));
+      const plug = tplinkSmartPlugs.plugRegistry.get(childId);
+      assert.exists(plug);
+      return plug!;
+    };
+
+    const sentValues = () => setPowerState.args.map(([value]) => value);
+
+    for (const { controlMode, value, relay, expected } of [
+      { controlMode: ControlMode.manual, value: 100, relay: false, expected: [true] },
+      { controlMode: ControlMode.manual, value: 0, relay: true, expected: [false] },
+      { controlMode: ControlMode.manual, value: 100, relay: true, expected: [] },
+      { controlMode: ControlMode.automatic, value: 100, relay: false, expected: [] },
+    ]) {
+      it(`sends [${expected}] when a plug that is ${relay ? "on" : "off"} is found and ${controlMode} ${value} was saved`, async function () {
+        isRelayOn = relay;
+        await using tplinkSmartPlugs = createSmartPlugs(controlMode, value);
+        const output = await createPlugAsync(tplinkSmartPlugs);
+        assert.isUndefined(output.tplinkPlug);
+
+        await waitForDiscoveryAsync(tplinkSmartPlugs);
+
+        assert.deepEqual(sentValues(), expected);
+      });
+    }
+
+    it("sends it when the plug was found before the output was created", async function () {
+      await using tplinkSmartPlugs = createSmartPlugs(ControlMode.manual, 100);
+      await waitForDiscoveryAsync(tplinkSmartPlugs);
+
+      await createPlugAsync(tplinkSmartPlugs);
+
+      assert.deepEqual(sentValues(), [true]);
+    });
+
+    it("can turn off a plug that already matched", async function () {
+      isRelayOn = true;
+      await using tplinkSmartPlugs = createSmartPlugs(ControlMode.manual, 100);
+      const output = await createPlugAsync(tplinkSmartPlugs);
+      await waitForDiscoveryAsync(tplinkSmartPlugs);
+
+      await output.setAndExecuteStateAsync({
+        controlMode: ControlMode.manual,
+        value: 0,
+        logTime: toDbDate(),
+      });
+
+      assert.deepEqual(sentValues(), [false]);
+    });
+
+    it("sends it when a plug returns in another state", async function () {
+      await using tplinkSmartPlugs = createSmartPlugs(ControlMode.manual, 100);
+      await createPlugAsync(tplinkSmartPlugs);
+      const plug = await waitForDiscoveryAsync(tplinkSmartPlugs);
+      setPowerState.resetHistory();
+
+      tplinkSmartPlugs.plugRegistry.unregister(plug.childId!);
+      isRelayOn = false;
+      tplinkSmartPlugs.plugRegistry.register(plug);
+      await new Promise((resolve) => setImmediate(resolve));
+
+      assert.deepEqual(sentValues(), [true]);
+    });
+
+    for (const { controlMode, value, expected } of [
+      { controlMode: ControlMode.manual, value: 0, expected: [false] },
+      { controlMode: ControlMode.automatic, value: 0, expected: [] },
+    ]) {
+      it(`waits for the group's ${controlMode} state when the output is in a group`, async function () {
+        isRelayOn = controlMode === ControlMode.manual;
+        await using tplinkSmartPlugs = createSmartPlugs(ControlMode.manual, 100);
+        const output = await createPlugAsync(tplinkSmartPlugs, 2);
+        await waitForDiscoveryAsync(tplinkSmartPlugs);
+        assert.deepEqual(sentValues(), []);
+
+        await output.setStateAsync({ controlMode, value, logTime: toDbDate() });
+        await output.updateControlModeAsync(controlMode);
+
+        assert.deepEqual(sentValues(), expected);
+      });
+    }
+  });
+
   describe("power", function () {
     const logger = winston.createLogger({ silent: true });
 

@@ -205,6 +205,62 @@ describe("OutputGroup.ts tests", function () {
     assert.equal(output3!.value, 50);
   });
 
+  for (const { groupMode, expectedDutyCycles } of [
+    { groupMode: ControlMode.manual, expectedDutyCycles: [0.4] },
+    { groupMode: ControlMode.automatic, expectedDutyCycles: [] },
+  ]) {
+    it(`gives a child saved in manual the state of its ${groupMode} group`, async function () {
+      const dutyCycle = stubPca9685DutyCycle();
+      const outputsRepo = createMockOutputsRepo();
+      outputsRepo.getLastOutputStateAsync = async (id) => [
+        {
+          controlMode: id === 1 ? groupMode : ControlMode.manual,
+          value: id === 1 ? 40 : 70,
+          logTime: "",
+        } as SDBOutputState,
+      ];
+      await using pca9685 = new PCA9685(
+        eventBus,
+        outputsRepo,
+        createMockOutputActionsRepo(),
+        createMockSubcontrollersRepo(),
+        5,
+        5,
+        5,
+        undefined,
+        logger,
+      );
+      await using outputGroup = await OutputGroup.createInstanceAsync(
+        outputGroupSettings,
+        eventBus,
+        outputsRepo,
+        createMockOutputActionsRepo(),
+        5,
+        5,
+        5,
+        logger,
+      );
+      const child = await pca9685.createOutputAsync({
+        id: 2,
+        model: Models.PCA9685,
+        address: "0x40",
+        name: "child",
+        pin: "0",
+        isPwm: true,
+        isInvertedPwm: false,
+        parentOutputId: 1,
+      } as SDBOutput);
+
+      await outputGroup.setOutputAsync(child!);
+
+      assert.equal(child!.controlMode, groupMode);
+      assert.deepEqual(
+        dutyCycle.args.map(([, value]) => value),
+        expectedDutyCycles,
+      );
+    });
+  }
+
   it("should set and execute state on all outputs", async function () {
     const mockOutputsRepo = createMockOutputsRepo();
     const mockOutputActionsRepo = createMockOutputActionsRepo();

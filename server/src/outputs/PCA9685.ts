@@ -9,6 +9,7 @@ import { AvailableDevice } from "@sproot/common/outputs/AvailableDevice";
 import winston from "winston";
 import { MultiOutputBase } from "./base/MultiOutputBase";
 import { IEventBus } from "../eventbus/IEventBus";
+import { ControlMode } from "@sproot/common/outputs/IOutputBase";
 
 const PCA9685_ADDRESSES = Array.from(
   { length: 64 },
@@ -156,6 +157,16 @@ class PCA9685Output extends OutputBase {
       logger,
     );
     this.pca9685 = pca9685;
+  }
+
+  /** Sends a saved manual value to the channel. An output in a group gets its value from the group instead. */
+  protected override async initializeAsync(): Promise<this> {
+    await super.initializeAsync();
+    if (this.controlMode === ControlMode.manual && this.parentOutputId == null) {
+      // Not awaited, because the driver never calls back when an I2C write fails.
+      void this.executeStateAsync(true);
+    }
+    return this;
   }
 
   async executeStateAsync(forceExecution: boolean = false): Promise<void> {
