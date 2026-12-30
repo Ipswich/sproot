@@ -264,7 +264,7 @@ export class OutputsRepository extends BaseKnexRepository implements IOutputsRep
       .select("power.*", "outputs.name as output_name")
       .orderBy("power.bucket", "desc")
       .limit(limit + 1);
-    const rows = await this.runDownsampledQueryAsync(query, interval);
+    const rows = viewName ? await query : await this.runDownsampledQueryAsync(query, interval);
 
     const page = rows.slice(0, limit).map((row) => ({
       ...row,

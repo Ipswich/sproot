@@ -20,6 +20,7 @@ import { DeviceZonesRepository } from "./repositories/device-zones/DeviceZonesRe
 import {
   InvalidCursorError,
   InvalidDownsampleError,
+  MultipleReadingTypesError,
 } from "./repositories/utils/BaseKnexRepository";
 import { HistoryPurgeRepository } from "./repositories/history-purge/HistoryPurgeRepository";
 import { JournalsRepository } from "./repositories/journals/JournalsRepository";
@@ -98,4 +99,4 @@ export class SprootDB implements ISprootDB {
   }
 }
 
-export { InvalidCursorError, InvalidDownsampleError };
+export { InvalidCursorError, InvalidDownsampleError, MultipleReadingTypesError };
