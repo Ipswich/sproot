@@ -54,6 +54,9 @@ export abstract class MultiOutputBase<TBoard = unknown> implements AsyncDisposab
   ): Promise<AvailableDevice[]>;
   abstract [Symbol.asyncDispose](): Promise<void>;
 
+  /** Reads the outputs that have a meter. */
+  async updatePowerAsync(): Promise<void> {}
+
   get outputData(): Record<string, IOutputBase> {
     const cleanObject: Record<string, IOutputBase> = {};
     for (const key in this.outputs) {

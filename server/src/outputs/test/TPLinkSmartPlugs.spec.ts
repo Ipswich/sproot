@@ -680,6 +680,331 @@ describe("tplinkPlug.ts tests", async function () {
     assert.equal(setStatePowerStub.lastCall.args[0], true);
   });
 
+  describe("traffic to one device", function () {
+    const logger = winston.createLogger({ silent: true });
+
+    async function createStripAsync(controlMode: ControlMode, logTo = logger) {
+      const smartPlugs = new TPLinkSmartPlugs(
+        new MemoryEventBus(logTo),
+        mockOutputsRepo,
+        mockOutputActionsRepo,
+        mockSubcontrollersRepo,
+        5,
+        5,
+        5,
+        logTo,
+        5000,
+        "127.0.0.1",
+      );
+      for (let attempt = 0; !smartPlugs.getHosts().length && attempt < 100; attempt++) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      const outputs: TPLinkPlug[] = [];
+      for (const [index, child] of simulatedHS300.children.entries()) {
+        const output = (await smartPlugs.createOutputAsync({
+          id: index + 1,
+          model: "TPLINK_SMART_PLUG",
+          address: simulatedHS300.address,
+          name: `test output ${index + 1}`,
+          pin: child.sysinfo.id,
+          isPwm: false,
+          isInvertedPwm: false,
+          parentOutputId: null,
+        } as SDBOutput)) as TPLinkPlug;
+        await output.updateControlModeAsync(controlMode);
+        output.state.updateLastState(output.tplinkPlug!.relayState ? 100 : 0);
+        outputs.push(output);
+      }
+      return { smartPlugs, outputs };
+    }
+
+    type ReceivedCommand = { type: "read" | "switch"; childId: string; connection: number };
+
+    /** Records the commands that arrive at the strip. With `isSilent` it answers none of them. */
+    function recordCommands(strip = { isSilent: false }) {
+      const commands: ReceivedCommand[] = [];
+      const networking = simulatedHS300.deviceNetworking;
+      const listener = ({
+        protocol,
+        message,
+        remotePort,
+      }: {
+        protocol: string;
+        message: string;
+        remotePort: number;
+      }) => {
+        if (protocol === "tcp") {
+          commands.push({
+            type: message.includes("set_relay_state") ? "switch" : "read",
+            childId: JSON.parse(message).context.child_ids[0],
+            connection: remotePort,
+          });
+        }
+      };
+      networking.on("data", listener);
+      const process = simulatedHS300.processTcpMessage.bind(simulatedHS300);
+      sinon
+        .stub(simulatedHS300, "processTcpMessage")
+        .callsFake((message) =>
+          strip.isSilent
+            ? ({ response: undefined, responseForLog: "" } as unknown as ReturnType<typeof process>)
+            : process(message),
+        );
+      return { commands, stop: () => networking.off("data", listener) };
+    }
+
+    const setAsync = (output: TPLinkPlug, controlMode: ControlMode, value: number) =>
+      output.setAndExecuteStateAsync({ value, controlMode, logTime: toDbDate() });
+    const oppositeOf = (output: TPLinkPlug) => (output.tplinkPlug!.relayState ? 0 : 100);
+    const connectionsOf = (commands: ReceivedCommand[]) =>
+      new Set(commands.map(({ connection }) => connection)).size;
+
+    it("reads every outlet of a strip over one connection", async function () {
+      const { smartPlugs, outputs } = await createStripAsync(ControlMode.automatic);
+      await using _smartPlugs = smartPlugs;
+      const { commands, stop } = recordCommands();
+
+      await smartPlugs.updatePowerAsync();
+      stop();
+
+      assert.deepEqual(
+        commands.map(({ type, childId }) => [type, childId]),
+        outputs.map(({ pin }) => ["read", pin]),
+      );
+      assert.equal(connectionsOf(commands), 1);
+      assert.isTrue(outputs.every(({ power }) => power!.watts !== null));
+    });
+
+    it("switches every outlet over one connection, before the reads that are waiting", async function () {
+      const { smartPlugs, outputs } = await createStripAsync(ControlMode.automatic);
+      await using _smartPlugs = smartPlugs;
+      const { commands, stop } = recordCommands();
+      const expected = outputs.map(oppositeOf);
+
+      const reads = outputs.map((output) => output.readPowerAsync());
+      const switches = outputs.map((output, index) =>
+        setAsync(output, ControlMode.automatic, expected[index]!),
+      );
+      await Promise.all([...reads, ...switches]);
+      stop();
+
+      assert.deepEqual(
+        commands.map(({ type }) => type),
+        ["read", ...Array(6).fill("switch"), ...Array(5).fill("read")],
+      );
+      assert.equal(connectionsOf(commands), 1);
+      assert.deepEqual(
+        outputs.map(({ tplinkPlug }) => (tplinkPlug!.relayState ? 100 : 0)),
+        expected,
+      );
+    });
+
+    it("sends an automatic change once", async function () {
+      const { smartPlugs, outputs } = await createStripAsync(ControlMode.automatic);
+      await using _smartPlugs = smartPlugs;
+      const { commands, stop } = recordCommands();
+
+      await setAsync(outputs[0]!, ControlMode.automatic, oppositeOf(outputs[0]!));
+      await outputs[1]!.readPowerAsync();
+      stop();
+
+      assert.deepEqual(
+        commands.map(({ type }) => type),
+        ["switch", "read"],
+      );
+    });
+
+    it("sends an automatic value again after the plug was switched externally", async function () {
+      const { smartPlugs, outputs } = await createStripAsync(ControlMode.automatic);
+      await using _smartPlugs = smartPlugs;
+      const output = outputs[0]!;
+      await setAsync(output, ControlMode.automatic, 100);
+      const { commands, stop } = recordCommands();
+
+      output.tplinkPlug!.emit("power-off");
+      await output.readPowerAsync();
+      stop();
+
+      assert.deepEqual(
+        commands.map(({ type }) => type),
+        ["switch", "read"],
+      );
+      assert.equal(output.value, 100);
+    });
+
+    it("retries failed automatic changes once every 5 seconds per device, and all of them once it answers", async function () {
+      const { smartPlugs, outputs } = await createStripAsync(ControlMode.automatic);
+      await using _smartPlugs = smartPlugs;
+      const failed = outputs.slice(0, 2);
+      const expected = failed.map(oppositeOf);
+      const strip = { isSilent: true };
+      const { commands, stop } = recordCommands(strip);
+      const executeAsync = () => Promise.all(failed.map((output) => output.executeStateAsync()));
+
+      await Promise.all(
+        failed.map((output, index) => setAsync(output, ControlMode.automatic, expected[index]!)),
+      );
+      assert.lengthOf(commands, 6);
+      await executeAsync();
+      assert.lengthOf(commands, 6);
+
+      const clock = sinon.useFakeTimers({ now: Date.now(), toFake: ["Date"] });
+      clock.tick(5000);
+      await executeAsync();
+      assert.lengthOf(commands, 7);
+
+      strip.isSilent = false;
+      clock.tick(5000);
+      await executeAsync();
+      assert.lengthOf(commands, 8);
+      await executeAsync();
+      assert.lengthOf(commands, 9);
+      await executeAsync();
+      stop();
+
+      assert.lengthOf(commands, 9);
+      assert.deepEqual(
+        failed.map(({ tplinkPlug }) => (tplinkPlug!.relayState ? 100 : 0)),
+        expected,
+      );
+    }).timeout(10_000);
+
+    it("sends a new automatic value and a manual change without waiting", async function () {
+      const { smartPlugs, outputs } = await createStripAsync(ControlMode.automatic);
+      await using _smartPlugs = smartPlugs;
+      const output = outputs[0]!;
+      const value = oppositeOf(output);
+      const setPowerState = sinon.stub(output.tplinkPlug!, "setPowerState");
+      setPowerState.rejects(new Error("timeout"));
+      await setAsync(output, ControlMode.automatic, value);
+      await output.executeStateAsync();
+      assert.equal(setPowerState.callCount, 3);
+
+      await setAsync(output, ControlMode.automatic, 100 - value);
+      assert.equal(setPowerState.callCount, 6);
+
+      await output.setStateAsync({
+        value: 100 - value,
+        controlMode: ControlMode.manual,
+        logTime: toDbDate(),
+      });
+      await output.updateControlModeAsync(ControlMode.manual);
+      assert.equal(setPowerState.callCount, 9);
+    });
+
+    it("gives a value that is set during a retry every attempt", async function () {
+      const { smartPlugs, outputs } = await createStripAsync(ControlMode.automatic);
+      await using _smartPlugs = smartPlugs;
+      const output = outputs[0]!;
+      const value = oppositeOf(output);
+      const setPowerState = sinon.stub(output.tplinkPlug!, "setPowerState");
+      setPowerState.rejects(new Error("timeout"));
+      await setAsync(output, ControlMode.automatic, value);
+      setPowerState.resetHistory();
+      sinon.useFakeTimers({ now: Date.now() + 5000, toFake: ["Date"] });
+
+      const retry = output.executeStateAsync();
+      await setAsync(output, ControlMode.automatic, 100 - value);
+      await retry;
+
+      assert.deepEqual(
+        setPowerState.args.map(([isOn]) => (isOn ? 100 : 0)),
+        [value, 100 - value, 100 - value, 100 - value],
+      );
+    });
+
+    for (const isAnswered of [true, false]) {
+      it(`sends a value that is set while an earlier one is ${isAnswered ? "sent" : "failing"}`, async function () {
+        const { smartPlugs, outputs } = await createStripAsync(ControlMode.manual);
+        await using _smartPlugs = smartPlugs;
+        const output = outputs[0]!;
+        const value = oppositeOf(output);
+        const setPowerState = sinon.stub(output.tplinkPlug!, "setPowerState");
+        setPowerState.callsFake(async (isOn) => {
+          await new Promise((resolve) => setTimeout(resolve, 10));
+          if (!isAnswered && isOn === (value === 100)) {
+            throw new Error("timeout");
+          }
+          return true;
+        });
+
+        const first = setAsync(output, ControlMode.manual, value);
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        await Promise.all([first, setAsync(output, ControlMode.manual, 100 - value)]);
+
+        assert.equal(setPowerState.lastCall.args[0], value === 0);
+        assert.equal(output.state.lastValue, 100 - value);
+      });
+    }
+
+    it("stops a round at an outlet without an answer, and starts the next one after it", async function () {
+      const { smartPlugs, outputs } = await createStripAsync(ControlMode.automatic);
+      await using _smartPlugs = smartPlugs;
+      const strip = { isSilent: true };
+      const { commands, stop } = recordCommands(strip);
+
+      await smartPlugs.updatePowerAsync();
+      strip.isSilent = false;
+      await smartPlugs.updatePowerAsync();
+      stop();
+
+      const pins = outputs.map(({ pin }) => pin);
+      assert.deepEqual(
+        commands.map(({ childId }) => childId),
+        [pins[0], ...pins.slice(1), pins[0]],
+      );
+    }).timeout(5000);
+
+    it("reads the other outlets when one answers with an error", async function () {
+      const { smartPlugs, outputs } = await createStripAsync(ControlMode.automatic);
+      await using _smartPlugs = smartPlugs;
+      sinon.stub(outputs[0]!.tplinkPlug!.emeter, "getRealtime").rejects(new Error("err_code -1"));
+
+      await smartPlugs.updatePowerAsync();
+
+      assert.isNull(outputs[0]!.power!.watts);
+      assert.isTrue(outputs.slice(1).every(({ power }) => power!.watts !== null));
+    });
+
+    it("reads one device while another does not answer", async function () {
+      const { smartPlugs, outputs } = await createStripAsync(ControlMode.automatic);
+      await using _smartPlugs = smartPlugs;
+      sinon.stub(outputs[0]!.tplinkPlug!, "host").value("other");
+      let finishRead!: (hasAnswer: boolean) => void;
+      sinon.stub(outputs[0]!, "readPowerAsync").returns(
+        new Promise((resolve) => {
+          finishRead = resolve;
+        }),
+      );
+
+      const update = smartPlugs.updatePowerAsync();
+      for (let attempt = 0; outputs[5]!.power!.watts === null && attempt < 100; attempt++) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+
+      assert.isNotNull(outputs[5]!.power!.watts);
+      finishRead(false);
+      await update;
+    });
+
+    it("turns automatic plugs off before disposal finishes", async function () {
+      const { smartPlugs, outputs } = await createStripAsync(ControlMode.automatic);
+      for (const output of outputs) {
+        await setAsync(output, ControlMode.automatic, 100);
+      }
+      const { commands, stop } = recordCommands();
+
+      await smartPlugs[Symbol.asyncDispose]();
+      stop();
+
+      assert.deepEqual(
+        commands.map(({ childId }) => childId),
+        outputs.map(({ pin }) => pin),
+      );
+      assert.isTrue(outputs.every(({ tplinkPlug }) => !tplinkPlug!.relayState));
+    });
+  });
+
   describe("sending a manual value after a power change", function () {
     const logger = winston.createLogger({ silent: true });
     const manualState = (value: number): SDBOutputState => ({
@@ -988,7 +1313,7 @@ describe("tplinkPlug.ts tests", async function () {
         logTime: null,
       });
 
-      await output.updatePowerAsync();
+      await output.readPowerAsync();
 
       const { current_ma, power_mw, voltage_mv } = output.tplinkPlug!.emeter.realtime;
       const power = output.outputData.power!;
@@ -1002,13 +1327,13 @@ describe("tplinkPlug.ts tests", async function () {
     it("keeps the last reading when a read fails, and leaves the read out of the minute", async function () {
       await using tplinkSmartPlugs = createSmartPlugs();
       const output = await createPlugAsync(tplinkSmartPlugs);
-      await output.updatePowerAsync();
+      await output.readPowerAsync();
       const reading = output.power;
       output.closePowerMinute();
       assert.equal(output.minutePower.watts, reading!.watts);
       sinon.stub(output.tplinkPlug!.emeter, "getRealtime").rejects(new Error("timeout"));
 
-      await output.updatePowerAsync();
+      await output.readPowerAsync();
       output.closePowerMinute();
 
       assert.deepEqual(output.power, reading);
@@ -1023,15 +1348,15 @@ describe("tplinkPlug.ts tests", async function () {
       const getRealtime = sinon.stub(output.tplinkPlug!.emeter, "getRealtime");
       getRealtime.rejects(new Error("timeout"));
 
-      await output.updatePowerAsync();
-      await output.updatePowerAsync();
-      await output.updatePowerAsync();
+      await output.readPowerAsync();
+      await output.readPowerAsync();
+      await output.readPowerAsync();
       sinon.assert.calledOnce(warn);
       sinon.assert.notCalled(info);
 
       getRealtime.restore();
-      await output.updatePowerAsync();
-      await output.updatePowerAsync();
+      await output.readPowerAsync();
+      await output.readPowerAsync();
 
       sinon.assert.calledOnce(warn);
       sinon.assert.calledOnceWithMatch(info, sinon.match("after 3 failed"));
@@ -1044,7 +1369,7 @@ describe("tplinkPlug.ts tests", async function () {
       sinon.stub(output.tplinkPlug!.emeter, "realtime").get(() => ({}));
       const warn = sinon.stub(logger, "warn");
 
-      await output.updatePowerAsync();
+      await output.readPowerAsync();
 
       sinon.assert.calledOnce(warn);
       assert.isNull(output.power!.watts);
@@ -1059,7 +1384,7 @@ describe("tplinkPlug.ts tests", async function () {
       tplinkSmartPlugs.plugRegistry.unregister(plug.childId!);
       tplinkSmartPlugs.plugRegistry.register(plug);
 
-      await output.updatePowerAsync();
+      await output.readPowerAsync();
 
       assert.isNull(output.power);
       sinon.assert.notCalled(getRealtime);
@@ -1131,7 +1456,7 @@ describe("tplinkPlug.ts tests", async function () {
       const getRealtime = sinon.stub(plug.emeter, "getRealtime");
       tplinkSmartPlugs.plugRegistry.unregister(plug.childId!);
 
-      await output.updatePowerAsync();
+      await output.readPowerAsync();
 
       assert.isNotNull(output.power);
       assert.isNull(output.power!.watts);

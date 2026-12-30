@@ -17,7 +17,8 @@ import winston from "winston";
 import { Models } from "@sproot/common/outputs/Models";
 import { ESP32ConnectionRegistry } from "../../../esp32/ESP32ConnectionRegistry";
 import { OutputGroup } from "../../OutputGroup";
-import { PCA9685Output } from "../../PCA9685";
+import { PCA9685, PCA9685Output } from "../../PCA9685";
+import { TPLinkSmartPlugs } from "../../TPLinkSmartPlugs";
 import { IEventBus } from "../../../eventbus/IEventBus";
 import { MemoryEventBus } from "../../../eventbus/MemoryEventBus";
 import { OutputCondition } from "../../../automation/conditions/OutputCondition";
@@ -884,8 +885,9 @@ describe("OutputList.ts tests", function () {
       await outputList.regenerateAsync();
       newPlug.setPowerState.resetHistory();
       newPlug.setPowerState.resolves(true);
-      await publishAsync([4], 1);
-      await publishAsync([4], 2);
+      sinon.useFakeTimers({ now: Date.now() + 5000, toFake: ["Date"] });
+      await publishAsync([4], 5);
+      await publishAsync([4], 6);
 
       assert.deepEqual(
         newPlug.setPowerState.args.map(([isOn]) => isOn),
@@ -1672,49 +1674,32 @@ describe("OutputList.ts tests", function () {
   });
 
   describe("updatePowerAsync", function () {
-    it("reads outputs at one address in turn, and other addresses despite a failure", async function () {
-      const esp32Connections = sinon.createStubInstance(ESP32ConnectionRegistry);
-      sinon
-        .stub(mockOutputsRepo, "getAllAsync")
-        .resolves([
-          { id: 1, model: Models.PCA9685, address: "0x40", name: "one", pin: "0" } as SDBOutput,
-          { id: 2, model: Models.PCA9685, address: "0x40", name: "two", pin: "1" } as SDBOutput,
-          { id: 3, model: Models.PCA9685, address: "0x41", name: "three", pin: "0" } as SDBOutput,
-        ]);
+    it("reads every kind of device, despite a failure", async function () {
       const logger = winston.createLogger({ silent: true });
+      sinon.stub(Client.prototype, "startDiscovery").returnsThis();
+      sinon.stub(mockOutputsRepo, "getAllAsync").resolves([]);
       await using outputList = await OutputList.createInstanceAsync(
         new MemoryEventBus(logger),
         mockOutputsRepo,
         mockOutputActionsRepo,
         mockSubcontrollersRepo,
-        esp32Connections,
+        sinon.createStubInstance(ESP32ConnectionRegistry),
         5,
         5,
         5,
         logger,
       );
-      let finishFirst!: () => void;
-      sinon.stub(outputList.outputs["1"]!, "updatePowerAsync").returns(
-        new Promise<void>((resolve) => {
-          finishFirst = resolve;
-        }),
-      );
-      const second = sinon.stub(outputList.outputs["2"]!, "updatePowerAsync").resolves();
       const failure = new Error("read failed");
-      const third = sinon.stub(outputList.outputs["3"]!, "updatePowerAsync").rejects(failure);
+      const plugs = sinon.stub(TPLinkSmartPlugs.prototype, "updatePowerAsync").rejects(failure);
+      const boards = sinon.stub(PCA9685.prototype, "updatePowerAsync").resolves();
 
-      const update = outputList.updatePowerAsync().then(
+      const thrown = await outputList.updatePowerAsync().then(
         () => undefined,
         (error: unknown) => error,
       );
-      await new Promise((resolve) => setImmediate(resolve));
-      assert.isTrue(third.calledOnce);
-      assert.isTrue(second.notCalled);
-      finishFirst();
-      const thrown = await update;
 
-      assert.isTrue(second.calledOnce);
-      assert.instanceOf(thrown, Error);
+      sinon.assert.calledOnce(plugs);
+      sinon.assert.calledOnce(boards);
       assert.equal((thrown as Error).cause, failure);
     });
   });
