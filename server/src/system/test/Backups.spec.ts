@@ -134,54 +134,6 @@ describe("Backups.ts", () => {
       assert.includeMembers(result, ["backup1", "backup2"]);
     });
 
-    // it('should not include files created during an ongoing backup', async () => {
-    //   const tempDir = await mkdtemp(path.join(tmpdir(), "test-backup-"));
-    //   if (!fs.existsSync(tempDir)) {
-    //     fs.mkdirSync(tempDir);
-    //   }
-    //   function deferred<T>() {
-    //     let resolve!: (value: T | PromiseLike<T>) => void;
-    //     let reject!: (reason?: any) => void;
-
-    //     const promise = new Promise<T>((res, rej) => {
-    //       resolve = res;
-    //       reject = rej;
-    //     })
-
-    //     return { promise, resolve, reject };
-    //   }
-    //   const backupDeferred = deferred<void>();
-
-    //   sinon
-    //     .stub(sprootDBMock, "backupDatabaseAsync")
-    //     .callsFake(async () => {
-    //       await Promise.resolve();
-    //       fs.writeFileSync(tempDir + "/new-file.sproot", "test data");
-
-    //       return backupDeferred.promise;
-    //     });
-
-    //   const existingFile = tempDir + "/started-here.sproot";
-    //   fs.writeFileSync(existingFile, "test data");
-
-    //   // Start the backup process
-    //   assert.isFalse(Backups.isGeneratingBackup)
-    //   const createPromise = Backups.createAsync(sprootDBMock, logger);
-
-    //   // Allow the backup to start (and grab files)
-    //   await Promise.resolve();
-    //   assert.isTrue(Backups.isGeneratingBackup)
-    //   const result = await Backups.getCompletedFileNamesAsync(tempDir);
-    //   backupDeferred.resolve();
-
-    //   // Wait for the backup to finish
-    //   await createPromise;
-    //   assert.isFalse(Backups.isGeneratingBackup)
-    //   assert.isArray(result);
-    //   assert.lengthOf(result, 1);
-    //   assert.includeMembers(result, ["started-here"]);
-    // });
-
     it("should return file names sorted by modification time descending", async () => {
       const file1 = tempDir + "/backup1.sproot";
       const file2 = tempDir + "/backup2.sproot";

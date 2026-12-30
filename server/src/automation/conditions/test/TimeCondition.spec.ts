@@ -10,9 +10,7 @@ import { TimeExpressionResolver } from "../TimeExpressionResolver";
 import { assert } from "chai";
 
 async function createResolverAsync(
-  // latitude: string | null = "40.7128",
   latitude: string | null = "45.504444",
-  // longitude: string | null = "-74.0060",
   longitude: string | null = "-122.591944",
 ): Promise<TimeExpressionResolver> {
   return TimeExpressionResolver.createInstanceAsync(

@@ -40,58 +40,6 @@ await startTelemetryIfEnabledAsync();
 
 const queryClient = new QueryClient();
 
-// function RouteHydrateFallback() {
-//   return (
-//     <div
-//       style={{
-//         minHeight: 240,
-//         display: "flex",
-//         alignItems: "center",
-//         justifyContent: "center",
-//       }}
-//     >
-//       <div
-//         aria-label="Loading"
-//         style={{ display: "flex", alignItems: "center", gap: 6 }}
-//       >
-//         <span
-//           style={{
-//             width: 8,
-//             height: 20,
-//             borderRadius: 999,
-//             background: "#0f766e",
-//             opacity: 0.45,
-//             animation: "copilot-bars 0.8s ease-in-out infinite",
-//           }}
-//         />
-//         <span
-//           style={{
-//             width: 8,
-//             height: 28,
-//             borderRadius: 999,
-//             background: "#0f766e",
-//             opacity: 0.75,
-//             animation: "copilot-bars 0.8s ease-in-out 0.12s infinite",
-//           }}
-//         />
-//         <span
-//           style={{
-//             width: 8,
-//             height: 20,
-//             borderRadius: 999,
-//             background: "#0f766e",
-//             opacity: 0.45,
-//             animation: "copilot-bars 0.8s ease-in-out 0.24s infinite",
-//           }}
-//         />
-//         <style>
-//           {`@keyframes copilot-bars { 0%, 100% { transform: scaleY(0.7); opacity: 0.4; } 50% { transform: scaleY(1); opacity: 1; } }`}
-//         </style>
-//       </div>
-//     </div>
-//   );
-// }
-
 // Create loader functions with fallback logic
 const liveViewLoader = async () => {
   const { cameraSettings } = await rootLoader();
