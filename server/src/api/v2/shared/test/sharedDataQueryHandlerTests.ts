@@ -4,6 +4,7 @@ import sinon from "sinon";
 import { SuccessResponse, ErrorResponse } from "@sproot/api/v2/Responses";
 import type { ISensorsRepository } from "../../../../database/repositories/sensors/ISensorsRepository";
 import type { IOutputsRepository } from "../../../../database/repositories/outputs/IOutputsRepository";
+import { InvalidDownsampleError } from "../../../../database/SprootDB";
 import { DeviceDataQueryRow } from "@sproot/common/api/v2/QueryTypes";
 
 interface DataQueryHandlerTestConfig<RequestType, ResponseType> {
@@ -396,6 +397,23 @@ export function testDataQueryHandlerTests<RequestType, ResponseType>(
       assert.isArray(result.error.details);
       const detail = result.error.details[0] as string;
       assert.notInclude(detail.toLowerCase(), "database connection failed");
+    });
+
+    it("should return 400 when the database cannot use the downsample", async () => {
+      getQueryStub().rejects(new InvalidDownsampleError("downsample is not usable"));
+
+      const mockRequest = {
+        app: { get: (key: string) => (key === "sprootDB" ? sprootDBStub : undefined) },
+        originalUrl: config.url,
+        params: { id: 1 },
+        query: { ...config.validBody, downsample: "nope" },
+      } as unknown as Request;
+
+      const result = (await config.handler(mockRequest, mockResponse)) as ErrorResponse;
+
+      assert.equal(result.statusCode, 400);
+      assert.equal(result.error.name, "Validation Error");
+      assert.deepEqual(result.error.details, ["downsample is not usable"]);
     });
 
     it("should return 500 with generic message for non-Error exceptions", async () => {

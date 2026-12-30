@@ -268,6 +268,42 @@ describe("API Tests", function () {
           }
         });
       });
+      describe("GET data with a custom downsample", async () => {
+        const getDataAsync = (downsample: string) =>
+          request(server)
+            .get("/api/v2/outputs/1/data")
+            .query({
+              "timeRange.start": new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
+              "timeRange.end": new Date().toISOString(),
+              downsample,
+            });
+
+        for (const downsample of ["1m", "15 minutes", "4 hours", "1 month"]) {
+          it(`should return 200 for "${downsample}"`, async () => {
+            const response = await getDataAsync(downsample).expect(200);
+            validateMiddlewareValues(response);
+            assert.isAbove(response.body["content"].xAxis.values.length, 0);
+          });
+        }
+
+        for (const downsample of [
+          `1m', "logTime") AS bucket, (SELECT 1) --`,
+          "nope",
+          "0 minutes",
+          "-5 minutes",
+          "1 month 1 day",
+          "constructor",
+        ]) {
+          it(`should return 400 for "${downsample}"`, async () => {
+            const response = await getDataAsync(downsample).expect(400);
+            validateMiddlewareValues(response);
+            assert.deepEqual(response.body["error"].details, [
+              "downsample must be a valid, positive interval",
+            ]);
+          });
+        }
+      });
+
       describe("Create, Update, Delete", async () => {
         let createdOutputId: number;
 

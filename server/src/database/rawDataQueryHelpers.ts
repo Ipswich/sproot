@@ -62,7 +62,7 @@ export function buildSensorRawQuery(
   whereRaw: Knex.Raw,
   limit: number,
 ) {
-  const bucketExpr = knex.raw(`time_bucket(INTERVAL '${interval}', "logTime") AS bucket`);
+  const bucketExpr = knex.raw('time_bucket(?::interval, "logTime") AS bucket', [interval]);
 
   return knex("sensor_data")
     .join("sensors", "sensor_data.sensor_id", "sensors.id")
@@ -97,7 +97,7 @@ export function buildOutputRawQuery(
   whereRaw: Knex.Raw,
   limit: number,
 ) {
-  const bucketExpr = knex.raw(`time_bucket(INTERVAL '${interval}', "logTime") AS bucket`);
+  const bucketExpr = knex.raw('time_bucket(?::interval, "logTime") AS bucket', [interval]);
 
   return knex("output_data")
     .join("outputs", "output_data.output_id", "outputs.id")

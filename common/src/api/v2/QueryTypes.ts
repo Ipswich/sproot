@@ -290,7 +290,7 @@ function validateDownsample(
   if (typeof downsample !== "string") {
     return { valid: false, errors: ["downsample must be a string"] };
   }
-  // Accept any non-empty string — PostgreSQL will validate the INTERVAL at query time
+  // Accept any non-empty string: the server checks the interval against PostgreSQL
   if (downsample.trim() === "") {
     return { valid: false, errors: ["downsample must not be empty"] };
   }

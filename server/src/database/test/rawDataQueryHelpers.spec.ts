@@ -1,4 +1,9 @@
-import { parseIntervalToMinutes } from "../rawDataQueryHelpers";
+import knex from "knex";
+import {
+  buildOutputRawQuery,
+  buildSensorRawQuery,
+  parseIntervalToMinutes,
+} from "../rawDataQueryHelpers";
 import { assert } from "chai";
 
 describe("parseIntervalToMinutes", () => {
@@ -55,4 +60,22 @@ describe("parseIntervalToMinutes", () => {
     assert.equal(parseIntervalToMinutes("1 HOUR"), 60);
     assert.equal(parseIntervalToMinutes("1 DAY"), 1440);
   });
+});
+
+describe("raw query builders", () => {
+  const connection = knex({ client: "pg" });
+  const interval = "1m', now()) AS bucket, (SELECT 1) --";
+
+  for (const [name, buildQuery] of [
+    ["buildSensorRawQuery", buildSensorRawQuery],
+    ["buildOutputRawQuery", buildOutputRawQuery],
+  ] as const) {
+    it(`${name} binds the interval instead of writing it into the SQL`, () => {
+      const { sql, bindings } = buildQuery(connection, interval, connection.raw("1=1"), 10).toSQL();
+
+      assert.include(sql, 'time_bucket(?::interval, "logTime") AS bucket');
+      assert.notInclude(sql, "SELECT 1");
+      assert.deepEqual(bindings, [interval, 11]);
+    });
+  }
 });

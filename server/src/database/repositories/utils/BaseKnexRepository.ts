@@ -29,6 +29,12 @@ import { buildOutputRawQuery, buildSensorRawQuery } from "../../rawDataQueryHelp
  */
 const BACKUP_WORK_SHARE = 0.25;
 
+/** SQLSTATE class 22 covers malformed, out-of-range and non-positive intervals. */
+const DATA_EXCEPTION_CLASS = "22";
+
+/** SQLSTATE that `time_bucket` reports for intervals that mix months with days or time. */
+const FEATURE_NOT_SUPPORTED = "0A000";
+
 export abstract class BaseKnexRepository {
   protected readonly connection: Knex;
 
@@ -323,6 +329,7 @@ export abstract class BaseKnexRepository {
   ): Promise<SensorDataQueryResponse> {
     const limit = Math.min(request.limit ?? DEFAULT_LIMIT, MAX_LIMIT);
     const whereRaw = this.buildRawFilters(request, "sensor_id", request.readingTypes);
+    await this.assertUsableDownsampleAsync(interval);
     const query = buildSensorRawQuery(this.connection, interval, whereRaw, limit);
 
     const rows = (await query) as Array<Record<string, unknown>>;
@@ -349,6 +356,7 @@ export abstract class BaseKnexRepository {
   ): Promise<OutputDataQueryResponse> {
     const limit = Math.min(request.limit ?? DEFAULT_LIMIT, MAX_LIMIT);
     const whereRaw = this.buildRawFilters(request, "output_id", undefined);
+    await this.assertUsableDownsampleAsync(interval);
     const query = buildOutputRawQuery(this.connection, interval, whereRaw, limit);
 
     const rows = (await query) as Array<Record<string, unknown>>;
@@ -367,6 +375,19 @@ export abstract class BaseKnexRepository {
       [...(request.aggregates ?? DEFAULT_AGGREGATES)],
       nextCursor,
     );
+  }
+
+  /** Throws `InvalidDownsampleError` when `time_bucket` cannot use the interval as a bucket width. */
+  private async assertUsableDownsampleAsync(interval: string): Promise<void> {
+    try {
+      await this.connection.raw("SELECT time_bucket(?::interval, now())", [interval]);
+    } catch (error) {
+      const code = String((error as { code?: unknown }).code);
+      if (code.startsWith(DATA_EXCEPTION_CLASS) || code === FEATURE_NOT_SUPPORTED) {
+        throw new InvalidDownsampleError("downsample must be a valid, positive interval");
+      }
+      throw error;
+    }
   }
 
   protected parseCursor(cursor: string | undefined): Date | undefined {
@@ -828,6 +849,12 @@ COMMIT;`,
       { databaseName },
       logger,
     );
+  }
+}
+
+export class InvalidDownsampleError extends Error {
+  constructor(message: string) {
+    super(message);
   }
 }
 

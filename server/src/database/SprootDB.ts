@@ -17,7 +17,10 @@ import { Knex } from "knex";
 import { AutomationsRepository } from "./repositories/automations/AutomationsRepository";
 import { CameraRepository } from "./repositories/camera/CameraRepository";
 import { DeviceZonesRepository } from "./repositories/device-zones/DeviceZonesRepository";
-import { InvalidCursorError } from "./repositories/utils/BaseKnexRepository";
+import {
+  InvalidCursorError,
+  InvalidDownsampleError,
+} from "./repositories/utils/BaseKnexRepository";
 import { HistoryPurgeRepository } from "./repositories/history-purge/HistoryPurgeRepository";
 import { JournalsRepository } from "./repositories/journals/JournalsRepository";
 import { NotificationDestinationsRepository } from "./repositories/notifications/NotificationDestinationsRepository";
@@ -95,4 +98,4 @@ export class SprootDB implements ISprootDB {
   }
 }
 
-export { InvalidCursorError };
+export { InvalidCursorError, InvalidDownsampleError };

@@ -184,10 +184,13 @@ export class OutputsRepository extends BaseKnexRepository implements IOutputsRep
   }
 
   async getDataAsync(request: OutputDataQueryRequest): Promise<OutputDataQueryResponse> {
-    const tableName = OUTPUT_AGGREGATE_TABLES[request.downsample ?? "5m"];
+    const downsample = request.downsample ?? "5m";
+    const tableName = Object.hasOwn(OUTPUT_AGGREGATE_TABLES, downsample)
+      ? OUTPUT_AGGREGATE_TABLES[downsample]
+      : undefined;
     if (tableName) {
       return this.queryOutputDataAggregateAsync(request, tableName);
     }
-    return this.queryOutputDataRawAsync(request, request.downsample ?? "5m");
+    return this.queryOutputDataRawAsync(request, downsample);
   }
 }
