@@ -1,5 +1,4 @@
 export const DI_KEYS = {
-  // Services
   SprootDB: "sprootDB",
   AuthenticationService: "authenticationService",
   UserService: "userService",
@@ -22,13 +21,11 @@ export const DI_KEYS = {
   AppriseClient: "appriseClient",
   NotificationTestSendLimiter: "notificationTestSendLimiter",
 
-  // Infrastructure
   KnexConnection: "knexConnection",
   Logger: "logger",
   Telemetry: "telemetry",
   Profiling: "profiling",
 
-  // Cron Jobs
   AutomationsCronJob: "automationsCronJob",
   DatabaseUpdateCronJob: "updateDatabaseCronJob",
   PowerReadingsCronJob: "powerReadingsCronJob",

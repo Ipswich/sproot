@@ -28,7 +28,6 @@ interface RetentionFieldProps {
   onChange: (value: Retention) => void;
 }
 
-/** Sets how long one kind of data is kept. */
 export default function RetentionField({
   title,
   description,

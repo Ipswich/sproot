@@ -79,7 +79,7 @@ export interface LoggerSetupResult {
 const testLogger = winston.createLogger({
   transports: [
     new winston.transports.Stream({
-      stream: fs.createWriteStream("/dev/null"), // Discard logs to /dev/null
+      stream: fs.createWriteStream("/dev/null"),
     }),
   ],
 });

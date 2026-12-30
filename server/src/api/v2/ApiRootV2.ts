@@ -113,7 +113,6 @@ function ApiRootV2(app: Express) {
   app.use("/api/v2/notification-episodes", adminsWrite, notificationEpisodeRouter);
   app.use("/api/v2/notification-deliveries", adminsWrite, notificationDeliveryRouter);
 
-  // Error handler - anything unexpected ends up here.
   app.use(function apiErrorHandler(
     err: { status?: number; name?: string; errors?: unknown[] },
     req: Request,

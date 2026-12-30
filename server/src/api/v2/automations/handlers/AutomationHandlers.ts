@@ -24,9 +24,6 @@ function serializeAutomation(automation: {
 
 /**
  * Possible statusCodes: 200, 401, 503
- * @param request
- * @param response
- * @returns
  */
 export async function getAsync(request: Request, response: Response) {
   const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
@@ -60,9 +57,6 @@ export async function getAsync(request: Request, response: Response) {
 
 /**
  * Possible statusCodes: 200, 400, 401, 404, 503
- * @param request
- * @param response
- * @returns
  */
 export async function getByIdAsync(request: Request, response: Response) {
   const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
@@ -124,9 +118,6 @@ export async function getByIdAsync(request: Request, response: Response) {
 
 /**
  * Possible statusCodes: 201, 400, 401, 503
- * @param request
- * @param response
- * @returns
  */
 export async function addAsync(request: Request, response: Response) {
   const automationService = request.app.get(DI_KEYS.AutomationService) as AutomationService;
@@ -189,9 +180,6 @@ export async function addAsync(request: Request, response: Response) {
 
 /**
  * Possible statusCodes: 200, 400, 401, 404, 503
- * @param request
- * @param response
- * @returns
  */
 export async function updateAsync(request: Request, response: Response) {
   const automationService = request.app.get(DI_KEYS.AutomationService) as AutomationService;
@@ -265,9 +253,6 @@ export async function updateAsync(request: Request, response: Response) {
 
 /**
  * Possible statusCodes: 200, 400, 401, 404, 503
- * @param request
- * @param response
- * @returns
  */
 export async function deleteAsync(request: Request, response: Response) {
   const automationService = request.app.get(DI_KEYS.AutomationService) as AutomationService;

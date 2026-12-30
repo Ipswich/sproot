@@ -38,8 +38,8 @@ import { epochMilliseconds } from "../telemetry/Spans";
 import { SensorReadings } from "./SensorReadings";
 
 /**
- * Central automation evaluator and event emitter.
- * Loads all automations from the database, evaluates them, and emits events when they trigger.
+ * Holds the automations, evaluates the enabled ones and publishes the results. Changes to
+ * automations, their conditions and their actions are saved through it.
  */
 class AutomationService {
   #automations: Map<number, Automation>; // Key: automationId
@@ -109,9 +109,6 @@ class AutomationService {
     return Array.from(this.#automations.values());
   }
 
-  /**
-   * Load all automations from the database.
-   */
   async loadAllAutomationsAsync(): Promise<void> {
     try {
       const previousAutomations = this.#automations;
@@ -168,7 +165,8 @@ class AutomationService {
   }
 
   /**
-   * Central evaluation entry point - evaluates all automations and emits events.
+   * Evaluates the enabled automations and publishes one event for the pass, even when none is
+   * triggered.
    */
   async evaluateAllAutomationsAsync(now: Date): Promise<void> {
     const triggeredAutomations: Array<{
@@ -238,7 +236,6 @@ class AutomationService {
     await withAutomationStateChangesAsync(startTime, evaluated.size, stateChanges, publishAsync);
   }
 
-  // CRUD methods
   async addAutomationAsync(name: string, operator: AutomationOperator): Promise<number> {
     const resultId = await this.#automationsRepository.addAsync(name, operator);
     await this.#postAutomationChangeFunctionAsync(resultId);
@@ -436,7 +433,6 @@ class AutomationService {
     await this.#postAutomationChangeFunctionAsync(automationId);
   }
 
-  // Notification actions
   async addNotificationActionAsync(
     automationId: number,
     settings: Pick<NotificationActionSettings, "subject" | "content"> &
@@ -495,7 +491,6 @@ class AutomationService {
     }
   }
 
-  // Output actions
   async addOutputActionAsync(
     automationId: number,
     outputId: number,

@@ -14,7 +14,6 @@ export function logStreamHandler(req: Request, res: Response): void {
   const logHistoryService = req.app.get(DI_KEYS.LogHistoryService) as LogHistoryService;
   const eventBus = req.app.get(DI_KEYS.EventBus) as IEventBus;
 
-  // Set SSE headers
   res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
   res.setHeader("Cache-Control", "no-cache");
   res.setHeader("Connection", "keep-alive");
@@ -33,21 +32,18 @@ export function logStreamHandler(req: Request, res: Response): void {
     safeWrite(res, `data: ${JSON.stringify(event.payload)}\n\n`);
   }
 
-  // Subscribe to new events
   const unsubscribe = eventBus.subscribe(Events.LOG_EVENT, (event) => {
     if (!historyEventIds.has(event.eventId)) {
       safeWrite(res, `data: ${JSON.stringify(event.payload)}\n\n`);
     }
   });
 
-  // Heartbeat timer
   const heartbeatInterval = setInterval(() => {
     if (!res.writableEnded) {
       safeWrite(res, ": heartbeat\n\n");
     }
   }, 30_000);
 
-  // Clean up on disconnect
   res.on("close", () => {
     clearInterval(heartbeatInterval);
     unsubscribe();

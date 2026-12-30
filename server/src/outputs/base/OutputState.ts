@@ -63,30 +63,21 @@ export class OutputState implements IOutputState {
     }
   }
 
-  /**
-   * Updates the control mode for the output; used to switch between manual and automatic modes
-   * @param controlMode Mode to give system control to.
-   */
   updateControlMode(controlMode: ControlMode) {
     this.controlMode = controlMode;
   }
 
   /**
-   * Updates the lastValue property to the current value. This should be called before state is executed. It's here
-   * to ensure that the lastValue is always in sync with the actual last executed state, even if setNewStateAsync
-   * is not used to update the state (such as when automations are running and directly updating the state property).
+   * Records the value being sent to the device, or null when it is unknown whether the device holds
+   * it.
    */
   updateLastState(value: number | null = this.value) {
     this.lastValue = value;
   }
 
   /**
-   * Applies a new state to the object. This does NOT immediately execute the state, but merely updates the state object.
-   * The executeState() method must be called to actually execute the state, and should be used in conjunction with this to
-   * ensure that the recorded state is always in sync with the actual state of the output. This method rounds numbers below
-   * 0 to 0 and above 100 to 100.
-   * @param newState New state to set
-   * @param targetControlMode Determines which state will be overwritten
+   * Sets the state of `newState`'s control mode, limiting its value to 0 to 100, and saves the
+   * current state to the database. The device only changes once the state is executed.
    */
   async setNewStateAsync(newState: SDBOutputState) {
     newState.value = Math.min(100, Math.max(0, newState.value));
@@ -113,9 +104,6 @@ export class OutputState implements IOutputState {
     });
   }
 
-  /**
-   * Adds the current state of the output to the database.
-   */
   async addCurrentStateToDatabaseAsync(power?: OutputPowerValues): Promise<void> {
     await this.#outputsRepository.addOutputStateAsync({
       id: this.#outputId,

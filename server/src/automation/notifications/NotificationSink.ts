@@ -21,7 +21,10 @@ export interface NotificationMessage {
   occurredAt: Date;
 }
 
-/** Receives the messages notification actions decide to send, inside the transaction that records the change behind them. */
+/**
+ * Receives the messages notification actions decide to send, inside the transaction that records
+ * the change behind them.
+ */
 export interface INotificationSink {
   enqueueAsync(transaction: ISprootTransaction, message: NotificationMessage): Promise<void>;
 }

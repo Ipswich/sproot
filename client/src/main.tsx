@@ -40,59 +40,6 @@ await startTelemetryIfEnabledAsync();
 
 const queryClient = new QueryClient();
 
-// function RouteHydrateFallback() {
-//   return (
-//     <div
-//       style={{
-//         minHeight: 240,
-//         display: "flex",
-//         alignItems: "center",
-//         justifyContent: "center",
-//       }}
-//     >
-//       <div
-//         aria-label="Loading"
-//         style={{ display: "flex", alignItems: "center", gap: 6 }}
-//       >
-//         <span
-//           style={{
-//             width: 8,
-//             height: 20,
-//             borderRadius: 999,
-//             background: "#0f766e",
-//             opacity: 0.45,
-//             animation: "copilot-bars 0.8s ease-in-out infinite",
-//           }}
-//         />
-//         <span
-//           style={{
-//             width: 8,
-//             height: 28,
-//             borderRadius: 999,
-//             background: "#0f766e",
-//             opacity: 0.75,
-//             animation: "copilot-bars 0.8s ease-in-out 0.12s infinite",
-//           }}
-//         />
-//         <span
-//           style={{
-//             width: 8,
-//             height: 20,
-//             borderRadius: 999,
-//             background: "#0f766e",
-//             opacity: 0.45,
-//             animation: "copilot-bars 0.8s ease-in-out 0.24s infinite",
-//           }}
-//         />
-//         <style>
-//           {`@keyframes copilot-bars { 0%, 100% { transform: scaleY(0.7); opacity: 0.4; } 50% { transform: scaleY(1); opacity: 1; } }`}
-//         </style>
-//       </div>
-//     </div>
-//   );
-// }
-
-// Create loader functions with fallback logic
 const liveViewLoader = async () => {
   const { cameraSettings } = await rootLoader();
   const enabledCameras = cameraSettings.filter((camera) => camera.enabled);
@@ -107,12 +54,10 @@ const sensorDataPageLoader = async ({ params }: LoaderFunctionArgs) => {
   const { readingTypes } = await rootLoader();
   const availableReadingTypes = Object.keys(readingTypes || {});
 
-  // No reading types available, redirect to outputs
   if (availableReadingTypes.length === 0) {
     return redirect("/output-states");
   }
 
-  // If the reading type is not available, redirect to the first available reading type
   if (!availableReadingTypes.includes(readingType)) {
     return redirect("/sensor-data/" + availableReadingTypes[0]);
   }
@@ -123,7 +68,6 @@ const sensorDataPageLoader = async ({ params }: LoaderFunctionArgs) => {
 const outputStatesLoader = async () => {
   const { outputs } = await rootLoader();
   if (Object.keys(outputs || {}).length === 0) {
-    // No outputs available, redirect to settings
     return redirect("/settings/sensors");
   }
 

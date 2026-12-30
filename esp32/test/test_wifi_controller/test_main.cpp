@@ -7,8 +7,6 @@
 void setUp() {}
 void tearDown() {}
 
-// ===== Single transitions =====
-
 void test_soft_ap_without_credentials_never_connects()
 {
   WifiController wifi;
@@ -219,8 +217,6 @@ void test_connection_status_names()
   TEST_ASSERT_EQUAL_STRING("connected", connectionStatusName(WifiConnectState::ConnectedGrace));
   TEST_ASSERT_EQUAL_STRING("failed", connectionStatusName(WifiConnectState::Failed));
 }
-
-// ===== Scenarios =====
 
 /**
  * Plays the part of the ESP32's Wi-Fi stack around a WifiController, ticking every 100 ms.

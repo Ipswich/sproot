@@ -49,7 +49,6 @@ describe("Automation.ts tests", () => {
       conditions.month.getAsync.resolves([]);
       conditions.dateRange.getAsync.resolves([]);
 
-      // Reload conditions from DB
       await automation.conditions.loadAsync();
 
       const result2 = await automation.evaluate(sensorListMock, outputListMock, new Date());
@@ -107,7 +106,6 @@ describe("Automation.ts tests", () => {
       conditions.month.getAsync.resolves([]);
       conditions.dateRange.getAsync.resolves([]);
 
-      // Reload conditions from DB
       await automation.conditions.loadAsync();
 
       const result = await automation.evaluate(sensorListMock, outputListMock, now);
@@ -239,7 +237,6 @@ describe("Automation.ts tests", () => {
       conditions.month.getAsync.resolves([]);
       conditions.dateRange.getAsync.resolves([]);
 
-      // Reload conditions from DB
       await automationEnabled.conditions.loadAsync();
       await automationDisabled.conditions.loadAsync();
 

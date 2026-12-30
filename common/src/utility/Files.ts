@@ -5,7 +5,6 @@ import path from "path";
  * Gets the total size of a directory's contents in bytes
  */
 export async function getDirectorySizeAsync(directoryPath: string): Promise<number> {
-  // Ensure the directory exists
   if (!fs.existsSync(directoryPath)) {
     return 0;
   }
@@ -13,7 +12,6 @@ export async function getDirectorySizeAsync(directoryPath: string): Promise<numb
   let totalSize = 0;
   const items = await fs.promises.readdir(directoryPath);
 
-  // Process each item (file or subdirectory)
   for (const item of items) {
     const itemPath = path.join(directoryPath, item);
     const stats = await fs.promises.stat(itemPath);
@@ -43,12 +41,10 @@ export async function sortDirectoryByStatsAsync(
   ignoreFiles: Set<string> = new Set(),
 ) {
   try {
-    // Ensure the directory exists
     if (!fs.existsSync(directoryPath)) {
       return null;
     }
 
-    // Get all files in the directory
     const files = (await fs.promises.readdir(directoryPath)).filter(
       (file) => !ignoreFiles.has(path.join(directoryPath, file)),
     );
@@ -57,7 +53,6 @@ export async function sortDirectoryByStatsAsync(
       return null;
     }
 
-    // Sort files
     let fileStats = await Promise.all(
       files.map(async (file) => {
         const filePath = path.join(directoryPath, file);

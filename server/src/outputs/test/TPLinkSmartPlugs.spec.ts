@@ -321,9 +321,8 @@ describe("tplinkPlug.ts tests", async function () {
     assert.notExists((tplinkSmartPlugs.outputs["1"]! as TPLinkPlug).tplinkPlug);
     assert.exists(tplinkSmartPlugs.outputs["1"]!["outputsRepository"]);
 
-    // This here verifies that we're handling events properly (since we've got a fancy registry to make these grab plugs
-    // and update their state on the fly). It takes a hot minute for the client to start lookin', so give it a few seconds
-    // to figure itself out and grab the plug when it comes online.
+    // The client takes a moment to find the plug. The output then picks it up from the registry's
+    // events.
     await new Promise((resolve) => setTimeout(resolve, 200));
     assert.exists((tplinkSmartPlugs.outputs["1"]! as TPLinkPlug).tplinkPlug);
   });
@@ -367,9 +366,8 @@ describe("tplinkPlug.ts tests", async function () {
       isInvertedPwm: false,
     } as SDBOutput);
 
-    // The client created in the constructor takes a hot second to start lookin', so give it a few seconds to figure itself out.
-    // This here also verifies that we're handling events properly (since we've got a fancy registry to make these grab plugs
-    // and update their state on the fly).
+    // The client takes a moment to find the plug. The output then picks it up from the registry's
+    // events.
     await new Promise((resolve) => setTimeout(resolve, 200));
 
     //Automatic High
@@ -512,7 +510,7 @@ describe("tplinkPlug.ts tests", async function () {
       isInvertedPwm: false,
     } as SDBOutput);
 
-    // The client created in the constructor takes a hot second to start lookin', so give it a few seconds to figure itself out.
+    // The client takes a moment to find the plug.
     await new Promise((resolve) => setTimeout(resolve, 200));
 
     // Some simple "If we're in manual, does it update the state to reflect this?"

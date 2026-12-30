@@ -107,7 +107,6 @@ describe("OutputActionManager.ts tests", () => {
         60, // 60 second timeout
       );
 
-      // Create event with triggered automation
       const triggeredAutomations = new Map<number, IAutomationEventPayload>();
       triggeredAutomations.set(1, {
         automationId: 1,
@@ -142,7 +141,6 @@ describe("OutputActionManager.ts tests", () => {
         60,
       );
 
-      // Create event with no triggered automations
       await publishAutomationEventAsync(eventBus, new Map());
 
       assert.equal(manager.lastResult, 0);
@@ -178,7 +176,6 @@ describe("OutputActionManager.ts tests", () => {
         60,
       );
 
-      // Create event with both automations triggered
       const triggeredAutomations = new Map<number, IAutomationEventPayload>();
       triggeredAutomations.set(1, {
         automationId: 1,
@@ -424,7 +421,7 @@ describe("OutputActionManager.ts tests", () => {
       assert.equal(manager.lastResult, 75);
 
       // Second call at T+61 — timeout window passed, same value resolved.
-      // Fix: #lastRunAt stays T+0 (value unchanged), so T+62 passes the timeout.
+      // #lastRunAt stays T+0 (value unchanged), so T+62 passes the timeout.
       await publishAutomationEventAsync(
         eventBus,
         triggeredAutomations,
@@ -572,7 +569,7 @@ describe("OutputActionManager.ts tests", () => {
       assert.equal(actionCallCount, 1);
 
       // Second call at T+61 — timeout passed (61 >= 60), same value (0) resolved.
-      // Fix: #lastRunAt stays T+0, so T+62 still passes the timeout.
+      // #lastRunAt stays T+0, so T+62 still passes the timeout.
       await publishAutomationEventAsync(eventBus, new Map(), new Date("2026-05-10T10:01:01Z"));
       assert.equal(manager.lastResult, 0);
       assert.equal(actionCallCount, 2);
@@ -635,7 +632,7 @@ describe("OutputActionManager.ts tests", () => {
       assert.equal(actionCallCount, 1);
 
       // Second call at T+61 — timeout passed, collision → undefined (same value).
-      // Fix: #lastRunAt stays T+0 (undefined === undefined, no reset).
+      // #lastRunAt stays T+0 (undefined === undefined, no reset).
       await publishAutomationEventAsync(eventBus, triggeredBoth, new Date("2026-05-10T10:01:01Z"));
       assert.isUndefined(manager.lastResult);
       assert.equal(actionCallCount, 2);
@@ -1349,7 +1346,6 @@ describe("OutputActionManager.ts tests", () => {
       await publishAutomationEventAsync(eventBus, triggeredAutomations);
       assert.equal(manager.lastResult, 50);
 
-      // Change the action value
       sprootDB.automations.actions.output.getActionsByOutputIdAsync.resolves([
         {
           id: 1,
@@ -1409,7 +1405,6 @@ describe("OutputActionManager.ts tests", () => {
         60,
       );
 
-      // Manager should be created successfully
       assert.isNotNull(manager);
     });
   });

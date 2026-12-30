@@ -1,8 +1,4 @@
-/**
- * Default values for all settings keys.
- * Each entry is a complete DB row conforming to the settings table schema,
- * used only for insertion during sync.
- */
+/** A row of the settings table, inserted when its key is missing. */
 export interface SettingDefault {
   key: string;
   value: string | boolean | null;

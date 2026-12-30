@@ -1,4 +1,3 @@
-// server/src/api/v2/system/test/LogStreamHandler.spec.ts
 import { assert } from "chai";
 import sinon, { SinonStub } from "sinon";
 import express, { Express, Request, Response } from "express";
@@ -177,7 +176,6 @@ describe("logStreamHandler", () => {
 
     logStreamHandler(req, mockRes as unknown as Response);
 
-    // Emit close to trigger cleanup
     mockRes.emit("close");
 
     // After close, the event bus should have no more subscribers for LOG_EVENT

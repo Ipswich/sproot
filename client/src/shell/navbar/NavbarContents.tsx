@@ -1,6 +1,5 @@
 import { Code, Group, ScrollArea } from "@mantine/core";
 import { LinksGroup } from "./NavbarLinksGroup";
-// import { Logo } from './Logo';
 import classes from "./css/NavbarContents.module.css";
 import { Page } from "../Pages";
 import { useState } from "react";
@@ -33,7 +32,6 @@ export default function NavbarContents({
     <nav className={classes["navbar"]!}>
       <div className={classes["header"]}>
         <Group justify="space-between">
-          {/* <Logo style={{ width: rem(120) }} /> */}
           <h1>Sproot</h1>
         </Group>
       </div>
@@ -44,14 +42,6 @@ export default function NavbarContents({
 
       <div className={classes["footer"]}>
         <Group justify="space-between" align="center" wrap="nowrap">
-          {/* <Stack gap={0}>
-            <Text size="sm" fw={500}>
-              Appearance
-            </Text>
-            <Text size="xs" c="dimmed">
-              Toggle light or dark theme
-            </Text>
-          </Stack> */}
           <Group gap="xs">
             <ColorToggle />
             <AccountMenu />

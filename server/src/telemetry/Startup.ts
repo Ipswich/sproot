@@ -3,7 +3,6 @@ import { epochMilliseconds, recordSpanFailure, SPROOT_SCOPE_NAME } from "./Spans
 
 export const SERVER_STARTUP_SPAN = "server.startup";
 
-/** Span name of one step of the server's startup. */
 export function startupStepSpanName(step: string): string {
   return `startup ${step}`;
 }

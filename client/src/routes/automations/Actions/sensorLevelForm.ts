@@ -22,7 +22,6 @@ import {
 import { usesFahrenheit } from "../Conditions/conditionOptions";
 
 export interface SensorPointValues {
-  /** Tells the rows of the form apart. */
   key: number;
   /** In the units the user sees. A string while it is not a number yet. */
   reading: number | string;

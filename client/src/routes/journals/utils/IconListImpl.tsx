@@ -3,7 +3,6 @@ import { getIcon } from "./getIcon";
 import { readableTextColor } from "./readableTextColor";
 import type { SelectProps } from "@mantine/core";
 
-// list of icon export names from @tabler/icons-react used in the app
 const ICON_NAMES = [
   "NullIcon",
   "IconLeaf",
@@ -88,7 +87,6 @@ const ICON_NAMES = [
 function friendlyName(iconExportName: string) {
   if (!iconExportName) return "";
   if (iconExportName === "NullIcon") return "None";
-  // remove leading "Icon" if present
   const trimmed = iconExportName.replace(/^Icon/, "");
   // split camel case / numbers into words
   const words = trimmed

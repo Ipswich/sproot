@@ -55,7 +55,6 @@ export async function getESP32FirmwareBinaryAsync(
     response.setHeader("Content-Disposition", "attachment; filename=firmware.bin");
     response.setHeader("Content-Length", data.size.toString());
 
-    // Handle potential errors
     data.stream.on("error", (e) => {
       if (!response.headersSent) {
         response.status(500).json({
@@ -101,7 +100,6 @@ export async function getESP32BootloaderBinaryAsync(
     response.setHeader("Content-Disposition", "attachment; filename=bootloader.bin");
     response.setHeader("Content-Length", data.size.toString());
 
-    // Handle potential errors
     data.stream.on("error", (e) => {
       if (!response.headersSent) {
         response.status(500).json({
@@ -147,7 +145,6 @@ export async function getESP32PartitionsBinaryAsync(
     response.setHeader("Content-Disposition", "attachment; filename=partitions.bin");
     response.setHeader("Content-Length", data.size.toString());
 
-    // Handle potential errors
     data.stream.on("error", (e) => {
       if (!response.headersSent) {
         response.status(500).json({
@@ -193,7 +190,6 @@ export async function getESP32ApplicationBinaryAsync(
     response.setHeader("Content-Disposition", "attachment; filename=boot_app0.bin");
     response.setHeader("Content-Length", data.size.toString());
 
-    // Handle potential errors
     data.stream.on("error", (e) => {
       if (!response.headersSent) {
         response.status(500).json({
@@ -460,7 +456,6 @@ export async function updateESP32FirmwareOTAAsync(
   };
 }
 
-/** Returns the state of the device's latest firmware update over the network. */
 export async function getESP32FirmwareUpdateStatusAsync(
   request: Request,
   response: Response,

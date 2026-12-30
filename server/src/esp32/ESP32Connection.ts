@@ -108,7 +108,10 @@ interface Attempt {
   opened: boolean;
   handshake: HandshakeState | null;
   session: Session | null;
-  /** Set when the device refused the handshake or its reply failed to decrypt, so the next attempt tries the other key. */
+  /**
+   * Set when the device refused the handshake or its reply failed to decrypt, so the next attempt
+   * tries the other key.
+   */
   keyRejected: boolean;
   timer: NodeJS.Timeout | null;
 }

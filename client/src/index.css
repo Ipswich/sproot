@@ -1,6 +1,4 @@
 :root {
-  /* MY SHIT STARTS HERE */
-
   .recharts-wrapper .recharts-cartesian-grid-horizontal line:last-child {
     stroke-opacity: 0 !important;
   }
@@ -16,8 +14,6 @@
   --cadet-gray: #99a1a6ff;
   --celadon: #a8c69fff;
   --tea-green: #cce2a3ff;
-
-  /* MY SHIT STOPS HERE */
 }
 
 input::-webkit-contacts-auto-fill-button,

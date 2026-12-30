@@ -68,20 +68,6 @@ export default function LogStreamWithTerminal() {
         </Accordion.Control>
         <Accordion.Panel>
           <Stack gap="sm">
-            {/* <Group justify="space-between" align="center">
-            <Group gap="xs">
-              <Badge
-                color={getConnectionBadgeColor(logConnectionState)}
-                variant="light"
-              >
-                {logConnectionState}
-              </Badge>
-            <Text size="xs" c="dimmed">
-              {latestLogLabel}
-            </Text>
-            </Group>
-          </Group> */}
-
             {logStreamError && (
               <Text size="sm" c="yellow.7">
                 {logStreamError}

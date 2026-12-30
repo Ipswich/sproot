@@ -40,7 +40,6 @@ export async function getLatestImageAsync(
         method: "GET",
         headers: {},
         mode: "cors",
-        // credentials: "include",
       },
     );
     if (response.ok) {

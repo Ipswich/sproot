@@ -12,7 +12,6 @@ RUN set -eux; \
 
 RUN npm install -g npm@12.2.3 && npm --version
 
-# Copy project
 COPY . /sproot
 WORKDIR /sproot
 ENV NODE_OPTIONS="--max-old-space-size=8192"

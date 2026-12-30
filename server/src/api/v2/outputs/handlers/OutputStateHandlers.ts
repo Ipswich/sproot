@@ -8,9 +8,6 @@ import { toDbDate } from "../../../../utils/dateUtils";
 
 /**
  * Possible statusCodes: 200, 400, 404, 409
- * @param request
- * @param response
- * @returns
  */
 export async function setControlModeAsync(
   request: Request,
@@ -81,9 +78,6 @@ export async function setControlModeAsync(
 
 /**
  * Possible statusCodes: 200, 400, 404, 409
- * @param request
- * @param response
- * @returns
  */
 export async function setManualStateAsync(request: Request, response: Response) {
   const outputList = request.app.get(DI_KEYS.OutputList) as OutputList;
@@ -92,7 +86,6 @@ export async function setManualStateAsync(request: Request, response: Response) 
   const output = outputList.outputData[outputId];
   let manualStateResponse: SuccessResponse | ErrorResponse;
 
-  // Bad value (string, etc.)
   if (isNaN(value) || value < 0 || value > 100) {
     manualStateResponse = {
       statusCode: 400,
@@ -106,7 +99,6 @@ export async function setManualStateAsync(request: Request, response: Response) 
     return manualStateResponse;
   }
 
-  // Output not found
   if (!output) {
     manualStateResponse = {
       statusCode: 404,
@@ -120,7 +112,6 @@ export async function setManualStateAsync(request: Request, response: Response) 
     return manualStateResponse;
   }
 
-  // Output is found, but has a parent (not a top-level output)
   if (output.parentOutputId) {
     manualStateResponse = {
       statusCode: 409,

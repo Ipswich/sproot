@@ -37,7 +37,6 @@ interface SetupFormProps {
   onReset: (port: WebSerialPort) => void;
 }
 
-/** Picks a device and what to do with it. */
 export default function SetupForm({
   target,
   choices,

@@ -66,7 +66,10 @@ export type NotificationEffect =
 
 export interface NotificationStep {
   state: NotificationTrackerState;
-  /** Applied in order; `update_episode` and `close_episode` refer to the episode open before them or opened by an earlier effect. */
+  /**
+   * Applied in order; `update_episode` and `close_episode` refer to the episode open before them or
+   * opened by an earlier effect.
+   */
   effects: NotificationEffect[];
 }
 

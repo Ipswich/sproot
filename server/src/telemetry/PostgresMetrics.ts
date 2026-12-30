@@ -42,8 +42,8 @@ async function valueOrNullAsync<T>(value: Promise<T>): Promise<T | null> {
 
 /**
  * Observes what Postgres reports about itself each time metrics are collected. Returns a function
- * that stops observing. When Postgres does not answer, only that is observed. An observable keeps
- * exporting its last value, so the other metrics then stay as they were.
+ * that stops observing. While Postgres does not answer, the metric that says so is the only one
+ * updated, and the others keep their last values.
  */
 export function observePostgres(source: PostgresSource): () => void {
   const meter = metrics.getMeter(SPROOT_SCOPE_NAME);

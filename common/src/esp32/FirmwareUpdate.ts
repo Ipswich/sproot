@@ -3,7 +3,7 @@ import { MAX_FIRMWARE_BYTES } from "./ProtocolValidation";
 /**
  * The state of a firmware update over the network.
  *
- * - `idle`: no update has run since Sproot connected to the device
+ * - `idle`: no update has run since Sproot started or last set up the connection
  * - `updating`: the device accepted `updateBegin` and Sproot is sending the image
  * - `succeeded`: the device checked and installed the firmware and is restarting, or has restarted on it
  * - `failed`: the device refused the image, or the connection failed while sending it

@@ -13,7 +13,7 @@ before(async function () {
   this.timeout(0);
   process.env["NODE_ENV"] = "test";
 
-  // We don't want this actually trying to do something.
+  // Keeps the tests away from the PCA9685 hardware.
   sinon.stub(Pca9685Driver.prototype, "setDutyCycle").callsFake((...args) => {
     const callback = args[3];
     if (typeof callback === "function") {

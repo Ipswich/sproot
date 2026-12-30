@@ -66,7 +66,6 @@ class TPLinkSmartPlugs extends MultiOutputBase<string[]> {
       }
     });
     this.#client.on("plug-offline", async (plug: Plug) => {
-      // Clean up non-responsive plugs
       if (plug.childId != undefined) {
         this.plugRegistry.unregister(plug.childId);
       }
@@ -345,7 +344,6 @@ class TPLinkPlug extends OutputBase {
     this.tplinkPlug?.removeAllListeners("power-off");
 
     if (this.controlMode == ControlMode.automatic) {
-      // Catch this so it doesn't blow up
       this.tplinkPlug?.setPowerState(false).catch(() => {
         this.logger.error("Disposal error turning off TPLink Smart Plug", this.logFields);
       });
@@ -385,9 +383,11 @@ class TPLinkPlug extends OutputBase {
     }
   }
 
+  /**
+   * Handles a change in the plug's power. In manual it becomes the manual state, and in automatic
+   * Sproot's own state is sent again.
+   */
   async #powerUpdateFunctionAsync(value: boolean): Promise<void> {
-    // This should make sure that if someone externally changes the power state of the plug when it's
-    // in manual mode, it updates the state in Sproot. Otherwise, we'll just ignore it.
     if (this.#powerUpdateEventRunning) {
       this.logger.debug(
         `TPLink Smart Plug {id: ${this.id}, pin: ${this.pin}} is already processing a power update event. ` +

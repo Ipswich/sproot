@@ -201,8 +201,6 @@ function getDefinedOrFallback<T>(value: T | undefined, fallback: T): T {
 
 /**
  * Possible statusCodes: 200, 400, 401, 404, 503
- * @param request
- * @param response
  */
 export async function getAllAsync(
   request: Request,
@@ -307,9 +305,6 @@ export async function getAllAsync(
 
 /**
  * Possible statusCodes: 200, 400, 401, 404, 503
- * @param request
- * @param response
- * @returns
  */
 export async function getByTypeAsync(
   request: Request,
@@ -412,9 +407,6 @@ export async function getByTypeAsync(
 
 /**
  * Possible statusCodes: 200, 400, 401, 404, 503
- * @param request
- * @param response
- * @returns
  */
 export async function getOneOfByTypeAsync(
   request: Request,
@@ -540,9 +532,6 @@ export async function getOneOfByTypeAsync(
 
 /**
  * Possible statusCodes: 201, 400, 401, 404, 503
- * @param request
- * @param response
- * @returns
  */
 export async function addAsync(
   request: Request,
@@ -861,9 +850,6 @@ export async function addAsync(
 
 /**
  * Possible statusCodes: 200, 400, 401, 404, 503
- * @param request
- * @param response
- * @returns
  */
 export async function updateAsync(
   request: Request,
@@ -1242,10 +1228,7 @@ export async function updateAsync(
 }
 
 /**
- * PossibleStatusCodes 200, 400, 401, 404, 503
- * @param request
- * @param response
- * @returns
+ * Possible statusCodes: 200, 400, 401, 404, 503
  */
 export async function deleteAsync(
   request: Request,

@@ -1,6 +1,5 @@
 import { LoadingOverlay } from "@mantine/core";
 
-/** Covers its surroundings while their data loads. */
 export default function PageLoadingOverlay() {
   return (
     <LoadingOverlay

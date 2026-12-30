@@ -1,5 +1,3 @@
-// No external imports needed
-
 export interface IActionBaseRepository<T> {
   getAsync(automationId: number): Promise<T[]>;
   addAsync(automationId: number, ...params: unknown[]): Promise<number>;

@@ -1,4 +1,3 @@
-/** A field the user fills in for one service. */
 export interface ServiceField {
   key: string;
   label: string;

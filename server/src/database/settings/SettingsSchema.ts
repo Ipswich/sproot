@@ -4,11 +4,7 @@ export const TEMPERATURE_UNITS = ["celsius", "fahrenheit"] as const;
 export const SECRET_SETTINGS: ReadonlySet<string> = new Set(["notifications.heartbeat_url"]);
 export type TemperatureUnit = (typeof TEMPERATURE_UNITS)[number];
 
-/**
- * Defines every known setting key and its corresponding value type.
- * The database stores all values as JSONB; this schema provides
- * compile-time type safety for known settings.
- */
+/** Every known setting and the type of its value, which the database stores as JSONB. */
 export interface SettingsSchema {
   "sensors.data_retention": string | null;
   "outputs.data_retention": string | null;
@@ -24,19 +20,15 @@ export interface SettingsSchema {
   "notifications.max_delivery_age": string | null;
   /** The unit temperatures are shown in within notification messages. */
   "notifications.temperature_unit": TemperatureUnit;
-  /** An http or https URL pinged every minute while automations are running, for an outside watchdog; null sends no ping. */
+  /**
+   * An http or https URL pinged every minute while automations are running, for an outside
+   * watchdog; null sends no ping.
+   */
   "notifications.heartbeat_url": string | null;
 }
 
-/** Extracts a union of all known setting keys. */
 export type SettingsKey = keyof SettingsSchema;
 
-/**
- * Namespaced constants for all known setting keys.
- * Use these instead of string literals to avoid magic strings.
- *
- * Example: SETTINGS.sensors.data_retention
- */
 export const SETTINGS = {
   sensors: {
     data_retention: "sensors.data_retention",
@@ -60,9 +52,8 @@ export const SETTINGS = {
 } as const;
 
 /**
- * Compile-time assertion that all SETTINGS values are valid SettingsKey members.
- * If a key is added to SettingsSchema but not to SETTINGS, this line will
- * produce a TypeScript error, surfacing the mismatch at compile time.
+ * Fails to compile when a listed SETTINGS value is not a key of SettingsSchema. A schema key that
+ * is missing from SETTINGS is not caught.
  */
 type _AllSettingsValuesAreKeys =
   | (typeof SETTINGS)["sensors"]["data_retention"]
@@ -77,7 +68,6 @@ type _AllSettingsValuesAreKeys =
   | (typeof SETTINGS)["notifications"]["temperature_unit"]
   | (typeof SETTINGS)["notifications"]["heartbeat_url"];
 
-// Compile-time: every SETTINGS value must be assignable to SettingsKey
 const _assertSettingsValuesAreKeys: _AllSettingsValuesAreKeys extends SettingsKey ? true : never =
   true;
 void _assertSettingsValuesAreKeys;
