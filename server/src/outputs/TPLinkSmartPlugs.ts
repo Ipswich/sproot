@@ -397,6 +397,7 @@ class TPLinkPlug extends OutputBase {
     }
     let retryCount = 0;
     this.#powerUpdateEventRunning = true;
+    this.state.updateLastState(value ? 100 : 0);
     while (retryCount < 3) {
       retryCount++;
       try {
