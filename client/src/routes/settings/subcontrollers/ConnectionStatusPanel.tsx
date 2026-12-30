@@ -13,13 +13,21 @@ import {
   Tooltip,
 } from "@mantine/core";
 import { useQuery } from "@tanstack/react-query";
-import { IconEye, IconEyeOff, IconQuestionMark } from "@tabler/icons-react";
+import {
+  IconEye,
+  IconEyeOff,
+  IconQuestionMark,
+  IconDownload,
+  type Icon,
+} from "@tabler/icons-react";
 import {
   connectionStatusQuery,
+  firmwareManifestQuery,
   hotspotPasswordQuery,
 } from "../../../requests/subcontrollers";
 import CopyIconButton from "../../../components/CopyIconButton";
 import { CONNECTION_STATE_PRESENTATION } from "./esp32/connectionStates";
+import { isFirmwareUpdateAvailable } from "./esp32/firmwareUpdate";
 
 const UNKNOWN_STATE = {
   label: "Unknown",
@@ -27,9 +35,16 @@ const UNKNOWN_STATE = {
   Icon: IconQuestionMark,
 };
 
-/** The connection state icon for one row of the subcontroller list. */
+const FIRMWARE_UPDATE = {
+  label: "Firmware update available",
+  color: "orange",
+  Icon: IconDownload,
+};
+
+/** The connection state and any available firmware update, as icons for one row of the subcontroller list. */
 export function ConnectionStatusIndicator({ id }: { id: number }) {
   const statusQuery = useQuery(connectionStatusQuery(id));
+  const manifest = useQuery(firmwareManifestQuery).data;
   if (statusQuery.isLoading) {
     return <Loader size="sm" color="gray" />;
   }
@@ -40,12 +55,32 @@ export function ConnectionStatusIndicator({ id }: { id: number }) {
       ]
     : UNKNOWN_STATE;
   return (
-    <Tooltip label={presentation.label} withArrow>
-      <span role="img" aria-label={presentation.label}>
-        <presentation.Icon
-          size="28px"
-          color={`var(--mantine-color-${presentation.color}-filled)`}
-        />
+    <Group gap={4} wrap="nowrap" justify="center">
+      <StatusIcon {...presentation} />
+      {isFirmwareUpdateAvailable(data, manifest) ? (
+        <StatusIcon {...FIRMWARE_UPDATE} />
+      ) : null}
+    </Group>
+  );
+}
+
+function StatusIcon({
+  label,
+  color,
+  Icon,
+}: {
+  label: string;
+  color: string;
+  Icon: Icon;
+}) {
+  return (
+    <Tooltip
+      label={label}
+      withArrow
+      events={{ hover: true, focus: false, touch: true }}
+    >
+      <span role="img" aria-label={label}>
+        <Icon size="28px" color={`var(--mantine-color-${color}-filled)`} />
       </span>
     </Tooltip>
   );

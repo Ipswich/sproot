@@ -161,6 +161,45 @@ describe("SubcontrollerSettings", () => {
   });
 
   describe("firmware", () => {
+    it("marks only the connected devices with older firmware", async () => {
+      const { api } = renderPage({
+        "GET /subcontrollers/2/connection-status": {
+          ...connected,
+          version: "1.1.0",
+        },
+      });
+      const icon = await screen.findByRole("img", {
+        name: "Firmware update available",
+      });
+      expect(icon.closest("tr")).toHaveTextContent("Greenhouse");
+      await waitFor(() =>
+        expect(screen.getAllByRole("img", { name: "Connected" })).toHaveLength(
+          2,
+        ),
+      );
+      expect(
+        screen.getAllByRole("img", { name: "Firmware update available" }),
+      ).toHaveLength(1);
+      expect(
+        api.requests.filter(({ path }) => path.endsWith("/manifest")),
+      ).toHaveLength(1);
+    });
+
+    it("still shows the connection when the published version cannot be loaded", async () => {
+      renderPage(
+        {},
+        { "GET /subcontrollers/firmware/esp32/manifest": REFUSED },
+      );
+      await waitFor(() =>
+        expect(screen.getAllByRole("img", { name: "Connected" })).toHaveLength(
+          2,
+        ),
+      );
+      expect(
+        screen.queryByRole("img", { name: "Firmware update available" }),
+      ).toBeNull();
+    });
+
     it("updates over the network and shows the progress", async () => {
       const { api, user } = renderPage();
       await openEdit(user);

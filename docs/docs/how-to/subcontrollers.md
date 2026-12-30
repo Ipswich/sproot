@@ -95,6 +95,8 @@ The hotspot is protected with WPA2 and a password unique to each device, which S
 
 ## Firmware Updates
 
+An orange icon beside a connected device means a firmware update is available.
+
 Open a device in `Settings -> Subcontrollers` to see its firmware version and the version this Sproot ships. When Sproot ships a newer version, click `Update over the network`. The device must be `Connected`.
 
 Sproot sends the new firmware to the device over its encrypted connection and shows the progress in the panel. Only your Sproot can send it, since the connection uses the device's key. The device checks the firmware against the size and checksum Sproot sent first, and installs it only if both match, so a corrupted or altered image is refused. Once the firmware is installed, the device restarts and reconnects, which takes about a minute, and the panel shows the new version.
