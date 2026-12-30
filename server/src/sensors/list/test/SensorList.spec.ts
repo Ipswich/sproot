@@ -281,6 +281,19 @@ describe("SensorList.ts tests", function () {
       });
     }
 
+    it("loads the subcontrollers once for several new ESP32 sensors", async function () {
+      const getSubcontrollers = sinon
+        .stub(mockSubcontrollersRepo, "getAllAsync")
+        .resolves([{ id: 7, name: "shed", hostName: "shed.local" } as SDBSubcontroller]);
+      const hosted = { ...sensor, model: Models.ESP32_ADS1115, subcontrollerId: 7 };
+
+      const { sensorList } = await createListAsync([hosted, { ...hosted, id: 2, pin: "1" }]);
+      await using _sensorList = sensorList;
+
+      assert.hasAllKeys(sensorList.sensors, ["1", "2"]);
+      assert.equal(getSubcontrollers.callCount, 1);
+    });
+
     it("reads through the new subcontroller when it changes", async function () {
       sinon
         .stub(mockSubcontrollersRepo, "getAllAsync")

@@ -6,6 +6,7 @@ import {
 import { ICameraRepository } from "../database/repositories/camera/ICameraRepository";
 import { CronJob } from "cron";
 import { detachFromTrace } from "../telemetry/Spans";
+import { UpdateQueue } from "../utils/UpdateQueue";
 import winston from "winston";
 import ImageCapture from "./ImageCapture";
 import { createCameraRequestHeaders } from "./CameraRequestHeaders";
@@ -37,8 +38,7 @@ class CameraManager {
   #logger: winston.Logger;
   #timeExpressionResolver: TimeExpressionResolver;
   #managedCameras = new Map<number, ManagedCamera>();
-  #lastUpdate: Promise<void> = Promise.resolve();
-  #waitingUpdate: Promise<void> | null = null;
+  #updates = new UpdateQueue(() => this.#loadCamerasAsync());
   #latestImageCronJob: CronJob;
   #fileCleanup: CameraFileCleanup;
   #closedWindowCronJob: CronJob;
@@ -293,7 +293,7 @@ class CameraManager {
 
   /** Resolves once every settings change made before the call is applied. */
   async regenerateAsync(): Promise<this> {
-    await this.#updateCamerasAsync();
+    await this.#updates.requestAsync();
     if (!this.#disposed) {
       await this.refreshLatestImagesAsync(true);
       await this.runCameraMaintenanceAsync();
@@ -301,22 +301,7 @@ class CameraManager {
     return this;
   }
 
-  /** Runs one update at a time. Calls made during an update share the one that follows it. */
-  #updateCamerasAsync(): Promise<void> {
-    if (!this.#waitingUpdate) {
-      this.#waitingUpdate = this.#lastUpdate.then(() => {
-        this.#waitingUpdate = null;
-        return this.#loadCamerasAsync();
-      });
-      this.#lastUpdate = this.#waitingUpdate.catch(() => {});
-    }
-    return this.#waitingUpdate;
-  }
-
   async #loadCamerasAsync(): Promise<void> {
-    if (this.#disposed) {
-      return;
-    }
     const settings = await this.#cameraRepository.getAllAsync();
     const previousCameras = this.#managedCameras;
     const nextCameras = new Map<number, ManagedCamera>();
@@ -373,6 +358,7 @@ class CameraManager {
   async [Symbol.asyncDispose](): Promise<void> {
     this.#disposed = true;
     this.#listenerCleanupFunction();
+    await this.#updates.closeAsync();
     await this.#latestImageCronJob.stop();
     await this.#closedWindowCronJob.stop();
     this.#videoEncodingAbort.abort();
