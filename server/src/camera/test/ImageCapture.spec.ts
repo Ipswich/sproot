@@ -33,10 +33,8 @@ describe("ImageCapture.ts tests", () => {
       warn: sinon.spy(),
     } as unknown as winston.Logger;
 
-    // Create temp directory for tests
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "image-capture-test-"));
 
-    // Store and override the IMAGE_DIRECTORY constant
     originalImageDir = Constants.IMAGE_DIRECTORY;
     Object.defineProperty(Constants, "IMAGE_DIRECTORY", { value: tempDir, configurable: true });
 
@@ -44,13 +42,11 @@ describe("ImageCapture.ts tests", () => {
   });
 
   beforeEach(() => {
-    // Reset spies and stubs
     (mockLogger.info as sinon.SinonSpy).resetHistory();
     (mockLogger.error as sinon.SinonSpy).resetHistory();
     (mockLogger.debug as sinon.SinonSpy).resetHistory();
     fetchStub = sinon.stub(global, "fetch");
 
-    // Ensure directory exists and is empty
     fs.mkdirSync(tempDir, { recursive: true });
     const files = fs.readdirSync(tempDir, { withFileTypes: true });
     for (const file of files) {
@@ -59,13 +55,11 @@ describe("ImageCapture.ts tests", () => {
   });
 
   after(async () => {
-    // Restore original IMAGE_DIRECTORY
     Object.defineProperty(Constants, "IMAGE_DIRECTORY", {
       value: originalImageDir,
       configurable: true,
     });
 
-    // Clean up temp directory
     await fs.promises.rm(tempDir, { recursive: true, force: true });
   });
 

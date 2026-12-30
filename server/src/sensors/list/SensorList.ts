@@ -163,9 +163,7 @@ class SensorList {
           await this.#disposeSensorAsync(existingSensor);
         }
         const key = Object.keys(this.#sensors).find((key) => key === sensor.id.toString());
-        //Update if it exists
         if (key && this.#sensors[key]) {
-          // Check for Subcontroller changes
           if (this.#sensors[key]?.subcontrollerId != sensor.subcontrollerId) {
             this.#sensors[key]!.subcontrollerId = sensor.subcontrollerId;
           }
@@ -191,13 +189,11 @@ class SensorList {
           }
 
           if (this.#sensors[key].name != sensor.name) {
-            // Also updates name in cache
             this.#sensors[key].updateName(sensor.name);
             sensorChanges = true;
           }
 
           if (this.#sensors[key].color != sensor.color) {
-            // Also updates color in cache
             this.#sensors[key].updateColor(sensor.color);
             sensorChanges = true;
           }
@@ -218,7 +214,6 @@ class SensorList {
             );
           }
         } else {
-          //Create if it doesn't
           this.#logger.info(`Creating sensor {model: ${sensor.model}, id: ${sensor.id}}`);
           promises.push(
             this.#createSensorAsync(sensor).catch((err) =>
@@ -229,7 +224,6 @@ class SensorList {
       }
       await Promise.allSettled(promises);
 
-      //Remove deleted ones
       const sensorIdsFromDatabase = sensorsFromDatabase.map((sensor) => sensor.id.toString());
       for (const key in this.#sensors) {
         if (!sensorIdsFromDatabase.includes(key)) {

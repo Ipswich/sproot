@@ -44,7 +44,6 @@ export const supportedSensorModelsQuery = queryOptions({
   queryFn: () => getSupportedSensorModelsAsync(),
 });
 
-/** The settings of a sensor that can be saved. */
 export type SensorSettingValues = Pick<
   ISensorBase,
   | "name"
@@ -108,10 +107,6 @@ export const availableSensorDevicesQuery = (
       getAvailableSensorDevicesAsync(model, filterUsed, subcontrollerId),
     gcTime: 0,
   });
-
-// ---------------------------------------------------------------------------
-// Historical data query functions
-// ---------------------------------------------------------------------------
 
 export async function fetchSensorDataAsync(
   request: SensorDataQueryRequest,

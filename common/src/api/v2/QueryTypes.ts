@@ -1,8 +1,3 @@
-// ============================================================
-// Data Query API Types — shared between server and client
-// ============================================================
-
-// Aggregate functions supported in query responses
 export const VALID_AGGREGATES = [
   "min",
   "max",
@@ -16,10 +11,11 @@ export const VALID_AGGREGATES = [
 ] as const;
 export type Aggregate = (typeof VALID_AGGREGATES)[number];
 
-// Downsample intervals — supports any PostgreSQL INTERVAL string.
-// Known intervals (5m, 1h, 1d) map to continuous aggregate tables for best performance.
-// Other intervals (1m, 15 minutes, 4 hours, etc.) compute on-the-fly from raw data.
-export type Downsample = string; // accepts any PostgreSQL INTERVAL string
+/**
+ * Any PostgreSQL interval. 5m, 1h and 1d are read from continuous aggregates, and others are computed
+ * from the raw data.
+ */
+export type Downsample = string;
 
 export const DOWNSAMPLE_TO_BUCKET_MINUTES: Record<string, number> = {
   "5m": 5,
@@ -56,10 +52,6 @@ export function getDefaultOutputAggregates(metric: OutputMetric = "value"): Aggr
   return metric === "energy" ? ["sum"] : [...DEFAULT_AGGREGATES];
 }
 
-// ---------------------------------------------------------------------------
-// Table name mappings for TimescaleDB continuous aggregates
-// ---------------------------------------------------------------------------
-
 export const SENSOR_AGGREGATE_TABLES: Record<string, string> = {
   "5m": "sensor_data_5m",
   "1h": "sensor_data_1h",
@@ -90,10 +82,6 @@ export const BUCKET_MINUTES_TO_OUTPUT_TABLE: Record<number, string> = {
   1440: "output_data_1d",
 };
 
-// ---------------------------------------------------------------------------
-// Request types
-// ---------------------------------------------------------------------------
-
 export interface DataQueryRequestBase {
   timeRange: {
     start: string; // ISO 8601
@@ -117,10 +105,6 @@ export interface OutputDataQueryRequest extends DataQueryRequestBase {
   aggregates?: Aggregate[];
   percentile?: number; // 0-1, default 0.5
 }
-
-// ---------------------------------------------------------------------------
-// Response types
-// ---------------------------------------------------------------------------
 
 export interface DataQueryResponseBase {
   data: unknown;
@@ -151,10 +135,6 @@ export interface OutputDataQueryResponse {
   nextCursor?: string; // base64-encoded ISO 8601 timestamp for next page
 }
 
-// ---------------------------------------------------------------------------
-// Validation
-// ---------------------------------------------------------------------------
-
 export interface ValidationResult {
   valid: true;
   data: unknown;
@@ -167,17 +147,9 @@ export interface ValidationFailure {
 
 export type ValidationResultType = ValidationResult | ValidationFailure;
 
-// ---------------------------------------------------------------------------
-// Cursor types
-// ---------------------------------------------------------------------------
-
 export interface CursorPayload {
   timestamp: string; // ISO 8601
 }
-
-// ---------------------------------------------------------------------------
-// Validation functions
-// ---------------------------------------------------------------------------
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);

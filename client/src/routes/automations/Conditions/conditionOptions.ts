@@ -65,7 +65,6 @@ export function formatOrdinal(day: number): string {
   return `${day}${suffix}`;
 }
 
-/** Whether the user has chosen to see temperatures in Fahrenheit. */
 export function usesFahrenheit(): boolean {
   return localStorage.getItem("temperature-useAlternateUnits") === "true";
 }

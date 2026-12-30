@@ -108,7 +108,10 @@ export async function getSubcontrollerOnlineAsync(
   };
 }
 
-/** Returns the password of a subcontroller's setup hotspot, which the user needs to join it when it can't reach Wi-Fi. */
+/**
+ * Returns the password of a subcontroller's setup hotspot, which the user needs to join it when it
+ * can't reach Wi-Fi.
+ */
 export async function getSubcontrollerHotspotPasswordAsync(
   request: Request,
   response: Response,

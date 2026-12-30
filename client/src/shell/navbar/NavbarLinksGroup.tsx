@@ -94,7 +94,6 @@ export function LinksGroup({
           to={page.href ?? "#"}
           className={classes["control"]!}
           onClick={() => {
-            //If we have THIS link group opened, close it. Otherwise, open it.
             if (openedLinkGroups.includes(page.navLinkText)) {
               setOpenedLinkGroups(
                 openedLinkGroups.filter((item) => item !== page.navLinkText),

@@ -38,7 +38,6 @@ export default function HeaderContents({
 
     const path = location.pathname;
 
-    // journals detail route: /journals/:journalId
     if (path.startsWith("/journals/")) {
       setHeaderText("Journals");
     }
@@ -82,7 +81,6 @@ function extractHeaderText(
       result.push({ href: page.href, headerText: page.headerText });
     }
 
-    // If the object has links, process them recursively
     if (Array.isArray(page.links)) {
       result.push(...extractHeaderText(page.links));
     }

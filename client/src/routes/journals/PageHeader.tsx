@@ -4,7 +4,6 @@ import type { ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 
 interface PageHeaderProps {
-  /** The address the back button leads to. */
   backTo: string;
   /** Shown at the right. */
   action: ReactNode;

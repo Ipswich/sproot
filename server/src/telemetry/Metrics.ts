@@ -205,7 +205,6 @@ export function recordSubcontrollerMdnsFailure(subcontrollerId: number): void {
     .add(1, { "sproot.subcontroller.id": subcontrollerId });
 }
 
-/** Records one request to a camera for a still image. */
 export function recordCameraImageCapture(cameraId: number, outcome: Outcome): void {
   getMeter()
     .createCounter(CAMERA_IMAGE_CAPTURES_METRIC, {
@@ -238,7 +237,10 @@ export function recordNotificationDelivery(
     });
 }
 
-/** sent: the watchdog answered with a 2xx. failed: it did not. stalled: no ping was sent because automations stopped evaluating. */
+/**
+ * sent: the watchdog answered with a 2xx. failed: it did not. stalled: no ping was sent because
+ * automations stopped evaluating.
+ */
 export type HeartbeatOutcome = "sent" | "failed" | "stalled";
 
 export function recordHeartbeat(outcome: HeartbeatOutcome): void {

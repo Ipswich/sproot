@@ -3,7 +3,6 @@ import winston from "winston";
 import type { Response as ExpressResponse } from "express";
 
 export interface Subscriber {
-  /** Called when a new chunk arrives */
   onChunk(chunk: Buffer): void;
   /** Called when subscriber is removed */
   onDestroy(): void;
@@ -64,9 +63,6 @@ export class FrameBuffer {
     );
   }
 
-  /**
-   * Removes a subscriber
-   */
   removeSubscriber(response: ExpressResponse): void {
     const subscriber = this.#subscriberMap.get(response);
     const removedSubscriber = this.#subscriberMap.delete(response);
@@ -88,7 +84,8 @@ export class FrameBuffer {
   }
 
   /**
-   * Delivers a chunk to all active subscribers
+   * Delivers a chunk to every subscriber, and removes those that have closed or whose handler
+   * throws.
    */
   #deliverChunk(chunk: Buffer): void {
     if (this.#subscribers.size === 0) {
@@ -123,16 +120,11 @@ export class FrameBuffer {
     }
   }
 
-  /**
-   * Gets the number of active subscribers
-   */
   getSubscriberCount(): number {
     return this.#subscribers.size;
   }
 
-  /**
-   * Checks if the stream is healthy (subscribers are receiving data)
-   */
+  /** True while there are subscribers, whether or not data is arriving. */
   isHealthy(): boolean {
     return this.#subscribers.size > 0;
   }

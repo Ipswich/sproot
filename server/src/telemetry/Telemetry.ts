@@ -101,7 +101,6 @@ export function createProcessMetrics(): HostMetrics {
   return new HostMetrics({ metricGroups: PROCESS_METRIC_GROUPS });
 }
 
-/** The running SDK. */
 export class Telemetry {
   readonly #sdk: NodeSDK;
 

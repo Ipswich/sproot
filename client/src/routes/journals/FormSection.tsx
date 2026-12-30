@@ -1,7 +1,6 @@
 import { Paper, Stack, Text } from "@mantine/core";
 import type { ReactNode } from "react";
 
-/** A bordered group of fields in a dialog. */
 export default function FormSection({
   title,
   children,

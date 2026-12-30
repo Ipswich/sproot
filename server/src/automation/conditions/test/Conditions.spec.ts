@@ -64,7 +64,6 @@ describe("Conditions.ts tests", () => {
     it("should return true or false, depending on the condition and comparator", async () => {
       const conditionsRepo = createStubConditionsRepository();
       const conditions = new Conditions(1, conditionsRepo);
-      // Sensor stubs
       const sensor = sinon.createStubInstance(SensorBase);
       sensor.lastReading = {
         temperature: "50",
@@ -75,12 +74,10 @@ describe("Conditions.ts tests", () => {
       };
       const sensorList = sinon.createStubInstance(SensorList);
       sinon.stub(sensorList, "sensors").value({ 1: sensor });
-      // Output stubs
       const output = sinon.createStubInstance(OutputBase);
       sinon.stub(output, "value").value(50);
       const outputList = sinon.createStubInstance(OutputList);
       sinon.stub(outputList, "outputs").value({ 1: output });
-      // Time stubs
       const now = new Date();
       now.setHours(12, 0);
 
@@ -103,7 +100,6 @@ describe("Conditions.ts tests", () => {
       conditionsRepo.month.getAsync.resolves(monthConditions);
       conditionsRepo.dateRange.getAsync.resolves(dateRangeConditions);
 
-      // Add some sensor Conditions
       sensorConditions.push({
         automationId: 1,
         id: 1,
@@ -233,10 +229,8 @@ describe("Conditions.ts tests", () => {
         },
       );
 
-      // Clean up that last one
       sensorConditions.pop();
 
-      // Add some output Conditions
       outputConditions.push({
         automationId: 1,
         id: 1,
@@ -306,7 +300,6 @@ describe("Conditions.ts tests", () => {
         },
       );
 
-      // Add some time Conditions
       timeConditions.push({
         automationId: 1,
         id: 1,

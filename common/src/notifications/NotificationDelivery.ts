@@ -23,10 +23,10 @@ export const NOTIFICATION_DELIVERY_STATUSES = [
 ] as const;
 
 /**
- * pending: waiting to be sent or retried. sending: being handed to Apprise. superseded: a newer
- * message for the same action and destination replaced it before it was sent. suppressed: the
- * destination's hourly cap was reached. cancelled: its destination was disabled or deleted before
- * it was sent.
+ * pending: waiting to be sent or retried. sending: being handed to Apprise. superseded: replaced by a
+ * newer message, or made pointless by an earlier one, before it was sent. suppressed: the
+ * destination's hourly cap was reached. cancelled: its destination was disabled or deleted before it
+ * was sent.
  */
 export type NotificationDeliveryStatus = (typeof NOTIFICATION_DELIVERY_STATUSES)[number];
 

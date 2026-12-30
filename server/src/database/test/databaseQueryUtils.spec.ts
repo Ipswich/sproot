@@ -16,10 +16,6 @@ import {
 } from "../databaseQueryUtils";
 import { assert } from "chai";
 
-// ---------------------------------------------------------------------------
-// Constants
-// ---------------------------------------------------------------------------
-
 describe("databaseQueryUtils constants", () => {
   it("should export correct aggregate table mappings", () => {
     assert.deepStrictEqual(SENSOR_AGGREGATE_TABLES, {
@@ -56,10 +52,6 @@ describe("databaseQueryUtils constants", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// normalizeBucketMinutes
-// ---------------------------------------------------------------------------
-
 describe("normalizeBucketMinutes", () => {
   it("should return the value for valid input", () => {
     assert.strictEqual(normalizeBucketMinutes(5), 5);
@@ -80,10 +72,6 @@ describe("normalizeBucketMinutes", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// getLookbackDate
-// ---------------------------------------------------------------------------
-
 describe("getLookbackDate", () => {
   it("should subtract the correct number of minutes", () => {
     const since = new Date("2024-01-15T12:00:00.000Z");
@@ -98,10 +86,6 @@ describe("getLookbackDate", () => {
     assert.strictEqual(result.getTime(), since.getTime());
   });
 });
-
-// ---------------------------------------------------------------------------
-// getRecentTailStart
-// ---------------------------------------------------------------------------
 
 describe("getRecentTailStart", () => {
   it("should return tailStart when it is after lookbackDate", () => {
@@ -118,10 +102,6 @@ describe("getRecentTailStart", () => {
     assert.strictEqual(result.getTime(), expected.getTime());
   });
 });
-
-// ---------------------------------------------------------------------------
-// extractPercentile
-// ---------------------------------------------------------------------------
 
 describe("extractPercentile", () => {
   it("should extract percentile from object with 'percentile' key", () => {
@@ -156,10 +136,6 @@ describe("extractPercentile", () => {
     assert.isNull(extractPercentile([]));
   });
 });
-
-// ---------------------------------------------------------------------------
-// extractRowAggregates
-// ---------------------------------------------------------------------------
 
 describe("extractRowAggregates", () => {
   it("should extract all sensor aggregate fields", () => {
@@ -276,10 +252,6 @@ describe("extractRowAggregates", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// extractRowAggregates with "_value" suffix (output aggregates)
-// ---------------------------------------------------------------------------
-
 describe("extractOutputAggregateValue (via extractRowAggregates)", () => {
   it("should extract all output aggregate fields", () => {
     const row = {
@@ -326,10 +298,6 @@ describe("extractOutputAggregateValue (via extractRowAggregates)", () => {
     assert.strictEqual(v["last"], 0.9);
   });
 });
-
-// ---------------------------------------------------------------------------
-// formatSensorDataQueryRows
-// ---------------------------------------------------------------------------
 
 describe("formatSensorDataQueryRows", () => {
   it("should format sensor rows into column-based response structure", () => {
@@ -406,10 +374,6 @@ describe("formatSensorDataQueryRows", () => {
     assert.strictEqual(result.nextCursor, "cursor-123");
   });
 });
-
-// ---------------------------------------------------------------------------
-// formatOutputDataQueryRows
-// ---------------------------------------------------------------------------
 
 describe("formatOutputDataQueryRows", () => {
   it("should format output rows into column-based response structure", () => {

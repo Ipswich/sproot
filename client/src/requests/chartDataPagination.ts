@@ -187,7 +187,6 @@ export async function fetchFanOutPaginatedChartData<
     return { data: null, error: undefined };
   }
 
-  // Build per-ID request templates (without cursor)
   const perIdRequests = ids.map((id) => ({
     ...initialRequest,
     id,
@@ -199,13 +198,11 @@ export async function fetchFanOutPaginatedChartData<
   let error: string | undefined;
   let pageCount = 0;
 
-  // Cursor state per ID
   const cursors = new Map<number, string>();
 
   for (;;) {
     pageCount++;
 
-    // Fan out requests in bounded parallel batches
     const batches: Array<{ req: (typeof perIdRequests)[0]; index: number }>[] =
       [];
     for (let i = 0; i < perIdRequests.length; i += maxConcurrent) {

@@ -45,11 +45,7 @@ export function durationToMilliseconds(value: string): number | null {
 
 export type DurationValidation = { valid: true } | { valid: false; errors: string[] };
 
-/**
- * Validates and normalizes a duration string like "30 days".
- * Returns { valid: true } on success, or { valid: false; errors } with
- * descriptive error messages.
- */
+/** Checks a duration such as "30 days". `context` names the value in the error messages. */
 export function validateDuration(value: string, context?: string): DurationValidation {
   const trimmed = String(value).trim();
   if (trimmed.length === 0) {

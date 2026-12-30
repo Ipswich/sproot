@@ -491,7 +491,6 @@ describe("API Tests", function () {
           });
         });
 
-        // History events should have been sent
         assert.isAbove(received.length, 0, "Should have received history events");
       });
     });

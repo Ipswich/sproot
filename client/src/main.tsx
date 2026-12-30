@@ -40,7 +40,6 @@ await startTelemetryIfEnabledAsync();
 
 const queryClient = new QueryClient();
 
-// Create loader functions with fallback logic
 const liveViewLoader = async () => {
   const { cameraSettings } = await rootLoader();
   const enabledCameras = cameraSettings.filter((camera) => camera.enabled);
@@ -55,12 +54,10 @@ const sensorDataPageLoader = async ({ params }: LoaderFunctionArgs) => {
   const { readingTypes } = await rootLoader();
   const availableReadingTypes = Object.keys(readingTypes || {});
 
-  // No reading types available, redirect to outputs
   if (availableReadingTypes.length === 0) {
     return redirect("/output-states");
   }
 
-  // If the reading type is not available, redirect to the first available reading type
   if (!availableReadingTypes.includes(readingType)) {
     return redirect("/sensor-data/" + availableReadingTypes[0]);
   }
@@ -71,7 +68,6 @@ const sensorDataPageLoader = async ({ params }: LoaderFunctionArgs) => {
 const outputStatesLoader = async () => {
   const { outputs } = await rootLoader();
   if (Object.keys(outputs || {}).length === 0) {
-    // No outputs available, redirect to settings
     return redirect("/settings/sensors");
   }
 

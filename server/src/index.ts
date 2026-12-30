@@ -23,7 +23,6 @@ mainAsync(startup).then((app) => {
 
     const sprootDB = app.get(DI_KEYS.SprootDB) as ISprootDB;
 
-    // Graceful shutdown on signals
     process.on("SIGINT", async () => {
       await gracefulHaltAsync(server, app);
     });

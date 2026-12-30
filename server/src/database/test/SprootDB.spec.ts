@@ -29,10 +29,6 @@ function assertFirstEntry(data: DeviceDataQueryRow): DeviceDataQueryRow {
   return data;
 }
 
-// ---------------------------------------------------------------------------
-// Helpers — sinon-based Knex stubs
-// ---------------------------------------------------------------------------
-
 type FakeRaw = {
   (): FakeRaw;
   toQuery: () => string;
@@ -110,13 +106,7 @@ function createKnexStubWithCapture(rows: unknown[]): Knex & { rawCalls: string[]
   return knex as unknown as Knex & { rawCalls: string[] };
 }
 
-// ---------------------------------------------------------------------------
-// Tests
-// ---------------------------------------------------------------------------
-
 describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => {
-  // ---- aggregate path: sensors ----
-
   describe("querySensorDataAsync — aggregate path", () => {
     function makeRows(sensorId: number, metric: string, count: number, hourOffset: number = 0) {
       const r: unknown[] = [];
@@ -277,8 +267,6 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
     });
   });
 
-  // ---- aggregate path: outputs ----
-
   describe("queryOutputDataAsync — aggregate path", () => {
     function makeOutputRows(outputId: number, count: number, hourOffset: number = 0) {
       const r: unknown[] = [];
@@ -410,8 +398,6 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
     });
   });
 
-  // ---- output aggregate path first/last null ----
-
   describe("output aggregate path — first/last should be null", () => {
     it("should return null for first and last in aggregate path", async () => {
       const rows = [
@@ -443,8 +429,6 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
       assert.equal(statsArr(entry, "last")[0], null);
     });
   });
-
-  // ---- raw path: sensors ----
 
   describe("querySensorDataAsync — raw path (arbitrary interval)", () => {
     function makeRows(sensorId: number, metric: string, count: number) {
@@ -539,8 +523,6 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
     });
   });
 
-  // ---- raw path: outputs ----
-
   describe("queryOutputDataAsync — raw path (arbitrary interval)", () => {
     function makeRows(outputId: number, count: number) {
       const r: unknown[] = [];
@@ -611,8 +593,6 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
       assert.equal(statsArr(result.data!, "avg").length, 10);
     });
   });
-
-  // ---- cursor base64 decoding ----
 
   describe("unusable downsample", () => {
     function createFailingKnexStub(queryCode: string | null, checkCode: string | null) {
@@ -785,8 +765,6 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
     });
   });
 
-  // ---- SQL generation verification ----
-
   describe("aggregate filter SQL generation", () => {
     it("should generate correct sensor_id filter SQL", async () => {
       const knex = createKnexStubWithCapture([]);
@@ -880,8 +858,6 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
       assert.isDefined(timeFilterSql, "Should have a BETWEEN filter for time range");
     });
   });
-
-  // ---- Edge cases ----
 
   describe("edge cases", () => {
     it("should handle empty sensor list in aggregate path", async () => {
@@ -1052,12 +1028,6 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
     });
   });
 
-  // ---- cursor validation ----
-  // Note: parseCursor is now private (#parseCursor) and tested indirectly
-  // through the aggregate query methods that use it.
-
-  // ---- Zone-based query tests ----
-
   describe("zone-based queries — sensors and outputs filtered by deviceZoneId", () => {
     function makeZoneSensorRows(sensorId: number, _zoneId: number) {
       return [
@@ -1191,10 +1161,6 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
     });
   });
 });
-
-// ---------------------------------------------------------------------------
-// SettingsRepository composition
-// ---------------------------------------------------------------------------
 
 describe("SettingsRepository composition", () => {
   it("should expose SettingsRepository as db.settings", async () => {

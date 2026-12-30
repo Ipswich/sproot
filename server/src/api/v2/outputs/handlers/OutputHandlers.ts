@@ -17,9 +17,6 @@ function isFailsafeValue(value: unknown): value is number | null {
 
 /**
  * Possible statusCodes: 200, 404
- * @param request
- * @param response
- * @returns
  */
 export function get(request: Request, response: Response): SuccessResponse | ErrorResponse {
   const outputList = request.app.get(DI_KEYS.OutputList) as OutputList;
@@ -60,9 +57,6 @@ export function get(request: Request, response: Response): SuccessResponse | Err
 
 /**
  * Possible statusCodes: 201, 400, 503
- * @param request
- * @param response
- * @returns
  */
 export async function addAsync(
   request: Request,
@@ -157,9 +151,6 @@ export async function addAsync(
 }
 /**
  * Possible statusCodes: 200, 400, 404, 503
- * @param request
- * @param response
- * @returns
  */
 export async function updateAsync(
   request: Request,

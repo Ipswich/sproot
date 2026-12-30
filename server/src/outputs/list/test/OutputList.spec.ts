@@ -496,7 +496,6 @@ describe("OutputList.ts tests", function () {
         logger,
       );
 
-      // Create
       await outputList[Symbol.asyncDispose]();
       assert.isEmpty(outputList.outputs);
     });

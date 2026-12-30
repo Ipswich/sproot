@@ -7,7 +7,6 @@ export const AUTHENTICATION_OFF: IAuthenticationSession = {
   passwordOnly: false,
 };
 
-/** The session of a logged-in user with this role. */
 export function sessionOf(role: UserRole): IAuthenticationSession {
   return {
     authenticationEnabled: true,

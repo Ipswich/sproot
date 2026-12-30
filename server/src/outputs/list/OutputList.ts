@@ -224,10 +224,8 @@ class OutputList implements AsyncDisposable {
           }
         }
         const key = Object.keys(this.#outputs).find((key) => key === output.id.toString());
-        //Update if it exists
         if (key) {
           const changeList = [];
-          // Check for Subcontroller changes
           if (this.#outputs[key]?.subcontrollerId != output.subcontrollerId) {
             changeList.push("Subcontroller");
             this.#outputs[key]!.subcontrollerId = output.subcontrollerId;
@@ -249,10 +247,8 @@ class OutputList implements AsyncDisposable {
             }
           }
 
-          // Check for actual output changes
           if (this.#outputs[key]?.name != output.name) {
             changeList.push("Name");
-            // Also updates name in cache
             this.#outputs[key]!.updateName(output.name);
           }
 
@@ -281,7 +277,6 @@ class OutputList implements AsyncDisposable {
 
           if (this.#outputs[key]?.color != output.color) {
             changeList.push("Color");
-            // Also updates color in cache
             this.#outputs[key]!.updateColor(output.color);
           }
 
@@ -297,7 +292,6 @@ class OutputList implements AsyncDisposable {
 
           if (this.#outputs[key]?.parentOutputId != output.parentOutputId) {
             changeList.push("Parent Output");
-            // Remove it from the old parent group if it had one, and add it to the new one if it has one.
             await (
               this.#outputs[this.#outputs[key]!.parentOutputId!] as OutputGroup
             )?.removeOutputAsync(this.#outputs[key]!.id);
@@ -318,7 +312,6 @@ class OutputList implements AsyncDisposable {
             outputListChanges = true;
           }
         } else {
-          //Create if it doesn't
           this.#logger.info(`Creating output {model: ${output.model}, id: ${output.id}}`);
           promises.push(
             this.#createOutputAsync(output).catch((err) =>
@@ -330,7 +323,6 @@ class OutputList implements AsyncDisposable {
       }
       await Promise.allSettled(promises);
 
-      //Remove deleted ones
       const outputIdsFromDatabase = outputsFromDatabase.map((output) => output.id.toString());
       for (const key in this.#outputs) {
         if (!outputIdsFromDatabase.includes(key)) {
@@ -349,9 +341,8 @@ class OutputList implements AsyncDisposable {
         }
       }
 
-      // Assign outputs to their parent groups after all creations are done to ensure parent groups are created before we try to assign children to them
-      // Also only add new outputs here - we don't want to add them all every time. Updates are handled above, but here we need to make sure we're adding
-      // the new children.
+      // Runs after every output is created, so that a new child's group exists. Children that are
+      // already in their group are skipped.
       for (const output of Object.values(this.#outputs)) {
         if (
           output.parentOutputId &&

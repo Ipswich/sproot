@@ -75,9 +75,7 @@ export class ADS1115 extends SensorBase {
   }
 }
 
-/**
- * The smart bits - this handles all of the communication with the ADS1115 chip.
- */
+/** Communicates with an ADS1115 over I2C. Measurements at the same address run one at a time. */
 export class Ads1115Device {
   public static MEASUREMENT_SAMPLE_COUNT = 5;
   public static sleep = (t: number) => new Promise((resolve) => setTimeout(resolve, t));
@@ -196,16 +194,12 @@ export class Ads1115Device {
       return await this.readResultsAsync();
     };
 
-    // Get the current queue for this address, or a resolved promise if none
     const prev = Ads1115Device.addressQueues.get(this.#addr) ?? Promise.resolve();
-    // Chain the new measure onto the queue
     const next = prev.then(doMeasure, doMeasure);
-    // Update the queue for this address
     Ads1115Device.addressQueues.set(
       this.#addr,
       next.catch(() => {}),
     );
-    // Return the result of this measure
     return next;
   }
 

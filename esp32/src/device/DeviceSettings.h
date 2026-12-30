@@ -36,6 +36,5 @@ namespace DeviceSettings
   /** Stores the failsafe values. Returns false when NVS refuses the write. */
   bool saveFailsafe(const std::vector<uint8_t> &data);
 
-  /** Clears every stored setting. */
   void clear();
 }

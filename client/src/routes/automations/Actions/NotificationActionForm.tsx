@@ -70,7 +70,6 @@ export interface NotificationActionFormProps {
   onCancel?: () => void;
 }
 
-/** Adds or edits a notification action: its message templates, destinations and timing. */
 export default function NotificationActionForm({
   automationId,
   action,

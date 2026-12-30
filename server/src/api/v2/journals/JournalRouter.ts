@@ -3,7 +3,6 @@ import * as JournalEntriesHandlers from "./handlers/JournalEntriesHandlers";
 import express, { Request, Response } from "express";
 const router = express.Router();
 
-// Journal Endpoints
 router.get("/", async (req: Request, res: Response) => {
   const result = await JournalsHandlers.getAsync(req, res);
   res.status(result.statusCode).json(result);
@@ -34,7 +33,6 @@ router.delete("/:journalId", async (req: Request, res: Response) => {
   return;
 });
 
-// Journal Entry Endpoints
 router.get("/:journalId/entries", async (req: Request, res: Response) => {
   const result = await JournalEntriesHandlers.getByJournalIdAsync(req, res);
   res.status(result.statusCode).json(result);
@@ -47,7 +45,6 @@ router.post("/:journalId/entries", async (req: Request, res: Response) => {
   return;
 });
 
-// Journal Tag Endpoints
 router.put("/:journalId/tags", async (req: Request, res: Response) => {
   const result = await JournalsHandlers.addTagAsync(req, res);
   res.status(result.statusCode).json(result);
