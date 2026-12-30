@@ -1,7 +1,7 @@
 # These values should be changed to secure your installation
 x-database-password: &db_password "root"
 x-pgadmin-password: &pgadmin_password "root"
-# Encrypts secrets stored in the database. They cannot be read after this changes.
+# Encrypts secrets stored in the database, such as notification addresses. They cannot be read after this changes.
 x-encryption-key: &encryption_key "CHANGE ME"
 # Shared by the server and the camera, which checks it when CAMERA_REQUIRE_AUTHENTICATION is "true" below.
 x-interservice-authentication-key: &interservice_authentication_key "CHANGE ME"
@@ -13,22 +13,18 @@ x-default-user-name: &default_user_name "dev-test"
 x-default-user-email: &default_user_email "dev-test@example.com"
 x-default-user-password: &default_user_password "password"
 
-# The rest of these strings are environment variables for the containers. Modify as needed,
-# but keep in mind that some are used relevant when *building* the images (like the VITE_* vars
-# for the client), while others are used at runtime.
+# Environment variables of the containers. The VITE_* ones only take effect when the client image is built.
 x-base-environment: &base_env
   TZ: "America/Los_Angeles"
   NODE_ENV: "production"
-  # Telemetry is off unless this is set, for example http://<collector-host>:4318. The server sends
-  # its traces, metrics and logs there and the camera its traces; the gateway sends its traces to the
-  # same host on port 4317, unless NGINX_OTEL_EXPORTER_ENDPOINT names another gRPC endpoint, and
-  # forwards the browser's spans from /otlp/v1/traces to this endpoint.
+  # Telemetry is off unless this is set, for example http://<collector-host>:4318. The server and the
+  # camera send their traces, metrics and logs there. The gateway sends its traces to the same host on
+  # port 4317, unless NGINX_OTEL_EXPORTER_ENDPOINT names another gRPC endpoint, and forwards the
+  # browser's spans from /otlp/v1/traces to this endpoint.
   OTEL_EXPORTER_OTLP_ENDPOINT: "${OTEL_EXPORTER_OTLP_ENDPOINT:-}"
   OTEL_SDK_DISABLED: "${OTEL_SDK_DISABLED:-}"
 
-# Used when locally building the client image. Release builds inject the validated
-# package.json version from CI, while this compose file intentionally defaults to
-# a local fallback and continues tracking the published :latest images by default.
+# Used only when the client image is built locally. Published images carry the release's version.
 x-client-args: &client_env
   VITE_VERSION: "${VITE_VERSION:-0.0.0}"
   VITE_API_SERVER_URL: ""
@@ -46,7 +42,6 @@ x-server-environment: &server_env
   LISTEN_ADDRESS: "127.0.0.1"
   # How long a login lasts without being used, in milliseconds. The default is 3 days.
   SESSION_DURATION_MS: "259200000"
-  # Encrypts secrets stored in the database, such as notification addresses.
   ENCRYPTION_KEY: *encryption_key
   DATABASE_HOST: "127.0.0.1"
   DATABASE_PORT: "5432"
@@ -110,8 +105,7 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-    # Release automation publishes both :latest and the validated semver tag.
-    # Compose defaults to :latest unless an operator overrides the image tag.
+    # Each release is published as :latest and under its version, such as :1.2.3. The same goes for the other Sproot images.
     image: ghcr.io/ipswich/sproot-server:latest
     build:
       context: ./
@@ -137,8 +131,6 @@ services:
     restart: unless-stopped
     depends_on:
       - server
-    # The published "client" image is built from gateway/Dockerfile and also
-    # receives both :latest and the validated semver tag during release.
     image: ghcr.io/ipswich/sproot-client:latest
     build:
       context: ./

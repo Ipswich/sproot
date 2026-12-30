@@ -18,7 +18,7 @@ services:
     restart: unless-stopped
     environment:
       TZ: America/Los_Angeles
-      INTERSERVICE_AUTHENTICATION_KEY: CHANGE ME #Change this to something long and unique
+      INTERSERVICE_AUTHENTICATION_KEY: CHANGE ME
       CAMERA_REQUIRE_AUTHENTICATION: "false"
       CAMERA_DISABLE_STREAM: "false"
       CAMERA_PORT: 3002
@@ -55,13 +55,13 @@ services:
       DEFAULT_USER_EMAIL: dev-test@example.com
       DEFAULT_USER_PASSWORD: password
       AUTHENTICATION_ENABLED: false
-      ENCRYPTION_KEY: CHANGE ME #Change this to something long and unique
-      SESSION_DURATION_MS: 259200000 #3 days
+      ENCRYPTION_KEY: CHANGE ME
+      SESSION_DURATION_MS: 259200000 # 3 days
       DATABASE_HOST: 127.0.0.1
       DATABASE_PORT: 5432
       DATABASE_USER: postgres
       DATABASE_PASSWORD: root
-      INTERSERVICE_AUTHENTICATION_KEY: CHANGE ME #Change this to something long and unique
+      INTERSERVICE_AUTHENTICATION_KEY: CHANGE ME
       # Outbound notifications are sent through the Apprise API at this address: the apprise service when unset,
       # or another machine's Apprise when set. They are off when this is set to an empty string.
       APPRISE_URL: "${APPRISE_URL-http://127.0.0.1:3003}"

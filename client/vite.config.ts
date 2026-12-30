@@ -25,7 +25,6 @@ function telemetryConfigPlugin(
   };
 }
 
-// https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
   // The empty prefix loads every key, not only VITE_ ones.
   const env = loadEnv(mode, fileURLToPath(new URL(".", import.meta.url)), "");
