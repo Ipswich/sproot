@@ -173,7 +173,7 @@ class TPLinkPlug extends OutputBase {
   #powerUpdateEventRunning = false;
   readonly #powerReadings = new PowerReadings();
   #failedPowerReads = 0;
-  /** Undefined until the plug is first discovered. */
+  /** Undefined until the plug is first discovered, unless it has recorded power before. */
   #hasMeter: boolean | undefined;
 
   static createInstanceAsync(
@@ -231,6 +231,26 @@ class TPLinkPlug extends OutputBase {
 
     this.plugRegistry.on("registered", this.#onPlugAdded);
     this.plugRegistry.on("unregistered", this.#onPlugRemoved);
+  }
+
+  protected override async initializeAsync(): Promise<this> {
+    await super.initializeAsync();
+    if (this.#hasMeter === undefined && (await this.#hasPowerHistoryAsync())) {
+      this.#hasMeter ??= true;
+    }
+    return this;
+  }
+
+  async #hasPowerHistoryAsync(): Promise<boolean> {
+    try {
+      return await this.outputsRepository.hasPowerHistoryAsync(this.id);
+    } catch (err) {
+      this.logger.error("Failed to check whether a TPLink Smart Plug has recorded power", {
+        ...this.logFields,
+        err,
+      });
+      return false;
+    }
   }
 
   async executeStateAsync(forceExecution: boolean = false): Promise<void> {

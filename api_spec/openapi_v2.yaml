@@ -14122,7 +14122,7 @@ components:
         isPartial:
           description: >
             True for a group that also has outputs without a meter, or that have not been found since
-            the server started. watts leaves those out.
+            the server started and have no recorded power. watts leaves those out.
           type: boolean
           example: false
         logTime:

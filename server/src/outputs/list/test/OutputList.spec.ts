@@ -26,6 +26,7 @@ const createMockOutputsRepo = (): IOutputsRepository => ({
   addOutputStateAsync: async () => {},
   getOutputStatesAsync: async () => [],
   getBucketedOutputStatesAsync: async () => [],
+  hasPowerHistoryAsync: async () => false,
   getDataAsync: async () => ({
     xAxis: { field: "time", values: [] },
     data: null as unknown as DeviceDataQueryRow,

@@ -32,6 +32,7 @@ const createMockOutputsRepo = (): IOutputsRepository => ({
   addOutputStateAsync: async () => {},
   getOutputStatesAsync: async () => [],
   getBucketedOutputStatesAsync: async () => [],
+  hasPowerHistoryAsync: async () => false,
   getDataAsync: async () => ({
     xAxis: { field: "time", values: [] },
     data: null as unknown as DeviceDataQueryRow,
@@ -803,9 +804,8 @@ describe("tplinkPlug.ts tests", async function () {
       sinon.assert.notCalled(getRealtime);
     });
 
-    it("does not know whether a plug has a meter until it is found", async function () {
-      await using tplinkSmartPlugs = createSmartPlugs();
-      const missing = (await tplinkSmartPlugs.createOutputAsync({
+    const createMissingPlugAsync = async (tplinkSmartPlugs: TPLinkSmartPlugs) =>
+      (await tplinkSmartPlugs.createOutputAsync({
         id: 2,
         model: "TPLINK_SMART_PLUG",
         address: simulatedHS300.address,
@@ -814,10 +814,53 @@ describe("tplinkPlug.ts tests", async function () {
         isPwm: false,
         isInvertedPwm: false,
       } as SDBOutput)) as TPLinkPlug;
+
+    it("does not know whether a plug without power history has a meter until it is found", async function () {
+      await using tplinkSmartPlugs = createSmartPlugs();
+      const missing = await createMissingPlugAsync(tplinkSmartPlugs);
       const found = await createPlugAsync(tplinkSmartPlugs);
 
       assert.isTrue(missing.isMeterUnknown);
       assert.isFalse(found.isMeterUnknown);
+    });
+
+    it("counts a plug with power history as metered before it is found", async function () {
+      const hasPowerHistory = sinon.stub(mockOutputsRepo, "hasPowerHistoryAsync").resolves(true);
+      await using tplinkSmartPlugs = createSmartPlugs();
+      const missing = await createMissingPlugAsync(tplinkSmartPlugs);
+
+      sinon.assert.calledOnceWithExactly(hasPowerHistory, 2);
+      assert.isFalse(missing.isMeterUnknown);
+      assert.isNotNull(missing.power);
+      assert.isNull(missing.power!.watts);
+    });
+
+    it("goes by the plug instead of its power history once it is found", async function () {
+      sinon.stub(mockOutputsRepo, "hasPowerHistoryAsync").resolves(true);
+      await using tplinkSmartPlugs = createSmartPlugs();
+      const output = await createMissingPlugAsync(tplinkSmartPlugs);
+      const plug = {
+        childId: "missing",
+        supportsEmeter: false,
+        on: sinon.stub(),
+        removeAllListeners: sinon.stub(),
+        setPowerState: sinon.stub().resolves(true),
+      } as unknown as Plug;
+
+      tplinkSmartPlugs.plugRegistry.register(plug);
+
+      assert.isNull(output.power);
+      assert.isFalse(output.isMeterUnknown);
+    });
+
+    it("still creates the output when its power history cannot be read", async function () {
+      sinon.stub(mockOutputsRepo, "hasPowerHistoryAsync").rejects(new Error("no database"));
+      const logError = sinon.stub(logger, "error");
+      await using tplinkSmartPlugs = createSmartPlugs();
+      const missing = await createMissingPlugAsync(tplinkSmartPlugs);
+
+      assert.isTrue(missing.isMeterUnknown);
+      sinon.assert.calledWithMatch(logError, sinon.match("recorded power"));
     });
 
     it("still counts as metered, and is not read, while the plug is offline", async function () {

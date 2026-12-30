@@ -35,5 +35,6 @@ export interface IOutputsRepository {
     bucketMinutes: number,
     toIsoString: boolean,
   ): Promise<SDBOutputState[]>;
+  hasPowerHistoryAsync(outputId: number): Promise<boolean>;
   getDataAsync(request: OutputDataQueryRequest): Promise<OutputDataQueryResponse>;
 }

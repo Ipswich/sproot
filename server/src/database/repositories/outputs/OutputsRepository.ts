@@ -197,6 +197,15 @@ export class OutputsRepository extends BaseKnexRepository implements IOutputsRep
     );
   }
 
+  /** The daily summary outlives the 5 minute one, but does not include the current day. */
+  async hasPowerHistoryAsync(outputId: number): Promise<boolean> {
+    const [recent, daily] = await Promise.all([
+      this.connection("output_power_5m").where("output_id", outputId).first("output_id"),
+      this.connection("output_power_1d").where("output_id", outputId).first("output_id"),
+    ]);
+    return recent !== undefined || daily !== undefined;
+  }
+
   async getDataAsync(request: OutputDataQueryRequest): Promise<OutputDataQueryResponse> {
     if (request.metric !== undefined && request.metric !== "value") {
       return this.#queryPowerAsync(request, request.metric);

@@ -121,7 +121,7 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
     return null;
   }
 
-  /** True while the device has not been seen, so whether it has a meter is not known. */
+  /** True while nothing shows whether the device has a meter: it has not been seen, and has no power history. */
   get isMeterUnknown(): boolean {
     return false;
   }
