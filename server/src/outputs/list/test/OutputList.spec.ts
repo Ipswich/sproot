@@ -5,7 +5,9 @@ import type { IOutputActionsRepository } from "../../../database/repositories/au
 import type { ISubcontrollersRepository } from "../../../database/repositories/subcontrollers/ISubcontrollersRepository";
 import { SDBSubcontroller } from "@sproot/common/database/SDBSubcontroller";
 import { DeviceDataQueryRow } from "@sproot/common/api/v2/QueryTypes";
-import Pca9685Driver from "pca9685";
+import { Pca9685Driver } from "pca9685";
+import { ControlMode } from "@sproot/common/outputs/IOutputBase";
+import { SDBOutputState } from "@sproot/common/database/SDBOutputState";
 
 import { assert } from "chai";
 import * as sinon from "sinon";
@@ -13,6 +15,7 @@ import winston from "winston";
 import { Models } from "@sproot/common/outputs/Models";
 import { ESP32ConnectionRegistry } from "../../../esp32/ESP32ConnectionRegistry";
 import { OutputGroup } from "../../OutputGroup";
+import { PCA9685Output } from "../../PCA9685";
 import { MemoryEventBus } from "../../../eventbus/MemoryEventBus";
 
 const createMockOutputsRepo = (): IOutputsRepository => ({
@@ -221,7 +224,7 @@ describe("OutputList.ts tests", function () {
       assert.equal(Object.keys(outputList.outputs).length, 4);
       assert.equal(outputList.outputs["1"]!.name, "1 tuptuo tset");
       assert.equal(outputList.outputs["1"]!.isPwm, false);
-      assert.equal(outputList.outputs["1"]!.isInvertedPwm, true);
+      assert.equal(outputList.outputs["1"]!.isInvertedPwm, false);
       assert.equal(outputList.outputs["1"]!.color, "pink");
       assert.equal(Object.keys((outputList.outputs["6"]! as OutputGroup).outputs).length, 1);
     });
@@ -317,6 +320,192 @@ describe("OutputList.ts tests", function () {
 
       assert.isTrue(logger.error.calledWith("Could not replace output"));
       assert.strictEqual(outputList.outputs["1"], original);
+    });
+  });
+
+  describe("regenerateAsync", function () {
+    const output: SDBOutput = {
+      id: 1,
+      model: Models.PCA9685,
+      subcontrollerId: null,
+      address: "0x40",
+      name: "lamp",
+      pin: "0",
+      deviceZoneId: null,
+      parentOutputId: null,
+      isPwm: true,
+      isInvertedPwm: false,
+      color: "red",
+      automationTimeout: 30,
+      failsafeValue: 0,
+    };
+    const otherOutput: SDBOutput = { ...output, id: 2, name: "fan", pin: "1" };
+    const group: SDBOutput = {
+      ...output,
+      id: 3,
+      model: Models.OUTPUT_GROUP,
+      address: "",
+      name: "group",
+      pin: "",
+      isPwm: false,
+    };
+
+    async function createListAsync(rows: SDBOutput[]) {
+      const getAllAsyncStub = sinon.stub(mockOutputsRepo, "getAllAsync").resolves(rows);
+      const logger = {
+        info: sinon.spy(),
+        warn: () => {},
+        error: sinon.spy(),
+        debug: () => {},
+        verbose: () => {},
+        startTimer: () => ({ done: () => {} }) as winston.Profiler,
+      };
+      const outputList = await OutputList.createInstanceAsync(
+        new MemoryEventBus(logger as unknown as winston.Logger),
+        mockOutputsRepo,
+        mockOutputActionsRepo,
+        mockSubcontrollersRepo,
+        sinon.createStubInstance(ESP32ConnectionRegistry),
+        5,
+        5,
+        5,
+        logger as unknown as winston.Logger,
+      );
+      return { outputList, getAllAsyncStub, logger };
+    }
+
+    it("creates an output once when two updates are requested together", async function () {
+      const { outputList, getAllAsyncStub } = await createListAsync([]);
+      await using _outputList = outputList;
+      const create = sinon.spy(PCA9685Output, "createInstanceAsync");
+      getAllAsyncStub.resolves([output]);
+
+      await Promise.all([outputList.regenerateAsync(), outputList.regenerateAsync()]);
+
+      assert.equal(create.callCount, 1);
+    });
+
+    it("applies a change saved while an update is running", async function () {
+      const { outputList, getAllAsyncStub } = await createListAsync([output]);
+      await using _outputList = outputList;
+      let finishRead!: (rows: SDBOutput[]) => void;
+      getAllAsyncStub.onSecondCall().returns(
+        new Promise((resolve) => {
+          finishRead = resolve;
+        }),
+      );
+      const first = outputList.regenerateAsync();
+      await new Promise((resolve) => setImmediate(resolve));
+
+      getAllAsyncStub.resolves([{ ...output, name: "renamed" }]);
+      const second = outputList.regenerateAsync();
+      finishRead([output]);
+      await Promise.all([first, second]);
+
+      assert.equal(outputList.outputs["1"]!.name, "renamed");
+    });
+
+    it("keeps an output whose group cannot be built, and adds it once the group is", async function () {
+      const lastState = sinon
+        .stub(mockOutputsRepo, "getLastOutputStateAsync")
+        .callsFake(async (id) => {
+          if (id === group.id) {
+            throw new Error("connection lost");
+          }
+          return [];
+        });
+      const child = { ...output, parentOutputId: group.id };
+      const { outputList, logger } = await createListAsync([child, group]);
+      await using _outputList = outputList;
+
+      assert.isTrue(logger.error.calledWith("Could not build output"));
+      assert.hasAllKeys(outputList.outputs, ["1"]);
+
+      lastState.resolves([]);
+      await outputList.regenerateAsync();
+
+      assert.deepEqual((outputList.outputs["3"] as OutputGroup).getChildren(), [
+        outputList.outputs["1"]!,
+      ]);
+    });
+
+    it("updates the other outputs when one cannot be updated", async function () {
+      const { outputList, getAllAsyncStub, logger } = await createListAsync([output, otherOutput]);
+      await using _outputList = outputList;
+      sinon.stub(outputList.outputs["1"]!, "updateName").throws(new Error("stuck"));
+
+      getAllAsyncStub.resolves([
+        { ...output, name: "new lamp" },
+        { ...otherOutput, name: "new fan" },
+      ]);
+      await outputList.regenerateAsync();
+
+      assert.isTrue(logger.error.calledWith("Could not update output"));
+      assert.equal(outputList.outputs["2"]!.name, "new fan");
+    });
+
+    it("applies later changes after a write to a PCA9685 fails", async function () {
+      const { outputList, getAllAsyncStub, logger } = await createListAsync([output, group]);
+      await using _outputList = outputList;
+      sinon
+        .stub(Pca9685Driver.prototype, "setDutyCycle")
+        .callsFake((_channel, _dutyCycle, _onStep, callback) =>
+          callback?.(new Error("I2C write failed")),
+        );
+      const manualOn = { value: 100, controlMode: ControlMode.manual } as SDBOutputState;
+      await outputList.outputs["3"]!.setStateAsync(manualOn);
+      await outputList.outputs["3"]!.updateControlModeAsync(ControlMode.manual);
+
+      getAllAsyncStub.resolves([{ ...output, parentOutputId: group.id }, group]);
+      await outputList.regenerateAsync();
+      getAllAsyncStub.resolves([{ ...output, parentOutputId: group.id, name: "renamed" }, group]);
+      await outputList.regenerateAsync();
+
+      assert.isTrue(logger.error.calledWith("Error executing state for output"));
+      assert.equal(outputList.outputs["1"]!.name, "renamed");
+    });
+
+    it("logs an error when an output cannot join its group", async function () {
+      const { outputList, getAllAsyncStub, logger } = await createListAsync([group]);
+      await using _outputList = outputList;
+      sinon
+        .stub(outputList.outputs["3"] as OutputGroup, "setOutputAsync")
+        .rejects(new Error("connection lost"));
+
+      getAllAsyncStub.resolves([{ ...output, parentOutputId: group.id }, group]);
+      await outputList.regenerateAsync();
+
+      assert.isTrue(logger.error.calledWith("Could not add output to its group"));
+      assert.exists(outputList.outputs["1"]);
+    });
+
+    it("ignores inversion while an output is not PWM", async function () {
+      const relay = { ...output, isPwm: false, isInvertedPwm: true };
+      const { outputList, getAllAsyncStub } = await createListAsync([relay]);
+      await using _outputList = outputList;
+      assert.isFalse(outputList.outputs["1"]!.isInvertedPwm);
+
+      await outputList.regenerateAsync();
+      assert.isFalse(outputList.outputs["1"]!.isInvertedPwm);
+
+      getAllAsyncStub.resolves([{ ...relay, isPwm: true }]);
+      await outputList.regenerateAsync();
+      assert.isTrue(outputList.outputs["1"]!.isInvertedPwm);
+    });
+
+    it("logs no changes for a PWM group that has none", async function () {
+      const { outputList, logger } = await createListAsync([
+        { ...output, parentOutputId: group.id },
+        group,
+      ]);
+      await using _outputList = outputList;
+      assert.isTrue(outputList.outputs["3"]!.isPwm);
+      logger.info.resetHistory();
+
+      await outputList.regenerateAsync();
+
+      assert.isTrue(logger.info.notCalled);
+      assert.isTrue(outputList.outputs["3"]!.isPwm);
     });
   });
 

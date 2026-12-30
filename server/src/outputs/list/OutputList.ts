@@ -7,6 +7,7 @@ import type { ISubcontrollersRepository } from "../../database/repositories/subc
 import { IOutputBase, ControlMode } from "@sproot/common/outputs/IOutputBase";
 import { OutputBase, outputLogFields } from "../base/OutputBase";
 import { SDBOutput } from "@sproot/common/database/SDBOutput";
+import { SDBSubcontroller } from "@sproot/common/database/SDBSubcontroller";
 import { SDBOutputState } from "@sproot/common/database/SDBOutputState";
 import winston from "winston";
 import { Models } from "@sproot/common/outputs/Models";
@@ -16,6 +17,7 @@ import { IEventBus } from "../../eventbus/IEventBus";
 import { Events } from "../../eventbus/events/Events";
 import { OutputModifiedEvent } from "../../eventbus/events/outputs/OutputModifiedEvent";
 import { settleAllAsync } from "../../utils/settleAll";
+import { UpdateQueue } from "../../utils/UpdateQueue";
 
 class OutputList implements AsyncDisposable {
   #eventBus: IEventBus;
@@ -27,7 +29,7 @@ class OutputList implements AsyncDisposable {
   #TPLinkSmartPlugs: TPLinkSmartPlugs;
   #outputs: Record<string, OutputBase> = {};
   #logger: winston.Logger;
-  #isUpdating: boolean = false;
+  #updates = new UpdateQueue(() => this.#updateOutputsAsync());
   maxCacheSize: number;
   initialCacheLookback: number;
   cacheBucketMinutes: number;
@@ -181,6 +183,7 @@ class OutputList implements AsyncDisposable {
 
   async [Symbol.asyncDispose](): Promise<void> {
     this.#listenerCleanupFunction();
+    await this.#updates.closeAsync();
     this.#logger.debug("Disposing of system OutputList");
     for (const key in this.#outputs) {
       try {
@@ -195,181 +198,194 @@ class OutputList implements AsyncDisposable {
     await this.#PCA9685[Symbol.asyncDispose]();
   }
 
+  /** Resolves once every change saved before the call is applied. */
   async regenerateAsync(): Promise<this> {
-    if (this.#isUpdating) {
-      this.#logger.warn("OutputList is already updating, skipping regenerateAsync call.");
-      return this;
-    }
-    try {
-      let outputListChanges = false;
-      const profiler = this.#logger.startTimer();
-      const outputsFromDatabase = await this.#outputsRepository.getAllAsync();
-      const subcontrollersFromDatabase = await this.#subcontrollersRepository.getAllAsync();
+    await this.#updates.requestAsync();
+    return this;
+  }
 
-      const promises = [];
-      for (const output of outputsFromDatabase) {
-        // An output's class follows its model, so a changed model needs a new instance. It is replaced
-        // before the update below, because disposal uses the old host. A group keeps its instance,
-        // since its children refer to it as their parent.
-        const existingOutput = this.#outputs[output.id];
-        if (
-          existingOutput &&
-          existingOutput.model !== output.model &&
-          existingOutput.model !== Models.OUTPUT_GROUP
-        ) {
-          try {
-            await this.#removeOutputAsync(existingOutput);
-          } catch (err) {
-            this.#logger.error("Could not replace output", { ...existingOutput.logFields, err });
-          }
+  async #updateOutputsAsync(): Promise<void> {
+    let outputListChanges = false;
+    const profiler = this.#logger.startTimer();
+    const outputsFromDatabase = await this.#outputsRepository.getAllAsync();
+    const subcontrollersFromDatabase = await this.#subcontrollersRepository.getAllAsync();
+
+    const promises = [];
+    for (const output of outputsFromDatabase) {
+      // An output's class follows its model, so a changed model needs a new instance. It is replaced
+      // before the update below, because disposal uses the old host. A group keeps its instance,
+      // since its children refer to it as their parent.
+      const existingOutput = this.#outputs[output.id];
+      if (
+        existingOutput &&
+        existingOutput.model !== output.model &&
+        existingOutput.model !== Models.OUTPUT_GROUP
+      ) {
+        try {
+          await this.#removeOutputAsync(existingOutput);
+        } catch (err) {
+          this.#logger.error("Could not replace output", { ...existingOutput.logFields, err });
+          continue;
         }
-        const key = Object.keys(this.#outputs).find((key) => key === output.id.toString());
-        if (key) {
-          const changeList = [];
-          if (this.#outputs[key]?.subcontrollerId != output.subcontrollerId) {
-            changeList.push("Subcontroller");
-            this.#outputs[key]!.subcontrollerId = output.subcontrollerId;
-          }
+      }
 
-          if (this.#outputs[key] instanceof ESP32_PCA9685Output) {
-            const subcontroller = subcontrollersFromDatabase.find(
-              (sub) => sub.id == output.subcontrollerId,
-            );
-
-            if (subcontroller != null) {
-              if (
-                this.#outputs[key]?.subcontroller.name != subcontroller?.name ||
-                this.#outputs[key]?.subcontroller.hostName != subcontroller?.hostName
-              ) {
-                changeList.push("Subcontroller Details");
-                this.#outputs[key].subcontroller = subcontroller;
-              }
-            }
-          }
-
-          if (this.#outputs[key]?.name != output.name) {
-            changeList.push("Name");
-            this.#outputs[key]!.updateName(output.name);
-          }
-
-          if (this.#outputs[key]?.isPwm != output.isPwm) {
-            changeList.push("Is Pwm");
-            this.#outputs[key]!.isPwm = output.isPwm;
-          }
-
-          if (this.#outputs[key]?.isInvertedPwm != output.isInvertedPwm) {
-            changeList.push("Is Inverted Pwm");
-            this.#outputs[key]!.isInvertedPwm = output.isInvertedPwm;
-          }
-
-          const failsafeValueChanged = this.#outputs[key]!.failsafeValue !== output.failsafeValue;
-          if (failsafeValueChanged) {
-            changeList.push("Failsafe Value");
-          }
-          // The value the device applies depends on whether the output is PWM and inverted.
-          if (
-            failsafeValueChanged ||
-            changeList.includes("Is Pwm") ||
-            changeList.includes("Is Inverted Pwm")
-          ) {
-            this.#outputs[key]!.updateFailsafeValue(output.failsafeValue);
-          }
-
-          if (this.#outputs[key]?.color != output.color) {
-            changeList.push("Color");
-            this.#outputs[key]!.updateColor(output.color);
-          }
-
-          if (this.#outputs[key]?.automationTimeout != output.automationTimeout) {
-            changeList.push("Automation Timeout");
-            this.#outputs[key]!.updateAutomationTimeout(output.automationTimeout);
-          }
-
-          if (this.#outputs[key]?.deviceZoneId != output.deviceZoneId) {
-            changeList.push("Device Zone");
-            this.#outputs[key]!.deviceZoneId = output.deviceZoneId;
-          }
-
-          if (this.#outputs[key]?.parentOutputId != output.parentOutputId) {
-            changeList.push("Parent Output");
-            await (
-              this.#outputs[this.#outputs[key]!.parentOutputId!] as OutputGroup
-            )?.removeOutputAsync(this.#outputs[key]!.id);
-            this.#outputs[key]!.updateParentOutputId(output.parentOutputId);
-            if (output.parentOutputId) {
-              await (this.#outputs[output.parentOutputId] as OutputGroup)?.setOutputAsync(
-                this.#outputs[key]!,
-              );
-            }
-          }
-
-          if (changeList.length > 0) {
-            this.#logger.info(
-              `Updating output { model: ${this.#outputs[key]?.model}, id: ${
-                this.#outputs[key]?.id
-              } }. Changes: ${changeList.join(", ")}`,
-            );
+      const currentOutput = this.#outputs[output.id];
+      if (currentOutput) {
+        try {
+          if (await this.#applyChangesAsync(currentOutput, output, subcontrollersFromDatabase)) {
             outputListChanges = true;
           }
-        } else {
-          this.#logger.info(`Creating output {model: ${output.model}, id: ${output.id}}`);
-          promises.push(
-            this.#createOutputAsync(output).catch((err) =>
-              this.#logger.error("Could not build output", { ...outputLogFields(output), err }),
-            ),
-          );
+        } catch (err) {
+          this.#logger.error("Could not update output", { ...currentOutput.logFields, err });
           outputListChanges = true;
         }
+      } else {
+        this.#logger.info(`Creating output {model: ${output.model}, id: ${output.id}}`);
+        promises.push(
+          this.#createOutputAsync(output).catch((err) =>
+            this.#logger.error("Could not build output", { ...outputLogFields(output), err }),
+          ),
+        );
+        outputListChanges = true;
       }
-      await Promise.allSettled(promises);
-
-      const outputIdsFromDatabase = outputsFromDatabase.map((output) => output.id.toString());
-      for (const key in this.#outputs) {
-        if (!outputIdsFromDatabase.includes(key)) {
-          try {
-            this.#logger.info(
-              `Deleting output {model: ${this.#outputs[key]?.model}, id: ${this.#outputs[key]?.id}}`,
-            );
-            await this.#removeOutputAsync(this.#outputs[key]!);
-            outputListChanges = true;
-          } catch (err) {
-            this.#logger.error("Could not delete output", {
-              ...this.#outputs[key]?.logFields,
-              err,
-            });
-          }
-        }
-      }
-
-      // Runs after every output is created, so that a new child's group exists. Children that are
-      // already in their group are skipped.
-      for (const output of Object.values(this.#outputs)) {
-        if (
-          output.parentOutputId &&
-          (this.#outputs[output.parentOutputId] as OutputGroup)
-            .getChildren()
-            .find((child) => child.id === output.id) == null
-        ) {
-          await (this.#outputs[output.parentOutputId] as OutputGroup)?.setOutputAsync(output);
-        }
-      }
-
-      if (outputListChanges) {
-        for (const output of Object.values(this.#outputs)) {
-          if (output.model === Models.OUTPUT_GROUP) {
-            (output as OutputGroup)?.updateShouldBePwmAsync();
-          }
-        }
-      }
-
-      profiler.done({
-        message: "OutputList regenerate time",
-        level: "debug",
-      });
-    } finally {
-      this.#isUpdating = false;
     }
-    return this;
+    await Promise.allSettled(promises);
+
+    const outputIdsFromDatabase = outputsFromDatabase.map((output) => output.id.toString());
+    for (const key in this.#outputs) {
+      if (!outputIdsFromDatabase.includes(key)) {
+        try {
+          this.#logger.info(
+            `Deleting output {model: ${this.#outputs[key]?.model}, id: ${this.#outputs[key]?.id}}`,
+          );
+          await this.#removeOutputAsync(this.#outputs[key]!);
+          outputListChanges = true;
+        } catch (err) {
+          this.#logger.error("Could not delete output", {
+            ...this.#outputs[key]?.logFields,
+            err,
+          });
+        }
+      }
+    }
+
+    // Runs after every creation, so that a new group exists before its children join it.
+    for (const output of Object.values(this.#outputs)) {
+      const group = this.#findGroup(output.parentOutputId);
+      if (group && !group.outputs[output.id]) {
+        try {
+          await group.setOutputAsync(output);
+        } catch (err) {
+          this.#logger.error("Could not add output to its group", { ...output.logFields, err });
+        }
+      }
+    }
+
+    if (outputListChanges) {
+      for (const output of Object.values(this.#outputs)) {
+        if (output instanceof OutputGroup) {
+          output.updateShouldBePwmAsync();
+        }
+      }
+    }
+
+    profiler.done({
+      message: "OutputList regenerate time",
+      level: "debug",
+    });
+  }
+
+  /** Applies the saved settings to a running output, and returns whether any of them had changed. */
+  async #applyChangesAsync(
+    output: OutputBase,
+    saved: SDBOutput,
+    subcontrollers: SDBSubcontroller[],
+  ): Promise<boolean> {
+    const changeList: string[] = [];
+
+    if (output.subcontrollerId != saved.subcontrollerId) {
+      changeList.push("Subcontroller");
+      output.subcontrollerId = saved.subcontrollerId;
+    }
+
+    if (output instanceof ESP32_PCA9685Output) {
+      const subcontroller = subcontrollers.find((sub) => sub.id == saved.subcontrollerId);
+      if (
+        subcontroller != null &&
+        (output.subcontroller.name != subcontroller.name ||
+          output.subcontroller.hostName != subcontroller.hostName)
+      ) {
+        changeList.push("Subcontroller Details");
+        output.subcontroller = subcontroller;
+      }
+    }
+
+    if (output.name != saved.name) {
+      changeList.push("Name");
+      output.updateName(saved.name);
+    }
+
+    // A group takes its PWM setting from its children.
+    if (!(output instanceof OutputGroup)) {
+      const isPwm = Boolean(saved.isPwm);
+      const isInvertedPwm = isPwm && Boolean(saved.isInvertedPwm);
+      if (output.isPwm !== isPwm) {
+        changeList.push("Is Pwm");
+        output.isPwm = isPwm;
+      }
+      if (output.isInvertedPwm !== isInvertedPwm) {
+        changeList.push("Is Inverted Pwm");
+        output.isInvertedPwm = isInvertedPwm;
+      }
+    }
+
+    const failsafeValueChanged = output.failsafeValue !== saved.failsafeValue;
+    if (failsafeValueChanged) {
+      changeList.push("Failsafe Value");
+    }
+    // The value the device applies depends on whether the output is PWM and inverted.
+    if (
+      failsafeValueChanged ||
+      changeList.includes("Is Pwm") ||
+      changeList.includes("Is Inverted Pwm")
+    ) {
+      output.updateFailsafeValue(saved.failsafeValue);
+    }
+
+    if (output.color != saved.color) {
+      changeList.push("Color");
+      output.updateColor(saved.color);
+    }
+
+    if (output.automationTimeout != saved.automationTimeout) {
+      changeList.push("Automation Timeout");
+      output.updateAutomationTimeout(saved.automationTimeout);
+    }
+
+    if (output.deviceZoneId != saved.deviceZoneId) {
+      changeList.push("Device Zone");
+      output.deviceZoneId = saved.deviceZoneId;
+    }
+
+    if (output.parentOutputId != saved.parentOutputId) {
+      changeList.push("Parent Output");
+      await this.#findGroup(output.parentOutputId)?.removeOutputAsync(output.id);
+      output.updateParentOutputId(saved.parentOutputId);
+      await this.#findGroup(saved.parentOutputId)?.setOutputAsync(output);
+    }
+
+    if (changeList.length > 0) {
+      this.#logger.info(
+        `Updating output { model: ${output.model}, id: ${output.id} }. Changes: ${changeList.join(", ")}`,
+      );
+    }
+    return changeList.length > 0;
+  }
+
+  /** Undefined when there is no parent, or when its group could not be built. */
+  #findGroup(parentOutputId: number | null | undefined): OutputGroup | undefined {
+    const parent = parentOutputId ? this.#outputs[parentOutputId] : undefined;
+    return parent instanceof OutputGroup ? parent : undefined;
   }
 
   async updateDataStoresAsync(): Promise<void> {
@@ -452,9 +468,7 @@ class OutputList implements AsyncDisposable {
 
   /** Removes an output from its group, if it has one, and then disposes of it. */
   async #removeOutputAsync(output: OutputBase): Promise<void> {
-    if (output.parentOutputId) {
-      await (this.#outputs[output.parentOutputId] as OutputGroup)?.removeOutputAsync(output.id);
-    }
+    await this.#findGroup(output.parentOutputId)?.removeOutputAsync(output.id);
     await this.#deleteOutputAsync(output);
   }
 
