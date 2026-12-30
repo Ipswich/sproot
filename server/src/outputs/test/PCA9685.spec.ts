@@ -7,11 +7,13 @@ import { PCA9685, PCA9685Output } from "../PCA9685";
 import { SDBOutput } from "@sproot/common/database/SDBOutput";
 import { SDBOutputState } from "@sproot/common/database/SDBOutputState";
 import { Pca9685Driver } from "pca9685";
+import i2cBus, { I2CBus } from "i2c-bus";
 
 import { assert } from "chai";
 import * as sinon from "sinon";
 import winston from "winston";
 import { OutputBase } from "../base/OutputBase";
+import { OutputGroup } from "../OutputGroup";
 import { Models } from "@sproot/common/outputs/Models";
 import { MemoryEventBus } from "../../eventbus/MemoryEventBus";
 import { AutomationsEvaluatedEvent } from "../../eventbus/events/automations/AutomationsEvaluatedEvent";
@@ -66,6 +68,65 @@ function stubPca9685DutyCycle() {
       callback(undefined);
     }
   });
+}
+
+const ON_STEP_HIGH = 0x07;
+const OFF_STEP_HIGH = 0x09;
+const ALL_OFF_STEP_HIGH = 0xfd;
+const FULL_ON_OR_OFF = 0x10;
+
+/** Holds the registers of one PCA9685 in memory, under the real driver. */
+class FakePca9685Bus {
+  isMissing = false;
+  readonly missingChannels = new Set<number>();
+  #registers = new Map<number, number>();
+
+  constructor() {
+    sinon.stub(i2cBus, "openSync").returns({
+      writeByte: this.#writeByte,
+      readByte: (_address: number, register: number, callback: (...args: unknown[]) => void) =>
+        setImmediate(() => callback(this.#error(), this.#registers.get(register) ?? 0)),
+    } as unknown as I2CBus);
+  }
+
+  isFullyOn(channel: number): boolean {
+    return this.#isFull(ON_STEP_HIGH, channel) && !this.#isFull(OFF_STEP_HIGH, channel);
+  }
+
+  isFullyOff(channel: number): boolean {
+    return this.#isFull(OFF_STEP_HIGH, channel);
+  }
+
+  #isFull(register: number, channel: number): boolean {
+    return ((this.#registers.get(register + 4 * channel) ?? 0) & FULL_ON_OR_OFF) !== 0;
+  }
+
+  #error(channel?: number): Error | null {
+    return this.isMissing || (channel !== undefined && this.missingChannels.has(channel))
+      ? new Error("EREMOTEIO, Remote I/O error")
+      : null;
+  }
+
+  #writeByte = (
+    _address: number,
+    register: number,
+    byte: number,
+    callback: (error: Error | null) => void,
+  ) => {
+    setImmediate(() => {
+      const error = this.#error(Math.floor((register - 0x06) / 4));
+      if (!error) {
+        if (register === ALL_OFF_STEP_HIGH) {
+          for (let channel = 0; channel < 16; channel++) {
+            this.#registers.set(OFF_STEP_HIGH + 4 * channel, byte);
+          }
+        } else {
+          this.#registers.set(register, byte);
+        }
+      }
+      callback(error);
+    });
+  };
 }
 
 describe("PCA9685.ts tests", function () {
@@ -161,11 +222,157 @@ describe("PCA9685.ts tests", function () {
     });
   }
 
+  describe("with the real driver on a fake I2C bus", function () {
+    const logger = winston.createLogger({ silent: true });
+    let bus: FakePca9685Bus;
+    let pca9685: PCA9685;
+
+    beforeEach(() => {
+      bus = new FakePca9685Bus();
+      pca9685 = new PCA9685(
+        new MemoryEventBus(logger),
+        createMockOutputsRepo(),
+        mockOutputActionsRepo,
+        mockSubcontrollersRepo,
+        5,
+        5,
+        5,
+        undefined,
+        logger,
+      );
+    });
+
+    const createOutputAsync = async (output: Partial<SDBOutput> = {}) =>
+      (await pca9685.createOutputAsync({
+        id: 1,
+        model: Models.PCA9685,
+        address: "0x40",
+        name: "test output",
+        pin: "3",
+        isPwm: true,
+        isInvertedPwm: false,
+        ...output,
+      } as SDBOutput))!;
+
+    const automatic = (value: number) =>
+      ({ value, controlMode: ControlMode.automatic, logTime: "" }) as SDBOutputState;
+
+    const waitForBusAsync = () => new Promise((resolve) => setTimeout(resolve, 50));
+
+    it("settles a write to a missing board, and sends the value again later", async function () {
+      const output = await createOutputAsync();
+      bus.isMissing = true;
+
+      await output.setAndExecuteStateAsync(automatic(100));
+      assert.isNull(output.state.lastValue);
+
+      bus.isMissing = false;
+      await output.executeStateAsync();
+      assert.equal(output.state.lastValue, 100);
+      assert.isTrue(bus.isFullyOn(3));
+    });
+
+    it("fails only the write that did not reach the board", async function () {
+      const output = await createOutputAsync();
+      const other = await createOutputAsync({ id: 2, pin: "4" });
+      bus.missingChannels.add(3);
+
+      await Promise.all([
+        output.setAndExecuteStateAsync(automatic(100)),
+        other.setAndExecuteStateAsync(automatic(100)),
+      ]);
+
+      assert.isNull(output.state.lastValue);
+      assert.equal(other.state.lastValue, 100);
+      assert.isTrue(bus.isFullyOn(4));
+    });
+
+    it("creates and disposes an output while the board is missing", async function () {
+      bus.isMissing = true;
+      const output = await createOutputAsync({ isInvertedPwm: true });
+      assert.isNull(output.state.lastValue);
+
+      await pca9685.disposeOutputAsync(output);
+
+      assert.isEmpty(pca9685.outputs);
+    });
+
+    it("sends the off value once a board that was missing at creation answers", async function () {
+      bus.isMissing = true;
+      const output = await createOutputAsync({ isInvertedPwm: true });
+      bus.isMissing = false;
+
+      await output.executeStateAsync();
+
+      assert.isTrue(bus.isFullyOn(3));
+    });
+
+    it("adds an output to a manual group while the board is missing", async function () {
+      bus.isMissing = true;
+      const outputsRepo = createMockOutputsRepo();
+      outputsRepo.getLastOutputStateAsync = async () => [
+        { controlMode: ControlMode.manual, value: 40, logTime: "" } as SDBOutputState,
+      ];
+      await using group = await OutputGroup.createInstanceAsync(
+        { id: 9, model: Models.OUTPUT_GROUP, name: "group" } as SDBOutput,
+        new MemoryEventBus(logger),
+        outputsRepo,
+        mockOutputActionsRepo,
+        5,
+        5,
+        5,
+        logger,
+      );
+      const output = await createOutputAsync({ parentOutputId: 9 });
+
+      await group.setOutputAsync(output);
+
+      assert.equal(output.value, 40);
+      assert.isNull(output.state.lastValue);
+    });
+
+    it("turns an inverted output off when it is created", async function () {
+      await createOutputAsync({ isInvertedPwm: true });
+
+      assert.isTrue(bus.isFullyOn(3));
+    });
+
+    it("turns off a channel that a deleted inverted output left at full duty", async function () {
+      await createOutputAsync({ id: 2, pin: "4" });
+      await pca9685.disposeOutputAsync(await createOutputAsync({ isInvertedPwm: true }));
+      assert.isTrue(bus.isFullyOn(3));
+
+      await createOutputAsync();
+
+      assert.isTrue(bus.isFullyOff(3));
+    });
+
+    it("turns an inverted output off when it is disposed", async function () {
+      const output = await createOutputAsync({ isInvertedPwm: true });
+      await output.setAndExecuteStateAsync(automatic(100));
+      assert.isTrue(bus.isFullyOff(3));
+
+      await pca9685.disposeOutputAsync(output);
+
+      assert.isTrue(bus.isFullyOn(3));
+    });
+
+    it("keeps a value sent right after the output is created", async function () {
+      const output = await createOutputAsync();
+      await output.setAndExecuteStateAsync(automatic(100));
+      await waitForBusAsync();
+
+      assert.isTrue(bus.isFullyOn(3));
+    });
+  });
+
   it("should create and delete PCA9685 outputs", async function () {
     sinon.createStubInstance(Pca9685Driver);
     sinon
       .stub(winston, "createLogger")
-      .callsFake(() => ({ info: () => {}, error: () => {} }) as unknown as winston.Logger);
+      .callsFake(
+        () => ({ info: () => {}, warn: () => {}, error: () => {} }) as unknown as winston.Logger,
+      );
     const logger = winston.createLogger();
     const eventBus = new MemoryEventBus(logger);
 
@@ -266,7 +473,9 @@ describe("PCA9685.ts tests", function () {
     sinon.createStubInstance(Pca9685Driver);
     sinon
       .stub(winston, "createLogger")
-      .callsFake(() => ({ info: () => {}, error: () => {} }) as unknown as winston.Logger);
+      .callsFake(
+        () => ({ info: () => {}, warn: () => {}, error: () => {} }) as unknown as winston.Logger,
+      );
     const logger = winston.createLogger();
     const eventBus = new MemoryEventBus(logger);
 
@@ -335,6 +544,8 @@ describe("PCA9685.ts tests", function () {
       isInvertedPwm: false,
     } as SDBOutput);
 
+    setDutyCycleStub.resetHistory();
+
     //Automatic High
     await pca9685.setAndExecuteStateAsync("1", {
       value: 100,
@@ -393,14 +604,15 @@ describe("PCA9685.ts tests", function () {
       isInvertedPwm: true,
     } as SDBOutput);
 
+    setDutyCycleStub.resetHistory();
     await pca9685.setAndExecuteStateAsync("1", {
       value: 100,
       controlMode: ControlMode.automatic,
     } as SDBOutputState);
     assert.equal(pca9685.outputs["1"]?.state.automatic.value, 100);
-    assert.equal(setDutyCycleStub.callCount, 5);
-    assert.equal(setDutyCycleStub.getCall(4).args[0], 0);
-    assert.equal(setDutyCycleStub.getCall(4).args[1], 0);
+    assert.equal(setDutyCycleStub.callCount, 1);
+    assert.equal(setDutyCycleStub.getCall(0).args[0], 0);
+    assert.equal(setDutyCycleStub.getCall(0).args[1], 0);
 
     //PWM error handling
     await pca9685.setAndExecuteStateAsync("1", {
@@ -408,14 +620,14 @@ describe("PCA9685.ts tests", function () {
       controlMode: ControlMode.automatic,
     } as SDBOutputState);
     assert.equal(pca9685.outputs["1"]?.state.automatic.value, 0);
-    assert.equal(setDutyCycleStub.callCount, 6);
+    assert.equal(setDutyCycleStub.callCount, 2);
 
     await pca9685.setAndExecuteStateAsync("1", {
       value: 101,
       controlMode: ControlMode.automatic,
     } as SDBOutputState);
     assert.equal(pca9685.outputs["1"]?.state.automatic.value, 100);
-    assert.equal(setDutyCycleStub.callCount, 7);
+    assert.equal(setDutyCycleStub.callCount, 3);
 
     //Non-PWM error handling
     await pca9685.createOutputAsync({
@@ -428,11 +640,13 @@ describe("PCA9685.ts tests", function () {
       isInvertedPwm: false,
     } as SDBOutput);
 
+    setDutyCycleStub.resetHistory();
+
     //Execute non-pwm output (not 0 or 100, but should get normalized to "100" since its not 0)
     await pca9685.setAndExecuteStateAsync("2", {
       value: 75,
       controlMode: ControlMode.automatic,
     } as SDBOutputState);
-    assert.equal(setDutyCycleStub.callCount, 8);
+    assert.equal(setDutyCycleStub.callCount, 1);
   });
 });

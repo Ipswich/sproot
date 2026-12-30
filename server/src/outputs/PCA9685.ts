@@ -16,7 +16,58 @@ const PCA9685_ADDRESSES = Array.from(
 );
 const PCA9685_PINS = Array.from({ length: 16 }, (_, index) => index.toString());
 
-class PCA9685 extends MultiOutputBase<Pca9685Driver> {
+/**
+ * Sends one write at a time to a PCA9685, starting once the driver has set the board up. The driver reports a failed
+ * write without saying which one it was, and switches every channel off during setup.
+ */
+class PCA9685Board {
+  #driver: Pca9685Driver;
+  #lastWrite: Promise<void>;
+  #onDriverError: (error: unknown) => void = () => {};
+
+  constructor(address: string, frequency: number, logger: winston.Logger) {
+    let finishSetup = () => {};
+    this.#lastWrite = new Promise((resolve) => {
+      finishSetup = resolve;
+    });
+    this.#onDriverError = (error) => {
+      logger.error("Could not set up PCA9685", { "sproot.output.address": address, err: error });
+      finishSetup();
+    };
+    this.#driver = new Pca9685Driver(
+      {
+        i2c: openSync(1),
+        address: parseInt(address),
+        frequency,
+        debug: false,
+      },
+      (error: unknown) => {
+        if (error) {
+          this.#onDriverError(error);
+        } else {
+          finishSetup();
+        }
+      },
+    );
+  }
+
+  /** Sets a channel's duty cycle, from 0 to 1. Rejects when the write fails. */
+  setDutyCycleAsync(channel: number, dutyCycle: number): Promise<void> {
+    const write = this.#lastWrite.then(
+      () =>
+        new Promise<void>((resolve, reject) => {
+          this.#onDriverError = reject;
+          this.#driver.setDutyCycle(channel, dutyCycle, undefined, (error: unknown) =>
+            error ? reject(error) : resolve(),
+          );
+        }),
+    );
+    this.#lastWrite = write.catch(() => {});
+    return write;
+  }
+}
+
+class PCA9685 extends MultiOutputBase<PCA9685Board> {
   constructor(
     eventBus: IEventBus,
     outputsRepository: IOutputsRepository,
@@ -43,21 +94,17 @@ class PCA9685 extends MultiOutputBase<Pca9685Driver> {
 
   async createOutputAsync(output: SDBOutput): Promise<OutputBase | undefined> {
     if (!this.boardRecord[output.address]) {
-      this.boardRecord[output.address] = new Pca9685Driver(
-        {
-          i2c: openSync(1),
-          address: parseInt(output.address),
-          frequency: this.frequency,
-          debug: false,
-        },
-        () => {},
+      this.boardRecord[output.address] = new PCA9685Board(
+        output.address,
+        this.frequency,
+        this.logger,
       );
       this.usedPins[output.address] = [];
     }
 
-    const pca9685Driver = this.boardRecord[output.address];
+    const board = this.boardRecord[output.address];
     this.outputs[output.id] = await PCA9685Output.createInstanceAsync(
-      pca9685Driver as Pca9685Driver,
+      board as PCA9685Board,
       output,
       this.eventBus,
       this.outputsRepository,
@@ -107,10 +154,10 @@ class PCA9685 extends MultiOutputBase<Pca9685Driver> {
 }
 
 class PCA9685Output extends OutputBase {
-  pca9685: Pca9685Driver;
+  pca9685: PCA9685Board;
 
-  static createInstanceAsync(
-    pca9685: Pca9685Driver,
+  static async createInstanceAsync(
+    pca9685: PCA9685Board,
     output: SDBOutput,
     eventBus: IEventBus,
     outputsRepository: IOutputsRepository,
@@ -131,11 +178,12 @@ class PCA9685Output extends OutputBase {
       cacheBucketMinutes,
       logger,
     );
+    await pca9685Output.#turnOffOnCreationAsync();
     return pca9685Output.initializeAsync();
   }
 
   private constructor(
-    pca9685: Pca9685Driver,
+    pca9685: PCA9685Board,
     output: SDBOutput,
     eventBus: IEventBus,
     outputsRepository: IOutputsRepository,
@@ -159,25 +207,36 @@ class PCA9685Output extends OutputBase {
   }
 
   async executeStateAsync(forceExecution: boolean = false): Promise<void> {
-    await this.executeStateHelperAsync(
-      async (value) =>
-        new Promise((resolve, reject) => {
-          // setDutyCycle takes a decimal value -> 50% == .5; 33% == .33;
-          this.pca9685.setDutyCycle(parseInt(this.pin), value / 100, undefined, (err) => {
-            if (err) {
-              reject(err);
-            } else {
-              resolve(undefined);
-            }
-          });
-        }),
-      forceExecution,
-    );
+    await this.executeStateHelperAsync((value) => this.#sendAsync(value), forceExecution);
   }
 
+  /** Turns the channel off, as other outputs do on shutdown or delete. */
   override async [Symbol.asyncDispose](): Promise<void> {
     await super[Symbol.asyncDispose]();
-    this.pca9685.setDutyCycle(parseInt(this.pin), 0);
+    try {
+      await this.#turnOffAsync();
+    } catch (error) {
+      this.logger.warn("Failed to turn off PCA9685 output", { ...this.logFields, err: error });
+    }
+  }
+
+  /** Makes the channel match the output's initial value of 0, whatever the driver or a previous output left on it. */
+  async #turnOffOnCreationAsync(): Promise<void> {
+    try {
+      await this.#turnOffAsync();
+    } catch (error) {
+      this.state.updateLastState(null);
+      this.logger.error("Failed to turn off PCA9685 output", { ...this.logFields, err: error });
+    }
+  }
+
+  #turnOffAsync(): Promise<void> {
+    return this.#sendAsync(this.isInvertedPwm ? 100 : 0);
+  }
+
+  /** Sends a value from 0 to 100 as the device takes it, already inverted for an inverted output. */
+  #sendAsync(value: number): Promise<void> {
+    return this.pca9685.setDutyCycleAsync(parseInt(this.pin), value / 100);
   }
 }
 
