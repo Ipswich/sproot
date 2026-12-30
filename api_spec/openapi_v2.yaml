@@ -3812,7 +3812,7 @@ paths:
                             items:
                               example:
                                 - "timeRange.start is required and must be a string"
-                                - "downsample must not be empty"
+                                - "downsample must be a valid, positive interval"
         403:
           $ref: "#/components/responses/Forbidden"
         404:
@@ -9051,7 +9051,7 @@ paths:
                             items:
                               example:
                                 - "timeRange.start is required and must be a string"
-                                - "downsample must not be empty"
+                                - "downsample must be a valid, positive interval"
         403:
           $ref: "#/components/responses/Forbidden"
         404:
