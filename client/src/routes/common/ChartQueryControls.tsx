@@ -42,6 +42,8 @@ export interface ChartQueryControlsProps {
   onDownsampleChange: (value: string) => void;
   percentile: number;
   onPercentileChange: (value: number) => void;
+  aggregateOptions?: readonly { value: Aggregate; label: string }[];
+  downsampleOptions?: readonly { value: string; label: string }[];
 }
 
 export default function ChartQueryControls({
@@ -57,6 +59,8 @@ export default function ChartQueryControls({
   onDownsampleChange,
   percentile,
   onPercentileChange,
+  aggregateOptions = CHART_AGGREGATE_OPTIONS,
+  downsampleOptions = RESOLUTION_OPTIONS,
 }: ChartQueryControlsProps) {
   const [isCustomResolution, setIsCustomResolution] = useState(
     !isPresetDownsample(downsample),
@@ -118,13 +122,15 @@ export default function ChartQueryControls({
           size="xs"
           allowDeselect={false}
           searchable={false}
-          disabled={isOneMinuteDownsample(downsample)}
+          disabled={
+            isOneMinuteDownsample(downsample) || aggregateOptions.length === 1
+          }
           styles={{ input: { cursor: "pointer", caretColor: "transparent" } }}
           value={isOneMinuteDownsample(downsample) ? "raw" : aggregate}
           data={
             isOneMinuteDownsample(downsample)
               ? [{ value: "raw", label: "Raw" }]
-              : CHART_AGGREGATE_OPTIONS
+              : [...aggregateOptions]
           }
           onChange={(value) => {
             if (value && value !== "raw") {
@@ -139,7 +145,7 @@ export default function ChartQueryControls({
           searchable={false}
           styles={{ input: { cursor: "pointer", caretColor: "transparent" } }}
           value={isCustomResolution ? CUSTOM_RESOLUTION : downsample}
-          data={RESOLUTION_OPTIONS}
+          data={[...downsampleOptions]}
           onChange={(value) => {
             if (value === null) {
               return;

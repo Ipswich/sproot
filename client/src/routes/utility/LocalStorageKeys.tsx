@@ -33,6 +33,30 @@ export function outputStateToggledZonesKey(): string {
   return `outputs-toggledDeviceZones`;
 }
 
+export function outputPowerMetricKey(): string {
+  return `outputPower-metric`;
+}
+
+export function outputEnergyDownsampleKey(): string {
+  return `outputPower-energyDownsample`;
+}
+
+export function outputPowerZoneOrderKey(): string {
+  return `outputPower-zoneOrder`;
+}
+
+export function outputPowerOrderKey(deviceZone: number): string {
+  return `${deviceZone}-outputPowerOrder`;
+}
+
+export function outputPowerToggledKey(): string {
+  return `outputPower-toggledOutputs`;
+}
+
+export function outputPowerToggledZonesKey(): string {
+  return `outputPower-toggledDeviceZones`;
+}
+
 export function journalsFiltersKey(): string {
   return `journals-filters`;
 }

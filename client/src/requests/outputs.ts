@@ -9,6 +9,7 @@ import { SuccessResponse } from "@sproot/common/api/v2/Responses";
 import type {
   OutputDataQueryRequest,
   OutputDataQueryResponse,
+  OutputMetricQueryRequest,
 } from "./queryTypes";
 import { SERVER_URL, queryBuilder, requestAsync } from "./api";
 
@@ -131,13 +132,14 @@ export const availableOutputDevicesQuery = (
   });
 
 export async function fetchOutputDataAsync(
-  request: OutputDataQueryRequest,
+  request: OutputDataQueryRequest | OutputMetricQueryRequest,
 ): Promise<OutputDataQueryResponse> {
   const url = new URL(`/api/v2/outputs/${request.id}/data`, SERVER_URL);
   url.searchParams.set("timeRange.start", request.timeRange.start);
   url.searchParams.set("timeRange.end", request.timeRange.end);
   if (request.downsample)
     url.searchParams.set("downsample", request.downsample);
+  if ("metric" in request) url.searchParams.set("metric", request.metric);
   if (request.cursor) url.searchParams.set("cursor", request.cursor);
   if (request.limit) url.searchParams.set("limit", String(request.limit));
   if (request.aggregates) {

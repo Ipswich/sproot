@@ -1,3 +1,5 @@
+import type { OutputMetric } from "@sproot/common/api/v2/QueryTypes";
+
 export const VALID_AGGREGATES = [
   "min",
   "max",
@@ -130,6 +132,10 @@ export interface OutputDataQueryRequest {
   id?: number;
   aggregates?: Aggregate[];
   percentile?: number;
+}
+
+export interface OutputMetricQueryRequest extends OutputDataQueryRequest {
+  metric: OutputMetric;
 }
 
 export interface SensorDataQueryResponse {

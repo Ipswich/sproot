@@ -54,6 +54,8 @@ interface ChartDataOptions<TRequest, TData> {
   chartInterval: string;
   customTimeRange?: { start: Date; end: Date } | null | undefined;
   downsampleSelection: string;
+  /** Ends a preset interval at the last full bucket instead of now, so that it holds only whole buckets. */
+  wholeBuckets?: boolean;
   aggregate: Aggregate;
   percentile?: number | undefined;
   /** What is requested besides the time range and the statistic. */
@@ -75,6 +77,7 @@ export function useChartData<TRequest extends OutputDataQueryRequest, TData>({
   chartInterval,
   customTimeRange,
   downsampleSelection,
+  wholeBuckets = false,
   aggregate,
   percentile,
   extraRequest,
@@ -87,16 +90,18 @@ export function useChartData<TRequest extends OutputDataQueryRequest, TData>({
     ? customTimeRange.end.getTime() - customTimeRange.start.getTime()
     : getChartIntervalMs(chartInterval);
   const downsample = resolveSelectedDownsample(downsampleSelection, rangeMs);
-  const now = useChartClock(getDownsampleMinutes(downsample) * 60_000);
+  const bucketMs = getDownsampleMinutes(downsample) * 60_000;
+  const now = useChartClock(bucketMs);
 
-  const { start, end } = useMemo(
-    () =>
-      customTimeRange ?? {
-        start: new Date(now.getTime() - rangeMs),
-        end: now,
-      },
-    [customTimeRange, now, rangeMs],
-  );
+  const { start, end } = useMemo(() => {
+    if (customTimeRange) {
+      return customTimeRange;
+    }
+    const endMs = wholeBuckets
+      ? Math.floor(now.getTime() / bucketMs) * bucketMs
+      : now.getTime();
+    return { start: new Date(endMs - rangeMs), end: new Date(endMs) };
+  }, [bucketMs, customTimeRange, now, rangeMs, wholeBuckets]);
   const lastCompleteBucket = getLastCompleteBucketEnd(now, downsample);
   const endsInPast = end < lastCompleteBucket;
   const queryEnd = endsInPast ? end : lastCompleteBucket;
