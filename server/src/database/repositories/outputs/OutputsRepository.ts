@@ -217,7 +217,9 @@ export class OutputsRepository extends BaseKnexRepository implements IOutputsRep
   ): Promise<OutputDataQueryResponse> {
     const limit = Math.min(request.limit ?? DEFAULT_LIMIT, MAX_LIMIT);
     const interval = request.downsample ?? "5m";
-    const viewName = OUTPUT_POWER_AGGREGATE_TABLES[interval];
+    const viewName = Object.hasOwn(OUTPUT_POWER_AGGREGATE_TABLES, interval)
+      ? OUTPUT_POWER_AGGREGATE_TABLES[interval]
+      : undefined;
     const column = metric === "energy" ? "watts" : metric;
 
     const buckets = viewName
@@ -247,12 +249,13 @@ export class OutputsRepository extends BaseKnexRepository implements IOutputsRep
           .whereNotNull(column)
           .groupBy("bucket", "output_id");
 
-    const rows: Record<string, unknown>[] = await this.connection
+    const query = this.connection
       .from(buckets.as("power"))
       .join("outputs", "power.output_id", "outputs.id")
       .select("power.*", "outputs.name as output_name")
       .orderBy("power.bucket", "desc")
       .limit(limit + 1);
+    const rows = await this.runDownsampledQueryAsync(query, interval);
 
     const page = rows.slice(0, limit).map((row) => ({
       ...row,

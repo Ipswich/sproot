@@ -268,6 +268,10 @@ class TPLinkPlug extends OutputBase {
     return this.#hasMeter === false ? null : this.#powerReadings.current;
   }
 
+  override get isMeterUnknown(): boolean {
+    return this.#hasMeter === undefined;
+  }
+
   override get minutePower(): OutputPowerValues {
     return this.#powerReadings.minuteAverage;
   }

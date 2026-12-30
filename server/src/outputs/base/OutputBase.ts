@@ -121,6 +121,11 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
     return null;
   }
 
+  /** True while the device has not been seen, so whether it has a meter is not known. */
+  get isMeterUnknown(): boolean {
+    return false;
+  }
+
   get minutePower(): OutputPowerValues {
     return NO_POWER_VALUES;
   }

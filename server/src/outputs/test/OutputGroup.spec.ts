@@ -424,7 +424,11 @@ describe("OutputGroup.ts tests", function () {
     });
 
     async function createGroupAsync(
-      children: { power: OutputPower | null; minuteWatts?: number | null }[],
+      children: {
+        power: OutputPower | null;
+        minuteWatts?: number | null;
+        isMeterUnknown?: boolean;
+      }[],
     ): Promise<OutputGroup> {
       const group = await OutputGroup.createInstanceAsync(
         outputGroupSettings,
@@ -436,10 +440,11 @@ describe("OutputGroup.ts tests", function () {
         5,
         logger,
       );
-      children.forEach(({ power, minuteWatts = null }, index) => {
+      children.forEach(({ power, minuteWatts = null, isMeterUnknown = false }, index) => {
         group.outputs[index + 2] = {
           id: index + 2,
           power,
+          isMeterUnknown,
           minutePower: { watts: minuteWatts, volts: 120, amps: 1 },
         } as unknown as OutputBase;
       });
@@ -491,6 +496,24 @@ describe("OutputGroup.ts tests", function () {
       assert.equal(group.power!.watts, 100);
       assert.isTrue(group.power!.isPartial);
       assert.equal(group.minutePower.watts, 90);
+    });
+
+    it("skips children that may not have a meter, and says the watts are partial", async () => {
+      const group = await createGroupAsync([
+        { power: reading(100), minuteWatts: 90 },
+        { power: NO_READING, isMeterUnknown: true },
+      ]);
+
+      assert.equal(group.power!.watts, 100);
+      assert.isTrue(group.power!.isPartial);
+      assert.equal(group.minutePower.watts, 90);
+    });
+
+    it("has no reading while it is unknown whether any child has a meter", async () => {
+      const group = await createGroupAsync([{ power: NO_READING, isMeterUnknown: true }]);
+
+      assert.deepEqual(group.power, NO_READING);
+      assert.isNull(group.minutePower.watts);
     });
 
     it("has no power when no child has a meter", async () => {

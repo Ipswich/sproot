@@ -14120,7 +14120,9 @@ components:
           nullable: true
           example: 0.36
         isPartial:
-          description: "True for a group that also has outputs without a meter, which watts leaves out."
+          description: >
+            True for a group that also has outputs without a meter, or that have not been found since
+            the server started. watts leaves those out.
           type: boolean
           example: false
         logTime:

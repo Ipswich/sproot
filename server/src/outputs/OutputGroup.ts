@@ -95,11 +95,13 @@ export class OutputGroup extends OutputBase {
 
   /** Volts and amps stay null, since combining them depends on how the children are wired. */
   override get power(): OutputPower | null {
-    const readings = this.getChildren()
+    const readings = this.#getMeteredChildren()
       .map((output) => output.power)
       .filter((power) => power !== null);
     if (readings.length === 0) {
-      return null;
+      return this.getChildren().some((output) => output.isMeterUnknown)
+        ? { ...NO_POWER_VALUES, isPartial: false, logTime: null }
+        : null;
     }
 
     const watts = sumUnlessMissing(readings.map((power) => power.watts));
@@ -113,8 +115,12 @@ export class OutputGroup extends OutputBase {
     };
   }
 
+  #getMeteredChildren(): OutputBase[] {
+    return this.getChildren().filter((output) => output.power !== null && !output.isMeterUnknown);
+  }
+
   override get minutePower(): OutputPowerValues {
-    const metered = this.getChildren().filter((output) => output.power !== null);
+    const metered = this.#getMeteredChildren();
     if (metered.length === 0) {
       return NO_POWER_VALUES;
     }

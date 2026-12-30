@@ -803,6 +803,23 @@ describe("tplinkPlug.ts tests", async function () {
       sinon.assert.notCalled(getRealtime);
     });
 
+    it("does not know whether a plug has a meter until it is found", async function () {
+      await using tplinkSmartPlugs = createSmartPlugs();
+      const missing = (await tplinkSmartPlugs.createOutputAsync({
+        id: 2,
+        model: "TPLINK_SMART_PLUG",
+        address: simulatedHS300.address,
+        name: "missing",
+        pin: "missing",
+        isPwm: false,
+        isInvertedPwm: false,
+      } as SDBOutput)) as TPLinkPlug;
+      const found = await createPlugAsync(tplinkSmartPlugs);
+
+      assert.isTrue(missing.isMeterUnknown);
+      assert.isFalse(found.isMeterUnknown);
+    });
+
     it("still counts as metered, and is not read, while the plug is offline", async function () {
       await using tplinkSmartPlugs = createSmartPlugs();
       const output = await createPlugAsync(tplinkSmartPlugs);
@@ -814,6 +831,7 @@ describe("tplinkPlug.ts tests", async function () {
 
       assert.isNotNull(output.power);
       assert.isNull(output.power!.watts);
+      assert.isFalse(output.isMeterUnknown);
       sinon.assert.notCalled(getRealtime);
     });
   });

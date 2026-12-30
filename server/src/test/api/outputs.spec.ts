@@ -717,6 +717,17 @@ describe("API Tests", function () {
         assert.isNull(response.body["content"].data);
       });
 
+      it("returns 400 for a downsample that is not a usable interval", async () => {
+        for (const metric of ["watts", "energy"]) {
+          for (const downsample of ["nope", "0 minutes", "1 month 1 day", "constructor"]) {
+            const response = await queryAsync({ metric, downsample }, 400);
+            assert.deepEqual(response.body["error"].details, [
+              "downsample must be a valid, positive interval",
+            ]);
+          }
+        }
+      });
+
       it("returns 400 for an unknown metric or an aggregate it does not have", async () => {
         const unknown = await queryAsync({ metric: "power" }, 400);
         assert.isNotEmpty(unknown.body["error"].details);
