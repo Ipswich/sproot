@@ -90,7 +90,10 @@ export class ESP32_ADS1115 extends SensorBase {
 }
 
 export class ESP32_Ads1115Device {
-  /** Reads one channel and returns the raw 16-bit value. Sproot stores the pin as a string; the device takes an integer. */
+  /**
+   * Reads one channel and returns the raw 16-bit value. Sproot stores the pin as a string; the
+   * device takes an integer.
+   */
   static async getReadingFromDeviceAsync(
     esp32Connections: ESP32ConnectionRegistry,
     subcontrollerId: number,

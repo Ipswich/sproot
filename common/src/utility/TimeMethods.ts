@@ -31,9 +31,8 @@ function isBetweenTimeStamp(
 }
 
 /**
- * Formats a string in the shape "HH:mm" to a more human readable format like "8:00AM", "12:30PM", etc.
- * @param timeString String in the format "HH:mm"
- * @returns string formatted like 8:00AM, 12:30PM, etc. Returns undefined if timeString is null or undefined. Returns the original string if it doesn't match the expected format.
+ * Formats "HH:mm" as a 12-hour time such as "8:00AM". Returns undefined when it is missing, and the
+ * original string when it is not in that format.
  */
 function formatMilitaryTime(timeString?: string | null): string | undefined {
   if (!timeString) {
@@ -67,9 +66,6 @@ function formatMilitaryTime(timeString?: string | null): string | undefined {
 /**
  * Normalize a month and day to a canonical year for comparison. The year is set to 2001.
  * This is used to compare month and day values without worrying about leap years or the actual year.
- * @param month
- * @param day
- * @returns
  */
 function normalize(month: number, day: number): Date {
   if (month === 2 && day === 29) {
@@ -102,9 +98,8 @@ function isBetweenMonthDate(
 }
 
 /**
- * Formats a datetime-local string (e.g. "2026-08-01T12:00") into a human-readable format like "Aug 1, 2026 at 12:00PM".
- * @param dateTimeString ISO-like datetime string
- * @returns formatted string, or the original value if parsing fails
+ * Formats a datetime-local string such as "2026-08-01T12:00" as "Aug 1, 2026 at 12:00PM". Returns
+ * undefined when it is missing, and the original string when it is not a date.
  */
 function formatDateTime(dateTimeString?: string | null): string | undefined {
   if (!dateTimeString) {

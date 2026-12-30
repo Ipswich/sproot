@@ -12,42 +12,6 @@ import { SETTINGS } from "../../database/settings/SettingsSchema";
 describe("API Tests", function () {
   this.timeout(5000);
 
-  // describe("Authentication Routes", async () => {
-  //   before(() => {
-  //     process.env["AUTHENTICATION_ENABLED"] = "true";
-  //   });
-  //   after(() => {
-  //     process.env["AUTHENTICATION_ENABLED"] = "false";
-  //   });
-  //   describe("POST", async () => {
-  //     it("should return 200 and a JWT for Bearer Authorization", async () => {
-  //       const response = await request(server)
-  //         .post("/api/v2/authenticate/token")
-  //         .send({
-  //           username: "testuser",
-  //           password: "password",
-  //         })
-  //         .expect(200);
-  //       const content = response.body["content"];
-  //       validateMiddlewareValues(response);
-  //       assert.containsAllKeys(content.data, ["token"]);
-  //     });
-
-  //     it("should return 200 and a csrf-token for cookie authorization", async () => {
-  //       const response = await request(server)
-  //         .post("/api/v2/authenticate/login")
-  //         .send({
-  //           username: "testuser",
-  //           password: "password",
-  //         })
-  //         .expect(200);
-  //       const content = response.body["content"];
-  //       validateMiddlewareValues(response);
-  //       assert.containsAllKeys(content.data, ["csrf-token"]);
-  //     });
-  //   });
-  // });
-
   describe("Ping Routes", () => {
     describe("GET", () => {
       it("should return 200", async () => {
@@ -527,7 +491,6 @@ describe("API Tests", function () {
           });
         });
 
-        // History events should have been sent
         assert.isAbove(received.length, 0, "Should have received history events");
       });
     });

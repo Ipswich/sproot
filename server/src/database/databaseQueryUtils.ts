@@ -5,10 +5,6 @@ import {
   Aggregate,
 } from "@sproot/common/api/v2/QueryTypes";
 
-// ---------------------------------------------------------------------------
-// Bucket / time helpers
-// ---------------------------------------------------------------------------
-
 export function normalizeBucketMinutes(bucketMinutes: number): number {
   if (!Number.isInteger(bucketMinutes) || bucketMinutes <= 0) {
     throw new Error(`Invalid bucketMinutes value: ${bucketMinutes}`);
@@ -27,10 +23,6 @@ export function getRecentTailStart(since: Date, minutes: number, bucketMinutes: 
   const effectiveStart = tailStart > lookbackDate ? tailStart : lookbackDate;
   return effectiveStart;
 }
-
-// ---------------------------------------------------------------------------
-// Aggregate extraction helpers
-// ---------------------------------------------------------------------------
 
 export function extractPercentile(percentileData: unknown): number | null {
   if (percentileData == null) return null;
@@ -127,10 +119,6 @@ export function extractRowAggregates(
   return value;
 }
 
-// ---------------------------------------------------------------------------
-// Column-based format functions (server-side pivot)
-// ---------------------------------------------------------------------------
-
 export function formatSensorDataQueryRows(
   rows: Array<Record<string, unknown>>,
   aggregates: Aggregate[],
@@ -141,7 +129,6 @@ export function formatSensorDataQueryRows(
 
   if (rows.length === 0) return response;
 
-  // Collect all unique timestamps (descending)
   const timestampSet = new Set<string>();
   for (const row of rows) {
     const bucket = row["bucket"];
@@ -155,7 +142,6 @@ export function formatSensorDataQueryRows(
     (a: string, b: string) => new Date(b).getTime() - new Date(a).getTime(),
   );
 
-  // Group by sensor_id + metric
   const sensorMetricMap = new Map<
     string,
     {
@@ -216,7 +202,6 @@ export function formatOutputDataQueryRows(
 
   if (rows.length === 0) return response;
 
-  // Collect all unique timestamps (descending)
   const timestampSet = new Set<string>();
   for (const row of rows) {
     const bucket = row["bucket"];
@@ -230,7 +215,6 @@ export function formatOutputDataQueryRows(
     (a: string, b: string) => new Date(b).getTime() - new Date(a).getTime(),
   );
 
-  // Group by output_id
   const outputMap = new Map<
     number,
     {

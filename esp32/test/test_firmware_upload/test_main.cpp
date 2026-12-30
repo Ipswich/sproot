@@ -69,8 +69,6 @@ static void send(FirmwareUpload &upload, uint32_t offset, const uint8_t *data, s
   upload.addChunk(data, length, now);
 }
 
-// ===== Success =====
-
 void test_a_matching_image_completes()
 {
   OpenSslHasher hasher;
@@ -111,8 +109,6 @@ void test_a_new_update_after_a_finished_one_starts_a_new_hash()
   TEST_ASSERT_EQUAL(3, hasher.resets);
 }
 
-// ===== Missing hash =====
-
 void test_a_missing_hash_refuses_to_begin()
 {
   const char *hashes[] = {nullptr, "", "ba7816bf",
@@ -129,8 +125,6 @@ void test_a_missing_hash_refuses_to_begin()
     TEST_ASSERT_FALSE(upload.active());
   }
 }
-
-// ===== Size mismatch =====
 
 void test_a_size_outside_an_app_slot_refuses_to_begin()
 {
@@ -167,8 +161,6 @@ void test_a_chunk_past_the_size_is_refused()
   TEST_ASSERT_EQUAL_UINT32(1, upload.received());
 }
 
-// ===== Hash mismatch =====
-
 void test_a_different_hash_is_a_mismatch()
 {
   OpenSslHasher hasher;
@@ -189,8 +181,6 @@ void test_corrupted_bytes_fail_the_hash_check()
   send(upload, 0, corrupted, 3, 10);
   TEST_ASSERT_TRUE(upload.finish(kSession) == UpdateResult::ShaMismatch);
 }
-
-// ===== Order and sessions =====
 
 void test_chunks_must_continue_where_the_last_one_ended()
 {
@@ -251,8 +241,6 @@ void test_abort_ends_the_update()
   TEST_ASSERT_TRUE(upload.checkChunk(kSession, 0, 1) == UpdateResult::NotStarted);
 }
 
-// ===== Stalls =====
-
 void test_an_update_stalls_after_the_timeout_with_no_chunk()
 {
   OpenSslHasher hasher;
@@ -293,8 +281,6 @@ void test_a_finished_update_never_stalls()
   upload.abort();
   TEST_ASSERT_FALSE(upload.stalled(50000));
 }
-
-// ===== Messages =====
 
 void test_result_messages()
 {

@@ -65,7 +65,6 @@ export async function systemBackupRestoreHandlerAsync(
   request: Request,
   response: Response,
 ): Promise<SuccessResponse | ErrorResponse> {
-  // Generate a temp file path
   const tempDirectory = await fs.promises.mkdtemp(path.join(tmpdir(), "sproot-backup-"));
   const tempFile = `${tempDirectory}/uploaded-backup.sproot`;
   const writeStream = fs.createWriteStream(tempFile, { flags: "w" });

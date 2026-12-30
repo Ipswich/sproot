@@ -1,31 +1,27 @@
 import type { Knex } from "knex";
 
-// ---------------------------------------------------------------------------
-// Interval parsing — extracts bucket size in minutes from PostgreSQL INTERVAL strings
-// ---------------------------------------------------------------------------
-
+/**
+ * Reads the minutes in an interval such as "15m", "1h", "1d" or "15 minutes". A bare number is
+ * minutes. Throws for anything else.
+ */
 export function parseIntervalToMinutes(interval: string): number {
   const trimmed = interval.trim().toLowerCase();
 
-  // Handle "Xm" shorthand (e.g., "1m", "15m", "30m")
   const shorthandMatch = trimmed.match(/^(\d+)m$/);
   if (shorthandMatch) {
     return parseInt(shorthandMatch[1]!, 10);
   }
 
-  // Handle "Xh" shorthand (e.g., "1h", "4h")
   const hourShorthandMatch = trimmed.match(/^(\d+)h$/);
   if (hourShorthandMatch) {
     return parseInt(hourShorthandMatch[1]!, 10) * 60;
   }
 
-  // Handle "Xd" shorthand (e.g., "1d")
   const dayShorthandMatch = trimmed.match(/^(\d+)d$/);
   if (dayShorthandMatch) {
     return parseInt(dayShorthandMatch[1]!, 10) * 1440;
   }
 
-  // Handle full INTERVAL syntax (e.g., "15 minutes", "1 hour", "4 hours", "1 day")
   const intervalMatch = trimmed.match(
     /^(\d+)\s*(minute|minutes|min|hour|hours|hr|hrs|day|days|d)$/,
   );
@@ -41,7 +37,6 @@ export function parseIntervalToMinutes(interval: string): number {
     return value; // minutes
   }
 
-  // Fallback: try to extract any number and assume minutes
   const numberMatch = trimmed.match(/^(\d+)$/);
   if (numberMatch) {
     return parseInt(numberMatch[1]!, 10);
@@ -51,10 +46,6 @@ export function parseIntervalToMinutes(interval: string): number {
     `Unable to parse interval: "${interval}". Expected format like '15 minutes', '1h', or '15m'.`,
   );
 }
-
-// ---------------------------------------------------------------------------
-// Sensor raw query builder
-// ---------------------------------------------------------------------------
 
 export function buildSensorRawQuery(
   knex: Knex,
@@ -86,10 +77,6 @@ export function buildSensorRawQuery(
     .orderBy("bucket", "DESC")
     .limit(limit + 1);
 }
-
-// ---------------------------------------------------------------------------
-// Output raw query builder
-// ---------------------------------------------------------------------------
 
 export function buildOutputRawQuery(
   knex: Knex,

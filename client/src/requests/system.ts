@@ -38,7 +38,6 @@ export async function pingAsync(): Promise<boolean> {
       method: "GET",
       headers: {},
       mode: "cors",
-      // credentials: "include",
     });
     return response.ok;
   } catch {

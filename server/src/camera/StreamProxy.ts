@@ -6,11 +6,8 @@ export interface StreamProxyOptions {
   logger: winston.Logger;
   upstreamUrl: string;
   upstreamHeaders: () => Record<string, string>;
-  /** Initial reconnect delay for upstream */
   upstreamInitialReconnectDelayMs?: number;
-  /** Maximum reconnect delay for upstream */
   upstreamMaxReconnectDelayMs?: number;
-  /** Fetch timeout for upstream connection */
   upstreamFetchTimeoutMs?: number;
 }
 
@@ -29,12 +26,10 @@ export class StreamProxy {
   constructor(options: StreamProxyOptions) {
     this.#logger = options.logger;
 
-    // Create frame buffer
     this.#frameBuffer = new FrameBuffer({
       logger: this.#logger,
     });
 
-    // Create upstream connection
     this.#upstreamConnection = new UpstreamConnection({
       logger: this.#logger,
       url: options.upstreamUrl,
@@ -46,15 +41,12 @@ export class StreamProxy {
     });
   }
 
-  /**
-   * Starts the proxy - connects to upstream
-   */
+  /** Returns whether the upstream connected. A failed attempt is retried in the background. */
   async startAsync(): Promise<boolean> {
     this.#logger.info("StreamProxy: starting");
     this.#logger.info(`StreamProxy: frame buffer created`);
 
     try {
-      // Connect to upstream camera server
       this.#logger.info("StreamProxy: connecting to upstream...");
       const connected = await this.#upstreamConnection.connectAsync();
       if (!connected) {
@@ -77,14 +69,10 @@ export class StreamProxy {
     }
   }
 
-  /**
-   * Stops the proxy - disconnects from upstream
-   */
   async stopAsync(): Promise<void> {
     this.#logger.info("StreamProxy: stopping");
 
     try {
-      // Disconnect upstream
       this.#upstreamConnection.disconnect();
 
       this.#logger.info("StreamProxy: stopped");
@@ -93,9 +81,6 @@ export class StreamProxy {
     }
   }
 
-  /**
-   * Forces a reconnection to the upstream server
-   */
   async reconnectAsync(): Promise<boolean> {
     this.#logger.info("StreamProxy: reconnecting to upstream");
 
@@ -103,9 +88,6 @@ export class StreamProxy {
     return this.#upstreamConnection.connectAsync();
   }
 
-  /**
-   * Gets the current status of the proxy
-   */
   getStatus(): StreamProxyStatus {
     return {
       upstream: this.#upstreamConnection.getState(),
@@ -115,23 +97,16 @@ export class StreamProxy {
     };
   }
 
-  /**
-   * Gets the frame buffer (for testing or advanced usage)
-   */
+  /** Exposed for tests. */
   getFrameBuffer(): FrameBuffer {
     return this.#frameBuffer;
   }
 
-  /**
-   * Gets the upstream connection (for testing or advanced usage)
-   */
+  /** Exposed for tests. */
   getUpstreamConnection(): UpstreamConnection {
     return this.#upstreamConnection;
   }
 
-  /**
-   * Cleans up resources
-   */
   [Symbol.asyncDispose](): Promise<void> {
     return this.stopAsync();
   }

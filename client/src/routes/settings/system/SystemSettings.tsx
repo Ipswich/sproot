@@ -41,7 +41,6 @@ export default function SystemSettings() {
       >
         <Stack justify="center" style={{ textAlign: "center" }}>
           <h2>Server is offline</h2>
-          {/* <br/> */}
           <Group justify="center">
             <Loader color="teal" type="bars" />
           </Group>

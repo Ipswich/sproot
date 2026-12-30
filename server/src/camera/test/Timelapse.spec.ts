@@ -45,7 +45,6 @@ describe("Timelapse.ts tests", function () {
   afterEach(function () {
     clock.restore();
 
-    // Clean up temp directory
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
 

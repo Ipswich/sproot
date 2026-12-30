@@ -15,7 +15,6 @@ export default function HomeRouter() {
   }
 
   if (Object.keys(readingTypes || {}).length > 0) {
-    // Navigate to the first available reading type
     const firstReadingType = Object.keys(readingTypes)[0];
     return <Navigate to={`/sensor-data/${firstReadingType}`} replace />;
   }
@@ -24,6 +23,5 @@ export default function HomeRouter() {
     return <Navigate to="/output-states" replace />;
   }
 
-  // Final fallback - sensor settings
   return <Navigate to="/settings/sensors" replace />;
 }

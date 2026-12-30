@@ -228,7 +228,6 @@ describe("API Tests", function () {
 
     describe("PATCH", () => {
       it("should return 200 and update the journal", async () => {
-        // include required fields per OpenAPI schema
         const getResp = await request(server).get(`/api/v2/journals/${journalId}`).expect(200);
         const existing = getResp.body.content.data[0].journal || getResp.body.content.data[0];
         const response = await request(server)
@@ -398,7 +397,6 @@ describe("API Tests", function () {
     let entryId: number;
 
     before(async () => {
-      // create a journal to hold entries (satisfy OpenAPI schema)
       const resp = await request(server)
         .post("/api/v2/journals")
         .send({ title: "Entries Journal", archived: false })
@@ -524,7 +522,6 @@ describe("API Tests", function () {
         let entryTagId: number;
 
         it("should create an entry tag and apply it to an entry", async () => {
-          // create a tag for entries
           const tagResp = await request(server)
             .post("/api/v2/tags/entries")
             .send({ name: "API Entry Tag", color: "#654321" })
@@ -538,7 +535,6 @@ describe("API Tests", function () {
             color: "#654321",
           });
 
-          // create an entry to tag
           const eResp = await request(server)
             .post(`/api/v2/journals/${journalId}/entries`)
             .send({ content: "Entry to Tag", title: "Tagged Entry" })
@@ -549,7 +545,6 @@ describe("API Tests", function () {
           assert.equal(eResp.body.content.data.title, "Tagged Entry");
           assert.equal(eResp.body.content.data.content, "Entry to Tag");
 
-          // add the tag to the entry
           const tagAddResponse = await request(server)
             .put(`/api/v2/entries/${localEntryId}/tags`)
             .send({ tagId: String(entryTagId) })
@@ -560,7 +555,6 @@ describe("API Tests", function () {
             `Tag with ID ${entryTagId} successfully added to Journal Entry with ID ${localEntryId}.`,
           );
 
-          // verify tag present on entry
           const getResp = await request(server).get(`/api/v2/entries/${localEntryId}`).expect(200);
           validateMiddlewareValues(getResp);
           const row = getResp.body.content.data[0];

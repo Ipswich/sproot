@@ -42,7 +42,6 @@ class PCA9685 extends MultiOutputBase<Pca9685Driver> {
   }
 
   async createOutputAsync(output: SDBOutput): Promise<OutputBase | undefined> {
-    //Create new PCA9685 if one doesn't exist for this address.
     if (!this.boardRecord[output.address]) {
       this.boardRecord[output.address] = new Pca9685Driver(
         {
@@ -58,7 +57,7 @@ class PCA9685 extends MultiOutputBase<Pca9685Driver> {
 
     const pca9685Driver = this.boardRecord[output.address];
     this.outputs[output.id] = await PCA9685Output.createInstanceAsync(
-      pca9685Driver as Pca9685Driver, // Type assertion to ensure pca9685Driver is not undefined
+      pca9685Driver as Pca9685Driver,
       output,
       this.eventBus,
       this.outputsRepository,

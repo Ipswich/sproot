@@ -128,30 +128,24 @@ class CpuMonitor {
     return sum / this.#usageHistory.length;
   }
 
+  /**
+   * CPU time of this process since it started, in milliseconds. `total` is what all cores had to
+   * give, and `idle` the part this process did not use.
+   */
   #getCpuTimes() {
-    // Get CPU usage for just this process and its children
-    // process.cpuUsage() returns user/system microseconds for this process
-    // We need to convert to milliseconds and estimate percent usage
-
     const cpuUsage = process.cpuUsage();
     const userMs = cpuUsage.user / 1000;
     const systemMs = cpuUsage.system / 1000;
     const totalProcessMs = userMs + systemMs;
 
-    // Get elapsed time since process started
     const uptimeMs = process.uptime() * 1000;
 
-    // Get number of CPUs
     const numCpus = os.cpus().length;
 
-    // Total available CPU time (ms) for all cores
     const totalAvailableMs = uptimeMs * numCpus;
 
-    // Usage percent for this process and its children
     const usagePercent = totalAvailableMs > 0 ? (totalProcessMs / totalAvailableMs) * 100 : 0;
 
-    // For compatibility with previous code, return "idle" and "total"
-    // Here, "idle" is the unused portion, "total" is totalAvailableMs
     return {
       idle: totalAvailableMs - totalProcessMs,
       total: totalAvailableMs,

@@ -24,7 +24,10 @@ export async function purgeNotificationEpisodesAsync(
   return deleted;
 }
 
-/** Deletes deliveries older than `NOTIFICATION_DELIVERY_RETENTION` that are no longer pending and whose episode has ended. */
+/**
+ * Deletes deliveries older than `NOTIFICATION_DELIVERY_RETENTION` that are no longer pending and
+ * whose episode has ended.
+ */
 export async function purgeNotificationDeliveriesAsync(
   deliveries: INotificationDeliveriesRepository,
   logger: winston.Logger,

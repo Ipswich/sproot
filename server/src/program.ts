@@ -356,7 +356,7 @@ export async function gracefulHaltAsync(
     if (afterHalt) {
       await afterHalt();
     }
-    // Give everything a hot sec to finish whatever it's up to - call backs really mess with just calling process.exit.
+    // Callbacks still in progress get a moment to finish before the process exits.
     setTimeout(() => {
       logger.info("Done! See you next time!");
       process.exit(0);

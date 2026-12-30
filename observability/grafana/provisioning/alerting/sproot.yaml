@@ -2,8 +2,7 @@
 # missing series means healthy. The disk rule compares in its threshold instead, so that a full disk,
 # with a free ratio of 0, still alerts. A counter's series starts at its first event, which increase()
 # does not count, so the queries for failures add the value of a series that is new in the window.
-# The queries read the Prometheus datasource with the uid
-# below.
+# The queries read the Prometheus datasource with the uid below.
 apiVersion: 1
 
 groups:

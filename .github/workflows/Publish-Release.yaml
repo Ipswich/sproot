@@ -45,7 +45,6 @@ jobs:
             exit 1
           fi
 
-          # Ensure the tag's commit is contained in origin/main
           git fetch origin main
           SHA=$(git rev-parse "${TAG}")
           if git branch -r --contains "$SHA" | grep -q "origin/main"; then

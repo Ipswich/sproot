@@ -32,9 +32,6 @@ function isPinnedModel(model: string): boolean {
 
 /**
  * Possible statusCodes: 200, 404
- * @param request
- * @param response
- * @returns
  */
 export function get(request: Request, response: Response): SuccessResponse | ErrorResponse {
   const sensorList = request.app.get(DI_KEYS.SensorList) as SensorList;
@@ -76,9 +73,6 @@ export function get(request: Request, response: Response): SuccessResponse | Err
 
 /**
  * Possible statusCodes: 201, 400, 503
- * @param request
- * @param response
- * @returns
  */
 export async function addAsync(
   request: Request,
@@ -167,9 +161,6 @@ export async function addAsync(
 
 /**
  * Possible statusCodes: 200, 400, 404, 503
- * @param request
- * @param response
- * @returns
  **/
 export async function updateAsync(
   request: Request,
@@ -286,9 +277,6 @@ export async function updateAsync(
 
 /**
  * Possible statusCodes: 200, 400, 404, 503
- * @param request
- * @param response
- * @returns
  */
 export async function deleteAsync(
   request: Request,

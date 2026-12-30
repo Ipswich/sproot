@@ -23,12 +23,10 @@ export const AUTOMATION_STATE_CHANGE_SPAN = "automation.state.change";
 export const AUTOMATION_CONDITION_EVENT = "automation.condition";
 export const AUTOMATION_OUTPUT_ACTION_SPAN = "automation.output_action";
 
-/** Span name of one event bus handler handling an event. */
 export function eventHandlerSpanName(eventType: string): string {
   return `event ${eventType}`;
 }
 
-/** Span name of one run of a cron job. */
 export function cronRunSpanName(job: string): string {
   return `cron ${job}`;
 }

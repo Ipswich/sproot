@@ -8,7 +8,6 @@ interface SettingsAccordionItemProps {
   children: ReactNode;
 }
 
-/** One of the collapsible sections of the system settings. */
 export default function SettingsAccordionItem({
   value,
   title,

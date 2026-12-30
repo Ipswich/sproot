@@ -44,7 +44,6 @@ describe("BackupHandlers.ts", () => {
 
   describe("systemBackupDownloadHandlerAsync", () => {
     it("should return a 200 and stream the backup file when it exists", async () => {
-      // Setup: Create a temporary backup file
       const tempDir = path.join(
         tmpdir(),
         `test-backup-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
@@ -99,7 +98,6 @@ describe("BackupHandlers.ts", () => {
         ),
       );
 
-      // Cleanup
       fs.unlinkSync(tempFilePath);
       fs.rmdirSync(tempDir);
       sinon.restore();
@@ -392,7 +390,6 @@ describe("BackupHandlers.ts", () => {
         params: { fileName: "test-backup-file.sproot" },
         app: {
           get: (_dependency: string) => {
-            // return an async function that accepts a function to run (graceful halt)
             return async (_fn: () => Promise<void>) => {
               return Promise.reject();
             };

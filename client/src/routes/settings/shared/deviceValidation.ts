@@ -5,7 +5,6 @@ export const deviceValidation = {
   model: (value: string) => (value ? null : "Choose a model"),
 };
 
-/** Checks the address of a device's hardware. */
 export function validateAddress(value: string) {
   return value && value.length <= 64
     ? null

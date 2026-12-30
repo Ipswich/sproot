@@ -79,9 +79,9 @@ class TimelapseStorage {
   }
 
   /**
-   * Removes each day whose last image is past the retention period or that never got one, then the
-   * oldest days until the rest fit the size limit. The newest day is only trimmed, oldest image first, when it is over the
-   * size limit by itself.
+   * Removes each day whose last image is past the retention period, each earlier day without images,
+   * and then the oldest days until the rest fit the size limit. The size limit never removes the
+   * newest day, only its oldest images.
    */
   async applyRetentionAsync(
     maxSizeMB: number,

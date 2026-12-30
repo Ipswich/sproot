@@ -7,13 +7,9 @@ export interface UpstreamConnectionOptions {
   url: string;
   headers: () => Record<string, string>;
   frameBuffer: FrameBuffer;
-  /** Timeout for initial fetch in milliseconds */
   fetchTimeoutMs?: number;
-  /** Initial reconnection delay in milliseconds */
   initialReconnectDelayMs?: number;
-  /** Maximum reconnection delay in milliseconds */
   maxReconnectDelayMs?: number;
-  /** Interval between health checks in milliseconds */
   healthCheckIntervalMs?: number;
   /** Maximum allowed time without upstream data before reconnecting */
   staleStreamThresholdMs?: number;
@@ -59,15 +55,13 @@ export class UpstreamConnection {
   }
 
   /**
-   * Gets the current reconnect attempt count (0 = never connected, 1 = first attempt, 2+ = retry)
+   * Attempts since the last successful connection: 0 before the first, 1 for the first, and 2 or
+   * more for retries.
    */
   getReconnectAttemptCount(): number {
     return this.#reconnectAttempt;
   }
 
-  /**
-   * Gets the current connection state
-   */
   getState(): UpstreamConnectionState {
     if (this.#connecting) {
       return { status: "connecting", attempt: this.#reconnectAttempt };
@@ -84,7 +78,8 @@ export class UpstreamConnection {
   }
 
   /**
-   * Starts the upstream connection
+   * Connects, replacing a connection that is already open. Returns false when it fails, which
+   * schedules another attempt, or when an attempt is already in progress.
    */
   async connectAsync(): Promise<boolean> {
     if (this.#connecting) {
@@ -134,7 +129,6 @@ export class UpstreamConnection {
 
       this.#logger.info("UpstreamConnection: successfully connected to camera server");
 
-      // Set up the new readable stream
       this.#controller = newController;
       this.#disconnectReason = undefined;
       try {
@@ -149,11 +143,9 @@ export class UpstreamConnection {
         throw e;
       }
 
-      // Wire up the stream to frame buffer's pass through
       this.#readableStream.pipe(this.#frameBuffer.getStream(), { end: false });
       this.#lastDataReceivedAt = Date.now();
 
-      // Add abort listener for cleanup
       this.#connectionAbortListener = () => {
         this.#logger.info("UpstreamConnection: connection aborted");
         this.#readableStream?.unpipe(this.#frameBuffer.getStream());
@@ -162,10 +154,8 @@ export class UpstreamConnection {
       };
       this.#controller.signal.addEventListener("abort", this.#connectionAbortListener);
 
-      // Set up health monitoring
       this.#scheduleHealthCheck();
 
-      // Handle stream end and errors
       this.#readableStream
         .on("data", () => {
           this.#lastDataReceivedAt = Date.now();
@@ -199,7 +189,8 @@ export class UpstreamConnection {
   }
 
   /**
-   * Schedules periodic health checks for upstream data flow
+   * Checks regularly that data is still arriving, and reconnects when none has for
+   * `staleStreamThresholdMs`.
    */
   #scheduleHealthCheck(): void {
     if (this.#healthCheckTimeout) {
@@ -258,18 +249,14 @@ export class UpstreamConnection {
     }, delay);
   }
 
-  /**
-   * Calculates reconnection delay with exponential backoff
-   */
+  /** Exponential backoff with 10% jitter, kept between the initial and maximum delays. */
   #calculateReconnectDelay(): number {
     const minDelay = this.#initialReconnectDelayMs;
     const maxDelay = this.#maxReconnectDelayMs;
 
-    // Exponential backoff: minDelay * 2^attempt
     let delay = minDelay * Math.pow(2, this.#reconnectAttempt);
     delay = Math.min(delay, maxDelay);
 
-    // Add 10% jitter
     const jitter = delay * 0.1;
     delay += (Math.random() - 0.5) * 2 * jitter;
 
@@ -315,7 +302,6 @@ export class UpstreamConnection {
     this.#shouldReconnect = false;
     this.#disconnectReason = "explicit disconnect";
 
-    // Clear any pending reconnect timer immediately.
     if (this.#reconnectTimeout) {
       clearTimeout(this.#reconnectTimeout);
       this.#reconnectTimeout = null;

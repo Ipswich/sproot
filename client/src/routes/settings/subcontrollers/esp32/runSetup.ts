@@ -189,7 +189,10 @@ export async function runSetupAsync(
   }
 }
 
-/** Clears the device's saved Wi-Fi credentials, key and hotspot password; the device restarts into its open setup hotspot. */
+/**
+ * Clears the device's saved Wi-Fi credentials, key and hotspot password; the device restarts into
+ * its open setup hotspot.
+ */
 export async function resetDeviceAsync(
   port: WebSerialPort,
   onLog: (line: string) => void,

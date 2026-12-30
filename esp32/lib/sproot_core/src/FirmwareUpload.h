@@ -8,7 +8,6 @@ class Sha256Hasher
 {
 public:
   virtual ~Sha256Hasher() {}
-  /** Starts a new digest. */
   virtual void reset() = 0;
   virtual void add(const uint8_t *data, size_t length) = 0;
   /** Writes the digest as 64 hex characters followed by a terminating null. */

@@ -37,7 +37,6 @@ export const supportedOutputModelsQuery = queryOptions({
   queryFn: () => getSupportedOutputModelsAsync(),
 });
 
-/** The settings of an output that can be saved. */
 export type OutputSettingValues = Pick<
   IOutputBase,
   | "name"

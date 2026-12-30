@@ -68,7 +68,6 @@ class ESP32_PCA9685 extends MultiOutputBase {
       return undefined;
     }
 
-    //Create new PCA9685 if one doesn't exist for this address.
     if (!this.usedPins[output.subcontrollerId]) {
       this.usedPins[output.subcontrollerId] = {};
     }

@@ -9,7 +9,10 @@ type SDBSubcontroller = {
   pendingDeviceKey: string | null;
   /** The password of the device's setup hotspot. */
   hotspotPassword: string | null;
-  /** A hotspot password sent to the device during adoption, which replaces `hotspotPassword` once the device accepts it. */
+  /**
+   * A hotspot password sent to the device during adoption, which replaces `hotspotPassword` once
+   * the device accepts it.
+   */
   pendingHotspotPassword: string | null;
 };
 
