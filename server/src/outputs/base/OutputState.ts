@@ -3,7 +3,7 @@ import { SDBOutputState } from "@sproot/common/database/SDBOutputState";
 import { IOutputState, ControlMode, OutputPowerValues } from "@sproot/common/outputs/IOutputBase";
 
 export class OutputState implements IOutputState {
-  /** The value last sent to the device, or null when it is unknown. */
+  /** The value last sent to or reported by the device, or null when it is unknown. */
   lastValue: number | null;
   manual: SDBOutputState;
   automatic: SDBOutputState;
