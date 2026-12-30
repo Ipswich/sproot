@@ -192,17 +192,18 @@ describe("SensorList.ts tests", function () {
         error: sinon.spy(),
         startTimer: () => ({ done: () => {} }) as winston.Profiler,
       };
+      const esp32Connections = sinon.createStubInstance(ESP32ConnectionRegistry);
       const sensorList = await SensorList.createInstanceAsync(
         new MemoryEventBus(logger as unknown as winston.Logger),
         mockSensorsRepo,
         mockSubcontrollersRepo,
-        sinon.createStubInstance(ESP32ConnectionRegistry),
+        esp32Connections,
         5,
         5,
         5,
         logger as unknown as winston.Logger,
       );
-      return { sensorList, getAllAsyncStub, logger };
+      return { sensorList, getAllAsyncStub, esp32Connections, logger };
     }
 
     it("applies a change saved while an update is running", async function () {
@@ -254,8 +255,48 @@ describe("SensorList.ts tests", function () {
 
       assert.isTrue(logger.error.calledOnceWith("Could not replace sensor"));
       assert.strictEqual(sensorList.sensors["1"], original);
-      assert.equal(original.pin, "0");
       assert.equal(sensorList.sensors["2"]!.name, "renamed");
+    });
+
+    for (const [field, change] of [
+      ["pin", { pin: "2" }],
+      ["address", { address: "0x49" }],
+    ] as const) {
+      it(`reads the new device when the ${field} changes`, async function () {
+        const { sensorList, getAllAsyncStub } = await createListAsync([sensor]);
+        await using _sensorList = sensorList;
+        const read = sinon.stub(Ads1115Device, "getRawReadingAsync").resolves(15000);
+        const original = sensorList.sensors["1"]!;
+        const dispose = sinon.spy(original, Symbol.asyncDispose);
+        const changed = { ...sensor, ...change };
+
+        getAllAsyncStub.resolves([changed]);
+        await sensorList.regenerateAsync();
+        await sensorList.sensors["1"]!.takeReadingAsync();
+
+        assert.isTrue(dispose.calledOnce);
+        assert.notStrictEqual(sensorList.sensors["1"], original);
+        assert.deepEqual(read.firstCall.args.slice(0, 2), [changed.pin, Number(changed.address)]);
+        assert.equal(sensorList.sensors["1"]!.lowCalibrationPoint, 14000);
+      });
+    }
+
+    it("reads through the new subcontroller when it changes", async function () {
+      sinon
+        .stub(mockSubcontrollersRepo, "getAllAsync")
+        .resolves([
+          { id: 7, name: "shed", hostName: "shed.local" } as SDBSubcontroller,
+          { id: 8, name: "barn", hostName: "barn.local" } as SDBSubcontroller,
+        ]);
+      const hosted = { ...sensor, model: Models.ESP32_ADS1115, subcontrollerId: 7 };
+      const { sensorList, getAllAsyncStub, esp32Connections } = await createListAsync([hosted]);
+      await using _sensorList = sensorList;
+
+      getAllAsyncStub.resolves([{ ...hosted, subcontrollerId: 8 }]);
+      await sensorList.regenerateAsync();
+      await sensorList.sensors["1"]!.takeReadingAsync();
+
+      assert.equal(esp32Connections.requestAsync.firstCall.args[0], 8);
     });
 
     it("recalibrates from changed calibration points", async function () {

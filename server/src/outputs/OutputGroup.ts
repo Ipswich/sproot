@@ -84,6 +84,11 @@ export class OutputGroup extends OutputBase {
     return super.setStateAsync(this.state.get());
   }
 
+  /** Removes an output that is being replaced, without adjusting the group's value to the remaining outputs. */
+  detachOutput(outputId: number): void {
+    delete this.outputs[outputId];
+  }
+
   updateShouldBePwmAsync(): void {
     this.isPwm = this.#shouldPwmBeEnabled();
   }

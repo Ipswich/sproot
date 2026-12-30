@@ -155,49 +155,44 @@ class SensorList {
     const sensorsFromDatabase = await this.#sensorsRepository.getAllAsync();
     const subcontrollersFromDatabase = await this.#subcontrollersRepository.getAllAsync();
 
-    const promises = [];
-    for (const sensor of sensorsFromDatabase) {
-      // A sensor's class follows its model, so a changed model needs a new instance.
-      const existingSensor = this.#sensors[sensor.id];
-      if (existingSensor && existingSensor.model !== sensor.model) {
-        try {
-          await this.#disposeSensorAsync(existingSensor);
-        } catch (err) {
-          this.#logger.error("Could not replace sensor", { ...existingSensor.logFields, err });
-          continue;
-        }
+    for (const sensor of Object.values(this.#sensors)) {
+      const saved = sensorsFromDatabase.find((row) => row.id === sensor.id);
+      if (saved && !this.#needsReplacement(sensor, saved)) {
+        continue;
       }
-
-      const currentSensor = this.#sensors[sensor.id];
-      if (currentSensor) {
-        this.#applyChanges(currentSensor, sensor, subcontrollersFromDatabase);
-      } else {
-        this.#logger.info(`Creating sensor {model: ${sensor.model}, id: ${sensor.id}}`);
-        promises.push(
-          this.#createSensorAsync(sensor).catch((err) =>
-            this.#logger.error("Could not build sensor", { ...sensorLogFields(sensor), err }),
-          ),
-        );
+      this.#logger.info(
+        `${saved ? "Replacing" : "Deleting"} sensor {model: ${sensor.model}, id: ${sensor.id}}`,
+      );
+      try {
+        await this.#disposeSensorAsync(sensor);
+      } catch (err) {
+        this.#logger.error(saved ? "Could not replace sensor" : "Could not delete sensor", {
+          ...sensor.logFields,
+          err,
+        });
       }
     }
-    await Promise.allSettled(promises);
 
-    const sensorIdsFromDatabase = sensorsFromDatabase.map((sensor) => sensor.id.toString());
-    for (const key in this.#sensors) {
-      if (!sensorIdsFromDatabase.includes(key)) {
-        try {
-          this.#logger.info(
-            `Deleting sensor {model: ${this.#sensors[key]?.model}, id: ${this.#sensors[key]?.id}}`,
-          );
-          await this.#disposeSensorAsync(this.#sensors[key]!);
-        } catch (err) {
-          this.#logger.error("Could not delete sensor", {
-            ...this.#sensors[key]?.logFields,
-            err,
-          });
-        }
+    const newSensors: SDBSensor[] = [];
+    for (const saved of sensorsFromDatabase) {
+      const sensor = this.#sensors[saved.id];
+      if (!sensor) {
+        newSensors.push(saved);
+      } else if (!this.#needsReplacement(sensor, saved)) {
+        this.#applyChanges(sensor, saved, subcontrollersFromDatabase);
       }
     }
+
+    await Promise.all(
+      newSensors.map(async (saved) => {
+        this.#logger.info(`Creating sensor {model: ${saved.model}, id: ${saved.id}}`);
+        try {
+          await this.#createSensorAsync(saved);
+        } catch (err) {
+          this.#logger.error("Could not build sensor", { ...sensorLogFields(saved), err });
+        }
+      }),
+    );
 
     profiler.done({
       message: "SensorList regenerate time",
@@ -205,13 +200,18 @@ class SensorList {
     });
   }
 
+  /** An instance reads one device, so a change to what identifies the device needs a new instance. */
+  #needsReplacement(sensor: SensorBase, saved: SDBSensor): boolean {
+    return (
+      sensor.model !== saved.model ||
+      sensor.address != saved.address ||
+      sensor.pin != saved.pin ||
+      sensor.subcontrollerId != saved.subcontrollerId
+    );
+  }
+
   #applyChanges(sensor: SensorBase, saved: SDBSensor, subcontrollers: SDBSubcontroller[]): void {
     const changeList: string[] = [];
-
-    if (sensor.subcontrollerId != saved.subcontrollerId) {
-      changeList.push("Subcontroller");
-      sensor.subcontrollerId = saved.subcontrollerId;
-    }
 
     if (
       sensor instanceof ESP32_BME280 ||
@@ -238,11 +238,6 @@ class SensorList {
     if (sensor.color != saved.color) {
       changeList.push("Color");
       sensor.updateColor(saved.color);
-    }
-
-    if (sensor.pin != saved.pin) {
-      changeList.push("Pin");
-      sensor.pin = saved.pin;
     }
 
     if (sensor.deviceZoneId != saved.deviceZoneId) {

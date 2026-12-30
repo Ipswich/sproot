@@ -15,6 +15,7 @@ import { IEventBus } from "../eventbus/IEventBus";
 
 /** A power change waits for a read in progress on the same outlet, so this also limits that wait. */
 const POWER_READ_TIMEOUT_MS = 800;
+const POWER_CHANGE_TIMEOUT_MS = 800;
 
 class TPLinkSmartPlugs extends MultiOutputBase<string[]> {
   readonly plugRegistry = new PlugRegistry();
@@ -290,7 +291,9 @@ class TPLinkPlug extends OutputBase {
       while (!result && retryCount < 3) {
         try {
           retryCount++;
-          result = await this.tplinkPlug!.setPowerState(targetState, { timeout: 800 });
+          result = await this.tplinkPlug!.setPowerState(targetState, {
+            timeout: POWER_CHANGE_TIMEOUT_MS,
+          });
         } catch (error) {
           this.logger.error("Error setting power state for TPLink Smart Plug. Retrying...", {
             ...this.logFields,
@@ -356,6 +359,23 @@ class TPLinkPlug extends OutputBase {
         this.logFields,
       );
       this.#failedPowerReads = 0;
+    }
+  }
+
+  /** Disposal turns off only an automatic plug. A manual one is turned off here, since Sproot stops controlling it. */
+  override async turnOffBeforeMoveAsync(): Promise<void> {
+    if (!this.tplinkPlug || this.controlMode === ControlMode.automatic) {
+      return;
+    }
+    this.tplinkPlug.removeAllListeners("power-on");
+    this.tplinkPlug.removeAllListeners("power-off");
+    try {
+      await this.tplinkPlug.setPowerState(false, { timeout: POWER_CHANGE_TIMEOUT_MS });
+    } catch (err) {
+      this.logger.error("Could not turn off the TPLink Smart Plug that the output moved from", {
+        ...this.logFields,
+        err,
+      });
     }
   }
 

@@ -31,13 +31,13 @@ export function sensorLogFields(
 export abstract class SensorBase implements ISensorBase, AsyncDisposable {
   readonly id: number;
   readonly model: keyof typeof Models;
-  subcontrollerId: number | null = null;
+  readonly subcontrollerId: number | null = null;
   readonly address: string | null;
   name: string;
   lastReading: Record<ReadingType, string | undefined>;
   lastReadingTime: Date | null;
   color: string;
-  pin: string | null = null;
+  readonly pin: string | null = null;
   deviceZoneId: number | null = null;
   lowCalibrationPoint: number | null = null;
   highCalibrationPoint: number | null = null;
