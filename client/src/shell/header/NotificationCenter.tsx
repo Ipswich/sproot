@@ -48,22 +48,19 @@ export default function NotificationCenter() {
 
   const activeNotifications = activeNotificationsQuery.data;
 
-  useEffect(() => {
-    const nextNotificationStates = syncNotificationStates(
-      notificationStates,
-      activeNotificationsQuery.isSuccess
-        ? (activeNotifications?.notifications ?? [])
-        : undefined,
+  const loadedNotifications = activeNotifications?.notifications;
+  const [syncedNotifications, setSyncedNotifications] =
+    useState<IActiveNotification[]>();
+  if (loadedNotifications !== syncedNotifications) {
+    setSyncedNotifications(loadedNotifications);
+    setNotificationStates(
+      pruneNotificationStates(notificationStates, loadedNotifications),
     );
+  }
 
-    if (nextNotificationStates !== notificationStates) {
-      setNotificationStates(nextNotificationStates);
-    }
-  }, [
-    activeNotifications?.notifications,
-    activeNotificationsQuery.isSuccess,
-    notificationStates,
-  ]);
+  useEffect(() => {
+    persistNotificationStates(notificationStates);
+  }, [notificationStates]);
 
   const { activeItems, readItems } = useMemo(() => {
     const notificationItems = activeNotifications?.notifications ?? [];
@@ -96,16 +93,15 @@ export default function NotificationCenter() {
     state: Exclude<NotificationDisplayState, "active">,
   ) {
     const notificationKey = getNotificationStateKey(notification);
-    const nextNotificationStates = syncNotificationStates({
-      ...notificationStates,
-      [notificationKey]: {
-        state,
-        expiresAt: Date.now() + NOTIFICATION_STATE_TTL_MS,
-      },
-    });
-
-    setNotificationStates(nextNotificationStates);
-    persistNotificationStates(nextNotificationStates);
+    setNotificationStates(
+      pruneNotificationStates({
+        ...notificationStates,
+        [notificationKey]: {
+          state,
+          expiresAt: Date.now() + NOTIFICATION_STATE_TTL_MS,
+        },
+      }),
+    );
   }
 
   return (
@@ -358,7 +354,7 @@ function loadNotificationStates(): StoredNotificationStateMap {
     }
 
     const parsedValue = JSON.parse(storedValue) as StoredNotificationStateMap;
-    return syncNotificationStates(parsedValue);
+    return pruneNotificationStates(parsedValue);
   } catch {
     return {};
   }
@@ -371,18 +367,26 @@ function persistNotificationStates(
     return;
   }
 
-  window.localStorage.setItem(
-    NOTIFICATION_STATE_STORAGE_KEY,
-    JSON.stringify(notificationStates),
-  );
+  try {
+    window.localStorage.setItem(
+      NOTIFICATION_STATE_STORAGE_KEY,
+      JSON.stringify(notificationStates),
+    );
+  } catch {
+    // Storage is full or blocked, so the states last until the page is closed.
+  }
 }
 
-function syncNotificationStates(
+/**
+ * Drops the states that have expired or, once the active notifications are given, belong to none of them.
+ * Returns the same object when there is nothing to drop. The header shows two of these components, and one that has
+ * nothing to drop must not store its states over those of the other.
+ */
+function pruneNotificationStates(
   notificationStates: StoredNotificationStateMap,
   activeNotifications?: IActiveNotification[],
 ): StoredNotificationStateMap {
   const now = Date.now();
-  let changed = false;
   const activeNotificationKeys = activeNotifications
     ? new Set(
         activeNotifications.map((notification) =>
@@ -391,34 +395,16 @@ function syncNotificationStates(
       )
     : null;
 
-  const nextNotificationStates = Object.fromEntries(
-    Object.entries(notificationStates).filter(
-      ([notificationKey, storedState]) => {
-        const keepEntry =
-          storedState.expiresAt > now &&
-          (activeNotificationKeys === null ||
-            activeNotificationKeys.has(notificationKey));
-
-        if (!keepEntry) {
-          changed = true;
-        }
-        return keepEntry;
-      },
-    ),
+  const entries = Object.entries(notificationStates);
+  const keptEntries = entries.filter(
+    ([notificationKey, storedState]) =>
+      storedState.expiresAt > now &&
+      (activeNotificationKeys === null ||
+        activeNotificationKeys.has(notificationKey)),
   );
-
-  if (!changed) {
-    return notificationStates;
-  }
-
-  if (typeof window !== "undefined") {
-    window.localStorage.setItem(
-      NOTIFICATION_STATE_STORAGE_KEY,
-      JSON.stringify(nextNotificationStates),
-    );
-  }
-
-  return nextNotificationStates;
+  return keptEntries.length === entries.length
+    ? notificationStates
+    : Object.fromEntries(keptEntries);
 }
 
 function getNotificationStateKey(notification: IActiveNotification) {

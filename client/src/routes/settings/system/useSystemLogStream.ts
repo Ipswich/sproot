@@ -75,20 +75,25 @@ export function getLatestLogLabel(latestLogTimestamp: string | null) {
 export function useSystemLogStream(enabled: boolean = true) {
   const [logEntries, setLogEntries] = useState<SystemLogEvent[]>([]);
   const [logConnectionState, setLogConnectionState] =
-    useState<LogConnectionState>("disconnected");
+    useState<LogConnectionState>(enabled ? "connecting" : "disconnected");
   const [logStreamError, setLogStreamError] = useState<string | null>(null);
   const [latestLogTimestamp, setLatestLogTimestamp] = useState<string | null>(
     null,
   );
 
+  const [wasEnabled, setWasEnabled] = useState(enabled);
+  if (enabled !== wasEnabled) {
+    setWasEnabled(enabled);
+    setLogConnectionState(enabled ? "connecting" : "disconnected");
+    if (enabled) {
+      setLogStreamError(null);
+    }
+  }
+
   useEffect(() => {
     if (!enabled) {
-      setLogConnectionState("disconnected");
       return;
     }
-
-    setLogConnectionState("connecting");
-    setLogStreamError(null);
 
     const eventSource = new EventSource(getSystemLogStreamUrl());
 

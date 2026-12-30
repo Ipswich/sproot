@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useState } from "react";
 import { Select, Stack } from "@mantine/core";
 import { useLoaderData } from "react-router-dom";
 import { SDBCameraSettings } from "@sproot/database/SDBCameraSettings";
@@ -11,28 +11,14 @@ export default function LiveView() {
   const { cameraSettings } = useLoaderData() as {
     cameraSettings: SDBCameraSettings[];
   };
-  const [selectedCameraId, setSelectedCameraId] = useState<string | null>(null);
+  const [chosenCameraId, setChosenCameraId] = useState(() =>
+    window.localStorage.getItem(CAMERA_STORAGE_KEY),
+  );
   const hasMultipleCameras = cameraSettings.length > 1;
 
-  useEffect(() => {
-    if (cameraSettings.length === 1) {
-      setSelectedCameraId(cameraSettings[0]!.id.toString());
-      return;
-    }
-
-    const storedCameraId = window.localStorage.getItem(CAMERA_STORAGE_KEY);
-    const defaultCameraId = cameraSettings[0]?.id?.toString() ?? null;
-    const nextCameraId = cameraSettings.some(
-      (camera) => camera.id.toString() === storedCameraId,
-    )
-      ? storedCameraId
-      : defaultCameraId;
-    setSelectedCameraId(nextCameraId);
-  }, [cameraSettings]);
-
-  const selectedCamera = cameraSettings.find(
-    (camera) => camera.id.toString() === selectedCameraId,
-  );
+  const selectedCamera =
+    cameraSettings.find((camera) => camera.id.toString() === chosenCameraId) ??
+    cameraSettings[0];
 
   return (
     <Fragment>
@@ -40,7 +26,7 @@ export default function LiveView() {
         {hasMultipleCameras && (
           <Select
             label="Camera"
-            value={selectedCameraId}
+            value={selectedCamera?.id.toString() ?? null}
             data={cameraSettings.map((camera) => ({
               value: camera.id.toString(),
               label: camera.name,
@@ -50,7 +36,7 @@ export default function LiveView() {
               if (!value) {
                 return;
               }
-              setSelectedCameraId(value);
+              setChosenCameraId(value);
               window.localStorage.setItem(CAMERA_STORAGE_KEY, value);
             }}
           />
