@@ -44,8 +44,9 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
-      - name: Cache PlatformIO toolchains and libraries
-        uses: actions/cache@v6
+      - name: Restore PlatformIO toolchains and libraries
+        id: platformio-cache
+        uses: actions/cache/restore@v6
         with:
           path: |
             ~/.platformio
@@ -55,3 +56,13 @@ jobs:
         run: pip install "platformio==${PLATFORMIO_VERSION}"
       - name: Build firmware
         run: pio run -e esp32doit-devkit-v1
+      # Every branch can restore a cache saved on main. The cache is over 2 GB of the repository's 10 GB limit, so
+      # other branches do not save their own copy.
+      - name: Save PlatformIO toolchains and libraries
+        if: github.ref == 'refs/heads/main' && steps.platformio-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ~/.platformio
+            esp32/.pio/libdeps
+          key: ${{ steps.platformio-cache.outputs.cache-primary-key }}
