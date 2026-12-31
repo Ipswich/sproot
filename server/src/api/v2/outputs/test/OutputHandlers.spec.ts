@@ -6,7 +6,7 @@ import { addAsync, deleteAsync, get, updateAsync } from "../handlers/OutputHandl
 
 import { SDBOutput } from "@sproot/common/database/SDBOutput";
 import sinon from "sinon";
-import { SuccessResponse, ErrorResponse } from "@sproot/api/v2/Responses";
+import { SuccessResponse, ErrorResponse } from "@sproot/common/api/v2/Responses";
 import { OutputBase } from "../../../../outputs/base/OutputBase";
 import { Models } from "@sproot/common/outputs/Models";
 

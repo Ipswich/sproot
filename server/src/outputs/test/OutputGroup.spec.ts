@@ -11,7 +11,7 @@ import { assert } from "chai";
 import * as sinon from "sinon";
 import winston from "winston";
 import { Models } from "@sproot/common/outputs/Models";
-import { SDBOutputState } from "@sproot/database/SDBOutputState";
+import { SDBOutputState } from "@sproot/common/database/SDBOutputState";
 import { ControlMode, OutputPower } from "@sproot/common/outputs/IOutputBase";
 import { MemoryEventBus } from "../../eventbus/MemoryEventBus";
 import { DeviceDataQueryRow } from "@sproot/common/api/v2/QueryTypes";

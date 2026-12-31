@@ -11,7 +11,7 @@ import {
   OUTPUT_ACTION_PRECEDENCE_VALUES,
   OutputActionPrecedence,
 } from "@sproot/common/automation/OutputActionPrecedence";
-import { IOutputBase } from "@sproot/outputs/IOutputBase";
+import { IOutputBase } from "@sproot/common/outputs/IOutputBase";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   addOutputActionAsync,

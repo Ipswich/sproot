@@ -1,4 +1,4 @@
-import { OutputDataQueryRequest } from "../../../../../../common/dist/api/v2/QueryTypes";
+import { OutputDataQueryRequest } from "@sproot/common/api/v2/QueryTypes";
 import { outputDataQueryHandlerAsync } from "../handlers/OutputDataQueryHandler";
 import { testDataQueryHandlerTests } from "../../shared/test/sharedDataQueryHandlerTests";
 

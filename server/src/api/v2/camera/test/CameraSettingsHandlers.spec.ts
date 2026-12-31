@@ -10,7 +10,7 @@ import {
   updateCameraSettingsAsync,
 } from "../handlers/CameraSettingsHandlers";
 import { CameraManager } from "../../../../camera/CameraManager";
-import { SDBCameraSettings } from "@sproot/database/SDBCameraSettings";
+import { SDBCameraSettings } from "@sproot/common/database/SDBCameraSettings";
 import { SettingsService } from "../../../../settings/SettingsService";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
 

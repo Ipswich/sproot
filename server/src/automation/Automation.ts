@@ -1,5 +1,5 @@
-import { AutomationOperator } from "@sproot/automation/IAutomation";
-import { IConditionEvaluations } from "@sproot/automation/IAutomationEventPayload";
+import { AutomationOperator } from "@sproot/common/automation/IAutomation";
+import { IConditionEvaluations } from "@sproot/common/automation/IAutomationEventPayload";
 import { OutputList } from "../outputs/list/OutputList";
 import { SensorList } from "../sensors/list/SensorList";
 import { Conditions } from "./conditions/Conditions";

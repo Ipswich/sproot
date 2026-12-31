@@ -3,7 +3,7 @@ import {
   getLatestImageAsync,
   getLivestreamAsync,
 } from "../../../requests/camera";
-import { SDBCameraSettings } from "@sproot/database/SDBCameraSettings";
+import { SDBCameraSettings } from "@sproot/common/database/SDBCameraSettings";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment } from "react/jsx-runtime";
 import {

@@ -1,7 +1,7 @@
 import { MockSprootDB } from "../../../../test/stubs";
 import { Request, Response } from "express";
 import { ErrorResponse, SuccessResponse } from "@sproot/common/api/v2/Responses";
-import { SDBAutomation } from "@sproot/database/SDBAutomation";
+import { SDBAutomation } from "@sproot/common/database/SDBAutomation";
 import {
   getAsync,
   getByIdAsync,

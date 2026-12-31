@@ -1,7 +1,7 @@
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
 import { OutputList } from "../../../../outputs/list/OutputList";
-import { SuccessResponse, ErrorResponse } from "@sproot/api/v2/Responses";
-import { SDBOutput } from "@sproot/database/SDBOutput";
+import { SuccessResponse, ErrorResponse } from "@sproot/common/api/v2/Responses";
+import { SDBOutput } from "@sproot/common/database/SDBOutput";
 import { Request, Response } from "express";
 import { Models } from "@sproot/common/outputs/Models";
 import { parseDeviceZoneId } from "../../shared/parseDeviceZoneId";

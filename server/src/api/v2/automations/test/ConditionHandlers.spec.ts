@@ -4,8 +4,8 @@ import { ErrorResponse, SuccessResponse } from "@sproot/common/api/v2/Responses"
 
 import { assert } from "chai";
 import sinon from "sinon";
-import { SDBAutomation } from "@sproot/database/SDBAutomation";
-import { SDBSensorCondition } from "@sproot/database/SDBSensorCondition";
+import { SDBAutomation } from "@sproot/common/database/SDBAutomation";
+import { SDBSensorCondition } from "@sproot/common/database/SDBSensorCondition";
 import {
   getAllAsync,
   getOneOfByTypeAsync,
@@ -14,16 +14,16 @@ import {
   updateAsync,
   deleteAsync,
 } from "../handlers/ConditionHandlers";
-import { SDBOutputCondition } from "@sproot/database/SDBOutputCondition";
+import { SDBOutputCondition } from "@sproot/common/database/SDBOutputCondition";
 import { AutomationService } from "../../../../automation/AutomationService";
 import { TimeExpressionResolver } from "../../../../automation/conditions/TimeExpressionResolver";
-import { SDBTimeCondition } from "@sproot/database/SDBTimeCondition";
+import { SDBTimeCondition } from "@sproot/common/database/SDBTimeCondition";
 import { OutputList } from "../../../../outputs/list/OutputList";
 import { SensorList } from "../../../../sensors/list/SensorList";
 
-import { SDBWeekdayCondition } from "@sproot/database/SDBWeekdayCondition";
-import { SDBMonthCondition } from "@sproot/database/SDBMonthCondition";
-import { SDBDateRangeCondition } from "@sproot/database/SDBDateRangeCondition";
+import { SDBWeekdayCondition } from "@sproot/common/database/SDBWeekdayCondition";
+import { SDBMonthCondition } from "@sproot/common/database/SDBMonthCondition";
+import { SDBDateRangeCondition } from "@sproot/common/database/SDBDateRangeCondition";
 import winston from "winston";
 import { MemoryEventBus } from "../../../../eventbus/MemoryEventBus";
 

@@ -1,7 +1,7 @@
 import { Fragment, useState } from "react";
 import { Select, Stack } from "@mantine/core";
 import { useLoaderData } from "react-router-dom";
-import { SDBCameraSettings } from "@sproot/database/SDBCameraSettings";
+import { SDBCameraSettings } from "@sproot/common/database/SDBCameraSettings";
 import ImageOrVideoDisplay from "./components/ImageOrVideoDisplay";
 import TimelapseDetails from "./components/TimelapseDetails";
 

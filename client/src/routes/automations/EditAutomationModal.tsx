@@ -33,7 +33,7 @@ import { outputsQuery } from "../../requests/outputs";
 import {
   AutomationOperator,
   IAutomation,
-} from "@sproot/automation/IAutomation";
+} from "@sproot/common/automation/IAutomation";
 import { Fragment } from "react/jsx-runtime";
 import { useForm } from "@mantine/form";
 import ConditionsTable from "./Conditions/ConditionsTable";

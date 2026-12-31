@@ -1,4 +1,4 @@
-import { IAutomationEventPayload } from "@sproot/automation/IAutomationEventPayload";
+import { IAutomationEventPayload } from "@sproot/common/automation/IAutomationEventPayload";
 
 export class AutomationEvent {
   triggeredAutomations: Map<number, IAutomationEventPayload>;

@@ -19,7 +19,7 @@ import { IconEdit, IconPlus, IconRefresh } from "@tabler/icons-react";
 
 import { getAutomationsAsync } from "../../requests/automations";
 import { outputsQuery } from "../../requests/outputs";
-import { IAutomation } from "@sproot/automation/IAutomation";
+import { IAutomation } from "@sproot/common/automation/IAutomation";
 import SortMenu from "../../components/SortMenu";
 import {
   CREATED_SORT,

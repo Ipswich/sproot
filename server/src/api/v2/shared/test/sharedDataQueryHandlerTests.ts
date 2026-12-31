@@ -1,7 +1,7 @@
 import { Request, Response } from "express";
 import { assert } from "chai";
 import sinon from "sinon";
-import { SuccessResponse, ErrorResponse } from "@sproot/api/v2/Responses";
+import { SuccessResponse, ErrorResponse } from "@sproot/common/api/v2/Responses";
 import type { ISensorsRepository } from "../../../../database/repositories/sensors/ISensorsRepository";
 import type { IOutputsRepository } from "../../../../database/repositories/outputs/IOutputsRepository";
 import { InvalidDownsampleError, MultipleReadingTypesError } from "../../../../database/SprootDB";

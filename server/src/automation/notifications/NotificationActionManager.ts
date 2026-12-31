@@ -1,7 +1,7 @@
 import winston from "winston";
 import { SDBNotificationAction } from "@sproot/common/database/SDBNotificationAction";
-import { IActiveNotificationsResponse } from "@sproot/automation/IActiveNotificationResponse";
-import { IActiveNotification } from "@sproot/automation/IActiveNotification";
+import { IActiveNotificationsResponse } from "@sproot/common/automation/IActiveNotificationResponse";
+import { IActiveNotification } from "@sproot/common/automation/IActiveNotification";
 import { IAutomationEventPayload } from "@sproot/common/automation/IAutomationEventPayload";
 import { IEventBus } from "../../eventbus/IEventBus";
 import { Events } from "../../eventbus/events/Events";

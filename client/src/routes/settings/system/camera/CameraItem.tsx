@@ -7,7 +7,7 @@ import {
   Stack,
   Text,
 } from "@mantine/core";
-import type { SDBCameraSettings } from "@sproot/database/SDBCameraSettings";
+import type { SDBCameraSettings } from "@sproot/common/database/SDBCameraSettings";
 import { IconDeviceFloppy } from "@tabler/icons-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";

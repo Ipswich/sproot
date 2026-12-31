@@ -1,8 +1,8 @@
 import { Request, Response } from "express";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
 import { CameraManager } from "../../../../camera/CameraManager";
-import { ErrorResponse, SuccessResponse } from "@sproot/api/v2/Responses";
-import { SDBCameraSettings } from "@sproot/database/SDBCameraSettings";
+import { ErrorResponse, SuccessResponse } from "@sproot/common/api/v2/Responses";
+import { SDBCameraSettings } from "@sproot/common/database/SDBCameraSettings";
 import { isDynamicTimePoint } from "@sproot/common/automation/TimeConditionTimePoints";
 import {
   CAMERA_LATEST_IMAGE_REFRESH_INTERVAL_SECONDS_MAX,
