@@ -1,4 +1,4 @@
-import type { ISensorBase } from "@sproot/common/sensors/ISensorBase";
+import type { Sensor } from "@sproot/common/api/v2/Schemas";
 import { screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { advance, CHART_NOW, stubChartApi } from "../../../../test/chartData";
@@ -21,7 +21,7 @@ const sensor = (id: number, name: string, deviceZoneId: number) =>
     deviceZoneId,
     color: "teal",
     units: { temperature: "°C" },
-  }) as unknown as ISensorBase;
+  }) as unknown as Sensor;
 const BENCH = sensor(1, "Bench", 1);
 const SHELF = sensor(2, "Shelf", 2);
 
@@ -34,12 +34,12 @@ afterEach(() => {
 });
 
 function renderChart(
-  sensors: ISensorBase[],
+  sensors: Sensor[],
   { hiddenSensors = [] as string[], failing = [] as string[] } = {},
 ) {
   const api = stubChartApi({
     responses: {
-      "/sensors": Object.fromEntries(sensors.map((s) => [s.id, s])),
+      "/sensors": sensors,
     },
     units: "°C",
   });

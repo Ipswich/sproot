@@ -6,6 +6,7 @@
   "scripts": {
     "build": "npm run build:spec && tsc --build",
     "build:spec": "REDOCLY_TELEMETRY=off REDOCLY_SUPPRESS_UPDATE_NOTICE=true redocly bundle ../api_spec/openapi_v2.yaml --output ../api_spec/dist/openapi_v2.yaml",
+    "generate:api-types": "npm run build:spec && node scripts/generate-api-types.mjs",
     "clean": "rimraf tsconfig.tsbuildinfo && rimraf ./dist ../api_spec/dist",
     "coverage": "nyc npm run test",
     "lint": "eslint ./src --max-warnings 0",

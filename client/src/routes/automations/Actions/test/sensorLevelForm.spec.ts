@@ -1,5 +1,5 @@
 import type { SensorCurve } from "@sproot/common/automation/OutputCurve";
-import type { ISensorBase } from "@sproot/common/sensors/ISensorBase";
+import type { Sensor } from "@sproot/common/api/v2/Schemas";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { convertFahrenheitToCelsius } from "@sproot/common/utility/DisplayFormats";
@@ -32,14 +32,14 @@ const CURVE: SensorCurve = {
   ],
   fallbackLevel: 40,
 };
-const sensorWith = (changes: Partial<ISensorBase>) =>
+const sensorWith = (changes: Partial<Sensor>) =>
   ({
     id: 5,
     lastReading: {},
     lastReadingTime: null,
     units: {},
     ...changes,
-  }) as ISensorBase;
+  }) as Sensor;
 
 describe("sensorLevelForm", () => {
   let fahrenheit = false;
@@ -226,18 +226,20 @@ describe("sensorLevelForm", () => {
 
   it("only uses a reading that is recent", () => {
     const now = new Date(2026, 4, 10, 12);
-    const read = (minutesAgo: number, temperature: string | undefined) =>
+    const read = (minutesAgo: number, temperature?: string) =>
       recentReading(
         sensorWith({
-          lastReading: { temperature },
-          lastReadingTime: new Date(now.getTime() - minutesAgo * 60_000),
+          lastReading: temperature === undefined ? {} : { temperature },
+          lastReadingTime: new Date(
+            now.getTime() - minutesAgo * 60_000,
+          ).toISOString(),
         }),
         ReadingType.temperature,
         now,
       );
     expect(read(5, "21.5")).toBe(21.5);
     expect(read(6, "21.5")).toBeNull();
-    expect(read(0, undefined)).toBeNull();
+    expect(read(0)).toBeNull();
     expect(recentReading(undefined, ReadingType.temperature, now)).toBeNull();
   });
 });

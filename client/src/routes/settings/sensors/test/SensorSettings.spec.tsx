@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ISensorBase } from "@sproot/common/sensors/ISensorBase";
+import type { Sensor } from "@sproot/common/api/v2/Schemas";
 import { ModelList, Models } from "@sproot/common/sensors/Models";
 import { describe, expect, it } from "vitest";
 import { type ApiFailure, stubApi } from "../../../../test/api";
@@ -17,12 +17,12 @@ const SENSOR = {
   pin: "1",
   color: "#2f9e44",
   deviceZoneId: 2,
-} as ISensorBase;
+} as Sensor;
 const device = (address: string, pins: string[] | null) => ({ address, pins });
 
 function renderPage(failures: Record<string, ApiFailure> = {}) {
   const responses: Record<string, unknown> = {
-    "GET /sensors": { 1: SENSOR },
+    "GET /sensors": [SENSOR],
     "GET /sensors/supported-models": ModelList,
     "GET /device-zones": [{ id: 2, name: "Bench zone" }],
     "GET /subcontrollers": {

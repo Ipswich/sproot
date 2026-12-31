@@ -1,7 +1,7 @@
 import type { SensorCurve } from "@sproot/common/automation/OutputCurve";
 import type { OutputRange } from "@sproot/common/automation/OutputRange";
 import type { OutputVariation } from "@sproot/common/automation/OutputVariation";
-import type { ISensorBase } from "@sproot/common/sensors/ISensorBase";
+import type { Sensor } from "@sproot/common/api/v2/Schemas";
 import { memo, useDeferredValue, useMemo } from "react";
 import LevelChart from "./LevelChart";
 import { describeValue, turnOnLevel } from "./outputLevelForm";
@@ -15,7 +15,7 @@ import {
 
 interface SensorPreviewProps {
   curve: SensorCurve;
-  sensor: ISensorBase | undefined;
+  sensor: Sensor | undefined;
   range: OutputRange | null;
   variation: OutputVariation | null;
   isPwm: boolean;

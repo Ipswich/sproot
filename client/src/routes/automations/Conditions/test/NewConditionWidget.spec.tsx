@@ -15,7 +15,7 @@ const SENSOR = {
 
 function renderWidget(devices: { sensors?: object; outputs?: object } = {}) {
   const api = stubApi({
-    "GET /sensors": devices.sensors ?? {},
+    "GET /sensors": devices.sensors ?? [],
     "GET /outputs": devices.outputs ?? {},
     "GET /settings": {},
     "GET /automations/7/conditions": {},
@@ -47,7 +47,7 @@ describe("NewConditionWidget", () => {
 
   it("offers sensors and outputs once they load", async () => {
     const { user } = renderWidget({
-      sensors: { "1": SENSOR },
+      sensors: [SENSOR],
       outputs: { "3": { id: 3, name: "Lamp" } },
     });
     await waitFor(async () =>
