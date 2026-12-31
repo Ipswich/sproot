@@ -359,7 +359,11 @@ describe("API Tests", function () {
           });
 
           for (const { name, change, detail } of [
-            { name: "an unknown metric", change: { metric: "volts" }, detail: "Invalid metric." },
+            {
+              name: "an unknown metric",
+              change: { metric: "volts" },
+              detail: "metric must be one of value, watts",
+            },
             {
               name: "negative watts",
               change: { comparisonValue: -1 },
@@ -2098,10 +2102,10 @@ describe("API Tests", function () {
     for (const [type, body, changes] of [
       [
         "sensor",
-        { ...comparison, sensorId: "1", readingType: "temperature" },
+        { ...comparison, sensorId: 1, readingType: "temperature" },
         { comparisonLookback: 3 },
       ],
-      ["output", { ...comparison, outputId: "1" }, { comparisonValue: 7 }],
+      ["output", { ...comparison, outputId: 1 }, { comparisonValue: 7 }],
       ["time", { groupType: "anyOf", startTime: "08:00", endTime: "17:00" }, { endTime: "18:00" }],
       ["weekday", { groupType: "oneOf", weekdays: 3 }, { groupType: "allOf" }],
       ["month", { groupType: "allOf", months: 5 }, { months: 7 }],

@@ -27,6 +27,7 @@ export function HoldTimeInput(
       label="Hold time"
       description="Triggers if target value is held for the specified time. Use 0 to trigger immediately."
       step={1}
+      allowDecimal={false}
       min={0}
       max={1440}
       suffix={props.value === 1 ? " minute" : " minutes"}

@@ -1,0 +1,2138 @@
+paths:
+  /api/v2/automations/{automationId}/conditions:
+    parameters:
+      - $ref: "#/components/parameters/AutomationId"
+    get:
+      x-minimum-role: viewer
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Automation Conditions"
+      summary: Get all conditions for an automation.
+      description: >
+        Returns all conditions for the given automation, by type and then by group.
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            $ref: "#/components/schemas/AutomationConditions"
+        400:
+          $ref: "common.yaml#/components/responses/BadRequest"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+        404:
+          $ref: "common.yaml#/components/responses/NotFound"
+        503:
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
+
+  /api/v2/automations/{automationId}/conditions/sensor:
+    parameters:
+      - $ref: "#/components/parameters/AutomationId"
+    get:
+      x-minimum-role: viewer
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Automation Conditions"
+      summary: Get the sensor conditions of an automation.
+      description: >
+        Returns the sensor conditions of the given automation, by group.
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            $ref: "#/components/schemas/SensorConditionGroups"
+        400:
+          $ref: "common.yaml#/components/responses/BadRequest"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+        404:
+          $ref: "common.yaml#/components/responses/NotFound"
+        503:
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
+    post:
+      x-minimum-role: operator
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Automation Conditions"
+      summary: Add a sensor condition to an automation.
+      description: >
+        Adds a sensor condition to the given automation, and returns it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SensorConditionCreate"
+      responses:
+        201:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Created"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 201
+                      content:
+                        properties:
+                          data:
+                            $ref: "#/components/schemas/SensorCondition"
+        400:
+          $ref: "common.yaml#/components/responses/BadRequest"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+        404:
+          $ref: "common.yaml#/components/responses/NotFound"
+        503:
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
+
+  /api/v2/automations/{automationId}/conditions/sensor/{conditionId}:
+    parameters:
+      - $ref: "#/components/parameters/AutomationId"
+      - $ref: "#/components/parameters/ConditionId"
+    get:
+      x-minimum-role: viewer
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Automation Conditions"
+      summary: Get a sensor condition by Id.
+      description: >
+        Returns the sensor condition with the given Id.
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            $ref: "#/components/schemas/SensorCondition"
+        400:
+          $ref: "common.yaml#/components/responses/BadRequest"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+        404:
+          $ref: "common.yaml#/components/responses/NotFound"
+        503:
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
+    patch:
+      x-minimum-role: operator
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Automation Conditions"
+      summary: Update a sensor condition by Id.
+      description: >
+        Updates the sensor condition with the given Id. Fields that are left out keep their value.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SensorConditionUpdate"
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            $ref: "#/components/schemas/SensorCondition"
+        400:
+          $ref: "common.yaml#/components/responses/BadRequest"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+        404:
+          $ref: "common.yaml#/components/responses/NotFound"
+        503:
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
+    delete:
+      x-minimum-role: operator
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Automation Conditions"
+      summary: Delete a sensor condition by Id.
+      description: >
+        Deletes the sensor condition with the given Id. This operation is permanent and cannot be undone.
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            type: object
+                            required:
+                              - "message"
+                            properties:
+                              message:
+                                type: string
+                                example: "Condition deleted successfully."
+        400:
+          $ref: "common.yaml#/components/responses/BadRequest"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+        404:
+          $ref: "common.yaml#/components/responses/NotFound"
+        503:
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
+
+  /api/v2/automations/{automationId}/conditions/output:
+    parameters:
+      - $ref: "#/components/parameters/AutomationId"
+    get:
+      x-minimum-role: viewer
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Automation Conditions"
+      summary: Get the output conditions of an automation.
+      description: >
+        Returns the output conditions of the given automation, by group.
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            $ref: "#/components/schemas/OutputConditionGroups"
+        400:
+          $ref: "common.yaml#/components/responses/BadRequest"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+        404:
+          $ref: "common.yaml#/components/responses/NotFound"
+        503:
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
+    post:
+      x-minimum-role: operator
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Automation Conditions"
+      summary: Add an output condition to an automation.
+      description: >
+        Adds an output condition to the given automation, and returns it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OutputConditionCreate"
+      responses:
+        201:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Created"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 201
+                      content:
+                        properties:
+                          data:
+                            $ref: "#/components/schemas/OutputCondition"
+        400:
+          $ref: "common.yaml#/components/responses/BadRequest"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+        404:
+          $ref: "common.yaml#/components/responses/NotFound"
+        503:
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
+
+  /api/v2/automations/{automationId}/conditions/output/{conditionId}:
+    parameters:
+      - $ref: "#/components/parameters/AutomationId"
+      - $ref: "#/components/parameters/ConditionId"
+    get:
+      x-minimum-role: viewer
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Automation Conditions"
+      summary: Get an output condition by Id.
+      description: >
+        Returns the output condition with the given Id.
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            $ref: "#/components/schemas/OutputCondition"
+        400:
+          $ref: "common.yaml#/components/responses/BadRequest"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+        404:
+          $ref: "common.yaml#/components/responses/NotFound"
+        503:
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
+    patch:
+      x-minimum-role: operator
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Automation Conditions"
+      summary: Update an output condition by Id.
+      description: >
+        Updates the output condition with the given Id. Fields that are left out keep their value.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OutputConditionUpdate"
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            $ref: "#/components/schemas/OutputCondition"
+        400:
+          $ref: "common.yaml#/components/responses/BadRequest"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+        404:
+          $ref: "common.yaml#/components/responses/NotFound"
+        503:
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
+    delete:
+      x-minimum-role: operator
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Automation Conditions"
+      summary: Delete an output condition by Id.
+      description: >
+        Deletes the output condition with the given Id. This operation is permanent and cannot be undone.
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            type: object
+                            required:
+                              - "message"
+                            properties:
+                              message:
+                                type: string
+                                example: "Condition deleted successfully."
+        400:
+          $ref: "common.yaml#/components/responses/BadRequest"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+        404:
+          $ref: "common.yaml#/components/responses/NotFound"
+        503:
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
+
+  /api/v2/automations/{automationId}/conditions/time:
+    parameters:
+      - $ref: "#/components/parameters/AutomationId"
+    get:
+      x-minimum-role: viewer
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Automation Conditions"
+      summary: Get the time conditions of an automation.
+      description: >
+        Returns the time conditions of the given automation, by group.
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            $ref: "#/components/schemas/TimeConditionGroups"
+        400:
+          $ref: "common.yaml#/components/responses/BadRequest"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+        404:
+          $ref: "common.yaml#/components/responses/NotFound"
+        503:
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
+    post:
+      x-minimum-role: operator
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Automation Conditions"
+      summary: Add a time condition to an automation.
+      description: >
+        Adds a time condition to the given automation, and returns it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TimeConditionCreate"
+      responses:
+        201:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Created"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 201
+                      content:
+                        properties:
+                          data:
+                            $ref: "#/components/schemas/TimeCondition"
+        400:
+          $ref: "common.yaml#/components/responses/BadRequest"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+        404:
+          $ref: "common.yaml#/components/responses/NotFound"
+        503:
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
+
+  /api/v2/automations/{automationId}/conditions/time/{conditionId}:
+    parameters:
+      - $ref: "#/components/parameters/AutomationId"
+      - $ref: "#/components/parameters/ConditionId"
+    get:
+      x-minimum-role: viewer
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Automation Conditions"
+      summary: Get a time condition by Id.
+      description: >
+        Returns the time condition with the given Id.
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            $ref: "#/components/schemas/TimeCondition"
+        400:
+          $ref: "common.yaml#/components/responses/BadRequest"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+        404:
+          $ref: "common.yaml#/components/responses/NotFound"
+        503:
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
+    patch:
+      x-minimum-role: operator
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Automation Conditions"
+      summary: Update a time condition by Id.
+      description: >
+        Updates the time condition with the given Id. Fields that are left out keep their value.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TimeConditionUpdate"
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            $ref: "#/components/schemas/TimeCondition"
+        400:
+          $ref: "common.yaml#/components/responses/BadRequest"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+        404:
+          $ref: "common.yaml#/components/responses/NotFound"
+        503:
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
+    delete:
+      x-minimum-role: operator
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Automation Conditions"
+      summary: Delete a time condition by Id.
+      description: >
+        Deletes the time condition with the given Id. This operation is permanent and cannot be undone.
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            type: object
+                            required:
+                              - "message"
+                            properties:
+                              message:
+                                type: string
+                                example: "Condition deleted successfully."
+        400:
+          $ref: "common.yaml#/components/responses/BadRequest"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+        404:
+          $ref: "common.yaml#/components/responses/NotFound"
+        503:
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
+
+  /api/v2/automations/{automationId}/conditions/weekday:
+    parameters:
+      - $ref: "#/components/parameters/AutomationId"
+    get:
+      x-minimum-role: viewer
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Automation Conditions"
+      summary: Get the weekday conditions of an automation.
+      description: >
+        Returns the weekday conditions of the given automation, by group.
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            $ref: "#/components/schemas/WeekdayConditionGroups"
+        400:
+          $ref: "common.yaml#/components/responses/BadRequest"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+        404:
+          $ref: "common.yaml#/components/responses/NotFound"
+        503:
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
+    post:
+      x-minimum-role: operator
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Automation Conditions"
+      summary: Add a weekday condition to an automation.
+      description: >
+        Adds a weekday condition to the given automation, and returns it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WeekdayConditionCreate"
+      responses:
+        201:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Created"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 201
+                      content:
+                        properties:
+                          data:
+                            $ref: "#/components/schemas/WeekdayCondition"
+        400:
+          $ref: "common.yaml#/components/responses/BadRequest"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+        404:
+          $ref: "common.yaml#/components/responses/NotFound"
+        503:
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
+
+  /api/v2/automations/{automationId}/conditions/weekday/{conditionId}:
+    parameters:
+      - $ref: "#/components/parameters/AutomationId"
+      - $ref: "#/components/parameters/ConditionId"
+    get:
+      x-minimum-role: viewer
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Automation Conditions"
+      summary: Get a weekday condition by Id.
+      description: >
+        Returns the weekday condition with the given Id.
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            $ref: "#/components/schemas/WeekdayCondition"
+        400:
+          $ref: "common.yaml#/components/responses/BadRequest"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+        404:
+          $ref: "common.yaml#/components/responses/NotFound"
+        503:
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
+    patch:
+      x-minimum-role: operator
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Automation Conditions"
+      summary: Update a weekday condition by Id.
+      description: >
+        Updates the weekday condition with the given Id. Fields that are left out keep their value.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WeekdayConditionUpdate"
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            $ref: "#/components/schemas/WeekdayCondition"
+        400:
+          $ref: "common.yaml#/components/responses/BadRequest"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+        404:
+          $ref: "common.yaml#/components/responses/NotFound"
+        503:
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
+    delete:
+      x-minimum-role: operator
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Automation Conditions"
+      summary: Delete a weekday condition by Id.
+      description: >
+        Deletes the weekday condition with the given Id. This operation is permanent and cannot be undone.
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            type: object
+                            required:
+                              - "message"
+                            properties:
+                              message:
+                                type: string
+                                example: "Condition deleted successfully."
+        400:
+          $ref: "common.yaml#/components/responses/BadRequest"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+        404:
+          $ref: "common.yaml#/components/responses/NotFound"
+        503:
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
+
+  /api/v2/automations/{automationId}/conditions/month:
+    parameters:
+      - $ref: "#/components/parameters/AutomationId"
+    get:
+      x-minimum-role: viewer
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Automation Conditions"
+      summary: Get the month conditions of an automation.
+      description: >
+        Returns the month conditions of the given automation, by group.
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            $ref: "#/components/schemas/MonthConditionGroups"
+        400:
+          $ref: "common.yaml#/components/responses/BadRequest"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+        404:
+          $ref: "common.yaml#/components/responses/NotFound"
+        503:
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
+    post:
+      x-minimum-role: operator
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Automation Conditions"
+      summary: Add a month condition to an automation.
+      description: >
+        Adds a month condition to the given automation, and returns it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MonthConditionCreate"
+      responses:
+        201:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Created"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 201
+                      content:
+                        properties:
+                          data:
+                            $ref: "#/components/schemas/MonthCondition"
+        400:
+          $ref: "common.yaml#/components/responses/BadRequest"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+        404:
+          $ref: "common.yaml#/components/responses/NotFound"
+        503:
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
+
+  /api/v2/automations/{automationId}/conditions/month/{conditionId}:
+    parameters:
+      - $ref: "#/components/parameters/AutomationId"
+      - $ref: "#/components/parameters/ConditionId"
+    get:
+      x-minimum-role: viewer
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Automation Conditions"
+      summary: Get a month condition by Id.
+      description: >
+        Returns the month condition with the given Id.
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            $ref: "#/components/schemas/MonthCondition"
+        400:
+          $ref: "common.yaml#/components/responses/BadRequest"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+        404:
+          $ref: "common.yaml#/components/responses/NotFound"
+        503:
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
+    patch:
+      x-minimum-role: operator
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Automation Conditions"
+      summary: Update a month condition by Id.
+      description: >
+        Updates the month condition with the given Id. Fields that are left out keep their value.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MonthConditionUpdate"
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            $ref: "#/components/schemas/MonthCondition"
+        400:
+          $ref: "common.yaml#/components/responses/BadRequest"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+        404:
+          $ref: "common.yaml#/components/responses/NotFound"
+        503:
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
+    delete:
+      x-minimum-role: operator
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Automation Conditions"
+      summary: Delete a month condition by Id.
+      description: >
+        Deletes the month condition with the given Id. This operation is permanent and cannot be undone.
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            type: object
+                            required:
+                              - "message"
+                            properties:
+                              message:
+                                type: string
+                                example: "Condition deleted successfully."
+        400:
+          $ref: "common.yaml#/components/responses/BadRequest"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+        404:
+          $ref: "common.yaml#/components/responses/NotFound"
+        503:
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
+
+  /api/v2/automations/{automationId}/conditions/date-range:
+    parameters:
+      - $ref: "#/components/parameters/AutomationId"
+    get:
+      x-minimum-role: viewer
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Automation Conditions"
+      summary: Get the date range conditions of an automation.
+      description: >
+        Returns the date range conditions of the given automation, by group.
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            $ref: "#/components/schemas/DateRangeConditionGroups"
+        400:
+          $ref: "common.yaml#/components/responses/BadRequest"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+        404:
+          $ref: "common.yaml#/components/responses/NotFound"
+        503:
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
+    post:
+      x-minimum-role: operator
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Automation Conditions"
+      summary: Add a date range condition to an automation.
+      description: >
+        Adds a date range condition to the given automation, and returns it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DateRangeConditionCreate"
+      responses:
+        201:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Created"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 201
+                      content:
+                        properties:
+                          data:
+                            $ref: "#/components/schemas/DateRangeCondition"
+        400:
+          $ref: "common.yaml#/components/responses/BadRequest"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+        404:
+          $ref: "common.yaml#/components/responses/NotFound"
+        503:
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
+
+  /api/v2/automations/{automationId}/conditions/date-range/{conditionId}:
+    parameters:
+      - $ref: "#/components/parameters/AutomationId"
+      - $ref: "#/components/parameters/ConditionId"
+    get:
+      x-minimum-role: viewer
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Automation Conditions"
+      summary: Get a date range condition by Id.
+      description: >
+        Returns the date range condition with the given Id.
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            $ref: "#/components/schemas/DateRangeCondition"
+        400:
+          $ref: "common.yaml#/components/responses/BadRequest"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+        404:
+          $ref: "common.yaml#/components/responses/NotFound"
+        503:
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
+    patch:
+      x-minimum-role: operator
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Automation Conditions"
+      summary: Update a date range condition by Id.
+      description: >
+        Updates the date range condition with the given Id. Fields that are left out keep their value.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DateRangeConditionUpdate"
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            $ref: "#/components/schemas/DateRangeCondition"
+        400:
+          $ref: "common.yaml#/components/responses/BadRequest"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+        404:
+          $ref: "common.yaml#/components/responses/NotFound"
+        503:
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
+    delete:
+      x-minimum-role: operator
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Automation Conditions"
+      summary: Delete a date range condition by Id.
+      description: >
+        Deletes the date range condition with the given Id. This operation is permanent and cannot be undone.
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            type: object
+                            required:
+                              - "message"
+                            properties:
+                              message:
+                                type: string
+                                example: "Condition deleted successfully."
+        400:
+          $ref: "common.yaml#/components/responses/BadRequest"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+        404:
+          $ref: "common.yaml#/components/responses/NotFound"
+        503:
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
+
+components:
+  parameters:
+    AutomationId:
+      in: path
+      name: automationId
+      required: true
+      description: "Automation Id"
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 2147483647
+      example: 1
+    ConditionId:
+      in: path
+      name: conditionId
+      required: true
+      description: "Condition Id"
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 2147483647
+      example: 1
+
+  schemas:
+    AutomationConditions:
+      description: "The conditions that decide when an automation runs, by type."
+      type: object
+      required:
+        - "sensor"
+        - "output"
+        - "time"
+        - "weekday"
+        - "month"
+        - "dateRange"
+      properties:
+        sensor:
+          $ref: "#/components/schemas/SensorConditionGroups"
+        output:
+          $ref: "#/components/schemas/OutputConditionGroups"
+        time:
+          $ref: "#/components/schemas/TimeConditionGroups"
+        weekday:
+          $ref: "#/components/schemas/WeekdayConditionGroups"
+        month:
+          $ref: "#/components/schemas/MonthConditionGroups"
+        dateRange:
+          $ref: "#/components/schemas/DateRangeConditionGroups"
+
+    ConditionGroupType:
+      description: >
+        How the conditions of a group combine: all of them, at least one, or exactly one must match.
+      type: string
+      enum:
+        - "allOf"
+        - "anyOf"
+        - "oneOf"
+      example: "allOf"
+
+    ConditionOperator:
+      type: string
+      enum:
+        - "equal"
+        - "notEqual"
+        - "greater"
+        - "less"
+        - "greaterOrEqual"
+        - "lessOrEqual"
+      example: "equal"
+
+    OutputConditionMetric:
+      description: >
+        What to compare: the output's level in percent (value), or its power in watts (watts).
+        watts needs an output with a power meter, or a group with one, and a comparisonValue of
+        0 or more.
+      type: string
+      enum:
+        - "value"
+        - "watts"
+      example: "value"
+
+    TimeConditionPhaseAnchorType:
+      description: >
+        What a repeating time condition counts its periods from. `clock` is a time of day or a solar or
+        lunar event, `fixed` a date and time, `window` the start time, and `epoch` the start of 1970 in UTC.
+        `default` is `window` with a start and end time, and `epoch` without.
+      type: string
+      enum:
+        - "default"
+        - "epoch"
+        - "window"
+        - "clock"
+        - "fixed"
+      example: "default"
+
+    SensorCondition:
+      description: "Compares a sensor's reading."
+      type: object
+      required:
+        - "id"
+        - "automationId"
+        - "groupType"
+        - "sensorId"
+        - "readingType"
+        - "operator"
+        - "comparisonValue"
+        - "comparisonLookback"
+        - "sensorName"
+      properties:
+        id:
+          type: integer
+          example: 1
+        automationId:
+          type: integer
+          example: 2
+        groupType:
+          $ref: "#/components/schemas/ConditionGroupType"
+        sensorId:
+          type: integer
+          example: 1
+        readingType:
+          $ref: "sensors.yaml#/components/schemas/ReadingType"
+        operator:
+          $ref: "#/components/schemas/ConditionOperator"
+        comparisonValue:
+          type: number
+          example: 50
+        comparisonLookback:
+          description: "For how many minutes the comparison must hold, or null for no hold time."
+          type: integer
+          nullable: true
+          example: 3
+        sensorName:
+          type: string
+          example: "Windowsill"
+
+    SensorConditionCreate:
+      type: object
+      required:
+        - "groupType"
+        - "sensorId"
+        - "readingType"
+        - "operator"
+        - "comparisonValue"
+      properties:
+        groupType:
+          $ref: "#/components/schemas/ConditionGroupType"
+        sensorId:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+          example: 1
+        readingType:
+          $ref: "sensors.yaml#/components/schemas/ReadingType"
+        operator:
+          $ref: "#/components/schemas/ConditionOperator"
+        comparisonValue:
+          type: number
+          minimum: -99999.9999999
+          maximum: 99999.9999999
+          example: 50
+        comparisonLookback:
+          description: "For how many minutes the comparison must hold, or null for no hold time."
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+          nullable: true
+          example: 3
+
+    SensorConditionUpdate:
+      type: object
+      properties:
+        groupType:
+          $ref: "#/components/schemas/ConditionGroupType"
+        sensorId:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+          example: 1
+        readingType:
+          $ref: "sensors.yaml#/components/schemas/ReadingType"
+        operator:
+          $ref: "#/components/schemas/ConditionOperator"
+        comparisonValue:
+          type: number
+          minimum: -99999.9999999
+          maximum: 99999.9999999
+          example: 50
+        comparisonLookback:
+          description: "For how many minutes the comparison must hold, or null for no hold time."
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+          nullable: true
+          example: 3
+
+    SensorConditionGroups:
+      type: object
+      required:
+        - "allOf"
+        - "anyOf"
+        - "oneOf"
+      properties:
+        allOf:
+          type: array
+          items:
+            $ref: "#/components/schemas/SensorCondition"
+        anyOf:
+          type: array
+          items:
+            $ref: "#/components/schemas/SensorCondition"
+        oneOf:
+          type: array
+          items:
+            $ref: "#/components/schemas/SensorCondition"
+
+    OutputCondition:
+      description: "Compares an output's level or power."
+      type: object
+      required:
+        - "id"
+        - "automationId"
+        - "groupType"
+        - "outputId"
+        - "metric"
+        - "operator"
+        - "comparisonValue"
+        - "comparisonLookback"
+        - "outputName"
+      properties:
+        id:
+          type: integer
+          example: 1
+        automationId:
+          type: integer
+          example: 2
+        groupType:
+          $ref: "#/components/schemas/ConditionGroupType"
+        outputId:
+          type: integer
+          example: 1
+        metric:
+          $ref: "#/components/schemas/OutputConditionMetric"
+        operator:
+          $ref: "#/components/schemas/ConditionOperator"
+        comparisonValue:
+          type: number
+          example: 50
+        comparisonLookback:
+          description: "For how many minutes the comparison must hold, or null for no hold time."
+          type: integer
+          nullable: true
+          example: 3
+        outputName:
+          type: string
+          example: "Relay #1"
+
+    OutputConditionCreate:
+      type: object
+      required:
+        - "groupType"
+        - "outputId"
+        - "operator"
+        - "comparisonValue"
+      properties:
+        groupType:
+          $ref: "#/components/schemas/ConditionGroupType"
+        outputId:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+          example: 1
+        metric:
+          $ref: "#/components/schemas/OutputConditionMetric"
+        operator:
+          $ref: "#/components/schemas/ConditionOperator"
+        comparisonValue:
+          type: number
+          minimum: -99999.9999999
+          maximum: 99999.9999999
+          example: 50
+        comparisonLookback:
+          description: "For how many minutes the comparison must hold, or null for no hold time."
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+          nullable: true
+          example: 3
+
+    OutputConditionUpdate:
+      type: object
+      properties:
+        groupType:
+          $ref: "#/components/schemas/ConditionGroupType"
+        outputId:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+          example: 1
+        metric:
+          $ref: "#/components/schemas/OutputConditionMetric"
+        operator:
+          $ref: "#/components/schemas/ConditionOperator"
+        comparisonValue:
+          type: number
+          minimum: -99999.9999999
+          maximum: 99999.9999999
+          example: 50
+        comparisonLookback:
+          description: "For how many minutes the comparison must hold, or null for no hold time."
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+          nullable: true
+          example: 3
+
+    OutputConditionGroups:
+      type: object
+      required:
+        - "allOf"
+        - "anyOf"
+        - "oneOf"
+      properties:
+        allOf:
+          type: array
+          items:
+            $ref: "#/components/schemas/OutputCondition"
+        anyOf:
+          type: array
+          items:
+            $ref: "#/components/schemas/OutputCondition"
+        oneOf:
+          type: array
+          items:
+            $ref: "#/components/schemas/OutputCondition"
+
+    TimeCondition:
+      description: "Matches during a time of day, or in repeating periods. Without a start time, it matches all day."
+      type: object
+      required:
+        - "id"
+        - "automationId"
+        - "groupType"
+        - "startTime"
+        - "startOffsetSeconds"
+        - "endTime"
+        - "endOffsetSeconds"
+        - "repeatInterval"
+        - "repeatDuration"
+        - "phaseAnchorType"
+        - "phaseAnchorValue"
+      properties:
+        id:
+          type: integer
+          example: 1
+        automationId:
+          type: integer
+          example: 2
+        groupType:
+          $ref: "#/components/schemas/ConditionGroupType"
+        startTime:
+          description: "Local time as HH:MM, or a solar or lunar event. Without an end time, the condition matches once a day at this time."
+          type: string
+          nullable: true
+          example: "12:00"
+        startOffsetSeconds:
+          description: "How long after an event the start is, or before it when negative. Events only."
+          type: integer
+          nullable: true
+          example: null
+        endTime:
+          description: "Local time as HH:MM, or a solar or lunar event."
+          type: string
+          nullable: true
+          example: "18:00"
+        endOffsetSeconds:
+          description: "How long after an event the end is, or before it when negative. Events only."
+          type: integer
+          nullable: true
+          example: null
+        repeatInterval:
+          description: "The length of a period in minutes, or null for a condition that does not repeat."
+          type: integer
+          nullable: true
+          example: 30
+        repeatDuration:
+          description: "For how many minutes at the start of each period the condition matches. Must be below `repeatInterval`."
+          type: integer
+          nullable: true
+          example: 10
+        phaseAnchorType:
+          oneOf:
+            - $ref: "#/components/schemas/TimeConditionPhaseAnchorType"
+            - $ref: "common.yaml#/components/schemas/NullValue"
+        phaseAnchorValue:
+          description: "The time of day, event, or date and time to count from. Only for `clock` and `fixed`."
+          type: string
+          nullable: true
+          example: null
+
+    TimeConditionCreate:
+      type: object
+      required:
+        - "groupType"
+      properties:
+        groupType:
+          $ref: "#/components/schemas/ConditionGroupType"
+        startTime:
+          description: "Local time as HH:MM, or a solar or lunar event. Without an end time, the condition matches once a day at this time."
+          oneOf:
+            - $ref: "automations.yaml#/components/schemas/TimePoint"
+            - $ref: "common.yaml#/components/schemas/NullValue"
+          example: "12:00"
+        startOffsetSeconds:
+          description: "How long after an event the start is, or before it when negative. Events only."
+          type: integer
+          minimum: -2147483647
+          maximum: 2147483647
+          nullable: true
+          example: null
+        endTime:
+          description: "Local time as HH:MM, or a solar or lunar event."
+          oneOf:
+            - $ref: "automations.yaml#/components/schemas/TimePoint"
+            - $ref: "common.yaml#/components/schemas/NullValue"
+          example: "18:00"
+        endOffsetSeconds:
+          description: "How long after an event the end is, or before it when negative. Events only."
+          type: integer
+          minimum: -2147483647
+          maximum: 2147483647
+          nullable: true
+          example: null
+        repeatInterval:
+          description: "The length of a period in minutes, or null for a condition that does not repeat."
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+          nullable: true
+          example: 30
+        repeatDuration:
+          description: "For how many minutes at the start of each period the condition matches. Must be below `repeatInterval`."
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+          nullable: true
+          example: 10
+        phaseAnchorType:
+          oneOf:
+            - $ref: "#/components/schemas/TimeConditionPhaseAnchorType"
+            - $ref: "common.yaml#/components/schemas/NullValue"
+        phaseAnchorValue:
+          description: "The time of day, event, or date and time to count from. Only for `clock` and `fixed`."
+          type: string
+          maxLength: 64
+          nullable: true
+          example: null
+
+    TimeConditionUpdate:
+      type: object
+      properties:
+        groupType:
+          $ref: "#/components/schemas/ConditionGroupType"
+        startTime:
+          description: "Local time as HH:MM, or a solar or lunar event. Without an end time, the condition matches once a day at this time."
+          oneOf:
+            - $ref: "automations.yaml#/components/schemas/TimePoint"
+            - $ref: "common.yaml#/components/schemas/NullValue"
+          example: "12:00"
+        startOffsetSeconds:
+          description: "How long after an event the start is, or before it when negative. Events only."
+          type: integer
+          minimum: -2147483647
+          maximum: 2147483647
+          nullable: true
+          example: null
+        endTime:
+          description: "Local time as HH:MM, or a solar or lunar event."
+          oneOf:
+            - $ref: "automations.yaml#/components/schemas/TimePoint"
+            - $ref: "common.yaml#/components/schemas/NullValue"
+          example: "18:00"
+        endOffsetSeconds:
+          description: "How long after an event the end is, or before it when negative. Events only."
+          type: integer
+          minimum: -2147483647
+          maximum: 2147483647
+          nullable: true
+          example: null
+        repeatInterval:
+          description: "The length of a period in minutes, or null for a condition that does not repeat."
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+          nullable: true
+          example: 30
+        repeatDuration:
+          description: "For how many minutes at the start of each period the condition matches. Must be below `repeatInterval`."
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+          nullable: true
+          example: 10
+        phaseAnchorType:
+          oneOf:
+            - $ref: "#/components/schemas/TimeConditionPhaseAnchorType"
+            - $ref: "common.yaml#/components/schemas/NullValue"
+        phaseAnchorValue:
+          description: "The time of day, event, or date and time to count from. Only for `clock` and `fixed`."
+          type: string
+          maxLength: 64
+          nullable: true
+          example: null
+
+    TimeConditionGroups:
+      type: object
+      required:
+        - "allOf"
+        - "anyOf"
+        - "oneOf"
+      properties:
+        allOf:
+          type: array
+          items:
+            $ref: "#/components/schemas/TimeCondition"
+        anyOf:
+          type: array
+          items:
+            $ref: "#/components/schemas/TimeCondition"
+        oneOf:
+          type: array
+          items:
+            $ref: "#/components/schemas/TimeCondition"
+
+    WeekdayCondition:
+      description: "Matches on days of the week."
+      type: object
+      required:
+        - "id"
+        - "automationId"
+        - "groupType"
+        - "weekdays"
+      properties:
+        id:
+          type: integer
+          example: 1
+        automationId:
+          type: integer
+          example: 2
+        groupType:
+          $ref: "#/components/schemas/ConditionGroupType"
+        weekdays:
+          description: "A decimal conversion of a bitmask representing the days of the week: Sunday = 1, Monday = 2, Tuesday = 4, etc."
+          type: integer
+          example: 127
+
+    WeekdayConditionCreate:
+      type: object
+      required:
+        - "groupType"
+        - "weekdays"
+      properties:
+        groupType:
+          $ref: "#/components/schemas/ConditionGroupType"
+        weekdays:
+          description: "A decimal conversion of a bitmask representing the days of the week: Sunday = 1, Monday = 2, Tuesday = 4, etc."
+          type: integer
+          minimum: 0
+          maximum: 127
+          example: 127
+
+    WeekdayConditionUpdate:
+      type: object
+      properties:
+        groupType:
+          $ref: "#/components/schemas/ConditionGroupType"
+        weekdays:
+          description: "A decimal conversion of a bitmask representing the days of the week: Sunday = 1, Monday = 2, Tuesday = 4, etc."
+          type: integer
+          minimum: 0
+          maximum: 127
+          example: 127
+
+    WeekdayConditionGroups:
+      type: object
+      required:
+        - "allOf"
+        - "anyOf"
+        - "oneOf"
+      properties:
+        allOf:
+          type: array
+          items:
+            $ref: "#/components/schemas/WeekdayCondition"
+        anyOf:
+          type: array
+          items:
+            $ref: "#/components/schemas/WeekdayCondition"
+        oneOf:
+          type: array
+          items:
+            $ref: "#/components/schemas/WeekdayCondition"
+
+    MonthCondition:
+      description: "Matches in months of the year."
+      type: object
+      required:
+        - "id"
+        - "automationId"
+        - "groupType"
+        - "months"
+      properties:
+        id:
+          type: integer
+          example: 1
+        automationId:
+          type: integer
+          example: 2
+        groupType:
+          $ref: "#/components/schemas/ConditionGroupType"
+        months:
+          description: "A decimal conversion of a bitmask representing the months of the year: January = 1, February = 2, March = 4, etc."
+          type: integer
+          example: 4095
+
+    MonthConditionCreate:
+      type: object
+      required:
+        - "groupType"
+        - "months"
+      properties:
+        groupType:
+          $ref: "#/components/schemas/ConditionGroupType"
+        months:
+          description: "A decimal conversion of a bitmask representing the months of the year: January = 1, February = 2, March = 4, etc."
+          type: integer
+          minimum: 0
+          maximum: 4095
+          example: 4095
+
+    MonthConditionUpdate:
+      type: object
+      properties:
+        groupType:
+          $ref: "#/components/schemas/ConditionGroupType"
+        months:
+          description: "A decimal conversion of a bitmask representing the months of the year: January = 1, February = 2, March = 4, etc."
+          type: integer
+          minimum: 0
+          maximum: 4095
+          example: 4095
+
+    MonthConditionGroups:
+      type: object
+      required:
+        - "allOf"
+        - "anyOf"
+        - "oneOf"
+      properties:
+        allOf:
+          type: array
+          items:
+            $ref: "#/components/schemas/MonthCondition"
+        anyOf:
+          type: array
+          items:
+            $ref: "#/components/schemas/MonthCondition"
+        oneOf:
+          type: array
+          items:
+            $ref: "#/components/schemas/MonthCondition"
+
+    DateRangeCondition:
+      description: "Matches between two dates of the year."
+      type: object
+      required:
+        - "id"
+        - "automationId"
+        - "groupType"
+        - "startMonth"
+        - "startDate"
+        - "endMonth"
+        - "endDate"
+      properties:
+        id:
+          type: integer
+          example: 1
+        automationId:
+          type: integer
+          example: 2
+        groupType:
+          $ref: "#/components/schemas/ConditionGroupType"
+        startMonth:
+          description: "The month the date range starts on, as a number from 1 to 12."
+          type: integer
+          example: 1
+        startDate:
+          description: "The day the date range starts on, with the first day of the month as 1 and the last day as 28-31."
+          type: integer
+          example: 1
+        endMonth:
+          description: "The month the date range ends on, as a number from 1 to 12."
+          type: integer
+          example: 12
+        endDate:
+          description: "The day the date range ends on, with the first day of the month as 1 and the last day as 28-31."
+          type: integer
+          example: 31
+
+    DateRangeConditionCreate:
+      type: object
+      required:
+        - "groupType"
+        - "startMonth"
+        - "startDate"
+        - "endMonth"
+        - "endDate"
+      properties:
+        groupType:
+          $ref: "#/components/schemas/ConditionGroupType"
+        startMonth:
+          description: "The month the date range starts on, as a number from 1 to 12."
+          type: integer
+          minimum: 1
+          maximum: 12
+          example: 1
+        startDate:
+          description: "The day the date range starts on, with the first day of the month as 1 and the last day as 28-31."
+          type: integer
+          minimum: 1
+          maximum: 31
+          example: 1
+        endMonth:
+          description: "The month the date range ends on, as a number from 1 to 12."
+          type: integer
+          minimum: 1
+          maximum: 12
+          example: 12
+        endDate:
+          description: "The day the date range ends on, with the first day of the month as 1 and the last day as 28-31."
+          type: integer
+          minimum: 1
+          maximum: 31
+          example: 31
+
+    DateRangeConditionUpdate:
+      type: object
+      properties:
+        groupType:
+          $ref: "#/components/schemas/ConditionGroupType"
+        startMonth:
+          description: "The month the date range starts on, as a number from 1 to 12."
+          type: integer
+          minimum: 1
+          maximum: 12
+          example: 1
+        startDate:
+          description: "The day the date range starts on, with the first day of the month as 1 and the last day as 28-31."
+          type: integer
+          minimum: 1
+          maximum: 31
+          example: 1
+        endMonth:
+          description: "The month the date range ends on, as a number from 1 to 12."
+          type: integer
+          minimum: 1
+          maximum: 12
+          example: 12
+        endDate:
+          description: "The day the date range ends on, with the first day of the month as 1 and the last day as 28-31."
+          type: integer
+          minimum: 1
+          maximum: 31
+          example: 31
+
+    DateRangeConditionGroups:
+      type: object
+      required:
+        - "allOf"
+        - "anyOf"
+        - "oneOf"
+      properties:
+        allOf:
+          type: array
+          items:
+            $ref: "#/components/schemas/DateRangeCondition"
+        anyOf:
+          type: array
+          items:
+            $ref: "#/components/schemas/DateRangeCondition"
+        oneOf:
+          type: array
+          items:
+            $ref: "#/components/schemas/DateRangeCondition"
