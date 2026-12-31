@@ -101,26 +101,7 @@ describe("CameraHandlers.ts", () => {
     assert.isTrue(statusStub.calledOnceWithExactly(200));
   });
 
-  it("returns 400 for an invalid camera id", async () => {
-    req.params = { cameraId: "nope" };
-
-    await getLatestImageAsync(req, res);
-
-    assert.isTrue(statusStub.calledOnceWithExactly(400));
-  });
-
   it("captures a fresh latest image when requested", async () => {
-    req.query = { captureNew: "true" };
-
-    await getLatestImageAsync(req, res);
-
-    assert.isTrue(
-      (cameraManager.captureLatestImageAsync as sinon.SinonStub).calledOnceWithExactly(1),
-    );
-    assert.isTrue(sendSpy.calledOnceWithExactly(Buffer.from("fresh-image-data")));
-  });
-
-  it("captures a fresh latest image when request validation has coerced the flag to a boolean", async () => {
     req.query = { captureNew: true } as unknown as typeof req.query;
 
     await getLatestImageAsync(req, res);
@@ -128,6 +109,7 @@ describe("CameraHandlers.ts", () => {
     assert.isTrue(
       (cameraManager.captureLatestImageAsync as sinon.SinonStub).calledOnceWithExactly(1),
     );
+    assert.isTrue(sendSpy.calledOnceWithExactly(Buffer.from("fresh-image-data")));
   });
 
   it("returns the cached latest image when captureNew is false", async () => {
@@ -139,7 +121,7 @@ describe("CameraHandlers.ts", () => {
   });
 
   it("returns 502 when fresh image capture fails", async () => {
-    req.query = { captureNew: "1" };
+    req.query = { captureNew: true } as unknown as typeof req.query;
     (cameraManager.captureLatestImageAsync as sinon.SinonStub).resolves(null);
 
     await getLatestImageAsync(req, res);
@@ -172,15 +154,24 @@ describe("CameraHandlers.ts", () => {
     assert.isTrue(sendSpy.calledOnceWithExactly(Buffer.from("proxy-image")));
   });
 
-  it("rejects invalid latest image test URLs", async () => {
-    req.params = {};
-    req.query = { captureUrl: "ftp://camera" };
-    req.originalUrl = "/api/v2/camera/test/latest-image";
+  for (const [handler, parameter] of [
+    [testLatestImageHandlerAsync, "captureUrl"],
+    [testStreamHandlerAsync, "streamUrl"],
+    [testHealthHandlerAsync, "healthUrl"],
+  ] as const) {
+    it(`does not request a ${parameter} that is not an http or https URL`, async () => {
+      const fetchStub = sinon.stub(globalThis, "fetch");
+      req.query = { [parameter]: "ftp://camera" };
 
-    await testLatestImageHandlerAsync(req, res);
+      await handler(req, res);
 
-    assert.isTrue(statusStub.calledOnceWithExactly(400));
-  });
+      assert.isTrue(statusStub.calledOnceWithExactly(400));
+      assert.deepEqual(jsonSpy.firstCall.args[0].error.details, [
+        `${parameter} must be a valid http or https URL`,
+      ]);
+      assert.isTrue(fetchStub.notCalled);
+    });
+  }
 
   it("tests a health URL and returns status details", async () => {
     req.params = {};
@@ -355,15 +346,6 @@ describe("CameraHandlers.ts", () => {
       assert.equal(span.status.code, SpanStatusCode.ERROR);
       assert.equal(span.status.message, "connect ECONNREFUSED");
       assert.equal(span.events[0]!.name, "exception");
-    });
-
-    it("returns 400 without a span for an invalid camera id", async () => {
-      req.params = { cameraId: "abc" };
-
-      await streamHandlerAsync(req, streamResponse as unknown as Response);
-
-      assert.isTrue(streamResponse.status.calledOnceWithExactly(400));
-      assert.isEmpty(await telemetry.getFinishedSpansAsync(CAMERA_STREAM_OPEN_SPAN));
     });
   });
 });

@@ -164,43 +164,81 @@ describe("CameraSettingsHandlers.ts", () => {
     assert.isTrue((mockCameraManager.updateCameraSettingsAsync as SinonStub).calledOnce);
   });
 
-  it("validates camera urls", async () => {
-    const request = createRequest({
-      body: {
-        ...cameraSettings,
-        captureUrl: "bad-url",
+  for (const [name, changes, details] of [
+    [
+      "URLs that are not http or https",
+      { captureUrl: "bad-url", streamUrl: "ftp://camera", healthUrl: "http://" },
+      [
+        "captureUrl must be a valid http or https URL",
+        "streamUrl must be a valid http or https URL",
+        "healthUrl must be a valid http or https URL",
+      ],
+    ],
+    [
+      "a camera without a capture or stream URL",
+      { captureUrl: " ", streamUrl: "", timelapseEnabled: false },
+      ["At least one of captureUrl or streamUrl must be configured"],
+    ],
+    [
+      "a timelapse without an interval or a capture URL",
+      { captureUrl: "", timelapseInterval: null },
+      [
+        "timelapseInterval is required when timelapseEnabled is true",
+        "captureUrl is required when timelapseEnabled is true",
+      ],
+    ],
+    [
+      "a start time without an end time",
+      { timelapseEndTime: null },
+      ["Both timelapseStartTime and timelapseEndTime must be provided or both must be null"],
+    ],
+    [
+      "offsets from fixed times",
+      { timelapseStartOffsetSeconds: -300, timelapseEndOffsetSeconds: 0 },
+      [
+        "timelapseStartOffsetSeconds is only supported for solar/lunar time points",
+        "timelapseEndOffsetSeconds is only supported for solar/lunar time points",
+      ],
+    ],
+    [
+      "offsets without times",
+      {
+        timelapseStartTime: null,
+        timelapseStartOffsetSeconds: 60,
+        timelapseEndTime: null,
+        timelapseEndOffsetSeconds: 60,
       },
-    });
+      [
+        "timelapseStartOffsetSeconds requires timelapseStartTime to be set",
+        "timelapseEndOffsetSeconds requires timelapseEndTime to be set",
+      ],
+    ],
+  ] as const) {
+    it(`refuses ${name}`, async () => {
+      const body = { ...cameraSettings, ...changes };
 
-    const result = await updateCameraSettingsAsync(request, mockResponse);
+      for (const handler of [createCameraSettingsAsync, updateCameraSettingsAsync]) {
+        const result = await handler(createRequest({ body }), mockResponse);
+
+        assert.equal(result.statusCode, 400);
+        assert.deepEqual("error" in result ? result.error.details : null, [...details]);
+      }
+      assert.isTrue((mockCameraManager.addCameraSettingsAsync as SinonStub).notCalled);
+      assert.isTrue((mockCameraManager.updateCameraSettingsAsync as SinonStub).notCalled);
+    });
+  }
+
+  it("refuses solar/lunar times without a location", async () => {
+    (mockSettingsService.getManyAsync as SinonStub).resolves({});
+    const body = { ...cameraSettings, timelapseEndTime: "sunset" };
+
+    const result = await updateCameraSettingsAsync(createRequest({ body }), mockResponse);
 
     assert.equal(result.statusCode, 400);
-    assert.property(result, "error");
-    if (!("error" in result)) {
-      assert.fail("Expected error response details");
-    }
-    assert.include(result.error?.details ?? [], "captureUrl must be a valid http or https URL");
-  });
-
-  it("validates latest image refresh interval", async () => {
-    const request = createRequest({
-      body: {
-        ...cameraSettings,
-        latestImageRefreshIntervalSeconds: 61,
-      },
-    });
-
-    const result = await updateCameraSettingsAsync(request, mockResponse);
-
-    assert.equal(result.statusCode, 400);
-    assert.property(result, "error");
-    if (!("error" in result)) {
-      assert.fail("Expected error response details");
-    }
-    assert.include(
-      result.error?.details ?? [],
-      "latestImageRefreshIntervalSeconds must be a number between 1 and 60",
-    );
+    assert.deepEqual("error" in result ? result.error.details : null, [
+      "Dynamic solar/lunar time points require system.latitude to be configured.",
+      "Dynamic solar/lunar time points require system.longitude to be configured.",
+    ]);
   });
 
   it("allows a stream-only camera", async () => {
@@ -222,28 +260,6 @@ describe("CameraSettingsHandlers.ts", () => {
     assert.equal(result.statusCode, 201);
   });
 
-  it("requires a capture url when timelapse is enabled", async () => {
-    const request = createRequest({
-      body: {
-        ...cameraSettings,
-        captureUrl: "",
-        timelapseEnabled: true,
-      },
-    });
-
-    const result = await updateCameraSettingsAsync(request, mockResponse);
-
-    assert.equal(result.statusCode, 400);
-    assert.property(result, "error");
-    if (!("error" in result)) {
-      assert.fail("Expected error response details");
-    }
-    assert.include(
-      result.error?.details ?? [],
-      "captureUrl is required when timelapseEnabled is true",
-    );
-  });
-
   it("accepts solar/lunar offsets for timelapse windows", async () => {
     const request = createRequest({
       body: {
@@ -258,27 +274,6 @@ describe("CameraSettingsHandlers.ts", () => {
     const result = await updateCameraSettingsAsync(request, mockResponse);
 
     assert.equal(result.statusCode, 200);
-  });
-
-  it("rejects timelapse offsets for fixed clock values", async () => {
-    const request = createRequest({
-      body: {
-        ...cameraSettings,
-        timelapseStartOffsetSeconds: -5 * 60,
-      },
-    });
-
-    const result = await updateCameraSettingsAsync(request, mockResponse);
-
-    assert.equal(result.statusCode, 400);
-    assert.property(result, "error");
-    if (!("error" in result)) {
-      assert.fail("Expected error response details");
-    }
-    assert.include(
-      result.error?.details ?? [],
-      "timelapseStartOffsetSeconds is only supported for solar/lunar time points",
-    );
   });
 
   it("deletes a camera", async () => {

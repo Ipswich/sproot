@@ -89,6 +89,7 @@ paths:
           schema:
             type: integer
             minimum: 1
+            maximum: 2147483647
       responses:
         200:
           headers:
@@ -133,6 +134,7 @@ paths:
           schema:
             type: integer
             minimum: 1
+            maximum: 2147483647
       responses:
         200:
           headers:
@@ -174,6 +176,7 @@ paths:
           schema:
             type: integer
             minimum: 1
+            maximum: 2147483647
       requestBody:
         required: true
         content:
@@ -225,6 +228,7 @@ paths:
           schema:
             type: integer
             minimum: 1
+            maximum: 2147483647
       responses:
         200:
           headers:
@@ -265,6 +269,7 @@ paths:
           schema:
             type: integer
             minimum: 1
+            maximum: 2147483647
         - in: query
           name: captureNew
           required: false
@@ -311,6 +316,7 @@ paths:
           schema:
             type: integer
             minimum: 1
+            maximum: 2147483647
       responses:
         200:
           headers:
@@ -366,6 +372,7 @@ paths:
           schema:
             type: integer
             minimum: 1
+            maximum: 2147483647
         - in: query
           name: from
           required: false
@@ -445,6 +452,7 @@ paths:
           schema:
             type: integer
             minimum: 1
+            maximum: 2147483647
         - in: query
           name: from
           required: false
@@ -522,6 +530,7 @@ paths:
           schema:
             type: integer
             minimum: 1
+            maximum: 2147483647
       responses:
         200:
           description: "Success"
@@ -577,6 +586,7 @@ paths:
           schema:
             type: integer
             minimum: 1
+            maximum: 2147483647
         - in: path
           name: day
           required: true
@@ -937,10 +947,12 @@ components:
         imageRetentionDays:
           type: integer
           minimum: 0
+          maximum: 2147483647
           example: 30
         imageRetentionSize:
           type: integer
           minimum: 0
+          maximum: 2147483647
           example: 1000
         timelapseInterval:
           nullable: true
@@ -950,23 +962,29 @@ components:
           description: "Minutes between timelapse images. Required when timelapseEnabled is true."
           example: 60
         timelapseStartTime:
-          nullable: true
-          type: string
           description: "HH:MM or a solar/lunar time point."
+          oneOf:
+            - $ref: "automations.yaml#/components/schemas/TimePoint"
+            - $ref: "common.yaml#/components/schemas/NullValue"
           example: "00:00"
         timelapseStartOffsetSeconds:
           nullable: true
           type: integer
+          minimum: -2147483647
+          maximum: 2147483647
           description: "Offset from a solar/lunar timelapseStartTime."
           example: null
         timelapseEndTime:
-          nullable: true
-          type: string
           description: "HH:MM or a solar/lunar time point."
+          oneOf:
+            - $ref: "automations.yaml#/components/schemas/TimePoint"
+            - $ref: "common.yaml#/components/schemas/NullValue"
           example: "23:59"
         timelapseEndOffsetSeconds:
           nullable: true
           type: integer
+          minimum: -2147483647
+          maximum: 2147483647
           description: "Offset from a solar/lunar timelapseEndTime."
           example: null
 
@@ -1015,10 +1033,12 @@ components:
         imageRetentionDays:
           type: integer
           minimum: 0
+          maximum: 2147483647
           example: 30
         imageRetentionSize:
           type: integer
           minimum: 0
+          maximum: 2147483647
           example: 1000
         timelapseInterval:
           nullable: true
@@ -1028,23 +1048,29 @@ components:
           description: "Minutes between timelapse images. Required when timelapseEnabled is true."
           example: 60
         timelapseStartTime:
-          nullable: true
-          type: string
           description: "HH:MM or a solar/lunar time point."
+          oneOf:
+            - $ref: "automations.yaml#/components/schemas/TimePoint"
+            - $ref: "common.yaml#/components/schemas/NullValue"
           example: "00:00"
         timelapseStartOffsetSeconds:
           nullable: true
           type: integer
+          minimum: -2147483647
+          maximum: 2147483647
           description: "Offset from a solar/lunar timelapseStartTime."
           example: null
         timelapseEndTime:
-          nullable: true
-          type: string
           description: "HH:MM or a solar/lunar time point."
+          oneOf:
+            - $ref: "automations.yaml#/components/schemas/TimePoint"
+            - $ref: "common.yaml#/components/schemas/NullValue"
           example: "23:59"
         timelapseEndOffsetSeconds:
           nullable: true
           type: integer
+          minimum: -2147483647
+          maximum: 2147483647
           description: "Offset from a solar/lunar timelapseEndTime."
           example: null
 
