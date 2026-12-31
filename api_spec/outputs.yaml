@@ -233,6 +233,7 @@ paths:
   /api/v2/outputs/{id}/data:
     get:
       x-minimum-role: viewer
+      x-eov-allow-unknown-query-parameters: false
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -250,6 +251,7 @@ paths:
           schema:
             type: integer
             minimum: 1
+            maximum: 2147483647
           description: "Output ID to query"
         - name: timeRange.start
           in: query
@@ -327,6 +329,7 @@ paths:
             type: number
             minimum: 0
             maximum: 1
+            default: 0.5
           description: "Percentile value for percentile aggregate (0-1)"
       responses:
         200:
@@ -370,7 +373,7 @@ paths:
                           details:
                             items:
                               example:
-                                - "timeRange.start is required and must be a string"
+                                - "timeRange.start is not a valid ISO 8601 date"
                                 - "downsample must be a valid, positive interval"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"

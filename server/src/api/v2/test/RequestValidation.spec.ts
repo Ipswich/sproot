@@ -205,6 +205,49 @@ describe("RequestValidation", () => {
     ]);
   });
 
+  describe("data queries", () => {
+    const timeRange = "timeRange.start=2024-01-01&timeRange.end=2024-01-02";
+
+    for (const path of ["/sensors", "/outputs"]) {
+      it(`reports missing and invalid options for ${path}`, async () => {
+        await assertRejected("get", `${path}/1/data`, {}, [
+          "Missing required field: timeRange.start",
+          "Missing required field: timeRange.end",
+        ]);
+        await assertRejected(
+          "get",
+          `${path}/2147483648/data?${timeRange}&limit=10001&aggregates=avg&aggregates=mode&percentile=1.5`,
+          {},
+          [
+            "limit must be at most 10000",
+            "aggregates.1 must be one of min, max, avg, count, sum, stddev, percentile, first, last",
+            "percentile must be at most 1",
+            "id must be at most 2147483647",
+          ],
+        );
+      });
+
+      it(`refuses empty options and options that ${path} does not have`, async () => {
+        await assertRejected("get", `${path}/1/data?${timeRange}&cursor=`, {}, [
+          "Empty value found for query parameter 'cursor'",
+        ]);
+        const option = path === "/sensors" ? "metric=watts" : "readingTypes=temperature";
+        await assertRejected("get", `${path}/1/data?${timeRange}&${option}`, {}, [
+          `Unknown query parameter '${option.split("=")[0]}'`,
+        ]);
+      });
+    }
+
+    it("reports an unknown metric and reading type", async () => {
+      await assertRejected("get", `/outputs/1/data?${timeRange}&metric=power`, {}, [
+        "metric must be one of value, watts, volts, amps, energy",
+      ]);
+      await assertRejected("get", `/sensors/1/data?${timeRange}&readingTypes=light`, {}, [
+        "readingTypes.0 must be one of temperature, humidity, pressure, moisture, voltage",
+      ]);
+    });
+  });
+
   it("reports values too long for their column", () =>
     assertRejected("post", "/automations", { name: "a".repeat(33), operator: "and" }, [
       "name must be at most 32 characters",
