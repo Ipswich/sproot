@@ -13,11 +13,9 @@ import {
   firmwareUpdateQuery,
   triggerSubcontrollerFirmwareUpdateAsync,
 } from "../../../requests/subcontrollers";
-import {
-  FirmwareUpdateStatus,
-  isNewerFirmwareVersion,
-} from "@sproot/common/esp32/FirmwareUpdate";
+import { FirmwareUpdateStatus } from "@sproot/common/esp32/FirmwareUpdate";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { isFirmwareUpdateAvailable } from "./esp32/firmwareUpdate";
 
 /**
  * The device's firmware version and the one Sproot ships, with an update over the device's encrypted connection
@@ -41,10 +39,7 @@ export default function UpdateFirmwareContainer(props: {
   const online = connection?.online === true;
   const currentVersion = connection?.version;
   const latestVersion = manifest?.version;
-  const updateAvailable =
-    currentVersion !== undefined &&
-    latestVersion !== undefined &&
-    isNewerFirmwareVersion(latestVersion, currentVersion);
+  const updateAvailable = isFirmwareUpdateAvailable(connection, manifest);
   const updating = update?.state === "updating";
   const installed =
     update?.state === "succeeded" && update.version === currentVersion;
@@ -65,7 +60,7 @@ export default function UpdateFirmwareContainer(props: {
           <Group gap="xs">
             <Button
               variant={updateAvailable ? "filled" : "light"}
-              disabled={!online || !updateAvailable || updating}
+              disabled={!updateAvailable || updating}
               loading={updateMutation.isPending}
               onClick={() => updateMutation.mutate()}
             >
