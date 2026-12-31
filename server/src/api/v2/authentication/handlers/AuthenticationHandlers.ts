@@ -1,6 +1,7 @@
 import {
   AuthenticationSession,
   AuthenticationToken,
+  Credentials,
   LoginResult,
   LogoutResult,
 } from "@sproot/common/api/v2/Schemas";
@@ -98,30 +99,22 @@ async function startSessionAsync(
     return error(request, response, 501, "Not Implemented", ["Authentication is not enabled."]);
   }
 
-  const password: unknown = request.body?.password;
-  let username: unknown = request.body?.username;
-  const passwordOnly = username === undefined;
-  if (passwordOnly) {
-    try {
-      username = await service.getOnlyUsernameAsync();
-    } catch (err) {
-      return databaseUnavailable(request, response, err);
-    }
+  const credentials: Credentials = request.body;
+  const { password } = credentials;
+  const passwordOnly = credentials.username === undefined;
+  let username: string | null;
+  try {
+    username = credentials.username ?? (await service.getOnlyUsernameAsync());
+  } catch (err) {
+    return databaseUnavailable(request, response, err);
   }
-  const details = [];
-  if (typeof username !== "string" || !username) {
-    details.push("Missing username");
-  }
-  if (typeof password !== "string" || !password) {
-    details.push("Missing password");
-  }
-  if (details.length > 0) {
-    return badRequest(request, response, details);
+  if (username === null) {
+    return badRequest(request, response, ["Missing username"]);
   }
 
   const address = request.ip ?? "unknown";
   const limiter = request.app.get(DI_KEYS.LoginRateLimiter) as LoginRateLimiter;
-  const retryAfterSeconds = limiter.tryAcquire(address, username as string);
+  const retryAfterSeconds = limiter.tryAcquire(address, username);
   if (retryAfterSeconds > 0) {
     recordLoginAttempt("rate_limited");
     return tooManyRequests(request, response, "Too many login attempts.", retryAfterSeconds);
@@ -129,7 +122,7 @@ async function startSessionAsync(
 
   let session: NewSession | null;
   try {
-    session = await service.loginAsync(username as string, password as string);
+    session = await service.loginAsync(username, password);
   } catch (err) {
     return databaseUnavailable(request, response, err);
   }
@@ -143,7 +136,7 @@ async function startSessionAsync(
       passwordOnly ? "Invalid password." : "Invalid username or password.",
     ]);
   }
-  limiter.clear(address, username as string);
+  limiter.clear(address, username);
   recordLoginAttempt("success");
   logger(request).info(`${session.user.username} logged in`, {
     "client.address": address,

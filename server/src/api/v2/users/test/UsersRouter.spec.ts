@@ -98,14 +98,14 @@ describe("UsersRouter", () => {
     sinon.assert.notCalled(logger.info);
   });
 
-  it("returns 400 for invalid fields and Ids", async () => {
-    await request(app).post("/").expect(400);
-    await request(app).patch("/3").send({ role: "root" }).expect(400);
-    for (const id of ["x", "0", "1.5", "9999999999"]) {
-      await request(app).get(`/${id}`).expect(400);
-      await request(app).patch(`/${id}`).send({}).expect(400);
-      await request(app).delete(`/${id}`).expect(400);
-    }
+  it("returns 400 for fields that only the handlers check", async () => {
+    await request(app)
+      .post("/")
+      .send({ ...NEW_USER, username: " " })
+      .expect(400);
+    await request(app).patch("/3").send({ email: "ada" }).expect(400);
+    sinon.assert.notCalled(service["addAsync"]!);
+    sinon.assert.notCalled(service["updateAsync"]!);
   });
 
   it("returns 404 for a user that does not exist", async () => {
@@ -150,16 +150,15 @@ describe("UsersRouter", () => {
       await request(app).patch("/3").send({ role: "admin" }).expect(403);
     });
 
-    it("returns 400 for missing or weak passwords", async () => {
+    it("returns 400 for a new password of too many bytes", async () => {
       const response = await request(app)
         .put("/me/password")
-        .send({ newPassword: "x" })
+        .send({ ...PASSWORDS, newPassword: "é".repeat(37) })
         .expect(400);
       assert.deepEqual(response.body.error.details, [
-        "Missing required field: currentPassword",
         "newPassword must be at least 8 characters and at most 72 bytes",
       ]);
-      await request(app).put("/me/password").expect(400);
+      sinon.assert.notCalled(service["changeOwnPasswordAsync"]!);
     });
 
     it("limits wrong current passwords", async () => {

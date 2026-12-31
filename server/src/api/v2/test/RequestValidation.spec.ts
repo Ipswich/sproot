@@ -565,6 +565,67 @@ describe("RequestValidation", () => {
       .expect(400);
   });
 
+  it("reports missing and invalid credentials", async () => {
+    for (const path of ["/authenticate/login", "/authenticate/token"]) {
+      await assertRejected("post", path, {}, ["Missing required field: password"]);
+      await assertRejected("post", path, { username: {}, password: 5 }, [
+        "username must be text",
+        "password must be text",
+      ]);
+      await assertRejected("post", path, { username: null, password: null }, [
+        "username must be text",
+        "password must be text",
+      ]);
+      await assertRejected("post", path, { username: "", password: "" }, [
+        "username must not be empty",
+        "password must not be empty",
+      ]);
+      await request(app).post(`/api/v2${path}`).expect(415);
+      await request(app).post(`/api/v2${path}`).send({ password: "tomato" }).expect(200);
+    }
+  });
+
+  it("validates every spelling of a path that reaches the route", async () => {
+    for (const path of ["/authenticate/login/", "/Authenticate/LOGIN", "/authenticate/login?x=1"]) {
+      await assertRejected("post", path, { password: 5 }, ["password must be text"]);
+    }
+  });
+
+  it("reports missing and invalid fields of a user", async () => {
+    await assertRejected("post", "/users", {}, [
+      "Missing required field: username",
+      "Missing required field: password",
+      "Missing required field: role",
+    ]);
+    const invalid = { username: "a".repeat(33), password: 12345678, email: 5, role: "root" };
+    const details = [
+      "username must be at most 32 characters",
+      "password must be text",
+      "email must be text",
+      "role must be one of viewer, operator, admin",
+    ];
+    await assertRejected("post", "/users", invalid, details);
+    await assertRejected("patch", "/users/3", invalid, details);
+    for (const id of ["x", "0", "1.5", "9999999999"]) {
+      await request(app).get(`/api/v2/users/${id}`).expect(400);
+      await request(app).patch(`/api/v2/users/${id}`).send({}).expect(400);
+      await request(app).delete(`/api/v2/users/${id}`).expect(400);
+    }
+  });
+
+  it("reports missing and weak passwords when users change their own", async () => {
+    await assertRejected("put", "/users/me/password", {}, [
+      "Missing required field: currentPassword",
+      "Missing required field: newPassword",
+    ]);
+    await assertRejected(
+      "put",
+      "/users/me/password",
+      { currentPassword: "", newPassword: "short" },
+      ["currentPassword must not be empty", "newPassword must be at least 8 characters"],
+    );
+  });
+
   it("reports a body that is not an object", () =>
     assertRejected("post", "/device-zones", [1], ["Request body must be an object"]));
 
