@@ -1,17 +1,14 @@
 import { apiFetch } from "./apiFetch";
 import { queryOptions } from "@tanstack/react-query";
-import { SDBCameraSettings } from "@sproot/common/database/SDBCameraSettings";
-import { TimelapseDay } from "@sproot/common/camera/TimelapseDay";
+import type {
+  CameraHealthTestResult,
+  CameraSettings,
+  CameraSettingsCreate,
+  CameraSettingsUpdate,
+  TimelapseDay,
+} from "@sproot/common/api/v2/Schemas";
 import { ErrorResponse } from "@sproot/common/api/v2/Responses";
 import { SERVER_URL, getErrorMessage, requestAsync } from "./api";
-
-export type CameraHealthTestResult = {
-  ok: boolean;
-  statusCode: number;
-  statusText: string;
-  contentType: string | null;
-  bodyPreview: string;
-};
 
 function cameraTestPath(
   test: "latest-image" | "stream" | "health",
@@ -20,8 +17,6 @@ function cameraTestPath(
 ): string {
   return `/camera/test/${test}?${new URLSearchParams({ [parameter]: url.trim() })}`;
 }
-
-export type NewCameraSettings = Omit<SDBCameraSettings, "id">;
 
 export async function getLatestImageAsync(
   cameraId: number,
@@ -144,9 +139,7 @@ export async function getLivestreamAsync(cameraId: number) {
   return `${SERVER_URL}/api/v2/camera/${cameraId}/stream`;
 }
 
-export async function getCameraSettingsListAsync(): Promise<
-  SDBCameraSettings[]
-> {
+export async function getCameraSettingsListAsync(): Promise<CameraSettings[]> {
   return requestAsync("GET", "/camera", "Error fetching the cameras");
 }
 
@@ -157,14 +150,14 @@ export const cameraSettingsQuery = queryOptions({
 });
 
 export async function createCameraSettingsAsync(
-  settings: NewCameraSettings,
-): Promise<SDBCameraSettings> {
+  settings: CameraSettingsCreate,
+): Promise<CameraSettings> {
   return requestAsync("POST", "/camera", "Error adding the camera", settings);
 }
 
 export async function updateCameraSettingsAsync(
   cameraId: number,
-  settings: NewCameraSettings,
+  settings: CameraSettingsUpdate,
 ): Promise<void> {
   await requestAsync(
     "PATCH",

@@ -1,13 +1,12 @@
 import { Navigate, useLoaderData } from "react-router-dom";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
-import type { Output } from "@sproot/common/api/v2/Schemas";
-import { SDBCameraSettings } from "@sproot/common/database/SDBCameraSettings";
+import type { CameraSettings, Output } from "@sproot/common/api/v2/Schemas";
 
 export default function HomeRouter() {
   const { readingTypes, outputs, cameraSettings } = useLoaderData() as {
     readingTypes: Partial<Record<ReadingType, string>>;
     outputs: Output[];
-    cameraSettings: SDBCameraSettings[];
+    cameraSettings: CameraSettings[];
   };
 
   if (cameraSettings.some((camera) => camera.enabled)) {

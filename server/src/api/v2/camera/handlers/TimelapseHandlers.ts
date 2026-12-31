@@ -5,7 +5,8 @@ import winston from "winston";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
 import { CameraManager } from "../../../../camera/CameraManager";
 import { TimelapseArchiveResult, TimelapseDateRange } from "../../../../camera/TimelapseArchive";
-import { TimelapseDay } from "@sproot/common/camera/TimelapseDay";
+import { TimelapseDay } from "@sproot/common/api/v2/Schemas";
+import { success } from "../../ResponseHelpers";
 import { TimelapseVideoResult } from "../../../../camera/TimelapseVideos";
 
 function getCameraId(request: Request): number | null {
@@ -203,11 +204,7 @@ export async function getTimelapseDaysAsync(request: Request, response: Response
     return;
   }
 
-  response.status(200).json({
-    statusCode: 200,
-    content: { data: days },
-    ...response.locals["defaultProperties"],
-  });
+  response.status(200).json(success<TimelapseDay[]>(response, 200, days));
 }
 
 /** Sends one day's video for playing in the browser, which asks for parts of it when seeking. */

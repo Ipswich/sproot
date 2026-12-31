@@ -1899,11 +1899,49 @@ export type SDBDeviceZone = {
     name: string;
 };
 
-/**
- * An object containing the settings of an external camera.
- */
 export type CameraSettings = {
-    id?: number;
+    id: number;
+    enabled: boolean;
+    name: string;
+    /**
+     * An http or https URL, or an empty string.
+     */
+    captureUrl: string;
+    /**
+     * An http or https URL, or an empty string.
+     */
+    streamUrl: string;
+    /**
+     * An http or https URL, or an empty string.
+     */
+    healthUrl: string;
+    latestImageRefreshIntervalSeconds: number;
+    timelapseEnabled: boolean;
+    imageRetentionDays: number;
+    imageRetentionSize: number;
+    /**
+     * Minutes between timelapse images.
+     */
+    timelapseInterval: number | null;
+    /**
+     * HH:MM or a solar/lunar time point.
+     */
+    timelapseStartTime: string | null;
+    /**
+     * Offset from a solar/lunar timelapseStartTime.
+     */
+    timelapseStartOffsetSeconds: number | null;
+    /**
+     * HH:MM or a solar/lunar time point.
+     */
+    timelapseEndTime: string | null;
+    /**
+     * Offset from a solar/lunar timelapseEndTime.
+     */
+    timelapseEndOffsetSeconds: number | null;
+};
+
+export type CameraSettingsCreate = {
     enabled: boolean;
     /**
      * @minLength 1
@@ -1912,14 +1950,17 @@ export type CameraSettings = {
     name: string;
     /**
      * An http or https URL, or an empty string. At least one of captureUrl and streamUrl is required.
+     * @maxLength 512
      */
     captureUrl?: string;
     /**
      * An http or https URL, or an empty string.
+     * @maxLength 512
      */
     streamUrl?: string;
     /**
      * An http or https URL, or an empty string.
+     * @maxLength 512
      */
     healthUrl?: string;
     /**
@@ -1958,15 +1999,95 @@ export type CameraSettings = {
     timelapseEndOffsetSeconds?: number | null;
 };
 
+/**
+ * Optional fields that are left out keep their values.
+ */
+export type CameraSettingsUpdate = {
+    enabled: boolean;
+    /**
+     * @minLength 1
+     * @maxLength 64
+     */
+    name: string;
+    /**
+     * An http or https URL, or an empty string. At least one of captureUrl and streamUrl is required.
+     * @maxLength 512
+     */
+    captureUrl?: string;
+    /**
+     * An http or https URL, or an empty string.
+     * @maxLength 512
+     */
+    streamUrl?: string;
+    /**
+     * An http or https URL, or an empty string.
+     * @maxLength 512
+     */
+    healthUrl?: string;
+    /**
+     * @minimum 1
+     * @maximum 60
+     */
+    latestImageRefreshIntervalSeconds: number;
+    timelapseEnabled: boolean;
+    /**
+     * @minimum 0
+     */
+    imageRetentionDays: number;
+    /**
+     * @minimum 0
+     */
+    imageRetentionSize: number;
+    /**
+     * Minutes between timelapse images. Required when timelapseEnabled is true.
+     */
+    timelapseInterval?: number | null;
+    /**
+     * HH:MM or a solar/lunar time point.
+     */
+    timelapseStartTime?: string | null;
+    /**
+     * Offset from a solar/lunar timelapseStartTime.
+     */
+    timelapseStartOffsetSeconds?: number | null;
+    /**
+     * HH:MM or a solar/lunar time point.
+     */
+    timelapseEndTime?: string | null;
+    /**
+     * Offset from a solar/lunar timelapseEndTime.
+     */
+    timelapseEndOffsetSeconds?: number | null;
+};
+
+/**
+ * `ready` when the day has a video, `pending` when it is waiting for one, and `recording` while the day is still getting images.
+ */
+export type TimelapseVideoStatus = "ready" | "pending" | "recording";
+
+export const TimelapseVideoStatus = {
+    ready: "ready",
+    pending: "pending",
+    recording: "recording"
+} as const;
+
 export type TimelapseDay = {
     /**
      * The date the day's capture window started (YYYY-MM-DD), in the server's time zone.
      */
     day: string;
+    video: TimelapseVideoStatus;
+};
+
+export type CameraHealthTestResult = {
+    ok: boolean;
+    statusCode: number;
+    statusText: string;
+    contentType: string | null;
     /**
-     * `ready` when the day has a video, `pending` when it is waiting for one, and `recording` while the day is still getting images.
+     * The first 500 characters of the answer.
      */
-    video: "ready" | "pending" | "recording";
+    bodyPreview: string;
 };
 
 /**

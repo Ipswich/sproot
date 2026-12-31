@@ -116,6 +116,35 @@ describe("CameraSettingsHandlers.ts", () => {
     assert.equal(result.content?.data.id, 1);
   });
 
+  it("completes a new camera with defaults for the settings left out", async () => {
+    const add = mockCameraManager.addCameraSettingsAsync as SinonStub;
+    add.callsFake(async (settings: Omit<SDBCameraSettings, "id">) => ({ ...settings, id: 4 }));
+    const body = {
+      enabled: false,
+      name: "Stream only",
+      streamUrl: "http://camera:3002/stream.mjpg",
+      latestImageRefreshIntervalSeconds: 60,
+      timelapseEnabled: false,
+      imageRetentionDays: 7,
+      imageRetentionSize: 1000,
+    };
+
+    const result = await createCameraSettingsAsync(createRequest({ body }), mockResponse);
+
+    assert.equal(result.statusCode, 201);
+    assert.deepEqual("content" in result ? result.content?.data : null, {
+      ...body,
+      id: 4,
+      captureUrl: "",
+      healthUrl: "",
+      timelapseInterval: null,
+      timelapseStartTime: null,
+      timelapseStartOffsetSeconds: null,
+      timelapseEndTime: null,
+      timelapseEndOffsetSeconds: null,
+    });
+  });
+
   it("updates a camera", async () => {
     const request = createRequest({
       body: {

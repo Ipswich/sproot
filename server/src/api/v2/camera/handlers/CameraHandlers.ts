@@ -1,9 +1,11 @@
 import { Request, Response } from "express";
+import { CameraHealthTestResult } from "@sproot/common/api/v2/Schemas";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
 import { CameraManager } from "../../../../camera/CameraManager";
 import { createCameraRequestHeaders } from "../../../../camera/CameraRequestHeaders";
 import winston from "winston";
 import { Readable } from "stream";
+import { success } from "../../ResponseHelpers";
 import { Span } from "@opentelemetry/api";
 import { recordSpanFailure } from "../../../../telemetry/Spans";
 import { trackOpenStream, withCameraStreamOpenSpanAsync } from "../../../../telemetry/Streams";
@@ -240,13 +242,7 @@ export async function clearAllImagesHandlerAsync(
   try {
     const result = await cameraManager.clearAllImagesAsync(cameraId);
     if (result) {
-      response.status(200).json({
-        statusCode: 200,
-        content: {
-          data: "All images cleared successfully",
-        },
-        ...response.locals["defaultProperties"],
-      });
+      response.status(200).json(success<string>(response, 200, "All images cleared successfully"));
     } else {
       response.status(409).json({
         statusCode: 409,
@@ -407,17 +403,13 @@ export async function testHealthHandlerAsync(request: Request, response: Respons
     return;
   }
 
-  response.status(200).json({
-    statusCode: 200,
-    content: {
-      data: {
-        ok: true,
-        statusCode: upstreamResponse.status,
-        statusText: upstreamResponse.statusText,
-        contentType: upstreamResponse.headers.get("content-type"),
-        bodyPreview: trimmedPreview,
-      },
-    },
-    ...response.locals["defaultProperties"],
-  });
+  response.status(200).json(
+    success<CameraHealthTestResult>(response, 200, {
+      ok: true,
+      statusCode: upstreamResponse.status,
+      statusText: upstreamResponse.statusText,
+      contentType: upstreamResponse.headers.get("content-type"),
+      bodyPreview: trimmedPreview,
+    }),
+  );
 }

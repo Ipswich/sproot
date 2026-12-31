@@ -1,7 +1,7 @@
 import { Fragment, useState } from "react";
 import { Select, Stack } from "@mantine/core";
 import { useLoaderData } from "react-router-dom";
-import { SDBCameraSettings } from "@sproot/common/database/SDBCameraSettings";
+import type { CameraSettings } from "@sproot/common/api/v2/Schemas";
 import ImageOrVideoDisplay from "./components/ImageOrVideoDisplay";
 import TimelapseDetails from "./components/TimelapseDetails";
 
@@ -9,7 +9,7 @@ const CAMERA_STORAGE_KEY = "sproot-live-view-camera-id";
 
 export default function LiveView() {
   const { cameraSettings } = useLoaderData() as {
-    cameraSettings: SDBCameraSettings[];
+    cameraSettings: CameraSettings[];
   };
   const [chosenCameraId, setChosenCameraId] = useState(() =>
     window.localStorage.getItem(CAMERA_STORAGE_KEY),

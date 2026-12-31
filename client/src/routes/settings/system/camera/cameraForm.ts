@@ -3,8 +3,7 @@ import {
   CAMERA_LATEST_IMAGE_REFRESH_INTERVAL_SECONDS_MAX,
   CAMERA_LATEST_IMAGE_REFRESH_INTERVAL_SECONDS_MIN,
 } from "@sproot/common/utility/Constants";
-import type { SDBCameraSettings } from "@sproot/common/database/SDBCameraSettings";
-import type { NewCameraSettings } from "../../../../requests/camera";
+import type { CameraSettings } from "@sproot/common/api/v2/Schemas";
 import {
   EMPTY_TIME,
   isTimeOfDay,
@@ -49,7 +48,7 @@ export const newCameraValues = (name: string): CameraValues => ({
   ...NEW_CAMERA,
 });
 
-export function toCameraValues(camera: SDBCameraSettings): CameraValues {
+export function toCameraValues(camera: CameraSettings): CameraValues {
   return {
     name: camera.name,
     enabled: camera.enabled,
@@ -73,7 +72,9 @@ export function toCameraValues(camera: SDBCameraSettings): CameraValues {
 }
 
 /** Builds the request for valid form values. */
-export function toCameraRequest(values: CameraValues): NewCameraSettings {
+export function toCameraRequest(
+  values: CameraValues,
+): Omit<CameraSettings, "id"> {
   return {
     enabled: values.enabled,
     name: values.name.trim(),

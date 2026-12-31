@@ -27,6 +27,8 @@ paths:
                             type: array
                             items:
                               $ref: "#/components/schemas/CameraSettings"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
     post:
@@ -43,7 +45,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/CameraSettings"
+              $ref: "#/components/schemas/CameraSettingsCreate"
       responses:
         201:
           headers:
@@ -62,6 +64,8 @@ paths:
                             $ref: "#/components/schemas/CameraSettings"
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         503:
@@ -94,9 +98,18 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "common.yaml#/components/schemas/SuccessResponse"
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      content:
+                        properties:
+                          data:
+                            type: string
+                            example: "Camera 1 deleted successfully"
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
@@ -138,6 +151,8 @@ paths:
                             $ref: "#/components/schemas/CameraSettings"
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
@@ -164,7 +179,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/CameraSettings"
+              $ref: "#/components/schemas/CameraSettingsUpdate"
       responses:
         200:
           headers:
@@ -183,6 +198,8 @@ paths:
                             $ref: "#/components/schemas/CameraSettings"
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
@@ -221,6 +238,8 @@ paths:
                 format: binary
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         502:
@@ -265,6 +284,8 @@ paths:
                 format: binary
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
@@ -299,9 +320,18 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "common.yaml#/components/schemas/SuccessResponse"
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      content:
+                        properties:
+                          data:
+                            type: string
+                            example: "All images cleared successfully"
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         409:
@@ -370,6 +400,8 @@ paths:
                 format: binary
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
@@ -447,6 +479,8 @@ paths:
                 format: binary
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
@@ -514,6 +548,8 @@ paths:
                               $ref: "#/components/schemas/TimelapseDay"
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
@@ -584,6 +620,8 @@ paths:
                 format: binary
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
@@ -638,6 +676,8 @@ paths:
                 format: binary
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         502:
@@ -674,6 +714,8 @@ paths:
                 format: binary
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         502:
@@ -712,21 +754,11 @@ paths:
                       content:
                         properties:
                           data:
-                            type: object
-                            properties:
-                              ok:
-                                type: boolean
-                              statusCode:
-                                type: integer
-                              statusText:
-                                type: string
-                              contentType:
-                                nullable: true
-                                type: string
-                              bodyPreview:
-                                type: string
+                            $ref: "#/components/schemas/CameraHealthTestResult"
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         502:
@@ -767,38 +799,50 @@ components:
           description: "The date the day's capture window started (YYYY-MM-DD), in the server's time zone."
           example: "2026-03-01"
         video:
-          type: string
-          description: >
-            `ready` when the day has a video, `pending` when it is waiting for one, and `recording`
-            while the day is still getting images.
-          enum: ["ready", "pending", "recording"]
+          $ref: "#/components/schemas/TimelapseVideoStatus"
+
+    TimelapseVideoStatus:
+      description: >
+        `ready` when the day has a video, `pending` when it is waiting for one, and `recording`
+        while the day is still getting images.
+      type: string
+      enum:
+        - "ready"
+        - "pending"
+        - "recording"
+      example: "ready"
 
     CameraSettings:
-      description: >
-        An object containing the settings of an external camera.
       type: object
       required:
+        - "id"
         - "enabled"
         - "name"
+        - "captureUrl"
+        - "streamUrl"
+        - "healthUrl"
         - "latestImageRefreshIntervalSeconds"
         - "timelapseEnabled"
         - "imageRetentionDays"
         - "imageRetentionSize"
+        - "timelapseInterval"
+        - "timelapseStartTime"
+        - "timelapseStartOffsetSeconds"
+        - "timelapseEndTime"
+        - "timelapseEndOffsetSeconds"
       properties:
         id:
-          type: number
+          type: integer
           example: 1
         enabled:
           type: boolean
           example: true
         name:
           type: string
-          minLength: 1
-          maxLength: 64
           example: "Camera 1"
         captureUrl:
           type: string
-          description: "An http or https URL, or an empty string. At least one of captureUrl and streamUrl is required."
+          description: "An http or https URL, or an empty string."
           example: "http://camera:3002/capture"
         streamUrl:
           type: string
@@ -809,7 +853,81 @@ components:
           description: "An http or https URL, or an empty string."
           example: "http://camera:3002/health"
         latestImageRefreshIntervalSeconds:
-          type: number
+          type: integer
+          example: 60
+        timelapseEnabled:
+          type: boolean
+          example: true
+        imageRetentionDays:
+          type: integer
+          example: 30
+        imageRetentionSize:
+          type: integer
+          example: 1000
+        timelapseInterval:
+          nullable: true
+          type: integer
+          description: "Minutes between timelapse images."
+          example: 60
+        timelapseStartTime:
+          nullable: true
+          type: string
+          description: "HH:MM or a solar/lunar time point."
+          example: "00:00"
+        timelapseStartOffsetSeconds:
+          nullable: true
+          type: integer
+          description: "Offset from a solar/lunar timelapseStartTime."
+          example: null
+        timelapseEndTime:
+          nullable: true
+          type: string
+          description: "HH:MM or a solar/lunar time point."
+          example: "23:59"
+        timelapseEndOffsetSeconds:
+          nullable: true
+          type: integer
+          description: "Offset from a solar/lunar timelapseEndTime."
+          example: null
+
+    CameraSettingsCreate:
+      type: object
+      required:
+        - "enabled"
+        - "name"
+        - "latestImageRefreshIntervalSeconds"
+        - "timelapseEnabled"
+        - "imageRetentionDays"
+        - "imageRetentionSize"
+      properties:
+        enabled:
+          type: boolean
+          example: true
+        name:
+          type: string
+          minLength: 1
+          maxLength: 64
+          example: "Camera 1"
+        captureUrl:
+          type: string
+          maxLength: 512
+          default: ""
+          description: "An http or https URL, or an empty string. At least one of captureUrl and streamUrl is required."
+          example: "http://camera:3002/capture"
+        streamUrl:
+          type: string
+          maxLength: 512
+          default: ""
+          description: "An http or https URL, or an empty string."
+          example: "http://camera:3002/stream.mjpg"
+        healthUrl:
+          type: string
+          maxLength: 512
+          default: ""
+          description: "An http or https URL, or an empty string."
+          example: "http://camera:3002/health"
+        latestImageRefreshIntervalSeconds:
+          type: integer
           minimum: 1
           maximum: 60
           example: 60
@@ -817,16 +935,16 @@ components:
           type: boolean
           example: true
         imageRetentionDays:
-          type: number
+          type: integer
           minimum: 0
           example: 30
         imageRetentionSize:
-          type: number
+          type: integer
           minimum: 0
           example: 1000
         timelapseInterval:
           nullable: true
-          type: number
+          type: integer
           minimum: 1
           maximum: 1440
           description: "Minutes between timelapse images. Required when timelapseEnabled is true."
@@ -851,3 +969,108 @@ components:
           type: integer
           description: "Offset from a solar/lunar timelapseEndTime."
           example: null
+
+    CameraSettingsUpdate:
+      description: "Optional fields that are left out keep their values."
+      type: object
+      required:
+        - "enabled"
+        - "name"
+        - "latestImageRefreshIntervalSeconds"
+        - "timelapseEnabled"
+        - "imageRetentionDays"
+        - "imageRetentionSize"
+      properties:
+        enabled:
+          type: boolean
+          example: true
+        name:
+          type: string
+          minLength: 1
+          maxLength: 64
+          example: "Camera 1"
+        captureUrl:
+          type: string
+          maxLength: 512
+          description: "An http or https URL, or an empty string. At least one of captureUrl and streamUrl is required."
+          example: "http://camera:3002/capture"
+        streamUrl:
+          type: string
+          maxLength: 512
+          description: "An http or https URL, or an empty string."
+          example: "http://camera:3002/stream.mjpg"
+        healthUrl:
+          type: string
+          maxLength: 512
+          description: "An http or https URL, or an empty string."
+          example: "http://camera:3002/health"
+        latestImageRefreshIntervalSeconds:
+          type: integer
+          minimum: 1
+          maximum: 60
+          example: 60
+        timelapseEnabled:
+          type: boolean
+          example: true
+        imageRetentionDays:
+          type: integer
+          minimum: 0
+          example: 30
+        imageRetentionSize:
+          type: integer
+          minimum: 0
+          example: 1000
+        timelapseInterval:
+          nullable: true
+          type: integer
+          minimum: 1
+          maximum: 1440
+          description: "Minutes between timelapse images. Required when timelapseEnabled is true."
+          example: 60
+        timelapseStartTime:
+          nullable: true
+          type: string
+          description: "HH:MM or a solar/lunar time point."
+          example: "00:00"
+        timelapseStartOffsetSeconds:
+          nullable: true
+          type: integer
+          description: "Offset from a solar/lunar timelapseStartTime."
+          example: null
+        timelapseEndTime:
+          nullable: true
+          type: string
+          description: "HH:MM or a solar/lunar time point."
+          example: "23:59"
+        timelapseEndOffsetSeconds:
+          nullable: true
+          type: integer
+          description: "Offset from a solar/lunar timelapseEndTime."
+          example: null
+
+    CameraHealthTestResult:
+      type: object
+      required:
+        - "ok"
+        - "statusCode"
+        - "statusText"
+        - "contentType"
+        - "bodyPreview"
+      properties:
+        ok:
+          type: boolean
+          example: true
+        statusCode:
+          type: integer
+          example: 200
+        statusText:
+          type: string
+          example: "OK"
+        contentType:
+          type: string
+          nullable: true
+          example: "application/json"
+        bodyPreview:
+          description: "The first 500 characters of the answer."
+          type: string
+          example: '{"status":"ok"}'
