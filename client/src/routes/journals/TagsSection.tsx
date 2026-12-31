@@ -1,10 +1,7 @@
+import type { JournalTag } from "@sproot/common/api/v2/Schemas";
 import { useQuery } from "@tanstack/react-query";
 import RequestErrorAlert from "../../components/RequestErrorAlert";
-import {
-  type JournalTag,
-  type TagKind,
-  tagsQuery,
-} from "../../requests/journals";
+import { type TagKind, tagsQuery } from "../../requests/journals";
 import FormSection from "./FormSection";
 import TagsPillsCombo from "./utils/tags/TagsPillsCombo";
 

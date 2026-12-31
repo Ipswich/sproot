@@ -1,5 +1,5 @@
+import type { JournalTag } from "@sproot/common/api/v2/Schemas";
 import { Badge, Group } from "@mantine/core";
-import type { JournalTag } from "../../../../requests/journals";
 
 /** The tags of a journal or an entry. Nothing when there are none. */
 export default function TagList({ tags }: { tags: JournalTag[] }) {

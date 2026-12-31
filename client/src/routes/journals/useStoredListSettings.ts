@@ -1,4 +1,4 @@
-import type { JournalTag } from "../../requests/journals";
+import type { JournalTag } from "@sproot/common/api/v2/Schemas";
 import type { Sort, SortOption } from "../common/sort";
 import { parseStoredArray, useStoredValue } from "../common/useStoredValue";
 

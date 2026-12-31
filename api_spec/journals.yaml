@@ -28,8 +28,9 @@ paths:
                       content:
                         properties:
                           data:
+                            type: array
                             items:
-                              $ref: "#/components/schemas/SDBJournalTag"
+                              $ref: "#/components/schemas/JournalTag"
         401:
           $ref: "common.yaml#/components/responses/Unauthorized"
         403:
@@ -52,7 +53,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/SDBJournalTag"
+              $ref: "#/components/schemas/JournalTagCreate"
       responses:
         201:
           headers:
@@ -70,7 +71,7 @@ paths:
                       content:
                         properties:
                           data:
-                            $ref: "#/components/schemas/SDBJournalTag"
+                            $ref: "#/components/schemas/JournalTag"
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
         401:
@@ -104,7 +105,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/SDBJournalTag"
+              $ref: "#/components/schemas/JournalTagUpdate"
       responses:
         200:
           headers:
@@ -122,7 +123,7 @@ paths:
                       content:
                         properties:
                           data:
-                            $ref: "#/components/schemas/SDBJournalTag"
+                            $ref: "#/components/schemas/JournalTag"
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
         401:
@@ -168,7 +169,8 @@ paths:
                       content:
                         properties:
                           data:
-                            example: "Journal tag with ID 1 successfully deleted."
+                            type: string
+                            example: "Journal tag with ID 1 deleted."
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
         401:
@@ -209,8 +211,9 @@ paths:
                       content:
                         properties:
                           data:
+                            type: array
                             items:
-                              $ref: "#/components/schemas/SDBJournalEntryTag"
+                              $ref: "#/components/schemas/JournalTag"
         401:
           $ref: "common.yaml#/components/responses/Unauthorized"
         403:
@@ -233,7 +236,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/SDBJournalEntryTag"
+              $ref: "#/components/schemas/JournalTagCreate"
       responses:
         201:
           headers:
@@ -251,7 +254,7 @@ paths:
                       content:
                         properties:
                           data:
-                            $ref: "#/components/schemas/SDBJournalEntryTag"
+                            $ref: "#/components/schemas/JournalTag"
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
         401:
@@ -285,7 +288,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/SDBJournalEntryTag"
+              $ref: "#/components/schemas/JournalTagUpdate"
       responses:
         200:
           headers:
@@ -303,7 +306,7 @@ paths:
                       content:
                         properties:
                           data:
-                            $ref: "#/components/schemas/SDBJournalEntryTag"
+                            $ref: "#/components/schemas/JournalTag"
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
         401:
@@ -349,7 +352,8 @@ paths:
                       content:
                         properties:
                           data:
-                            example: "Journal entry tag with ID 1 successfully deleted."
+                            type: string
+                            example: "Journal entry tag with ID 1 deleted."
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
         401:
@@ -390,15 +394,9 @@ paths:
                       content:
                         properties:
                           data:
+                            type: array
                             items:
-                              type: object
-                              properties:
-                                journal:
-                                  $ref: "#/components/schemas/SDBJournal"
-                                tags:
-                                  type: array
-                                  items:
-                                    $ref: "#/components/schemas/SDBJournalTag"
+                              $ref: "#/components/schemas/JournalWithTags"
         401:
           $ref: "common.yaml#/components/responses/Unauthorized"
         403:
@@ -421,7 +419,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/SDBJournal"
+              $ref: "#/components/schemas/JournalCreate"
       responses:
         201:
           headers:
@@ -439,7 +437,7 @@ paths:
                       content:
                         properties:
                           data:
-                            $ref: "#/components/schemas/SDBJournal"
+                            $ref: "#/components/schemas/Journal"
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
         401:
@@ -486,15 +484,11 @@ paths:
                       content:
                         properties:
                           data:
+                            type: array
                             items:
-                              type: object
-                              properties:
-                                journal:
-                                  $ref: "#/components/schemas/SDBJournal"
-                                tags:
-                                  type: array
-                                  items:
-                                    $ref: "#/components/schemas/SDBJournalTag"
+                              $ref: "#/components/schemas/JournalWithTags"
+        400:
+          $ref: "common.yaml#/components/responses/BadRequest"
         401:
           $ref: "common.yaml#/components/responses/Unauthorized"
         403:
@@ -518,7 +512,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/SDBJournal"
+              $ref: "#/components/schemas/JournalUpdate"
       responses:
         200:
           headers:
@@ -536,7 +530,7 @@ paths:
                       content:
                         properties:
                           data:
-                            $ref: "#/components/schemas/SDBJournal"
+                            $ref: "#/components/schemas/Journal"
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
         401:
@@ -574,6 +568,7 @@ paths:
                       content:
                         properties:
                           data:
+                            type: string
                             example: "Journal with ID 1 successfully deleted."
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
@@ -611,12 +606,7 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                tagId:
-                  type: string
-                  description: "Tag Id"
-                  example: "1"
+              $ref: "#/components/schemas/JournalTagAssignment"
       responses:
         200:
           headers:
@@ -634,7 +624,8 @@ paths:
                       content:
                         properties:
                           data:
-                            example: "Tag with ID 1 successfully added to journal with ID 1."
+                            type: string
+                            example: "Tag with ID 1 added to journal with ID 1."
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
         401:
@@ -690,7 +681,8 @@ paths:
                       content:
                         properties:
                           data:
-                            example: "Tag with ID 1 successfully removed from journal with ID 1."
+                            type: string
+                            example: "Tag with ID 1 removed from journal with ID 1."
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
         401:
@@ -746,16 +738,11 @@ paths:
                       content:
                         properties:
                           data:
+                            type: array
                             items:
-                              type: object
-                              properties:
-                                entry:
-                                  $ref: "#/components/schemas/SDBJournalEntryRead"
-                                tags:
-                                  type: array
-                                  items:
-                                    $ref: "#/components/schemas/SDBJournalEntryTag"
-
+                              $ref: "#/components/schemas/JournalEntryWithTags"
+        400:
+          $ref: "common.yaml#/components/responses/BadRequest"
         401:
           $ref: "common.yaml#/components/responses/Unauthorized"
         403:
@@ -788,7 +775,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/SDBJournalEntryWrite"
+              $ref: "#/components/schemas/JournalEntryCreate"
       responses:
         201:
           headers:
@@ -806,7 +793,7 @@ paths:
                       content:
                         properties:
                           data:
-                            $ref: "#/components/schemas/SDBJournalEntryRead"
+                            $ref: "#/components/schemas/JournalEntry"
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
         401:
@@ -862,15 +849,9 @@ paths:
                       content:
                         properties:
                           data:
+                            type: array
                             items:
-                              type: object
-                              properties:
-                                entry:
-                                  $ref: "#/components/schemas/SDBJournalEntryRead"
-                                tags:
-                                  type: array
-                                  items:
-                                    $ref: "#/components/schemas/SDBJournalEntryTag"
+                              $ref: "#/components/schemas/JournalEntryWithTags"
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
         401:
@@ -904,7 +885,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/SDBJournalEntryWrite"
+              $ref: "#/components/schemas/JournalEntryUpdate"
       responses:
         200:
           headers:
@@ -922,7 +903,7 @@ paths:
                       content:
                         properties:
                           data:
-                            $ref: "#/components/schemas/SDBJournalEntryRead"
+                            $ref: "#/components/schemas/JournalEntry"
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
         401:
@@ -968,7 +949,8 @@ paths:
                       content:
                         properties:
                           data:
-                            example: "Journal entry with ID 1 successfully deleted."
+                            type: string
+                            example: "Journal Entry with ID 1 successfully deleted."
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
         401:
@@ -1005,12 +987,7 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                tagId:
-                  type: string
-                  description: "Tag Id"
-                  example: "1"
+              $ref: "#/components/schemas/JournalTagAssignment"
       responses:
         200:
           headers:
@@ -1028,7 +1005,8 @@ paths:
                       content:
                         properties:
                           data:
-                            example: "Tag with ID 1 successfully added to journal entry with ID 1."
+                            type: string
+                            example: "Tag with ID 1 successfully added to Journal Entry with ID 1."
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
         401:
@@ -1084,7 +1062,8 @@ paths:
                       content:
                         properties:
                           data:
-                            example: "Tag with ID 1 successfully removed from journal entry with ID 1."
+                            type: string
+                            example: "Tag with ID 1 successfully removed from Journal Entry with ID 1."
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
         401:
@@ -1093,139 +1072,250 @@ paths:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
           $ref: "common.yaml#/components/responses/NotFound"
+        503:
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
 
 components:
   schemas:
-    SDBJournalTag:
-      description: >
-        A journal tag object that is stored in the database. Contains all the information needed to 
-        create a journal tag, including name and color of the tag.
+    JournalTag:
+      description: "A tag of a journal or of a journal entry."
       type: object
       required:
+        - "id"
         - "name"
+        - "color"
       properties:
         id:
-          type: number
-          readOnly: true
-          example: 1
-        name:
-          type: string
-          example: "Shelf #1"
-        color:
-          type: string
-          example: "#0000ff"
-
-    SDBJournalEntryTag:
-      description: >
-        A journal entry tag object that is stored in the database. Contains all the information needed to 
-        tag a journal entry, including the name and color of the tag.
-      type: object
-      required:
-        - "name"
-      properties:
-        id:
-          type: number
-          readOnly: true
+          type: integer
           example: 1
         name:
           type: string
           example: "Watering"
         color:
           type: string
+          nullable: true
           example: "#0000ff"
 
-    SDBJournal:
-      description: >
-        A journal object that is stored in the database. Contains all the information needed to 
-        create a journal, including name, archival state, start date, and some optional details
-        like description, icon, color, etc.
+    JournalTagCreate:
       type: object
       required:
+        - "name"
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 32
+          example: "Watering"
+        color:
+          type: string
+          nullable: true
+          maxLength: 32
+          example: "#0000ff"
+
+    JournalTagUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 32
+          example: "Watering"
+        color:
+          type: string
+          nullable: true
+          maxLength: 32
+          example: "#0000ff"
+
+    JournalTagAssignment:
+      type: object
+      required:
+        - "tagId"
+      properties:
+        tagId:
+          type: integer
+          example: 1
+
+    Journal:
+      type: object
+      required:
+        - "id"
         - "title"
+        - "description"
+        - "icon"
+        - "color"
         - "archived"
+        - "createdAt"
+        - "editedAt"
+        - "archivedAt"
       properties:
         id:
-          type: number
-          readOnly: true
+          type: integer
           example: 1
         title:
           type: string
           example: "My Journal"
         description:
-          nullable: true
           type: string
+          nullable: true
           example: "Tracks care for my fern."
         icon:
-          nullable: true
           type: string
+          nullable: true
           example: "leaf"
         color:
-          nullable: true
           type: string
+          nullable: true
           example: "#00ff00"
         archived:
           type: boolean
           example: false
         createdAt:
-          readOnly: true
           type: string
           format: date-time
           example: "2021-01-01T00:00:00.000Z"
         editedAt:
-          readOnly: true
-          nullable: true
           type: string
           format: date-time
           example: "2021-06-01T12:00:00.000Z"
         archivedAt:
-          readOnly: true
-          nullable: true
           type: string
+          nullable: true
           format: date-time
           example: "2021-12-31T23:59:59.000Z"
 
-    SDBJournalEntry:
-      description: >
-        A journal entry object that is stored in the database. Contains all the information needed to 
-        create and represent a journal entry. The `content` property is required for write operations
-        but may be omitted from responses when the server chooses not to include it (e.g. `withContent=false`).
+    JournalCreate:
       type: object
       required:
+        - "title"
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 64
+          example: "My Journal"
+        description:
+          type: string
+          nullable: true
+          example: "Tracks care for my fern."
+        icon:
+          type: string
+          nullable: true
+          maxLength: 64
+          example: "leaf"
+        color:
+          type: string
+          nullable: true
+          maxLength: 32
+          example: "#00ff00"
+
+    JournalUpdate:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 64
+          example: "My Journal"
+        description:
+          type: string
+          nullable: true
+          maxLength: 65535
+          example: "Tracks care for my fern."
+        icon:
+          type: string
+          nullable: true
+          maxLength: 64
+          example: "leaf"
+        color:
+          type: string
+          nullable: true
+          maxLength: 32
+          example: "#00ff00"
+        archived:
+          type: boolean
+          example: false
+
+    JournalWithTags:
+      type: object
+      required:
+        - "journal"
+        - "tags"
+      properties:
+        journal:
+          $ref: "#/components/schemas/Journal"
+        tags:
+          type: array
+          items:
+            $ref: "#/components/schemas/JournalTag"
+
+    JournalEntry:
+      type: object
+      required:
+        - "id"
         - "journalId"
+        - "title"
+        - "createdAt"
+        - "editedAt"
       properties:
         id:
-          readOnly: true
-          type: number
+          type: integer
           example: 1
         journalId:
-          readOnly: true
-          type: number
+          type: integer
           example: 1
         title:
-          nullable: true
           type: string
+          nullable: true
           example: "Watered my fern"
         content:
+          description: "Left out when `withContent` is false."
           type: string
           example: "Gave my fern 500ml of water. The soil was pretty dry."
         createdAt:
-          readOnly: true
           type: string
           format: date-time
           example: "2021-01-01T00:00:00.000Z"
         editedAt:
-          readOnly: true
-          nullable: true
           type: string
           format: date-time
           example: "2021-06-01T12:30:00.000Z"
 
-    SDBJournalEntryRead:
-      allOf:
-        - $ref: "#/components/schemas/SDBJournalEntry"
-
-    SDBJournalEntryWrite:
-      allOf:
-        - $ref: "#/components/schemas/SDBJournalEntry"
+    JournalEntryCreate:
+      type: object
       required:
         - "content"
+      properties:
+        title:
+          type: string
+          nullable: true
+          maxLength: 64
+          example: "Watered my fern"
+        content:
+          type: string
+          minLength: 1
+          example: "Gave my fern 500ml of water. The soil was pretty dry."
+
+    JournalEntryUpdate:
+      type: object
+      properties:
+        title:
+          type: string
+          nullable: true
+          maxLength: 64
+          example: "Watered my fern"
+        content:
+          type: string
+          example: "Gave my fern 500ml of water. The soil was pretty dry."
+
+    JournalEntryWithTags:
+      type: object
+      required:
+        - "entry"
+        - "tags"
+      properties:
+        entry:
+          $ref: "#/components/schemas/JournalEntry"
+        tags:
+          type: array
+          items:
+            $ref: "#/components/schemas/JournalTag"

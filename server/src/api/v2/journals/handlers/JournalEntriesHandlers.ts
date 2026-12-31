@@ -2,8 +2,10 @@ import { Request, Response } from "express";
 import { ErrorResponse, SuccessResponse } from "@sproot/common/api/v2/Responses";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
 import { JournalService } from "../../../../journals/JournalService";
+import { JournalEntry, JournalEntryWithTags } from "@sproot/common/api/v2/Schemas";
 import { SDBJournalEntry } from "@sproot/common/database/SDBJournalEntry";
 import { SDBJournalEntryTag } from "@sproot/common/database/SDBJournalEntryTag";
+import { toJournalEntryResponse, toJournalEntryWithTagsResponse } from "../toJournalEntryResponse";
 import { toDbDate, isoToDb } from "../../../../utils/dateUtils";
 
 /**
@@ -12,8 +14,8 @@ import { toDbDate, isoToDb } from "../../../../utils/dateUtils";
 export async function getByJournalIdAsync(
   req: Request,
   res: Response,
-): Promise<SuccessResponse | ErrorResponse> {
-  let response: SuccessResponse | ErrorResponse;
+): Promise<SuccessResponse<JournalEntryWithTags[]> | ErrorResponse> {
+  let response: SuccessResponse<JournalEntryWithTags[]> | ErrorResponse;
   const journalService = req.app.get(DI_KEYS.JournalService) as JournalService;
   let withContent = true;
 
@@ -70,7 +72,7 @@ export async function getByJournalIdAsync(
       response = {
         statusCode: 200,
         content: {
-          data: results,
+          data: results.map(toJournalEntryWithTagsResponse),
         },
         ...res.locals["defaultProperties"],
       };
@@ -96,8 +98,8 @@ export async function getByJournalIdAsync(
 export async function getByEntryIdAsync(
   req: Request,
   res: Response,
-): Promise<SuccessResponse | ErrorResponse> {
-  let response: SuccessResponse | ErrorResponse;
+): Promise<SuccessResponse<JournalEntryWithTags[]> | ErrorResponse> {
+  let response: SuccessResponse<JournalEntryWithTags[]> | ErrorResponse;
   const journalService = req.app.get(DI_KEYS.JournalService) as JournalService;
   let entryId: number | undefined = undefined;
   let withContent = true;
@@ -157,7 +159,7 @@ export async function getByEntryIdAsync(
       response = {
         statusCode: 200,
         content: {
-          data: results,
+          data: results.map(toJournalEntryWithTagsResponse),
         },
         ...res.locals["defaultProperties"],
       };
@@ -179,12 +181,12 @@ export async function getByEntryIdAsync(
 export async function addAsync(
   req: Request,
   res: Response,
-): Promise<SuccessResponse | ErrorResponse> {
-  let response: SuccessResponse | ErrorResponse;
+): Promise<SuccessResponse<JournalEntry> | ErrorResponse> {
+  let response: SuccessResponse<JournalEntry> | ErrorResponse;
   const journalService = req.app.get(DI_KEYS.JournalService) as JournalService;
   const journalId = parseInt((req.params["journalId"] as string) ?? "", 10);
   const content = req.body["content"] as string | undefined;
-  const title = req.body["title"] as string | undefined;
+  const title = req.body["title"] as string | null | undefined;
 
   const badRequests: string[] = [];
 
@@ -196,7 +198,7 @@ export async function addAsync(
     badRequests.push("Journal Entry content is required.");
   }
 
-  if (title !== undefined && title.length > 64) {
+  if (title != null && title.length > 64) {
     badRequests.push("Journal Entry title cannot exceed 64 characters.");
   }
 
@@ -239,14 +241,14 @@ export async function addAsync(
     response = {
       statusCode: 201,
       content: {
-        data: {
+        data: toJournalEntryResponse({
           id: newId,
           journalId: journalId!,
-          title,
+          title: title ?? null,
           content,
           createdAt: createdAt.toISOString(),
           editedAt: createdAt.toISOString(),
-        } as SDBJournalEntry,
+        }),
       },
       ...res.locals["defaultProperties"],
     };
@@ -268,8 +270,8 @@ export async function addAsync(
 export async function updateAsync(
   req: Request,
   res: Response,
-): Promise<SuccessResponse | ErrorResponse> {
-  let response: SuccessResponse | ErrorResponse;
+): Promise<SuccessResponse<JournalEntry> | ErrorResponse> {
+  let response: SuccessResponse<JournalEntry> | ErrorResponse;
   const journalService = req.app.get(DI_KEYS.JournalService) as JournalService;
 
   const entryId = parseInt(req.params["entryId"] as string, 10);
@@ -338,14 +340,14 @@ export async function updateAsync(
     response = {
       statusCode: 200,
       content: {
-        data: {
+        data: toJournalEntryResponse({
           id: entryId,
           journalId: existingEntry[0]!.entry.journalId,
           content,
           title,
           createdAt: existingEntry[0]!.entry.createdAt,
           editedAt: editedAt.toISOString(),
-        },
+        }),
       },
       ...res.locals["defaultProperties"],
     };
@@ -367,8 +369,8 @@ export async function updateAsync(
 export async function deleteAsync(
   req: Request,
   res: Response,
-): Promise<SuccessResponse | ErrorResponse> {
-  let response: SuccessResponse | ErrorResponse;
+): Promise<SuccessResponse<string> | ErrorResponse> {
+  let response: SuccessResponse<string> | ErrorResponse;
   const journalService = req.app.get(DI_KEYS.JournalService) as JournalService;
 
   const entryId = parseInt(req.params["entryId"] as string, 10);
@@ -426,8 +428,8 @@ export async function deleteAsync(
 export async function addTagAsync(
   req: Request,
   res: Response,
-): Promise<SuccessResponse | ErrorResponse> {
-  let response: SuccessResponse | ErrorResponse;
+): Promise<SuccessResponse<string> | ErrorResponse> {
+  let response: SuccessResponse<string> | ErrorResponse;
   const journalService = req.app.get(DI_KEYS.JournalService) as JournalService;
 
   const entryId = parseInt(req.params["entryId"] as string, 10);
@@ -524,8 +526,8 @@ export async function addTagAsync(
 export async function removeTagAsync(
   req: Request,
   res: Response,
-): Promise<SuccessResponse | ErrorResponse> {
-  let response: SuccessResponse | ErrorResponse;
+): Promise<SuccessResponse<string> | ErrorResponse> {
+  let response: SuccessResponse<string> | ErrorResponse;
   const journalService = req.app.get(DI_KEYS.JournalService) as JournalService;
 
   const entryId = parseInt(req.params["entryId"] as string, 10);

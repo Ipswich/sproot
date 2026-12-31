@@ -2199,59 +2199,117 @@ export type CameraHealthTestResult = {
 };
 
 /**
- * A journal tag object that is stored in the database. Contains all the information needed to  create a journal tag, including name and color of the tag.
+ * A tag of a journal or of a journal entry.
  */
-export type SDBJournalTag = {
-    readonly id?: number;
+export type JournalTag = {
+    id: number;
     name: string;
-    color?: string;
+    color: string | null;
 };
 
-/**
- * A journal entry tag object that is stored in the database. Contains all the information needed to  tag a journal entry, including the name and color of the tag.
- */
-export type SDBJournalEntryTag = {
-    readonly id?: number;
+export type JournalTagCreate = {
+    /**
+     * @minLength 1
+     * @maxLength 32
+     */
     name: string;
-    color?: string;
-};
-
-/**
- * A journal object that is stored in the database. Contains all the information needed to  create a journal, including name, archival state, start date, and some optional details like description, icon, color, etc.
- */
-export type SDBJournal = {
-    readonly id?: number;
-    title: string;
-    description?: string | null;
-    icon?: string | null;
     color?: string | null;
+};
+
+export type JournalTagUpdate = {
+    /**
+     * @minLength 1
+     * @maxLength 32
+     */
+    name?: string;
+    color?: string | null;
+};
+
+export type Journal = {
+    id: number;
+    title: string;
+    description: string | null;
+    icon: string | null;
+    color: string | null;
     archived: boolean;
     /**
      * @format date-time
      */
-    readonly createdAt?: string;
-    readonly editedAt?: string | null;
-    readonly archivedAt?: string | null;
+    createdAt: string;
+    /**
+     * @format date-time
+     */
+    editedAt: string;
+    archivedAt: string | null;
 };
 
-/**
- * A journal entry object that is stored in the database. Contains all the information needed to  create and represent a journal entry. The `content` property is required for write operations but may be omitted from responses when the server chooses not to include it (e.g. `withContent=false`).
- */
-export type SDBJournalEntry = {
-    readonly id?: number;
-    readonly journalId: number;
-    title?: string | null;
+export type JournalWithTags = {
+    journal: Journal;
+    tags: JournalTag[];
+};
+
+export type JournalCreate = {
+    /**
+     * @minLength 1
+     * @maxLength 64
+     */
+    title: string;
+    description?: string | null;
+    icon?: string | null;
+    color?: string | null;
+};
+
+export type JournalUpdate = {
+    /**
+     * @minLength 1
+     * @maxLength 64
+     */
+    title?: string;
+    description?: string | null;
+    icon?: string | null;
+    color?: string | null;
+    archived?: boolean;
+};
+
+export type JournalTagAssignment = {
+    tagId: number;
+};
+
+export type JournalEntry = {
+    id: number;
+    journalId: number;
+    title: string | null;
+    /**
+     * Left out when `withContent` is false.
+     */
     content?: string;
     /**
      * @format date-time
      */
-    readonly createdAt?: string;
-    readonly editedAt?: string | null;
+    createdAt: string;
+    /**
+     * @format date-time
+     */
+    editedAt: string;
 };
 
-export type SDBJournalEntryRead = SDBJournalEntry;
+export type JournalEntryWithTags = {
+    entry: JournalEntry;
+    tags: JournalTag[];
+};
 
-export type SDBJournalEntryWrite = SDBJournalEntry;
+export type JournalEntryCreate = {
+    title?: string | null;
+    /**
+     * @minLength 1
+     */
+    content: string;
+};
+
+export type JournalEntryUpdate = {
+    title?: string | null;
+    content?: string;
+};
 
 export type SettingsSchema = {
     "sensors.data_retention"?: string | null;

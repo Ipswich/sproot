@@ -95,7 +95,7 @@ describe("JournalEntries", () => {
     expect(await screen.findByText("Sown again")).toBeInTheDocument();
     expect(api.changes()).toMatchObject([
       { path: "/journals/1/entries", body: { content: "It grew" } },
-      { path: "/entries/13/tags", body: { tagId: "5" } },
+      { path: "/entries/13/tags", body: { tagId: 5 } },
     ]);
     expect(api.changes()).toHaveLength(2);
   });

@@ -532,6 +532,42 @@ describe("JournalEntriesHandlers", () => {
       assert.equal(result.content!.data.id, 7);
     });
 
+    it("should return 201 and a null title when the title is null", async () => {
+      const repos = createMockRepositories();
+      stubRepositories(repos);
+      (repos.journalsRepo.getByIdAsync as sinon.SinonStub).resolves([
+        {
+          id: 2,
+          title: "j",
+          description: null,
+          archived: false,
+          icon: null,
+          color: null,
+          createdAt: new Date().toISOString(),
+          editedAt: new Date().toISOString(),
+          archivedAt: null,
+        },
+      ]);
+      (repos.journalsRepo.tags.getTagsAsync as sinon.SinonStub).resolves([]);
+      (repos.journalsRepo.tags.getLookupsAsync as sinon.SinonStub).resolves([]);
+      (repos.entriesRepoInner.addEntryAsync as sinon.SinonStub).resolves(7);
+      const journalService = new JournalService(repos.journalsRepo);
+
+      const req = {
+        params: { journalId: "2" },
+        body: { content: "ok", title: null },
+        originalUrl: "/api/journals/2/entries",
+        app: { get: () => journalService },
+      } as unknown as Request;
+
+      const res = makeRes();
+      const result = (await addAsync(req, res)) as SuccessResponse<SDBJournalEntry>;
+      assert.equal(result.statusCode, 201);
+      assert.exists(result.content);
+      assert.isObject(result.content!.data);
+      assert.isNull(result.content!.data.title);
+    });
+
     it("should return 503 when create throws", async () => {
       const repos = createMockRepositories();
       stubRepositories(repos);
