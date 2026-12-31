@@ -8,7 +8,7 @@ import {
 } from "@sproot/common/api/v2/QueryTypes";
 import { assert } from "chai";
 import sinon from "sinon";
-import { Knex } from "knex";
+import knex, { Knex } from "knex";
 import { SettingsRepository } from "../settings/SettingsRepository";
 
 function statsArr(entry: DeviceDataQueryRow, key: string): (number | null)[] {
@@ -91,19 +91,6 @@ function createKnexStub(rows: unknown[]): Knex {
   const builder = createQueryBuilderStub(rows);
   const knex = Object.assign((_tableName?: string) => builder, { raw: createRaw });
   return knex as unknown as Knex;
-}
-
-function createKnexStubWithCapture(rows: unknown[]): Knex & { rawCalls: string[] } {
-  const builder = createQueryBuilderStub(rows);
-  const rawCalls: string[] = [];
-  const knex = Object.assign((_tableName?: string) => builder, {
-    rawCalls,
-    raw: (sql: string) => {
-      rawCalls.push(sql);
-      return createRaw(sql);
-    },
-  });
-  return knex as unknown as Knex & { rawCalls: string[] };
 }
 
 describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => {
@@ -720,182 +707,93 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
     }
   });
 
-  describe("cursor decoding — base64 cursor decoded before Date()", () => {
-    it("should decode base64 cursor before using it as a Date (sensor aggregate path)", async () => {
-      const originalCursor = "2024-01-01T00:30:00.000Z";
-      const base64Cursor = Buffer.from(originalCursor).toString("base64");
+  describe("history filters", () => {
+    /** Records the SQL of each query in place of running it, and returns no rows. */
+    function createRecordingKnex() {
+      const queries: { sql: string; bindings: unknown[] }[] = [];
+      const connection = knex({ client: "pg" });
+      sinon.stub(connection.client, "acquireConnection").resolves({});
+      sinon.stub(connection.client, "releaseConnection").resolves();
+      sinon.stub(connection.client, "_query").callsFake((_connection, query) => {
+        const recorded = query as { sql: string; bindings: unknown[] };
+        queries.push(recorded);
+        return Promise.resolve({ ...recorded, response: { command: "SELECT", rows: [] } });
+      });
+      return { connection, queries };
+    }
 
-      const rows = [
-        {
-          bucket: "2024-01-01T01:00:00.000Z",
-          sensor_id: 1,
-          metric: "temperature",
-          units: "°C",
-          average_data: 25,
-          minimum_data: 20,
-          maximum_data: 30,
-          sample_count: 60,
-          stddev_data: 3,
-          percentile_data: { percentile: 25 },
-          first_data: 22,
-          last_data: 28,
-        },
-      ];
-      const knex = createKnexStub(rows);
-      const rawSpy = sinon.spy(knex, "raw");
-      const db = new SprootDB(knex);
+    const start = new Date("2024-01-01T00:00:00.000Z");
+    const end = new Date("2024-01-01T02:00:00.000Z");
+    const cursor = new Date("2024-01-01T00:30:00.000Z");
+    const request = {
+      id: 5,
+      timeRange: { start: start.toISOString(), end: end.toISOString() },
+      limit: 10,
+    };
 
-      await db.sensors.getDataAsync({
-        timeRange: { start: "2024-01-01T00:00:00.000Z", end: "2024-01-01T02:00:00.000Z" },
-        downsample: "5m",
-        cursor: base64Cursor,
-        limit: 10,
-      } as SensorDataQueryRequest);
+    for (const [downsample, timeColumn] of [
+      ["5m", "bucket"],
+      ["7m", "logTime"],
+    ] as const) {
+      for (const [repository, idColumn] of [
+        ["sensors", "sensor_id"],
+        ["outputs", "output_id"],
+      ] as const) {
+        it(`${repository} by ${timeColumn}: includes both ends of the time range`, async () => {
+          const { connection, queries } = createRecordingKnex();
 
-      const cursorCall = rawSpy
-        .getCalls()
-        .find((c) => (c.args[1] as unknown[] | undefined)?.[1] instanceof Date);
-      const cursorParam = (cursorCall!.args[1] as unknown[] | undefined)?.[1];
-      assert.instanceOf(cursorParam, Date, "cursor should be a Date object");
-      assert.isFalse(
-        isNaN(cursorParam.getTime()),
-        "cursor Date should be valid (not Invalid Date)",
-      );
-      assert.equal(cursorParam.toISOString(), "2024-01-01T00:30:00.000Z");
-    });
+          await new SprootDB(connection)[repository].getDataAsync({ ...request, downsample });
 
-    it("should decode base64 output cursor before using it as a Date (output aggregate path)", async () => {
-      const originalCursor = "2024-01-01T00:30:00.000Z";
-      const base64Cursor = Buffer.from(originalCursor).toString("base64");
+          assert.match(
+            queries[0]!.sql,
+            new RegExp(
+              `where \\("${idColumn}" = \\$\\d and "${timeColumn}" >= \\$\\d and "${timeColumn}" <= \\$\\d\\)`,
+            ),
+          );
+          assert.deepEqual(queries[0]!.bindings.slice(-4, -1), [5, start, end]);
+        });
 
-      const rows = [
-        {
-          bucket: "2024-01-01T01:00:00.000Z",
-          output_id: 1,
-          average_value: 100,
-          minimum_value: 50,
-          maximum_value: 150,
-          sample_count: 60,
-          stddev_value: 10,
-          percentile_value: { percentile: 100 },
-        },
-      ];
-      const knex = createKnexStub(rows);
-      const rawSpy = sinon.spy(knex, "raw");
-      const db = new SprootDB(knex);
+        it(`${repository} by ${timeColumn}: ends before the decoded cursor`, async () => {
+          const { connection, queries } = createRecordingKnex();
 
-      await db.outputs.getDataAsync({
-        timeRange: { start: "2024-01-01T00:00:00.000Z", end: "2024-01-01T02:00:00.000Z" },
-        downsample: "5m",
-        cursor: base64Cursor,
-        limit: 10,
-      } as OutputDataQueryRequest);
+          await new SprootDB(connection)[repository].getDataAsync({
+            ...request,
+            downsample,
+            cursor: Buffer.from(cursor.toISOString()).toString("base64"),
+          });
 
-      const cursorCall = rawSpy
-        .getCalls()
-        .find((c) => (c.args[1] as unknown[] | undefined)?.[1] instanceof Date);
-      const cursorParam = (cursorCall!.args[1] as unknown[] | undefined)?.[1];
-      assert.instanceOf(cursorParam, Date, "cursor should be a Date object");
-      assert.isFalse(
-        isNaN(cursorParam.getTime()),
-        "cursor Date should be valid (not Invalid Date)",
-      );
-      assert.equal(cursorParam.toISOString(), "2024-01-01T00:30:00.000Z");
-    });
-  });
+          assert.match(
+            queries[0]!.sql,
+            new RegExp(
+              `where \\("${idColumn}" = \\$\\d and "${timeColumn}" >= \\$\\d and "${timeColumn}" < \\$\\d\\)`,
+            ),
+          );
+          assert.deepEqual(queries[0]!.bindings.slice(-4, -1), [5, start, cursor]);
+        });
+      }
 
-  describe("aggregate filter SQL generation", () => {
-    it("should generate correct sensor_id filter SQL", async () => {
-      const knex = createKnexStubWithCapture([]);
-      const db = new SprootDB(knex);
+      it(`outputs by ${timeColumn}: ignores reading types`, async () => {
+        const { connection, queries } = createRecordingKnex();
+        const requestWithReadingTypes = { ...request, downsample, readingTypes: ["temperature"] };
 
-      await db.sensors.getDataAsync({
-        timeRange: { start: "2024-01-01T00:00:00.000Z", end: "2024-01-01T01:00:00.000Z" },
-        downsample: "5m",
-        id: 1,
-        limit: 10,
-      } as SensorDataQueryRequest);
+        await new SprootDB(connection).outputs.getDataAsync(requestWithReadingTypes);
 
-      const rawCalls = knex.rawCalls;
-      const idFilterSql = rawCalls.find((s: string) => s.includes("sensor_id") && s.includes("="));
-      assert.isDefined(idFilterSql, "Should have a sensor_id = filter");
-      assert.include(idFilterSql!, "?");
-      assert.include(idFilterSql!, "sensor_id");
-    });
+        assert.notInclude(queries[0]!.sql, "metric");
+      });
 
-    it("should generate correct metric filter SQL when readingTypes provided", async () => {
-      const knex = createKnexStubWithCapture([]);
-      const db = new SprootDB(knex);
+      it(`sensors by ${timeColumn}: limits the reading types`, async () => {
+        const { connection, queries } = createRecordingKnex();
 
-      await db.sensors.getDataAsync({
-        timeRange: { start: "2024-01-01T00:00:00.000Z", end: "2024-01-01T01:00:00.000Z" },
-        downsample: "5m",
-        readingTypes: ["temperature", "humidity"],
-        limit: 10,
-      } as SensorDataQueryRequest);
+        await new SprootDB(connection).sensors.getDataAsync({
+          ...request,
+          downsample,
+          readingTypes: ["temperature", "humidity"],
+        });
 
-      const rawCalls = knex.rawCalls;
-      const metricFilterSql = rawCalls.find(
-        (s: string) => s.includes('"metric"') && s.includes("IN"),
-      );
-      assert.isDefined(metricFilterSql, "Should have a metric IN filter");
-      assert.include(metricFilterSql!, "?");
-      assert.include(metricFilterSql!, "metric");
-    });
-
-    it("should generate correct output_id filter SQL", async () => {
-      const knex = createKnexStubWithCapture([]);
-      const db = new SprootDB(knex);
-
-      await db.outputs.getDataAsync({
-        timeRange: { start: "2024-01-01T00:00:00.000Z", end: "2024-01-01T01:00:00.000Z" },
-        downsample: "5m",
-        id: 5,
-        limit: 10,
-      } as OutputDataQueryRequest);
-
-      const rawCalls = knex.rawCalls;
-      const idFilterSql = rawCalls.find((s: string) => s.includes("output_id") && s.includes("="));
-      assert.isDefined(idFilterSql, "Should have an output_id = filter");
-      assert.include(idFilterSql!, "?");
-      assert.include(idFilterSql!, "output_id");
-    });
-
-    it("should use cursor filter with end bound when cursor provided", async () => {
-      const base64Cursor = Buffer.from("2024-01-01T00:30:00.000Z").toString("base64");
-      const knex = createKnexStubWithCapture([]);
-      const db = new SprootDB(knex);
-
-      await db.sensors.getDataAsync({
-        timeRange: { start: "2024-01-01T00:00:00.000Z", end: "2024-01-01T02:00:00.000Z" },
-        downsample: "5m",
-        cursor: base64Cursor,
-        limit: 10,
-      } as SensorDataQueryRequest);
-
-      const rawCalls = knex.rawCalls;
-      const cursorFilterSql = rawCalls.find(
-        (s: string) => s.includes("bucket") && s.includes(">") && s.includes("<"),
-      );
-      assert.isDefined(cursorFilterSql, "Should have a cursor-based bucket > AND bucket < filter");
-    });
-
-    it("should use BETWEEN filter when no cursor", async () => {
-      const knex = createKnexStubWithCapture([]);
-      const db = new SprootDB(knex);
-
-      await db.sensors.getDataAsync({
-        timeRange: { start: "2024-01-01T00:00:00.000Z", end: "2024-01-01T01:00:00.000Z" },
-        downsample: "5m",
-        limit: 10,
-      } as SensorDataQueryRequest);
-
-      const rawCalls = knex.rawCalls;
-      const timeFilterSql = rawCalls.find(
-        (s: string) => s.includes("bucket") && s.includes("BETWEEN"),
-      );
-      assert.isDefined(timeFilterSql, "Should have a BETWEEN filter for time range");
-    });
+        assert.match(queries[0]!.sql, /and "metric" in \(\$\d, \$\d\)\)/);
+        assert.deepEqual(queries[0]!.bindings.slice(-3, -1), ["temperature", "humidity"]);
+      });
+    }
   });
 
   describe("edge cases", () => {
