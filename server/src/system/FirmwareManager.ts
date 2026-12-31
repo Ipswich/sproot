@@ -75,7 +75,8 @@ class ESP32Manager {
     }
   }
 
-  static async getESP32ManifestAsync(): Promise<string> {
+  /** The parsed `manifest.json`, whose contents are not checked. */
+  static async getESP32ManifestAsync(): Promise<unknown> {
     const content = await fsPromises.readFile(ESP32_MANIFEST_PATH, "utf8");
     return JSON.parse(content);
   }

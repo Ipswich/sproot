@@ -34,12 +34,13 @@ describe("ESP32Handlers.ts tests", function () {
     it("returns 200 and manifest data when FirmwareManager resolves", async () => {
       const fakeManifest = {
         version: "v1.0.0",
-        path: "/firmware/esp32/firmware.bin",
-        sha256: "abc123",
+        path: "/api/v2/subcontrollers/firmware/esp32/binary",
+        size: 1204000,
+        sha256: "ab".repeat(32),
       };
       sandbox
         .stub(FirmwareManager.ESP32, "getESP32ManifestAsync")
-        .resolves(JSON.stringify(fakeManifest));
+        .resolves({ ...fakeManifest, internal: true });
 
       const req = {
         originalUrl: "/api/v2/subcontrollers/firmwareesp32/manifest",
@@ -61,9 +62,29 @@ describe("ESP32Handlers.ts tests", function () {
 
       assert.isObject(result, "result should be an object");
       assert.strictEqual(result.statusCode, 200, "statusCode should be 200");
-      assert.deepEqual(result.content?.data, JSON.stringify(fakeManifest));
+      assert.deepEqual(result.content?.data, fakeManifest);
       assert.equal(result.requestId, "req-123");
       assert.equal(result.timestamp, "2023-01-01T00:00:00Z");
+    });
+
+    it("returns 500 when the manifest is malformed", async () => {
+      sandbox.stub(FirmwareManager.ESP32, "getESP32ManifestAsync").resolves({ version: "v1.0.0" });
+      const defaultProperties = { timestamp: "now", requestId: "r" };
+      const res = { locals: { defaultProperties } } as unknown as Response;
+
+      const result = await getESP32ManifestAsync({ originalUrl: "/manifest" } as Request, res);
+
+      assert.deepEqual(result, {
+        statusCode: 500,
+        error: {
+          name: "Internal Server Error",
+          url: "/manifest",
+          details: [
+            "The firmware manifest is malformed: path must start with / and contain no spaces.",
+          ],
+        },
+        ...defaultProperties,
+      });
     });
 
     it("returns 500 and error details when FirmwareManager throws", async () => {
@@ -219,9 +240,7 @@ describe("ESP32Handlers.ts tests", function () {
           .stub<Parameters<ESP32ConnectionRegistry["startUpdateAsync"]>, Promise<void>>()
           .resolves(),
       };
-      manifestStub = sinon
-        .stub(FirmwareManager.ESP32, "getESP32ManifestAsync")
-        .resolves(MANIFEST as unknown as string);
+      manifestStub = sinon.stub(FirmwareManager.ESP32, "getESP32ManifestAsync").resolves(MANIFEST);
       imageStub = sinon.stub(FirmwareManager.ESP32, "readESP32FirmwareAsync").resolves(IMAGE);
     });
 
@@ -416,7 +435,7 @@ describe("ESP32Handlers.ts tests", function () {
       });
 
       it("accepts a manifest SHA-256 in upper case", async function () {
-        manifestStub.resolves({ ...MANIFEST, sha256: SHA256.toUpperCase() } as unknown as string);
+        manifestStub.resolves({ ...MANIFEST, sha256: SHA256.toUpperCase() });
         assert.equal((await updateAsync()).statusCode, 202);
       });
 

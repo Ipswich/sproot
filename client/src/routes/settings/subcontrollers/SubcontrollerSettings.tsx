@@ -1,6 +1,6 @@
 import { Button, Paper, Stack } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
-import type { ISubcontroller } from "@sproot/common/system/ISubcontroller";
+import type { Subcontroller } from "@sproot/common/api/v2/Schemas";
 import { IconUsb } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -34,7 +34,7 @@ export default function SubcontrollerSettings() {
     refetchInterval: 60000,
   });
   const [formOpened, form] = useDisclosure(false);
-  const [selected, setSelected] = useState<ISubcontroller>();
+  const [selected, setSelected] = useState<Subcontroller>();
 
   return (
     <Stack gap="lg">

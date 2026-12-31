@@ -1,12 +1,12 @@
-import {
-  type FirmwareManifest,
-  isNewerFirmwareVersion,
-} from "@sproot/common/esp32/FirmwareUpdate";
-import type { ISubcontrollerConnectionStatus } from "@sproot/common/system/ISubcontroller";
+import { isNewerFirmwareVersion } from "@sproot/common/esp32/FirmwareUpdate";
+import type {
+  FirmwareManifest,
+  SubcontrollerConnectionStatus,
+} from "@sproot/common/api/v2/Schemas";
 
 /** True when the device is connected and its firmware is older than the published firmware. */
 export function isFirmwareUpdateAvailable(
-  connection: ISubcontrollerConnectionStatus | undefined,
+  connection: SubcontrollerConnectionStatus | undefined,
   manifest: FirmwareManifest | undefined,
 ): boolean {
   return (

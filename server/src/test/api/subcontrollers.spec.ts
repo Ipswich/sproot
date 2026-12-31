@@ -43,6 +43,8 @@ describe("API Tests", function () {
           })
           .expect(201);
         createdSubcontrollerId = response.body["content"].data.id;
+        const listed = await request(server).get("/api/v2/subcontrollers").expect(200);
+        assert.deepEqual(listed.body["content"].data.recognized, [response.body["content"].data]);
 
         subcontrollers = await app.get("sprootDB").subcontrollers.getAllAsync();
         assert.lengthOf(subcontrollers, 1);
@@ -597,10 +599,10 @@ describe("API Tests", function () {
       it("should return 500 and send nothing when the firmware does not match its manifest", async function () {
         this.timeout(15000);
         const fake = await connectFakeDeviceAsync("sproot-ota-8", "v0.0.1");
-        const manifest = (await FirmwareManager.ESP32.getESP32ManifestAsync()) as unknown as object;
+        const manifest = (await FirmwareManager.ESP32.getESP32ManifestAsync()) as object;
         sandbox
           .stub(FirmwareManager.ESP32, "getESP32ManifestAsync")
-          .resolves({ ...manifest, sha256: "0".repeat(64) } as unknown as string);
+          .resolves({ ...manifest, sha256: "0".repeat(64) });
 
         const response = await request(server)
           .post(`/api/v2/subcontrollers/firmware/esp32/ota-update/${deviceId}`)
@@ -678,7 +680,7 @@ describe("API Tests", function () {
         const fake = await connectFakeDeviceAsync("sproot-ota-6", "v0.0.1");
         sandbox
           .stub(FirmwareManager.ESP32, "getESP32ManifestAsync")
-          .resolves({ version: "v9.0.0", path: "/firmware.bin", size: 10 } as unknown as string);
+          .resolves({ version: "v9.0.0", path: "/firmware.bin", size: 10 });
 
         const response = await request(server)
           .post(`/api/v2/subcontrollers/firmware/esp32/ota-update/${deviceId}`)

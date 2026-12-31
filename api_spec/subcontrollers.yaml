@@ -25,19 +25,9 @@ paths:
                       content:
                         properties:
                           data:
-                            allOf:
-                              - type: object
-                                properties:
-                                  recognized:
-                                    description: "Subcontrollers in the database. Keys and hotspot passwords are never returned."
-                                    type: array
-                                    items:
-                                      $ref: "#/components/schemas/SDBSubcontroller"
-                                  unrecognized:
-                                    description: "Devices found over mDNS that are not in the database."
-                                    type: array
-                                    items:
-                                      $ref: "#/components/schemas/UnrecognizedSubcontrollers"
+                            $ref: "#/components/schemas/SubcontrollerList"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         500:
@@ -54,7 +44,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/SDBSubcontroller"
+              $ref: "#/components/schemas/SubcontrollerCreate"
       responses:
         201:
           headers:
@@ -72,9 +62,11 @@ paths:
                       content:
                         properties:
                           data:
-                            $ref: "#/components/schemas/SDBSubcontroller"
+                            $ref: "#/components/schemas/Subcontroller"
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         500:
@@ -98,34 +90,7 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              required:
-                - "hostName"
-                - "version"
-                - "protocol"
-              properties:
-                hostName:
-                  type: string
-                  minLength: 1
-                  maxLength: 63
-                  description: >
-                    The host name from `identify`. The subcontroller stores it as the mDNS name ending in `.local`,
-                    and an existing subcontroller matches with or without the suffix.
-                  example: "sproot-esp32-6C6F"
-                version:
-                  type: string
-                  minLength: 1
-                  maxLength: 32
-                  example: "1.0.0"
-                protocol:
-                  type: integer
-                  description: "The device's protocol version. Only this Sproot's protocol version is accepted."
-                  example: 1
-                name:
-                  type: string
-                  minLength: 1
-                  description: "The name of a new subcontroller. Defaults to the host name; ignored when re-adopting."
-                  example: "Greenhouse ESP32"
+              $ref: "#/components/schemas/ESP32AdoptionRequest"
       responses:
         200:
           headers:
@@ -183,6 +148,8 @@ paths:
                           details:
                             example:
                               - "Unsupported protocol 2: this Sproot speaks protocol 1."
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         409:
@@ -231,11 +198,7 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                name:
-                  type: string
-                  example: "Sproot-ESP32-1C78"
+              $ref: "#/components/schemas/SubcontrollerUpdate"
       responses:
         200:
           headers:
@@ -253,9 +216,11 @@ paths:
                       content:
                         properties:
                           data:
-                            $ref: "#/components/schemas/SDBSubcontroller"
+                            $ref: "#/components/schemas/Subcontroller"
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
@@ -294,7 +259,12 @@ paths:
                       content:
                         properties:
                           data:
-                            example: "subcontroller successfully deleted."
+                            type: string
+                            example: "subcontroller with id 1 deleted successfully."
+        400:
+          $ref: "common.yaml#/components/responses/BadRequest"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
@@ -336,17 +306,9 @@ paths:
                       content:
                         properties:
                           data:
-                            properties:
-                              online:
-                                type: boolean
-                                description: "True when Sproot has an established encrypted session with the device."
-                                example: true
-                              version:
-                                type: string
-                                description: "The device's firmware version, while online."
-                                example: "1.0.0"
-                              status:
-                                $ref: "#/components/schemas/ESP32ConnectionStatus"
+                            $ref: "#/components/schemas/SubcontrollerConnectionStatus"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
@@ -378,15 +340,7 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              required:
-                - "apPassword"
-              properties:
-                apPassword:
-                  type: string
-                  minLength: 1
-                  description: "The `apPassword` from the adoption whose settings the device accepted."
-                  example: "pE3x8qkV1sQ2uZ7m"
+              $ref: "#/components/schemas/ESP32ProvisionedReport"
       responses:
         200:
           headers:
@@ -404,12 +358,11 @@ paths:
                       content:
                         properties:
                           data:
-                            properties:
-                              confirmed:
-                                type: boolean
-                                example: true
+                            $ref: "#/components/schemas/ESP32ProvisionedResult"
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
@@ -471,13 +424,11 @@ paths:
                       content:
                         properties:
                           data:
-                            properties:
-                              hotspotPassword:
-                                type: string
-                                nullable: true
-                                example: "pE3x8qkV1sQ2uZ7m"
+                            $ref: "#/components/schemas/SubcontrollerHotspotPassword"
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
@@ -511,8 +462,12 @@ paths:
                         properties:
                           data:
                             $ref: "#/components/schemas/FirmwareManifest"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
+        500:
+          $ref: "common.yaml#/components/responses/InternalServerError"
 
   /api/v2/subcontrollers/firmware/esp32/binary:
     get:
@@ -543,6 +498,8 @@ paths:
               schema:
                 type: string
                 format: binary
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         500:
@@ -577,6 +534,8 @@ paths:
               schema:
                 type: string
                 format: binary
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         500:
@@ -611,6 +570,8 @@ paths:
               schema:
                 type: string
                 format: binary
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         500:
@@ -645,6 +606,8 @@ paths:
               schema:
                 type: string
                 format: binary
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         500:
@@ -707,6 +670,8 @@ paths:
                           details:
                             items:
                               example: "Subcontroller with id 1 is not an ESP32."
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
@@ -749,18 +714,12 @@ paths:
                       content:
                         properties:
                           data:
-                            type: object
-                            properties:
-                              message:
-                                type: string
-                                example: "Updating sproot-a1b2c3.local to v0.0.6."
-                              update:
-                                $ref: "#/components/schemas/FirmwareUpdateStatus"
+                            $ref: "#/components/schemas/FirmwareUpdateStart"
         400:
           headers:
             X-Request-Id:
               $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Invalid id, not an ESP32, or a request without a usable Host header"
+          description: "Invalid id, or not an ESP32"
           content:
             application/json:
               schema:
@@ -778,6 +737,8 @@ paths:
                           details:
                             items:
                               example: "Subcontroller with id 1 is not an ESP32."
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
@@ -895,18 +856,17 @@ paths:
 
 components:
   schemas:
-    SDBSubcontroller:
-      description: >
-        A subcontroller object that is stored in the database. Likely means an ESP32. Contains all the information needed to 
-        reference a subcontroller, including name, ID, and host name.
+    Subcontroller:
+      description: "A device Sproot controls over the network."
       type: object
       required:
+        - "id"
         - "name"
         - "hostName"
+        - "type"
       properties:
         id:
-          type: number
-          readOnly: true
+          type: integer
           example: 1
         name:
           type: string
@@ -916,8 +876,126 @@ components:
           example: "sproot-esp32-1C78.local"
         type:
           type: string
-          readOnly: true
           example: "ESP32"
+
+    SubcontrollerCreate:
+      type: object
+      required:
+        - "name"
+        - "hostName"
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+          example: "sproot-esp32-1C78"
+        hostName:
+          type: string
+          minLength: 1
+          maxLength: 255
+          example: "sproot-esp32-1C78.local"
+
+    SubcontrollerUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 255
+          example: "sproot-esp32-1C78"
+
+    SubcontrollerList:
+      type: object
+      required:
+        - "recognized"
+        - "unrecognized"
+      properties:
+        recognized:
+          description: "Subcontrollers in the database. Keys and hotspot passwords are never returned."
+          type: array
+          items:
+            $ref: "#/components/schemas/Subcontroller"
+        unrecognized:
+          description: "Devices found over mDNS that are not in the database."
+          type: array
+          items:
+            $ref: "#/components/schemas/UnrecognizedSubcontroller"
+
+    SubcontrollerConnectionStatus:
+      type: object
+      required:
+        - "online"
+      properties:
+        online:
+          type: boolean
+          description: "True when Sproot has an established encrypted session with the device."
+          example: true
+        version:
+          type: string
+          description: "The device's firmware version, while online."
+          example: "1.0.0"
+        status:
+          $ref: "#/components/schemas/ESP32ConnectionStatus"
+
+    SubcontrollerHotspotPassword:
+      type: object
+      required:
+        - "hotspotPassword"
+      properties:
+        hotspotPassword:
+          type: string
+          nullable: true
+          example: "pE3x8qkV1sQ2uZ7m"
+
+    ESP32AdoptionRequest:
+      type: object
+      required:
+        - "hostName"
+        - "version"
+        - "protocol"
+      properties:
+        hostName:
+          type: string
+          minLength: 1
+          maxLength: 63
+          description: >
+            The host name from `identify`. The subcontroller stores it as the mDNS name ending in `.local`,
+            and an existing subcontroller matches with or without the suffix.
+          example: "sproot-esp32-6C6F"
+        version:
+          type: string
+          minLength: 1
+          maxLength: 32
+          example: "1.0.0"
+        protocol:
+          type: integer
+          description: "The device's protocol version. Only this Sproot's protocol version is accepted."
+          example: 1
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: "The name of a new subcontroller. Defaults to the host name; ignored when re-adopting."
+          example: "Greenhouse ESP32"
+
+    ESP32ProvisionedReport:
+      type: object
+      required:
+        - "apPassword"
+      properties:
+        apPassword:
+          type: string
+          minLength: 1
+          description: "The `apPassword` from the adoption whose settings the device accepted."
+          example: "pE3x8qkV1sQ2uZ7m"
+
+    ESP32ProvisionedResult:
+      type: object
+      required:
+        - "confirmed"
+      properties:
+        confirmed:
+          type: boolean
+          example: true
 
     ESP32ConnectionStatus:
       description: >
@@ -931,15 +1009,7 @@ components:
         - "since"
       properties:
         state:
-          type: string
-          enum:
-            - "connecting"
-            - "connected"
-            - "unreachable"
-            - "handshakeFailed"
-            - "oldFirmware"
-            - "notAdopted"
-          example: "connected"
+          $ref: "#/components/schemas/ESP32ConnectionState"
         detail:
           type: string
           example: "the host name did not resolve over mDNS"
@@ -951,13 +1021,28 @@ components:
           format: date-time
           description: "When the connection entered this state."
 
+    ESP32ConnectionState:
+      type: string
+      enum:
+        - "connecting"
+        - "connected"
+        - "unreachable"
+        - "handshakeFailed"
+        - "oldFirmware"
+        - "notAdopted"
+      example: "connected"
+
     ESP32Adoption:
       description: >
         The settings to write to an ESP32 with the serial `provision` command.
       type: object
+      required:
+        - "id"
+        - "key"
+        - "apPassword"
       properties:
         id:
-          type: number
+          type: integer
           example: 1
         key:
           type: string
@@ -1006,13 +1091,7 @@ components:
         - "since"
       properties:
         state:
-          type: string
-          enum:
-            - "idle"
-            - "updating"
-            - "succeeded"
-            - "failed"
-          example: "updating"
+          $ref: "#/components/schemas/FirmwareUpdateState"
         version:
           type: string
           description: "The firmware version being installed."
@@ -1033,7 +1112,28 @@ components:
           format: date-time
           description: "When the update entered this state."
 
-    UnrecognizedSubcontrollers:
+    FirmwareUpdateState:
+      type: string
+      enum:
+        - "idle"
+        - "updating"
+        - "succeeded"
+        - "failed"
+      example: "updating"
+
+    FirmwareUpdateStart:
+      type: object
+      required:
+        - "message"
+        - "update"
+      properties:
+        message:
+          type: string
+          example: "Updating sproot-a1b2c3.local to v0.0.6."
+        update:
+          $ref: "#/components/schemas/FirmwareUpdateStatus"
+
+    UnrecognizedSubcontroller:
       description: >
         An object representing a subcontroller discovered on the network.
       type: object

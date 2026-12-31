@@ -255,7 +255,12 @@ describe("SubcontrollerHandlers.ts tests", function () {
       )) as SuccessResponse;
 
       assert.equal(result.statusCode, 201);
-      assert.deepEqual(result.content!.data, { id: 7, name: "New", hostName: "sproot-000001" });
+      assert.deepEqual(result.content!.data, {
+        id: 7,
+        name: "New",
+        hostName: "sproot-000001",
+        type: "ESP32",
+      });
       const added = subcontrollers.addAsync.firstCall.args[0];
       assert.isNull(added.deviceKey);
       assert.isNull(added.pendingDeviceKey);

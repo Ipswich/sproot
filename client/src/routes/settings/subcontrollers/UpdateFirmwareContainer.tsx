@@ -13,7 +13,7 @@ import {
   firmwareUpdateQuery,
   triggerSubcontrollerFirmwareUpdateAsync,
 } from "../../../requests/subcontrollers";
-import { FirmwareUpdateStatus } from "@sproot/common/esp32/FirmwareUpdate";
+import type { FirmwareUpdateStatus } from "@sproot/common/api/v2/Schemas";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isFirmwareUpdateAvailable } from "./esp32/firmwareUpdate";
 
