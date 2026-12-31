@@ -223,6 +223,7 @@ describe("API Tests", function () {
 
         it("should return 404 for a camera that does not exist", async () => {
           await request(server).delete("/api/v2/camera/999999").expect(404);
+          await request(server).delete("/api/v2/camera/1e6").expect(404);
         });
       });
     });

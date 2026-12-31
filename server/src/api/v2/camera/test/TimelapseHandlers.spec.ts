@@ -48,10 +48,9 @@ describe("TimelapseHandlers", () => {
   });
 
   for (const [query, detail] of [
-    ["from=yesterday", "from must be a date in YYYY-MM-DD format"],
+    ["from=2026-02-30", "from must be a date in YYYY-MM-DD format"],
     ["to=2026-02-30", "to must be a date in YYYY-MM-DD format"],
     ["to=2026-13-01", "to must be a date in YYYY-MM-DD format"],
-    ["from=2026-03-01&from=2026-03-02", "from must be a date in YYYY-MM-DD format"],
     ["from=2026-03-02&to=2026-03-01", "from must not be after to"],
   ]) {
     it(`returns 400 for ${query}`, async () => {
@@ -61,10 +60,6 @@ describe("TimelapseHandlers", () => {
       assert.isTrue(openArchive.notCalled);
     });
   }
-
-  it("returns 400 for an invalid camera id", async () => {
-    await request(app).get("/nope/archive").expect(400);
-  });
 
   it("returns 404 when there are no images", async () => {
     openArchive.resolves({ status: "empty" });
@@ -147,15 +142,11 @@ describe("getTimelapseDayVideoAsync", () => {
     assert.equal((response.body as Buffer).toString(), "234");
   });
 
-  for (const [url, detail] of [
-    ["/nope/days/2026-03-01/video", "cameraId must be a positive integer"],
-    ["/1/days/2026-02-30/video", "day must be a date in YYYY-MM-DD format"],
-    ["/1/days/..%2F..%2Flatest/video", "day must be a date in YYYY-MM-DD format"],
-  ] as const) {
-    it(`returns 400 for ${url}`, async () => {
-      const response = await request(app).get(url).expect(400);
+  for (const day of ["2026-02-30", "..%2F..%2Flatest"]) {
+    it(`returns 400 for the day ${day}`, async () => {
+      const response = await request(app).get(`/1/days/${day}/video`).expect(400);
 
-      assert.deepEqual(response.body.error.details, [detail]);
+      assert.deepEqual(response.body.error.details, ["day must be a date in YYYY-MM-DD format"]);
       assert.isTrue(getVideoPath.notCalled);
     });
   }

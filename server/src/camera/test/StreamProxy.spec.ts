@@ -354,15 +354,6 @@ describe("streamHandlerAsync", () => {
     assert.isTrue(response.json.calledOnce);
   });
 
-  it("should return 400 for an invalid camera id", async () => {
-    request.params = { cameraId: "invalid" };
-
-    await streamHandlerAsync(request, response as unknown as Response);
-
-    assert.isTrue(response.status.calledOnceWithExactly(400));
-    assert.isTrue(response.json.calledOnce);
-  });
-
   it("should return 502 when fetching the upstream stream throws", async () => {
     cameraManager.fetchStreamAsync.rejects(new Error("upstream failed"));
 

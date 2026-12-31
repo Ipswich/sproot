@@ -3,6 +3,7 @@ import { CameraHealthTestResult } from "@sproot/common/api/v2/Schemas";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
 import { CameraManager } from "../../../../camera/CameraManager";
 import { createCameraRequestHeaders } from "../../../../camera/CameraRequestHeaders";
+import { isHttpUrl } from "../isHttpUrl";
 import winston from "winston";
 import { Readable } from "stream";
 import { success } from "../../ResponseHelpers";
@@ -12,52 +13,15 @@ import { trackOpenStream, withCameraStreamOpenSpanAsync } from "../../../../tele
 
 type CameraTestUrlQueryKey = "captureUrl" | "streamUrl" | "healthUrl";
 
-function getCameraId(request: Request): number | null {
-  const rawCameraId = request.params["cameraId"];
-  const cameraId = Array.isArray(rawCameraId) ? rawCameraId[0] : rawCameraId;
-  const parsed = Number.parseInt(cameraId ?? "", 10);
-  if (!Number.isInteger(parsed) || parsed < 1) {
-    return null;
-  }
-
-  return parsed;
+/** Relies on request validation, which turns the value into a boolean. */
+function isFreshCaptureRequested(request: Request): boolean {
+  return (request.query["captureNew"] as unknown) === true;
 }
 
-/** Request validation coerces a boolean query parameter, so the value may already be a boolean. */
-function isTruthyQueryValue(value: unknown): boolean {
-  if (typeof value === "boolean") {
-    return value;
-  }
-
-  if (typeof value === "string") {
-    return value === "1" || value.toLowerCase() === "true";
-  }
-
-  return false;
-}
-
-function getFreshCaptureRequested(request: Request): boolean {
-  const rawCaptureNew = request.query["captureNew"];
-  const captureNew = Array.isArray(rawCaptureNew) ? rawCaptureNew[0] : rawCaptureNew;
-  return isTruthyQueryValue(captureNew);
-}
-
+/** Returns null when the URL is not one that a camera can have. */
 function getTestUrl(request: Request, key: CameraTestUrlQueryKey): string | null {
-  const rawValue = request.query[key];
-  const value = Array.isArray(rawValue) ? rawValue[0] : rawValue;
-  if (typeof value !== "string" || value.trim() === "") {
-    return null;
-  }
-
-  try {
-    const parsed = new URL(value);
-    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-      return null;
-    }
-    return value.trim();
-  } catch {
-    return null;
-  }
+  const url = request.query[key] as string;
+  return isHttpUrl(url) ? url : null;
 }
 
 function sendBadRequest(request: Request, response: Response, details: string[]): void {
@@ -147,19 +111,7 @@ function pipeUpstreamResponse(
 }
 
 export async function streamHandlerAsync(request: Request, response: Response): Promise<void> {
-  const cameraId = getCameraId(request);
-  if (cameraId === null) {
-    response.status(400).json({
-      statusCode: 400,
-      error: {
-        name: "Bad Request",
-        url: request.originalUrl,
-        details: ["cameraId must be a positive integer"],
-      },
-      ...response.locals["defaultProperties"],
-    });
-    return;
-  }
+  const cameraId = Number(request.params["cameraId"]);
 
   await withCameraStreamOpenSpanAsync(cameraId, (span) =>
     openCameraStreamAsync(request, response, cameraId, span),
@@ -223,19 +175,7 @@ export async function clearAllImagesHandlerAsync(
   request: Request,
   response: Response,
 ): Promise<void> {
-  const cameraId = getCameraId(request);
-  if (cameraId === null) {
-    response.status(400).json({
-      statusCode: 400,
-      error: {
-        name: "Bad Request",
-        url: request.originalUrl,
-        details: ["cameraId must be a positive integer"],
-      },
-      ...response.locals["defaultProperties"],
-    });
-    return;
-  }
+  const cameraId = Number(request.params["cameraId"]);
 
   const cameraManager = request.app.get(DI_KEYS.CameraManager) as CameraManager;
   const logger = request.app.get(DI_KEYS.Logger) as winston.Logger;
@@ -269,26 +209,14 @@ export async function clearAllImagesHandlerAsync(
 }
 
 export async function getLatestImageAsync(request: Request, response: Response): Promise<void> {
-  const cameraId = getCameraId(request);
-  if (cameraId === null) {
-    response.status(400).json({
-      statusCode: 400,
-      error: {
-        name: "Bad Request",
-        url: request.originalUrl,
-        details: ["cameraId must be a positive integer"],
-      },
-      ...response.locals["defaultProperties"],
-    });
-    return;
-  }
+  const cameraId = Number(request.params["cameraId"]);
 
   const cameraManager = request.app.get(DI_KEYS.CameraManager) as CameraManager;
-  const imageBuffer = getFreshCaptureRequested(request)
+  const imageBuffer = isFreshCaptureRequested(request)
     ? await cameraManager.captureLatestImageAsync(cameraId)
     : await cameraManager.getLatestImageAsync(cameraId);
   if (imageBuffer === null) {
-    if (getFreshCaptureRequested(request)) {
+    if (isFreshCaptureRequested(request)) {
       sendBadGateway(request, response, [`Could not capture a fresh image for camera ${cameraId}`]);
       return;
     }

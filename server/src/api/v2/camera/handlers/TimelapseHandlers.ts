@@ -9,27 +9,10 @@ import { TimelapseDay } from "@sproot/common/api/v2/Schemas";
 import { success } from "../../ResponseHelpers";
 import { TimelapseVideoResult } from "../../../../camera/TimelapseVideos";
 
-function getCameraId(request: Request): number | null {
-  const rawCameraId = request.params["cameraId"];
-  const cameraId = Array.isArray(rawCameraId) ? rawCameraId[0] : rawCameraId;
-  const parsed = Number.parseInt(cameraId ?? "", 10);
-  if (!Number.isInteger(parsed) || parsed < 1) {
-    return null;
-  }
-
-  return parsed;
-}
-
-/** Returns undefined when the parameter is absent and null when it is not a real YYYY-MM-DD date. */
-function parseDate(value: unknown): string | undefined | null {
-  if (value === undefined) {
-    return undefined;
-  }
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    return null;
-  }
+/** Whether a YYYY-MM-DD date is in the calendar, which the pattern in the spec does not tell. */
+function isRealDate(value: string): boolean {
   const date = new Date(`${value}T00:00:00Z`);
-  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value) ? value : null;
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
 }
 
 function sendError(
@@ -46,36 +29,25 @@ function sendError(
   });
 }
 
-/** Reads the camera id and date range of a download, or sends a 400 and returns null. */
-function readDownloadRequest(
-  request: Request,
-  response: Response,
-): { cameraId: number; range: TimelapseDateRange } | null {
-  const cameraId = getCameraId(request);
-  const from = parseDate(request.query["from"]);
-  const to = parseDate(request.query["to"]);
+/** Reads the date range of a download, or sends a 400 and returns null. */
+function readDateRange(request: Request, response: Response): TimelapseDateRange | null {
+  const { from, to } = request.query as TimelapseDateRange;
   const problems: string[] = [];
-  if (cameraId === null) {
-    problems.push("cameraId must be a positive integer");
-  }
-  if (from === null) {
+  if (from !== undefined && !isRealDate(from)) {
     problems.push("from must be a date in YYYY-MM-DD format");
   }
-  if (to === null) {
+  if (to !== undefined && !isRealDate(to)) {
     problems.push("to must be a date in YYYY-MM-DD format");
   }
-  if (from && to && from > to) {
+  if (problems.length === 0 && from !== undefined && to !== undefined && from > to) {
     problems.push("from must not be after to");
   }
-  if (cameraId === null || from === null || to === null || problems.length > 0) {
+  if (problems.length > 0) {
     sendError(request, response, 400, "Bad Request", problems);
     return null;
   }
 
-  return {
-    cameraId,
-    range: { ...(from !== undefined && { from }), ...(to !== undefined && { to }) },
-  };
+  return { ...(from !== undefined && { from }), ...(to !== undefined && { to }) };
 }
 
 /** A download that fails part way drops the connection, so a partial file is not kept as complete. */
@@ -104,12 +76,12 @@ export async function getTimelapseArchiveAsync(
   request: Request,
   response: Response,
 ): Promise<void> {
-  const download = readDownloadRequest(request, response);
-  if (!download) {
+  const range = readDateRange(request, response);
+  if (!range) {
     return;
   }
 
-  const { cameraId, range } = download;
+  const cameraId = Number(request.params["cameraId"]);
   const cameraManager = request.app.get(DI_KEYS.CameraManager) as CameraManager;
   const logger = request.app.get(DI_KEYS.Logger) as winston.Logger;
   let archive: TimelapseArchiveResult;
@@ -141,12 +113,12 @@ export async function getTimelapseArchiveAsync(
 }
 
 export async function getTimelapseVideoAsync(request: Request, response: Response): Promise<void> {
-  const download = readDownloadRequest(request, response);
-  if (!download) {
+  const range = readDateRange(request, response);
+  if (!range) {
     return;
   }
 
-  const { cameraId, range } = download;
+  const cameraId = Number(request.params["cameraId"]);
   const cameraManager = request.app.get(DI_KEYS.CameraManager) as CameraManager;
   const logger = request.app.get(DI_KEYS.Logger) as winston.Logger;
   let video: TimelapseVideoResult;
@@ -181,11 +153,7 @@ export async function getTimelapseVideoAsync(request: Request, response: Respons
 }
 
 export async function getTimelapseDaysAsync(request: Request, response: Response): Promise<void> {
-  const cameraId = getCameraId(request);
-  if (cameraId === null) {
-    sendError(request, response, 400, "Bad Request", ["cameraId must be a positive integer"]);
-    return;
-  }
+  const cameraId = Number(request.params["cameraId"]);
 
   const cameraManager = request.app.get(DI_KEYS.CameraManager) as CameraManager;
   let days: TimelapseDay[] | null;
@@ -212,13 +180,10 @@ export async function getTimelapseDayVideoAsync(
   request: Request,
   response: Response,
 ): Promise<void> {
-  const cameraId = getCameraId(request);
-  const day = parseDate(request.params["day"]);
-  if (cameraId === null || !day) {
-    sendError(request, response, 400, "Bad Request", [
-      ...(cameraId === null ? ["cameraId must be a positive integer"] : []),
-      ...(day ? [] : ["day must be a date in YYYY-MM-DD format"]),
-    ]);
+  const cameraId = Number(request.params["cameraId"]);
+  const day = request.params["day"] as string;
+  if (!isRealDate(day)) {
+    sendError(request, response, 400, "Bad Request", ["day must be a date in YYYY-MM-DD format"]);
     return;
   }
 
