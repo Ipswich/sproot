@@ -1,12 +1,20 @@
 import { fireEvent, screen } from "@testing-library/react";
-import { describe, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { chooseOption, setNumber } from "../../../../../test/forms";
-import OutputCondition from "../OutputCondition";
+import OutputCondition, { type OutputOption } from "../OutputCondition";
 import { renderConditionForm } from "./conditionForms";
 
-const OUTPUTS = [
-  { id: 3, name: "Lamp" },
-  { id: 4, name: "Pump" },
+const NO_READING = {
+  watts: null,
+  volts: null,
+  amps: null,
+  isPartial: false,
+  logTime: null,
+};
+const OUTPUTS: OutputOption[] = [
+  { id: 3, name: "Lamp", power: null },
+  { id: 4, name: "Pump", power: NO_READING },
+  { id: 5, name: "Lights", power: { ...NO_READING, isPartial: true } },
 ];
 
 const renderForm = () =>
@@ -27,6 +35,7 @@ describe("OutputCondition", () => {
       operator: "equal",
       comparisonValue: 100,
       comparisonLookback: 5,
+      metric: "value",
     });
   });
 
@@ -36,7 +45,51 @@ describe("OutputCondition", () => {
       operator: "less",
       comparisonValue: 50,
       comparisonLookback: null,
+      metric: "value",
     });
+  });
+
+  it("saves a condition on power in watts", async () => {
+    const form = renderForm();
+    await chooseOption(form.user, "Output", "Pump");
+    await form.user.click(screen.getByRole("radio", { name: "Power" }));
+    expect(screen.queryByRole("slider")).toBeNull();
+    setNumber("Target value", "7.5");
+    setNumber("Hold time", "2");
+
+    await form.expectSaved({
+      outputId: "4",
+      operator: "less",
+      comparisonValue: 7.5,
+      comparisonLookback: 2,
+      metric: "watts",
+    });
+  });
+
+  it("compares the level again for an output without a meter", async () => {
+    const form = renderForm();
+    expect(screen.queryByRole("radio", { name: "Power" })).toBeNull();
+    await chooseOption(form.user, "Output", "Pump");
+    await form.user.click(screen.getByRole("radio", { name: "Power" }));
+    await chooseOption(form.user, "Output", "Lamp");
+    expect(screen.queryByRole("radio", { name: "Power" })).toBeNull();
+
+    await form.expectSaved({
+      outputId: "3",
+      operator: "less",
+      comparisonValue: 50,
+      comparisonLookback: null,
+      metric: "value",
+    });
+  });
+
+  it("marks the power of a group that is only partly metered", async () => {
+    const { user } = renderForm();
+    await chooseOption(user, "Output", "Lights");
+    expect(screen.queryByText("Partial")).toBeNull();
+    await user.click(screen.getByRole("radio", { name: "Power" }));
+
+    expect(screen.getByText("Partial")).toBeVisible();
   });
 
   it("stays open and shows why when saving fails", async () => {

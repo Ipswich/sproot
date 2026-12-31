@@ -11,6 +11,7 @@ import { ReadingType } from "@sproot/sensors/ReadingType";
 import {
   ConditionGroupType,
   ConditionOperator,
+  OutputConditionMetric,
 } from "@sproot/automation/ConditionTypes";
 import { SDBMonthCondition } from "@sproot/database/SDBMonthCondition";
 import { SDBDateRangeCondition } from "@sproot/database/SDBDateRangeCondition";
@@ -138,6 +139,7 @@ export async function addOutputConditionAsync(
   comparisonValue: number,
   comparisonLookback: number | null,
   outputId: string,
+  metric: OutputConditionMetric,
 ): Promise<void> {
   return requestAsync(
     "POST",
@@ -149,6 +151,7 @@ export async function addOutputConditionAsync(
       comparisonValue,
       comparisonLookback,
       outputId,
+      metric,
     },
   );
 }

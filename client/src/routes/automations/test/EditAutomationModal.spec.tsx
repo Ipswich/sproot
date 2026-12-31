@@ -5,6 +5,7 @@ import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { stubApi } from "../../../test/api";
 import { confirmDelete } from "../../../test/forms";
+import { testOutput } from "../../../test/outputs";
 import { renderWithProviders } from "../../../test/render";
 import EditAutomationModal from "../EditAutomationModal";
 
@@ -16,7 +17,11 @@ const VENT: IAutomation = {
 };
 const NO_CONDITIONS = { allOf: [], anyOf: [], oneOf: [] };
 
-function renderModal(automation: IAutomation | null, readOnly = false) {
+function renderModal(
+  automation: IAutomation | null,
+  readOnly = false,
+  responses: Parameters<typeof stubApi>[0] = {},
+) {
   const api = stubApi({
     "GET /automations": [VENT],
     "GET /outputs": {},
@@ -37,6 +42,7 @@ function renderModal(automation: IAutomation | null, readOnly = false) {
     "POST /automations": VENT,
     "PATCH /automations/7": VENT,
     "DELETE /automations/7": {},
+    ...responses,
   });
   const closeModal = vi.fn();
 
@@ -227,5 +233,55 @@ describe("EditAutomationModal", () => {
     expect(screen.queryByRole("switch")).toBeNull();
     expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Builder$/ })).toBeNull();
+  });
+
+  describe("with a power condition and an action on the same output", () => {
+    const WARNING = "Power condition and action on the same output";
+    const responses = {
+      "GET /outputs": { "3": testOutput({ id: 3, name: "Pump" }) },
+      "GET /output-actions": [
+        {
+          id: 1,
+          automationId: 7,
+          outputId: 3,
+          value: 0,
+          precedence: "Normal",
+        },
+      ],
+      "GET /automations/7/conditions": {
+        sensor: NO_CONDITIONS,
+        output: {
+          ...NO_CONDITIONS,
+          anyOf: [
+            {
+              id: 1,
+              automationId: 7,
+              groupType: "anyOf",
+              outputId: 3,
+              outputName: "Pump",
+              metric: "watts",
+              operator: "greater",
+              comparisonValue: 100,
+              comparisonLookback: null,
+            },
+          ],
+        },
+        time: NO_CONDITIONS,
+        weekday: NO_CONDITIONS,
+        month: NO_CONDITIONS,
+        dateRange: NO_CONDITIONS,
+      },
+    };
+
+    it("warns in the editor", async () => {
+      renderModal(VENT, false, responses);
+      expect(await screen.findByText(WARNING)).toBeVisible();
+    });
+
+    it("does not warn in the read-only view", async () => {
+      renderModal(VENT, true, responses);
+      await screen.findByText("Pump power");
+      expect(screen.queryByText(WARNING)).toBeNull();
+    });
   });
 });

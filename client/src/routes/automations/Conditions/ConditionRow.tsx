@@ -58,15 +58,19 @@ export default function ConditionRow({
         />
       );
     }
-    case "output":
+    case "output": {
+      const isPower = condition.metric === "watts";
       return (
         <ComparisonRow
-          name={condition.outputName}
+          name={
+            isPower ? `${condition.outputName} power` : condition.outputName
+          }
           operator={condition.operator}
-          target={`${condition.comparisonValue}%`}
+          target={`${condition.comparisonValue}${isPower ? " W" : "%"}`}
           holdMinutes={condition.comparisonLookback}
         />
       );
+    }
     case "time":
       return (
         <TimeRow condition={condition} solarLunarTimes={solarLunarTimes} />

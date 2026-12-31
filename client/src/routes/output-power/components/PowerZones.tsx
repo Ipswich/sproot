@@ -1,6 +1,4 @@
-import { Badge, Tooltip } from "@mantine/core";
 import type { OutputPowerMetric } from "@sproot/common/api/v2/QueryTypes";
-import type { IOutputBase } from "@sproot/common/outputs/IOutputBase";
 import { useQuery } from "@tanstack/react-query";
 import PageLoadingOverlay from "../../../components/PageLoadingOverlay";
 import RequestErrorAlert from "../../../components/RequestErrorAlert";
@@ -9,6 +7,7 @@ import { outputsQuery } from "../../../requests/outputs";
 import ChartLineList, {
   type LineHighlighter,
 } from "../../common/ChartLineList";
+import PartialBadge from "../../common/PartialBadge";
 import {
   outputPowerOrderKey,
   outputPowerZoneOrderKey,
@@ -68,14 +67,4 @@ export default function PowerZones({
       />
     </>
   );
-}
-
-function PartialBadge({ power }: Pick<IOutputBase, "power">) {
-  return power?.isPartial ? (
-    <Tooltip label="Excludes outputs without a meter">
-      <Badge variant="light" color="yellow" radius="sm" mr={4}>
-        Partial
-      </Badge>
-    </Tooltip>
-  ) : null;
 }

@@ -138,9 +138,9 @@ Placeholders are filled in for messages sent to destinations, and for the notifi
 | All condition summaries when triggered | `{{trigger.conditions}}` | as above, from when it triggered           |
 | All condition summaries when resolved  | `{{resolve.conditions}}` | as above, from when it resolved            |
 
-A condition on an on/off output, such as a relay, is summarized by the state it asks for, for example "Fan is off (met when on)". A condition that either state meets reads "always met", and one that neither meets reads "never met".
+A condition on an on/off output, such as a relay, is summarized by the state it asks for, for example "Fan is off (met when on)". A condition that either state meets reads "always met", and one that neither meets reads "never met". A condition on an output's power is summarized in watts, for example "Pump power is 0 W (below 5 W)".
 
-**Insert value** also lists, for each sensor and output condition of the automation, its summary, its current value, its threshold, and its values when the notification triggered and when it resolved. It lists every sensor reading and every output as well, whether or not the automation uses them.
+**Insert value** also lists, for each sensor and output condition of the automation, its summary, its current value, its threshold, and its values when the notification triggered and when it resolved. It lists every sensor reading, every output and the power of every output that measures it as well, whether or not the automation uses them.
 
 The "when resolved" values are empty until the notification resolves, so they belong in the resolve message. They hold the readings from the moment the conditions cleared; `{{conditions}}` in a resolve message holds the readings once **Resolved once clear for** has passed.
 
@@ -176,7 +176,7 @@ The notification center in the app follows the same timing. "Frost watch" appear
 
 A notification is only as good as the readings behind it. If a sensor stops reporting, for example because it lost power or its subcontroller dropped off the network, Sproot can't tell whether the conditions are met.
 
-When readings a notification depends on are older than the **Readings are out of date after** setting, or a sensor has no reading at all, Sproot sends one **Data unavailable** message to the notification's destinations, and does not trigger or resolve the notification while the data is missing. The notification center in the app keeps showing an active notification and says since when its data has been unavailable. When readings return, it sends **Data restored** and carries on. If the conditions read the same before and after the gap, **Wait before notifying** and **Resolved once clear for** keep counting through it, so a stale reading doesn't start the wait over.
+When readings a notification depends on are older than the **Readings are out of date after** setting, or a sensor or a power condition has no reading at all, Sproot sends one **Data unavailable** message to the notification's destinations, and does not trigger or resolve the notification while the data is missing. The notification center in the app keeps showing an active notification and says since when its data has been unavailable. When readings return, it sends **Data restored** and carries on. If the conditions read the same before and after the gap, **Wait before notifying** and **Resolved once clear for** keep counting through it, so a stale reading doesn't start the wait over.
 
 Sproot only treats data as unavailable when it could change the outcome. If the readings it still has settle whether the conditions are met, it goes by those. For example, with "bench below 2°C **and** greenhouse below 5°C", a current bench reading of 10°C means the notification is clear, whatever the greenhouse sensor would say.
 
@@ -232,6 +232,6 @@ Treat the heartbeat URL like a password: anyone who has it can send heartbeats f
 
 - **Heartbeat URL**: see [Heartbeat](#heartbeat).
 - **Temperatures in messages**: °C or °F, for temperatures filled into messages.
-- **Readings are out of date after**: how old a reading can be before a notification treats its data as unavailable. The default is 10 minutes, and it can't be less than 1 minute. **Never** turns off the age check, but a sensor with no reading at all still counts as unavailable.
+- **Readings are out of date after**: how old a reading can be before a notification treats its data as unavailable. The default is 10 minutes, and it can't be less than 1 minute. **Never** turns off the age check, but a sensor or a power condition with no reading at all still counts as unavailable.
 - **Drop undelivered messages after**: a message that couldn't be sent for this long is dropped instead of arriving late. The default is 1 hour.
 - **Keep notification history for**: how long Sproot keeps records of when notifications triggered and resolved. The default is 90 days.
