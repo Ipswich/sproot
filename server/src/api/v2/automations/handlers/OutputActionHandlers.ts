@@ -6,17 +6,15 @@ import { SensorList } from "../../../../sensors/list/SensorList";
 import { AutomationService } from "../../../../automation/AutomationService";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
 import { toOutputActionResponse } from "../toOutputActionResponse";
-import {
-  isOutputActionPrecedence,
-  OutputActionPrecedence,
-} from "@sproot/common/automation/OutputActionPrecedence";
 import { curveEvents, parseOutputCurve } from "@sproot/common/automation/OutputCurve";
 import { OutputRange, parseOutputRange } from "@sproot/common/automation/OutputRange";
 import { OutputVariation, parseOutputVariation } from "@sproot/common/automation/OutputVariation";
-import { OutputAction } from "@sproot/common/api/v2/Schemas";
+import {
+  OutputAction,
+  OutputActionCreate,
+  OutputActionUpdate,
+} from "@sproot/common/api/v2/Schemas";
 import { SDBOutputAction } from "@sproot/common/database/SDBOutputAction";
-
-const INVALID_PRECEDENCE = "Precedence must be one of: Normal, High, Emergency.";
 
 /**
  * Possible statusCodes: 200, 401, 503
@@ -29,12 +27,9 @@ export async function getAsync(
   let automationResponse: SuccessResponse<OutputAction[]> | ErrorResponse;
 
   try {
-    if (
-      request.query["automationId"] != null &&
-      !isNaN(parseInt(request.query["automationId"] as string))
-    ) {
+    if (request.query["automationId"] !== undefined) {
       const automations = await sprootDB.automations.actions.output.getAsync(
-        parseInt(request.query["automationId"] as string),
+        Number(request.query["automationId"]),
       );
       automationResponse = {
         statusCode: 200,
@@ -78,24 +73,8 @@ export async function getByIdAsync(
   const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
   let automationResponse: SuccessResponse<OutputAction> | ErrorResponse;
 
-  if (
-    (request.params["outputActionId"] as string) == null ||
-    isNaN(parseInt(request.params["outputActionId"] as string))
-  ) {
-    automationResponse = {
-      statusCode: 400,
-      error: {
-        name: "Bad Request",
-        url: request.originalUrl,
-        details: ["Invalid or missing outputAction Id."],
-      },
-      ...response.locals["defaultProperties"],
-    };
-    return automationResponse;
-  }
-
   try {
-    const outputActionId = parseInt((request.params["outputActionId"] as string) ?? "");
+    const outputActionId = Number(request.params["outputActionId"]);
     const automation = (
       await sprootDB.automations.actions.output.getOutputActionAsync(outputActionId)
     )[0];
@@ -105,9 +84,7 @@ export async function getByIdAsync(
         error: {
           name: "Not Found",
           url: request.originalUrl,
-          details: [
-            `OutputAction with Id ${request.params["outputActionId"] as string} not found.`,
-          ],
+          details: [`OutputAction with Id ${request.params["outputActionId"]} not found.`],
         },
         ...response.locals["defaultProperties"],
       };
@@ -149,17 +126,11 @@ export async function addAsync(
   const automationService = request.app.get(DI_KEYS.AutomationService) as AutomationService;
   let automationResponse: SuccessResponse<OutputAction> | ErrorResponse;
 
-  const automationId = parseInt(request.body["automationId"] ?? "");
-  const outputId = parseInt(request.body["outputId"] ?? "");
-  const precedence = (request.body["precedence"] ?? "Normal") as string;
+  const body: OutputActionCreate = request.body;
+  const { automationId, outputId, precedence = "Normal" } = body;
 
-  const invalidFields: string[] = [];
-  if (isNaN(automationId)) {
-    invalidFields.push("Invalid or missing automation Id.");
-  }
-  if (isNaN(outputId)) {
-    invalidFields.push("Invalid or missing output Id.");
-  } else if (outputList.outputs[outputId] == null) {
+  const output = outputList.outputs[outputId];
+  if (output == null) {
     automationResponse = {
       statusCode: 404,
       error: {
@@ -171,25 +142,20 @@ export async function addAsync(
     };
     return automationResponse;
   }
-  const { level, errors } = parseLevel(
-    request.body,
-    outputList.outputs[outputId]?.isPwm ? "pwm" : "onOff",
-  );
-  invalidFields.push(
+
+  const { level, errors } = parseLevel(body, output.isPwm ? "pwm" : "onOff");
+  const invalidFields = [
     ...errors,
     ...checkLocation(level, automationService),
     ...checkSensor(level, sensorList),
-  );
+  ];
   if (level == null && errors.length === 0) {
     invalidFields.push("Invalid or missing value.");
   }
-  const { range = null, errors: rangeErrors } = parseRange(request.body);
+  const { range = null, errors: rangeErrors } = parseRange(body);
   invalidFields.push(...rangeErrors);
-  const { variation = null, errors: variationErrors } = parseVariation(request.body);
+  const { variation = null, errors: variationErrors } = parseVariation(body);
   invalidFields.push(...variationErrors);
-  if (!isOutputActionPrecedence(precedence)) {
-    invalidFields.push(INVALID_PRECEDENCE);
-  }
   if (level == null || invalidFields.length > 0) {
     automationResponse = {
       statusCode: 400,
@@ -222,7 +188,7 @@ export async function addAsync(
       automationId,
       outputId,
       level.value,
-      precedence as OutputActionPrecedence,
+      precedence,
       level.curve,
       range,
       variation,
@@ -238,7 +204,7 @@ export async function addAsync(
           ...level,
           range,
           variation,
-          precedence: precedence as OutputActionPrecedence,
+          precedence,
         }),
       },
       ...response.locals["defaultProperties"],
@@ -276,13 +242,9 @@ export async function updateAsync(
     ...response.locals["defaultProperties"],
   });
 
-  const idParameter = request.params["outputActionId"] as string;
-  if (!/^\d+$/.test(idParameter ?? "")) {
-    return errorResponse(400, "Bad Request", ["Invalid or missing output action Id."]);
-  }
-  const outputActionId = parseInt(idParameter, 10);
+  const outputActionId = Number(request.params["outputActionId"]);
   const notFound = () =>
-    errorResponse(404, "Not Found", [`OutputAction with Id ${idParameter} not found.`]);
+    errorResponse(404, "Not Found", [`OutputAction with Id ${outputActionId} not found.`]);
 
   try {
     const existing = (
@@ -292,7 +254,7 @@ export async function updateAsync(
       return notFound();
     }
 
-    const body = (request.body ?? {}) as Record<string, unknown>;
+    const body: OutputActionUpdate = request.body;
     const output = outputList.outputs[existing.outputId];
     const { level, errors } = parseLevel(body, output != null && !output.isPwm ? "onOff" : "pwm");
     errors.push(...checkLocation(level, automationService), ...checkSensor(level, sensorList));
@@ -310,13 +272,8 @@ export async function updateAsync(
       changes.variation = variation;
     }
 
-    const precedence = body["precedence"];
-    if (precedence != null) {
-      if (typeof precedence === "string" && isOutputActionPrecedence(precedence)) {
-        changes.precedence = precedence;
-      } else {
-        errors.push(INVALID_PRECEDENCE);
-      }
+    if (body.precedence !== undefined) {
+      changes.precedence = body.precedence;
     }
     if (errors.length === 0 && Object.keys(changes).length === 0) {
       errors.push("Provide a value, a curve, a range, a variation or a precedence.");
@@ -350,24 +307,8 @@ export async function deleteAsync(
   const automationService = request.app.get(DI_KEYS.AutomationService) as AutomationService;
   let automationResponse: SuccessResponse<string> | ErrorResponse;
 
-  if (
-    (request.params["outputActionId"] as string) == null ||
-    isNaN(parseInt(request.params["outputActionId"] as string))
-  ) {
-    automationResponse = {
-      statusCode: 400,
-      error: {
-        name: "Bad Request",
-        url: request.originalUrl,
-        details: ["Invalid or missing output action Id."],
-      },
-      ...response.locals["defaultProperties"],
-    };
-    return automationResponse;
-  }
-
   try {
-    const outputActionId = parseInt((request.params["outputActionId"] as string) ?? "");
+    const outputActionId = Number(request.params["outputActionId"]);
     const action = (
       await sprootDB.automations.actions.output.getOutputActionAsync(outputActionId)
     )[0];
@@ -377,9 +318,7 @@ export async function deleteAsync(
         error: {
           name: "Not Found",
           url: request.originalUrl,
-          details: [
-            `OutputAction with Id ${request.params["outputActionId"] as string} not found.`,
-          ],
+          details: [`OutputAction with Id ${request.params["outputActionId"]} not found.`],
         },
         ...response.locals["defaultProperties"],
       };
@@ -412,28 +351,22 @@ type Level = Required<Pick<SDBOutputAction, "value" | "curve">>;
 
 /** Reads the fixed value or the curve of a request. Null counts as absent, and `level` is null when both are. */
 function parseLevel(
-  body: Record<string, unknown>,
+  body: OutputActionUpdate,
   outputKind: "pwm" | "onOff",
 ): { level: Level | null; errors: string[] } {
-  if (body["value"] != null && body["curve"] != null) {
+  if (body.value != null && body.curve != null) {
     return { level: null, errors: ["Provide either a value or a curve, not both."] };
   }
 
-  if (body["curve"] != null) {
-    const { curve, errors } = parseOutputCurve(body["curve"]);
+  if (body.curve != null) {
+    const { curve, errors } = parseOutputCurve(body.curve);
     return { level: curve == null ? null : { value: null, curve }, errors };
   }
 
-  if (body["value"] == null) {
+  if (body.value == null) {
     return { level: null, errors: [] };
   }
-  const value = parseInt(String(body["value"]));
-  if (isNaN(value)) {
-    return { level: null, errors: ["Invalid or missing value."] };
-  }
-  if (value < 0 || value > 100) {
-    return { level: null, errors: ["Value must be between 0 and 100."] };
-  }
+  const value = Math.trunc(body.value);
   const isOn = value > 0;
   return {
     level: { value: outputKind === "pwm" ? value : isOn ? 100 : 0, curve: null },
@@ -465,23 +398,23 @@ function checkSensor(level: Level | null, sensorList: SensorList): string[] {
 }
 
 /** Reads the range of a request: undefined when it is absent or invalid, null when it is to be removed. */
-function parseRange(body: Record<string, unknown>): {
+function parseRange(body: OutputActionUpdate): {
   range: OutputRange | null | undefined;
   errors: string[];
 } {
-  if (body["range"] == null) {
-    return { range: body["range"] as null | undefined, errors: [] };
+  if (body.range == null) {
+    return { range: body.range, errors: [] };
   }
-  const { range, errors } = parseOutputRange(body["range"]);
+  const { range, errors } = parseOutputRange(body.range);
   return { range: range ?? undefined, errors };
 }
 
 /** Reads the variation of a request: undefined when it is left out, and null when it is null. */
-function parseVariation(body: Record<string, unknown>): {
+function parseVariation(body: OutputActionUpdate): {
   variation?: OutputVariation | null;
   errors: string[];
 } {
-  const value = body["variation"];
+  const value = body.variation;
   return value == null
     ? { ...(value === null ? { variation: null } : {}), errors: [] }
     : parseOutputVariation(value);

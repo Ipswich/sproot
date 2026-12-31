@@ -1670,11 +1670,13 @@ export const NotificationPreviewKind = {
 export type NotificationPreviewInput = {
     /**
      * @minimum 1
+     * @maximum 2147483647
      */
     automationId: number;
     /**
      * An existing action of this automation whose open episode supplies the times. Without one, the episode starts now. An action of another automation is a 400; a missing one is a 404.
      * @minimum 1
+     * @maximum 2147483647
      */
     notificationActionId?: number;
     /**

@@ -171,6 +171,51 @@ describe("RequestValidation", () => {
       ],
     ));
 
+  it("reports the invalid settings of a new and an updated notification action", async () => {
+    const settings = {
+      subject: "x".repeat(129),
+      content: "",
+      resolveContent: 4,
+      severity: "critical",
+      notifyOnResolve: "yes",
+      triggerDelaySeconds: -1,
+      resolveDelaySeconds: 1.5,
+      cooldownSeconds: 86_401,
+      renotifySeconds: 59,
+      destinationIds: Array(51).fill(1),
+    };
+    const details = [
+      "subject must be at most 128 characters",
+      "content must not be empty",
+      "resolveContent must be text",
+      "severity must be one of info, success, warning, failure",
+      "notifyOnResolve must be true or false",
+      "triggerDelaySeconds must be at least 0",
+      "resolveDelaySeconds must be a whole number",
+      "cooldownSeconds must be at most 86400",
+      "renotifySeconds must be at least 60",
+      "destinationIds must have at most 50 items",
+    ];
+    await assertRejected(
+      "post",
+      "/notification-actions",
+      { automationId: 1, ...settings },
+      details,
+    );
+    await assertRejected("patch", "/notification-actions/1", settings, details);
+  });
+
+  it("reports a missing or invalid automation in the query", async () => {
+    for (const path of ["placeholders", "missing-placeholders"]) {
+      await assertRejected("get", `/notification-actions/${path}`, {}, [
+        "Missing required field: automationId",
+      ]);
+      await assertRejected("get", `/notification-actions/${path}?automationId=0`, {}, [
+        "automationId must be at least 1",
+      ]);
+    }
+  });
+
   describe("conditions", () => {
     const COMPARISON = { groupType: "allOf", operator: "less", comparisonValue: 5 };
     const VALID: Record<string, object> = {
