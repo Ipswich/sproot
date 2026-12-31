@@ -2,7 +2,7 @@ import { assert } from "chai";
 import { get as httpGet } from "http";
 import sinon from "sinon";
 import request from "supertest";
-import { validateMiddlewareValues, validateRequestIdHeader, validationDetail } from "../utils";
+import { validateMiddlewareValues, validateRequestIdHeader } from "../utils";
 import { app, server, baseUrl } from "../setup";
 import { DI_KEYS } from "../../utils/DependencyInjectionConstants";
 import type { ISprootDB } from "../../database/ISprootDB";
@@ -224,13 +224,7 @@ describe("API Tests", function () {
           .send({ "unknown.key": "value" })
           .expect(400);
         validateMiddlewareValues(response);
-        assert.include(
-          response.body.error.details[0],
-          validationDetail(
-            "Unknown setting key: unknown.key",
-            "/body/unknown.key must NOT have additional properties",
-          ),
-        );
+        assert.include(response.body.error.details[0], "Unknown field: unknown.key");
       });
 
       it("should return 400 for type mismatch", async () => {
@@ -239,13 +233,7 @@ describe("API Tests", function () {
           .send({ "sensors.data_retention": 123 })
           .expect(400);
         validateMiddlewareValues(response);
-        assert.include(
-          response.body.error.details[0],
-          validationDetail(
-            "expected string or null, got number",
-            "/body/sensors.data_retention must be string",
-          ),
-        );
+        assert.include(response.body.error.details[0], "sensors.data_retention must be text");
       });
 
       it("should accept boolean updates for system.log_debug", async () => {
@@ -350,10 +338,7 @@ describe("API Tests", function () {
           .send(["not", "an", "object"])
           .expect(400);
         validateMiddlewareValues(response);
-        assert.include(
-          response.body.error.details[0],
-          validationDetail("Request body must be a JSON object", "/body must be object"),
-        );
+        assert.include(response.body.error.details[0], "Request body must be an object");
       });
 
       it("should return 200 with empty body (no keys to update)", async () => {

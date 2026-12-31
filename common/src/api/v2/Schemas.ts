@@ -81,8 +81,12 @@ export type ErrorResponse = {
 export type Credentials = {
     /**
      * Can be left out while there is only one user.
+     * @minLength 1
      */
     username?: string;
+    /**
+     * @minLength 1
+     */
     password: string;
 };
 
@@ -105,10 +109,14 @@ export type LogoutResult = {
 export type UserCreate = {
     /**
      * 1 to 32 characters. Case is ignored when logging in.
+     * @minLength 1
+     * @maxLength 32
      */
     username: string;
     /**
      * At least 8 characters and at most 72 bytes.
+     * @minLength 8
+     * @maxLength 72
      */
     password: string;
     email?: string | null;
@@ -118,10 +126,14 @@ export type UserCreate = {
 export type UserUpdate = {
     /**
      * 1 to 32 characters. Case is ignored when logging in.
+     * @minLength 1
+     * @maxLength 32
      */
     username?: string;
     /**
      * At least 8 characters and at most 72 bytes.
+     * @minLength 8
+     * @maxLength 72
      */
     password?: string;
     email?: string | null;
@@ -129,9 +141,14 @@ export type UserUpdate = {
 };
 
 export type PasswordChange = {
+    /**
+     * @minLength 1
+     */
     currentPassword: string;
     /**
      * At least 8 characters and at most 72 bytes.
+     * @minLength 8
+     * @maxLength 72
      */
     newPassword: string;
 };
@@ -499,6 +516,9 @@ export type Output = OutputConfiguration & {
 export type DeviceZoneIdInput = (number | null) | string;
 
 export type OutputCreate = {
+    /**
+     * @maxLength 64
+     */
     name: string;
     model: OutputModel;
     /**
@@ -507,12 +527,19 @@ export type OutputCreate = {
     subcontrollerId?: number | null;
     /**
      * Empty for an output group.
+     * @maxLength 64
      */
     address: string;
+    /**
+     * @maxLength 255
+     */
     pin: string;
     deviceZoneId?: DeviceZoneIdInput;
     isPwm: boolean;
     isInvertedPwm: boolean;
+    /**
+     * @maxLength 64
+     */
     color: string;
     automationTimeout: number;
     /**
@@ -522,6 +549,9 @@ export type OutputCreate = {
 };
 
 export type OutputUpdate = {
+    /**
+     * @maxLength 64
+     */
     name?: string;
     model?: OutputModel;
     /**
@@ -530,8 +560,12 @@ export type OutputUpdate = {
     subcontrollerId?: number | null;
     /**
      * Empty for an output group.
+     * @maxLength 64
      */
     address?: string;
+    /**
+     * @maxLength 255
+     */
     pin?: string;
     deviceZoneId?: DeviceZoneIdInput;
     /**
@@ -540,6 +574,9 @@ export type OutputUpdate = {
     parentOutputId?: number | null;
     isPwm?: boolean;
     isInvertedPwm?: boolean;
+    /**
+     * @maxLength 64
+     */
     color?: string;
     automationTimeout?: number;
     /**
@@ -646,11 +683,17 @@ export type Automation = {
 };
 
 export type AutomationCreate = {
+    /**
+     * @maxLength 32
+     */
     name: string;
     operator: AutomationOperator;
 };
 
 export type AutomationUpdate = {
+    /**
+     * @maxLength 32
+     */
     name?: string;
     operator?: AutomationOperator;
     enabled?: boolean;
@@ -1393,7 +1436,15 @@ export type OutputVariationInput = {
 };
 
 export type OutputActionCreate = {
+    /**
+     * @minimum 1
+     * @maximum 2147483647
+     */
     outputId: number;
+    /**
+     * @minimum 1
+     * @maximum 2147483647
+     */
     automationId: number;
     /**
      * Cannot be sent together with a curve.
@@ -1468,13 +1519,19 @@ export type NotificationAction = {
 };
 
 export type NotificationActionCreate = {
+    /**
+     * @minimum 1
+     * @maximum 2147483647
+     */
     automationId: number;
     /**
+     * @minLength 1
      * @maxLength 128
      */
     subject: string;
     /**
      * The message template for triggers and reminders. See the template placeholders on POST /api/v2/notification-actions/render.
+     * @minLength 1
      */
     content: string;
     /**
@@ -1582,9 +1639,13 @@ export type NotificationPreview = {
  */
 export type NotificationActionUpdate = {
     /**
+     * @minLength 1
      * @maxLength 128
      */
     subject?: string;
+    /**
+     * @minLength 1
+     */
     content?: string;
     resolveContent?: string | null;
     severity?: NotificationSeverity;
@@ -1787,11 +1848,13 @@ export type NotificationDestination = {
 
 export type NotificationDestinationCreate = {
     /**
+     * @minLength 1
      * @maxLength 64
      */
     name: string;
     /**
      * One Apprise URL. Apprise decides which schemes it supports. Stored encrypted.
+     * @minLength 1
      * @maxLength 2048
      */
     appriseUrl: string;
@@ -1807,11 +1870,13 @@ export type NotificationDestinationCreate = {
 
 export type NotificationDestinationUpdate = {
     /**
+     * @minLength 1
      * @maxLength 64
      */
     name?: string;
     /**
      * Replaces the stored Apprise URL. Omit to keep it.
+     * @minLength 1
      * @maxLength 2048
      */
     appriseUrl?: string;
@@ -2027,36 +2092,64 @@ export type Sensor = SensorConfiguration & {
 };
 
 export type SensorCreate = {
+    /**
+     * @maxLength 64
+     */
     name: string;
     model: SensorModel;
     /**
      * The host's id. Only an ESP32 model uses one.
      */
     subcontrollerId?: number | null;
+    /**
+     * @minLength 1
+     * @maxLength 64
+     */
     address: string;
     /**
      * The device's pin. A model read from one pin requires it.
      */
     pin?: string | null;
+    /**
+     * @maxLength 64
+     */
     color: string;
     deviceZoneId?: DeviceZoneIdInput;
 };
 
 export type SensorUpdate = {
+    /**
+     * @maxLength 64
+     */
     name?: string;
     model?: SensorModel;
     /**
      * The host's id. An ESP32 model requires one, and it is cleared for any other model.
      */
     subcontrollerId?: number | null;
+    /**
+     * @minLength 1
+     * @maxLength 64
+     */
     address?: string;
     /**
      * The device's pin. A model read from one pin requires it, and it is cleared for any other model.
      */
     pin?: string | null;
+    /**
+     * @maxLength 64
+     */
     color?: string;
     deviceZoneId?: DeviceZoneIdInput;
+    /**
+     * @minimum -99999.9999999
+     * @maximum 99999.9999999
+     */
     lowCalibrationPoint?: number;
+    /**
+     * @minimum -99999.9999999
+     * @maximum 99999.9999999
+     */
     highCalibrationPoint?: number;
 };
 
@@ -2355,6 +2448,10 @@ export type JournalUpdate = {
 };
 
 export type JournalTagAssignment = {
+    /**
+     * @minimum 1
+     * @maximum 2147483647
+     */
     tagId: number;
 };
 
@@ -2467,3 +2564,31 @@ export type ApplicationSettingsUpdate = {
      */
     "notifications.heartbeat_url"?: string | null;
 };
+
+/**
+ * Narrow a `OutputCurveInput` to `TimeOfDayCurve` via its `input` discriminant.
+ */
+export function isTimeOfDayCurve(value: OutputCurveInput): value is TimeOfDayCurve {
+    return (value as Record<string, unknown>)["input"] === "TimeOfDayCurve";
+}
+
+/**
+ * Narrow a `OutputCurveInput` to `CycleCurve` via its `input` discriminant.
+ */
+export function isCycleCurve(value: OutputCurveInput): value is CycleCurve {
+    return (value as Record<string, unknown>)["input"] === "CycleCurve";
+}
+
+/**
+ * Narrow a `OutputCurveInput` to `SunCurveInput` via its `input` discriminant.
+ */
+export function isSunCurveInput(value: OutputCurveInput): value is SunCurveInput {
+    return (value as Record<string, unknown>)["input"] === "SunCurveInput";
+}
+
+/**
+ * Narrow a `OutputCurveInput` to `SensorCurve` via its `input` discriminant.
+ */
+export function isSensorCurve(value: OutputCurveInput): value is SensorCurve {
+    return (value as Record<string, unknown>)["input"] === "SensorCurve";
+}

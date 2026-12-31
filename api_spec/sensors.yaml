@@ -97,8 +97,10 @@ paths:
           required: true
           description: "sensor Id"
           schema:
-            type: string
-          example: "1"
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+          example: 1
       responses:
         200:
           headers:
@@ -142,8 +144,10 @@ paths:
           required: true
           description: "sensor Id"
           schema:
-            type: string
-          example: "1"
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+          example: 1
       requestBody:
         required: true
         content:
@@ -194,8 +198,10 @@ paths:
           required: true
           description: "sensor Id"
           schema:
-            type: string
-          example: "1"
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+          example: 1
       responses:
         200:
           headers:
@@ -678,24 +684,31 @@ components:
       properties:
         name:
           type: string
+          maxLength: 64
           example: "Windowsill"
         model:
           $ref: "#/components/schemas/SensorModel"
         subcontrollerId:
           description: "The host's id. Only an ESP32 model uses one."
           type: integer
+          minimum: 1
+          maximum: 2147483647
           nullable: true
           example: null
         address:
           type: string
+          minLength: 1
+          maxLength: 64
           example: "0x76"
         pin:
           description: "The device's pin. A model read from one pin requires it."
           type: string
+          maxLength: 255
           nullable: true
           example: null
         color:
           type: string
+          maxLength: 64
           example: "#ff0000"
         deviceZoneId:
           $ref: "device-zones.yaml#/components/schemas/DeviceZoneIdInput"
@@ -705,30 +718,41 @@ components:
       properties:
         name:
           type: string
+          maxLength: 64
           example: "Windowsill"
         model:
           $ref: "#/components/schemas/SensorModel"
         subcontrollerId:
           description: "The host's id. An ESP32 model requires one, and it is cleared for any other model."
           type: integer
+          minimum: 1
+          maximum: 2147483647
           nullable: true
           example: 1
         address:
           type: string
+          minLength: 1
+          maxLength: 64
           example: "0x76"
         pin:
           description: "The device's pin. A model read from one pin requires it, and it is cleared for any other model."
           type: string
+          maxLength: 255
           nullable: true
           example: "0"
         color:
           type: string
+          maxLength: 64
           example: "#ff0000"
         deviceZoneId:
           $ref: "device-zones.yaml#/components/schemas/DeviceZoneIdInput"
         lowCalibrationPoint:
           type: number
+          minimum: -99999.9999999
+          maximum: 99999.9999999
           example: 12000
         highCalibrationPoint:
           type: number
+          minimum: -99999.9999999
+          maximum: 99999.9999999
           example: 23000

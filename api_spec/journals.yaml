@@ -98,8 +98,10 @@ paths:
           required: true
           description: "Journal tag Id"
           schema:
-            type: string
-          example: "1"
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+          example: 1
       requestBody:
         required: true
         content:
@@ -150,8 +152,10 @@ paths:
           required: true
           description: "Journal tag Id"
           schema:
-            type: string
-          example: "1"
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+          example: 1
       responses:
         200:
           headers:
@@ -281,8 +285,10 @@ paths:
           required: true
           description: "Journal entry tag Id"
           schema:
-            type: string
-          example: "1"
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+          example: 1
       requestBody:
         required: true
         content:
@@ -333,8 +339,10 @@ paths:
           required: true
           description: "Journal entry tag Id"
           schema:
-            type: string
-          example: "1"
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+          example: 1
       responses:
         200:
           headers:
@@ -454,8 +462,10 @@ paths:
         required: true
         description: "Journal Id"
         schema:
-          type: string
-        example: "1"
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        example: 1
     get:
       x-minimum-role: viewer
       security:
@@ -599,8 +609,10 @@ paths:
           required: true
           description: "Journal Id"
           schema:
-            type: string
-          example: "1"
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+          example: 1
       requestBody:
         required: true
         content:
@@ -655,15 +667,19 @@ paths:
           required: true
           description: "Journal Id"
           schema:
-            type: string
-          example: "1"
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+          example: 1
         - in: path
           name: tagId
           required: true
           description: "Tag Id"
           schema:
-            type: string
-          example: "1"
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+          example: 1
       responses:
         200:
           headers:
@@ -712,8 +728,10 @@ paths:
           required: true
           description: "Journal Id"
           schema:
-            type: string
-          example: "1"
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+          example: 1
         - in: query
           name: withContent
           required: false
@@ -768,8 +786,10 @@ paths:
           required: true
           description: "Journal Id"
           schema:
-            type: string
-          example: "1"
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+          example: 1
       requestBody:
         required: true
         content:
@@ -823,8 +843,10 @@ paths:
           required: true
           description: "Journal entry Id"
           schema:
-            type: string
-          example: "1"
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+          example: 1
         - in: query
           name: withContent
           required: false
@@ -878,8 +900,10 @@ paths:
           required: true
           description: "Journal entry Id"
           schema:
-            type: string
-          example: "1"
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+          example: 1
       requestBody:
         required: true
         content:
@@ -930,8 +954,10 @@ paths:
           required: true
           description: "Journal entry Id"
           schema:
-            type: string
-          example: "1"
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+          example: 1
       responses:
         200:
           headers:
@@ -980,8 +1006,10 @@ paths:
           required: true
           description: "Journal entry Id"
           schema:
-            type: string
-          example: "1"
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+          example: 1
       requestBody:
         required: true
         content:
@@ -1036,15 +1064,19 @@ paths:
           required: true
           description: "Journal entry Id"
           schema:
-            type: string
-          example: "1"
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+          example: 1
         - in: path
           name: tagId
           required: true
           description: "Tag Id"
           schema:
-            type: string
-          example: "1"
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+          example: 1
       responses:
         200:
           headers:
@@ -1133,6 +1165,8 @@ components:
       properties:
         tagId:
           type: integer
+          minimum: 1
+          maximum: 2147483647
           example: 1
 
     Journal:

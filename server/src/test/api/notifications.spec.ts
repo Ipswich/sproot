@@ -4,7 +4,7 @@ import request from "supertest";
 import { Knex } from "knex";
 import { encrypt } from "@sproot/common/utility/Crypto";
 import { app, server } from "../setup";
-import { validateMiddlewareValues, validationDetail } from "../utils";
+import { validateMiddlewareValues } from "../utils";
 import { DI_KEYS } from "../../utils/DependencyInjectionConstants";
 import { ISprootDB } from "../../database/ISprootDB";
 import { AppriseClient } from "../../notifications/AppriseClient";
@@ -97,9 +97,7 @@ describe("API Tests", function () {
         const response = await request(server).post(BASE).send({ appriseUrl: URL }).expect(400);
         validateMiddlewareValues(response);
 
-        assert.deepEqual(response.body.error.details, [
-          validationDetail("Name is required.", "/body/name must have required property 'name'"),
-        ]);
+        assert.deepEqual(response.body.error.details, ["Missing required field: name"]);
       });
 
       it("returns 400 for a value holding two URLs, without repeating it", async function () {
@@ -216,12 +214,7 @@ describe("API Tests", function () {
           .expect(400);
         validateMiddlewareValues(response);
 
-        assert.deepEqual(response.body.error.details, [
-          validationDetail(
-            "Max per hour must be a whole number from 1 to 1000.",
-            "/body/maxPerHour must be >= 1",
-          ),
-        ]);
+        assert.deepEqual(response.body.error.details, ["maxPerHour must be at least 1"]);
         assert.equal((await sprootDB.notificationDestinations.getByIdAsync(id))!.name, "Phone");
       });
 

@@ -1,4 +1,4 @@
-import express, { Express } from "express";
+import express, { Express, NextFunction, Request, Response } from "express";
 import * as OpenApiValidator from "express-openapi-validator";
 
 const API_SPEC = "../api_spec/dist/openapi_v2.yaml";
@@ -26,11 +26,24 @@ export function checkResponses(app: Express): { checkedApp: Express; mismatches:
       },
     }),
   );
+  checkedApp.use(keepResponseSchema);
   checkedApp.use(app);
   return { checkedApp, mismatches };
 }
 
-function routeOf(request: express.Request): string {
+/** The app's own request validator replaces the operation that the response check stored on the request. */
+function keepResponseSchema(request: Request, response: Response, next: NextFunction): void {
+  const validated = request as Request & { openapi?: unknown };
+  const operation = validated.openapi;
+  const checkedJson = response.json.bind(response);
+  response.json = (body: unknown) => {
+    validated.openapi = operation;
+    return checkedJson(body);
+  };
+  next();
+}
+
+function routeOf(request: Request): string {
   const { openapi } = request as { openapi?: { openApiRoute?: string } };
   return openapi?.openApiRoute ?? request.path;
 }

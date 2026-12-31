@@ -14,8 +14,10 @@ paths:
           required: false
           description: "Automation Id"
           schema:
-            type: string
-          example: "1"
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+          example: 1
       description: >
         Returns a list of notification actions. This includes basic information about each action,
         such as the Id, the automation Id, subject, and content.
@@ -276,8 +278,10 @@ paths:
           required: true
           description: "Notification Action Id"
           schema:
-            type: string
-          example: "1"
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+          example: 1
       responses:
         200:
           headers:
@@ -323,8 +327,10 @@ paths:
           required: true
           description: "Notification Action Id"
           schema:
-            type: string
-          example: "1"
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+          example: 1
       requestBody:
         required: true
         content:
@@ -375,8 +381,10 @@ paths:
           required: true
           description: "Notification Action Id"
           schema:
-            type: string
-          example: "1"
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+          example: 1
       responses:
         200:
           headers:
@@ -544,8 +552,10 @@ paths:
           required: true
           description: "Notification destination Id"
           schema:
-            type: string
-          example: "1"
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+          example: 1
       responses:
         200:
           headers:
@@ -590,8 +600,10 @@ paths:
           required: true
           description: "Notification destination Id"
           schema:
-            type: string
-          example: "1"
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+          example: 1
       requestBody:
         required: true
         content:
@@ -642,8 +654,10 @@ paths:
           required: true
           description: "Notification destination Id"
           schema:
-            type: string
-          example: "1"
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+          example: 1
       responses:
         200:
           headers:
@@ -691,8 +705,10 @@ paths:
           required: true
           description: "Notification destination Id"
           schema:
-            type: string
-          example: "1"
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+          example: 1
       responses:
         200:
           headers:
@@ -835,6 +851,7 @@ paths:
           description: "Only this action's episodes."
           schema:
             type: integer
+            minimum: 1
           example: 1
         - in: query
           name: open
@@ -898,6 +915,7 @@ paths:
           description: "Only messages to this destination."
           schema:
             type: integer
+            minimum: 1
           example: 1
         - in: query
           name: status
@@ -1047,13 +1065,17 @@ components:
       properties:
         automationId:
           type: integer
+          minimum: 1
+          maximum: 2147483647
           example: 1
         subject:
           type: string
+          minLength: 1
           maxLength: 128
           example: "Test Notification"
         content:
           type: string
+          minLength: 1
           description: "The message template for triggers and reminders. See the template placeholders on POST /api/v2/notification-actions/render."
           example: "The bench is {{sensor:1.temperature}}."
         resolveContent:
@@ -1110,10 +1132,12 @@ components:
       properties:
         subject:
           type: string
+          minLength: 1
           maxLength: 128
           example: "Hard frost"
         content:
           type: string
+          minLength: 1
           example: "It is below freezing."
         resolveContent:
           type: string
@@ -1279,10 +1303,12 @@ components:
       properties:
         name:
           type: string
+          minLength: 1
           maxLength: 64
           example: "Phone (Pushover)"
         appriseUrl:
           type: string
+          minLength: 1
           maxLength: 2048
           description: "One Apprise URL. Apprise decides which schemes it supports. Stored encrypted."
           example: "pover://user@token"
@@ -1310,9 +1336,11 @@ components:
       properties:
         name:
           type: string
+          minLength: 1
           maxLength: 64
         appriseUrl:
           type: string
+          minLength: 1
           maxLength: 2048
           description: "Replaces the stored Apprise URL. Omit to keep it."
         minSeverity:
