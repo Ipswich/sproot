@@ -435,9 +435,7 @@ export default function EditAutomationModal({
                           ) : (
                             <OutputActionsTable
                               automationId={shownAutomation.id}
-                              outputs={Object.values(
-                                getOutputsQuery.data ?? {},
-                              )}
+                              outputs={getOutputsQuery.data ?? []}
                               readOnly={readOnly}
                             />
                           )}
@@ -490,16 +488,16 @@ export default function EditAutomationModal({
                               <Space h={12} />
                               <AddActionWidget
                                 automationId={shownAutomation.id}
-                                outputs={Object.values(
-                                  getOutputsQuery.data ?? {},
-                                ).map((output) => ({
-                                  id: output.id,
-                                  parentOutputId: output.parentOutputId,
-                                  isPwm: output.isPwm,
-                                  automationTimeout: output.automationTimeout,
-                                  name: output.name ?? "",
-                                  actionWarnings: output.actionWarnings,
-                                }))}
+                                outputs={(getOutputsQuery.data ?? []).map(
+                                  (output) => ({
+                                    id: output.id,
+                                    parentOutputId: output.parentOutputId,
+                                    isPwm: output.isPwm,
+                                    automationTimeout: output.automationTimeout,
+                                    name: output.name ?? "",
+                                    actionWarnings: output.actionWarnings,
+                                  }),
+                                )}
                                 onSaved={closeAddAction}
                               />
                             </Collapse>

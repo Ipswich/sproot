@@ -14,7 +14,7 @@ import type {
   ConditionOperator,
   OutputConditionMetric,
 } from "@sproot/common/automation/ConditionTypes";
-import type { IOutputBase } from "@sproot/common/outputs/IOutputBase";
+import type { Output } from "@sproot/common/api/v2/Schemas";
 import { addOutputConditionAsync } from "../../../../requests/automations";
 import PartialBadge from "../../../common/PartialBadge";
 import { holdTimeError } from "../conditionOptions";
@@ -25,7 +25,7 @@ import { useAddCondition } from "./useAddCondition";
 export interface OutputOption {
   id: number;
   name: string;
-  power: IOutputBase["power"];
+  power: Output["power"];
 }
 
 interface OutputConditionValues {

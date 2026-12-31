@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { IOutputBase } from "@sproot/common/outputs/IOutputBase";
+import type { Output } from "@sproot/common/api/v2/Schemas";
 import { ModelList, Models } from "@sproot/common/outputs/Models";
 import { describe, expect, it } from "vitest";
 import { type ApiFailure, stubApi } from "../../../../test/api";
@@ -42,11 +42,11 @@ const device = (address: string, pins: string[] | null, rest = {}) => ({
 });
 
 function renderPage(
-  outputs: IOutputBase[] = [DIMMER, PUMP],
+  outputs: Output[] = [DIMMER, PUMP],
   failures: Record<string, ApiFailure> = {},
 ) {
   const responses: Record<string, unknown> = {
-    "GET /outputs": Object.fromEntries(outputs.map((o) => [o.id, o])),
+    "GET /outputs": outputs,
     "GET /outputs/supported-models": ModelList,
     "GET /device-zones": [{ id: 2, name: "Bench" }],
     "GET /subcontrollers": {

@@ -1,5 +1,5 @@
 import { SDBCameraSettings } from "@sproot/common/database/SDBCameraSettings";
-import { IOutputBase } from "@sproot/common/outputs/IOutputBase";
+import type { Output } from "@sproot/common/api/v2/Schemas";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import type { IconProps } from "@tabler/icons-react";
 import { JSX } from "react";
@@ -31,7 +31,7 @@ export interface Page {
 
 export function getNavbarItems(
   readingTypes: ReadingType[],
-  outputs: IOutputBase[],
+  outputs: Output[],
   cameraSettings: SDBCameraSettings[],
   isAdmin: boolean,
 ): Record<string, Page> {

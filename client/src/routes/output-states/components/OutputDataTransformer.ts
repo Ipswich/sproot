@@ -5,7 +5,7 @@ import {
   ChartSeries,
 } from "../../../requests/chartDataTypes";
 import { formatDateForDisplay } from "@sproot/common/utility/DisplayFormats";
-import type { IOutputBase } from "@sproot/common/outputs/IOutputBase";
+import type { Output } from "@sproot/common/api/v2/Schemas";
 import type { Aggregate } from "../../../requests/queryTypes";
 import type { MergedChartData } from "../../../requests/chartDataPagination";
 
@@ -25,7 +25,7 @@ export interface TransformedOutputData {
 export const OutputDataTransformer = {
   transform(
     mergedData: MergedChartData | null,
-    outputs: Pick<IOutputBase, "id" | "name" | "color">[],
+    outputs: Pick<Output, "id" | "name" | "color">[],
     aggregate: Aggregate,
   ): TransformedOutputData | null {
     if (

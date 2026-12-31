@@ -61,7 +61,7 @@ export default function Automations() {
   });
 
   const conflictingAutomationIds = new Set(
-    Object.values(getOutputsQuery.data ?? {}).flatMap(
+    (getOutputsQuery.data ?? []).flatMap(
       (output) =>
         output.activeConflict?.actions.map((action) => action.automationId) ??
         [],

@@ -28,8 +28,9 @@ paths:
                       content:
                         properties:
                           data:
+                            type: array
                             items:
-                              $ref: "#/components/schemas/OutputBase"
+                              $ref: "#/components/schemas/Output"
         401:
           $ref: "common.yaml#/components/responses/Unauthorized"
         403:
@@ -50,7 +51,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/SDBOutput"
+              $ref: "#/components/schemas/OutputCreate"
       responses:
         201:
           headers:
@@ -68,7 +69,7 @@ paths:
                       content:
                         properties:
                           data:
-                            $ref: "#/components/schemas/SDBOutput"
+                            $ref: "#/components/schemas/OutputConfiguration"
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
         401:
@@ -88,8 +89,7 @@ paths:
         - "Outputs"
       summary: Get an output by Id.
       description: >
-        Returns data for the given output. This includes basic information, such as name, model, 
-        and address. Also contains the current state of the output.
+        Returns a list with only the given output.
       parameters:
         - in: path
           name: outputId
@@ -115,8 +115,9 @@ paths:
                       content:
                         properties:
                           data:
+                            type: array
                             items:
-                              $ref: "#/components/schemas/OutputBase"
+                              $ref: "#/components/schemas/Output"
         401:
           $ref: "common.yaml#/components/responses/Unauthorized"
         403:
@@ -146,40 +147,7 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                name:
-                  type: string
-                  example: "PCA9685"
-                model:
-                  type: string
-                  example: "PCA9685"
-                subcontrollerId:
-                  description: "The host's id. An ESP32 model requires one, and it is cleared for any other model."
-                  nullable: true
-                  type: number
-                  example: 1
-                address:
-                  type: string
-                  example: "0x40"
-                pin:
-                  type: string
-                  example: "0"
-                isPwm:
-                  type: boolean
-                  example: true
-                isInvertedPwm:
-                  type: boolean
-                  example: false
-                color:
-                  type: string
-                  example: "#ff0000"
-                failsafeValue:
-                  nullable: true
-                  type: integer
-                  minimum: 0
-                  maximum: 100
-                  example: 0
+              $ref: "#/components/schemas/OutputUpdate"
       responses:
         200:
           headers:
@@ -197,7 +165,7 @@ paths:
                       content:
                         properties:
                           data:
-                            $ref: "#/components/schemas/SDBOutput"
+                            $ref: "#/components/schemas/Output"
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
         401:
@@ -243,7 +211,8 @@ paths:
                       content:
                         properties:
                           data:
-                            example: "Output sucessfully deleted."
+                            type: string
+                            example: "Output deleted successfully."
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
         401:
@@ -453,7 +422,7 @@ paths:
         - cookieAuth: []
       tags:
         - "Outputs"
-      summary: Gets gets available devices for a given output model.
+      summary: Gets available devices for a given output model.
       description: >
         Gets device options for a given output model. Returns all discovered or static options for
         the model, and can optionally filter out options already in use. For multi-pin devices,
@@ -538,11 +507,7 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                controlMode:
-                  type: string
-                  example: "manual"
+              $ref: "#/components/schemas/OutputControlModeUpdate"
       responses:
         200:
           headers:
@@ -560,6 +525,9 @@ paths:
                       content:
                         properties:
                           data:
+                            type: array
+                            items:
+                              type: string
                             example:
                               - "Control mode successfully updated."
         400:
@@ -595,11 +563,7 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                value:
-                  type: number
-                  example: 50
+              $ref: "#/components/schemas/OutputManualStateUpdate"
       responses:
         200:
           headers:
@@ -617,6 +581,9 @@ paths:
                       content:
                         properties:
                           data:
+                            type: array
+                            items:
+                              type: string
                             example:
                               - "Manual state successfully updated."
         400:
@@ -646,51 +613,78 @@ components:
           type: string
           description: "base64-encoded ISO 8601 timestamp for next page"
 
-    SDBOutput:
-      description: >
-        An output object that is stored in the database. Contains all the information needed to 
-        create an output, including model, address, name, pin, if the output is a pwm, whether that
-        pwm value is should be inverted, color, and the automation timeout.
+    OutputModel:
+      type: string
+      enum:
+        - "PCA9685"
+        - "TPLINK_SMART_PLUG"
+        - "ESP32_PCA9685"
+        - "OUTPUT_GROUP"
+      example: "PCA9685"
+
+    ControlMode:
+      type: string
+      enum:
+        - "manual"
+        - "automatic"
+      example: "manual"
+
+    OutputActionPrecedence:
+      type: string
+      enum:
+        - "Normal"
+        - "High"
+        - "Emergency"
+      example: "Normal"
+
+    OutputConfiguration:
+      description: "An output's settings, without its state."
       type: object
       required:
+        - "id"
+        - "name"
         - "model"
+        - "subcontrollerId"
         - "address"
         - "pin"
+        - "deviceZoneId"
+        - "parentOutputId"
         - "isPwm"
         - "isInvertedPwm"
         - "color"
         - "automationTimeout"
+        - "failsafeValue"
       properties:
-        model:
-          type: string
-          example: "PCA9685"
-        subcontrollerId:
-          nullable: true
-          type: number
+        id:
+          type: integer
           example: 1
-        address:
-          type: string
-          example: "0x40"
         name:
           type: string
-          example: "PCA9685"
+          nullable: true
+          example: "Grow Light"
+        model:
+          $ref: "#/components/schemas/OutputModel"
+        subcontrollerId:
+          description: "The host's id, or null when the output is not on a host."
+          type: integer
+          nullable: true
+          example: null
+        address:
+          description: "Empty for an output group."
+          type: string
+          example: "0x40"
         pin:
           type: string
           example: "0"
         deviceZoneId:
-          description: >
-            The device zone's id, or null for no zone. Requests may also send the id as a string of
-            digits, or an empty string for no zone.
-          anyOf:
-            - type: integer
-              minimum: 1
-              nullable: true
-            - type: string
-              pattern: "^\\d*$"
+          description: "The device zone's id, or null for no zone."
+          type: integer
+          nullable: true
           example: 1
         parentOutputId:
+          description: "The id of the output group, or null when the output is not in one."
+          type: integer
           nullable: true
-          type: number
           example: null
         isPwm:
           type: boolean
@@ -702,12 +696,12 @@ components:
           type: string
           example: "#ff0000"
         automationTimeout:
-          type: number
+          type: integer
           example: 60
         failsafeValue:
           description: >
             The value an ESP32_PCA9685 output goes to when its subcontroller hears nothing from Sproot for
-            60 seconds, from 0 to 100, or null to keep its value. Defaults to 0 (off) when not sent. Other
+            60 seconds, from 0 to 100, or null to keep its value. Other
             models store it but do not use it.
           nullable: true
           type: integer
@@ -715,35 +709,20 @@ components:
           maximum: 100
           example: 0
 
-    OutputBase:
-      description: >
-        A basic output object that is returned by the API. This expands upon SDBOutput, including the
-        ID, state, static action warnings, currently triggered automations, and any active automation conflict for the output. This maps to what the app keeps in memory.
+    Output:
+      description: "An output with its state, its power and the automations that act on it."
       allOf:
-        - $ref: "#/components/schemas/SDBOutput"
+        - $ref: "#/components/schemas/OutputConfiguration"
         - type: object
           required:
-            - "id"
-            - "name"
-            - "model"
-            - "address"
             - "state"
+            - "actionWarnings"
+            - "triggeredBy"
+            - "activeConflict"
+            - "power"
           properties:
-            id:
-              type: number
-              example: 1
             state:
-              type: object
-              properties:
-                controlMode:
-                  type: string
-                  example: "manual"
-                manual:
-                  allOf:
-                    - $ref: "#/components/schemas/SDBOutputState"
-                automatic:
-                  allOf:
-                    - $ref: "#/components/schemas/SDBOutputState"
+              $ref: "#/components/schemas/OutputState"
             actionWarnings:
               type: array
               items:
@@ -763,6 +742,129 @@ components:
               oneOf:
                 - $ref: "#/components/schemas/OutputPower"
                 - $ref: "common.yaml#/components/schemas/NullValue"
+
+    OutputCreate:
+      type: object
+      required:
+        - "name"
+        - "model"
+        - "address"
+        - "pin"
+        - "isPwm"
+        - "isInvertedPwm"
+        - "color"
+        - "automationTimeout"
+      properties:
+        name:
+          type: string
+          example: "Grow Light"
+        model:
+          $ref: "#/components/schemas/OutputModel"
+        subcontrollerId:
+          description: "The host's id. Only an ESP32 model uses one."
+          type: integer
+          nullable: true
+          example: null
+        address:
+          description: "Empty for an output group."
+          type: string
+          example: "0x40"
+        pin:
+          type: string
+          example: "0"
+        deviceZoneId:
+          $ref: "device-zones.yaml#/components/schemas/DeviceZoneIdInput"
+        isPwm:
+          type: boolean
+          example: true
+        isInvertedPwm:
+          type: boolean
+          example: false
+        color:
+          type: string
+          example: "#ff0000"
+        automationTimeout:
+          type: integer
+          example: 60
+        failsafeValue:
+          description: >
+            The value an ESP32_PCA9685 output goes to when its subcontroller hears nothing from Sproot for
+            60 seconds, from 0 to 100, or null to keep its value. Defaults to 0 (off) when not sent. Other
+            models store it but do not use it.
+          nullable: true
+          type: integer
+          minimum: 0
+          maximum: 100
+          example: 0
+
+    OutputUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          example: "Grow Light"
+        model:
+          $ref: "#/components/schemas/OutputModel"
+        subcontrollerId:
+          description: "The host's id. An ESP32 model requires one, and it is cleared for any other model."
+          type: integer
+          nullable: true
+          example: 1
+        address:
+          description: "Empty for an output group."
+          type: string
+          example: "0x40"
+        pin:
+          type: string
+          example: "0"
+        deviceZoneId:
+          $ref: "device-zones.yaml#/components/schemas/DeviceZoneIdInput"
+        parentOutputId:
+          description: "The id of the output group, or null when the output is not in one."
+          type: integer
+          nullable: true
+          example: null
+        isPwm:
+          type: boolean
+          example: true
+        isInvertedPwm:
+          type: boolean
+          example: false
+        color:
+          type: string
+          example: "#ff0000"
+        automationTimeout:
+          type: integer
+          example: 60
+        failsafeValue:
+          description: >
+            The value an ESP32_PCA9685 output goes to when its subcontroller hears nothing from Sproot for
+            60 seconds, from 0 to 100, or null to keep its value. Other
+            models store it but do not use it.
+          nullable: true
+          type: integer
+          minimum: 0
+          maximum: 100
+          example: 0
+
+    OutputControlModeUpdate:
+      type: object
+      required:
+        - "controlMode"
+      properties:
+        controlMode:
+          $ref: "#/components/schemas/ControlMode"
+
+    OutputManualStateUpdate:
+      type: object
+      required:
+        - "value"
+      properties:
+        value:
+          type: number
+          minimum: 0
+          maximum: 100
+          example: 50
 
     OutputPower:
       description: >
@@ -800,18 +902,31 @@ components:
           nullable: true
           example: "2021-01-01T00:00:00.000Z"
 
-    SDBOutputState:
-      description: >
-        An output state object that is stored in the database. Contains all the information needed to 
-        define an output's state, including control mode, value, and log time.
+    OutputState:
+      description: "An output's control mode, and its value in each mode."
       type: object
       required:
-        - value
-        - logTime
+        - "controlMode"
+        - "manual"
+        - "automatic"
       properties:
         controlMode:
-          type: string
-          example: "manual"
+          $ref: "#/components/schemas/ControlMode"
+        manual:
+          $ref: "#/components/schemas/OutputModeState"
+        automatic:
+          $ref: "#/components/schemas/OutputModeState"
+
+    OutputModeState:
+      description: "The value of an output in one control mode, and when it was set."
+      type: object
+      required:
+        - "controlMode"
+        - "value"
+        - "logTime"
+      properties:
+        controlMode:
+          $ref: "#/components/schemas/ControlMode"
         value:
           type: number
           example: 50
@@ -828,12 +943,7 @@ components:
         - "actions"
       properties:
         precedence:
-          type: string
-          enum:
-            - "Normal"
-            - "High"
-            - "Emergency"
-          example: "High"
+          $ref: "#/components/schemas/OutputActionPrecedence"
         actions:
           type: array
           items:
@@ -848,12 +958,7 @@ components:
         - "actions"
       properties:
         precedence:
-          type: string
-          enum:
-            - "Normal"
-            - "High"
-            - "Emergency"
-          example: "Emergency"
+          $ref: "#/components/schemas/OutputActionPrecedence"
         actions:
           type: array
           items:

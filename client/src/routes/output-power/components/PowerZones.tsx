@@ -48,7 +48,7 @@ export default function PowerZones({
     <>
       <RequestErrorAlert title="Unable to load outputs" error={outputs.error} />
       <ChartLineList
-        lines={listPowerLines(outputs.data ?? {}, metric)}
+        lines={listPowerLines(outputs.data ?? [], metric)}
         zones={zones.data ?? []}
         zoneOrderKey={outputPowerZoneOrderKey()}
         lineOrderKey={outputPowerOrderKey}

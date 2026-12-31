@@ -9,7 +9,7 @@ import { ActionIcon, Badge, Group, Paper, Stack, Text } from "@mantine/core";
 import { IconPencil } from "@tabler/icons-react";
 import { useState, type ReactNode } from "react";
 import PageLoadingOverlay from "../../../components/PageLoadingOverlay";
-import { IOutputBase } from "@sproot/common/outputs/IOutputBase";
+import type { Output } from "@sproot/common/api/v2/Schemas";
 import { Fragment } from "react/jsx-runtime";
 import Reveal from "../../../components/Reveal";
 import useIsPhone from "./useIsPhone";
@@ -27,7 +27,7 @@ function ActionLabel({
   output,
   outputAction,
 }: {
-  output: IOutputBase;
+  output: Output;
   outputAction: SDBOutputAction;
 }) {
   const eventTimes = useEventTimes();
@@ -84,7 +84,7 @@ function ActionLabel({
 
 export interface OutputActionsTableProps {
   automationId: number;
-  outputs: IOutputBase[];
+  outputs: Output[];
   readOnly?: boolean;
 }
 

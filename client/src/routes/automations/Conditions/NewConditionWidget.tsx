@@ -107,7 +107,7 @@ export default function NewConditionWidget({
             (getSensorsQuery.data ?? []).map((sensor) => {
               return { id: sensor.id, units: sensor.units, name: sensor.name };
             }) ?? [],
-            Object.values(getOutputsQuery.data ?? {}).map((output) => {
+            (getOutputsQuery.data ?? []).map((output) => {
               return {
                 id: output.id,
                 name: output.name ?? "",

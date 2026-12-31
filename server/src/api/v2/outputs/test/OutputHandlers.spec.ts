@@ -1,45 +1,50 @@
 import { Request, Response } from "express";
 import { assert } from "chai";
 import { OutputList } from "../../../../outputs/list/OutputList";
-import { ControlMode } from "@sproot/common/outputs/IOutputBase";
+import { ControlMode, IOutputBase } from "@sproot/common/outputs/IOutputBase";
 import { addAsync, deleteAsync, get, updateAsync } from "../handlers/OutputHandlers";
 
 import { SDBOutput } from "@sproot/common/database/SDBOutput";
 import sinon from "sinon";
 import { SuccessResponse, ErrorResponse } from "@sproot/common/api/v2/Responses";
-import { OutputBase } from "../../../../outputs/base/OutputBase";
 import { Models } from "@sproot/common/outputs/Models";
+
+const LOG_TIME = "2026-05-10T12:00:00.000Z";
+const LIVE_VALUES = {
+  state: {
+    controlMode: ControlMode.manual,
+    manual: { controlMode: ControlMode.manual, value: 100, logTime: LOG_TIME },
+    automatic: { controlMode: ControlMode.automatic, value: 0, logTime: LOG_TIME },
+  } as IOutputBase["state"],
+  actionWarnings: [],
+  triggeredBy: [],
+  activeConflict: null,
+  power: null,
+};
+const existingOutput = (values: Partial<SDBOutput> = {}): IOutputBase & SDBOutput => ({
+  ...LIVE_VALUES,
+  id: 1,
+  model: Models.PCA9685,
+  subcontrollerId: null,
+  address: "0x40",
+  name: "test output",
+  pin: "0",
+  deviceZoneId: 3,
+  parentOutputId: null,
+  isPwm: false,
+  isInvertedPwm: false,
+  color: "#FF0000",
+  automationTimeout: 60,
+  failsafeValue: 0,
+  ...values,
+});
 
 describe("OutputHandlers.ts tests", () => {
   describe("get", () => {
     let outputList: sinon.SinonStubbedInstance<OutputList>;
-    const outputData = {
-      1: {
-        id: 1,
-        model: Models.PCA9685,
-        address: "0x40",
-        name: "test output 1",
-        pin: "0",
-        isPwm: true,
-        isInvertedPwm: true,
-        state: {
-          value: 100,
-          controlMode: ControlMode.manual,
-        } as OutputBase,
-      },
-      2: {
-        id: 2,
-        model: Models.PCA9685,
-        address: "0x40",
-        name: "test output 2",
-        pin: "1",
-        isPwm: false,
-        isInvertedPwm: false,
-        state: {
-          value: 50,
-          controlMode: ControlMode.manual,
-        },
-      } as OutputBase,
+    const outputData: Record<string, IOutputBase> = {
+      1: existingOutput(),
+      2: existingOutput({ id: 2, name: "test output 2", pin: "1" }),
     };
     const mockResponse = {
       locals: {
@@ -380,20 +385,7 @@ describe("OutputHandlers.ts tests", () => {
     } as unknown as Response;
 
     it("should return a 200 and update an existing output", async () => {
-      const updatedOutput = {
-        1: {
-          id: 1,
-          model: Models.PCA9685,
-          address: "0x40",
-          name: "test output",
-          pin: "0",
-          isPwm: true,
-          isInvertedPwm: true,
-          color: "#FF0000",
-          automationTimeout: 60,
-          failsafeValue: 0,
-        } as SDBOutput,
-      };
+      const updatedOutput = { 1: existingOutput() };
       sinon.stub(outputList, "outputData").value(updatedOutput);
 
       const mockRequest = {
@@ -413,21 +405,8 @@ describe("OutputHandlers.ts tests", () => {
     });
 
     it("should allow nullable relationship fields to be cleared", async () => {
-      const existingOutput = {
-        id: 1,
-        model: Models.PCA9685,
-        address: "0x40",
-        name: "test output",
-        pin: "0",
-        isPwm: true,
-        isInvertedPwm: true,
-        color: "#FF0000",
-        automationTimeout: 60,
-        failsafeValue: 0,
-        deviceZoneId: 3,
-        parentOutputId: 7,
-      } as SDBOutput;
-      sinon.stub(outputList, "outputData").value({ 1: existingOutput });
+      const groupedOutput = existingOutput({ parentOutputId: 7 });
+      sinon.stub(outputList, "outputData").value({ 1: groupedOutput });
 
       const mockRequest = {
         app: {
@@ -445,26 +424,10 @@ describe("OutputHandlers.ts tests", () => {
       assert.equal(success.statusCode, 200);
       assert.isTrue(outputList.updateOutputAsync.calledOnce);
       assert.deepEqual(outputList.updateOutputAsync.firstCall.args[0], {
-        ...existingOutput,
+        ...groupedOutput,
         deviceZoneId: null,
         parentOutputId: null,
       });
-    });
-
-    const existingZonedOutput = (): SDBOutput => ({
-      id: 1,
-      model: Models.PCA9685,
-      subcontrollerId: null,
-      address: "0x40",
-      name: "zoned output",
-      pin: "0",
-      deviceZoneId: 3,
-      parentOutputId: null,
-      isPwm: false,
-      isInvertedPwm: false,
-      color: "#FF0000",
-      automationTimeout: 60,
-      failsafeValue: 0,
     });
 
     const updateRequest = (body: Record<string, unknown>) =>
@@ -478,7 +441,7 @@ describe("OutputHandlers.ts tests", () => {
       }) as unknown as Request;
 
     it("should keep the device zone when it is not sent", async () => {
-      sinon.stub(outputList, "outputData").value({ 1: existingZonedOutput() });
+      sinon.stub(outputList, "outputData").value({ 1: existingOutput() });
 
       const success = (await updateAsync(
         updateRequest({ name: "renamed" }),
@@ -489,12 +452,8 @@ describe("OutputHandlers.ts tests", () => {
       assert.strictEqual(outputList.updateOutputAsync.firstCall.args[0].deviceZoneId, 3);
     });
 
-    const existingHostedOutput = (): SDBOutput => ({
-      ...existingZonedOutput(),
-      model: Models.ESP32_PCA9685,
-      subcontrollerId: 7,
-      pin: "2",
-    });
+    const existingHostedOutput = () =>
+      existingOutput({ model: Models.ESP32_PCA9685, subcontrollerId: 7, pin: "2" });
 
     it("should keep the host and pin when they are not sent", async () => {
       sinon.stub(outputList, "outputData").value({ 1: existingHostedOutput() });
@@ -541,8 +500,8 @@ describe("OutputHandlers.ts tests", () => {
     }
 
     it("should return a 400 when null is sent for a host or pin the model needs", async () => {
-      const existingOutput = existingHostedOutput();
-      sinon.stub(outputList, "outputData").value({ 1: existingOutput });
+      const hostedOutput = existingHostedOutput();
+      sinon.stub(outputList, "outputData").value({ 1: hostedOutput });
 
       const error = (await updateAsync(
         updateRequest({ subcontrollerId: null, pin: null }),
@@ -555,11 +514,11 @@ describe("OutputHandlers.ts tests", () => {
         "Missing required field: pin",
       ]);
       assert.isTrue(outputList.updateOutputAsync.notCalled);
-      assert.deepEqual(existingOutput, existingHostedOutput());
+      assert.deepEqual(hostedOutput, existingHostedOutput());
     });
 
     it("should return a 400 when the model changes to one that is not supported", async () => {
-      sinon.stub(outputList, "outputData").value({ 1: existingZonedOutput() });
+      sinon.stub(outputList, "outputData").value({ 1: existingOutput() });
 
       const error = (await updateAsync(
         updateRequest({ model: "TRIAC" }),
@@ -572,9 +531,7 @@ describe("OutputHandlers.ts tests", () => {
     });
 
     it("should keep the failsafe value when it is not sent, and set null or a new value", async () => {
-      sinon
-        .stub(outputList, "outputData")
-        .value({ 1: { ...existingZonedOutput(), failsafeValue: 40 } });
+      sinon.stub(outputList, "outputData").value({ 1: { ...existingOutput(), failsafeValue: 40 } });
 
       await updateAsync(updateRequest({ name: "renamed" }), mockResponse);
       assert.strictEqual(outputList.updateOutputAsync.lastCall.args[0].failsafeValue, 40);
@@ -587,7 +544,7 @@ describe("OutputHandlers.ts tests", () => {
     });
 
     it("should return a 400 for an invalid failsafe value without updating", async () => {
-      sinon.stub(outputList, "outputData").value({ 1: existingZonedOutput() });
+      sinon.stub(outputList, "outputData").value({ 1: existingOutput() });
 
       const error = (await updateAsync(
         updateRequest({ failsafeValue: 101 }),
@@ -602,7 +559,7 @@ describe("OutputHandlers.ts tests", () => {
     });
 
     it("should clear the device zone when an empty string is sent", async () => {
-      sinon.stub(outputList, "outputData").value({ 1: existingZonedOutput() });
+      sinon.stub(outputList, "outputData").value({ 1: existingOutput() });
 
       const success = (await updateAsync(
         updateRequest({ deviceZoneId: "" }),
@@ -614,7 +571,7 @@ describe("OutputHandlers.ts tests", () => {
     });
 
     it("should store a device zone sent as a string as a number", async () => {
-      sinon.stub(outputList, "outputData").value({ 1: existingZonedOutput() });
+      sinon.stub(outputList, "outputData").value({ 1: existingOutput() });
 
       const success = (await updateAsync(
         updateRequest({ deviceZoneId: "5" }),
@@ -626,8 +583,8 @@ describe("OutputHandlers.ts tests", () => {
     });
 
     it("should return a 400 for an empty address or an invalid device zone", async () => {
-      const existingOutput = existingZonedOutput();
-      sinon.stub(outputList, "outputData").value({ 1: existingOutput });
+      const zonedOutput = existingOutput();
+      sinon.stub(outputList, "outputData").value({ 1: zonedOutput });
 
       const error = (await updateAsync(
         updateRequest({ address: "", deviceZoneId: -1 }),
@@ -642,13 +599,13 @@ describe("OutputHandlers.ts tests", () => {
         "Invalid deviceZoneId: -1",
       ]);
       assert.isTrue(outputList.updateOutputAsync.notCalled);
-      assert.deepEqual(existingOutput, existingZonedOutput());
+      assert.deepEqual(zonedOutput, existingOutput());
     });
 
     it("should accept an empty address for an output group", async () => {
       sinon
         .stub(outputList, "outputData")
-        .value({ 1: { ...existingZonedOutput(), model: Models.OUTPUT_GROUP, address: "" } });
+        .value({ 1: { ...existingOutput(), model: Models.OUTPUT_GROUP, address: "" } });
 
       const success = (await updateAsync(
         updateRequest({ name: "renamed group" }),
