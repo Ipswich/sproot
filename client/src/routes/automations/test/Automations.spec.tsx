@@ -20,8 +20,8 @@ const AUTOMATIONS = [
   automation(3, "Lights", { triggered: true }),
   automation(4, "Heat", { enabled: false, triggered: true }),
 ];
-const OUTPUTS = {
-  "3": testOutput({
+const OUTPUTS = [
+  testOutput({
     id: 3,
     name: "Lamp",
     activeConflict: {
@@ -33,7 +33,7 @@ const OUTPUTS = {
       ],
     },
   }),
-};
+];
 
 async function renderList() {
   stubApi({ "GET /automations": AUTOMATIONS, "GET /outputs": OUTPUTS });

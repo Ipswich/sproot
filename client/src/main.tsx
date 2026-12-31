@@ -67,7 +67,7 @@ const sensorDataPageLoader = async ({ params }: LoaderFunctionArgs) => {
 
 const outputStatesLoader = async () => {
   const { outputs } = await rootLoader();
-  if (Object.keys(outputs || {}).length === 0) {
+  if (outputs.length === 0) {
     return redirect("/settings/sensors");
   }
 
@@ -76,9 +76,7 @@ const outputStatesLoader = async () => {
 
 const outputPowerLoader = async () => {
   const { outputs } = await rootLoader();
-  return Object.values(outputs).some(({ power }) => power)
-    ? null
-    : redirect("/output-states");
+  return outputs.some(({ power }) => power) ? null : redirect("/output-states");
 };
 
 const router = createBrowserRouter([

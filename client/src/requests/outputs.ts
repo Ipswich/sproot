@@ -1,10 +1,16 @@
 import { apiFetch } from "./apiFetch";
 import type {
+  AvailableDevices,
   ControlMode,
-  IOutputBase,
-} from "@sproot/common/outputs/IOutputBase";
+  Output,
+  OutputConfiguration,
+  OutputControlModeUpdate,
+  OutputCreate,
+  OutputManualStateUpdate,
+  OutputUpdate,
+  SupportedModels,
+} from "@sproot/common/api/v2/Schemas";
 import { queryOptions } from "@tanstack/react-query";
-import { AvailableDevice } from "@sproot/common/outputs/AvailableDevice";
 import { SuccessResponse } from "@sproot/common/api/v2/Responses";
 import type {
   OutputDataQueryRequest,
@@ -13,7 +19,7 @@ import type {
 } from "./queryTypes";
 import { SERVER_URL, queryBuilder, requestAsync } from "./api";
 
-export async function getOutputsAsync(): Promise<Record<string, IOutputBase>> {
+export async function getOutputsAsync(): Promise<Output[]> {
   return requestAsync("GET", "/outputs", "Error fetching outputs");
 }
 
@@ -22,9 +28,7 @@ export const outputsQuery = queryOptions({
   queryFn: () => getOutputsAsync(),
 });
 
-export async function getSupportedOutputModelsAsync(): Promise<
-  Record<string, string>
-> {
+export async function getSupportedOutputModelsAsync(): Promise<SupportedModels> {
   return requestAsync(
     "GET",
     "/outputs/supported-models",
@@ -37,31 +41,16 @@ export const supportedOutputModelsQuery = queryOptions({
   queryFn: () => getSupportedOutputModelsAsync(),
 });
 
-export type OutputSettingValues = Pick<
-  IOutputBase,
-  | "name"
-  | "color"
-  | "model"
-  | "subcontrollerId"
-  | "address"
-  | "pin"
-  | "deviceZoneId"
-  | "isPwm"
-  | "isInvertedPwm"
-  | "automationTimeout"
-  | "failsafeValue"
->;
-
 export async function addOutputAsync(
-  output: OutputSettingValues,
-): Promise<{ id: number }> {
+  output: OutputCreate,
+): Promise<OutputConfiguration> {
   return requestAsync("POST", "/outputs", "Error adding output", output);
 }
 
 /** Saves the given settings of an output and leaves its other ones as they are. */
 export async function updateOutputAsync(
   id: number,
-  changes: Partial<OutputSettingValues & Pick<IOutputBase, "parentOutputId">>,
+  changes: OutputUpdate,
 ): Promise<void> {
   return requestAsync(
     "PATCH",
@@ -83,7 +72,7 @@ export async function setOutputControlModeAsync(
     "PUT",
     `/outputs/${id}/control-mode`,
     "Error setting control mode",
-    { controlMode },
+    { controlMode } satisfies OutputControlModeUpdate,
   );
 }
 
@@ -95,7 +84,7 @@ export async function setOutputManualStateAsync(
     "PUT",
     `/outputs/${id}/manual-state`,
     "Error setting manual state",
-    { value },
+    { value } satisfies OutputManualStateUpdate,
   );
 }
 
@@ -103,7 +92,7 @@ export async function getAvailableOutputDevicesAsync(
   model: string,
   filterUsed: boolean,
   subcontrollerId?: number,
-): Promise<AvailableDevice[]> {
+): Promise<AvailableDevices> {
   const query = queryBuilder({ filterUsed, subcontrollerId });
   return requestAsync(
     "GET",

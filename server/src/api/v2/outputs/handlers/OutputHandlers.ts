@@ -1,10 +1,12 @@
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
 import { OutputList } from "../../../../outputs/list/OutputList";
 import { SuccessResponse, ErrorResponse } from "@sproot/common/api/v2/Responses";
+import { Output, OutputConfiguration } from "@sproot/common/api/v2/Schemas";
 import { SDBOutput } from "@sproot/common/database/SDBOutput";
 import { Request, Response } from "express";
 import { Models } from "@sproot/common/outputs/Models";
 import { parseDeviceZoneId } from "../../shared/parseDeviceZoneId";
+import { toOutputResponse } from "../toOutputResponse";
 
 const INVALID_FAILSAFE_VALUE = "Invalid failsafeValue: must be null or an integer from 0 to 100";
 
@@ -18,16 +20,20 @@ function isFailsafeValue(value: unknown): value is number | null {
 /**
  * Possible statusCodes: 200, 404
  */
-export function get(request: Request, response: Response): SuccessResponse | ErrorResponse {
+export function get(
+  request: Request,
+  response: Response,
+): SuccessResponse<Output[]> | ErrorResponse {
   const outputList = request.app.get(DI_KEYS.OutputList) as OutputList;
-  let getOutputResponse: SuccessResponse | ErrorResponse;
+  let getOutputResponse: SuccessResponse<Output[]> | ErrorResponse;
 
   if ((request.params["outputId"] as string) !== undefined) {
-    if (outputList.outputData[request.params["outputId"] as string]) {
+    const output = outputList.outputData[request.params["outputId"] as string];
+    if (output) {
       getOutputResponse = {
         statusCode: 200,
         content: {
-          data: [outputList.outputData[request.params["outputId"] as string]],
+          data: [toOutputResponse(output)],
         },
         ...response.locals["defaultProperties"],
       };
@@ -48,7 +54,7 @@ export function get(request: Request, response: Response): SuccessResponse | Err
   getOutputResponse = {
     statusCode: 200,
     content: {
-      data: Object.values(outputList.outputData),
+      data: Object.values(outputList.outputData).map(toOutputResponse),
     },
     ...response.locals["defaultProperties"],
   };
@@ -61,15 +67,17 @@ export function get(request: Request, response: Response): SuccessResponse | Err
 export async function addAsync(
   request: Request,
   response: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<OutputConfiguration> | ErrorResponse> {
   const outputList = request.app.get(DI_KEYS.OutputList) as OutputList;
-  let addOutputResponse: SuccessResponse | ErrorResponse;
+  let addOutputResponse: SuccessResponse<OutputConfiguration> | ErrorResponse;
 
   const deviceZoneId = parseDeviceZoneId(request.body["deviceZoneId"]);
   const newOutput: Omit<SDBOutput, "id"> = {
     model: request.body["model"],
     subcontrollerId:
-      request.body["model"] === Models.ESP32_PCA9685 ? request.body["subcontrollerId"] : null,
+      request.body["model"] === Models.ESP32_PCA9685
+        ? (request.body["subcontrollerId"] ?? null)
+        : null,
     address: request.body["address"],
     name: request.body["name"],
     pin: request.body["pin"],
@@ -156,9 +164,9 @@ export async function addAsync(
 export async function updateAsync(
   request: Request,
   response: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<Output> | ErrorResponse> {
   const outputList = request.app.get(DI_KEYS.OutputList) as OutputList;
-  let updateOutputResponse: SuccessResponse | ErrorResponse;
+  let updateOutputResponse: SuccessResponse<Output> | ErrorResponse;
 
   const outputId = parseInt((request.params["outputId"] as string) ?? "");
   if (isNaN(outputId)) {
@@ -175,7 +183,7 @@ export async function updateAsync(
     return updateOutputResponse;
   }
 
-  const outputData = outputList.outputData[outputId] as SDBOutput;
+  const outputData = outputList.outputData[outputId];
 
   if (!outputData) {
     updateOutputResponse = {
@@ -255,7 +263,7 @@ export async function updateAsync(
       : (request.body["parentOutputId"] ?? outputData.parentOutputId);
 
   try {
-    await outputList.updateOutputAsync(outputData);
+    await outputList.updateOutputAsync(outputData as SDBOutput);
   } catch (error) {
     updateOutputResponse = {
       statusCode: 503,
@@ -272,7 +280,7 @@ export async function updateAsync(
   updateOutputResponse = {
     statusCode: 200,
     content: {
-      data: outputData,
+      data: toOutputResponse(outputData),
     },
     ...response.locals["defaultProperties"],
   };
@@ -282,9 +290,9 @@ export async function updateAsync(
 export async function deleteAsync(
   request: Request,
   response: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<string> | ErrorResponse> {
   const outputList = request.app.get(DI_KEYS.OutputList) as OutputList;
-  let deleteOutputResponse: SuccessResponse | ErrorResponse;
+  let deleteOutputResponse: SuccessResponse<string> | ErrorResponse;
 
   const outputId = parseInt((request.params["outputId"] as string) ?? "");
   if (isNaN(outputId)) {

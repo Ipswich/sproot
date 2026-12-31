@@ -186,38 +186,81 @@ export type FirmwareUpdateStatus = {
     since: string;
 };
 
+export type OutputModel = "PCA9685" | "TPLINK_SMART_PLUG" | "ESP32_PCA9685" | "OUTPUT_GROUP";
+
+export const OutputModel = {
+    PCA9685: "PCA9685",
+    TPLINK_SMART_PLUG: "TPLINK_SMART_PLUG",
+    ESP32_PCA9685: "ESP32_PCA9685",
+    OUTPUT_GROUP: "OUTPUT_GROUP"
+} as const;
+
 /**
- * An output object that is stored in the database. Contains all the information needed to  create an output, including model, address, name, pin, if the output is a pwm, whether that pwm value is should be inverted, color, and the automation timeout.
+ * An output's settings, without its state.
  */
-export type SDBOutput = {
-    model: string;
-    subcontrollerId?: number | null;
+export type OutputConfiguration = {
+    id: number;
+    name: string | null;
+    model: OutputModel;
+    /**
+     * The host's id, or null when the output is not on a host.
+     */
+    subcontrollerId: number | null;
+    /**
+     * Empty for an output group.
+     */
     address: string;
-    name?: string;
     pin: string;
     /**
-     * The device zone's id, or null for no zone. Requests may also send the id as a string of digits, or an empty string for no zone.
+     * The device zone's id, or null for no zone.
      */
-    deviceZoneId?: (number | null) | string;
-    parentOutputId?: number | null;
+    deviceZoneId: number | null;
+    /**
+     * The id of the output group, or null when the output is not in one.
+     */
+    parentOutputId: number | null;
     isPwm: boolean;
     isInvertedPwm: boolean;
     color: string;
     automationTimeout: number;
     /**
-     * The value an ESP32_PCA9685 output goes to when its subcontroller hears nothing from Sproot for 60 seconds, from 0 to 100, or null to keep its value. Defaults to 0 (off) when not sent. Other models store it but do not use it.
+     * The value an ESP32_PCA9685 output goes to when its subcontroller hears nothing from Sproot for 60 seconds, from 0 to 100, or null to keep its value. Other models store it but do not use it.
      */
-    failsafeValue?: number | null;
+    failsafeValue: number | null;
 };
 
+export type ControlMode = "manual" | "automatic";
+
+export const ControlMode = {
+    manual: "manual",
+    automatic: "automatic"
+} as const;
+
 /**
- * An output state object that is stored in the database. Contains all the information needed to  define an output's state, including control mode, value, and log time.
+ * The value of an output in one control mode, and when it was set.
  */
-export type SDBOutputState = {
-    controlMode?: string;
+export type OutputModeState = {
+    controlMode: ControlMode;
     value: number;
     logTime: string;
 };
+
+/**
+ * An output's control mode, and its value in each mode.
+ */
+export type OutputState = {
+    controlMode: ControlMode;
+    manual: OutputModeState;
+    automatic: OutputModeState;
+};
+
+export type OutputActionPrecedence = "Normal" | "High" | "Emergency";
+
+export const OutputActionPrecedence = {
+    Normal: "Normal",
+    High: "High",
+    Emergency: "Emergency"
+} as const;
 
 export type OutputActionParticipant = {
     automationId: number;
@@ -228,7 +271,7 @@ export type OutputActionParticipant = {
  * A warning indicating that multiple output actions share the same precedence on an output.
  */
 export type OutputActionWarning = {
-    precedence: "Normal" | "High" | "Emergency";
+    precedence: OutputActionPrecedence;
     actions: OutputActionParticipant[];
 };
 
@@ -240,7 +283,7 @@ export type OutputActionConflictParticipant = OutputActionParticipant & {
  * A currently active automation conflict for an output at the highest triggered precedence.
  */
 export type OutputActionConflict = {
-    precedence: "Normal" | "High" | "Emergency";
+    precedence: OutputActionPrecedence;
     actions: OutputActionConflictParticipant[];
 };
 
@@ -259,22 +302,72 @@ export type OutputPower = {
 };
 
 /**
- * A basic output object that is returned by the API. This expands upon SDBOutput, including the ID, state, static action warnings, currently triggered automations, and any active automation conflict for the output. This maps to what the app keeps in memory.
+ * An output with its state, its power and the automations that act on it.
  */
-export type OutputBase = SDBOutput & {
-    id: number;
-    state: {
-        controlMode?: string;
-        manual?: SDBOutputState;
-        automatic?: SDBOutputState;
-    };
-    actionWarnings?: OutputActionWarning[];
-    triggeredBy?: OutputActionParticipant[];
-    activeConflict?: OutputActionConflict | NullValue;
+export type Output = OutputConfiguration & {
+    state: OutputState;
+    actionWarnings: OutputActionWarning[];
+    triggeredBy: OutputActionParticipant[];
+    activeConflict: OutputActionConflict | NullValue;
     /**
      * What the output draws, or null when it has no meter. The values are null when it has a meter, or may have one, but no current reading.
      */
-    power?: OutputPower | NullValue;
+    power: OutputPower | NullValue;
+};
+
+/**
+ * A device zone's id, as a number or a string of digits. Null or an empty string means no zone.
+ */
+export type DeviceZoneIdInput = (number | null) | string;
+
+export type OutputCreate = {
+    name: string;
+    model: OutputModel;
+    /**
+     * The host's id. Only an ESP32 model uses one.
+     */
+    subcontrollerId?: number | null;
+    /**
+     * Empty for an output group.
+     */
+    address: string;
+    pin: string;
+    deviceZoneId?: DeviceZoneIdInput;
+    isPwm: boolean;
+    isInvertedPwm: boolean;
+    color: string;
+    automationTimeout: number;
+    /**
+     * The value an ESP32_PCA9685 output goes to when its subcontroller hears nothing from Sproot for 60 seconds, from 0 to 100, or null to keep its value. Defaults to 0 (off) when not sent. Other models store it but do not use it.
+     */
+    failsafeValue?: number | null;
+};
+
+export type OutputUpdate = {
+    name?: string;
+    model?: OutputModel;
+    /**
+     * The host's id. An ESP32 model requires one, and it is cleared for any other model.
+     */
+    subcontrollerId?: number | null;
+    /**
+     * Empty for an output group.
+     */
+    address?: string;
+    pin?: string;
+    deviceZoneId?: DeviceZoneIdInput;
+    /**
+     * The id of the output group, or null when the output is not in one.
+     */
+    parentOutputId?: number | null;
+    isPwm?: boolean;
+    isInvertedPwm?: boolean;
+    color?: string;
+    automationTimeout?: number;
+    /**
+     * The value an ESP32_PCA9685 output goes to when its subcontroller hears nothing from Sproot for 60 seconds, from 0 to 100, or null to keep its value. Other models store it but do not use it.
+     */
+    failsafeValue?: number | null;
 };
 
 export type DataQueryXAxis = {
@@ -343,6 +436,18 @@ export type AvailableDevice = {
  * A list of available device options.
  */
 export type AvailableDevices = AvailableDevice[];
+
+export type OutputControlModeUpdate = {
+    controlMode: ControlMode;
+};
+
+export type OutputManualStateUpdate = {
+    /**
+     * @minimum 0
+     * @maximum 100
+     */
+    value: number;
+};
 
 /**
  * A generic automation object stored in the database. This is the base object that all automations are built from. Contains the base automation data plus the current runtime triggered state.
@@ -1124,11 +1229,6 @@ export type Sensor = SensorConfiguration & {
     lastReadingTime: string | null;
     units: ReadingTypes;
 };
-
-/**
- * A device zone's id, as a number or a string of digits. Null or an empty string means no zone.
- */
-export type DeviceZoneIdInput = (number | null) | string;
 
 export type SensorCreate = {
     name: string;

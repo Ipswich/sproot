@@ -1,4 +1,4 @@
-import type { IOutputBase } from "@sproot/common/outputs/IOutputBase";
+import type { Output } from "@sproot/common/api/v2/Schemas";
 import { describe, expect, it } from "vitest";
 import { testOutput } from "../../test/outputs";
 import { getNavbarItems } from "../Pages";
@@ -11,7 +11,7 @@ const power = {
   logTime: null,
 };
 
-const outputPages = (...outputs: IOutputBase[]) =>
+const outputPages = (...outputs: Output[]) =>
   Object.values(getNavbarItems([], outputs, [], false))
     .filter(({ navLinkText }) => navLinkText.startsWith("Output"))
     .map(({ navLinkText, href, links }) => ({

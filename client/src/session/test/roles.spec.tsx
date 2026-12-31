@@ -28,7 +28,7 @@ vi.mock("../../routes/settings/system/LogStreamWithTerminal", () => ({
   default: () => "Live logs",
 }));
 
-const OUTPUTS = { 1: testOutput({ id: 1, name: "Pump" }) };
+const OUTPUTS = [testOutput({ id: 1, name: "Pump" })];
 const button = (name: string | RegExp) =>
   screen.queryByRole("button", { name });
 

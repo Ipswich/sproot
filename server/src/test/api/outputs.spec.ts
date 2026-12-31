@@ -25,10 +25,12 @@ describe("API Tests", function () {
     const outputKeys = [
       "id",
       "model",
+      "subcontrollerId",
       "address",
       "name",
       "pin",
       "deviceZoneId",
+      "parentOutputId",
       "isPwm",
       "isInvertedPwm",
       "color",
@@ -50,11 +52,11 @@ describe("API Tests", function () {
           validateMiddlewareValues(response);
           assert.lengthOf(content.data, 2);
           assert.containsAllKeys(content.data[0], outputKeys);
-          assert.containsAllKeys(content.data[0].state, ["automatic", "controlMode", "manual"]);
+          assert.hasAllKeys(content.data[0].state, ["automatic", "controlMode", "manual"]);
           assert.containsAllKeys(content.data[0].state.automatic, stateKeys);
           assert.containsAllKeys(content.data[0].state.manual, stateKeys);
           assert.containsAllKeys(content.data[1], outputKeys);
-          assert.containsAllKeys(content.data[1].state, ["automatic", "controlMode", "manual"]);
+          assert.hasAllKeys(content.data[1].state, ["automatic", "controlMode", "manual"]);
           assert.containsAllKeys(content.data[1].state.automatic, stateKeys);
           assert.containsAllKeys(content.data[1].state.manual, stateKeys);
         });
@@ -66,7 +68,7 @@ describe("API Tests", function () {
           validateMiddlewareValues(response);
           assert.lengthOf(content.data, 1);
           assert.containsAllKeys(content.data[0], outputKeys);
-          assert.containsAllKeys(content.data[0].state, ["automatic", "controlMode", "manual"]);
+          assert.hasAllKeys(content.data[0].state, ["automatic", "controlMode", "manual"]);
           assert.containsAllKeys(content.data[0].state.automatic, stateKeys);
           assert.containsAllKeys(content.data[0].state.manual, stateKeys);
         });

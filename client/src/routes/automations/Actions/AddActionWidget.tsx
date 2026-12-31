@@ -11,7 +11,7 @@ import {
   OUTPUT_ACTION_PRECEDENCE_VALUES,
   OutputActionPrecedence,
 } from "@sproot/common/automation/OutputActionPrecedence";
-import { IOutputBase } from "@sproot/common/outputs/IOutputBase";
+import type { Output } from "@sproot/common/api/v2/Schemas";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   addOutputActionAsync,
@@ -32,7 +32,7 @@ import PrecedenceConflictAlert from "./PrecedenceConflictAlert";
 type ActionType = "output" | "notification";
 
 type AddActionOutputOption = Pick<
-  IOutputBase,
+  Output,
   | "id"
   | "parentOutputId"
   | "name"

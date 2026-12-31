@@ -12,11 +12,11 @@ import { toDbDate } from "../../../../utils/dateUtils";
 export async function setControlModeAsync(
   request: Request,
   response: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<string[]> | ErrorResponse> {
   const outputList = request.app.get(DI_KEYS.OutputList) as OutputList;
   const outputId = String(request.params["outputId"]);
   const output = outputList.outputData[outputId];
-  let controlModeResponse: SuccessResponse | ErrorResponse;
+  let controlModeResponse: SuccessResponse<string[]> | ErrorResponse;
 
   if (!output) {
     controlModeResponse = {
@@ -79,12 +79,15 @@ export async function setControlModeAsync(
 /**
  * Possible statusCodes: 200, 400, 404, 409
  */
-export async function setManualStateAsync(request: Request, response: Response) {
+export async function setManualStateAsync(
+  request: Request,
+  response: Response,
+): Promise<SuccessResponse<string[]> | ErrorResponse> {
   const outputList = request.app.get(DI_KEYS.OutputList) as OutputList;
   const outputId = String(request.params["outputId"]);
   const value = parseInt(request.body["value"]);
   const output = outputList.outputData[outputId];
-  let manualStateResponse: SuccessResponse | ErrorResponse;
+  let manualStateResponse: SuccessResponse<string[]> | ErrorResponse;
 
   if (isNaN(value) || value < 0 || value > 100) {
     manualStateResponse = {

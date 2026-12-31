@@ -1,4 +1,4 @@
-import type { IOutputBase } from "@sproot/common/outputs/IOutputBase";
+import type { Output } from "@sproot/common/api/v2/Schemas";
 import { useQuery } from "@tanstack/react-query";
 import { Box, Text } from "@mantine/core";
 import { fetchOutputDataAsync, outputsQuery } from "../../../requests/outputs";
@@ -17,7 +17,7 @@ import StatesChart from "./StatesChart";
 const NO_OUTPUTS: ReturnType<typeof listChartOutputs> = [];
 
 /** Leaves out what changes with each reading, so that the chart is not drawn again for it. */
-function listChartOutputs(outputs: Record<string, IOutputBase>) {
+function listChartOutputs(outputs: Output[]) {
   return listOutputs(outputs).map(({ id, name, color }) => ({
     id,
     name,

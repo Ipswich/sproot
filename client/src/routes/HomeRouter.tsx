@@ -1,12 +1,12 @@
 import { Navigate, useLoaderData } from "react-router-dom";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
-import { IOutputBase } from "@sproot/common/outputs/IOutputBase";
+import type { Output } from "@sproot/common/api/v2/Schemas";
 import { SDBCameraSettings } from "@sproot/common/database/SDBCameraSettings";
 
 export default function HomeRouter() {
   const { readingTypes, outputs, cameraSettings } = useLoaderData() as {
     readingTypes: Partial<Record<ReadingType, string>>;
-    outputs: Record<string, IOutputBase>;
+    outputs: Output[];
     cameraSettings: SDBCameraSettings[];
   };
 
@@ -19,7 +19,7 @@ export default function HomeRouter() {
     return <Navigate to={`/sensor-data/${firstReadingType}`} replace />;
   }
 
-  if (Object.keys(outputs || {}).length > 0) {
+  if (outputs.length > 0) {
     return <Navigate to="/output-states" replace />;
   }
 

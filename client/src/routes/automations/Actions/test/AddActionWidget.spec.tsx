@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { IOutputBase } from "@sproot/common/outputs/IOutputBase";
+import type { Output } from "@sproot/common/api/v2/Schemas";
 import { describe, expect, it, vi } from "vitest";
 import { stubApi } from "../../../../test/api";
 import { chooseOption, setNumber } from "../../../../test/forms";
@@ -26,7 +26,7 @@ const DIMMER_CHANNEL = testOutput({ id: 5, name: "Red", parentOutputId: 3 });
 
 function renderWidget(
   settings: object = {},
-  outputs: IOutputBase[] = [DIMMER, PUMP, DIMMER_CHANNEL],
+  outputs: Output[] = [DIMMER, PUMP, DIMMER_CHANNEL],
   sensors: object = [],
 ) {
   const api = stubApi({
@@ -37,7 +37,7 @@ function renderWidget(
     "GET /notification-status": { enabled: true },
   });
   const onSaved = vi.fn();
-  const widget = (current: IOutputBase[]) => (
+  const widget = (current: Output[]) => (
     <AddActionWidget automationId={7} outputs={current} onSaved={onSaved} />
   );
   const { rerender } = renderWithProviders(widget(outputs));
@@ -50,7 +50,7 @@ function renderWidget(
     user,
     onSaved,
     save,
-    setOutputs: (current: IOutputBase[]) => rerender(widget(current)),
+    setOutputs: (current: Output[]) => rerender(widget(current)),
     async expectSaved(action: object) {
       await save();
       await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));

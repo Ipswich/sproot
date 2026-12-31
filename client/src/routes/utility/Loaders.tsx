@@ -3,7 +3,7 @@ import { getCameraSettingsListAsync } from "../../requests/camera";
 import { getOutputsAsync } from "../../requests/outputs";
 import { getReadingTypesAsync } from "../../requests/sensors";
 import { Params, redirect } from "react-router-dom";
-import { IOutputBase } from "@sproot/common/outputs/IOutputBase";
+import type { Output } from "@sproot/common/api/v2/Schemas";
 import { SDBCameraSettings } from "@sproot/common/database/SDBCameraSettings";
 import type { IAuthenticationSession } from "@sproot/common/authentication/IUser";
 import { getSessionAsync } from "../../requests/authentication";
@@ -12,7 +12,7 @@ import { loginUrl, readReturnTo } from "../../session/loginRedirect";
 export type RootLoaderData = {
   session: IAuthenticationSession;
   readingTypes: Partial<Record<ReadingType, string>>;
-  outputs: Record<string, IOutputBase>;
+  outputs: Output[];
   cameraSettings: SDBCameraSettings[];
 };
 

@@ -9,10 +9,10 @@ import {
 import { getOutputActionPrecedenceColor } from "@sproot/common/automation/OutputActionPrecedence";
 import {
   ControlMode,
-  type IOutputBase,
+  type Output,
   type OutputActionConflict,
   type OutputActionParticipant,
-} from "@sproot/common/outputs/IOutputBase";
+} from "@sproot/common/api/v2/Schemas";
 import { useState } from "react";
 import RequestErrorAlert from "../../../components/RequestErrorAlert";
 import {
@@ -26,7 +26,7 @@ import { StatsRing } from "./StatsRing";
 import { useOutputMutation } from "./useOutputMutation";
 import { useHasRole } from "../../../session/useSession";
 
-export default function StateCard({ output }: { output: IOutputBase }) {
+export default function StateCard({ output }: { output: Output }) {
   const [draggedValue, setDraggedValue] = useState<number | null>(null);
   const canControl = useHasRole("operator");
   const modeMutation = useOutputMutation((mode: ControlMode) =>

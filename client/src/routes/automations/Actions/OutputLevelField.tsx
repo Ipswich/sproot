@@ -6,7 +6,7 @@ import {
   Switch,
   Text,
 } from "@mantine/core";
-import type { IOutputBase } from "@sproot/common/outputs/IOutputBase";
+import type { Output } from "@sproot/common/api/v2/Schemas";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { sensorsQuery } from "../../../requests/sensors";
@@ -32,7 +32,7 @@ import SunEditor from "./SunEditor";
 import VariationFields from "./VariationFields";
 
 interface OutputLevelFieldProps {
-  output: Pick<IOutputBase, "isPwm" | "automationTimeout">;
+  output: Pick<Output, "isPwm" | "automationTimeout">;
   value: OutputLevelValues;
   onChange: (value: OutputLevelValues) => void;
 }

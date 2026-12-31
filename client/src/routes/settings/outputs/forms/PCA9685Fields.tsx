@@ -1,5 +1,5 @@
 import { Stack, Switch } from "@mantine/core";
-import type { IOutputBase } from "@sproot/common/outputs/IOutputBase";
+import type { Output } from "@sproot/common/api/v2/Schemas";
 import { Models } from "@sproot/common/outputs/Models";
 import { useQuery } from "@tanstack/react-query";
 import RequestErrorAlert from "../../../../components/RequestErrorAlert";
@@ -11,7 +11,7 @@ import FailsafeField from "./FailsafeField";
 
 interface PCA9685FieldsProps {
   model: typeof Models.PCA9685 | typeof Models.ESP32_PCA9685;
-  output: IOutputBase | undefined;
+  output: Output | undefined;
   form: OutputFormState;
 }
 

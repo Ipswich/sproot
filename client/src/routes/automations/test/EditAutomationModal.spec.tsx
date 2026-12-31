@@ -24,7 +24,7 @@ function renderModal(
 ) {
   const api = stubApi({
     "GET /automations": [VENT],
-    "GET /outputs": {},
+    "GET /outputs": [],
     "GET /sensors": [],
     "GET /settings": {},
     "GET /output-actions": [],

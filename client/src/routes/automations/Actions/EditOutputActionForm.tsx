@@ -4,7 +4,7 @@ import {
   type OutputActionPrecedence,
 } from "@sproot/common/automation/OutputActionPrecedence";
 import type { SDBOutputAction } from "@sproot/common/database/SDBOutputAction";
-import type { IOutputBase } from "@sproot/common/outputs/IOutputBase";
+import type { Output } from "@sproot/common/api/v2/Schemas";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import RequestErrorAlert from "../../../components/RequestErrorAlert";
@@ -19,7 +19,7 @@ import PrecedenceConflictAlert from "./PrecedenceConflictAlert";
 
 interface EditOutputActionFormProps {
   action: SDBOutputAction;
-  output: IOutputBase;
+  output: Output;
   onClose: () => void;
 }
 

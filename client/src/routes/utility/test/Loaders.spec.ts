@@ -11,7 +11,7 @@ beforeEach(async () => {
   responses = {
     "GET /authenticate/session": AUTHENTICATION_OFF,
     "GET /sensors/reading-types": {},
-    "GET /outputs": {},
+    "GET /outputs": [],
     "GET /camera": [],
   };
   api = stubApi(responses);

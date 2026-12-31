@@ -1,8 +1,5 @@
 import { Badge, type BadgeProps, Tooltip } from "@mantine/core";
-import {
-  ControlMode,
-  type IOutputBase,
-} from "@sproot/common/outputs/IOutputBase";
+import { ControlMode, type Output } from "@sproot/common/api/v2/Schemas";
 import { IconAlertTriangle, IconHandStop } from "@tabler/icons-react";
 import classes from "./OutputStatus.module.css";
 
@@ -18,7 +15,7 @@ const badgeProps: BadgeProps = {
 };
 
 /** Marks an output that is in manual, or that automations disagree about. */
-export default function OutputStatus({ output }: { output: IOutputBase }) {
+export default function OutputStatus({ output }: { output: Output }) {
   if (output.state.controlMode === ControlMode.manual) {
     return (
       <Badge
