@@ -31,53 +31,11 @@ paths:
                             items:
                               $ref: "#/components/schemas/Automation"
         401:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Unauthorized"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 401
-                      error:
-                        properties:
-                          name:
-                            example: "Unauthorized"
-                          url:
-                            example: "/api/v2/automations"
-                          details:
-                            items:
-                              example: "Not logged in."
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         503:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Service unavailable"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 503
-                      error:
-                        properties:
-                          name:
-                            example: "Service Unavailable"
-                          url:
-                            example: "/api/v2/automations"
-                          details:
-                            items:
-                              example:
-                                - "Failed to retrieve automations from database."
-                                - "Database connection failed."
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
     post:
       x-minimum-role: operator
       security:
@@ -114,75 +72,13 @@ paths:
                           data:
                             $ref: "#/components/schemas/Automation"
         400:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Bad request"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 400
-                      error:
-                        properties:
-                          name:
-                            example: "Bad Request"
-                          url:
-                            example: "/api/v2/automations"
-                          details:
-                            example:
-                              - "Invalid name"
+          $ref: "common.yaml#/components/responses/BadRequest"
         401:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Unauthorized"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 401
-                      error:
-                        properties:
-                          name:
-                            example: "Unauthorized"
-                          url:
-                            example: "/api/v2/automations"
-                          details:
-                            items:
-                              example: "Not logged in."
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         503:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Service unavailable"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 503
-                      error:
-                        properties:
-                          name:
-                            example: "Service Unavailable"
-                          url:
-                            example: "/api/v2/automations"
-                          details:
-                            items:
-                              example:
-                                - "Failed to add automation to database."
-                                - "Database connection failed."
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
 
   /api/v2/automations/{automationId}:
     get:
@@ -222,74 +118,13 @@ paths:
                           data:
                             $ref: "#/components/schemas/Automation"
         401:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Unauthorized"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 401
-                      error:
-                        properties:
-                          name:
-                            example: "Unauthorized"
-                          url:
-                            example: "/api/v2/automations/1"
-                          details:
-                            example: "Not logged in."
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Not Found"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 404
-                      error:
-                        properties:
-                          name:
-                            example: "Not Found"
-                          url:
-                            example: "/api/v2/automations/-1"
-                          details:
-                            items:
-                              example: "Automation with ID -1 not found."
+          $ref: "common.yaml#/components/responses/NotFound"
         503:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Service unavailable"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 503
-                      error:
-                        properties:
-                          name:
-                            example: "Service Unavailable"
-                          url:
-                            example: "/api/v2/automations/1"
-                          details:
-                            items:
-                              example:
-                                - "Failed to retrieve automation from database."
-                                - "Database connection failed."
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
     delete:
       x-minimum-role: operator
       security:
@@ -327,96 +162,15 @@ paths:
                           data:
                             example: "Automation sucessfully deleted."
         400:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Bad request"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 400
-                      error:
-                        properties:
-                          name:
-                            example: "Bad Request"
-                          url:
-                            example: "/api/v2/automations/1"
-                          details:
-                            example:
-                              - "Invalid or missing automation Id."
+          $ref: "common.yaml#/components/responses/BadRequest"
         401:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Unauthorized"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 401
-                      error:
-                        properties:
-                          name:
-                            example: "Unauthorized"
-                          url:
-                            example: "/api/v2/automations/1"
-                          details:
-                            example: "Not logged in."
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Not Found"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 404
-                      error:
-                        properties:
-                          name:
-                            example: "Not Found"
-                          url:
-                            example: "/api/v2/automations/-1"
-                          details:
-                            items:
-                              example: "Automation with ID -1 not found."
+          $ref: "common.yaml#/components/responses/NotFound"
         503:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Service unavailable"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 503
-                      error:
-                        properties:
-                          name:
-                            example: "Service Unavailable"
-                          url:
-                            example: "/api/v2/automations/1"
-                          details:
-                            items:
-                              example:
-                                - "Failed to delete automation from database."
-                                - "Database connection failed."
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
     patch:
       x-minimum-role: operator
       security:
@@ -460,96 +214,15 @@ paths:
                           data:
                             $ref: "#/components/schemas/Automation"
         400:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Bad request"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 400
-                      error:
-                        properties:
-                          name:
-                            example: "Bad Request"
-                          url:
-                            example: "/api/v2/automations/1"
-                          details:
-                            example:
-                              - "Invalid or missing automation Id."
+          $ref: "common.yaml#/components/responses/BadRequest"
         401:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Unauthorized"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 401
-                      error:
-                        properties:
-                          name:
-                            example: "Unauthorized"
-                          url:
-                            example: "/api/v2/automations/1"
-                          details:
-                            example: "Not logged in."
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Not Found"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 404
-                      error:
-                        properties:
-                          name:
-                            example: "Not Found"
-                          url:
-                            example: "/api/v2/automations/-1"
-                          details:
-                            items:
-                              example: "Automation with Id -1 not found."
+          $ref: "common.yaml#/components/responses/NotFound"
         503:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Service unavailable"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 503
-                      error:
-                        properties:
-                          name:
-                            example: "Service Unavailable"
-                          url:
-                            example: "/api/v2/automations/1"
-                          details:
-                            items:
-                              example:
-                                - "Failed to update automation in database."
-                                - "Database connection failed."
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
 
   /api/v2/automations/{automationId}/conditions:
     get:
@@ -591,74 +264,13 @@ paths:
                             anyOf:
                               - $ref: "#/components/schemas/AutomationConditions"
         401:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Unauthorized"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 401
-                      error:
-                        properties:
-                          name:
-                            example: "Unauthorized"
-                          url:
-                            example: "/api/v2/automations/1/conditions"
-                          details:
-                            example: "Not logged in."
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Not Found"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 404
-                      error:
-                        properties:
-                          name:
-                            example: "Not Found"
-                          url:
-                            example: "/api/v2/automations/1/conditions"
-                          details:
-                            items:
-                              example: "Automation with ID -1 not found."
+          $ref: "common.yaml#/components/responses/NotFound"
         503:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Service unavailable"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 503
-                      error:
-                        properties:
-                          name:
-                            example: "Service Unavailable"
-                          url:
-                            example: "/api/v2/automations/1/conditions"
-                          details:
-                            items:
-                              example:
-                                - "Failed to get conditions from database."
-                                - "Database connection failed."
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
 
   /api/v2/automations/{automationId}/conditions/{type}:
     get:
@@ -719,97 +331,15 @@ paths:
                                 - $ref: "#/components/schemas/MonthCondition"
                                 - $ref: "#/components/schemas/DateRangeCondition"
         400:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Bad request"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 400
-                      error:
-                        properties:
-                          name:
-                            example: "Bad Request"
-                          url:
-                            example: "/api/v2/automations/1/conditions/sensor"
-                          details:
-                            example:
-                              - "Invalid or missing automation Id."
-                              - "Invalid or missing condition type."
+          $ref: "common.yaml#/components/responses/BadRequest"
         401:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Unauthorized"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 401
-                      error:
-                        properties:
-                          name:
-                            example: "Unauthorized"
-                          url:
-                            example: "/api/v2/automations/1/conditions/sensor"
-                          details:
-                            example: "Not logged in."
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Not Found"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 404
-                      error:
-                        properties:
-                          name:
-                            example: "Not Found"
-                          url:
-                            example: "/api/v2/automations/1/conditions/sensor"
-                          details:
-                            items:
-                              example: "Automation with ID -1 not found."
+          $ref: "common.yaml#/components/responses/NotFound"
         503:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Service unavailable"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 503
-                      error:
-                        properties:
-                          name:
-                            example: "Service Unavailable"
-                          url:
-                            example: "/api/v2/automations/1/conditions/sensor"
-                          details:
-                            items:
-                              example:
-                                - "Failed to get conditions from database."
-                                - "Database connection failed."
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
     post:
       x-minimum-role: operator
       security:
@@ -878,97 +408,15 @@ paths:
                               - $ref: "#/components/schemas/MonthCondition"
                               - $ref: "#/components/schemas/DateRangeCondition"
         400:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Bad request"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 400
-                      error:
-                        properties:
-                          name:
-                            example: "Bad Request"
-                          url:
-                            example: "/api/v2/automations/1/conditions/sensor"
-                          details:
-                            example:
-                              - "Invalid or missing automation Id."
-                              - "Invalid or missing condition type."
+          $ref: "common.yaml#/components/responses/BadRequest"
         401:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Unauthorized"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 401
-                      error:
-                        properties:
-                          name:
-                            example: "Unauthorized"
-                          url:
-                            example: "/api/v2/automations/1/conditions/sensor"
-                          details:
-                            example: "Not logged in."
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Not Found"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 404
-                      error:
-                        properties:
-                          name:
-                            example: "Not Found"
-                          url:
-                            example: "/api/v2/automations/-1/conditions/sensor"
-                          details:
-                            items:
-                              example: "Automation with ID -1 not found."
+          $ref: "common.yaml#/components/responses/NotFound"
         503:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Service unavailable"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 503
-                      error:
-                        properties:
-                          name:
-                            example: "Service Unavailable"
-                          url:
-                            example: "/api/v2/automations/1/conditions/sensor"
-                          details:
-                            items:
-                              example:
-                                - "Failed to add condition to database."
-                                - "Database connection failed."
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
 
   /api/v2/automations/{automationId}/conditions/{type}/{conditionId}:
     get:
@@ -1035,74 +483,13 @@ paths:
                               - $ref: "#/components/schemas/DateRangeCondition"
 
         401:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Unauthorized"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 401
-                      error:
-                        properties:
-                          name:
-                            example: "Unauthorized"
-                          url:
-                            example: "/api/v2/automations/1/conditions/sensor/1"
-                          details:
-                            example: "Not logged in."
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Not Found"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 404
-                      error:
-                        properties:
-                          name:
-                            example: "Not Found"
-                          url:
-                            example: "/api/v2/automations/1/conditions/sensor/-1"
-                          details:
-                            items:
-                              example: "Condition with ID #-1 not found."
+          $ref: "common.yaml#/components/responses/NotFound"
         503:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Service unavailable"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 503
-                      error:
-                        properties:
-                          name:
-                            example: "Service Unavailable"
-                          url:
-                            example: "/api/v2/automations/1/conditions/sensor/1"
-                          details:
-                            items:
-                              example:
-                                - "Failed to get condition from database."
-                                - "Database connection failed."
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
     patch:
       x-minimum-role: operator
       security:
@@ -1178,98 +565,15 @@ paths:
                               - $ref: "#/components/schemas/MonthCondition"
                               - $ref: "#/components/schemas/DateRangeCondition"
         400:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Bad request"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 400
-                      error:
-                        properties:
-                          name:
-                            example: "Bad Request"
-                          url:
-                            example: "/api/v2/automations/1/conditions/sensor/1"
-                          details:
-                            example:
-                              - "Invalid or missing automation Id."
-                              - "Invalid or missing condition type."
-                              - "Invalid or missing condition Id."
+          $ref: "common.yaml#/components/responses/BadRequest"
         401:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Unauthorized"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 401
-                      error:
-                        properties:
-                          name:
-                            example: "Unauthorized"
-                          url:
-                            example: "/api/v2/automations/1/conditions/sensor/1"
-                          details:
-                            example: "Not logged in."
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Not Found"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 404
-                      error:
-                        properties:
-                          name:
-                            example: "Not Found"
-                          url:
-                            example: "/api/v2/automations/1/conditions/sensor/-1"
-                          details:
-                            items:
-                              example: "Condition with ID #-1 not found."
+          $ref: "common.yaml#/components/responses/NotFound"
         503:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Service unavailable"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 503
-                      error:
-                        properties:
-                          name:
-                            example: "Service Unavailable"
-                          url:
-                            example: "/api/v2/automations/1/conditions/sensor/1"
-                          details:
-                            items:
-                              example:
-                                - "Failed to update condition in database."
-                                - "Database connection failed."
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
     delete:
       x-minimum-role: operator
       security:
@@ -1327,98 +631,15 @@ paths:
                           data:
                             example: "Condition sucessfully deleted."
         400:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Bad request"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 400
-                      error:
-                        properties:
-                          name:
-                            example: "Bad Request"
-                          url:
-                            example: "/api/v2/automations/1/conditions/sensor/1"
-                          details:
-                            example:
-                              - "Invalid or missing automation Id."
-                              - "Invalid or missing condition type."
-                              - "Invalid or missing condition Id."
+          $ref: "common.yaml#/components/responses/BadRequest"
         401:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Unauthorized"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 401
-                      error:
-                        properties:
-                          name:
-                            example: "Unauthorized"
-                          url:
-                            example: "/api/v2/automations/1/conditions/sensor/1"
-                          details:
-                            example: "Not logged in."
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Not Found"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 404
-                      error:
-                        properties:
-                          name:
-                            example: "Not Found"
-                          url:
-                            example: "/api/v2/automations/1/conditions/sensor/-1"
-                          details:
-                            items:
-                              example: "Condition with ID #-1 not found."
+          $ref: "common.yaml#/components/responses/NotFound"
         503:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Service unavailable"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 503
-                      error:
-                        properties:
-                          name:
-                            example: "Service Unavailable"
-                          url:
-                            example: "/api/v2/automations/1/conditions/sensor/1"
-                          details:
-                            items:
-                              example:
-                                - "Failed to delete condition from database."
-                                - "Database connection failed."
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
 
   /api/v2/output-actions:
     get:
@@ -1460,52 +681,11 @@ paths:
                             items:
                               $ref: "#/components/schemas/OutputAction"
         401:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Unauthorized"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 401
-                      error:
-                        properties:
-                          name:
-                            example: "Unauthorized"
-                          url:
-                            example: "/api/v2/output-actions"
-                          details:
-                            example: "Not logged in."
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         503:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Service unavailable"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 503
-                      error:
-                        properties:
-                          name:
-                            example: "Service Unavailable"
-                          url:
-                            example: "/api/v2/output-actions"
-                          details:
-                            items:
-                              example:
-                                - "Failed to get output actions from database."
-                                - "Database connection failed."
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
     post:
       x-minimum-role: operator
       security:
@@ -1541,97 +721,15 @@ paths:
                           data:
                             $ref: "#/components/schemas/OutputAction"
         400:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Bad request"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 400
-                      error:
-                        properties:
-                          name:
-                            example: "Bad Request"
-                          url:
-                            example: "/api/v2/actions/"
-                          details:
-                            example:
-                              - "Invalid or missing automation Id."
-                              - "Invalid or missing output value."
+          $ref: "common.yaml#/components/responses/BadRequest"
         401:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Unauthorized"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 401
-                      error:
-                        properties:
-                          name:
-                            example: "Unauthorized"
-                          url:
-                            example: "/api/v2/output-actions"
-                          details:
-                            example: "Not logged in."
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Not Found"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 404
-                      error:
-                        properties:
-                          name:
-                            example: "Not Found"
-                          url:
-                            example: "/api/v2/output-automations"
-                          details:
-                            items:
-                              example: "Automation with Id -1 not found."
+          $ref: "common.yaml#/components/responses/NotFound"
         503:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Service unavailable"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 503
-                      error:
-                        properties:
-                          name:
-                            example: "Service Unavailable"
-                          url:
-                            example: "/api/v2/output-actions"
-                          details:
-                            items:
-                              example:
-                                - "Failed to create output action."
-                                - "Database connection failed."
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
 
   /api/v2/output-actions/{outputActionId}:
     get:
@@ -1671,74 +769,13 @@ paths:
                           data:
                             $ref: "#/components/schemas/OutputAction"
         401:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Unauthorized"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 401
-                      error:
-                        properties:
-                          name:
-                            example: "Unauthorized"
-                          url:
-                            example: "/api/v2/output-actions/1"
-                          details:
-                            example: "Not logged in."
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Not Found"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 404
-                      error:
-                        properties:
-                          name:
-                            example: "Not Found"
-                          url:
-                            example: "/api/v2/output-actions/-1"
-                          details:
-                            items:
-                              example: "Output action with Id -1 not found."
+          $ref: "common.yaml#/components/responses/NotFound"
         503:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Service unavailable"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 503
-                      error:
-                        properties:
-                          name:
-                            example: "Service Unavailable"
-                          url:
-                            example: "/api/v2/output-actions/1"
-                          details:
-                            items:
-                              example:
-                                - "Failed to get output action from database."
-                                - "Database connection failed."
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
 
     patch:
       x-minimum-role: operator
@@ -1804,96 +841,15 @@ paths:
                           data:
                             $ref: "#/components/schemas/OutputAction"
         400:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Bad request"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 400
-                      error:
-                        properties:
-                          name:
-                            example: "Bad Request"
-                          url:
-                            example: "/api/v2/output-actions/1"
-                          details:
-                            example:
-                              - "Curve point 1: time must be HH:MM or a supported solar/lunar point."
+          $ref: "common.yaml#/components/responses/BadRequest"
         401:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Unauthorized"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 401
-                      error:
-                        properties:
-                          name:
-                            example: "Unauthorized"
-                          url:
-                            example: "/api/v2/output-actions/1"
-                          details:
-                            example: "Not logged in."
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Not Found"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 404
-                      error:
-                        properties:
-                          name:
-                            example: "Not Found"
-                          url:
-                            example: "/api/v2/output-actions/-1"
-                          details:
-                            items:
-                              example: "Output action with ID -1 not found."
+          $ref: "common.yaml#/components/responses/NotFound"
         503:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Service unavailable"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 503
-                      error:
-                        properties:
-                          name:
-                            example: "Service Unavailable"
-                          url:
-                            example: "/api/v2/output-actions/1"
-                          details:
-                            items:
-                              example:
-                                - "Failed to update output action."
-                                - "Database connection failed."
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
 
     delete:
       x-minimum-role: operator
@@ -1932,96 +888,15 @@ paths:
                           data:
                             example: "Output action successfully deleted."
         400:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Bad request"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 400
-                      error:
-                        properties:
-                          name:
-                            example: "Bad Request"
-                          url:
-                            example: "/api/v2/output-actions/1"
-                          details:
-                            example:
-                              - "Invalid or missing output action Id."
+          $ref: "common.yaml#/components/responses/BadRequest"
         401:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Unauthorized"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 401
-                      error:
-                        properties:
-                          name:
-                            example: "Unauthorized"
-                          url:
-                            example: "/api/v2/output-actions/1"
-                          details:
-                            example: "Not logged in."
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Not Found"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 404
-                      error:
-                        properties:
-                          name:
-                            example: "Not Found"
-                          url:
-                            example: "/api/v2/output-actions/-1"
-                          details:
-                            items:
-                              example: "Output action with ID -1 not found."
+          $ref: "common.yaml#/components/responses/NotFound"
         503:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Service unavailable"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 503
-                      error:
-                        properties:
-                          name:
-                            example: "Service Unavailable"
-                          url:
-                            example: "/api/v2/output-actions/1"
-                          details:
-                            items:
-                              example:
-                                - "Failed to delete output action from database."
-                                - "Database connection failed."
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
 
 components:
   schemas:
