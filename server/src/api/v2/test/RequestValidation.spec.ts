@@ -196,6 +196,26 @@ describe("RequestValidation", () => {
     }
   });
 
+  it("reports the missing and invalid fields of a new and a renamed device zone", async () => {
+    for (const [method, path] of [
+      ["post", "/device-zones"],
+      ["patch", "/device-zones/1"],
+    ] as const) {
+      await assertRejected(method, path, {}, ["Missing required field: name"]);
+      await assertRejected(method, path, { name: "" }, ["name must not be empty"]);
+      await assertRejected(method, path, { name: null }, ["name must be text"]);
+      await assertRejected(method, path, { name: "a".repeat(256) }, [
+        "name must be at most 255 characters",
+      ]);
+    }
+    await assertRejected("patch", "/device-zones/1.5", { name: "Shelf" }, [
+      "deviceZoneId must be a whole number",
+    ]);
+    await assertRejected("delete", "/device-zones/1.5", {}, [
+      "deviceZoneId must be a whole number",
+    ]);
+  });
+
   it("reports a model without available devices", async () => {
     await assertRejected("get", "/outputs/available-devices/TRIAC", {}, [
       "model must be one of PCA9685, TPLINK_SMART_PLUG, ESP32_PCA9685, OUTPUT_GROUP",

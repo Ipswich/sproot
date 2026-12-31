@@ -113,40 +113,6 @@ describe("DeviceZoneHandlers.ts", function () {
       assert.equal(success.content!.data.name, "New Zone");
     });
 
-    it("should return a 400 and an error message", async function () {
-      const deviceZones = {
-        getAllAsync: sinon.stub().resolves([]),
-        addAsync: sinon.stub().resolves(0),
-        updateAsync: sinon.stub().resolves(),
-        deleteAsync: sinon.stub().resolves(),
-      };
-      const mockSprootDb = { deviceZones } as unknown as ISprootDB;
-      const mockRequest = {
-        app: {
-          get: () => mockSprootDb,
-        },
-        body: {
-          name: "",
-        },
-        originalUrl: "/api/v2/device-zones",
-      } as unknown as Request;
-
-      const mockResponse = {
-        locals: {
-          defaultProperties: {
-            timestamp: new Date().toISOString(),
-            requestId: "1234",
-          },
-        },
-      } as unknown as Response;
-
-      const error = (await addAsync(mockRequest, mockResponse)) as ErrorResponse;
-
-      assert.equal(error.statusCode, 400);
-      assert.equal(error.error!.name, "Bad Request");
-      assert.include(error.error!.details![0]!, "Device zone name is required.");
-    });
-
     it("should return a 503 and an error message", async function () {
       const deviceZones = {
         getAllAsync: sinon.stub().resolves([]),
@@ -221,42 +187,6 @@ describe("DeviceZoneHandlers.ts", function () {
       assert.equal(success.statusCode, 200);
       assert.equal(success.content!.data.id, 1);
       assert.equal(success.content!.data.name, "Updated Zone");
-    });
-
-    it("should return a 400 and an error message", async function () {
-      const deviceZones = {
-        getAllAsync: sinon.stub().resolves([{ id: 1, name: "Old Zone" } as SDBDeviceZone]),
-        addAsync: sinon.stub().resolves(0),
-        updateAsync: sinon.stub().resolves(),
-        deleteAsync: sinon.stub().resolves(),
-      };
-      const mockSprootDb = { deviceZones } as unknown as ISprootDB;
-      const mockRequest = {
-        app: {
-          get: () => mockSprootDb,
-        },
-        params: {
-          deviceZoneId: "1",
-        },
-        body: {
-          name: "",
-        },
-        originalUrl: "/api/v2/device-zones/abc",
-      } as unknown as Request;
-
-      const mockResponse = {
-        locals: {
-          defaultProperties: {
-            timestamp: new Date().toISOString(),
-            requestId: "1234",
-          },
-        },
-      } as unknown as Response;
-
-      const error = (await updateAsync(mockRequest, mockResponse)) as ErrorResponse;
-      assert.equal(error.statusCode, 400);
-      assert.equal(error.error!.name, "Bad Request");
-      assert.include(error.error!.details![0]!, "Device zone name is required.");
     });
 
     it("should return a 404 and an error message", async function () {
@@ -365,40 +295,6 @@ describe("DeviceZoneHandlers.ts", function () {
 
       assert.equal(success.statusCode, 200);
       assert.equal(success.content!.data, "Device zone with ID 1 successfully deleted.");
-    });
-
-    it("should return a 400 and an error message", async function () {
-      const deviceZones = {
-        getAllAsync: sinon.stub().resolves([]),
-        addAsync: sinon.stub().resolves(0),
-        updateAsync: sinon.stub().resolves(),
-        deleteAsync: sinon.stub().resolves(),
-      };
-      const mockSprootDb = { deviceZones } as unknown as ISprootDB;
-      const mockRequest = {
-        app: {
-          get: () => mockSprootDb,
-        },
-        params: {
-          deviceZoneId: "abc",
-        },
-        originalUrl: "/api/v2/device-zones/abc",
-      } as unknown as Request;
-
-      const mockResponse = {
-        locals: {
-          defaultProperties: {
-            timestamp: new Date().toISOString(),
-            requestId: "1234",
-          },
-        },
-      } as unknown as Response;
-
-      const error = (await deleteAsync(mockRequest, mockResponse)) as ErrorResponse;
-
-      assert.equal(error.statusCode, 400);
-      assert.equal(error.error!.name, "Bad Request");
-      assert.include(error.error!.details![0]!, "Valid device zone ID is required.");
     });
 
     it("should return a 503 and an error message", async function () {
