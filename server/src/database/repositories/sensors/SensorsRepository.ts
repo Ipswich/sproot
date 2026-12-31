@@ -6,16 +6,21 @@ import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import { Knex } from "knex";
 import {
   BUCKET_MINUTES_TO_SENSOR_TABLE,
+  DEFAULT_AGGREGATES,
   SENSOR_AGGREGATE_TABLES,
   SensorDataQueryRequest,
   SensorDataQueryResponse,
 } from "@sproot/common/api/v2/QueryTypes";
 import {
+  buildHistoryPage,
+  buildSensorRawQuery,
   getLookbackDate,
+  getPageLimit,
   getRecentTailStart,
   normalizeBucketMinutes,
-} from "../../databaseQueryUtils";
-import { HistoryRepository } from "../utils/HistoryRepository";
+  SENSOR_HISTORY_COLUMNS,
+} from "../../historyQueries";
+import { HistoryRepository, MultipleReadingTypesError } from "../utils/HistoryRepository";
 import { settleAllAsync } from "../../../utils/settleAll";
 
 export class SensorsRepository extends HistoryRepository implements ISensorsRepository {
@@ -125,7 +130,7 @@ export class SensorsRepository extends HistoryRepository implements ISensorsRepo
       .andWhere("d.sensor_id", sensor.id)
       .orderBy("d.logTime", "asc");
 
-    return this.normalizeReadings(readings, toIsoString);
+    return this.normalizeLogTimes(readings, toIsoString);
   }
 
   async getBucketedSensorReadingsAsync(
@@ -184,8 +189,8 @@ export class SensorsRepository extends HistoryRepository implements ISensorsRepo
       ),
     ]);
 
-    return this.normalizeReadings(
-      this.mergeSensorReadings(
+    return this.normalizeLogTimes(
+      this.mergeHistory(
         this.getRawRows<SDBReading>(aggregateResult),
         this.getRawRows<SDBReading>(tailResult),
       ),
@@ -199,9 +204,65 @@ export class SensorsRepository extends HistoryRepository implements ISensorsRepo
       ? SENSOR_AGGREGATE_TABLES[downsample]
       : undefined;
     if (tableName) {
-      return this.querySensorDataAggregateAsync(request, tableName);
+      return this.#queryAggregateAsync(request, tableName);
     }
-    return this.querySensorDataRawAsync(request, downsample);
+    return this.#queryRawAsync(request, downsample);
+  }
+
+  async #queryAggregateAsync(
+    request: SensorDataQueryRequest,
+    aggregateTableName: string,
+  ): Promise<SensorDataQueryResponse> {
+    const limit = getPageLimit(request);
+    const filter = this.buildHistoryFilter(request, "sensor_id", "bucket", request.readingTypes);
+
+    const query = this.connection(aggregateTableName)
+      .select(
+        "bucket",
+        "sensor_id",
+        "metric",
+        "units",
+        "sample_count",
+        "average_data",
+        "minimum_data",
+        "maximum_data",
+        "stddev_data",
+        "first_data",
+        "last_data",
+        this.connection.raw("approx_percentile(?, percentile_sketch) AS percentile_data", [
+          request.percentile ?? 0.5,
+        ]),
+      )
+      .where(filter)
+      .orderBy("bucket", "DESC")
+      .limit(limit + 1);
+
+    const rows = (await query) as Array<Record<string, unknown>>;
+    assertSingleReadingType(rows);
+    return buildHistoryPage(
+      rows,
+      limit,
+      SENSOR_HISTORY_COLUMNS,
+      request.aggregates ?? DEFAULT_AGGREGATES,
+    );
+  }
+
+  async #queryRawAsync(
+    request: SensorDataQueryRequest,
+    interval: string,
+  ): Promise<SensorDataQueryResponse> {
+    const limit = getPageLimit(request);
+    const filter = this.buildHistoryFilter(request, "sensor_id", "logTime", request.readingTypes);
+    const query = buildSensorRawQuery(this.connection, interval, filter, limit, request.percentile);
+
+    const rows = await this.runDownsampledQueryAsync(query, interval);
+    assertSingleReadingType(rows);
+    return buildHistoryPage(
+      rows,
+      limit,
+      SENSOR_HISTORY_COLUMNS,
+      request.aggregates ?? DEFAULT_AGGREGATES,
+    );
   }
 
   private normalizeSensors(sensors: SDBSensor[]): SDBSensor[] {
@@ -227,5 +288,12 @@ export class SensorsRepository extends HistoryRepository implements ISensorsRepo
 
     const normalizedValue = Number(value);
     return Number.isFinite(normalizedValue) ? normalizedValue : null;
+  }
+}
+
+/** A response holds one reading type, so rows of several cannot be returned or paged through. */
+function assertSingleReadingType(rows: Array<Record<string, unknown>>): void {
+  if (rows.some((row) => row["metric"] !== rows[0]!["metric"])) {
+    throw new MultipleReadingTypesError("readingTypes must select a single reading type");
   }
 }
