@@ -362,6 +362,22 @@ describe("API Tests", function () {
         assert.equal(response.body.content.data["system.longitude"], "-74.0060");
       });
 
+      it("should refuse an unknown duration unit and keep the saved setting", async () => {
+        const sprootDB = app.get("sprootDB");
+        const before = await sprootDB.settings.getAsync(SETTINGS.system.backup_retention);
+
+        const response = await request(server)
+          .patch("/api/v2/settings")
+          .send({ "system.backup_retention": "5 bananas" })
+          .expect(400);
+
+        validateMiddlewareValues(response);
+        assert.deepEqual(
+          await sprootDB.settings.getAsync(SETTINGS.system.backup_retention),
+          before,
+        );
+      });
+
       it("should reject an out-of-range latitude", async () => {
         const response = await request(server)
           .patch("/api/v2/settings")
