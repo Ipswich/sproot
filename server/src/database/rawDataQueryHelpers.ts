@@ -50,7 +50,7 @@ export function parseIntervalToMinutes(interval: string): number {
 export function buildSensorRawQuery(
   knex: Knex,
   interval: string,
-  whereRaw: Knex.Raw,
+  filter: Knex.QueryCallback,
   limit: number,
   percentile = 0.5,
 ) {
@@ -73,7 +73,7 @@ export function buildSensorRawQuery(
       knex.raw('first(data, "logTime" ORDER BY "logTime" ASC) AS first_data'),
       knex.raw('last(data, "logTime" ORDER BY "logTime" DESC) AS last_data'),
     )
-    .where(whereRaw)
+    .where(filter)
     .groupByRaw('"sensor_id", "sensors"."name", "metric", "units", "bucket"')
     .orderBy("bucket", "DESC")
     .limit(limit + 1);
@@ -82,7 +82,7 @@ export function buildSensorRawQuery(
 export function buildOutputRawQuery(
   knex: Knex,
   interval: string,
-  whereRaw: Knex.Raw,
+  filter: Knex.QueryCallback,
   limit: number,
   percentile = 0.5,
 ) {
@@ -104,7 +104,7 @@ export function buildOutputRawQuery(
       knex.raw('first(value, "logTime" ORDER BY "logTime" ASC) AS first_value'),
       knex.raw('last(value, "logTime" ORDER BY "logTime" DESC) AS last_value'),
     )
-    .where(whereRaw)
+    .where(filter)
     .groupByRaw('"output_id", "outputs"."name", "bucket"')
     .orderBy("bucket", "DESC")
     .limit(limit + 1);

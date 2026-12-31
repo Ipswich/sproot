@@ -242,7 +242,7 @@ export class OutputsRepository extends BaseKnexRepository implements IOutputsRep
             `${column}_maximum as maximum_value`,
             "watts_sum",
           )
-          .where(this.buildAggregateFilters(request, "output_id", undefined))
+          .where(this.buildHistoryFilter(request, "output_id", "bucket"))
           .where(`${column}_count`, ">", 0)
       : this.connection("output_data")
           .select(
@@ -254,7 +254,7 @@ export class OutputsRepository extends BaseKnexRepository implements IOutputsRep
           .min(`${column} as minimum_value`)
           .max(`${column} as maximum_value`)
           .sum("watts as watts_sum")
-          .where(this.buildRawFilters(request, "output_id", undefined))
+          .where(this.buildHistoryFilter(request, "output_id", "logTime"))
           .whereNotNull(column)
           .groupBy("bucket", "output_id");
 

@@ -182,58 +182,31 @@ export abstract class BaseKnexRepository {
     return Number.isFinite(normalizedValue) ? normalizedValue : null;
   }
 
-  protected buildAggregateFilters(
+  /**
+   * Limits a history query to the request's device and time range, and to the reading types if any. The end of the
+   * range is included, but a cursor is not, since its bucket ended the previous page.
+   */
+  protected buildHistoryFilter(
     request: SensorDataQueryRequest | OutputDataQueryRequest,
-    idColumnName: "sensor_id" | "output_id",
-    readingTypes: string[] | undefined,
-  ) {
+    idColumn: "sensor_id" | "output_id",
+    timeColumn: "bucket" | "logTime",
+    readingTypes: string[] = [],
+  ): Knex.QueryCallback {
     const cursor = this.parseCursor(request.cursor);
     const start = new Date(request.timeRange.start);
     const end = new Date(request.timeRange.end);
-    const id = request.id;
 
-    const timeFilter = cursor
-      ? this.connection.raw('"bucket" >= ? AND "bucket" < ?', [start, cursor])
-      : this.connection.raw('"bucket" BETWEEN ? AND ?', [start, end]);
-
-    const idFilter = this.connection.raw(`"${idColumnName}" = ?`, [id]);
-
-    const metricFilter =
-      readingTypes && readingTypes.length > 0
-        ? this.connection.raw(
-            '"metric" IN (' + readingTypes.map(() => "?").join(", ") + ")",
-            readingTypes,
-          )
-        : this.connection.raw("1=1");
-
-    return this.connection.raw("? AND ? AND ?", [timeFilter, idFilter, metricFilter]);
-  }
-
-  protected buildRawFilters(
-    request: SensorDataQueryRequest | OutputDataQueryRequest,
-    idColumnName: "sensor_id" | "output_id",
-    readingTypes: string[] | undefined,
-  ) {
-    const cursor = this.parseCursor(request.cursor);
-    const start = new Date(request.timeRange.start);
-    const end = new Date(request.timeRange.end);
-    const id = request.id;
-
-    const timeFilter = cursor
-      ? this.connection.raw('"logTime" >= ? AND "logTime" < ?', [start, cursor])
-      : this.connection.raw('"logTime" BETWEEN ? AND ?', [start, end]);
-
-    const idFilter = this.connection.raw(`"${idColumnName}" = ?`, [id]);
-
-    const metricFilter =
-      readingTypes && readingTypes.length > 0
-        ? this.connection.raw(
-            '"metric" IN (' + readingTypes.map(() => "?").join(", ") + ")",
-            readingTypes,
-          )
-        : this.connection.raw("1=1");
-
-    return this.connection.raw("? AND ? AND ?", [timeFilter, idFilter, metricFilter]);
+    return (query) => {
+      query.where(idColumn, request.id).where(timeColumn, ">=", start);
+      if (cursor) {
+        query.where(timeColumn, "<", cursor);
+      } else {
+        query.where(timeColumn, "<=", end);
+      }
+      if (readingTypes.length > 0) {
+        query.whereIn("metric", readingTypes);
+      }
+    };
   }
 
   protected async querySensorDataAggregateAsync(
@@ -241,8 +214,7 @@ export abstract class BaseKnexRepository {
     aggregateTableName: string,
   ): Promise<SensorDataQueryResponse> {
     const limit = Math.min(request.limit ?? DEFAULT_LIMIT, MAX_LIMIT);
-    const readingTypes = request.readingTypes;
-    const whereRaw = this.buildAggregateFilters(request, "sensor_id", readingTypes);
+    const filter = this.buildHistoryFilter(request, "sensor_id", "bucket", request.readingTypes);
 
     const query = this.connection(aggregateTableName)
       .select(
@@ -261,7 +233,7 @@ export abstract class BaseKnexRepository {
           request.percentile ?? 0.5,
         ]),
       )
-      .where(whereRaw)
+      .where(filter)
       .orderBy("bucket", "DESC")
       .limit(limit + 1);
 
@@ -289,7 +261,7 @@ export abstract class BaseKnexRepository {
     aggregateTableName: string,
   ): Promise<OutputDataQueryResponse> {
     const limit = Math.min(request.limit ?? DEFAULT_LIMIT, MAX_LIMIT);
-    const whereRaw = this.buildAggregateFilters(request, "output_id", undefined);
+    const filter = this.buildHistoryFilter(request, "output_id", "bucket");
 
     const query = this.connection(aggregateTableName)
       .join("outputs", `${aggregateTableName}.output_id`, "outputs.id")
@@ -309,7 +281,7 @@ export abstract class BaseKnexRepository {
           request.percentile ?? 0.5,
         ]),
       )
-      .where(whereRaw)
+      .where(filter)
       .orderBy("bucket", "DESC")
       .limit(limit + 1);
 
@@ -336,14 +308,8 @@ export abstract class BaseKnexRepository {
     interval: string,
   ): Promise<SensorDataQueryResponse> {
     const limit = Math.min(request.limit ?? DEFAULT_LIMIT, MAX_LIMIT);
-    const whereRaw = this.buildRawFilters(request, "sensor_id", request.readingTypes);
-    const query = buildSensorRawQuery(
-      this.connection,
-      interval,
-      whereRaw,
-      limit,
-      request.percentile,
-    );
+    const filter = this.buildHistoryFilter(request, "sensor_id", "logTime", request.readingTypes);
+    const query = buildSensorRawQuery(this.connection, interval, filter, limit, request.percentile);
 
     const rows = await this.runDownsampledQueryAsync(query, interval);
     this.assertSingleReadingType(rows);
@@ -369,14 +335,8 @@ export abstract class BaseKnexRepository {
     interval: string,
   ): Promise<OutputDataQueryResponse> {
     const limit = Math.min(request.limit ?? DEFAULT_LIMIT, MAX_LIMIT);
-    const whereRaw = this.buildRawFilters(request, "output_id", undefined);
-    const query = buildOutputRawQuery(
-      this.connection,
-      interval,
-      whereRaw,
-      limit,
-      request.percentile,
-    );
+    const filter = this.buildHistoryFilter(request, "output_id", "logTime");
+    const query = buildOutputRawQuery(this.connection, interval, filter, limit, request.percentile);
 
     const rows = await this.runDownsampledQueryAsync(query, interval);
     const hasMoreRows = rows.length > limit;
