@@ -1,5 +1,6 @@
 import { assert } from "chai";
 import { NotificationEpisodeTracker } from "../../automation/notifications/NotificationEpisodeTracker";
+import sinon from "sinon";
 import request from "supertest";
 import { Knex } from "knex";
 import { encrypt } from "@sproot/common/utility/Crypto";
@@ -111,6 +112,15 @@ describe("API Tests", function () {
           "Apprise URL must contain exactly one URL.",
         ]);
         assert.notInclude(JSON.stringify(response.body.error.details), "secret");
+      });
+
+      it("returns 400 for a name of only spaces", async function () {
+        const response = await request(server)
+          .post(BASE)
+          .send({ name: "  ", appriseUrl: URL })
+          .expect(400);
+
+        assert.deepEqual(response.body.error.details, ["Name is required."]);
       });
 
       it("accepts any scheme and URLs that carry another URL in a query parameter", async function () {
@@ -235,6 +245,7 @@ describe("API Tests", function () {
 
       it("returns 400 for an invalid id", async function () {
         await request(server).delete(`${BASE}/abc`).expect(400);
+        await request(server).delete(`${BASE}/1e6`).expect(404);
       });
     });
 
@@ -488,6 +499,33 @@ describe("API Tests", function () {
           .send({ destinationIds: [] })
           .expect(200);
         assert.deepEqual(cleared.body.content.data.destinationIds, []);
+      });
+
+      it("filters episodes and deliveries, and limits both without being asked to", async function () {
+        const episodes = sinon.spy(sprootDB.notificationEpisodes, "getAsync");
+        const deliveries = sinon.spy(sprootDB.notificationDeliveries, "getAsync");
+        try {
+          await request(server).get("/api/v2/notification-episodes").expect(200);
+          await request(server)
+            .get("/api/v2/notification-episodes?notificationActionId=2&open=false&limit=5")
+            .expect(200);
+          await request(server).get("/api/v2/notification-deliveries").expect(200);
+          await request(server)
+            .get("/api/v2/notification-deliveries?status=failed&limit=5")
+            .expect(200);
+
+          assert.deepEqual(
+            episodes.args.map(([query]) => ({ ...query })),
+            [{ limit: 100 }, { notificationActionId: 2, open: false, limit: 5 }],
+          );
+          assert.deepEqual(
+            deliveries.args.map(([query]) => ({ ...query })),
+            [{ limit: 100 }, { status: "failed", limit: 5 }],
+          );
+        } finally {
+          episodes.restore();
+          deliveries.restore();
+        }
       });
 
       it("rejects invalid delivery filters", async function () {

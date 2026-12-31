@@ -1,5 +1,5 @@
 import { assert } from "chai";
-import { APPRISE_URL_MAX_LENGTH, maskAppriseUrl, validateAppriseUrl } from "../AppriseUrl";
+import { maskAppriseUrl, validateAppriseUrl } from "../AppriseUrl";
 
 describe("AppriseUrl.ts", function () {
   describe("validateAppriseUrl", function () {
@@ -37,19 +37,13 @@ describe("AppriseUrl.ts", function () {
       );
     });
 
-    it("rejects missing or empty values", function () {
-      for (const value of [undefined, null, 42, "", "   "]) {
+    it("rejects blank values", function () {
+      for (const value of ["", "   "]) {
         assert.deepEqual(validateAppriseUrl(value), {
           valid: false,
           error: "Apprise URL is required.",
         });
       }
-    });
-
-    it("rejects values that are too long", function () {
-      const result = validateAppriseUrl(`ntfy://${"a".repeat(APPRISE_URL_MAX_LENGTH)}`);
-      assert.isFalse(result.valid);
-      assert.include((result as { error: string }).error, "at most");
     });
 
     it("rejects values that are not a URL or contain whitespace", function () {

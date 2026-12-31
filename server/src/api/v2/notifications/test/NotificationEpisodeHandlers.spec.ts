@@ -19,7 +19,7 @@ const episode: SDBNotificationEpisode = {
   unknownSince: null,
 };
 
-function createRequest(query: Record<string, string>, getAsyncStub: sinon.SinonStub) {
+function createRequest(query: Record<string, unknown>, getAsyncStub: sinon.SinonStub) {
   const sprootDB = { notificationEpisodes: { getAsync: getAsyncStub } };
   const req = {
     app: { get: (key: string) => (key === DI_KEYS.SprootDB ? sprootDB : undefined) },
@@ -31,9 +31,9 @@ function createRequest(query: Record<string, string>, getAsyncStub: sinon.SinonS
 }
 
 describe("NotificationEpisodeHandlers.ts", function () {
-  it("returns episodes with ISO times, using the default limit", async function () {
+  it("returns episodes with ISO times", async function () {
     const stub = sinon.stub().resolves([episode]);
-    const { req, res } = createRequest({}, stub);
+    const { req, res } = createRequest({ limit: 100 }, stub);
 
     const response = (await getAsync(req, res)) as SuccessResponse;
 
@@ -57,44 +57,11 @@ describe("NotificationEpisodeHandlers.ts", function () {
 
   it("passes the filters on", async function () {
     const stub = sinon.stub().resolves([]);
-    const { req, res } = createRequest(
-      { notificationActionId: "2", open: "false", limit: "5" },
-      stub,
-    );
+    const { req, res } = createRequest({ notificationActionId: 2, open: false, limit: 5 }, stub);
 
     await getAsync(req, res);
 
     assert.deepEqual(stub.firstCall.args[0], { notificationActionId: 2, open: false, limit: 5 });
-  });
-
-  it("accepts filters already converted by request validation", async function () {
-    const stub = sinon.stub().resolves([]);
-    const { req, res } = createRequest(
-      { notificationActionId: 2, open: true, limit: 100 } as unknown as Record<string, string>,
-      stub,
-    );
-
-    await getAsync(req, res);
-
-    assert.deepEqual(stub.firstCall.args[0], { notificationActionId: 2, open: true, limit: 100 });
-  });
-
-  it("returns 400 for invalid filters", async function () {
-    const stub = sinon.stub();
-    const { req, res } = createRequest(
-      { notificationActionId: "two", open: "yes", limit: "501" },
-      stub,
-    );
-
-    const response = (await getAsync(req, res)) as ErrorResponse;
-
-    assert.equal(response.statusCode, 400);
-    assert.deepEqual(response.error.details, [
-      "notificationActionId must be a positive integer.",
-      "open must be true or false.",
-      "limit must be an integer from 1 to 500.",
-    ]);
-    assert.isTrue(stub.notCalled);
   });
 
   it("returns 503 when the database is unreachable", async function () {
