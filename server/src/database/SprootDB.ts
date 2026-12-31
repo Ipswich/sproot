@@ -21,7 +21,7 @@ import {
   InvalidCursorError,
   InvalidDownsampleError,
   MultipleReadingTypesError,
-} from "./repositories/utils/BaseKnexRepository";
+} from "./repositories/utils/HistoryRepository";
 import { HistoryPurgeRepository } from "./repositories/history-purge/HistoryPurgeRepository";
 import { JournalsRepository } from "./repositories/journals/JournalsRepository";
 import { NotificationDestinationsRepository } from "./repositories/notifications/NotificationDestinationsRepository";
