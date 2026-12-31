@@ -1,5 +1,5 @@
 import { Accordion, Group, Table } from "@mantine/core";
-import type { SystemStatus } from "@sproot/system/SystemStatus";
+import type { SystemStatus } from "@sproot/common/system/SystemStatus";
 import {
   IconCpu,
   IconDatabase,

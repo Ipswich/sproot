@@ -1,4 +1,4 @@
-import type { SDBCameraSettings } from "@sproot/database/SDBCameraSettings";
+import type { SDBCameraSettings } from "@sproot/common/database/SDBCameraSettings";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useLoaderData } from "react-router-dom";

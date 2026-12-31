@@ -1,7 +1,7 @@
 import { Navigate, useLoaderData } from "react-router-dom";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
-import { IOutputBase } from "@sproot/outputs/IOutputBase";
-import { SDBCameraSettings } from "@sproot/database/SDBCameraSettings";
+import { IOutputBase } from "@sproot/common/outputs/IOutputBase";
+import { SDBCameraSettings } from "@sproot/common/database/SDBCameraSettings";
 
 export default function HomeRouter() {
   const { readingTypes, outputs, cameraSettings } = useLoaderData() as {

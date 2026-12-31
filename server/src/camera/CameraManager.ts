@@ -1,4 +1,4 @@
-import { SDBCameraSettings } from "@sproot/database/SDBCameraSettings";
+import { SDBCameraSettings } from "@sproot/common/database/SDBCameraSettings";
 import {
   CAMERA_LATEST_IMAGE_REFRESH_INTERVAL_SECONDS_DEFAULT,
   CRON,

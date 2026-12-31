@@ -1,6 +1,6 @@
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
-import { SDBSensor } from "@sproot/database/SDBSensor";
-import { SuccessResponse, ErrorResponse } from "@sproot/api/v2/Responses";
+import { SDBSensor } from "@sproot/common/database/SDBSensor";
+import { SuccessResponse, ErrorResponse } from "@sproot/common/api/v2/Responses";
 import { Request, Response } from "express";
 import { Models } from "@sproot/common/sensors/Models";
 import { SensorList } from "../../../../sensors/list/SensorList";

@@ -2,11 +2,11 @@ import {
   ConditionGroupType,
   ConditionOperator,
   OutputConditionMetric,
-} from "@sproot/automation/ConditionTypes";
+} from "@sproot/common/automation/ConditionTypes";
 import { MISSING_READING_MILLISECONDS } from "@sproot/common/sensors/MissingReading";
 import { OutputList } from "../../outputs/list/OutputList";
 import { evaluateNumber } from "./ConditionUtils";
-import { IOutputCondition } from "@sproot/automation/IOutputCondition";
+import { IOutputCondition } from "@sproot/common/automation/IOutputCondition";
 import type { IOutputConditionsRepository } from "../../database/repositories/automations/conditions/IOutputConditionsRepository";
 
 export class OutputCondition implements IOutputCondition {

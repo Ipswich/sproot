@@ -1,7 +1,7 @@
 import { Request, Response } from "express";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
 import { SettingsService } from "../../../../settings/SettingsService";
-import { ErrorResponse, SuccessResponse } from "@sproot/api/v2/Responses";
+import { ErrorResponse, SuccessResponse } from "@sproot/common/api/v2/Responses";
 import {
   SettingsKey,
   SettingsSchema,

@@ -4,7 +4,7 @@ import type {
   IOutputBase,
 } from "@sproot/common/outputs/IOutputBase";
 import { queryOptions } from "@tanstack/react-query";
-import { AvailableDevice } from "@sproot/outputs/AvailableDevice";
+import { AvailableDevice } from "@sproot/common/outputs/AvailableDevice";
 import { SuccessResponse } from "@sproot/common/api/v2/Responses";
 import type {
   OutputDataQueryRequest,

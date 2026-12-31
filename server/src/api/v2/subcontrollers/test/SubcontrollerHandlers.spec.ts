@@ -2,7 +2,7 @@ import { assert } from "chai";
 import sinon from "sinon";
 import { Request, Response } from "express";
 
-import { ErrorResponse, SuccessResponse } from "@sproot/api/v2/Responses";
+import { ErrorResponse, SuccessResponse } from "@sproot/common/api/v2/Responses";
 import { SDBSubcontroller } from "@sproot/common/database/SDBSubcontroller";
 import { PROTOCOL_VERSION } from "@sproot/common/esp32/Protocol";
 import {

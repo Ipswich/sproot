@@ -2,7 +2,7 @@ import { Request, Response } from "express";
 import { assert } from "chai";
 
 import sinon from "sinon";
-import { ErrorResponse, SuccessResponse } from "@sproot/api/v2/Responses";
+import { ErrorResponse, SuccessResponse } from "@sproot/common/api/v2/Responses";
 
 import { OutputList } from "../../../../outputs/list/OutputList";
 import { ControlMode, IOutputBase } from "@sproot/common/outputs/IOutputBase";

@@ -4,7 +4,7 @@ import { createSandbox, SinonSandbox, SinonStub } from "sinon";
 import { Request, Response } from "express";
 import { getSettingsAsync, updateSettingsAsync } from "../handlers/SettingsHandlers";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
-import { ErrorResponse, SuccessResponse } from "@sproot/api/v2/Responses";
+import { ErrorResponse, SuccessResponse } from "@sproot/common/api/v2/Responses";
 import { SETTINGS } from "../../../../database/settings/SettingsSchema";
 
 describe("SettingsHandlers", () => {

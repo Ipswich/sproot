@@ -1,5 +1,5 @@
 import { MockSprootDB } from "../../../../test/stubs";
-import { ErrorResponse, SuccessResponse } from "@sproot/api/v2/Responses";
+import { ErrorResponse, SuccessResponse } from "@sproot/common/api/v2/Responses";
 import { Request, Response } from "express";
 import {
   addAsync,
@@ -19,7 +19,7 @@ import { AutomationService } from "../../../../automation/AutomationService";
 import { OutputList } from "../../../../outputs/list/OutputList";
 import { SensorList } from "../../../../sensors/list/SensorList";
 import { TimeExpressionResolver } from "../../../../automation/conditions/TimeExpressionResolver";
-import { SDBAutomation } from "@sproot/database/SDBAutomation";
+import { SDBAutomation } from "@sproot/common/database/SDBAutomation";
 import winston from "winston";
 import { MemoryEventBus } from "../../../../eventbus/MemoryEventBus";
 

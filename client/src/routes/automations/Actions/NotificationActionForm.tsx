@@ -21,7 +21,7 @@ import {
 import { useDebouncedValue } from "@mantine/hooks";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { SDBNotificationAction } from "@sproot/database/SDBNotificationAction";
+import { SDBNotificationAction } from "@sproot/common/database/SDBNotificationAction";
 import { NotificationSeverity } from "@sproot/common/notifications/NotificationSeverity";
 import {
   addNotificationActionAsync,
@@ -118,17 +118,18 @@ export default function NotificationActionForm({
     },
     400,
   );
+  const notificationActionId = action?.id;
   const previewQuery = useQuery({
     queryKey: [
       "notificationPreview",
       automationId,
-      action?.id,
+      notificationActionId,
       debouncedPreview,
     ],
     queryFn: () =>
       renderNotificationPreviewAsync({
         automationId,
-        ...(action == null ? {} : { notificationActionId: action.id }),
+        ...(notificationActionId === undefined ? {} : { notificationActionId }),
         ...debouncedPreview,
       }),
     enabled:

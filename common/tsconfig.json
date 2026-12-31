@@ -3,9 +3,6 @@
   "compilerOptions": {
     "rootDir": "src",
     "outDir": "dist",
-    "paths": {
-      "@sproot/*": ["../common/src/*"]
-    },
     "types": ["node", "mocha"]
   },
   "include": ["./src/**/*", "src/database/ISprootDB.ts"],

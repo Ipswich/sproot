@@ -1,4 +1,4 @@
-import type { SDBCameraSettings } from "@sproot/database/SDBCameraSettings";
+import type { SDBCameraSettings } from "@sproot/common/database/SDBCameraSettings";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

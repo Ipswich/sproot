@@ -1,8 +1,8 @@
-import { SuccessResponse, ErrorResponse } from "@sproot/api/v2/Responses";
+import { SuccessResponse, ErrorResponse } from "@sproot/common/api/v2/Responses";
 import { Request, Response } from "express";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
 import { SensorList } from "../../../../sensors/list/SensorList";
-import { ReadingType } from "@sproot/sensors/ReadingType";
+import { ReadingType } from "@sproot/common/sensors/ReadingType";
 
 export function readingTypesHandler(
   request: Request,

@@ -32,7 +32,7 @@ import SystemSettings from "./routes/settings/system/SystemSettings";
 import UserSettings from "./routes/settings/users/UserSettings";
 import Login from "./routes/login/Login";
 import NotificationSettings from "./routes/settings/notifications/NotificationSettings";
-import { SDBCameraSettings } from "@sproot/database/SDBCameraSettings";
+import { SDBCameraSettings } from "@sproot/common/database/SDBCameraSettings";
 import { startTelemetryIfEnabledAsync } from "./telemetry/TelemetryConfig";
 
 // Before the router is created, because it starts the route loaders' requests straight away.
