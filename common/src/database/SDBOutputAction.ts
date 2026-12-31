@@ -19,6 +19,9 @@ type SDBOutputAction = {
   automationName?: string;
 };
 
+/** An output action as it is read from the database, together with the name of its automation. */
+type SDBNamedOutputAction = SDBOutputAction & { automationName: string };
+
 type SDBOutputActionView = SDBAutomation & {
   actionId: string;
   outputId: string;
@@ -26,4 +29,4 @@ type SDBOutputActionView = SDBAutomation & {
   precedence: OutputActionPrecedence;
 };
 
-export type { SDBOutputAction, SDBOutputActionView };
+export type { SDBNamedOutputAction, SDBOutputAction, SDBOutputActionView };

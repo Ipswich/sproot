@@ -1,6 +1,8 @@
+import type {
+  ConditionOperator,
+  TimeCondition,
+} from "@sproot/common/api/v2/Schemas";
 import { Code, Group, Stack, Text } from "@mantine/core";
-import type { ConditionOperator } from "@sproot/common/automation/ConditionTypes";
-import type { SDBTimeCondition } from "@sproot/common/database/SDBTimeCondition";
 import { ReadingType, Units } from "@sproot/common/sensors/ReadingType";
 import { convertCelsiusToFahrenheit } from "@sproot/common/utility/DisplayFormats";
 import type { getConditionsAsync } from "../../../requests/automations";
@@ -124,7 +126,7 @@ function TimeRow({
   condition,
   solarLunarTimes,
 }: {
-  condition: SDBTimeCondition;
+  condition: TimeCondition;
   solarLunarTimes: SolarLunarTimesMap | null;
 }) {
   const details = [

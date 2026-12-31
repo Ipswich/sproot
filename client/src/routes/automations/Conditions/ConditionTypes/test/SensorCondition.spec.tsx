@@ -49,7 +49,7 @@ describe("SensorCondition", () => {
     setNumber("Hold time", "15");
 
     await form.expectSaved({
-      sensorId: "1",
+      sensorId: 1,
       readingType: "humidity",
       operator: "greaterOrEqual",
       comparisonValue: 62.5,
@@ -62,7 +62,7 @@ describe("SensorCondition", () => {
     setNumber("Target value", "20");
 
     await form.expectSaved({
-      sensorId: "1",
+      sensorId: 1,
       readingType: "temperature",
       operator: "less",
       comparisonValue: 20,
@@ -79,7 +79,7 @@ describe("SensorCondition", () => {
     setNumber("Target value", "68");
 
     await form.expectSaved({
-      sensorId: "1",
+      sensorId: 1,
       readingType: "temperature",
       operator: "less",
       comparisonValue: 20,
@@ -94,7 +94,7 @@ describe("SensorCondition", () => {
     setNumber("Target value", "68");
 
     await form.expectSaved({
-      sensorId: "1",
+      sensorId: 1,
       readingType: "humidity",
       operator: "less",
       comparisonValue: 68,
@@ -111,7 +111,7 @@ describe("SensorCondition", () => {
     setNumber("Target value", "30");
 
     await form.expectSaved({
-      sensorId: "2",
+      sensorId: 2,
       readingType: "moisture",
       operator: "less",
       comparisonValue: 30,

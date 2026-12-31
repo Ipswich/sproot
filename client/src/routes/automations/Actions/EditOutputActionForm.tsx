@@ -1,10 +1,9 @@
+import type { Output, OutputAction } from "@sproot/common/api/v2/Schemas";
 import { Button, Select, Stack, Text } from "@mantine/core";
 import {
   OUTPUT_ACTION_PRECEDENCE_VALUES,
   type OutputActionPrecedence,
 } from "@sproot/common/automation/OutputActionPrecedence";
-import type { SDBOutputAction } from "@sproot/common/database/SDBOutputAction";
-import type { Output } from "@sproot/common/api/v2/Schemas";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import RequestErrorAlert from "../../../components/RequestErrorAlert";
@@ -18,7 +17,7 @@ import OutputLevelField from "./OutputLevelField";
 import PrecedenceConflictAlert from "./PrecedenceConflictAlert";
 
 interface EditOutputActionFormProps {
-  action: SDBOutputAction;
+  action: OutputAction;
   output: Output;
   onClose: () => void;
 }

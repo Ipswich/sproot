@@ -118,8 +118,8 @@ export async function seed(knex: Knex): Promise<void> {
   ]);
 
   await knex("automations").insert([
-    { id: 1, name: "Automation #1", operator: "AND" },
-    { id: 2, name: "Automation #2", operator: "OR" },
+    { id: 1, name: "Automation #1", operator: "and" },
+    { id: 2, name: "Automation #2", operator: "or" },
   ]);
 
   await knex("sensor_conditions").insert([

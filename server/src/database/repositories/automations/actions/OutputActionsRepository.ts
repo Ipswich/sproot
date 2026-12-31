@@ -1,5 +1,5 @@
 import type { IOutputActionsRepository } from "./IOutputActionsRepository";
-import { SDBOutputAction } from "@sproot/common/database/SDBOutputAction";
+import { SDBNamedOutputAction, SDBOutputAction } from "@sproot/common/database/SDBOutputAction";
 import { OutputCurve } from "@sproot/common/automation/OutputCurve";
 import { OutputRange } from "@sproot/common/automation/OutputRange";
 import { OutputVariation } from "@sproot/common/automation/OutputVariation";
@@ -14,7 +14,7 @@ export class OutputActionsRepository
     super(connection);
   }
 
-  async getAsync(automationId: number): Promise<SDBOutputAction[]> {
+  async getAsync(automationId: number): Promise<SDBNamedOutputAction[]> {
     return this.connection("output_actions as oa")
       .innerJoin("automations as a", "oa.automation_id", "a.id")
       .where("oa.automation_id", automationId)
@@ -32,7 +32,7 @@ export class OutputActionsRepository
       .orderBy("oa.id", "asc");
   }
 
-  async getAllAsync(): Promise<SDBOutputAction[]> {
+  async getAllAsync(): Promise<SDBNamedOutputAction[]> {
     return this.connection("output_actions as oa")
       .innerJoin("automations as a", "oa.automation_id", "a.id")
       .select([
@@ -68,7 +68,7 @@ export class OutputActionsRepository
     });
   }
 
-  async getOutputActionAsync(actionId: number): Promise<SDBOutputAction[]> {
+  async getOutputActionAsync(actionId: number): Promise<SDBNamedOutputAction[]> {
     return this.connection("output_actions as oa")
       .innerJoin("automations as a", "oa.automation_id", "a.id")
       .where("oa.id", actionId)

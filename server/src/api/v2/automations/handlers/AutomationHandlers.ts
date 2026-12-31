@@ -1,39 +1,26 @@
 import { SuccessResponse, ErrorResponse } from "@sproot/common/api/v2/Responses";
 import { Request, Response } from "express";
 import { AutomationService } from "../../../../automation/AutomationService";
-import { IAutomation } from "@sproot/common/automation/IAutomation";
+import { Automation } from "@sproot/common/api/v2/Schemas";
 import { ISprootDB } from "../../../../database/ISprootDB";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
-
-function serializeAutomation(automation: {
-  id: number;
-  name: string;
-  operator: IAutomation["operator"];
-  enabled?: boolean;
-  triggered?: boolean;
-  isTriggered?: boolean;
-}): IAutomation {
-  return {
-    id: automation.id,
-    name: automation.name,
-    operator: automation.operator,
-    enabled: automation.enabled ?? true,
-    triggered: automation.triggered ?? automation.isTriggered ?? false,
-  };
-}
+import { toAutomationResponse } from "../toAutomationResponse";
 
 /**
  * Possible statusCodes: 200, 401, 503
  */
-export async function getAsync(request: Request, response: Response) {
+export async function getAsync(
+  request: Request,
+  response: Response,
+): Promise<SuccessResponse<Automation[]> | ErrorResponse> {
   const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
   const automationService = request.app.get(DI_KEYS.AutomationService) as
     AutomationService | undefined;
-  let automationResponse: SuccessResponse | ErrorResponse;
+  let automationResponse: SuccessResponse<Automation[]> | ErrorResponse;
   try {
     const automations = automationService
-      ? automationService.getAutomations().map(serializeAutomation)
-      : (await sprootDB.automations.getAllAsync()).map(serializeAutomation);
+      ? automationService.getAutomations().map(toAutomationResponse)
+      : (await sprootDB.automations.getAllAsync()).map(toAutomationResponse);
     automationResponse = {
       statusCode: 200,
       content: {
@@ -58,11 +45,14 @@ export async function getAsync(request: Request, response: Response) {
 /**
  * Possible statusCodes: 200, 400, 401, 404, 503
  */
-export async function getByIdAsync(request: Request, response: Response) {
+export async function getByIdAsync(
+  request: Request,
+  response: Response,
+): Promise<SuccessResponse<Automation> | ErrorResponse> {
   const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
   const automationService = request.app.get(DI_KEYS.AutomationService) as
     AutomationService | undefined;
-  let automationResponse: SuccessResponse | ErrorResponse;
+  let automationResponse: SuccessResponse<Automation> | ErrorResponse;
   if (
     request.params["automationId"] == null ||
     isNaN(parseInt(request.params["automationId"] as string))
@@ -98,7 +88,7 @@ export async function getByIdAsync(request: Request, response: Response) {
     automationResponse = {
       statusCode: 200,
       content: {
-        data: serializeAutomation(automation),
+        data: toAutomationResponse(automation),
       },
       ...response.locals["defaultProperties"],
     };
@@ -119,9 +109,12 @@ export async function getByIdAsync(request: Request, response: Response) {
 /**
  * Possible statusCodes: 201, 400, 401, 503
  */
-export async function addAsync(request: Request, response: Response) {
+export async function addAsync(
+  request: Request,
+  response: Response,
+): Promise<SuccessResponse<Automation> | ErrorResponse> {
   const automationService = request.app.get(DI_KEYS.AutomationService) as AutomationService;
-  let addAutomationResponse: SuccessResponse | ErrorResponse;
+  let addAutomationResponse: SuccessResponse<Automation> | ErrorResponse;
 
   const missingFields: Array<string> = [];
   if (request.body["name"] == null) {
@@ -154,13 +147,12 @@ export async function addAsync(request: Request, response: Response) {
     addAutomationResponse = {
       statusCode: 201,
       content: {
-        data: {
+        data: toAutomationResponse({
           id: createdAutomationId,
           name: request.body["name"],
           operator: request.body["operator"],
           enabled: true,
-          triggered: false,
-        } as IAutomation,
+        }),
       },
       ...response.locals["defaultProperties"],
     };
@@ -181,10 +173,13 @@ export async function addAsync(request: Request, response: Response) {
 /**
  * Possible statusCodes: 200, 400, 401, 404, 503
  */
-export async function updateAsync(request: Request, response: Response) {
+export async function updateAsync(
+  request: Request,
+  response: Response,
+): Promise<SuccessResponse<Automation> | ErrorResponse> {
   const automationService = request.app.get(DI_KEYS.AutomationService) as AutomationService;
   const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
-  let updateAutomationResponse: SuccessResponse | ErrorResponse;
+  let updateAutomationResponse: SuccessResponse<Automation> | ErrorResponse;
   if (
     request.params["automationId"] == null ||
     isNaN(parseInt(request.params["automationId"] as string))
@@ -230,10 +225,7 @@ export async function updateAsync(request: Request, response: Response) {
     updateAutomationResponse = {
       statusCode: 200,
       content: {
-        data: {
-          ...automation,
-          triggered: false,
-        },
+        data: toAutomationResponse(automation),
       },
       ...response.locals["defaultProperties"],
     };
@@ -254,10 +246,13 @@ export async function updateAsync(request: Request, response: Response) {
 /**
  * Possible statusCodes: 200, 400, 401, 404, 503
  */
-export async function deleteAsync(request: Request, response: Response) {
+export async function deleteAsync(
+  request: Request,
+  response: Response,
+): Promise<SuccessResponse<string> | ErrorResponse> {
   const automationService = request.app.get(DI_KEYS.AutomationService) as AutomationService;
   const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
-  let deleteAutomationResponse: SuccessResponse | ErrorResponse;
+  let deleteAutomationResponse: SuccessResponse<string> | ErrorResponse;
 
   if (
     request.params["automationId"] == null ||

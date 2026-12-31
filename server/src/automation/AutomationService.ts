@@ -28,7 +28,7 @@ import {
   OutputActionDeletedEvent,
   OutputActionAddedEvent,
 } from "../eventbus/events/actions/OutputActionEvents";
-import { SDBOutputAction } from "@sproot/common/database/SDBOutputAction";
+import { SDBNamedOutputAction, SDBOutputAction } from "@sproot/common/database/SDBOutputAction";
 import type { IAutomationsRepository } from "../database/repositories/automations/IAutomationsRepository";
 import { OutputActionPrecedence } from "@sproot/common/automation/OutputActionPrecedence";
 import { OutputCurve } from "@sproot/common/automation/OutputCurve";
@@ -533,7 +533,7 @@ class AutomationService {
     changes: Partial<
       Pick<SDBOutputAction, "value" | "curve" | "range" | "variation" | "precedence">
     >,
-  ): Promise<SDBOutputAction | null> {
+  ): Promise<SDBNamedOutputAction | null> {
     const repository = this.#automationsRepository.actions.output;
     const existing = (await repository.getOutputActionAsync(outputActionId))[0];
     if (existing == null) {
