@@ -12,7 +12,7 @@ import {
   outputVariationBounds,
   type OutputVariation,
 } from "@sproot/common/automation/OutputVariation";
-import type { ISensorBase } from "@sproot/common/sensors/ISensorBase";
+import type { Sensor } from "@sproot/common/api/v2/Schemas";
 import { MISSING_READING_MILLISECONDS } from "@sproot/common/sensors/MissingReading";
 import { ReadingType, Units } from "@sproot/common/sensors/ReadingType";
 import {
@@ -109,7 +109,7 @@ export function describeReading(
   return `${Number(shownReading.toFixed(1))}${readingUnit(readingType)}`;
 }
 
-export function readingTypesOf(sensor: ISensorBase | undefined): ReadingType[] {
+export function readingTypesOf(sensor: Sensor | undefined): ReadingType[] {
   return Object.keys(sensor?.units ?? {}) as ReadingType[];
 }
 
@@ -126,7 +126,7 @@ export function defaultSensorPoints(
   ];
 }
 
-export function defaultSensor(sensor: ISensorBase | undefined): SensorValues {
+export function defaultSensor(sensor: Sensor | undefined): SensorValues {
   const readingType = readingTypesOf(sensor)[0] ?? ReadingType.temperature;
   return {
     sensorId: sensor == null ? null : Number(sensor.id),
@@ -137,10 +137,7 @@ export function defaultSensor(sensor: ISensorBase | undefined): SensorValues {
 }
 
 /** Picks a sensor, and new points when it does not measure what the old ones are about. */
-export function withSensor(
-  values: SensorValues,
-  sensor: ISensorBase,
-): SensorValues {
+export function withSensor(values: SensorValues, sensor: Sensor): SensorValues {
   const readingTypes = readingTypesOf(sensor);
   const sensorId = Number(sensor.id);
   return readingTypes.includes(values.readingType) || readingTypes.length === 0
@@ -251,7 +248,7 @@ export function addSensorPoint(values: SensorValues): SensorValues {
 
 /** The sensor's reading in its own units, or null when it has none recent enough for a curve to use. */
 export function recentReading(
-  sensor: ISensorBase | undefined,
+  sensor: Sensor | undefined,
   readingType: ReadingType,
   now = new Date(),
 ): number | null {

@@ -73,7 +73,7 @@ export default function NewConditionWidget({
                   label: "Sensor",
                   disabled:
                     !getSensorsQuery.isSuccess ||
-                    Object.keys(getSensorsQuery.data).length == 0,
+                    getSensorsQuery.data.length == 0,
                 },
                 {
                   value: "Output",
@@ -104,7 +104,7 @@ export default function NewConditionWidget({
             groupType as ConditionGroupType,
             automationId,
             toggleAddNewCondition,
-            Object.values(getSensorsQuery.data ?? {}).map((sensor) => {
+            (getSensorsQuery.data ?? []).map((sensor) => {
               return { id: sensor.id, units: sensor.units, name: sensor.name };
             }) ?? [],
             Object.values(getOutputsQuery.data ?? {}).map((output) => {

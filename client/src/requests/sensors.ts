@@ -1,8 +1,13 @@
 import { apiFetch } from "./apiFetch";
 import { queryOptions } from "@tanstack/react-query";
-import { ISensorBase } from "@sproot/common/sensors/ISensorBase";
-import { AvailableDevice } from "@sproot/common/outputs/AvailableDevice";
-import { ReadingType } from "@sproot/common/sensors/ReadingType";
+import type {
+  AvailableDevices,
+  ReadingTypes,
+  Sensor,
+  SensorCreate,
+  SensorUpdate,
+  SupportedModels,
+} from "@sproot/common/api/v2/Schemas";
 import { SuccessResponse } from "@sproot/common/api/v2/Responses";
 import type {
   SensorDataQueryRequest,
@@ -10,9 +15,7 @@ import type {
 } from "./queryTypes";
 import { SERVER_URL, queryBuilder, requestAsync } from "./api";
 
-export async function getReadingTypesAsync(): Promise<
-  Record<ReadingType, string>
-> {
+export async function getReadingTypesAsync(): Promise<ReadingTypes> {
   return requestAsync(
     "GET",
     "/sensors/reading-types",
@@ -20,7 +23,7 @@ export async function getReadingTypesAsync(): Promise<
   );
 }
 
-export async function getSensorsAsync(): Promise<Record<string, ISensorBase>> {
+export async function getSensorsAsync(): Promise<Sensor[]> {
   return requestAsync("GET", "/sensors", "Error fetching sensors");
 }
 
@@ -29,9 +32,7 @@ export const sensorsQuery = queryOptions({
   queryFn: () => getSensorsAsync(),
 });
 
-export async function getSupportedSensorModelsAsync(): Promise<
-  Record<string, string>
-> {
+export async function getSupportedSensorModelsAsync(): Promise<SupportedModels> {
   return requestAsync(
     "GET",
     "/sensors/supported-models",
@@ -44,26 +45,13 @@ export const supportedSensorModelsQuery = queryOptions({
   queryFn: () => getSupportedSensorModelsAsync(),
 });
 
-export type SensorSettingValues = Pick<
-  ISensorBase,
-  | "name"
-  | "color"
-  | "model"
-  | "subcontrollerId"
-  | "address"
-  | "pin"
-  | "deviceZoneId"
->;
-
-export async function addSensorAsync(
-  sensor: SensorSettingValues,
-): Promise<void> {
+export async function addSensorAsync(sensor: SensorCreate): Promise<void> {
   return requestAsync("POST", "/sensors", "Error adding sensor", sensor);
 }
 
 export async function updateSensorAsync(
   id: number,
-  sensor: SensorSettingValues,
+  sensor: SensorUpdate,
 ): Promise<void> {
   return requestAsync(
     "PATCH",
@@ -81,7 +69,7 @@ export async function getAvailableSensorDevicesAsync(
   model: string,
   filterUsed: boolean,
   subcontrollerId?: number,
-): Promise<AvailableDevice[]> {
+): Promise<AvailableDevices> {
   const query = queryBuilder({ filterUsed, subcontrollerId });
   return requestAsync(
     "GET",

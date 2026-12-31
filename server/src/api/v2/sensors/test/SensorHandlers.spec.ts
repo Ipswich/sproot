@@ -3,16 +3,27 @@ import { assert } from "chai";
 import { SensorList } from "../../../../sensors/list/SensorList";
 import { addAsync, deleteAsync, get, updateAsync } from "../handlers/SensorHandlers";
 import { SDBSensor } from "@sproot/common/database/SDBSensor";
+import { ISensorBase } from "@sproot/common/sensors/ISensorBase";
 import sinon from "sinon";
 import { SuccessResponse, ErrorResponse } from "@sproot/common/api/v2/Responses";
-import { SensorBase } from "../../../../sensors/base/SensorBase";
 import { Models } from "@sproot/common/sensors/Models";
+
+const DEFAULT_SETTINGS = {
+  color: "#000000",
+  subcontrollerId: null,
+  pin: null,
+  deviceZoneId: null,
+  lowCalibrationPoint: null,
+  highCalibrationPoint: null,
+};
+const NO_READINGS = { lastReading: {}, lastReadingTime: null, units: {} };
 
 describe("SensorHandlers.ts tests", () => {
   describe("get", () => {
     let sensorList: sinon.SinonStubbedInstance<SensorList>;
-    const sensorData = {
+    const sensorData: Record<string, ISensorBase> = {
       1: {
+        ...DEFAULT_SETTINGS,
         id: 1,
         name: "test sensor 1",
         model: "BME280",
@@ -20,8 +31,9 @@ describe("SensorHandlers.ts tests", () => {
         lastReading: { humidity: "50.000", pressure: "400.000", temperature: "25.000" },
         lastReadingTime: null,
         units: { temperature: "°C", humidity: "%", pressure: "hPa" },
-      } as SensorBase,
+      },
       2: {
+        ...DEFAULT_SETTINGS,
         id: 2,
         name: "test sensor 2",
         model: "DS18B20",
@@ -29,7 +41,7 @@ describe("SensorHandlers.ts tests", () => {
         lastReading: { temperature: "25.000" },
         lastReadingTime: null,
         units: { temperature: "°C" },
-      } as SensorBase,
+      },
     };
     const mockResponse = {
       locals: {
@@ -147,14 +159,14 @@ describe("SensorHandlers.ts tests", () => {
       assert.deepEqual(success.content?.data, {
         ...newSensor,
         ...defaultFields,
-        pin: undefined,
+        pin: null,
         id: 7,
       });
       assert.equal(success.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
       assert.equal(success.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
       assert.isTrue(sensorList.addSensorAsync.calledOnce);
       assert.deepInclude(sensorList.addSensorAsync.firstCall.args[0], newSensor);
-      assert.isUndefined(sensorList.addSensorAsync.firstCall.args[0].pin);
+      assert.isNull(sensorList.addSensorAsync.firstCall.args[0].pin);
 
       newSensor.model = "CAPACITIVE_MOISTURE_SENSOR";
       newSensor.pin = "4";
@@ -352,14 +364,15 @@ describe("SensorHandlers.ts tests", () => {
     } as unknown as Response;
 
     it("should return a 200 and update an existing sensor", async () => {
-      const updatedSensor = {
+      const updatedSensor: Record<string, ISensorBase> = {
         1: {
+          ...DEFAULT_SETTINGS,
+          ...NO_READINGS,
           id: 1,
           name: "test sensor 4",
           model: "DS18B20",
           address: "28-00002",
-          color: "#000000",
-        } as SDBSensor,
+        },
       };
       sinon.stub(sensorList, "sensorData").value(updatedSensor);
 
@@ -376,7 +389,7 @@ describe("SensorHandlers.ts tests", () => {
       assert.deepEqual(success.content?.data, updatedSensor[1]);
       assert.equal(success.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
       assert.equal(success.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
-      assert.isTrue(sensorList.updateSensorAsync.calledOnceWithExactly(updatedSensor[1]));
+      assert.isTrue(sensorList.updateSensorAsync.calledOnceWithExactly(updatedSensor[1]!));
     });
 
     it("should preserve calibration when null is provided and update other fields", async () => {
@@ -415,7 +428,8 @@ describe("SensorHandlers.ts tests", () => {
       });
     });
 
-    const existingZonedSensor = (): SDBSensor => ({
+    const existingZonedSensor = (): ISensorBase => ({
+      ...NO_READINGS,
       id: 1,
       name: "zoned sensor",
       model: Models.BME280,
@@ -463,7 +477,7 @@ describe("SensorHandlers.ts tests", () => {
       }
     });
 
-    const existingHostedSensor = (): SDBSensor => ({
+    const existingHostedSensor = (): ISensorBase => ({
       ...existingZonedSensor(),
       model: Models.ESP32_ADS1115,
       subcontrollerId: 7,

@@ -1,4 +1,4 @@
-import type { ISensorBase } from "@sproot/common/sensors/ISensorBase";
+import type { Sensor } from "@sproot/common/api/v2/Schemas";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
@@ -15,18 +15,18 @@ const BENCH = {
   name: "Bench",
   units: { humidity: "%rH", pressure: "hPa" },
   lastReading: { humidity: "70" },
-  lastReadingTime: new Date(),
-} as unknown as ISensorBase;
+  lastReadingTime: new Date().toISOString(),
+} as unknown as Sensor;
 const BED = {
   id: 2,
   name: "Bed",
   units: { moisture: "%" },
   lastReading: {},
   lastReadingTime: null,
-} as unknown as ISensorBase;
+} as unknown as Sensor;
 
 function renderEditor({
-  sensors = { 1: BENCH, 2: BED } as Record<string, ISensorBase>,
+  sensors = [BENCH, BED],
   value = defaultSensor(BENCH),
   isPwm = true,
 } = {}) {
@@ -64,9 +64,12 @@ describe("SensorEditor", () => {
 
   it("shows an output without a recent reading as off", async () => {
     renderEditor({
-      sensors: {
-        1: { ...BENCH, lastReadingTime: new Date(Date.now() - 600_000) },
-      },
+      sensors: [
+        {
+          ...BENCH,
+          lastReadingTime: new Date(Date.now() - 600_000).toISOString(),
+        },
+      ],
     });
     expect(await screen.findByText("No recent reading: 0%")).toBeVisible();
   });
@@ -120,12 +123,12 @@ describe("SensorEditor", () => {
   });
 
   it("asks for another sensor when it was deleted", async () => {
-    renderEditor({ sensors: { 2: BED } });
+    renderEditor({ sensors: [BED] });
     expect(await screen.findByText(/^This sensor was deleted/)).toBeVisible();
   });
 
   it("says so when there are no sensors", async () => {
-    renderEditor({ sensors: {} });
+    renderEditor({ sensors: [] });
     expect(
       await screen.findByText(/^There are no sensors to follow/),
     ).toBeVisible();

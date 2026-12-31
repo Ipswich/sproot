@@ -1,10 +1,11 @@
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
-import { SDBSensor } from "@sproot/common/database/SDBSensor";
+import { Sensor, SensorConfiguration } from "@sproot/common/api/v2/Schemas";
 import { SuccessResponse, ErrorResponse } from "@sproot/common/api/v2/Responses";
 import { Request, Response } from "express";
 import { Models } from "@sproot/common/sensors/Models";
 import { SensorList } from "../../../../sensors/list/SensorList";
 import { parseDeviceZoneId } from "../../shared/parseDeviceZoneId";
+import { toSensorResponse } from "../toSensorResponse";
 
 const HOSTED_MODELS: string[] = [
   Models.ESP32_BME280,
@@ -33,16 +34,20 @@ function isPinnedModel(model: string): boolean {
 /**
  * Possible statusCodes: 200, 404
  */
-export function get(request: Request, response: Response): SuccessResponse | ErrorResponse {
+export function get(
+  request: Request,
+  response: Response,
+): SuccessResponse<Sensor[]> | ErrorResponse {
   const sensorList = request.app.get(DI_KEYS.SensorList) as SensorList;
-  let getSensorResponse: SuccessResponse | ErrorResponse;
+  let getSensorResponse: SuccessResponse<Sensor[]> | ErrorResponse;
 
   if ((request.params["sensorId"] as string) !== undefined) {
-    if (sensorList.sensorData[request.params["sensorId"] as string]) {
+    const sensor = sensorList.sensorData[request.params["sensorId"] as string];
+    if (sensor) {
       getSensorResponse = {
         statusCode: 200,
         content: {
-          data: [sensorList.sensorData[request.params["sensorId"] as string]],
+          data: [toSensorResponse(sensor)],
         },
         ...response.locals["defaultProperties"],
       };
@@ -63,7 +68,7 @@ export function get(request: Request, response: Response): SuccessResponse | Err
   getSensorResponse = {
     statusCode: 200,
     content: {
-      data: Object.values(sensorList.sensorData),
+      data: Object.values(sensorList.sensorData).map(toSensorResponse),
     },
     ...response.locals["defaultProperties"],
   };
@@ -77,18 +82,18 @@ export function get(request: Request, response: Response): SuccessResponse | Err
 export async function addAsync(
   request: Request,
   response: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<SensorConfiguration> | ErrorResponse> {
   const sensorList = request.app.get(DI_KEYS.SensorList) as SensorList;
-  let addSensorResponse: SuccessResponse | ErrorResponse;
+  let addSensorResponse: SuccessResponse<SensorConfiguration> | ErrorResponse;
 
   const deviceZoneId = parseDeviceZoneId(request.body["deviceZoneId"]);
-  const newSensor: Omit<SDBSensor, "id"> = {
+  const newSensor: Omit<SensorConfiguration, "id"> = {
     name: request.body["name"],
     model: request.body["model"],
-    subcontrollerId: request.body["subcontrollerId"],
+    subcontrollerId: request.body["subcontrollerId"] ?? null,
     address: request.body["address"],
     color: request.body["color"],
-    pin: request.body["pin"],
+    pin: request.body["pin"] ?? null,
     deviceZoneId: deviceZoneId.valid ? deviceZoneId.value : null,
     lowCalibrationPoint: null,
     highCalibrationPoint: null,
@@ -165,9 +170,9 @@ export async function addAsync(
 export async function updateAsync(
   request: Request,
   response: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<Sensor> | ErrorResponse> {
   const sensorList = request.app.get(DI_KEYS.SensorList) as SensorList;
-  let updateSensorResponse: SuccessResponse | ErrorResponse;
+  let updateSensorResponse: SuccessResponse<Sensor> | ErrorResponse;
 
   const sensorId = parseInt((request.params["sensorId"] as string) ?? "");
   if (isNaN(sensorId)) {
@@ -184,7 +189,7 @@ export async function updateAsync(
     return updateSensorResponse;
   }
 
-  const sensorData = sensorList.sensorData[sensorId] as SDBSensor;
+  const sensorData = sensorList.sensorData[sensorId];
 
   if (!sensorData) {
     updateSensorResponse = {
@@ -268,7 +273,7 @@ export async function updateAsync(
   updateSensorResponse = {
     statusCode: 200,
     content: {
-      data: sensorData,
+      data: toSensorResponse(sensorData),
     },
     ...response.locals["defaultProperties"],
   };
@@ -281,9 +286,9 @@ export async function updateAsync(
 export async function deleteAsync(
   request: Request,
   response: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<string> | ErrorResponse> {
   const sensorList = request.app.get(DI_KEYS.SensorList) as SensorList;
-  let deleteSensorResponse: SuccessResponse | ErrorResponse;
+  let deleteSensorResponse: SuccessResponse<string> | ErrorResponse;
 
   const sensorId = parseInt((request.params["sensorId"] as string) ?? "");
   if (isNaN(sensorId)) {

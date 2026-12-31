@@ -79,9 +79,7 @@ export default function OutputLevelField({
                 (kind === "sun" ? defaultSun(coordinates?.latitude) : null),
               sensor:
                 level.sensor ??
-                (kind === "sensor"
-                  ? defaultSensor(Object.values(sensors ?? {})[0])
-                  : null),
+                (kind === "sensor" ? defaultSensor(sensors?.[0]) : null),
             })
           }
         />

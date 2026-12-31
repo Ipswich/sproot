@@ -38,8 +38,8 @@ function ActionLabel({
   });
   const sensorName =
     curve?.input === "sensor" && sensors
-      ? (Object.values(sensors).find(({ id }) => Number(id) === curve.sensorId)
-          ?.name ?? "a deleted sensor")
+      ? (sensors.find(({ id }) => Number(id) === curve.sensorId)?.name ??
+        "a deleted sensor")
       : undefined;
   const shape =
     curve?.input === "sensor"

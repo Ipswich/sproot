@@ -1,5 +1,5 @@
 import { Center } from "@mantine/core";
-import type { ISensorBase } from "@sproot/common/sensors/ISensorBase";
+import type { Sensor } from "@sproot/common/api/v2/Schemas";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import { convertCelsiusToFahrenheit } from "@sproot/common/utility/DisplayFormats";
 import { useQuery } from "@tanstack/react-query";
@@ -46,7 +46,7 @@ function SensorZones({
         <PageLoadingOverlay />
       ) : (
         <ChartLineList
-          lines={Object.values(sensors.data ?? {}).filter(
+          lines={(sensors.data ?? []).filter(
             ({ units }) => readingType in (units ?? {}),
           )}
           zones={zones.data ?? []}
@@ -75,7 +75,7 @@ function SensorZones({
 }
 
 function describeReading(
-  { lastReading, units }: ISensorBase,
+  { lastReading, units }: Sensor,
   readingType: ReadingType,
   useAlternateUnits: boolean,
 ): string {
