@@ -1,3 +1,4 @@
+import { User } from "@sproot/common/api/v2/Schemas";
 import { IUser } from "@sproot/common/authentication/IUser";
 import { ErrorResponse, SuccessResponse } from "@sproot/common/api/v2/Responses";
 import { Request, Response } from "express";
@@ -14,14 +15,15 @@ import {
   success,
   tooManyRequests,
 } from "../../ResponseHelpers";
+import { toUserResponse } from "../toUserResponse";
 import { passwordError, validateNewUser, validateUserChanges } from "./UserValidation";
 
 export async function getAllAsync(
   req: Request,
   res: Response,
-): Promise<SuccessResponse<IUser[]> | ErrorResponse> {
+): Promise<SuccessResponse<User[]> | ErrorResponse> {
   try {
-    return success(res, 200, await userService(req).getAllAsync());
+    return success(res, 200, (await userService(req).getAllAsync()).map(toUserResponse));
   } catch (err) {
     return serviceUnavailable(req, res, "Failed to retrieve users", err);
   }
@@ -30,14 +32,14 @@ export async function getAllAsync(
 export async function getByIdAsync(
   req: Request,
   res: Response,
-): Promise<SuccessResponse<IUser> | ErrorResponse> {
+): Promise<SuccessResponse<User> | ErrorResponse> {
   const id = parseUserId(req);
   if (id === null) {
     return badRequest(req, res, ["Invalid user Id."]);
   }
   try {
     const user = await userService(req).getByIdAsync(id);
-    return user ? success(res, 200, user) : userNotFound(req, res, id);
+    return user ? success(res, 200, toUserResponse(user)) : userNotFound(req, res, id);
   } catch (err) {
     return serviceUnavailable(req, res, "Failed to retrieve user", err);
   }
@@ -46,7 +48,7 @@ export async function getByIdAsync(
 export async function addAsync(
   req: Request,
   res: Response,
-): Promise<SuccessResponse<IUser> | ErrorResponse> {
+): Promise<SuccessResponse<User> | ErrorResponse> {
   const input = validateNewUser(req.body);
   if ("errors" in input) {
     return badRequest(req, res, input.errors);
@@ -54,7 +56,7 @@ export async function addAsync(
   try {
     const user = await userService(req).addAsync(input.value);
     logAccountChange(req, res, "add_user", `added the user ${user.username} (${user.role})`);
-    return success(res, 201, user);
+    return success(res, 201, toUserResponse(user));
   } catch (err) {
     return conflict(req, res, err) ?? serviceUnavailable(req, res, "Failed to add user", err);
   }
@@ -63,7 +65,7 @@ export async function addAsync(
 export async function updateAsync(
   req: Request,
   res: Response,
-): Promise<SuccessResponse<IUser> | ErrorResponse> {
+): Promise<SuccessResponse<User> | ErrorResponse> {
   const id = parseUserId(req);
   if (id === null) {
     return badRequest(req, res, ["Invalid user Id."]);
@@ -88,7 +90,7 @@ export async function updateAsync(
       "update_user",
       `updated the user ${user.username} (${user.role}), setting ${fields}`,
     );
-    return success(res, 200, user);
+    return success(res, 200, toUserResponse(user));
   } catch (err) {
     return conflict(req, res, err) ?? serviceUnavailable(req, res, "Failed to update user", err);
   }

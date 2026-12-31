@@ -1,4 +1,7 @@
-import type { ApplicationSettings } from "../../../requests/system";
+import type {
+  ApplicationSettings,
+  ApplicationSettingsUpdate,
+} from "@sproot/common/api/v2/Schemas";
 
 export const RETENTION_UNITS = ["days", "weeks", "months", "years"] as const;
 export type RetentionUnit = (typeof RETENTION_UNITS)[number];
@@ -40,7 +43,7 @@ const serializeRetention = ({ isForever, amount, unit }: Retention) =>
   isForever ? null : `${amount} ${unit}`;
 
 export function toFormValues(
-  settings: ApplicationSettings,
+  settings: Partial<ApplicationSettings>,
 ): SettingsFormValues {
   return {
     sensors: parseRetention(settings["sensors.data_retention"]),
@@ -52,7 +55,7 @@ export function toFormValues(
   };
 }
 
-function toSettings(values: SettingsFormValues): ApplicationSettings {
+function toSettings(values: SettingsFormValues) {
   return {
     "sensors.data_retention": serializeRetention(values.sensors),
     "outputs.data_retention": serializeRetention(values.outputs),
@@ -60,19 +63,19 @@ function toSettings(values: SettingsFormValues): ApplicationSettings {
     "system.log_debug": values.logDebug,
     "system.latitude": values.latitude.trim() || null,
     "system.longitude": values.longitude.trim() || null,
-  };
+  } satisfies ApplicationSettingsUpdate;
 }
 
 /** The settings that differ between the two. */
 export function getChangedSettings(
   values: SettingsFormValues,
   saved: SettingsFormValues,
-): ApplicationSettings {
+): ApplicationSettingsUpdate {
   const savedSettings = toSettings(saved);
   return Object.fromEntries(
     Object.entries(toSettings(values)).filter(
       ([key, value]) =>
-        savedSettings[key as keyof ApplicationSettings] !== value,
+        savedSettings[key as keyof typeof savedSettings] !== value,
     ),
   );
 }

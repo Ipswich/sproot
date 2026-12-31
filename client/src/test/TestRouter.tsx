@@ -1,4 +1,4 @@
-import type { IAuthenticationSession } from "@sproot/common/authentication/IUser";
+import type { AuthenticationSession } from "@sproot/common/api/v2/Schemas";
 import { createContext, type ReactNode, useContext, useState } from "react";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { ROOT_ROUTE_ID } from "../session/useSession";
@@ -12,7 +12,7 @@ function Page() {
 
 interface TestRouterProps {
   children: ReactNode;
-  session?: IAuthenticationSession | undefined;
+  session?: AuthenticationSession | undefined;
 }
 
 /** A router that shows its children at every address and supports the hooks that need a data router. */

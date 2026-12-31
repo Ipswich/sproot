@@ -1,5 +1,5 @@
 import type { Journal, JournalEntry } from "@sproot/common/api/v2/Schemas";
-import type { IAuthenticationSession } from "@sproot/common/authentication/IUser";
+import type { AuthenticationSession } from "@sproot/common/api/v2/Schemas";
 import { screen } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { Navigate, Route, Routes } from "react-router-dom";
@@ -109,7 +109,7 @@ export function stubJournals() {
 
 export function renderJournalPages(
   address: string,
-  session?: IAuthenticationSession,
+  session?: AuthenticationSession,
 ): UserEvent {
   renderWithProviders(
     <Routes>

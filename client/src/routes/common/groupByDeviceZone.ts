@@ -1,4 +1,4 @@
-import type { SDBDeviceZone } from "@sproot/common/database/SDBDeviceZone";
+import type { DeviceZone } from "@sproot/common/api/v2/Schemas";
 
 /** The id of the group for items without a zone. */
 export const DEFAULT_ZONE_ID = -1;
@@ -12,7 +12,7 @@ export interface DeviceZoneGroup<T> {
 /** Groups items by zone. The first group, "Default", has those without a zone or whose zone is not known. */
 export function groupByDeviceZone<T extends { deviceZoneId: number | null }>(
   items: T[],
-  zones: SDBDeviceZone[],
+  zones: DeviceZone[],
 ): DeviceZoneGroup<T>[] {
   const zoneIds = new Set(zones.map(({ id }) => id));
   const groupIdOf = ({ deviceZoneId }: T) =>

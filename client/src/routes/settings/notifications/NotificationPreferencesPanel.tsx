@@ -14,20 +14,21 @@ import {
   TextInput,
 } from "@mantine/core";
 import { IconDeviceFloppy } from "@tabler/icons-react";
+import type { ApplicationSettings } from "@sproot/common/api/v2/Schemas";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  ApplicationSettings,
   applicationSettingsQuery,
   patchApplicationSettingsAsync,
 } from "../../../requests/system";
 
-type NotificationSettings = {
-  "notifications.stale_after": string | null;
-  "notifications.max_delivery_age": string | null;
-  "notifications.episode_retention": string | null;
-  "notifications.temperature_unit": "celsius" | "fahrenheit";
-  "notifications.heartbeat_url": string | null;
-};
+type NotificationSettings = Pick<
+  ApplicationSettings,
+  | "notifications.stale_after"
+  | "notifications.max_delivery_age"
+  | "notifications.episode_retention"
+  | "notifications.temperature_unit"
+  | "notifications.heartbeat_url"
+>;
 
 const NEVER = "never";
 
@@ -62,15 +63,14 @@ const DURATION_CHOICES: Record<
 
 function pick(settings: ApplicationSettings): NotificationSettings {
   return {
-    "notifications.stale_after": settings["notifications.stale_after"] ?? null,
+    "notifications.stale_after": settings["notifications.stale_after"],
     "notifications.max_delivery_age":
-      settings["notifications.max_delivery_age"] ?? null,
+      settings["notifications.max_delivery_age"],
     "notifications.episode_retention":
-      settings["notifications.episode_retention"] ?? null,
+      settings["notifications.episode_retention"],
     "notifications.temperature_unit":
-      settings["notifications.temperature_unit"] ?? "celsius",
-    "notifications.heartbeat_url":
-      settings["notifications.heartbeat_url"] ?? null,
+      settings["notifications.temperature_unit"],
+    "notifications.heartbeat_url": settings["notifications.heartbeat_url"],
   };
 }
 
@@ -129,7 +129,7 @@ function PreferencesForm({
     Object.entries(current).filter(
       ([key, value]) => saved[key as keyof NotificationSettings] !== value,
     ),
-  ) as ApplicationSettings;
+  ) as Partial<NotificationSettings>;
   const dirty = Object.keys(changes).length > 0;
 
   const saveMutation = useMutation({

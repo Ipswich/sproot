@@ -13,13 +13,13 @@ import {
 } from "@mantine/core";
 import { useMutation } from "@tanstack/react-query";
 import { useLoaderData, useRevalidator } from "react-router-dom";
-import type { IAuthenticationSession } from "@sproot/common/authentication/IUser";
+import type { AuthenticationSession } from "@sproot/common/api/v2/Schemas";
 import { loginAsync } from "../../requests/authentication";
 import { readReturnTo } from "../../session/loginRedirect";
 import AppTheme from "../../shell/AppTheme";
 
 export default function Login() {
-  const { passwordOnly } = useLoaderData() as IAuthenticationSession;
+  const { passwordOnly } = useLoaderData() as AuthenticationSession;
   const revalidator = useRevalidator();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");

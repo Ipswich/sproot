@@ -31,11 +31,19 @@ export type SuccessResponse = {
     };
 } & ApiResponse;
 
+export type UserRole = "viewer" | "operator" | "admin";
+
+export const UserRole = {
+    viewer: "viewer",
+    operator: "operator",
+    admin: "admin"
+} as const;
+
 export type User = {
-    id?: number;
-    username?: string;
-    email?: string | null;
-    role?: "viewer" | "operator" | "admin";
+    id: number;
+    username: string;
+    email: string | null;
+    role: UserRole;
 };
 
 /**
@@ -44,12 +52,12 @@ export type User = {
 export type NullValue = null | null;
 
 export type AuthenticationSession = {
-    authenticationEnabled?: boolean;
-    user?: User | NullValue;
+    authenticationEnabled: boolean;
+    user: User | NullValue;
     /**
      * True when nobody is logged in and there is only one user, who can log in without a username.
      */
-    passwordOnly?: boolean;
+    passwordOnly: boolean;
 };
 
 /**
@@ -70,34 +78,96 @@ export type ErrorResponse = {
     };
 } & ApiResponse;
 
+export type Credentials = {
+    /**
+     * Can be left out while there is only one user.
+     */
+    username?: string;
+    password: string;
+};
+
+export type AuthenticationToken = {
+    token: string;
+    /**
+     * @format date-time
+     */
+    expiresAt: string;
+};
+
+export type LoginResult = {
+    user: User;
+};
+
+export type LogoutResult = {
+    loggedOut: boolean;
+};
+
+export type UserCreate = {
+    /**
+     * 1 to 32 characters. Case is ignored when logging in.
+     */
+    username: string;
+    /**
+     * At least 8 characters and at most 72 bytes.
+     */
+    password: string;
+    email?: string | null;
+    role: UserRole;
+};
+
+export type UserUpdate = {
+    /**
+     * 1 to 32 characters. Case is ignored when logging in.
+     */
+    username?: string;
+    /**
+     * At least 8 characters and at most 72 bytes.
+     */
+    password?: string;
+    email?: string | null;
+    role?: UserRole;
+};
+
+export type PasswordChange = {
+    currentPassword: string;
+    /**
+     * At least 8 characters and at most 72 bytes.
+     */
+    newPassword: string;
+};
+
 /**
  * An object containing the current system status, including uptime, memory usage, CPU usage, database size, total disk size, and free disk size. All memory metrics are in MB.
  */
 export type SystemStatus = {
-    system?: {
-        totalDiskSize?: number;
-        freeDiskSize?: number;
+    system: {
+        totalDiskSize: number;
+        freeDiskSize: number;
     };
-    process?: {
-        uptime?: number;
-        memoryUsage?: number;
-        heapUsage?: number;
-        cpuUsage?: number;
+    process: {
+        uptime: number;
+        memoryUsage: number;
+        heapUsage: number;
+        cpuUsage: number;
     };
-    database?: {
-        size?: number;
-        connectionsUsed?: number;
-        connectionsAvailable?: number;
-        pendingAcquires?: number;
-        pendingCreates?: number;
+    database: {
+        size: number;
+        connectionsUsed: number;
+        connectionsFree: number;
+        pendingAcquires: number;
+        pendingCreates: number;
     };
-    timelapse?: {
-        imageCount?: number;
+    timelapse: {
+        imageCount: number;
         /**
          * Size of the timelapse images in MB.
          */
-        directorySize?: number;
+        directorySize: number;
     };
+};
+
+export type BackupCreationStatus = {
+    isGeneratingBackup: boolean;
 };
 
 /**
@@ -1999,11 +2069,24 @@ export type SensorDataQueryResponse = {
     nextCursor?: string;
 };
 
-/**
- * A device zone object that is stored in the database. Contains all the information needed to  create a device zone, including name and a list of device IDs.
- */
-export type SDBDeviceZone = {
-    readonly id?: number;
+export type DeviceZone = {
+    id: number;
+    name: string;
+};
+
+export type DeviceZoneCreate = {
+    /**
+     * @minLength 1
+     * @maxLength 255
+     */
+    name: string;
+};
+
+export type DeviceZoneUpdate = {
+    /**
+     * @minLength 1
+     * @maxLength 255
+     */
     name: string;
 };
 
@@ -2311,7 +2394,49 @@ export type JournalEntryUpdate = {
     content?: string;
 };
 
-export type SettingsSchema = {
+/**
+ * The unit temperatures are shown in within notification messages.
+ */
+export type TemperatureUnit = "celsius" | "fahrenheit";
+
+export const TemperatureUnit = {
+    celsius: "celsius",
+    fahrenheit: "fahrenheit"
+} as const;
+
+export type ApplicationSettings = {
+    "sensors.data_retention": string | null;
+    "outputs.data_retention": string | null;
+    "system.backup_retention": string | null;
+    "system.log_debug": boolean;
+    /**
+     * Decimal degrees from -90 to 90. Null when it is not set.
+     */
+    "system.latitude": string | null;
+    /**
+     * Decimal degrees from -180 to 180. Null when it is not set.
+     */
+    "system.longitude": string | null;
+    /**
+     * How old a sensor reading can be before notifications treat it as unavailable, at least 1 minute. Null never does.
+     */
+    "notifications.stale_after": string | null;
+    /**
+     * How long closed notification episodes are kept. Null keeps them.
+     */
+    "notifications.episode_retention": string | null;
+    /**
+     * How long a notification can wait for delivery before it is dropped as out of date. Null never drops one.
+     */
+    "notifications.max_delivery_age": string | null;
+    "notifications.temperature_unit": TemperatureUnit;
+    /**
+     * The URL that Sproot sends a GET to every minute while its automations are running, shown as its origin followed by a mask. Null sends no ping.
+     */
+    "notifications.heartbeat_url": string | null;
+};
+
+export type ApplicationSettingsUpdate = {
     "sensors.data_retention"?: string | null;
     "outputs.data_retention"?: string | null;
     "system.backup_retention"?: string | null;
@@ -2336,10 +2461,7 @@ export type SettingsSchema = {
      * How long a notification can wait for delivery before it is dropped as out of date. Null never drops one.
      */
     "notifications.max_delivery_age"?: string | null;
-    /**
-     * The unit temperatures are shown in within notification messages.
-     */
-    "notifications.temperature_unit"?: "celsius" | "fahrenheit";
+    "notifications.temperature_unit"?: TemperatureUnit;
     /**
      * An http or https URL that Sproot sends a GET to every minute while its automations are running, for an outside watchdog such as healthchecks.io or Uptime Kuma to alert when the pings stop. Null sends no ping. It is stored encrypted, and responses show only its origin followed by a mask, such as "https://hc-ping.com/•••". A value containing the mask is rejected.
      */

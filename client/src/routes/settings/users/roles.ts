@@ -1,4 +1,4 @@
-import type { UserRole } from "@sproot/common/authentication/UserRole";
+import type { UserRole } from "@sproot/common/api/v2/Schemas";
 
 export const ROLE_COLORS: Record<UserRole, string> = {
   viewer: "gray",

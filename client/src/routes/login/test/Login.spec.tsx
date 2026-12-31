@@ -1,5 +1,5 @@
 import { MantineProvider } from "@mantine/core";
-import type { IAuthenticationSession } from "@sproot/common/authentication/IUser";
+import type { AuthenticationSession } from "@sproot/common/api/v2/Schemas";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -14,7 +14,7 @@ const LOGIN = "POST /authenticate/login";
 
 async function renderLogin(passwordOnly = false) {
   const location = stubLocation("http://sproot.test/login?returnTo=/journals");
-  const session: IAuthenticationSession = {
+  const session: AuthenticationSession = {
     authenticationEnabled: true,
     user: null,
     passwordOnly,

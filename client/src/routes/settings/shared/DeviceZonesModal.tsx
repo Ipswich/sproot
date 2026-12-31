@@ -7,7 +7,7 @@ import {
   Text,
   TextInput,
 } from "@mantine/core";
-import type { SDBDeviceZone } from "@sproot/common/database/SDBDeviceZone";
+import type { DeviceZone } from "@sproot/common/api/v2/Schemas";
 import { IconDeviceFloppy, IconPlus } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -126,7 +126,7 @@ function NewZone() {
   );
 }
 
-function ZoneRow({ zone }: { zone: SDBDeviceZone }) {
+function ZoneRow({ zone }: { zone: DeviceZone }) {
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState<string | null>(null);
   const name = draft ?? zone.name;

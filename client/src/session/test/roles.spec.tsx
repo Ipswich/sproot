@@ -1,4 +1,4 @@
-import type { UserRole } from "@sproot/common/authentication/UserRole";
+import type { UserRole } from "@sproot/common/api/v2/Schemas";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
