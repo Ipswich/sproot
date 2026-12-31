@@ -12,10 +12,11 @@ import {
   Tooltip,
 } from "@mantine/core";
 import { useQuery } from "@tanstack/react-query";
-import {
-  NOTIFICATION_DELIVERY_STATUSES,
+import type {
+  NotificationDeliveryKind,
   NotificationDeliveryStatus,
-} from "@sproot/common/notifications/NotificationDelivery";
+} from "@sproot/common/api/v2/Schemas";
+import { NOTIFICATION_DELIVERY_STATUSES } from "@sproot/common/notifications/NotificationDelivery";
 import {
   getNotificationDeliveriesAsync,
   getNotificationDestinationsAsync,
@@ -45,7 +46,7 @@ const STATUS_DESCRIPTIONS: Record<NotificationDeliveryStatus, string> = {
   cancelled: "Its destination was turned off or deleted before it was sent.",
 };
 
-const KIND_LABELS: Record<string, string> = {
+const KIND_LABELS: Record<NotificationDeliveryKind, string> = {
   triggered: "Triggered",
   renotify: "Reminder",
   resolved: "Resolved",
@@ -152,7 +153,7 @@ export default function DeliveryHistoryPanel() {
                     </Table.Td>
                     <Table.Td>
                       <Text size="xs" c="dimmed">
-                        {KIND_LABELS[delivery.kind] ?? delivery.kind}
+                        {KIND_LABELS[delivery.kind]}
                       </Text>
                       <Text size="sm" fw={500} lineClamp={1}>
                         {delivery.title}

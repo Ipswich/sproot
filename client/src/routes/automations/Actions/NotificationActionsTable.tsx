@@ -1,7 +1,7 @@
 import { ActionIcon, Badge, Group, Paper, Stack, Text } from "@mantine/core";
 import PageLoadingOverlay from "../../../components/PageLoadingOverlay";
 import { IconPencil } from "@tabler/icons-react";
-import { SDBNotificationAction } from "@sproot/common/database/SDBNotificationAction";
+import type { NotificationAction } from "@sproot/common/api/v2/Schemas";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useState } from "react";
 import ConfirmDeleteButton from "../../../components/ConfirmDeleteButton";
@@ -145,7 +145,7 @@ function NotificationActionRow({
   destinationNames,
   missingPlaceholders,
 }: {
-  action: SDBNotificationAction;
+  action: NotificationAction;
   destinationNames: Map<number, string>;
   missingPlaceholders: string[];
 }) {

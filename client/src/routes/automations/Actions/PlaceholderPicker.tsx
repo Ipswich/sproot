@@ -10,11 +10,11 @@ import {
 } from "@mantine/core";
 import { IconBraces, IconSearch } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
-import {
-  INotificationPlaceholder,
-  NOTIFICATION_PLACEHOLDER_GROUPS,
+import type {
+  NotificationPlaceholder,
   NotificationPlaceholderGroup,
-} from "@sproot/common/notifications/NotificationPlaceholder";
+} from "@sproot/common/api/v2/Schemas";
+import { NOTIFICATION_PLACEHOLDER_GROUPS } from "@sproot/common/notifications/NotificationPlaceholder";
 import { getNotificationPlaceholdersAsync } from "../../../requests/notifications";
 
 const GROUP_LABELS: Record<NotificationPlaceholderGroup, string> = {
@@ -55,7 +55,7 @@ export default function PlaceholderPicker({
     entries: matches.filter((entry) => entry.group === group),
   })).filter(({ entries }) => entries.length > 0);
 
-  const pick = (entry: INotificationPlaceholder) => {
+  const pick = (entry: NotificationPlaceholder) => {
     onPick(entry.placeholder);
     setOpened(false);
     setSearch("");
@@ -137,7 +137,7 @@ function PlaceholderOption({
   entry,
   onPick,
 }: {
-  entry: INotificationPlaceholder;
+  entry: NotificationPlaceholder;
   onPick: () => void;
 }) {
   return (

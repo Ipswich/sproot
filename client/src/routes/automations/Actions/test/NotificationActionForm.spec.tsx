@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { SDBNotificationAction } from "@sproot/common/database/SDBNotificationAction";
+import type { NotificationAction } from "@sproot/common/api/v2/Schemas";
 import { describe, expect, it, vi } from "vitest";
 import { stubApi } from "../../../../test/api";
 import { chooseOption, setNumber } from "../../../../test/forms";
@@ -8,7 +8,7 @@ import { renderWithProviders } from "../../../../test/render";
 import NotificationActionForm from "../NotificationActionForm";
 import { FROST_ALERT, NOTIFICATION_RESPONSES } from "./notificationActions";
 
-function renderForm(action?: SDBNotificationAction, responses = {}) {
+function renderForm(action?: NotificationAction, responses = {}) {
   const api = stubApi({
     ...NOTIFICATION_RESPONSES,
     "POST /notification-actions": FROST_ALERT,

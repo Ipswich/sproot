@@ -1,6 +1,6 @@
-import type { SDBNotificationAction } from "@sproot/common/database/SDBNotificationAction";
+import type { NotificationAction } from "@sproot/common/api/v2/Schemas";
 
-export const FROST_ALERT: SDBNotificationAction = {
+export const FROST_ALERT: NotificationAction = {
   id: 1,
   automationId: 7,
   subject: "Frost risk",

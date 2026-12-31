@@ -8,6 +8,7 @@ import type {
   ConditionOperator,
   DateRangeConditionCreate,
   MonthConditionCreate,
+  NotificationAction,
   OutputAction,
   OutputActionCreate,
   OutputActionPrecedence,
@@ -22,7 +23,6 @@ import type {
   TimeConditionCreate,
   WeekdayConditionCreate,
 } from "@sproot/common/api/v2/Schemas";
-import type { SDBNotificationAction } from "@sproot/common/database/SDBNotificationAction";
 import { requestAsync } from "./api";
 
 export async function getAutomationsAsync(): Promise<Automation[]> {
@@ -297,7 +297,7 @@ export async function deleteOutputActionAsync(id: number): Promise<void> {
 
 export async function getNotificationActionsByAutomationIdAsync(
   automationId: number,
-): Promise<SDBNotificationAction[]> {
+): Promise<NotificationAction[]> {
   return requestAsync(
     "GET",
     `/notification-actions?automationId=${automationId}`,

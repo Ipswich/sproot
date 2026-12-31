@@ -17,7 +17,7 @@ import { IconBell, IconBellRinging, IconX } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { getActiveNotificationsAsync } from "../../requests/notifications";
-import { IActiveNotification } from "@sproot/common/automation/IActiveNotification";
+import type { ActiveNotification } from "@sproot/common/api/v2/Schemas";
 import { formatDateForDisplay } from "@sproot/common/utility/DisplayFormats";
 
 const NOTIFICATION_STATE_STORAGE_KEY = "sproot.activeNotificationStates";
@@ -34,7 +34,7 @@ type StoredNotificationStateMap = Record<string, StoredNotificationState>;
 
 export default function NotificationCenter() {
   const [selectedNotification, setSelectedNotification] =
-    useState<IActiveNotification | null>(null);
+    useState<ActiveNotification | null>(null);
   const [notificationStates, setNotificationStates] =
     useState<StoredNotificationStateMap>(() => loadNotificationStates());
   const [popoverOpened, setPopoverOpened] = useState(false);
@@ -50,7 +50,7 @@ export default function NotificationCenter() {
 
   const loadedNotifications = activeNotifications?.notifications;
   const [syncedNotifications, setSyncedNotifications] =
-    useState<IActiveNotification[]>();
+    useState<ActiveNotification[]>();
   if (loadedNotifications !== syncedNotifications) {
     setSyncedNotifications(loadedNotifications);
     setNotificationStates(
@@ -82,14 +82,14 @@ export default function NotificationCenter() {
         return result;
       },
       {
-        activeItems: [] as IActiveNotification[],
-        readItems: [] as IActiveNotification[],
+        activeItems: [] as ActiveNotification[],
+        readItems: [] as ActiveNotification[],
       },
     );
   }, [activeNotifications, notificationStates]);
 
   function updateNotificationState(
-    notification: IActiveNotification,
+    notification: ActiveNotification,
     state: Exclude<NotificationDisplayState, "active">,
   ) {
     const notificationKey = getNotificationStateKey(notification);
@@ -237,10 +237,10 @@ export default function NotificationCenter() {
 
 interface NotificationSectionProps {
   title: string;
-  notifications: IActiveNotification[];
+  notifications: ActiveNotification[];
   emptyText: string;
-  onOpen: (notification: IActiveNotification) => void;
-  onDismiss: (notification: IActiveNotification) => void;
+  onOpen: (notification: ActiveNotification) => void;
+  onDismiss: (notification: ActiveNotification) => void;
   showNewBadge?: boolean;
 }
 
@@ -320,7 +320,7 @@ function NotificationSection({
 function NotificationStatus({
   notification,
 }: {
-  notification: IActiveNotification;
+  notification: ActiveNotification;
 }) {
   if (notification.episode.unknownSince != null) {
     return (
@@ -384,7 +384,7 @@ function persistNotificationStates(
  */
 function pruneNotificationStates(
   notificationStates: StoredNotificationStateMap,
-  activeNotifications?: IActiveNotification[],
+  activeNotifications?: ActiveNotification[],
 ): StoredNotificationStateMap {
   const now = Date.now();
   const activeNotificationKeys = activeNotifications
@@ -407,12 +407,12 @@ function pruneNotificationStates(
     : Object.fromEntries(keptEntries);
 }
 
-function getNotificationStateKey(notification: IActiveNotification) {
+function getNotificationStateKey(notification: ActiveNotification) {
   return `${notification.notificationId}:${notification.episode.id}`;
 }
 
 function getNotificationDisplayState(
-  notification: IActiveNotification,
+  notification: ActiveNotification,
   notificationStates: StoredNotificationStateMap,
 ): NotificationDisplayState {
   const storedState = notificationStates[getNotificationStateKey(notification)];

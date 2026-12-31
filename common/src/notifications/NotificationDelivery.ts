@@ -1,5 +1,3 @@
-import { NotificationSeverity } from "./NotificationSeverity";
-
 export const NOTIFICATION_DELIVERY_KINDS = [
   "triggered",
   "resolved",
@@ -32,22 +30,4 @@ export type NotificationDeliveryStatus = (typeof NOTIFICATION_DELIVERY_STATUSES)
 
 export function isNotificationDeliveryStatus(value: unknown): value is NotificationDeliveryStatus {
   return (NOTIFICATION_DELIVERY_STATUSES as readonly unknown[]).includes(value);
-}
-
-/** One message to one destination. Times are ISO strings. */
-export interface INotificationDelivery {
-  id: number;
-  notificationDestinationId: number;
-  notificationActionId: number | null;
-  notificationEpisodeId: number | null;
-  kind: NotificationDeliveryKind;
-  title: string;
-  body: string;
-  severity: NotificationSeverity;
-  status: NotificationDeliveryStatus;
-  attempts: number;
-  nextAttemptAt: string;
-  lastError: string | null;
-  createdAt: string;
-  sentAt: string | null;
 }

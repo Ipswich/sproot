@@ -1,6 +1,6 @@
 import { Request, Response } from "express";
 import { ErrorResponse, SuccessResponse } from "@sproot/common/api/v2/Responses";
-import { INotificationDeliveryStatus } from "@sproot/common/notifications/INotificationDestination";
+import { NotificationStatus } from "@sproot/common/api/v2/Schemas";
 import { ISprootDB } from "../../../../database/ISprootDB";
 import { AppriseClient } from "../../../../notifications/AppriseClient";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
@@ -14,7 +14,7 @@ const RECENT_FAILURE_WINDOW_MS = 86_400_000;
 export async function getAsync(
   req: Request,
   res: Response,
-): Promise<SuccessResponse<INotificationDeliveryStatus> | ErrorResponse> {
+): Promise<SuccessResponse<NotificationStatus> | ErrorResponse> {
   const appriseClient: AppriseClient | null = req.app.get(DI_KEYS.AppriseClient) ?? null;
   const sprootDB = req.app.get(DI_KEYS.SprootDB) as ISprootDB;
   try {
@@ -26,7 +26,7 @@ export async function getAsync(
       sprootDB.notificationDestinations.getAllAsync(),
     ]);
     const names = new Map(destinations.map((destination) => [destination.id, destination.name]));
-    const data: INotificationDeliveryStatus = {
+    const data: NotificationStatus = {
       enabled: appriseClient != null,
       reachable,
       recentFailures: failures.map((failure) => ({

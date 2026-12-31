@@ -1,4 +1,4 @@
-import type { INotificationDestination } from "@sproot/common/notifications/INotificationDestination";
+import type { NotificationDestination } from "@sproot/common/api/v2/Schemas";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -7,7 +7,7 @@ import { chooseOption, setNumber } from "../../../../test/forms";
 import { renderWithProviders } from "../../../../test/render";
 import DestinationsPanel from "../DestinationsPanel";
 
-const PHONE: INotificationDestination = {
+const PHONE: NotificationDestination = {
   id: 1,
   name: "Phone",
   scheme: "ntfys",
