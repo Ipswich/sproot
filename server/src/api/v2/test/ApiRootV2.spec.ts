@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { assert } from "chai";
 import cookieParser from "cookie-parser";
 import express from "express";
@@ -10,6 +10,8 @@ import { DI_KEYS } from "../../../utils/DependencyInjectionConstants";
 import ApiRootV2, { createOpenApiValidator, formatErrorDetails } from "../ApiRootV2";
 import { REDACTED } from "../../../utils/redactSensitiveFields";
 
+const API_SPEC_FOLDER = "../api_spec";
+const API_SPEC = `${API_SPEC_FOLDER}/dist/openapi_v2.yaml`;
 const METHODS = ["get", "post", "put", "patch", "delete"] as const;
 
 describe("ApiRootV2", () => {
@@ -25,12 +27,23 @@ describe("ApiRootV2", () => {
     assert.equal(layerNames.at(-1), "apiErrorHandler");
   });
 
+  it("has every path of the domain files in the bundled spec", () => {
+    const readPaths = (file: string) =>
+      Object.keys((loadYaml(readFileSync(file, "utf8")) as { paths?: object }).paths ?? {});
+    const domainPaths = readdirSync(API_SPEC_FOLDER)
+      .filter((name) => name.endsWith(".yaml") && name !== "openapi_v2.yaml")
+      .flatMap((name) => readPaths(`${API_SPEC_FOLDER}/${name}`));
+
+    assert.isNotEmpty(domainPaths);
+    assert.sameMembers(readPaths(API_SPEC), domainPaths);
+  });
+
   it("rejects every documented route without a session, except ping and authenticate", async () => {
     const app = express();
     app.set(DI_KEYS.Logger, { error: sinon.stub() });
     app.set(DI_KEYS.AuthenticationService, { enabled: true });
     ApiRootV2(app);
-    const spec = loadYaml(readFileSync("../api_spec/openapi_v2.yaml", "utf8")) as {
+    const spec = loadYaml(readFileSync(API_SPEC, "utf8")) as {
       paths: Record<string, Partial<Record<(typeof METHODS)[number], unknown>>>;
     };
     const unprotected: string[] = [];
@@ -66,7 +79,7 @@ describe("ApiRootV2", () => {
         getSessionAsync: async () => ({ user: { id: 1, role }, expiresAt: new Date() }),
       });
       ApiRootV2(app);
-      const spec = loadYaml(readFileSync("../api_spec/openapi_v2.yaml", "utf8")) as {
+      const spec = loadYaml(readFileSync(API_SPEC, "utf8")) as {
         paths: Record<
           string,
           Partial<Record<(typeof METHODS)[number], { "x-minimum-role"?: UserRole }>>
@@ -262,7 +275,7 @@ describe("ApiRootV2", () => {
 
     it("builds a validator for every operation in the spec", async function () {
       this.timeout(10000);
-      const spec = loadYaml(readFileSync("../api_spec/openapi_v2.yaml", "utf8")) as {
+      const spec = loadYaml(readFileSync(API_SPEC, "utf8")) as {
         paths: Record<string, Partial<Record<(typeof METHODS)[number], unknown>>>;
       };
       const app = createValidatedApp();

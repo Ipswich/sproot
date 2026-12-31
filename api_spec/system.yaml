@@ -1,0 +1,791 @@
+paths:
+  /api/v2/system/power-off:
+    post:
+      x-minimum-role: admin
+      tags:
+        - "System"
+      summary: "Power off the system."
+      description: >
+        Powers off the system. This operation is permanent and cannot be undone. Though, it 
+        should come back if you haven't changed any docker settings. It's intent is more of a
+        "restart" then a "power off".
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            example: "System is powering off."
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+        503:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Service unavailable"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 503
+                      error:
+                        properties:
+                          name:
+                            example: "Service Unavailable"
+                          url:
+                            example: "/api/v2/power-off"
+                          details:
+                            items:
+                              example:
+                                - "Failed to power off system."
+                                - "System is not available."
+
+  /api/v2/system/status:
+    get:
+      x-minimum-role: viewer
+      tags:
+        - "System"
+      summary: Get system status.
+      description: >
+        Returns the current status of the system, including uptime, memory usage, CPU usage, and other
+        relevant information. This is useful for monitoring the health of the system. Uptime is in 
+        seconds, memory metrics are in MB, CPU usage is a percentage, and disk sizes are in MB.
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            allOf:
+                              - $ref: "#/components/schemas/SystemStatus"
+
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+        500:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Internal server error"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 500
+                      error:
+                        properties:
+                          name:
+                            example: "Internal Server Error"
+                          url:
+                            example: "/api/v2/system/status"
+                          details:
+                            items:
+                              example: "Failed to retrieve system status."
+
+  /api/v2/system/backups:
+    get:
+      x-minimum-role: admin
+      tags:
+        - "System"
+      summary: List system backups.
+      description: >
+        Returns a list of available system backups.
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            type: array
+                            items:
+                              type: string
+                              example: "sproot-backup-2023-10-01-12-00-00.sproot"
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+        500:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Internal server error"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 500
+                      error:
+                        properties:
+                          name:
+                            example: "Internal Server Error"
+                          url:
+                            example: "/api/v2/system/backups"
+                          details:
+                            items:
+                              example: "Failed to retrieve system backups."
+
+  /api/v2/system/backups/download/{fileName}:
+    get:
+      x-minimum-role: admin
+      tags:
+        - "System"
+      summary: Download a system backup.
+      description: >
+        Downloads a system backup file by its filename.
+      parameters:
+        - in: path
+          name: fileName
+          required: true
+          description: "The name of the backup file to download."
+          schema:
+            type: string
+          example: "sproot-backup-2023-10-01-12-00-00.sproot"
+      responses:
+        200:
+          description: "Success"
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+            Content-Length:
+              description: "The size of the content in bytes."
+              schema:
+                type: string
+                example: "12345678"
+            Content-Disposition:
+              description: "Indicates that the content is a file attachment."
+              schema:
+                type: string
+                example: 'attachment; filename="sproot-backup-2023-10-01-12-00-00.sproot"'
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        400:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Bad request"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 400
+                      error:
+                        properties:
+                          name:
+                            example: "Bad Request"
+                          url:
+                            example: "/api/v2/system/backups/download/sproot-backup-2023-10-01-12-00-00.sproot"
+                          details:
+                            items:
+                              example: "Invalid backup file name."
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+        404:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Backup not found"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 404
+                      error:
+                        properties:
+                          name:
+                            example: "Not Found"
+                          url:
+                            example: "/api/v2/system/backups/download/sproot-backup-2023-10-01-12-00-00.sproot"
+                          details:
+                            items:
+                              example: "Backup file sproot-backup-2023-10-01-12-00-00.sproot not found."
+        500:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Internal server error"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 500
+                      error:
+                        properties:
+                          name:
+                            example: "Internal Server Error"
+                          url:
+                            example: "/api/v2/system/backups/download/sproot-backup-2023-10-01-12-00-00.sproot"
+                          details:
+                            items:
+                              example: "Failed to download backup."
+
+  /api/v2/system/backups/restore:
+    post:
+      x-minimum-role: admin
+      tags:
+        - "System"
+      summary: Restore a system backup.
+      description: >
+        Restores a system backup from an uploaded PostgreSQL custom-format archive, such as a downloaded backup.
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      responses:
+        202:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 202
+                      content:
+                        properties:
+                          data:
+                            example: "Backup restored queued."
+        400:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Bad request"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 400
+                      error:
+                        properties:
+                          name:
+                            example: "Bad Request"
+                          url:
+                            example: "/api/v2/system/backup/restore"
+                          details:
+                            items:
+                              example: "Invalid backup file."
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+        500:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Internal server error"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 500
+                      error:
+                        properties:
+                          name:
+                            example: "Internal Server Error"
+                          url:
+                            example: "/api/v2/system/backup/restore"
+                          details:
+                            items:
+                              example: "Failed to restore backup."
+
+  /api/v2/system/backups/create:
+    post:
+      x-minimum-role: admin
+      tags:
+        - "System"
+      summary: Create a system backup.
+      description: >
+        Creates a new system backup and stores it as a PostgreSQL custom-format archive compressed with zstd.
+      responses:
+        202:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 202
+                      content:
+                        properties:
+                          data:
+                            example: "Backup creation queued."
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+        500:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Internal server error"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 500
+                      error:
+                        properties:
+                          name:
+                            example: "Internal Server Error"
+                          url:
+                            example: "/api/v2/system/backup/create"
+                          details:
+                            items:
+                              example: "Failed to create backup."
+
+  /api/v2/system/backups/create/status:
+    get:
+      x-minimum-role: admin
+      tags:
+        - "System"
+      summary: Get the status of the current backup creation.
+      description: >
+        Returns the status of the most recent system backup creation process.
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            properties:
+                              inProgress:
+                                type: boolean
+                                example: false
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+        500:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Internal server error"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 500
+                      error:
+                        properties:
+                          name:
+                            example: "Internal Server Error"
+                          url:
+                            example: "/api/v2/system/backups/create-status"
+                          details:
+                            items:
+                              example: "Failed to retrieve backup status."
+
+  /api/v2/system/logs/stream:
+    get:
+      x-minimum-role: admin
+      summary: Stream Winston logs via Server-Sent Events
+      description: |
+        Opens a persistent SSE connection. On connect, replays the last 200 log
+        entries (oldest → newest), then streams new entries as they arrive.
+        Sends a heartbeat comment (`: heartbeat`) every 30 seconds.
+      tags:
+        - System
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: SSE stream of log events
+          content:
+            text/event-stream:
+              schema:
+                type: "string"
+                description: |
+                  SSE format. Each log event is sent as `data: <JSON>\n\n`
+                  where JSON is a `LogEventPayload` object:
+                  ```json
+                  {
+                    "timestamp": "2024-01-15T10:30:00.000Z",
+                    "level": "info",
+                    "message": "log message",
+                    "metadata": { "key": "value" }
+                  }
+                  ```
+                  A heartbeat is sent as a comment: `: heartbeat\n\n`
+                  every 30 seconds.
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                $ref: "common.yaml#/components/schemas/ErrorResponse"
+        "403":
+          $ref: "common.yaml#/components/responses/Forbidden"
+
+  /api/v2/ping:
+    get:
+      tags:
+        - "Ping"
+      summary: Ping the server.
+      description: >
+        Returns a simple 'pong' response. Useful for checking for connectivity to the server.
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            example: "pong"
+
+  /api/v2/settings:
+    get:
+      x-minimum-role: viewer
+      tags:
+        - "Settings"
+      summary: Get all application settings.
+      description: Returns a map of all known setting keys to their current values.
+      security:
+        - bearerAuth: []
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: Success
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            $ref: "#/components/schemas/SettingsSchema"
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+        503:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: Service Unavailable
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 503
+                      error:
+                        properties:
+                          name:
+                            example: "Service Unavailable"
+                          url:
+                            example: "/api/v2/settings"
+                          details:
+                            items:
+                              example: "Failed to retrieve settings."
+    patch:
+      x-minimum-role: admin
+      tags:
+        - "Settings"
+      summary: Patch application settings.
+      description: >
+        Batch-patch settings. Body is a key-value map; only present keys are updated. Changes to
+        `sensors.data_retention` and `outputs.data_retention` replace the TimescaleDB retention
+        policies of their tables. Either every key is saved and every policy replaced, or nothing
+        changes.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SettingsSchema"
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: Success
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            $ref: "#/components/schemas/SettingsSchema"
+        400:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 400
+                      error:
+                        properties:
+                          name:
+                            example: "Bad Request"
+                          url:
+                            example: "/api/v2/settings"
+                          details:
+                            items:
+                              example: "Unknown setting key: unknown.key"
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+        503:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: >
+            The settings could not be saved or the retention policies could not be replaced. No
+            setting or policy was changed.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 503
+                      error:
+                        properties:
+                          name:
+                            example: "Service Unavailable"
+                          url:
+                            example: "/api/v2/settings"
+                          details:
+                            items:
+                              example: "Failed to update settings."
+
+components:
+  schemas:
+    SystemStatus:
+      description: >
+        An object containing the current system status, including uptime, memory usage, CPU usage,
+        database size, total disk size, and free disk size. All memory metrics are in MB.
+      type: object
+      properties:
+        system:
+          type: object
+          properties:
+            totalDiskSize:
+              type: number
+              example: 64000
+            freeDiskSize:
+              type: number
+              example: 32000
+        process:
+          type: object
+          properties:
+            uptime:
+              type: number
+              example: 3600
+            memoryUsage:
+              type: number
+              example: 2048000
+            heapUsage:
+              type: number
+              example: 1024000
+            cpuUsage:
+              type: number
+              example: 15.5
+        database:
+          type: object
+          properties:
+            size:
+              type: number
+              example: 150
+            connectionsUsed:
+              type: number
+              example: 5
+            connectionsAvailable:
+              type: number
+              example: 15
+            pendingAcquires:
+              type: number
+              example: 0
+            pendingCreates:
+              type: number
+              example: 0
+        timelapse:
+          type: object
+          properties:
+            imageCount:
+              type: number
+              example: 5000
+            directorySize:
+              description: "Size of the timelapse images in MB."
+              type: number
+              example: 2500
+
+    SettingsSchema:
+      type: object
+      properties:
+        sensors.data_retention:
+          type: string
+          pattern: "^\\d+\\s+[a-zA-Z]+$"
+          nullable: true
+          example: "30 days"
+        outputs.data_retention:
+          type: string
+          pattern: "^\\d+\\s+[a-zA-Z]+$"
+          nullable: true
+          example: "60 days"
+        system.backup_retention:
+          type: string
+          nullable: true
+          example: "30 days"
+        system.log_debug:
+          type: boolean
+          example: false
+        system.latitude:
+          type: string
+          nullable: true
+          description: "Decimal degrees from -90 to 90, or null to clear it."
+          example: "40.7128"
+        system.longitude:
+          type: string
+          nullable: true
+          description: "Decimal degrees from -180 to 180, or null to clear it."
+          example: "-74.0060"
+        notifications.stale_after:
+          description: "How old a sensor reading can be before notifications treat it as unavailable, at least 1 minute. Null never does."
+          type: string
+          nullable: true
+          pattern: "^\\d+\\s+[a-zA-Z]+$"
+          example: "10 minutes"
+        notifications.episode_retention:
+          description: "How long closed notification episodes are kept. Null keeps them."
+          type: string
+          nullable: true
+          pattern: "^\\d+\\s+[a-zA-Z]+$"
+          example: "90 days"
+        notifications.max_delivery_age:
+          description: "How long a notification can wait for delivery before it is dropped as out of date. Null never drops one."
+          type: string
+          nullable: true
+          pattern: "^\\d+\\s+[a-zA-Z]+$"
+          example: "1 hour"
+        notifications.temperature_unit:
+          description: "The unit temperatures are shown in within notification messages."
+          type: string
+          enum: ["celsius", "fahrenheit"]
+          example: "celsius"
+        notifications.heartbeat_url:
+          description: >
+            An http or https URL that Sproot sends a GET to every minute while its automations are
+            running, for an outside watchdog such as healthchecks.io or Uptime Kuma to alert when the
+            pings stop. Null sends no ping. It is stored encrypted, and responses show only its
+            origin followed by a mask, such as "https://hc-ping.com/•••". A value containing the mask
+            is rejected.
+          type: string
+          nullable: true
+          maxLength: 2048
+          example: "https://hc-ping.com/your-check-uuid"
+      additionalProperties: false

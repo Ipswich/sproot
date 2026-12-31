@@ -1,0 +1,248 @@
+components:
+  responses:
+    Forbidden:
+      description: >
+        The user's role is below the operation's `x-minimum-role`, or a change made by a browser, or with the session
+        cookie, has no `X-Sproot-Request` header.
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/XRequestId"
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: "#/components/schemas/ErrorResponse"
+              - properties:
+                  statusCode:
+                    example: 403
+                  error:
+                    properties:
+                      name:
+                        example: "Forbidden"
+                      details:
+                        example:
+                          - "This needs the admin role."
+  schemas:
+    NullValue:
+      description: "Null. Use it in a `oneOf` with a `$ref`, because `nullable` next to the reference has no effect."
+      type: object
+      nullable: true
+      enum:
+        - null
+
+    ApiResponse:
+      description: >
+        A generic response object that is returned by all API endpoints. Contains a status code, 
+        timestamp, and a unique request Id.
+      type: object
+      required:
+        - "statusCode"
+        - "timestamp"
+        - "requestId"
+      properties:
+        statusCode:
+          type: integer
+        timestamp:
+          type: string
+          example: "2021-01-01T00:00:00.000Z"
+        requestId:
+          type: string
+          description: >
+            The request's trace ID when the server exports telemetry, so the request can be
+            looked up in tracing. Otherwise a random UUID. Every API response, including file
+            downloads, also sends it in the X-Request-Id header.
+          example: "4bf92f3577b34da6a3ce929d0e0e4736"
+
+    SuccessResponse:
+      description: >
+        A success response object that is returned by all successful API requests.
+        Contains a status code, timestamp, a unique request Id, and, optionally, some content.
+      allOf:
+        - type: object
+          properties:
+            statusCode:
+              type: integer
+            content:
+              type: object
+              required:
+                - "data"
+              properties:
+                data: {}
+                nextCursor:
+                  type: string
+                  description: "base64-encoded ISO 8601 timestamp for next page"
+        - $ref: "#/components/schemas/ApiResponse"
+
+    ErrorResponse:
+      description: >
+        An error response object that is returned by all unsuccessful API requests. 
+        Contains a status code, timestamp, a unique request Id, and an error object. This error
+        object may contain the name of the error, and an array of details (if relevant).
+      allOf:
+        - type: object
+          required:
+            - "error"
+          properties:
+            statusCode:
+              type: integer
+            error:
+              type: object
+              properties:
+                request:
+                  type: object
+                  properties:
+                    method:
+                      type: string
+                    url:
+                      type: string
+                    body:
+                      type: object
+                    query:
+                      type: object
+                name:
+                  type: string
+                url:
+                  type: string
+                details:
+                  type: array
+        - $ref: "#/components/schemas/ApiResponse"
+
+    DataQueryXAxis:
+      type: object
+      required:
+        - field
+        - values
+      properties:
+        field:
+          type: string
+          description: "The field name for the x-axis (always 'time')"
+        values:
+          type: array
+          description: "Array of ISO 8601 timestamp strings"
+          items:
+            type: string
+
+    DeviceDataQueryRow:
+      type: object
+      required:
+        - id
+        - name
+        - units
+        - statistics
+      properties:
+        id:
+          type: integer
+          description: "The sensor_id or output_id"
+        name:
+          type: string
+          description: "The metric name (sensors) or output name"
+        units:
+          type: string
+          description: "The display units for this data series"
+        statistics:
+          type: object
+          properties:
+            min:
+              type: array
+              items:
+                type: number
+                nullable: true
+            max:
+              type: array
+              items:
+                type: number
+                nullable: true
+            avg:
+              type: array
+              items:
+                type: number
+                nullable: true
+            count:
+              type: array
+              items:
+                type: number
+                nullable: true
+            sum:
+              type: array
+              items:
+                type: number
+                nullable: true
+            stddev:
+              type: array
+              items:
+                type: number
+                nullable: true
+            percentile:
+              type: array
+              items:
+                type: number
+                nullable: true
+            first:
+              type: array
+              items:
+                type: number
+                nullable: true
+            last:
+              type: array
+              items:
+                type: number
+                nullable: true
+
+    SupportedModels:
+      description: >
+        A Record of supported device models, mapped to a presentable label.
+      type: object
+      properties:
+        type:
+          type: string
+
+    AvailableDevice:
+      description: >
+        A discovered or static device option that may be selected when creating or updating a
+        sensor or output.
+      type: object
+      required:
+        - address
+        - pins
+        - subcontrollerId
+        - externalId
+      properties:
+        alias:
+          nullable: true
+          type: string
+          example: Plug 1
+        address:
+          type: string
+          example: 0x40
+        pins:
+          nullable: true
+          type: array
+          items:
+            type: string
+          example:
+            - "0"
+            - "1"
+        subcontrollerId:
+          nullable: true
+          type: integer
+          example: 1
+        externalId:
+          nullable: true
+          type: string
+          example: 8006C5CA540AABD8165111F62C70CFD3236B0B3703
+
+    AvailableDevices:
+      description: >
+        A list of available device options.
+      type: array
+      items:
+        $ref: "#/components/schemas/AvailableDevice"
+  headers:
+    XRequestId:
+      description: >
+        The request's trace ID when the server exports telemetry, so the request can be looked up
+        in tracing. Otherwise a random UUID. Matches the requestId in the body when the response
+        has one.
+      schema:
+        type: string
+        example: "4bf92f3577b34da6a3ce929d0e0e4736"

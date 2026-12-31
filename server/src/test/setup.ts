@@ -77,7 +77,7 @@ after(async () => {
 after("responses match the OpenAPI spec", () => {
   if (responseMismatches.size > 0) {
     throw new Error(
-      `Responses differ from openapi_v2.yaml:\n${[...responseMismatches].sort().join("\n")}`,
+      `Responses differ from the spec in api_spec:\n${[...responseMismatches].sort().join("\n")}`,
     );
   }
 });

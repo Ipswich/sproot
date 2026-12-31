@@ -34,7 +34,7 @@ import notificationStatusRouter from "./notifications/NotificationStatusRouter";
 import notificationEpisodeRouter from "./notifications/NotificationEpisodeRouter";
 import notificationDeliveryRouter from "./notifications/NotificationDeliveryRouter";
 
-const spec_path = "../api_spec/openapi_v2.yaml";
+const spec_path = "../api_spec/dist/openapi_v2.yaml";
 
 const openapi_v2_doc = loadYaml(readFileSync(spec_path, "utf8")) as JsonObject;
 const swaggerUiOptions = {
