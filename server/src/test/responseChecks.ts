@@ -1,7 +1,7 @@
 import express, { Express } from "express";
 import * as OpenApiValidator from "express-openapi-validator";
 
-const API_SPEC = "../api_spec/openapi_v2.yaml";
+const API_SPEC = "../api_spec/dist/openapi_v2.yaml";
 
 /**
  * Wraps the app so that every JSON response a test receives is compared with the OpenAPI spec.

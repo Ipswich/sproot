@@ -1,0 +1,1309 @@
+paths:
+  /api/v2/authenticate/session:
+    get:
+      tags:
+        - "Authentication"
+      summary: Get the current session.
+      description: >
+        Tells whether authentication is enabled and which user is logged in. It answers without a session, with a null
+        user.
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            $ref: "#/components/schemas/AuthenticationSession"
+        503:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Service unavailable"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 503
+                      error:
+                        properties:
+                          name:
+                            example: "Service Unavailable"
+                          url:
+                            example: "/api/v2/authenticate/session"
+                          details:
+                            example:
+                              - "Database error."
+
+  /api/v2/authenticate/token:
+    post:
+      tags:
+        - "Authentication"
+      summary: Log in and get a bearer token.
+      description: >
+        Starts a session and returns its token, to be sent in an `Authorization: Bearer` header. This is intended for
+        scripts. The token stops working at `expiresAt`, or when it is logged out.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - password
+              properties:
+                username:
+                  type: string
+                  description: "Can be left out while there is only one user."
+                  example: "username"
+                password:
+                  type: string
+                  example: "password"
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            type: object
+                            properties:
+                              token:
+                                type: string
+                                example: "x5cXo1RkMWlV0m3mJ0iZ2mJXo3b9QmT8kq1n5yq0a7E"
+                              expiresAt:
+                                type: string
+                                format: date-time
+        400:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Bad request"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 400
+                      error:
+                        properties:
+                          name:
+                            example: "Bad Request"
+                          url:
+                            example: "/api/v2/authenticate/token"
+                          details:
+                            example:
+                              - "Missing username"
+                              - "Missing password"
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 401
+                      error:
+                        properties:
+                          name:
+                            example: "Unauthorized"
+                          url:
+                            example: "/api/v2/authenticate/token"
+                          details:
+                            example:
+                              - "Invalid username or password."
+        429:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+            Retry-After:
+              description: "Seconds until another login attempt is allowed."
+              schema:
+                type: integer
+          description: "Too many login attempts from this address"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 429
+                      error:
+                        properties:
+                          name:
+                            example: "Too Many Requests"
+                          url:
+                            example: "/api/v2/authenticate/token"
+                          details:
+                            example:
+                              - "Too many login attempts. Try again in 5 minutes."
+        501:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Not Implemented"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 501
+                      error:
+                        properties:
+                          name:
+                            example: "Not Implemented"
+                          url:
+                            example: "/api/v2/authenticate/token"
+                          details:
+                            example:
+                              - "Authentication is not enabled."
+        503:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Service unavailable"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 503
+                      error:
+                        properties:
+                          name:
+                            example: "Service Unavailable"
+                          url:
+                            example: "/api/v2/authenticate/token"
+                          details:
+                            example:
+                              - "Database error."
+
+  /api/v2/authenticate/login:
+    post:
+      tags:
+        - "Authentication"
+      summary: Log in and get a session cookie.
+      description: >
+        Starts a session and sets its token as an HttpOnly cookie. This is intended for browsers. The session is extended
+        while it is in use. Requests that change something and use the cookie must also send an `X-Sproot-Request` header
+        with any value, and get a 403 without it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - password
+              properties:
+                username:
+                  type: string
+                  description: "Can be left out while there is only one user."
+                  example: "username"
+                password:
+                  type: string
+                  example: "password"
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+            Set-Cookie:
+              description: "The cookie is named `sproot_session` over plain HTTP."
+              schema:
+                type: string
+                example: "__Host-sproot_session=x5cXo1RkMWlV0m3mJ0iZ2mJXo3b9QmT8kq1n5yq0a7E; Path=/; Expires=Mon, 01 Jan 2024 00:00:00 GMT; HttpOnly; Secure; SameSite=Strict"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            type: object
+                            properties:
+                              user:
+                                $ref: "#/components/schemas/User"
+        400:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Bad request"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 400
+                      error:
+                        properties:
+                          name:
+                            example: "Bad Request"
+                          url:
+                            example: "/api/v2/authenticate/login"
+                          details:
+                            example:
+                              - "Missing username"
+                              - "Missing password"
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 401
+                      error:
+                        properties:
+                          name:
+                            example: "Unauthorized"
+                          url:
+                            example: "/api/v2/authenticate/login"
+                          details:
+                            example:
+                              - "Invalid username or password."
+        429:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+            Retry-After:
+              description: "Seconds until another login attempt is allowed."
+              schema:
+                type: integer
+          description: "Too many login attempts from this address"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 429
+                      error:
+                        properties:
+                          name:
+                            example: "Too Many Requests"
+                          url:
+                            example: "/api/v2/authenticate/login"
+                          details:
+                            example:
+                              - "Too many login attempts. Try again in 5 minutes."
+        501:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Not Implemented"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 501
+                      error:
+                        properties:
+                          name:
+                            example: "Not Implemented"
+                          url:
+                            example: "/api/v2/authenticate/login"
+                          details:
+                            example:
+                              - "Authentication is not enabled."
+        503:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Service unavailable"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 503
+                      error:
+                        properties:
+                          name:
+                            example: "Service Unavailable"
+                          url:
+                            example: "/api/v2/authenticate/login"
+                          details:
+                            example:
+                              - "Database error."
+
+  /api/v2/authenticate/logout:
+    post:
+      tags:
+        - "Authentication"
+      summary: Log out.
+      description: >
+        Ends the session of the cookie or bearer token and clears the cookie. It also succeeds without a session.
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            type: object
+                            properties:
+                              loggedOut:
+                                type: boolean
+                                example: true
+        503:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Service unavailable"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 503
+                      error:
+                        properties:
+                          name:
+                            example: "Service Unavailable"
+                          url:
+                            example: "/api/v2/authenticate/logout"
+                          details:
+                            example:
+                              - "Database error."
+
+  /api/v2/users:
+    get:
+      x-minimum-role: admin
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Users"
+      summary: Get all users.
+      description: >
+        Returns all users in order of username.
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            type: array
+                            items:
+                              $ref: "#/components/schemas/User"
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 401
+                      error:
+                        properties:
+                          name:
+                            example: "Unauthorized"
+                          url:
+                            example: "/api/v2/users"
+                          details:
+                            example:
+                              - "Not logged in."
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+        501:
+          $ref: "#/components/responses/AuthenticationDisabled"
+        503:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Service unavailable"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 503
+                      error:
+                        properties:
+                          name:
+                            example: "Service Unavailable"
+                          url:
+                            example: "/api/v2/users"
+                          details:
+                            example:
+                              - "Failed to retrieve users: Database connection failed."
+    post:
+      x-minimum-role: admin
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Users"
+      summary: Add a user.
+      description: >
+        Adds a user.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - username
+                - password
+                - role
+              properties:
+                username:
+                  type: string
+                  description: "1 to 32 characters. Case is ignored when logging in."
+                  example: "username"
+                password:
+                  type: string
+                  description: "At least 8 characters and at most 72 bytes."
+                  example: "correct horse"
+                email:
+                  type: string
+                  nullable: true
+                  example: "username@example.com"
+                role:
+                  type: string
+                  enum: ["viewer", "operator", "admin"]
+      responses:
+        201:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 201
+                      content:
+                        properties:
+                          data:
+                            $ref: "#/components/schemas/User"
+        400:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Bad request"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 400
+                      error:
+                        properties:
+                          name:
+                            example: "Bad Request"
+                          url:
+                            example: "/api/v2/users"
+                          details:
+                            example:
+                              - "Missing required field: username"
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 401
+                      error:
+                        properties:
+                          name:
+                            example: "Unauthorized"
+                          url:
+                            example: "/api/v2/users"
+                          details:
+                            example:
+                              - "Not logged in."
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+        409:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Conflict"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 409
+                      error:
+                        properties:
+                          name:
+                            example: "Conflict"
+                          url:
+                            example: "/api/v2/users"
+                          details:
+                            example:
+                              - "The username username is already in use."
+        501:
+          $ref: "#/components/responses/AuthenticationDisabled"
+        503:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Service unavailable"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 503
+                      error:
+                        properties:
+                          name:
+                            example: "Service Unavailable"
+                          url:
+                            example: "/api/v2/users"
+                          details:
+                            example:
+                              - "Failed to add user: Database connection failed."
+
+  /api/v2/users/{userId}:
+    get:
+      x-minimum-role: admin
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Users"
+      summary: Get a user.
+      description: >
+        Returns one user.
+      parameters:
+        - in: path
+          name: userId
+          required: true
+          description: "User Id"
+          schema:
+            type: string
+          example: "1"
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            $ref: "#/components/schemas/User"
+        400:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Bad request"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 400
+                      error:
+                        properties:
+                          name:
+                            example: "Bad Request"
+                          url:
+                            example: "/api/v2/users/1"
+                          details:
+                            example:
+                              - "Invalid user Id."
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 401
+                      error:
+                        properties:
+                          name:
+                            example: "Unauthorized"
+                          url:
+                            example: "/api/v2/users/1"
+                          details:
+                            example:
+                              - "Not logged in."
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+        404:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Not found"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 404
+                      error:
+                        properties:
+                          name:
+                            example: "Not Found"
+                          url:
+                            example: "/api/v2/users/1"
+                          details:
+                            example:
+                              - "User with Id 1 not found."
+        501:
+          $ref: "#/components/responses/AuthenticationDisabled"
+        503:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Service unavailable"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 503
+                      error:
+                        properties:
+                          name:
+                            example: "Service Unavailable"
+                          url:
+                            example: "/api/v2/users/1"
+                          details:
+                            example:
+                              - "Failed to retrieve user: Database connection failed."
+    patch:
+      x-minimum-role: admin
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Users"
+      summary: Update a user.
+      description: >
+        Changes only the fields provided. A new password logs the user out everywhere, except in the session that made the request. A new role applies from the next request. The last admin cannot be given another role.
+      parameters:
+        - in: path
+          name: userId
+          required: true
+          description: "User Id"
+          schema:
+            type: string
+          example: "1"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                username:
+                  type: string
+                  description: "1 to 32 characters. Case is ignored when logging in."
+                  example: "username"
+                password:
+                  type: string
+                  description: "At least 8 characters and at most 72 bytes."
+                  example: "correct horse"
+                email:
+                  type: string
+                  nullable: true
+                  example: "username@example.com"
+                role:
+                  type: string
+                  enum: ["viewer", "operator", "admin"]
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            $ref: "#/components/schemas/User"
+        400:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Bad request"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 400
+                      error:
+                        properties:
+                          name:
+                            example: "Bad Request"
+                          url:
+                            example: "/api/v2/users/1"
+                          details:
+                            example:
+                              - "role must be one of viewer, operator, admin"
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 401
+                      error:
+                        properties:
+                          name:
+                            example: "Unauthorized"
+                          url:
+                            example: "/api/v2/users/1"
+                          details:
+                            example:
+                              - "Not logged in."
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+        404:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Not found"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 404
+                      error:
+                        properties:
+                          name:
+                            example: "Not Found"
+                          url:
+                            example: "/api/v2/users/1"
+                          details:
+                            example:
+                              - "User with Id 1 not found."
+        409:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Conflict"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 409
+                      error:
+                        properties:
+                          name:
+                            example: "Conflict"
+                          url:
+                            example: "/api/v2/users/1"
+                          details:
+                            example:
+                              - "At least one admin is required."
+        501:
+          $ref: "#/components/responses/AuthenticationDisabled"
+        503:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Service unavailable"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 503
+                      error:
+                        properties:
+                          name:
+                            example: "Service Unavailable"
+                          url:
+                            example: "/api/v2/users/1"
+                          details:
+                            example:
+                              - "Failed to update user: Database connection failed."
+    delete:
+      x-minimum-role: admin
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Users"
+      summary: Delete a user.
+      description: >
+        Deletes a user and ends their sessions. The last admin cannot be deleted.
+      parameters:
+        - in: path
+          name: userId
+          required: true
+          description: "User Id"
+          schema:
+            type: string
+          example: "1"
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            type: string
+                            example: "User with Id 1 successfully deleted."
+        400:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Bad request"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 400
+                      error:
+                        properties:
+                          name:
+                            example: "Bad Request"
+                          url:
+                            example: "/api/v2/users/1"
+                          details:
+                            example:
+                              - "Invalid user Id."
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 401
+                      error:
+                        properties:
+                          name:
+                            example: "Unauthorized"
+                          url:
+                            example: "/api/v2/users/1"
+                          details:
+                            example:
+                              - "Not logged in."
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+        404:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Not found"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 404
+                      error:
+                        properties:
+                          name:
+                            example: "Not Found"
+                          url:
+                            example: "/api/v2/users/1"
+                          details:
+                            example:
+                              - "User with Id 1 not found."
+        409:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Conflict"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 409
+                      error:
+                        properties:
+                          name:
+                            example: "Conflict"
+                          url:
+                            example: "/api/v2/users/1"
+                          details:
+                            example:
+                              - "At least one admin is required."
+        501:
+          $ref: "#/components/responses/AuthenticationDisabled"
+        503:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Service unavailable"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 503
+                      error:
+                        properties:
+                          name:
+                            example: "Service Unavailable"
+                          url:
+                            example: "/api/v2/users/1"
+                          details:
+                            example:
+                              - "Failed to delete user: Database connection failed."
+
+  /api/v2/users/me/password:
+    put:
+      x-minimum-role: viewer
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Users"
+      summary: Change your own password.
+      description: >
+        Changes the password of the logged-in user, and logs them out everywhere else.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - currentPassword
+                - newPassword
+              properties:
+                currentPassword:
+                  type: string
+                newPassword:
+                  type: string
+                  description: "At least 8 characters and at most 72 bytes."
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            type: string
+                            example: "Password changed."
+        400:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Bad request"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 400
+                      error:
+                        properties:
+                          name:
+                            example: "Bad Request"
+                          url:
+                            example: "/api/v2/users/me/password"
+                          details:
+                            example:
+                              - "The current password is wrong."
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 401
+                      error:
+                        properties:
+                          name:
+                            example: "Unauthorized"
+                          url:
+                            example: "/api/v2/users/me/password"
+                          details:
+                            example:
+                              - "Not logged in."
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+        429:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+            Retry-After:
+              description: "Seconds until another attempt is allowed."
+              schema:
+                type: integer
+          description: "Too many wrong passwords"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 429
+                      error:
+                        properties:
+                          name:
+                            example: "Too Many Requests"
+                          url:
+                            example: "/api/v2/users/me/password"
+                          details:
+                            example:
+                              - "Too many attempts. Try again in 5 minutes."
+        501:
+          $ref: "#/components/responses/AuthenticationDisabled"
+        503:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Service unavailable"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 503
+                      error:
+                        properties:
+                          name:
+                            example: "Service Unavailable"
+                          url:
+                            example: "/api/v2/users/me/password"
+                          details:
+                            example:
+                              - "Failed to change password: Database connection failed."
+
+components:
+  responses:
+    AuthenticationDisabled:
+      description: "Not available while authentication is off."
+      headers:
+        X-Request-Id:
+          $ref: "common.yaml#/components/headers/XRequestId"
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: "common.yaml#/components/schemas/ErrorResponse"
+              - properties:
+                  statusCode:
+                    example: 501
+                  error:
+                    properties:
+                      name:
+                        example: "Not Implemented"
+                      details:
+                        example:
+                          - "Authentication is not enabled."
+  schemas:
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        username:
+          type: string
+          example: "username"
+        email:
+          type: string
+          nullable: true
+          example: "username@example.com"
+        role:
+          type: string
+          enum: ["viewer", "operator", "admin"]
+
+    AuthenticationSession:
+      type: object
+      properties:
+        authenticationEnabled:
+          type: boolean
+          example: true
+        user:
+          oneOf:
+            - $ref: "#/components/schemas/User"
+            - $ref: "common.yaml#/components/schemas/NullValue"
+        passwordOnly:
+          type: boolean
+          description: "True when nobody is logged in and there is only one user, who can log in without a username."
+          example: false

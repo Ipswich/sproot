@@ -9,7 +9,9 @@ The Express API, automations and hardware integration. The values and rules in t
 
 ## API changes
 
-- Update `api_spec/openapi_v2.yaml` in the same change as the route. The integration tests fail when a JSON response differs from it.
+- Update the spec in `api_spec/` in the same change as the route. Each domain has a file with its paths and schemas, and `common.yaml` has what several domains use. A new path also needs a line in `openapi_v2.yaml`.
+- The server and its tests read the bundled spec in `api_spec/dist`. `npm run build:spec` rebuilds it, as do `npm run build` and the test scripts.
+- The integration tests fail when a JSON response differs from the spec.
 - Every route needs a minimum role. `ApiRootV2.ts` sets it per router, and single routes add `requireRole`. Repeat it in the spec as `x-minimum-role`; `ApiRootV2.spec.ts` fails when the two differ.
 - A route that holds its response open, such as a stream, also uses `endStreamWithSession`.
 

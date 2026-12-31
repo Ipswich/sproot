@@ -1,0 +1,1086 @@
+paths:
+  /api/v2/sensors:
+    get:
+      x-minimum-role: viewer
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Sensors"
+      summary: Get all sensors.
+      description: >
+        Returns a list of all sensors. This includes basic information about each sensor, such as
+        name, model, and address. Also contains the last reading and time of the last reading.
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            items:
+                              $ref: "#/components/schemas/SensorBase"
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 401
+                      error:
+                        properties:
+                          name:
+                            example: "Unauthorized"
+                          url:
+                            example: "/api/v2/sensors"
+                          details:
+                            items:
+                              example: "Not logged in."
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+    post:
+      x-minimum-role: admin
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Sensors"
+      summary: Add a new sensor.
+      description: >
+        Adds a new sensor to the service, and regenerates the list of sensors. Returns the information
+        used to create the sensor.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SDBSensor"
+      responses:
+        201:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Sensor created"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 201
+                      content:
+                        properties:
+                          data:
+                            $ref: "#/components/schemas/SDBSensor"
+        400:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Bad request"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 400
+                      error:
+                        properties:
+                          name:
+                            example: "Bad Request"
+                          url:
+                            example: "/api/v2/sensors"
+                          details:
+                            example:
+                              - "Missing required field: name"
+                              - "Missing required field: model"
+                              - "Missing required field: address"
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 401
+                      error:
+                        properties:
+                          name:
+                            example: "Unauthorized"
+                          url:
+                            example: "/api/v2/sensors"
+                          details:
+                            items:
+                              example: "Not logged in."
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+        503:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Service unavailable"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 503
+                      error:
+                        properties:
+                          name:
+                            example: "Service Unavailable"
+                          url:
+                            example: "/api/v2/sensors"
+                          details:
+                            items:
+                              example:
+                                - "Failed to add sensor to database."
+                                - "Database connection failed."
+
+  /api/v2/sensors/{sensorId}:
+    get:
+      x-minimum-role: viewer
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Sensors"
+      summary: Get a sensor by Id.
+      description: >
+        Returns data for the given sensor. This includes basic information, such as name, model, 
+        and address. Also contains the last reading and time of the last reading.
+      parameters:
+        - in: path
+          name: sensorId
+          required: true
+          description: "sensor Id"
+          schema:
+            type: string
+          example: "1"
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            items:
+                              $ref: "#/components/schemas/SensorBase"
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 401
+                      error:
+                        properties:
+                          name:
+                            example: "Unauthorized"
+                          url:
+                            example: "/api/v2/sensors/1"
+                          details:
+                            items:
+                              example: "Not logged in."
+
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+        404:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Sensor not found"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 404
+                      error:
+                        properties:
+                          name:
+                            example: "Not Found"
+                          url:
+                            example: "/api/v2/sensors/-1"
+                          details:
+                            items:
+                              example: "Sensor with ID -1 not found."
+    patch:
+      x-minimum-role: admin
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Sensors"
+      summary: Update a sensor by Id.
+      description: >
+        Updates a sensor with the given ID. This operation changes only the fields provided.
+      parameters:
+        - in: path
+          name: sensorId
+          required: true
+          description: "sensor Id"
+          schema:
+            type: string
+          example: "1"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  example: "Windowsill"
+                model:
+                  type: string
+                  example: "BME280"
+                subcontrollerId:
+                  description: "The host's id. An ESP32 model requires one, and it is cleared for any other model."
+                  nullable: true
+                  type: number
+                  example: 1
+                address:
+                  type: string
+                  example: "0x76"
+                pin:
+                  description: "The device's pin. A model read from one pin requires it, and it is cleared for any other model."
+                  nullable: true
+                  type: string
+                  example: "0"
+                color:
+                  type: string
+                  example: "#ff0000"
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Sensor updated"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            $ref: "#/components/schemas/SDBSensor"
+        400:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Bad request"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 400
+                      error:
+                        properties:
+                          name:
+                            example: "Bad Request"
+                          url:
+                            example: "/api/v2/sensors/string"
+                          details:
+                            example:
+                              - Invalid or missing sensor Id.
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 401
+                      error:
+                        properties:
+                          name:
+                            example: "Unauthorized"
+                          url:
+                            example: "/api/v2/sensors/1"
+                          details:
+                            items:
+                              example: "Not logged in."
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+        404:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Not Found"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 404
+                      error:
+                        properties:
+                          name:
+                            example: "Not Found"
+                          url:
+                            example: "/api/v2/sensors/-1"
+                          details:
+                            items:
+                              example: "Sensor with ID -1 not found."
+        503:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Service unavailable"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 503
+                      error:
+                        properties:
+                          name:
+                            example: "Service Unavailable"
+                          url:
+                            example: "/api/v2/sensors/1"
+                          details:
+                            items:
+                              example:
+                                - "Failed to update sensor in database."
+                                - "Database connection failed."
+    delete:
+      x-minimum-role: admin
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Sensors"
+      summary: Delete a sensor by Id.
+      description: >
+        Deletes a sensor with the given ID. This operation is permanent and cannot be undone.
+      parameters:
+        - in: path
+          name: sensorId
+          required: true
+          description: "sensor Id"
+          schema:
+            type: string
+          example: "1"
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Sensor deleted"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            example: "Sensor sucessfully deleted."
+
+        400:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Bad request"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 400
+                      error:
+                        properties:
+                          name:
+                            example: "Bad Request"
+                          url:
+                            example: "/api/v2/sensors/string"
+                          details:
+                            example:
+                              - Invalid or missing sensor Id.
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 401
+                      error:
+                        properties:
+                          name:
+                            example: "Unauthorized"
+                          url:
+                            example: "/api/v2/sensors/1"
+                          details:
+                            items:
+                              example: "Not logged in."
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+        404:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Not Found"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 404
+                      error:
+                        properties:
+                          name:
+                            example: "Not Found"
+                          url:
+                            example: "/api/v2/sensors/-1"
+                          details:
+                            items:
+                              example: "Sensor with ID -1 not found."
+        503:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Service unavailable"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 503
+                      error:
+                        properties:
+                          name:
+                            example: "Service Unavailable"
+                          url:
+                            example: "/api/v2/sensors/1"
+                          details:
+                            items:
+                              example:
+                                - "Failed to delete sensor from database."
+                                - "Database connection failed."
+
+  /api/v2/sensors/{id}/data:
+    get:
+      x-minimum-role: viewer
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Sensors"
+      summary: Query historical sensor data.
+      description: >
+        Returns historical sensor data with optional downsampling and aggregation. Uses TimescaleDB
+        continuous aggregates for known intervals (5m, 1h, 1d). Other intervals compute on-the-fly
+        from the raw hypertable. Supports cursor-based pagination for large datasets.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+          description: "Sensor ID to query"
+        - name: timeRange.start
+          in: query
+          required: true
+          schema:
+            type: string
+          description: >
+            Start of time range (ISO 8601). A date and time without an offset is in the server's time zone, and a
+            date alone is in UTC.
+        - name: timeRange.end
+          in: query
+          required: true
+          schema:
+            type: string
+          description: >
+            End of time range (ISO 8601). A date and time without an offset is in the server's time zone, and a
+            date alone is in UTC.
+        - name: downsample
+          in: query
+          schema:
+            type: string
+          description: "Downsample interval (e.g. '5m', '1h', '1d', '15 minutes')"
+        - name: cursor
+          in: query
+          schema:
+            type: string
+          description: "Base64-encoded ISO 8601 timestamp for pagination"
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 10000
+            default: 500
+          description: "Maximum number of data points"
+        - name: readingTypes
+          in: query
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              type: string
+          description: >
+            Reading type (metric name) to return. A response holds one reading type, so a query that
+            matches more than one returns 400. Required for sensors that record several.
+        - name: aggregates
+          in: query
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              type: string
+              enum:
+                - "min"
+                - "max"
+                - "avg"
+                - "count"
+                - "sum"
+                - "stddev"
+                - "percentile"
+                - "first"
+                - "last"
+          description: "Aggregate functions to compute"
+        - name: percentile
+          in: query
+          schema:
+            type: number
+            minimum: 0
+            maximum: 1
+          description: "Percentile value for percentile aggregate (0-1)"
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ApiResponse"
+                  - type: object
+                    required:
+                      - content
+                    properties:
+                      statusCode:
+                        type: integer
+                        example: 200
+                      content:
+                        $ref: "#/components/schemas/SensorDataQueryResponse"
+        400:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Bad request"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 400
+                      error:
+                        properties:
+                          name:
+                            example: "Validation Error"
+                          url:
+                            example: "/api/v2/sensors/1/data"
+                          details:
+                            items:
+                              example:
+                                - "timeRange.start is required and must be a string"
+                                - "downsample must be a valid, positive interval"
+                                - "readingTypes must select a single reading type"
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+        404:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Sensor not found"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 404
+                      error:
+                        properties:
+                          name:
+                            example: "Not Found"
+                          url:
+                            example: "/api/v2/sensors/1/data"
+                          details:
+                            items:
+                              example: "Sensor with ID 1 not found."
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 401
+                      error:
+                        properties:
+                          name:
+                            example: "Unauthorized"
+                          url:
+                            example: "/api/v2/sensors/1/data"
+                          details:
+                            items:
+                              example: "Not logged in."
+        500:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Internal server error"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 500
+                      error:
+                        properties:
+                          name:
+                            example: "Internal Server Error"
+                          url:
+                            example: "/api/v2/sensors/1/data"
+                          details:
+                            items:
+                              example: "Failed to query sensor data: database error"
+
+  /api/v2/sensors/supported-models:
+    get:
+      x-minimum-role: viewer
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Sensors"
+      summary: Get supported models.
+      description: >
+        Returns a list of supported sensor models, with the key as the actual model type and the value as the display type.
+        Pass the key to the server where appropriate.
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            allOf:
+                              - $ref: "common.yaml#/components/schemas/SupportedModels"
+                            example:
+                              object:
+                                DS18B20: "DS18B20"
+                                BME280: "BME280"
+                                ADS1115: "ADS1115"
+                                CAPACITIVE_MOISTURE_SENSOR: "Capacitive Moisture Sensor"
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 401
+                      error:
+                        properties:
+                          name:
+                            example: "Unauthorized"
+                          url:
+                            example: "/api/v2/sensors/supported-models"
+                          details:
+                            items:
+                              example: "Not logged in."
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+
+  /api/v2/sensors/available-devices/{model}:
+    get:
+      x-minimum-role: admin
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Sensors"
+      summary: Get device options for a given sensor model.
+      description: >
+        Gets device options for a given sensor model. Returns all discovered or static options for
+        the model, and can optionally filter out options already in use. For multi-pin devices,
+        each item includes the remaining available pins for that address.
+      parameters:
+        - in: path
+          name: model
+          required: true
+          description: "Sensor model"
+          schema:
+            type: string
+          example: "DS18B20"
+        - in: query
+          name: address
+          required: false
+          description: Limit results to a specific device address.
+          schema:
+            type: string
+          example: "0x76"
+        - in: query
+          name: filterUsed
+          required: false
+          description: Whether to filter out already-used addresses or pins. Defaults to true.
+          schema:
+            type: boolean
+          example: false
+        - in: query
+          name: subcontrollerId
+          required: false
+          description: Limit results to a specific subcontroller for ESP32-backed models.
+          schema:
+            type: integer
+          example: 1
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            allOf:
+                              - $ref: "common.yaml#/components/schemas/AvailableDevices"
+        400:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Bad request"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 400
+                      error:
+                        properties:
+                          name:
+                            example: "Bad Request"
+                          url:
+                            example: "/api/v2/sensors/available-devices"
+                          details:
+                            example:
+                              - Model unsupported not recognized.
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 401
+                      error:
+                        properties:
+                          name:
+                            example: "Unauthorized"
+                          url:
+                            example: "/api/v2/sensors/available-devices"
+                          details:
+                            items:
+                              example: "Not logged in."
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+
+  /api/v2/sensors/reading-types:
+    get:
+      x-minimum-role: viewer
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Sensors"
+      summary: Get active reading types and their units.
+      description: >
+        Returns a list of active sensor reading types and their units. These are the ones currently 
+        in use by the system.
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            type: object
+                            allOf:
+                              - $ref: "#/components/schemas/ReadingTypes"
+                            properties:
+                              temperature:
+                                type: string
+                              humidity:
+                                type: string
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 401
+                      error:
+                        properties:
+                          name:
+                            example: "Unauthorized"
+                          url:
+                            example: "/api/v2/sensors/reading-types"
+                          details:
+                            items:
+                              example: "Not logged in."
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+
+components:
+  schemas:
+    SensorDataQueryResponse:
+      type: object
+      required:
+        - xAxis
+        - data
+      properties:
+        xAxis:
+          $ref: "common.yaml#/components/schemas/DataQueryXAxis"
+        data:
+          oneOf:
+            - $ref: "common.yaml#/components/schemas/DeviceDataQueryRow"
+            - $ref: "common.yaml#/components/schemas/NullValue"
+        nextCursor:
+          type: string
+          description: "base64-encoded ISO 8601 timestamp for next page"
+
+    SDBSensor:
+      description: >
+        A sensor object that is stored in the database. Contains all the information needed to 
+        create a sensor, including name, model, address, and, color.
+      type: object
+      required:
+        - "name"
+        - "model"
+        - "address"
+        - "color"
+      properties:
+        name:
+          type: string
+          example: "Windowsill"
+        model:
+          type: string
+          example: "DS18B20"
+        subcontrollerId:
+          nullable: true
+          type: number
+          example: 1
+        address:
+          type: string
+          example: "28-00000"
+        deviceZoneId:
+          description: >
+            The device zone's id, or null for no zone. Requests may also send the id as a string of
+            digits, or an empty string for no zone.
+          anyOf:
+            - type: integer
+              minimum: 1
+              nullable: true
+            - type: string
+              pattern: "^\\d*$"
+          example: 1
+        color:
+          type: string
+          example: "#ff0000"
+        pin:
+          nullable: true
+          type: string
+          example: "0"
+        lowCalibrationPoint:
+          nullable: true
+          type: number
+          example: 0
+        highCalibrationPoint:
+          nullable: true
+          type: number
+          example: 100
+
+    SensorBase:
+      description: >
+        A basic sensor object that is returned by the API. This expands upon SDBSensor, including the
+        last reading, last reading time, and units. This maps to what the app keeps in memory.
+      allOf:
+        - $ref: "#/components/schemas/SDBSensor"
+        - type: object
+          required:
+            - "id"
+            - "name"
+            - "color"
+            - "model"
+            - "address"
+            - "lastReading"
+            - "lastReadingTime"
+            - "units"
+          properties:
+            id:
+              type: number
+              example: 1
+            lastReading:
+              type: object
+              properties:
+                temperature:
+                  type: string
+                  example: "23.5"
+            lastReadingTime:
+              type: string
+              format: date-time
+              nullable: true
+              example: "2021-01-01T00:00:00.000Z"
+            units:
+              type: object
+              properties:
+                temperature:
+                  type: string
+                  example: "C"
+
+    ReadingTypes:
+      description: >
+        An obejct of active sensor reading types and their units.
+      type: object

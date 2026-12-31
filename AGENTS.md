@@ -30,6 +30,7 @@ Neither is a place for:
 ## Traps
 
 - The server uses `common/dist`, while the client uses `common/src`. Rebuild `common` after changing it, or the server runs against the old code. `npm run build:server` and the server's test scripts do this.
+- `api_spec/dist` is built from the files in `api_spec/`. Change those, never the bundle.
 - Import shared code by module, as `@sproot/common/<path>`. There is no package index.
 - The project uses npm 12, but Node bundles an older one. npm 12 blocks dependency install scripts unless `allowScripts` in the root `package.json` lists them. Record a decision with `npm install-scripts approve --no-allow-scripts-pin <pkg>` or `npm install-scripts deny <pkg>`.
 - `docs/` is the public documentation site. Plans and specs go in `.plans/`, which is git-ignored.

@@ -1,0 +1,1415 @@
+paths:
+  /api/v2/outputs:
+    get:
+      x-minimum-role: viewer
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Outputs"
+      summary: Get all outputs.
+      description: >
+        Returns a list of all outputs. This includes basic information about each output, such as 
+        name, model, and address.
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            items:
+                              $ref: "#/components/schemas/OutputBase"
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 401
+                      error:
+                        properties:
+                          name:
+                            example: "Unauthorized"
+                          url:
+                            example: "/api/v2/outputs"
+                          details:
+                            items:
+                              example: "Not logged in."
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+    post:
+      x-minimum-role: admin
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Outputs"
+      summary: Add a new output.
+      description: >
+        Adds a new output to the service, and regenerates the list of outputs. Returns the information
+        used to create the output.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SDBOutput"
+      responses:
+        201:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Output created"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 201
+                      content:
+                        properties:
+                          data:
+                            $ref: "#/components/schemas/SDBOutput"
+        400:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Bad request"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 400
+                      error:
+                        properties:
+                          name:
+                            example: "Bad Request"
+                          url:
+                            example: "/api/v2/outputs"
+                          details:
+                            example:
+                              - "Missing required field: model"
+                              - "Missing required field: address"
+                              - "Missing required field: name"
+                              - "Missing required field: pin"
+                              - "Missing required field: isPwm"
+                              - "Missing required field: isInvertedPwm"
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 401
+                      error:
+                        properties:
+                          name:
+                            example: "Unauthorized"
+                          url:
+                            example: "/api/v2/outputs"
+                          details:
+                            example: "Not logged in."
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+        503:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Service unavailable"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 503
+                      error:
+                        properties:
+                          name:
+                            example: "Service Unavailable"
+                          url:
+                            example: "/api/v2/outputs"
+                          details:
+                            items:
+                              example:
+                                - "Failed to add output to database."
+                                - "Database connection failed."
+
+  /api/v2/outputs/{outputId}:
+    get:
+      x-minimum-role: viewer
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Outputs"
+      summary: Get an output by Id.
+      description: >
+        Returns data for the given output. This includes basic information, such as name, model, 
+        and address. Also contains the current state of the output.
+      parameters:
+        - in: path
+          name: outputId
+          required: true
+          description: "Output Id"
+          schema:
+            type: string
+          example: "1"
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            items:
+                              $ref: "#/components/schemas/OutputBase"
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 401
+                      error:
+                        properties:
+                          name:
+                            example: "Unauthorized"
+                          url:
+                            example: "/api/v2/outputs/1"
+                          details:
+                            items:
+                              example: "Not logged in."
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+        404:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Output not found"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 404
+                      error:
+                        properties:
+                          name:
+                            example: "Not Found"
+                          url:
+                            example: "/api/v2/outputs/-1"
+                          details:
+                            items:
+                              example: "Output with ID -1 not found."
+    patch:
+      x-minimum-role: admin
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Outputs"
+      summary: Update an output by Id.
+      description: >
+        Updates an output with the given ID. This operation changes only the fields provided.
+      parameters:
+        - in: path
+          name: outputId
+          required: true
+          description: "Output Id"
+          schema:
+            type: string
+          example: "1"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  example: "PCA9685"
+                model:
+                  type: string
+                  example: "PCA9685"
+                subcontrollerId:
+                  description: "The host's id. An ESP32 model requires one, and it is cleared for any other model."
+                  nullable: true
+                  type: number
+                  example: 1
+                address:
+                  type: string
+                  example: "0x40"
+                pin:
+                  type: string
+                  example: "0"
+                isPwm:
+                  type: boolean
+                  example: true
+                isInvertedPwm:
+                  type: boolean
+                  example: false
+                color:
+                  type: string
+                  example: "#ff0000"
+                failsafeValue:
+                  nullable: true
+                  type: integer
+                  minimum: 0
+                  maximum: 100
+                  example: 0
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Output updated"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            $ref: "#/components/schemas/SDBOutput"
+        400:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Bad request"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 400
+                      error:
+                        properties:
+                          name:
+                            example: "Bad Request"
+                          url:
+                            example: "/api/v2/outputs/string"
+                          details:
+                            example:
+                              - Invalid or missing output Id.
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 401
+                      error:
+                        properties:
+                          name:
+                            example: "Unauthorized"
+                          url:
+                            example: "/api/v2/outputs/1"
+                          details:
+                            items:
+                              example: "Not logged in."
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+        404:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Not Found"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 404
+                      error:
+                        properties:
+                          name:
+                            example: "Not Found"
+                          url:
+                            example: "/api/v2/outputs/-1"
+                          details:
+                            items:
+                              example: "Output with ID -1 not found."
+        503:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Service unavailable"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 503
+                      error:
+                        properties:
+                          name:
+                            example: "Service Unavailable"
+                          url:
+                            example: "/api/v2/outputs/1"
+                          details:
+                            items:
+                              example:
+                                - "Failed to update output in database."
+                                - "Database connection failed."
+    delete:
+      x-minimum-role: admin
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Outputs"
+      summary: Delete an output by Id.
+      description: >
+        Deletes an output with the given ID. This operation is permanent and cannot be undone.
+      parameters:
+        - in: path
+          name: outputId
+          required: true
+          description: "Output Id"
+          schema:
+            type: string
+          example: "1"
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Output deleted"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            example: "Output sucessfully deleted."
+        400:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Bad request"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 400
+                      error:
+                        properties:
+                          name:
+                            example: "Bad Request"
+                          url:
+                            example: "/api/v2/outputs/string"
+                          details:
+                            example:
+                              - Invalid or missing output Id.
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 401
+                      error:
+                        properties:
+                          name:
+                            example: "Unauthorized"
+                          url:
+                            example: "/api/v2/outputs/1"
+                          details:
+                            items:
+                              example: "Not logged in."
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+        404:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Not Found"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 404
+                      error:
+                        properties:
+                          name:
+                            example: "Not Found"
+                          url:
+                            example: "/api/v2/outputs/-1"
+                          details:
+                            items:
+                              example: "Output with ID -1 not found."
+        503:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Service unavailable"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 503
+                      error:
+                        properties:
+                          name:
+                            example: "Service Unavailable"
+                          url:
+                            example: "/api/v2/outputs/1"
+                          details:
+                            items:
+                              example:
+                                - "Failed to delete output from database."
+                                - "Database connection failed."
+
+  /api/v2/outputs/{id}/data:
+    get:
+      x-minimum-role: viewer
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Outputs"
+      summary: Query historical output data.
+      description: >
+        Returns historical output data with optional downsampling and aggregation. Uses TimescaleDB
+        continuous aggregates for known intervals (5m, 1h, 1d). Other intervals compute on-the-fly
+        from the raw hypertable. Supports cursor-based pagination for large datasets.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+          description: "Output ID to query"
+        - name: timeRange.start
+          in: query
+          required: true
+          schema:
+            type: string
+          description: >
+            Start of time range (ISO 8601). A date and time without an offset is in the server's time zone, and a
+            date alone is in UTC.
+        - name: timeRange.end
+          in: query
+          required: true
+          schema:
+            type: string
+          description: >
+            End of time range (ISO 8601). A date and time without an offset is in the server's time zone, and a
+            date alone is in UTC.
+        - name: downsample
+          in: query
+          schema:
+            type: string
+          description: "Downsample interval (e.g. '5m', '1h', '1d', '15 minutes')"
+        - name: cursor
+          in: query
+          schema:
+            type: string
+          description: "Base64-encoded ISO 8601 timestamp for pagination"
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 10000
+            default: 500
+          description: "Maximum number of data points"
+        - name: metric
+          in: query
+          schema:
+            type: string
+            enum:
+              - "value"
+              - "watts"
+              - "volts"
+              - "amps"
+              - "energy"
+            default: "value"
+          description: >
+            What to return: the output's state (value, in %), its power (watts, volts or amps), or the
+            energy it used (energy, in kWh). watts, volts and amps accept the aggregates min, max, avg
+            and count, where min and max are the extremes of one-minute averages. energy accepts only
+            sum, which is its default, and leaves out minutes without a reading. Buckets without a
+            reading are not returned.
+        - name: aggregates
+          in: query
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              type: string
+              enum:
+                - "min"
+                - "max"
+                - "avg"
+                - "count"
+                - "sum"
+                - "stddev"
+                - "percentile"
+                - "first"
+                - "last"
+          description: "Aggregate functions to compute"
+        - name: percentile
+          in: query
+          schema:
+            type: number
+            minimum: 0
+            maximum: 1
+          description: "Percentile value for percentile aggregate (0-1)"
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ApiResponse"
+                  - type: object
+                    required:
+                      - content
+                    properties:
+                      statusCode:
+                        type: integer
+                        example: 200
+                      content:
+                        $ref: "#/components/schemas/OutputDataQueryResponse"
+        400:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Bad request"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 400
+                      error:
+                        properties:
+                          name:
+                            example: "Validation Error"
+                          url:
+                            example: "/api/v2/outputs/1/data"
+                          details:
+                            items:
+                              example:
+                                - "timeRange.start is required and must be a string"
+                                - "downsample must be a valid, positive interval"
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+        404:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Output not found"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 404
+                      error:
+                        properties:
+                          name:
+                            example: "Not Found"
+                          url:
+                            example: "/api/v2/outputs/1/data"
+                          details:
+                            items:
+                              example: "Output with ID 1 not found."
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 401
+                      error:
+                        properties:
+                          name:
+                            example: "Unauthorized"
+                          url:
+                            example: "/api/v2/outputs/1/data"
+                          details:
+                            items:
+                              example: "Not logged in."
+        500:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Internal server error"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 500
+                      error:
+                        properties:
+                          name:
+                            example: "Internal Server Error"
+                          url:
+                            example: "/api/v2/outputs/1/data"
+                          details:
+                            items:
+                              example: "Failed to query output data: database error"
+
+  /api/v2/outputs/supported-models:
+    get:
+      x-minimum-role: viewer
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Outputs"
+      summary: Get supported models.
+      description: >
+        Returns a list of supported output models, with the key as the actual model type and the value as the display type.
+        Pass the key to the server where appropriate.
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            allOf:
+                              - $ref: "common.yaml#/components/schemas/SupportedModels"
+                            example:
+                              object:
+                                PCA9685: "PCA9685"
+                                TPLinkSmartPlug: "TPLink Smart Plug"
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 401
+                      error:
+                        properties:
+                          name:
+                            example: "Unauthorized"
+                          url:
+                            example: "/api/v2/outputs/supported-models"
+                          details:
+                            items:
+                              example: "Not logged in."
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+
+  /api/v2/outputs/available-devices/{model}:
+    get:
+      x-minimum-role: admin
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Outputs"
+      summary: Gets gets available devices for a given output model.
+      description: >
+        Gets device options for a given output model. Returns all discovered or static options for
+        the model, and can optionally filter out options already in use. For multi-pin devices,
+        each item includes the remaining available pins for that address.
+      parameters:
+        - in: path
+          name: model
+          required: true
+          description: "Output model"
+          schema:
+            type: string
+          example: "TPLINK_SMART_PLUG"
+        - in: query
+          name: address
+          required: false
+          description: Output address
+          schema:
+            type: string
+          example: "192.168.2.138"
+        - in: query
+          name: filterUsed
+          required: false
+          description: Whether to filter out already-used addresses or pins. Defaults to true.
+          schema:
+            type: boolean
+          example: false
+        - in: query
+          name: subcontrollerId
+          required: false
+          description: Limit results to a specific subcontroller for ESP32-backed models.
+          schema:
+            type: integer
+          example: 1
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            allOf:
+                              - $ref: "common.yaml#/components/schemas/AvailableDevices"
+        400:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Bad request"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 400
+                      error:
+                        properties:
+                          name:
+                            example: "Bad Request"
+                          url:
+                            example: "/api/v2/outputs/available-devices"
+                          details:
+                            example:
+                              - Model s300 not recognized.
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 401
+                      error:
+                        properties:
+                          name:
+                            example: "Unauthorized"
+                          url:
+                            example: "/api/v2/outputs/available-devices"
+                          details:
+                            items:
+                              example: "Not logged in."
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+
+  /api/v2/outputs/{outputId}/control-mode:
+    put:
+      x-minimum-role: operator
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Output State"
+      summary: Set control mode for an output.
+      description: >
+        Sets the control mode for the output with the given ID. This operation changes the control mode
+        for the output.
+      parameters:
+        - in: path
+          name: outputId
+          required: true
+          description: "Output Id"
+          schema:
+            type: string
+          example: "1"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                controlMode:
+                  type: string
+                  example: "manual"
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Control mode set"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            example:
+                              - "Control mode successfully updated."
+        400:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Bad request"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 400
+                      error:
+                        properties:
+                          name:
+                            example: "Bad Request"
+                          url:
+                            example: "/api/v2/outputs/string/control-mode"
+                          details:
+                            example:
+                              - Invalid or missing output Id.
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 401
+                      error:
+                        properties:
+                          name:
+                            example: "Unauthorized"
+                          url:
+                            example: "/api/v2/outputs/1/control-mode"
+                          details:
+                            items:
+                              example: "Not logged in."
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+        404:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Not Found"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 404
+                      error:
+                        properties:
+                          name:
+                            example: "Not Found"
+                          url:
+                            example: "/api/v2/outputs/-1/control-mode"
+                          details:
+                            items:
+                              example: "Output with ID -1 not found."
+
+  /api/v2/outputs/{outputId}/manual-state:
+    put:
+      x-minimum-role: operator
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      tags:
+        - "Output State"
+      summary: Set manual state for an output.
+      description: >
+        Sets the manual state for the output with the given ID.
+      parameters:
+        - in: path
+          name: outputId
+          required: true
+          description: "Output Id"
+          schema:
+            type: string
+          example: "1"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                value:
+                  type: number
+                  example: 50
+      responses:
+        200:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Manual state set"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/SuccessResponse"
+                  - properties:
+                      statusCode:
+                        example: 200
+                      content:
+                        properties:
+                          data:
+                            example:
+                              - "Manual state successfully updated."
+        400:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Bad request"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 400
+                      error:
+                        properties:
+                          name:
+                            example: "Bad Request"
+                          url:
+                            example: "/api/v2/outputs/string/manual-state"
+                          details:
+                            example:
+                              - Invalid or missing output Id.
+        401:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 401
+                      error:
+                        properties:
+                          name:
+                            example: "Unauthorized"
+                          url:
+                            example: "/api/v2/outputs/1/manual-state"
+                          details:
+                            items:
+                              example: "Not logged in."
+        403:
+          $ref: "common.yaml#/components/responses/Forbidden"
+        404:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Not Found"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
+                  - properties:
+                      statusCode:
+                        example: 404
+                      error:
+                        properties:
+                          name:
+                            example: "Not Found"
+                          url:
+                            example: "/api/v2/outputs/-1/manual-state"
+                          details:
+                            items:
+                              example: "Output with ID -1 not found."
+
+components:
+  schemas:
+    OutputDataQueryResponse:
+      type: object
+      required:
+        - xAxis
+        - data
+      properties:
+        xAxis:
+          $ref: "common.yaml#/components/schemas/DataQueryXAxis"
+        data:
+          oneOf:
+            - $ref: "common.yaml#/components/schemas/DeviceDataQueryRow"
+            - $ref: "common.yaml#/components/schemas/NullValue"
+        nextCursor:
+          type: string
+          description: "base64-encoded ISO 8601 timestamp for next page"
+
+    SDBOutput:
+      description: >
+        An output object that is stored in the database. Contains all the information needed to 
+        create an output, including model, address, name, pin, if the output is a pwm, whether that
+        pwm value is should be inverted, color, and the automation timeout.
+      type: object
+      required:
+        - "model"
+        - "address"
+        - "pin"
+        - "isPwm"
+        - "isInvertedPwm"
+        - "color"
+        - "automationTimeout"
+      properties:
+        model:
+          type: string
+          example: "PCA9685"
+        subcontrollerId:
+          nullable: true
+          type: number
+          example: 1
+        address:
+          type: string
+          example: "0x40"
+        name:
+          type: string
+          example: "PCA9685"
+        pin:
+          type: string
+          example: "0"
+        deviceZoneId:
+          description: >
+            The device zone's id, or null for no zone. Requests may also send the id as a string of
+            digits, or an empty string for no zone.
+          anyOf:
+            - type: integer
+              minimum: 1
+              nullable: true
+            - type: string
+              pattern: "^\\d*$"
+          example: 1
+        parentOutputId:
+          nullable: true
+          type: number
+          example: null
+        isPwm:
+          type: boolean
+          example: true
+        isInvertedPwm:
+          type: boolean
+          example: false
+        color:
+          type: string
+          example: "#ff0000"
+        automationTimeout:
+          type: number
+          example: 60
+        failsafeValue:
+          description: >
+            The value an ESP32_PCA9685 output goes to when its subcontroller hears nothing from Sproot for
+            60 seconds, from 0 to 100, or null to keep its value. Defaults to 0 (off) when not sent. Other
+            models store it but do not use it.
+          nullable: true
+          type: integer
+          minimum: 0
+          maximum: 100
+          example: 0
+
+    OutputBase:
+      description: >
+        A basic output object that is returned by the API. This expands upon SDBOutput, including the
+        ID, state, static action warnings, currently triggered automations, and any active automation conflict for the output. This maps to what the app keeps in memory.
+      allOf:
+        - $ref: "#/components/schemas/SDBOutput"
+        - type: object
+          required:
+            - "id"
+            - "name"
+            - "model"
+            - "address"
+            - "state"
+          properties:
+            id:
+              type: number
+              example: 1
+            state:
+              type: object
+              properties:
+                controlMode:
+                  type: string
+                  example: "manual"
+                manual:
+                  allOf:
+                    - $ref: "#/components/schemas/SDBOutputState"
+                automatic:
+                  allOf:
+                    - $ref: "#/components/schemas/SDBOutputState"
+            actionWarnings:
+              type: array
+              items:
+                $ref: "#/components/schemas/OutputActionWarning"
+            triggeredBy:
+              type: array
+              items:
+                $ref: "#/components/schemas/OutputActionParticipant"
+            activeConflict:
+              oneOf:
+                - $ref: "#/components/schemas/OutputActionConflict"
+                - $ref: "common.yaml#/components/schemas/NullValue"
+            power:
+              description: >
+                What the output draws, or null when it has no meter. The values are null when it has a
+                meter, or may have one, but no current reading.
+              oneOf:
+                - $ref: "#/components/schemas/OutputPower"
+                - $ref: "common.yaml#/components/schemas/NullValue"
+
+    OutputPower:
+      description: >
+        The latest reading of an output's meter, which is read every 10 seconds. The last good reading
+        is kept for 30 seconds while reads fail. For a group, watts is the sum of its outputs that have
+        a meter, and is null when any of those has no current reading; volts and amps are always null.
+      type: object
+      required:
+        - watts
+        - volts
+        - amps
+        - isPartial
+        - logTime
+      properties:
+        watts:
+          type: number
+          nullable: true
+          example: 42.5
+        volts:
+          type: number
+          nullable: true
+          example: 120.4
+        amps:
+          type: number
+          nullable: true
+          example: 0.36
+        isPartial:
+          description: >
+            True for a group that also has outputs without a meter, or that have not been found since
+            the server started and have no recorded power. watts leaves those out.
+          type: boolean
+          example: false
+        logTime:
+          type: string
+          nullable: true
+          example: "2021-01-01T00:00:00.000Z"
+
+    SDBOutputState:
+      description: >
+        An output state object that is stored in the database. Contains all the information needed to 
+        define an output's state, including control mode, value, and log time.
+      type: object
+      required:
+        - value
+        - logTime
+      properties:
+        controlMode:
+          type: string
+          example: "manual"
+        value:
+          type: number
+          example: 50
+        logTime:
+          type: string
+          example: "2021-01-01T00:00:00.000Z"
+
+    OutputActionWarning:
+      description: >
+        A warning indicating that multiple output actions share the same precedence on an output.
+      type: object
+      required:
+        - "precedence"
+        - "actions"
+      properties:
+        precedence:
+          type: string
+          enum:
+            - "Normal"
+            - "High"
+            - "Emergency"
+          example: "High"
+        actions:
+          type: array
+          items:
+            $ref: "#/components/schemas/OutputActionParticipant"
+
+    OutputActionConflict:
+      description: >
+        A currently active automation conflict for an output at the highest triggered precedence.
+      type: object
+      required:
+        - "precedence"
+        - "actions"
+      properties:
+        precedence:
+          type: string
+          enum:
+            - "Normal"
+            - "High"
+            - "Emergency"
+          example: "Emergency"
+        actions:
+          type: array
+          items:
+            $ref: "#/components/schemas/OutputActionConflictParticipant"
+
+    OutputActionParticipant:
+      type: object
+      required:
+        - "automationId"
+        - "automationName"
+      properties:
+        automationId:
+          type: number
+          example: 4
+        automationName:
+          type: string
+          example: "Greenhouse Cooling"
+
+    OutputActionConflictParticipant:
+      allOf:
+        - $ref: "#/components/schemas/OutputActionParticipant"
+        - type: object
+          required:
+            - "value"
+          properties:
+            value:
+              type: number
+              example: 100
