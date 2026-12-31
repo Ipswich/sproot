@@ -468,6 +468,28 @@ describe("CameraManager", () => {
       await update;
     });
 
+    it("disposes a camera loaded by an update that is still running at shutdown", async () => {
+      const { manager, cameraRepository } = await createManager([]);
+      const { promise: slowLoad, resolve: finishLoad } = createDeferred();
+      (cameraRepository.getAllAsync as sinon.SinonStub).onSecondCall().callsFake(async () => {
+        await slowLoad;
+        return [cameraSettings];
+      });
+      const dispose = sandbox.spy(
+        ImageCapture.prototype,
+        Symbol.dispose as never,
+      ) as sinon.SinonSpy;
+
+      const update = manager.regenerateAsync();
+      await new Promise((resolve) => setImmediate(resolve));
+      const shutdown = manager[Symbol.asyncDispose]();
+      finishLoad();
+      await Promise.all([update, shutdown]);
+
+      assert.isTrue(dispose.calledOnce);
+      assert.isEmpty(manager.cameraSettings);
+    });
+
     it("applies later changes after an update fails", async () => {
       const { manager, cameraRepository } = await createManager([cameraSettings]);
       (cameraRepository.getAllAsync as sinon.SinonStub)

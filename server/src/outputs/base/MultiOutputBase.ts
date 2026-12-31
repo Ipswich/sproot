@@ -46,7 +46,7 @@ export abstract class MultiOutputBase<TBoard = unknown> implements AsyncDisposab
     this.logger = logger;
   }
 
-  abstract createOutputAsync(output: SDBOutput): Promise<IOutputBase | undefined>;
+  abstract createOutputAsync(output: SDBOutput): Promise<OutputBase | undefined>;
   abstract getAvailableDevices(
     address?: string,
     filterUsed?: boolean,

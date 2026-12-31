@@ -6,6 +6,7 @@ import type { IOutputActionsRepository } from "../../database/repositories/autom
 import type { ISubcontrollersRepository } from "../../database/repositories/subcontrollers/ISubcontrollersRepository";
 import { IOutputBase, ControlMode } from "@sproot/common/outputs/IOutputBase";
 import { OutputBase, outputLogFields } from "../base/OutputBase";
+import { MultiOutputBase } from "../base/MultiOutputBase";
 import { OutputState } from "../base/OutputState";
 import { SDBOutput } from "@sproot/common/database/SDBOutput";
 import { SDBSubcontroller } from "@sproot/common/database/SDBSubcontroller";
@@ -25,9 +26,7 @@ class OutputList implements AsyncDisposable {
   #outputsRepository: IOutputsRepository;
   #outputActionsRepository: IOutputActionsRepository;
   #subcontrollersRepository: ISubcontrollersRepository;
-  #PCA9685: PCA9685;
-  #ESP32_PCA9685: ESP32_PCA9685;
-  #TPLinkSmartPlugs: TPLinkSmartPlugs;
+  #devicesByModel: Map<string, MultiOutputBase>;
   #outputs: Record<string, OutputBase> = {};
   #logger: winston.Logger;
   #updates = new UpdateQueue(() => this.#updateOutputsAsync());
@@ -77,39 +76,44 @@ class OutputList implements AsyncDisposable {
     this.#outputActionsRepository = outputActionsRepository;
     this.#subcontrollersRepository = subcontrollersRepository;
     this.#logger = logger;
-    this.#PCA9685 = new PCA9685(
-      this.#eventBus,
-      this.#outputsRepository,
-      this.#outputActionsRepository,
-      this.#subcontrollersRepository,
+    const plugs = new TPLinkSmartPlugs(
+      eventBus,
+      outputsRepository,
+      outputActionsRepository,
+      subcontrollersRepository,
       maxCacheSize,
       initialCacheLookback,
       cacheBucketMinutes,
-      undefined,
-      this.#logger,
+      logger,
     );
-    this.#ESP32_PCA9685 = new ESP32_PCA9685(
-      this.#eventBus,
-      this.#outputsRepository,
-      this.#outputActionsRepository,
-      this.#subcontrollersRepository,
+    const esp32Boards = new ESP32_PCA9685(
+      eventBus,
+      outputsRepository,
+      outputActionsRepository,
+      subcontrollersRepository,
       esp32Connections,
       maxCacheSize,
       initialCacheLookback,
       cacheBucketMinutes,
       undefined,
-      this.#logger,
+      logger,
     );
-    this.#TPLinkSmartPlugs = new TPLinkSmartPlugs(
-      this.#eventBus,
-      this.#outputsRepository,
-      this.#outputActionsRepository,
-      this.#subcontrollersRepository,
+    const boards = new PCA9685(
+      eventBus,
+      outputsRepository,
+      outputActionsRepository,
+      subcontrollersRepository,
       maxCacheSize,
       initialCacheLookback,
       cacheBucketMinutes,
-      this.#logger,
+      undefined,
+      logger,
     );
+    this.#devicesByModel = new Map<string, MultiOutputBase>([
+      [Models.TPLINK_SMART_PLUG, plugs],
+      [Models.ESP32_PCA9685, esp32Boards],
+      [Models.PCA9685, boards],
+    ]);
     this.maxCacheSize = maxCacheSize;
     this.initialCacheLookback = initialCacheLookback;
     this.cacheBucketMinutes = cacheBucketMinutes;
@@ -170,16 +174,8 @@ class OutputList implements AsyncDisposable {
     filterUsed?: boolean,
     subcontrollerId?: number,
   ) {
-    switch (model) {
-      case Models.PCA9685:
-        return this.#PCA9685.getAvailableDevices(address, filterUsed);
-      case Models.ESP32_PCA9685:
-        return this.#ESP32_PCA9685.getAvailableDevices(address, filterUsed, subcontrollerId);
-      case Models.TPLINK_SMART_PLUG:
-        return this.#TPLinkSmartPlugs.getAvailableDevices(address, filterUsed);
-      default:
-        return [];
-    }
+    const devices = this.#devicesByModel.get(model);
+    return devices ? devices.getAvailableDevices(address, filterUsed, subcontrollerId) : [];
   }
 
   async [Symbol.asyncDispose](): Promise<void> {
@@ -194,9 +190,9 @@ class OutputList implements AsyncDisposable {
       }
     }
     this.#outputs = {};
-    await this.#TPLinkSmartPlugs[Symbol.asyncDispose]();
-    await this.#ESP32_PCA9685[Symbol.asyncDispose]();
-    await this.#PCA9685[Symbol.asyncDispose]();
+    for (const devices of this.#devicesByModel.values()) {
+      await devices[Symbol.asyncDispose]();
+    }
   }
 
   /** Resolves once every change saved before the call is applied. */
@@ -206,20 +202,32 @@ class OutputList implements AsyncDisposable {
   }
 
   async #updateOutputsAsync(): Promise<void> {
-    let outputListChanges = false;
     const profiler = this.#logger.startTimer();
-    const outputsFromDatabase = await this.#outputsRepository.getAllAsync();
-    const subcontrollersFromDatabase = await this.#subcontrollersRepository.getAllAsync();
+    const savedOutputs = await this.#outputsRepository.getAllAsync();
+    const subcontrollers = await this.#subcontrollersRepository.getAllAsync();
 
     // Removals come first, so that turning an old device off cannot undo what a new output has sent to it.
+    const replacedStates = await this.#removeOutdatedOutputsAsync(savedOutputs);
+    await this.#updateCurrentOutputsAsync(savedOutputs, subcontrollers);
+    await this.#createMissingOutputsAsync(savedOutputs, replacedStates);
+    // Joining comes after every creation, so that a new group exists before its children join it.
+    await this.#joinGroupsAsync();
+
+    profiler.done({
+      message: "OutputList regenerate time",
+      level: "debug",
+    });
+  }
+
+  /** Removes the outputs that were deleted, and those that need a new instance. Returns the states of the latter by id. */
+  async #removeOutdatedOutputsAsync(savedOutputs: SDBOutput[]): Promise<Map<number, OutputState>> {
     const replacedStates = new Map<number, OutputState>();
     for (const output of Object.values(this.#outputs)) {
-      const saved = outputsFromDatabase.find((row) => row.id === output.id);
+      const saved = savedOutputs.find((row) => row.id === output.id);
       if (!saved) {
         this.#logger.info(`Deleting output {model: ${output.model}, id: ${output.id}}`);
         try {
           await this.#removeOutputAsync(output);
-          outputListChanges = true;
         } catch (err) {
           this.#logger.error("Could not delete output", { ...output.logFields, err });
         }
@@ -234,41 +242,53 @@ class OutputList implements AsyncDisposable {
         }
       }
     }
+    return replacedStates;
+  }
 
-    const newOutputs: SDBOutput[] = [];
-    for (const saved of outputsFromDatabase) {
+  /** Skips an output that still needs replacement, which is one that could not be disposed of. */
+  async #updateCurrentOutputsAsync(
+    savedOutputs: SDBOutput[],
+    subcontrollers: SDBSubcontroller[],
+  ): Promise<void> {
+    for (const saved of savedOutputs) {
       const output = this.#outputs[saved.id];
-      if (!output) {
-        newOutputs.push(saved);
-      } else if (!this.#needsReplacement(output, saved)) {
-        try {
-          if (await this.#applyChangesAsync(output, saved, subcontrollersFromDatabase)) {
-            outputListChanges = true;
-          }
-        } catch (err) {
-          this.#logger.error("Could not update output", { ...output.logFields, err });
-          outputListChanges = true;
-        }
+      if (!output || this.#needsReplacement(output, saved)) {
+        continue;
+      }
+      try {
+        await this.#applyChangesAsync(output, saved, subcontrollers);
+      } catch (err) {
+        this.#logger.error("Could not update output", { ...output.logFields, err });
       }
     }
+  }
 
+  async #createMissingOutputsAsync(
+    savedOutputs: SDBOutput[],
+    replacedStates: Map<number, OutputState>,
+  ): Promise<void> {
+    const missing = savedOutputs.filter((saved) => !this.#outputs[saved.id]);
     await Promise.all(
-      newOutputs.map(async (saved) => {
+      missing.map(async (saved) => {
         this.#logger.info(`Creating output {model: ${saved.model}, id: ${saved.id}}`);
-        outputListChanges = true;
         try {
-          await this.#createOutputAsync(saved);
+          const output = await this.#createOutputAsync(saved);
+          if (!output) {
+            return;
+          }
+          this.#outputs[saved.id] = output;
           const replacedState = replacedStates.get(saved.id);
           if (replacedState) {
-            await this.#outputs[saved.id]?.takeOverStateAsync(replacedState);
+            await output.takeOverStateAsync(replacedState);
           }
         } catch (err) {
           this.#logger.error("Could not build output", { ...outputLogFields(saved), err });
         }
       }),
     );
+  }
 
-    // Runs after every creation, so that a new group exists before its children join it.
+  async #joinGroupsAsync(): Promise<void> {
     for (const output of Object.values(this.#outputs)) {
       const group = this.#findGroup(output.parentOutputId);
       if (group && !group.outputs[output.id]) {
@@ -280,18 +300,11 @@ class OutputList implements AsyncDisposable {
       }
     }
 
-    if (outputListChanges) {
-      for (const output of Object.values(this.#outputs)) {
-        if (output instanceof OutputGroup) {
-          output.updateShouldBePwmAsync();
-        }
+    for (const output of Object.values(this.#outputs)) {
+      if (output instanceof OutputGroup) {
+        output.updateShouldBePwmAsync();
       }
     }
-
-    profiler.done({
-      message: "OutputList regenerate time",
-      level: "debug",
-    });
   }
 
   /**
@@ -308,12 +321,11 @@ class OutputList implements AsyncDisposable {
     );
   }
 
-  /** Applies the saved settings to a running output, and returns whether any of them had changed. */
   async #applyChangesAsync(
     output: OutputBase,
     saved: SDBOutput,
     subcontrollers: SDBSubcontroller[],
-  ): Promise<boolean> {
+  ): Promise<void> {
     const changeList: string[] = [];
 
     if (output instanceof ESP32_PCA9685Output) {
@@ -387,7 +399,6 @@ class OutputList implements AsyncDisposable {
         `Updating output { model: ${output.model}, id: ${output.id} }. Changes: ${changeList.join(", ")}`,
       );
     }
-    return changeList.length > 0;
   }
 
   /** Undefined when there is no parent, or when its group could not be built. */
@@ -438,40 +449,25 @@ class OutputList implements AsyncDisposable {
     await this.#eventBus.publishAsync(new OutputModifiedEvent({}));
   }
 
-  async #createOutputAsync(output: SDBOutput): Promise<void> {
-    let newOutput: OutputBase | undefined;
-    switch (output.model.toLowerCase()) {
-      case Models.PCA9685.toLowerCase(): {
-        newOutput = await this.#PCA9685.createOutputAsync(output);
-        break;
-      }
-      case Models.ESP32_PCA9685.toLowerCase(): {
-        newOutput = await this.#ESP32_PCA9685.createOutputAsync(output);
-        break;
-      }
-      case Models.TPLINK_SMART_PLUG.toLowerCase(): {
-        newOutput = await this.#TPLinkSmartPlugs.createOutputAsync(output);
-        break;
-      }
-      case Models.OUTPUT_GROUP.toLowerCase(): {
-        newOutput = await OutputGroup.createInstanceAsync(
-          output,
-          this.#eventBus,
-          this.#outputsRepository,
-          this.#outputActionsRepository,
-          this.maxCacheSize,
-          this.initialCacheLookback,
-          this.cacheBucketMinutes,
-          this.#logger,
-        );
-        break;
-      }
-      default:
-        throw new OutputListError(`Unrecognized output model ${output.model}`);
+  async #createOutputAsync(output: SDBOutput): Promise<OutputBase | undefined> {
+    const model = output.model.toUpperCase();
+    if (model === Models.OUTPUT_GROUP) {
+      return OutputGroup.createInstanceAsync(
+        output,
+        this.#eventBus,
+        this.#outputsRepository,
+        this.#outputActionsRepository,
+        this.maxCacheSize,
+        this.initialCacheLookback,
+        this.cacheBucketMinutes,
+        this.#logger,
+      );
     }
-    if (newOutput) {
-      this.#outputs[output.id] = newOutput;
+    const devices = this.#devicesByModel.get(model);
+    if (!devices) {
+      throw new OutputListError(`Unrecognized output model ${output.model}`);
     }
+    return devices.createOutputAsync(output);
   }
 
   /** Removes an output from its group, if it has one, and then disposes of it. */
@@ -488,28 +484,11 @@ class OutputList implements AsyncDisposable {
   }
 
   async #deleteOutputAsync(output: OutputBase): Promise<void> {
-    switch (output.model.toLowerCase()) {
-      case Models.PCA9685.toLowerCase(): {
-        await this.#PCA9685.disposeOutputAsync(output);
-        break;
-      }
-      case Models.ESP32_PCA9685.toLowerCase(): {
-        await this.#ESP32_PCA9685.disposeOutputAsync(output);
-        break;
-      }
-      case Models.TPLINK_SMART_PLUG.toLowerCase(): {
-        await this.#TPLinkSmartPlugs.disposeOutputAsync(output);
-        break;
-      }
-      case Models.OUTPUT_GROUP.toLowerCase(): {
-        await output[Symbol.asyncDispose]();
-        break;
-      }
-      default: {
-        if (this.#outputs[output.id] !== undefined) {
-          await this.#outputs[output.id]![Symbol.asyncDispose]();
-        }
-      }
+    const devices = this.#devicesByModel.get(output.model.toUpperCase());
+    if (devices) {
+      await devices.disposeOutputAsync(output);
+    } else {
+      await output[Symbol.asyncDispose]();
     }
     delete this.#outputs[output.id];
   }

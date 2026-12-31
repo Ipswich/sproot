@@ -1,16 +1,14 @@
-import { BME280 } from "../BME280";
 import { ESP32_BME280 } from "../ESP32_BME280";
 import { DS18B20 } from "../DS18B20";
 import { ESP32_DS18B20 } from "../ESP32_DS18B20";
-import { ADS1115 } from "../ADS1115";
 import { ESP32_ADS1115 } from "../ESP32_ADS1115";
-import { CapacitiveMoistureSensor } from "../CapacitiveMoistureSensor";
 import { ESP32_CapacitiveMoistureSensor } from "../ESP32_CapacitiveMoistureSensor";
 import { ISensorBase } from "@sproot/common/sensors/ISensorBase";
 import { SDBSensor } from "@sproot/common/database/SDBSensor";
 import { ISensorsRepository } from "../../database/repositories/sensors/ISensorsRepository";
 import { ISubcontrollersRepository } from "../../database/repositories/subcontrollers/ISubcontrollersRepository";
 import { SensorBase, sensorLogFields } from "../base/SensorBase";
+import { createSensorAsync, SensorDependencies } from "./createSensor";
 import winston from "winston";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import { Models } from "@sproot/common/sensors/Models";
@@ -34,9 +32,7 @@ class SensorList {
   #esp32Connections: ESP32ConnectionRegistry;
   #sensors: Record<string, SensorBase> = {};
   #logger: winston.Logger;
-  #maxCacheSize: number;
-  #initialCacheLookback: number;
-  #cacheBucketMinutes: number;
+  #sensorDependencies: SensorDependencies;
   #updates = new UpdateQueue(() => this.#updateSensorsAsync());
   #listenerCleanupFunction: () => void;
 
@@ -77,10 +73,12 @@ class SensorList {
     this.#sensorsRepository = sensorsRepository;
     this.#subcontrollersRepository = subcontrollersRepository;
     this.#esp32Connections = esp32Connections;
-    this.#maxCacheSize = maxCacheSize;
-    this.#initialCacheLookback = initialCacheLookback;
-    this.#cacheBucketMinutes = cacheBucketMinutes;
     this.#logger = logger;
+    this.#sensorDependencies = {
+      sensorsRepository,
+      esp32Connections,
+      cacheAndLogger: [maxCacheSize, initialCacheLookback, cacheBucketMinutes, logger],
+    };
 
     const sensorModifiedListener = async (_event: SensorModifiedEvent) => {
       await this.regenerateAsync();
@@ -152,11 +150,23 @@ class SensorList {
 
   async #updateSensorsAsync(): Promise<void> {
     const profiler = this.#logger.startTimer();
-    const sensorsFromDatabase = await this.#sensorsRepository.getAllAsync();
-    const subcontrollersFromDatabase = await this.#subcontrollersRepository.getAllAsync();
+    const savedSensors = await this.#sensorsRepository.getAllAsync();
+    const subcontrollers = await this.#subcontrollersRepository.getAllAsync();
 
+    await this.#removeOutdatedSensorsAsync(savedSensors);
+    this.#updateCurrentSensors(savedSensors, subcontrollers);
+    await this.#createMissingSensorsAsync(savedSensors, subcontrollers);
+
+    profiler.done({
+      message: "SensorList regenerate time",
+      level: "debug",
+    });
+  }
+
+  /** Removes the sensors that were deleted, and those that need a new instance. */
+  async #removeOutdatedSensorsAsync(savedSensors: SDBSensor[]): Promise<void> {
     for (const sensor of Object.values(this.#sensors)) {
-      const saved = sensorsFromDatabase.find((row) => row.id === sensor.id);
+      const saved = savedSensors.find((row) => row.id === sensor.id);
       if (saved && !this.#needsReplacement(sensor, saved)) {
         continue;
       }
@@ -172,32 +182,36 @@ class SensorList {
         });
       }
     }
+  }
 
-    const newSensors: SDBSensor[] = [];
-    for (const saved of sensorsFromDatabase) {
+  /** Skips a sensor that still needs replacement, which is one that could not be disposed of. */
+  #updateCurrentSensors(savedSensors: SDBSensor[], subcontrollers: SDBSubcontroller[]): void {
+    for (const saved of savedSensors) {
       const sensor = this.#sensors[saved.id];
-      if (!sensor) {
-        newSensors.push(saved);
-      } else if (!this.#needsReplacement(sensor, saved)) {
-        this.#applyChanges(sensor, saved, subcontrollersFromDatabase);
+      if (sensor && !this.#needsReplacement(sensor, saved)) {
+        this.#applyChanges(sensor, saved, subcontrollers);
       }
     }
+  }
 
+  async #createMissingSensorsAsync(
+    savedSensors: SDBSensor[],
+    subcontrollers: SDBSubcontroller[],
+  ): Promise<void> {
+    const missing = savedSensors.filter((saved) => !this.#sensors[saved.id]);
     await Promise.all(
-      newSensors.map(async (saved) => {
+      missing.map(async (saved) => {
         this.#logger.info(`Creating sensor {model: ${saved.model}, id: ${saved.id}}`);
         try {
-          await this.#createSensorAsync(saved);
+          const sensor = await createSensorAsync(saved, subcontrollers, this.#sensorDependencies);
+          if (sensor) {
+            this.#sensors[saved.id] = sensor;
+          }
         } catch (err) {
           this.#logger.error("Could not build sensor", { ...sensorLogFields(saved), err });
         }
       }),
     );
-
-    profiler.done({
-      message: "SensorList regenerate time",
-      level: "debug",
-    });
   }
 
   /** An instance reads one device, so a change to what identifies the device needs a new instance. */
@@ -349,200 +363,6 @@ class SensorList {
     await Promise.allSettled(promises);
   }
 
-  async #createSensorAsync(sensor: SDBSensor): Promise<void> {
-    let newSensor: SensorBase | null;
-    let subcontroller: SDBSubcontroller | undefined;
-
-    switch (sensor.model.toLowerCase()) {
-      case Models.BME280.toLowerCase():
-        if (!sensor.address) {
-          throw new SensorListError("BME280 sensor address cannot be null");
-        }
-        newSensor = await BME280.createInstanceAsync(
-          sensor,
-          this.#sensorsRepository,
-          this.#maxCacheSize,
-          this.#initialCacheLookback,
-          this.#cacheBucketMinutes,
-          this.#logger,
-        );
-        break;
-
-      case Models.ESP32_BME280.toLowerCase():
-        if (!sensor.subcontrollerId) {
-          throw new SensorListError("ESP32 BME280 external address cannot be null");
-        }
-        if (!sensor.address) {
-          throw new SensorListError("ESP32 BME280 sensor address cannot be null");
-        }
-        subcontroller = (await this.#subcontrollersRepository.getAllAsync()).find(
-          (device) => device.id == sensor.subcontrollerId,
-        );
-        if (!subcontroller) {
-          throw new SensorListError(
-            `ESP32 BME280 references non-existent subcontrollerId ${sensor.subcontrollerId}.`,
-          );
-        }
-        newSensor = await ESP32_BME280.createInstanceAsync(
-          sensor,
-          subcontroller,
-          this.#sensorsRepository,
-          this.#esp32Connections,
-          this.#maxCacheSize,
-          this.#initialCacheLookback,
-          this.#cacheBucketMinutes,
-          this.#logger,
-        );
-        break;
-
-      case Models.DS18B20.toLowerCase():
-        if (!sensor.address) {
-          throw new SensorListError("DS18B20 sensor address cannot be null");
-        }
-        newSensor = await DS18B20.createInstanceAsync(
-          sensor,
-          this.#sensorsRepository,
-          this.#maxCacheSize,
-          this.#initialCacheLookback,
-          this.#cacheBucketMinutes,
-          this.#logger,
-        );
-        break;
-
-      case Models.ESP32_DS18B20.toLowerCase():
-        if (!sensor.subcontrollerId) {
-          throw new SensorListError("ESP32 DS18B20 external address cannot be null");
-        }
-        if (!sensor.address) {
-          throw new SensorListError("ESP32 DS18B20 sensor address cannot be null");
-        }
-        subcontroller = (await this.#subcontrollersRepository.getAllAsync()).find(
-          (device) => device.id == sensor.subcontrollerId,
-        );
-        if (!subcontroller) {
-          throw new SensorListError(
-            `ESP32 DS18B20 references non-existent subcontrollerId ${sensor.subcontrollerId}.`,
-          );
-        }
-        newSensor = await ESP32_DS18B20.createInstanceAsync(
-          sensor,
-          subcontroller,
-          this.#sensorsRepository,
-          this.#esp32Connections,
-          this.#maxCacheSize,
-          this.#initialCacheLookback,
-          this.#cacheBucketMinutes,
-          this.#logger,
-        );
-        break;
-
-      case Models.ADS1115.toLowerCase():
-        if (!sensor.address) {
-          throw new SensorListError("ADS1115 sensor address cannot be null");
-        }
-        if (!sensor.pin) {
-          throw new SensorListError("ADS1115 sensor pin cannot be null");
-        }
-        newSensor = await ADS1115.createInstanceAsync(
-          sensor,
-          ReadingType.voltage,
-          "1",
-          this.#sensorsRepository,
-          this.#maxCacheSize,
-          this.#initialCacheLookback,
-          this.#cacheBucketMinutes,
-          this.#logger,
-        );
-        break;
-
-      case Models.ESP32_ADS1115.toLowerCase():
-        if (!sensor.subcontrollerId) {
-          throw new SensorListError("ESP32 ADS1115 external address cannot be null");
-        }
-        if (!sensor.address) {
-          throw new SensorListError("ESP32 ADS1115 sensor address cannot be null");
-        }
-        if (!sensor.pin) {
-          throw new SensorListError("ESP32 ADS1115 sensor pin cannot be null");
-        }
-        subcontroller = (await this.#subcontrollersRepository.getAllAsync()).find(
-          (device) => device.id == sensor.subcontrollerId,
-        );
-        if (!subcontroller) {
-          throw new SensorListError(
-            `ESP32 ADS1115 references non-existent subcontrollerId ${sensor.subcontrollerId}.`,
-          );
-        }
-        newSensor = await ESP32_ADS1115.createInstanceAsync(
-          sensor,
-          subcontroller,
-          ReadingType.voltage,
-          "1",
-          this.#sensorsRepository,
-          this.#esp32Connections,
-          this.#maxCacheSize,
-          this.#initialCacheLookback,
-          this.#cacheBucketMinutes,
-          this.#logger,
-        );
-        break;
-
-      case Models.CAPACITIVE_MOISTURE_SENSOR.toLowerCase():
-        if (!sensor.address) {
-          throw new SensorListError("Capacitive Moisture Sensor address cannot be null");
-        }
-        if (!sensor.pin) {
-          throw new SensorListError("Capacitive Moisture Sensor pin cannot be null");
-        }
-        newSensor = await CapacitiveMoistureSensor.createInstanceAsync(
-          sensor,
-          this.#sensorsRepository,
-          this.#maxCacheSize,
-          this.#initialCacheLookback,
-          this.#cacheBucketMinutes,
-          this.#logger,
-        );
-        break;
-
-      case Models.ESP32_CAPACITIVE_MOISTURE_SENSOR.toLowerCase():
-        if (!sensor.subcontrollerId) {
-          throw new SensorListError(
-            "ESP32 Capacitive Moisture Sensor external address cannot be null",
-          );
-        }
-        if (!sensor.address) {
-          throw new SensorListError("ESP32 Capacitive Moisture Sensor address cannot be null");
-        }
-        if (!sensor.pin) {
-          throw new SensorListError("ESP32 Capacitive Moisture Sensor pin cannot be null");
-        }
-        subcontroller = (await this.#subcontrollersRepository.getAllAsync()).find(
-          (device) => device.id == sensor.subcontrollerId,
-        );
-        if (!subcontroller) {
-          throw new SensorListError(
-            `ESP32 Capacitive Moisture Sensor references non-existent subcontrollerId ${sensor.subcontrollerId}.`,
-          );
-        }
-        newSensor = await ESP32_CapacitiveMoistureSensor.createInstanceAsync(
-          sensor,
-          subcontroller,
-          this.#sensorsRepository,
-          this.#esp32Connections,
-          this.#maxCacheSize,
-          this.#initialCacheLookback,
-          this.#cacheBucketMinutes,
-          this.#logger,
-        );
-        break;
-      default:
-        throw new SensorListError(`Unrecognized sensor model ${sensor.model}`);
-    }
-    if (newSensor) {
-      this.#sensors[sensor.id] = newSensor;
-    }
-  }
-
   async #disposeSensorAsync(sensor: SensorBase) {
     await this.#sensors[sensor.id]![Symbol.asyncDispose]();
     delete this.#sensors[sensor.id];
@@ -688,13 +508,6 @@ class SensorList {
 
   #formatReadingForDisplay(data: string): string {
     return parseFloat(data).toFixed(3);
-  }
-}
-
-class SensorListError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "SensorListError";
   }
 }
 
