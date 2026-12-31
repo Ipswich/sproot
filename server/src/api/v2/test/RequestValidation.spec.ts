@@ -5,6 +5,7 @@ import { load as loadYaml } from "js-yaml";
 import * as sinon from "sinon";
 import request from "supertest";
 import { DI_KEYS } from "../../../utils/DependencyInjectionConstants";
+import { VALID_DURATION_UNITS } from "../../../utils/DurationValidation";
 import ApiRootV2 from "../ApiRootV2";
 import { CONDITION_TYPES } from "../automations/handlers/ConditionHandlers";
 import { formatErrorDetails, validateRequest } from "../RequestValidation";
@@ -512,6 +513,57 @@ describe("RequestValidation", () => {
     assertRejected("patch", "/settings", { "unknown.key": "value" }, [
       "Unknown field: unknown.key",
     ]));
+
+  it("accepts a positive amount of any known unit as a duration, and refuses other text", async () => {
+    for (const setting of [
+      "sensors.data_retention",
+      "outputs.data_retention",
+      "system.backup_retention",
+      "notifications.stale_after",
+      "notifications.episode_retention",
+      "notifications.max_delivery_age",
+    ]) {
+      for (const unit of VALID_DURATION_UNITS) {
+        await request(app)
+          .patch("/api/v2/settings")
+          .send({ [setting]: `10 ${unit}` })
+          .expect(200);
+      }
+      await request(app)
+        .patch("/api/v2/settings")
+        .send({ [setting]: null })
+        .expect(200);
+      for (const duration of ["", "soon", "0 days", "-1 days", "1.5 days", "5 bananas", "5days"]) {
+        await assertRejected("patch", "/settings", { [setting]: duration }, [
+          `${setting} is not in the expected format`,
+        ]);
+      }
+      await assertRejected("patch", "/settings", { [setting]: 30 }, [`${setting} must be text`]);
+    }
+  });
+
+  it("reports settings of the wrong type and other temperature units", async () => {
+    await assertRejected(
+      "patch",
+      "/settings",
+      {
+        "system.log_debug": "yes",
+        "system.latitude": 91,
+        "notifications.temperature_unit": "kelvin",
+        "notifications.heartbeat_url": `https://x/${"a".repeat(2048)}`,
+      },
+      [
+        "system.log_debug must be true or false",
+        "system.latitude must be text",
+        "notifications.temperature_unit must be one of celsius, fahrenheit",
+        "notifications.heartbeat_url must be at most 2048 characters",
+      ],
+    );
+    await request(app)
+      .patch("/api/v2/settings")
+      .send({ "notifications.temperature_unit": null })
+      .expect(400);
+  });
 
   it("reports a body that is not an object", () =>
     assertRejected("post", "/device-zones", [1], ["Request body must be an object"]));
