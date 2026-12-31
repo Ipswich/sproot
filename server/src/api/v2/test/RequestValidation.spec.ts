@@ -411,6 +411,70 @@ describe("RequestValidation", () => {
     });
   }
 
+  it("reports the missing and invalid fields of a new and a renamed subcontroller", async () => {
+    await assertRejected("post", "/subcontrollers", {}, [
+      "Missing required field: name",
+      "Missing required field: hostName",
+    ]);
+    await assertRejected("post", "/subcontrollers", { name: "", hostName: 5 }, [
+      "name must not be empty",
+      "hostName must be text",
+    ]);
+    await assertRejected("patch", "/subcontrollers/1", { name: "a".repeat(256) }, [
+      "name must be at most 255 characters",
+    ]);
+  });
+
+  it("reports the missing and invalid fields of an ESP32 to adopt", async () => {
+    await assertRejected("post", "/subcontrollers/esp32/adopt", {}, [
+      "Missing required field: hostName",
+      "Missing required field: version",
+      "Missing required field: protocol",
+    ]);
+    await assertRejected(
+      "post",
+      "/subcontrollers/esp32/adopt",
+      { hostName: "a".repeat(64), version: "1".repeat(33), protocol: 1.5, name: "" },
+      [
+        "hostName must be at most 63 characters",
+        "version must be at most 32 characters",
+        "protocol must be a whole number",
+        "name must not be empty",
+      ],
+    );
+    await assertRejected(
+      "post",
+      "/subcontrollers/esp32/adopt",
+      { hostName: "", version: "", protocol: "1" },
+      [
+        "hostName must not be empty",
+        "version must not be empty",
+        "protocol must be a whole number",
+      ],
+    );
+  });
+
+  it("reports a missing or invalid hotspot password", async () => {
+    const path = "/subcontrollers/1/esp32/provisioned";
+    await assertRejected("post", path, {}, ["Missing required field: apPassword"]);
+    await assertRejected("post", path, { apPassword: "" }, ["apPassword must not be empty"]);
+    await assertRejected("post", path, { apPassword: 5 }, ["apPassword must be text"]);
+  });
+
+  it("reports an invalid subcontroller id", async () => {
+    for (const [method, path, body] of [
+      ["patch", "/subcontrollers/1.5", {}],
+      ["delete", "/subcontrollers/1.5", {}],
+      ["get", "/subcontrollers/1.5/connection-status", {}],
+      ["get", "/subcontrollers/1.5/hotspot-password", {}],
+      ["post", "/subcontrollers/1.5/esp32/provisioned", { apPassword: "password" }],
+      ["get", "/subcontrollers/firmware/esp32/ota-update/1.5", {}],
+      ["post", "/subcontrollers/firmware/esp32/ota-update/1.5", {}],
+    ] as const) {
+      await assertRejected(method, path, body, ["deviceId must be a whole number"]);
+    }
+  });
+
   it("reports a withContent that is not true or false", async () => {
     for (const path of ["/journals/1/entries", "/entries/1"]) {
       await assertRejected("get", `${path}?withContent=maybe`, {}, [

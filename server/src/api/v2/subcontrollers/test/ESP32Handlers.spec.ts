@@ -299,15 +299,6 @@ describe("ESP32Handlers.ts tests", function () {
         assert.equal((await updateAsync()).statusCode, 202);
       });
 
-      it("returns 400 for an invalid id", async function () {
-        for (const id of ["abc", "0", "-1", "1.5"]) {
-          const result = await updateAsync(id);
-          assert.equal(result.statusCode, 400, id);
-          assert.equal(details(result), "Invalid 'deviceId' parameter.");
-        }
-        assert.isTrue(registry.startUpdateAsync.notCalled);
-      });
-
       it("returns 503 when the database fails", async function () {
         getAllAsync.rejects(new Error("down"));
         const result = await updateAsync();
@@ -525,10 +516,6 @@ describe("ESP32Handlers.ts tests", function () {
         assert.equal(
           (await getESP32FirmwareUpdateStatusAsync(makeRequest("9"), response)).statusCode,
           404,
-        );
-        assert.equal(
-          (await getESP32FirmwareUpdateStatusAsync(makeRequest("x"), response)).statusCode,
-          400,
         );
         assert.equal(
           (await getESP32FirmwareUpdateStatusAsync(makeRequest("2"), response)).statusCode,
