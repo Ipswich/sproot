@@ -1,4 +1,3 @@
-import { SDBAutomation } from "./SDBAutomation";
 import { OutputActionPrecedence } from "../automation/OutputActionPrecedence";
 import { OutputCurve } from "../automation/OutputCurve";
 import { OutputRange } from "../automation/OutputRange";
@@ -19,11 +18,4 @@ type SDBOutputAction = {
   automationName?: string;
 };
 
-type SDBOutputActionView = SDBAutomation & {
-  actionId: string;
-  outputId: string;
-  value: number | null;
-  precedence: OutputActionPrecedence;
-};
-
-export type { SDBOutputAction, SDBOutputActionView };
+export type { SDBOutputAction };

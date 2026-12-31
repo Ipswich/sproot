@@ -1,7 +1,6 @@
 import type { IAutomationsRepository } from "./IAutomationsRepository";
 import { AutomationOperator } from "@sproot/common/automation/IAutomation";
 import { SDBAutomation } from "@sproot/common/database/SDBAutomation";
-import { SDBOutputActionView } from "@sproot/common/database/SDBOutputAction";
 import { Knex } from "knex";
 import { BaseKnexRepository } from "../utils/BaseKnexRepository";
 import { OutputActionsRepository } from "./actions/OutputActionsRepository";
@@ -86,9 +85,5 @@ export class AutomationsRepository extends BaseKnexRepository implements IAutoma
       .where("automation_id", automationId)
       .andWhere("id", "not in", exceptConditionIds)
       .delete();
-  }
-
-  async getAutomationsForOutputAsync(outputId: number): Promise<SDBOutputActionView[]> {
-    return this.connection("output_actions_view").where("outputId", outputId).select("*");
   }
 }
