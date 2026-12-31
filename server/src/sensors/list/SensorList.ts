@@ -21,6 +21,7 @@ import { Events } from "../../eventbus/events/Events";
 import { SensorModifiedEvent } from "../../eventbus/events/sensors/SensorModifiedEvent";
 import { AvailableDevice } from "@sproot/common/outputs/AvailableDevice";
 import { settleAllAsync } from "../../utils/settleAll";
+import { UpdateQueue } from "../../utils/UpdateQueue";
 
 const BME280_ADDRESSES = ["0x76", "0x77"];
 const ADS1115_ADDRESSES = ["0x48", "0x49", "0x4A", "0x4B"];
@@ -36,7 +37,7 @@ class SensorList {
   #maxCacheSize: number;
   #initialCacheLookback: number;
   #cacheBucketMinutes: number;
-  #isUpdating: boolean = false;
+  #updates = new UpdateQueue(() => this.#updateSensorsAsync());
   #listenerCleanupFunction: () => void;
 
   static createInstanceAsync(
@@ -117,10 +118,11 @@ class SensorList {
         lowCalibrationPoint,
         highCalibrationPoint,
       } = this.#sensors[key] as ISensorBase;
-      for (const readingType in lastReading) {
-        const reading = lastReading[readingType as ReadingType];
+      const displayReading = { ...lastReading };
+      for (const readingType in displayReading) {
+        const reading = displayReading[readingType as ReadingType];
         if (reading !== undefined) {
-          lastReading[readingType as ReadingType] = this.#formatReadingForDisplay(reading);
+          displayReading[readingType as ReadingType] = this.#formatReadingForDisplay(reading);
         }
       }
       cleanObject[key] = {
@@ -130,7 +132,7 @@ class SensorList {
         subcontrollerId: subcontrollerId ?? null,
         address,
         color,
-        lastReading,
+        lastReading: displayReading,
         lastReadingTime,
         units,
         pin: pin ?? null,
@@ -142,113 +144,126 @@ class SensorList {
     return cleanObject;
   }
 
+  /** Resolves once every change saved before the call is applied. */
   async regenerateAsync(): Promise<this> {
-    if (this.#isUpdating) {
-      this.#logger.warn("SensorList is already updating, skipping regenerateAsync call.");
-      return this;
-    }
-    this.#isUpdating = true;
-
-    try {
-      const profiler = this.#logger.startTimer();
-      const sensorsFromDatabase = await this.#sensorsRepository.getAllAsync();
-      const subcontrollersFromDatabase = await this.#subcontrollersRepository.getAllAsync();
-
-      const promises = [];
-      for (const sensor of sensorsFromDatabase) {
-        let sensorChanges = false;
-        // A sensor's class follows its model, so a changed model needs a new instance.
-        const existingSensor = this.#sensors[sensor.id];
-        if (existingSensor && existingSensor.model !== sensor.model) {
-          await this.#disposeSensorAsync(existingSensor);
-        }
-        const key = Object.keys(this.#sensors).find((key) => key === sensor.id.toString());
-        if (key && this.#sensors[key]) {
-          if (this.#sensors[key]?.subcontrollerId != sensor.subcontrollerId) {
-            this.#sensors[key]!.subcontrollerId = sensor.subcontrollerId;
-          }
-
-          if (
-            this.#sensors[key] instanceof ESP32_BME280 ||
-            this.#sensors[key] instanceof ESP32_DS18B20 ||
-            this.#sensors[key] instanceof ESP32_ADS1115 ||
-            this.#sensors[key] instanceof ESP32_CapacitiveMoistureSensor
-          ) {
-            const subcontroller = subcontrollersFromDatabase.find(
-              (sub) => sub.id == sensor.subcontrollerId,
-            );
-
-            if (subcontroller != null) {
-              if (
-                this.#sensors[key]?.subcontroller!.name != subcontroller?.name ||
-                this.#sensors[key]?.subcontroller!.hostName != subcontroller?.hostName
-              ) {
-                this.#sensors[key].subcontroller = subcontroller;
-              }
-            }
-          }
-
-          if (this.#sensors[key].name != sensor.name) {
-            this.#sensors[key].updateName(sensor.name);
-            sensorChanges = true;
-          }
-
-          if (this.#sensors[key].color != sensor.color) {
-            this.#sensors[key].updateColor(sensor.color);
-            sensorChanges = true;
-          }
-
-          if (this.#sensors[key].pin != sensor.pin) {
-            this.#sensors[key].pin = sensor.pin;
-            sensorChanges = true;
-          }
-
-          if (this.#sensors[key].deviceZoneId != sensor.deviceZoneId) {
-            this.#sensors[key].deviceZoneId = sensor.deviceZoneId;
-            sensorChanges = true;
-          }
-
-          if (sensorChanges) {
-            this.#logger.info(
-              `Updating sensor {model: ${this.#sensors[key].model}, id: ${this.#sensors[key].id}}`,
-            );
-          }
-        } else {
-          this.#logger.info(`Creating sensor {model: ${sensor.model}, id: ${sensor.id}}`);
-          promises.push(
-            this.#createSensorAsync(sensor).catch((err) =>
-              this.#logger.error("Could not build sensor", { ...sensorLogFields(sensor), err }),
-            ),
-          );
-        }
-      }
-      await Promise.allSettled(promises);
-
-      const sensorIdsFromDatabase = sensorsFromDatabase.map((sensor) => sensor.id.toString());
-      for (const key in this.#sensors) {
-        if (!sensorIdsFromDatabase.includes(key)) {
-          try {
-            this.#logger.info(
-              `Deleting sensor {model: ${this.#sensors[key]?.model}, id: ${this.#sensors[key]?.id}}`,
-            );
-            this.#disposeSensorAsync(this.#sensors[key]!);
-          } catch (err) {
-            this.#logger.error("Could not delete sensor", {
-              ...this.#sensors[key]?.logFields,
-              err,
-            });
-          }
-        }
-      }
-
-      profiler.done({
-        message: "SensorList regenerate time",
-        level: "debug",
-      });
-    } finally {
-      this.#isUpdating = false;
-    }
+    await this.#updates.requestAsync();
     return this;
+  }
+
+  async #updateSensorsAsync(): Promise<void> {
+    const profiler = this.#logger.startTimer();
+    const sensorsFromDatabase = await this.#sensorsRepository.getAllAsync();
+    const subcontrollersFromDatabase = await this.#subcontrollersRepository.getAllAsync();
+
+    const promises = [];
+    for (const sensor of sensorsFromDatabase) {
+      // A sensor's class follows its model, so a changed model needs a new instance.
+      const existingSensor = this.#sensors[sensor.id];
+      if (existingSensor && existingSensor.model !== sensor.model) {
+        try {
+          await this.#disposeSensorAsync(existingSensor);
+        } catch (err) {
+          this.#logger.error("Could not replace sensor", { ...existingSensor.logFields, err });
+          continue;
+        }
+      }
+
+      const currentSensor = this.#sensors[sensor.id];
+      if (currentSensor) {
+        this.#applyChanges(currentSensor, sensor, subcontrollersFromDatabase);
+      } else {
+        this.#logger.info(`Creating sensor {model: ${sensor.model}, id: ${sensor.id}}`);
+        promises.push(
+          this.#createSensorAsync(sensor).catch((err) =>
+            this.#logger.error("Could not build sensor", { ...sensorLogFields(sensor), err }),
+          ),
+        );
+      }
+    }
+    await Promise.allSettled(promises);
+
+    const sensorIdsFromDatabase = sensorsFromDatabase.map((sensor) => sensor.id.toString());
+    for (const key in this.#sensors) {
+      if (!sensorIdsFromDatabase.includes(key)) {
+        try {
+          this.#logger.info(
+            `Deleting sensor {model: ${this.#sensors[key]?.model}, id: ${this.#sensors[key]?.id}}`,
+          );
+          await this.#disposeSensorAsync(this.#sensors[key]!);
+        } catch (err) {
+          this.#logger.error("Could not delete sensor", {
+            ...this.#sensors[key]?.logFields,
+            err,
+          });
+        }
+      }
+    }
+
+    profiler.done({
+      message: "SensorList regenerate time",
+      level: "debug",
+    });
+  }
+
+  #applyChanges(sensor: SensorBase, saved: SDBSensor, subcontrollers: SDBSubcontroller[]): void {
+    const changeList: string[] = [];
+
+    if (sensor.subcontrollerId != saved.subcontrollerId) {
+      changeList.push("Subcontroller");
+      sensor.subcontrollerId = saved.subcontrollerId;
+    }
+
+    if (
+      sensor instanceof ESP32_BME280 ||
+      sensor instanceof ESP32_DS18B20 ||
+      sensor instanceof ESP32_ADS1115 ||
+      sensor instanceof ESP32_CapacitiveMoistureSensor
+    ) {
+      const subcontroller = subcontrollers.find((sub) => sub.id == saved.subcontrollerId);
+      if (
+        subcontroller != null &&
+        (sensor.subcontroller.name != subcontroller.name ||
+          sensor.subcontroller.hostName != subcontroller.hostName)
+      ) {
+        changeList.push("Subcontroller Details");
+        sensor.subcontroller = subcontroller;
+      }
+    }
+
+    if (sensor.name != saved.name) {
+      changeList.push("Name");
+      sensor.updateName(saved.name);
+    }
+
+    if (sensor.color != saved.color) {
+      changeList.push("Color");
+      sensor.updateColor(saved.color);
+    }
+
+    if (sensor.pin != saved.pin) {
+      changeList.push("Pin");
+      sensor.pin = saved.pin;
+    }
+
+    if (sensor.deviceZoneId != saved.deviceZoneId) {
+      changeList.push("Device Zone");
+      sensor.deviceZoneId = saved.deviceZoneId;
+    }
+
+    if (
+      sensor.lowCalibrationPoint != saved.lowCalibrationPoint ||
+      sensor.highCalibrationPoint != saved.highCalibrationPoint
+    ) {
+      changeList.push("Calibration");
+      sensor.lowCalibrationPoint = saved.lowCalibrationPoint;
+      sensor.highCalibrationPoint = saved.highCalibrationPoint;
+    }
+
+    if (changeList.length > 0) {
+      this.#logger.info(
+        `Updating sensor {model: ${sensor.model}, id: ${sensor.id}}. Changes: ${changeList.join(", ")}`,
+      );
+    }
   }
 
   updateDataStoresAsync = async () => {
@@ -260,6 +275,7 @@ class SensorList {
 
   async [Symbol.asyncDispose]() {
     this.#listenerCleanupFunction();
+    await this.#updates.closeAsync();
     await this.#touchAllSensorsAsync(async (sensor) => this.#disposeSensorAsync(sensor));
   }
 

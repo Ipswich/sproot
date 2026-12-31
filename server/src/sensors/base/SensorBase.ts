@@ -68,6 +68,8 @@ export abstract class SensorBase implements ISensorBase, AsyncDisposable {
     this.color = sdbSensor.color;
     this.pin = sdbSensor.pin;
     this.deviceZoneId = sdbSensor.deviceZoneId;
+    this.lowCalibrationPoint = sdbSensor.lowCalibrationPoint;
+    this.highCalibrationPoint = sdbSensor.highCalibrationPoint;
     this.lastReading = {} as Record<ReadingType, string>;
     this.lastReadingTime = null;
     this.sensorsRepository = sensorsRepository;

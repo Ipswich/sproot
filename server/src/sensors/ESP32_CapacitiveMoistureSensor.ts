@@ -64,8 +64,6 @@ export class ESP32_CapacitiveMoistureSensor extends SensorBase {
 
     this.#esp32Connections = esp32Connections;
     this.subcontroller = subcontroller;
-    this.lowCalibrationPoint = sdbSensor.lowCalibrationPoint;
-    this.highCalibrationPoint = sdbSensor.highCalibrationPoint;
   }
 
   override async takeReadingAsync(): Promise<void> {

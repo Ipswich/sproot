@@ -477,6 +477,70 @@ describe("API Tests", function () {
             assert.equal(app.get("outputList").outputs[createdOutputId].pin, "0");
           });
 
+          it("should apply every change when several are sent at once", async () => {
+            const ids: number[] = [];
+            for (const pin of ["8", "9", "10"]) {
+              const created = await request(server)
+                .post("/api/v2/outputs")
+                .send({
+                  model: "PCA9685",
+                  address: "0x42",
+                  name: `Output ${pin}`,
+                  pin,
+                  isPwm: true,
+                  isInvertedPwm: false,
+                  color: "#82c91e",
+                  automationTimeout: 1,
+                })
+                .expect(201);
+              ids.push(created.body["content"].data.id);
+            }
+
+            await Promise.all(
+              ids.map((id) =>
+                request(server)
+                  .patch(`/api/v2/outputs/${id}`)
+                  .send({ name: `Renamed ${id}` })
+                  .expect(200),
+              ),
+            );
+
+            const outputs = app.get("outputList").outputs;
+            assert.deepEqual(
+              ids.map((id) => outputs[id].name),
+              ids.map((id) => `Renamed ${id}`),
+            );
+            for (const id of ids) {
+              await request(server).delete(`/api/v2/outputs/${id}`).expect(200);
+            }
+          });
+
+          it("should ignore inversion while the output is not PWM", async () => {
+            const created = await request(server)
+              .post("/api/v2/outputs")
+              .send({
+                model: "PCA9685",
+                address: "0x42",
+                name: "Relay",
+                pin: "11",
+                isPwm: false,
+                isInvertedPwm: true,
+                color: "#82c91e",
+                automationTimeout: 1,
+              })
+              .expect(201);
+            const relayId = created.body["content"].data.id;
+
+            await request(server)
+              .patch(`/api/v2/outputs/${relayId}`)
+              .send({ name: "Renamed Relay" })
+              .expect(200);
+
+            const response = await request(server).get(`/api/v2/outputs/${relayId}`).expect(200);
+            assert.isFalse(response.body["content"].data[0].isInvertedPwm);
+            await request(server).delete(`/api/v2/outputs/${relayId}`).expect(200);
+          });
+
           describe("host", () => {
             let subcontrollerId: number;
             let outputId: number;

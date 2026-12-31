@@ -156,6 +156,20 @@ describe("API Tests", function () {
             assert.equal(app.get("sensorList").sensors[createdSensorId].address, "0x76");
           });
 
+          it("should apply changed calibration points", async () => {
+            await request(server)
+              .patch(`/api/v2/sensors/${createdSensorId}`)
+              .send({ lowCalibrationPoint: 12000, highCalibrationPoint: 23000 })
+              .expect(200);
+
+            const response = await request(server)
+              .get(`/api/v2/sensors/${createdSensorId}`)
+              .expect(200);
+            const [sensor] = response.body["content"].data;
+            assert.equal(sensor.lowCalibrationPoint, 12000);
+            assert.equal(sensor.highCalibrationPoint, 23000);
+          });
+
           describe("host and pin", () => {
             let subcontrollerId: number;
             let sensorId: number;

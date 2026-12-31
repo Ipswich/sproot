@@ -49,9 +49,6 @@ export class CapacitiveMoistureSensor extends SensorBase {
       [ReadingType.moisture],
       logger,
     );
-
-    this.lowCalibrationPoint = sdbSensor.lowCalibrationPoint;
-    this.highCalibrationPoint = sdbSensor.highCalibrationPoint;
   }
 
   override async takeReadingAsync(): Promise<void> {

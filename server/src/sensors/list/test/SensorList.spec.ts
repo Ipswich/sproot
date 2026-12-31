@@ -11,6 +11,7 @@ import winston from "winston";
 import { ESP32ConnectionRegistry } from "../../../esp32/ESP32ConnectionRegistry";
 import { ESP32_DS18B20 } from "../../ESP32_DS18B20";
 import { ESP32_ADS1115 } from "../../ESP32_ADS1115";
+import { Ads1115Device } from "../../ADS1115";
 import { BME280 } from "../../BME280";
 import { MemoryEventBus } from "../../../eventbus/MemoryEventBus";
 import { Models } from "@sproot/common/sensors/Models";
@@ -167,6 +168,119 @@ describe("SensorList.ts tests", function () {
     assert.equal(data.address, "0x76");
     assert.isNull(data.subcontrollerId);
     assert.isNull(data.pin);
+  });
+
+  describe("regenerateAsync", function () {
+    const sensor: SDBSensor = {
+      id: 1,
+      name: "probe",
+      model: Models.CAPACITIVE_MOISTURE_SENSOR,
+      subcontrollerId: null,
+      address: "0x48",
+      color: "#000000",
+      pin: "0",
+      deviceZoneId: null,
+      lowCalibrationPoint: 14000,
+      highCalibrationPoint: 21000,
+    };
+    const otherSensor: SDBSensor = { ...sensor, id: 2, name: "other probe", pin: "1" };
+
+    async function createListAsync(rows: SDBSensor[]) {
+      const getAllAsyncStub = sinon.stub(mockSensorsRepo, "getAllAsync").resolves(rows);
+      const logger = {
+        info: () => {},
+        error: sinon.spy(),
+        startTimer: () => ({ done: () => {} }) as winston.Profiler,
+      };
+      const sensorList = await SensorList.createInstanceAsync(
+        new MemoryEventBus(logger as unknown as winston.Logger),
+        mockSensorsRepo,
+        mockSubcontrollersRepo,
+        sinon.createStubInstance(ESP32ConnectionRegistry),
+        5,
+        5,
+        5,
+        logger as unknown as winston.Logger,
+      );
+      return { sensorList, getAllAsyncStub, logger };
+    }
+
+    it("applies a change saved while an update is running", async function () {
+      const { sensorList, getAllAsyncStub } = await createListAsync([sensor]);
+      await using _sensorList = sensorList;
+      let finishRead!: (rows: SDBSensor[]) => void;
+      getAllAsyncStub.onSecondCall().returns(
+        new Promise((resolve) => {
+          finishRead = resolve;
+        }),
+      );
+      const first = sensorList.regenerateAsync();
+      await new Promise((resolve) => setImmediate(resolve));
+
+      getAllAsyncStub.resolves([{ ...sensor, name: "renamed" }]);
+      const second = sensorList.regenerateAsync();
+      finishRead([sensor]);
+      await Promise.all([first, second]);
+
+      assert.equal(sensorList.sensors["1"]!.name, "renamed");
+    });
+
+    it("logs an error when a deleted sensor cannot be disposed of", async function () {
+      const { sensorList, getAllAsyncStub, logger } = await createListAsync([sensor]);
+      await using _sensorList = sensorList;
+      const dispose = sinon
+        .stub(sensorList.sensors["1"]!, Symbol.asyncDispose)
+        .rejects(new Error("stuck"));
+
+      getAllAsyncStub.resolves([]);
+      await sensorList.regenerateAsync();
+      dispose.restore();
+
+      assert.isTrue(logger.error.calledOnceWith("Could not delete sensor"));
+    });
+
+    it("updates the other sensors when one cannot be replaced", async function () {
+      const { sensorList, getAllAsyncStub, logger } = await createListAsync([sensor, otherSensor]);
+      await using _sensorList = sensorList;
+      const original = sensorList.sensors["1"]!;
+      const dispose = sinon.stub(original, Symbol.asyncDispose).rejects(new Error("stuck"));
+
+      getAllAsyncStub.resolves([
+        { ...sensor, model: Models.BME280, address: "0x76", pin: null },
+        { ...otherSensor, name: "renamed" },
+      ]);
+      await sensorList.regenerateAsync();
+      dispose.restore();
+
+      assert.isTrue(logger.error.calledOnceWith("Could not replace sensor"));
+      assert.strictEqual(sensorList.sensors["1"], original);
+      assert.equal(original.pin, "0");
+      assert.equal(sensorList.sensors["2"]!.name, "renamed");
+    });
+
+    it("recalibrates from changed calibration points", async function () {
+      const { sensorList, getAllAsyncStub } = await createListAsync([sensor]);
+      await using _sensorList = sensorList;
+      sinon.stub(Ads1115Device, "getRawReadingAsync").resolves(24000);
+      const updateCalibration = sinon.spy(mockSensorsRepo, "updateSensorCalibrationAsync");
+
+      getAllAsyncStub.resolves([
+        { ...sensor, lowCalibrationPoint: 12000, highCalibrationPoint: 23000 },
+      ]);
+      await sensorList.regenerateAsync();
+      await sensorList.sensors["1"]!.takeReadingAsync();
+
+      assert.deepEqual(updateCalibration.args, [[1, 12000, 24000]]);
+    });
+
+    it("rounds the readings in sensorData and not the sensor's own", async function () {
+      const { sensorList } = await createListAsync([sensor]);
+      await using _sensorList = sensorList;
+      sensorList.sensors["1"]!.lastReading.moisture = "45.6789123";
+
+      assert.equal(sensorList.sensorData["1"]!.lastReading.moisture, "45.679");
+      assert.equal(sensorList.sensors["1"]!.lastReading.moisture, "45.6789123");
+    });
   });
 
   it("should return sensor data (no functions included in result)", async function () {
