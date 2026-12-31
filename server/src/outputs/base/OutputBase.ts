@@ -38,7 +38,7 @@ export function outputLogFields(
 export abstract class OutputBase implements IOutputBase, AsyncDisposable {
   readonly id: number;
   readonly model: keyof typeof Models;
-  subcontrollerId: number | null = null;
+  readonly subcontrollerId: number | null = null;
   readonly address: string;
   readonly pin: string;
   deviceZoneId: number | null;
@@ -203,6 +203,17 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
     );
 
     return this;
+  }
+
+  /** Called before the output moves to another device, to turn off a device that disposal would leave on. */
+  async turnOffBeforeMoveAsync(): Promise<void> {}
+
+  /** Continues with the state of the output that this one replaces, and sends it to the device. */
+  async takeOverStateAsync(state: OutputState): Promise<void> {
+    this.state.updateControlMode(state.controlMode);
+    await this.setStateAsync(state.manual);
+    await this.setStateAsync(state.automatic);
+    await this.executeStateAsync(true);
   }
 
   updateName(name: string): void {

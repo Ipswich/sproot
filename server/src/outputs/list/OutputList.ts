@@ -6,6 +6,7 @@ import type { IOutputActionsRepository } from "../../database/repositories/autom
 import type { ISubcontrollersRepository } from "../../database/repositories/subcontrollers/ISubcontrollersRepository";
 import { IOutputBase, ControlMode } from "@sproot/common/outputs/IOutputBase";
 import { OutputBase, outputLogFields } from "../base/OutputBase";
+import { OutputState } from "../base/OutputState";
 import { SDBOutput } from "@sproot/common/database/SDBOutput";
 import { SDBSubcontroller } from "@sproot/common/database/SDBSubcontroller";
 import { SDBOutputState } from "@sproot/common/database/SDBOutputState";
@@ -210,64 +211,62 @@ class OutputList implements AsyncDisposable {
     const outputsFromDatabase = await this.#outputsRepository.getAllAsync();
     const subcontrollersFromDatabase = await this.#subcontrollersRepository.getAllAsync();
 
-    const promises = [];
-    for (const output of outputsFromDatabase) {
-      // An output's class follows its model, so a changed model needs a new instance. It is replaced
-      // before the update below, because disposal uses the old host. A group keeps its instance,
-      // since its children refer to it as their parent.
-      const existingOutput = this.#outputs[output.id];
-      if (
-        existingOutput &&
-        existingOutput.model !== output.model &&
-        existingOutput.model !== Models.OUTPUT_GROUP
-      ) {
+    // Removals come first, so that turning an old device off cannot undo what a new output has sent to it.
+    const replacedStates = new Map<number, OutputState>();
+    for (const output of Object.values(this.#outputs)) {
+      const saved = outputsFromDatabase.find((row) => row.id === output.id);
+      if (!saved) {
+        this.#logger.info(`Deleting output {model: ${output.model}, id: ${output.id}}`);
         try {
-          await this.#removeOutputAsync(existingOutput);
+          await this.#removeOutputAsync(output);
+          outputListChanges = true;
         } catch (err) {
-          this.#logger.error("Could not replace output", { ...existingOutput.logFields, err });
-          continue;
+          this.#logger.error("Could not delete output", { ...output.logFields, err });
+        }
+      } else if (this.#needsReplacement(output, saved)) {
+        this.#logger.info(`Replacing output {model: ${output.model}, id: ${output.id}}`);
+        const state = output.state;
+        try {
+          await this.#releaseOutputAsync(output);
+          replacedStates.set(output.id, state);
+        } catch (err) {
+          this.#logger.error("Could not replace output", { ...output.logFields, err });
         }
       }
+    }
 
-      const currentOutput = this.#outputs[output.id];
-      if (currentOutput) {
+    const newOutputs: SDBOutput[] = [];
+    for (const saved of outputsFromDatabase) {
+      const output = this.#outputs[saved.id];
+      if (!output) {
+        newOutputs.push(saved);
+      } else if (!this.#needsReplacement(output, saved)) {
         try {
-          if (await this.#applyChangesAsync(currentOutput, output, subcontrollersFromDatabase)) {
+          if (await this.#applyChangesAsync(output, saved, subcontrollersFromDatabase)) {
             outputListChanges = true;
           }
         } catch (err) {
-          this.#logger.error("Could not update output", { ...currentOutput.logFields, err });
+          this.#logger.error("Could not update output", { ...output.logFields, err });
           outputListChanges = true;
         }
-      } else {
-        this.#logger.info(`Creating output {model: ${output.model}, id: ${output.id}}`);
-        promises.push(
-          this.#createOutputAsync(output).catch((err) =>
-            this.#logger.error("Could not build output", { ...outputLogFields(output), err }),
-          ),
-        );
-        outputListChanges = true;
       }
     }
-    await Promise.allSettled(promises);
 
-    const outputIdsFromDatabase = outputsFromDatabase.map((output) => output.id.toString());
-    for (const key in this.#outputs) {
-      if (!outputIdsFromDatabase.includes(key)) {
+    await Promise.all(
+      newOutputs.map(async (saved) => {
+        this.#logger.info(`Creating output {model: ${saved.model}, id: ${saved.id}}`);
+        outputListChanges = true;
         try {
-          this.#logger.info(
-            `Deleting output {model: ${this.#outputs[key]?.model}, id: ${this.#outputs[key]?.id}}`,
-          );
-          await this.#removeOutputAsync(this.#outputs[key]!);
-          outputListChanges = true;
+          await this.#createOutputAsync(saved);
+          const replacedState = replacedStates.get(saved.id);
+          if (replacedState) {
+            await this.#outputs[saved.id]?.takeOverStateAsync(replacedState);
+          }
         } catch (err) {
-          this.#logger.error("Could not delete output", {
-            ...this.#outputs[key]?.logFields,
-            err,
-          });
+          this.#logger.error("Could not build output", { ...outputLogFields(saved), err });
         }
-      }
-    }
+      }),
+    );
 
     // Runs after every creation, so that a new group exists before its children join it.
     for (const output of Object.values(this.#outputs)) {
@@ -295,6 +294,20 @@ class OutputList implements AsyncDisposable {
     });
   }
 
+  /**
+   * An instance is tied to one device, so a change to what identifies the device needs a new instance. A group has
+   * no device, and its children refer to it as their parent, so it is never replaced.
+   */
+  #needsReplacement(output: OutputBase, saved: SDBOutput): boolean {
+    return (
+      !(output instanceof OutputGroup) &&
+      (output.model !== saved.model ||
+        output.address !== saved.address ||
+        output.pin !== saved.pin ||
+        output.subcontrollerId != saved.subcontrollerId)
+    );
+  }
+
   /** Applies the saved settings to a running output, and returns whether any of them had changed. */
   async #applyChangesAsync(
     output: OutputBase,
@@ -302,11 +315,6 @@ class OutputList implements AsyncDisposable {
     subcontrollers: SDBSubcontroller[],
   ): Promise<boolean> {
     const changeList: string[] = [];
-
-    if (output.subcontrollerId != saved.subcontrollerId) {
-      changeList.push("Subcontroller");
-      output.subcontrollerId = saved.subcontrollerId;
-    }
 
     if (output instanceof ESP32_PCA9685Output) {
       const subcontroller = subcontrollers.find((sub) => sub.id == saved.subcontrollerId);
@@ -469,6 +477,13 @@ class OutputList implements AsyncDisposable {
   /** Removes an output from its group, if it has one, and then disposes of it. */
   async #removeOutputAsync(output: OutputBase): Promise<void> {
     await this.#findGroup(output.parentOutputId)?.removeOutputAsync(output.id);
+    await this.#deleteOutputAsync(output);
+  }
+
+  /** Turns an output's device off and disposes of it, leaving its group's value as it is for the replacement. */
+  async #releaseOutputAsync(output: OutputBase): Promise<void> {
+    this.#findGroup(output.parentOutputId)?.detachOutput(output.id);
+    await output.turnOffBeforeMoveAsync();
     await this.#deleteOutputAsync(output);
   }
 

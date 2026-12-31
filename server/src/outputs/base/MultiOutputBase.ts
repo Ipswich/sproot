@@ -74,9 +74,9 @@ export abstract class MultiOutputBase<TBoard = unknown> implements AsyncDisposab
 
   disposeOutputAsync(output: OutputBase): Promise<void> {
     if (output.subcontrollerId != undefined) {
-      const usedPins = (this.usedPins[output.subcontrollerId] as Record<string, string[]>)[
-        output.address
-      ];
+      const usedPins = (
+        this.usedPins[output.subcontrollerId] as Record<string, string[]> | undefined
+      )?.[output.address];
       return this.#disposeOutputHelperAsync(output, usedPins);
     } else {
       const usedPins = this.usedPins[output.address];
@@ -86,10 +86,9 @@ export abstract class MultiOutputBase<TBoard = unknown> implements AsyncDisposab
 
   async #disposeOutputHelperAsync(output: OutputBase, usedPins?: string[]): Promise<void> {
     if (usedPins) {
-      const index = usedPins.indexOf(output.pin);
-      if (index !== -1) {
-        usedPins.splice(index, 1);
+      if (usedPins.includes(output.pin)) {
         await output[Symbol.asyncDispose]();
+        usedPins.splice(usedPins.indexOf(output.pin), 1);
         delete this.outputs[output.id];
         if (usedPins.length === 0) {
           delete this.boardRecord[output.address];

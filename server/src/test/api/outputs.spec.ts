@@ -606,6 +606,33 @@ describe("API Tests", function () {
               assert.isNull(stored.subcontrollerId);
             });
 
+            it("should apply a new address, pin and host, and free the old pin", async () => {
+              const otherHost = await request(server)
+                .post("/api/v2/subcontrollers")
+                .send({ name: "Other Output Host", hostName: "other-output-host.local" })
+                .expect(201);
+              const otherHostId = otherHost.body["content"].data.id;
+              const change = { subcontrollerId: otherHostId, address: "0x43", pin: "6" };
+
+              await request(server).patch(`/api/v2/outputs/${outputId}`).send(change).expect(200);
+
+              assert.deepInclude(await getOutputAsync(), change);
+              const freePinsAsync = async (hostId: number, address: string) =>
+                (
+                  await app
+                    .get("outputList")
+                    .getAvailableDevices("ESP32_PCA9685", address, true, hostId)
+                )[0].pins;
+              assert.include(await freePinsAsync(subcontrollerId, "0x41"), "4");
+              assert.notInclude(await freePinsAsync(otherHostId, "0x43"), "6");
+
+              await request(server)
+                .patch(`/api/v2/outputs/${outputId}`)
+                .send({ subcontrollerId })
+                .expect(200);
+              await request(server).delete(`/api/v2/subcontrollers/${otherHostId}`).expect(200);
+            });
+
             it("should return 400 when null is sent and the model needs it", async () => {
               const response = await request(server)
                 .patch(`/api/v2/outputs/${outputId}`)

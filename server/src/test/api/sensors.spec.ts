@@ -239,6 +239,13 @@ describe("API Tests", function () {
               assert.isNull(stored.pin);
             });
 
+            it("should apply a new address and pin", async () => {
+              const change = { address: "0x4B", pin: "3" };
+              await request(server).patch(`/api/v2/sensors/${sensorId}`).send(change).expect(200);
+
+              assert.deepInclude(await getSensorAsync(), change);
+            });
+
             it("should return 400 when null is sent and the model needs them", async () => {
               const response = await request(server)
                 .patch(`/api/v2/sensors/${sensorId}`)
