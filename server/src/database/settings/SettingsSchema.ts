@@ -1,8 +1,7 @@
-export const TEMPERATURE_UNITS = ["celsius", "fahrenheit"] as const;
-
 /** Settings holding a URL with credentials: stored encrypted with `ENCRYPTION_KEY` and masked in API responses. */
 export const SECRET_SETTINGS: ReadonlySet<string> = new Set(["notifications.heartbeat_url"]);
-export type TemperatureUnit = (typeof TEMPERATURE_UNITS)[number];
+
+export type TemperatureUnit = "celsius" | "fahrenheit";
 
 /** Every known setting and the type of its value, which the database stores as JSONB. */
 export interface SettingsSchema {

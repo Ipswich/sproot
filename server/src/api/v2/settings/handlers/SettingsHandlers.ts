@@ -8,34 +8,10 @@ import {
   SettingsSchema,
   SECRET_SETTINGS,
   SETTINGS,
-  TEMPERATURE_UNITS,
 } from "../../../../database/settings/SettingsSchema";
-import { durationToMilliseconds, validateDuration } from "../../../../utils/DurationValidation";
+import { durationToMilliseconds } from "../../../../utils/DurationValidation";
 import { RetentionService } from "../../../../retention/RetentionService";
 import { toSettingsResponse } from "../toSettingsResponse";
-
-const KNOWN_KEYS = new Set<string>();
-for (const section of Object.values(SETTINGS)) {
-  for (const value of Object.values(section) as string[]) {
-    KNOWN_KEYS.add(value);
-  }
-}
-
-const RETENTION_DURATION_KEYS = new Set<SettingsKey>([
-  "sensors.data_retention",
-  "outputs.data_retention",
-  "system.backup_retention",
-  "notifications.stale_after",
-  "notifications.episode_retention",
-  "notifications.max_delivery_age",
-]);
-
-const DATA_RETENTION_KEYS = new Set<SettingsKey>([
-  SETTINGS.sensors.data_retention,
-  SETTINGS.outputs.data_retention,
-]);
-
-const BOOLEAN_KEYS = new Set<SettingsKey>([SETTINGS.system.log_debug]);
 
 const MAX_HEARTBEAT_URL_LENGTH = 2048;
 const SECRET_MASK = "•••";
@@ -43,12 +19,7 @@ const MIN_STALE_AFTER_MS = 60_000;
 
 function validateHeartbeatUrl(value: string, key: string): string | null {
   const url = URL.canParse(value) ? new URL(value) : null;
-  if (
-    url == null ||
-    (url.protocol !== "http:" && url.protocol !== "https:") ||
-    /\s/.test(value) ||
-    value.length > MAX_HEARTBEAT_URL_LENGTH
-  ) {
+  if (url == null || (url.protocol !== "http:" && url.protocol !== "https:") || /\s/.test(value)) {
     return `${key} must be an http or https URL of at most ${MAX_HEARTBEAT_URL_LENGTH} characters, or null`;
   }
   if (value.includes(SECRET_MASK)) {
@@ -93,10 +64,41 @@ function validateCoordinate(
   return null;
 }
 
-function getActualType(value: unknown): string {
-  if (value === null) return "null";
-  if (Array.isArray(value)) return "array";
-  return typeof value;
+/** Checks what the API spec cannot express, and returns what is wrong. */
+async function validateUpdatesAsync(
+  updates: ApplicationSettingsUpdate,
+  retentionService: RetentionService,
+): Promise<string[]> {
+  const errors: (string | null)[] = [];
+
+  for (const key of [SETTINGS.sensors.data_retention, SETTINGS.outputs.data_retention]) {
+    const duration = updates[key];
+    if (duration != null && !(await retentionService.isApplicableDurationAsync(duration))) {
+      errors.push(`${key}: "${duration}" is out of range for a retention policy`);
+    }
+  }
+
+  const staleAfter = updates[SETTINGS.notifications.stale_after];
+  if (staleAfter != null && durationToMilliseconds(staleAfter)! < MIN_STALE_AFTER_MS) {
+    errors.push(`${SETTINGS.notifications.stale_after} must be at least 1 minute`);
+  }
+
+  const heartbeatUrl = updates[SETTINGS.notifications.heartbeat_url];
+  if (heartbeatUrl != null) {
+    errors.push(validateHeartbeatUrl(heartbeatUrl, SETTINGS.notifications.heartbeat_url));
+  }
+
+  const latitude = updates[SETTINGS.system.latitude];
+  if (latitude != null) {
+    errors.push(validateCoordinate(latitude, SETTINGS.system.latitude, -90, 90));
+  }
+
+  const longitude = updates[SETTINGS.system.longitude];
+  if (longitude != null) {
+    errors.push(validateCoordinate(longitude, SETTINGS.system.longitude, -180, 180));
+  }
+
+  return errors.filter((error) => error !== null);
 }
 
 export async function getSettingsAsync(
@@ -131,86 +133,8 @@ export async function updateSettingsAsync(
   request: Request,
   response: Response,
 ): Promise<SuccessResponse<ApplicationSettingsUpdate> | ErrorResponse> {
-  const body = request.body;
-
-  if (body === null || body === undefined || typeof body !== "object" || Array.isArray(body)) {
-    return {
-      statusCode: 400,
-      error: {
-        name: "Bad Request",
-        url: request.originalUrl,
-        details: ["Request body must be a JSON object"],
-      },
-      ...response.locals["defaultProperties"],
-    };
-  }
-
-  const updates = Object.entries(body) as [SettingsKey, unknown][];
-  const errors: string[] = [];
-
-  for (const [key, value] of updates) {
-    if (!KNOWN_KEYS.has(key)) {
-      errors.push(`Unknown setting key: ${key}`);
-      continue;
-    }
-
-    if (BOOLEAN_KEYS.has(key as SettingsKey)) {
-      if (typeof value !== "boolean") {
-        errors.push(`Invalid type for ${key}: expected boolean, got ${getActualType(value)}`);
-      }
-      continue;
-    }
-
-    const actualType = getActualType(value);
-    if (value !== null && typeof value !== "string") {
-      errors.push(`Invalid type for ${key}: expected string or null, got ${actualType}`);
-    }
-
-    if (RETENTION_DURATION_KEYS.has(key as SettingsKey) && value !== null) {
-      const durationResult = validateDuration(value as string, key);
-      if (!durationResult.valid) {
-        errors.push(...durationResult.errors);
-      } else if (
-        key === SETTINGS.notifications.stale_after &&
-        durationToMilliseconds(value as string)! < MIN_STALE_AFTER_MS
-      ) {
-        errors.push(`${key} must be at least 1 minute`);
-      } else if (typeof value === "string" && DATA_RETENTION_KEYS.has(key as SettingsKey)) {
-        const retentionService = request.app.get(DI_KEYS.RetentionService) as RetentionService;
-        if (!(await retentionService.isApplicableDurationAsync(value))) {
-          errors.push(`${key}: "${value}" is out of range for a retention policy`);
-        }
-      }
-    }
-
-    if (
-      key === SETTINGS.notifications.temperature_unit &&
-      !(TEMPERATURE_UNITS as readonly unknown[]).includes(value)
-    ) {
-      errors.push(`${key} must be one of ${TEMPERATURE_UNITS.join(", ")}`);
-    }
-
-    if (key === SETTINGS.notifications.heartbeat_url && typeof value === "string") {
-      const error = validateHeartbeatUrl(value, key);
-      if (error) {
-        errors.push(error);
-      }
-    }
-
-    if (key === SETTINGS.system.latitude && value !== null) {
-      const error = validateCoordinate(value as string, key, -90, 90);
-      if (error) {
-        errors.push(error);
-      }
-    }
-
-    if (key === SETTINGS.system.longitude && value !== null) {
-      const error = validateCoordinate(value as string, key, -180, 180);
-      if (error) {
-        errors.push(error);
-      }
-    }
-  }
+  const updates: ApplicationSettingsUpdate = request.body;
+  const errors = await validateUpdatesAsync(updates, request.app.get(DI_KEYS.RetentionService));
 
   if (errors.length > 0) {
     return {
@@ -227,14 +151,13 @@ export async function updateSettingsAsync(
   const service = request.app.get(DI_KEYS.SettingsService) as SettingsService;
 
   try {
-    const updatedData = Object.fromEntries(updates) as Partial<SettingsSchema>;
-    if (updates.length > 0) {
-      await service.updateAsync(updatedData);
+    if (Object.keys(updates).length > 0) {
+      await service.updateAsync(updates);
     }
     return {
       statusCode: 200,
       content: {
-        data: maskSecrets(updatedData),
+        data: maskSecrets(updates),
       },
       ...response.locals["defaultProperties"],
     };

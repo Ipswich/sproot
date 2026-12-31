@@ -624,16 +624,17 @@ components:
       properties:
         sensors.data_retention:
           type: string
-          pattern: "^\\d+\\s+[a-zA-Z]+$"
+          pattern: "^0*[1-9]\\d*\\s+(second|min|minute|hour|day|week|month|year)s?$"
           nullable: true
           example: "30 days"
         outputs.data_retention:
           type: string
-          pattern: "^\\d+\\s+[a-zA-Z]+$"
+          pattern: "^0*[1-9]\\d*\\s+(second|min|minute|hour|day|week|month|year)s?$"
           nullable: true
           example: "60 days"
         system.backup_retention:
           type: string
+          pattern: "^0*[1-9]\\d*\\s+(second|min|minute|hour|day|week|month|year)s?$"
           nullable: true
           example: "30 days"
         system.log_debug:
@@ -653,19 +654,19 @@ components:
           description: "How old a sensor reading can be before notifications treat it as unavailable, at least 1 minute. Null never does."
           type: string
           nullable: true
-          pattern: "^\\d+\\s+[a-zA-Z]+$"
+          pattern: "^0*[1-9]\\d*\\s+(second|min|minute|hour|day|week|month|year)s?$"
           example: "10 minutes"
         notifications.episode_retention:
           description: "How long closed notification episodes are kept. Null keeps them."
           type: string
           nullable: true
-          pattern: "^\\d+\\s+[a-zA-Z]+$"
+          pattern: "^0*[1-9]\\d*\\s+(second|min|minute|hour|day|week|month|year)s?$"
           example: "90 days"
         notifications.max_delivery_age:
           description: "How long a notification can wait for delivery before it is dropped as out of date. Null never drops one."
           type: string
           nullable: true
-          pattern: "^\\d+\\s+[a-zA-Z]+$"
+          pattern: "^0*[1-9]\\d*\\s+(second|min|minute|hour|day|week|month|year)s?$"
           example: "1 hour"
         notifications.temperature_unit:
           $ref: "#/components/schemas/TemperatureUnit"
