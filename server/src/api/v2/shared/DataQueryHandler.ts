@@ -8,7 +8,11 @@ import {
   MultipleReadingTypesError,
 } from "../../../database/SprootDB";
 import { safeErrorMessage, GENERIC_ERROR_MESSAGE } from "../../../utils/errorSanitizer";
-import { ValidationResultType } from "@sproot/common/api/v2/QueryTypes";
+import {
+  DataQueryResponseBase,
+  DataQueryXAxis,
+  ValidationResultType,
+} from "@sproot/common/api/v2/QueryTypes";
 
 type ValidatorFn = (
   params: Record<string, unknown>,
@@ -26,7 +30,7 @@ export interface DataQueryDevice {
 /** Builds a handler that validates the request and returns 404 when the device does not exist. */
 export function createDataQueryHandler<
   T extends { id: number },
-  R extends { data: unknown; nextCursor?: string },
+  R extends DataQueryResponseBase & { xAxis?: DataQueryXAxis },
 >(validate: ValidatorFn, device: DataQueryDevice, queryMethod: QueryFn<T, R>) {
   return async (request: Request, response: Response): Promise<SuccessResponse | ErrorResponse> => {
     const sprootDB = request.app.get(DI_KEYS.SprootDB) as SprootDB;
@@ -62,20 +66,13 @@ export function createDataQueryHandler<
       }
 
       const result = await queryMethod(sprootDB, requestParams);
-      const responseData: Record<string, unknown> = {
-        data: result.data,
-      };
-      if (result["nextCursor"]) {
-        responseData["nextCursor"] = result["nextCursor"];
-      }
-      if ((result as Record<string, unknown>)["xAxis"]) {
-        (responseData as Record<string, unknown>)["xAxis"] = (result as Record<string, unknown>)[
-          "xAxis"
-        ];
-      }
       return {
         statusCode: 200,
-        content: responseData,
+        content: {
+          data: result.data,
+          ...(result.nextCursor ? { nextCursor: result.nextCursor } : {}),
+          ...(result.xAxis ? { xAxis: result.xAxis } : {}),
+        },
         ...response.locals["defaultProperties"],
       };
     } catch (error: unknown) {

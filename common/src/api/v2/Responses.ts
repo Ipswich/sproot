@@ -19,4 +19,4 @@ type ErrorResponse = ApiResponseBase & {
   };
 };
 
-export type { SuccessResponse, ErrorResponse };
+export type { ApiResponseBase, SuccessResponse, ErrorResponse };

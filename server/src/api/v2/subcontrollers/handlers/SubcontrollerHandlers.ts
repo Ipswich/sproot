@@ -47,9 +47,10 @@ export async function getSubcontrollerHandlerAsync(
   } catch (error) {
     return {
       statusCode: 500,
-      content: {
-        error: "Failed to retrieve subcontrollers.",
-        details: (error as Error).message,
+      error: {
+        name: "Internal Server Error",
+        url: request.originalUrl,
+        details: ["Failed to retrieve subcontrollers.", (error as Error).message],
       },
       ...response.locals["defaultProperties"],
     };
@@ -217,9 +218,10 @@ export async function postSubcontrollerHandlerAsync(
   } catch (error) {
     return {
       statusCode: 500,
-      content: {
-        error: "Failed to add subcontroller.",
-        details: (error as Error).message,
+      error: {
+        name: "Internal Server Error",
+        url: request.originalUrl,
+        details: ["Failed to add subcontroller.", (error as Error).message],
       },
       ...response.locals["defaultProperties"],
     };
@@ -242,7 +244,7 @@ export async function patchSubcontrollerHandlerAsync(
       error: {
         name: "Bad Request",
         url: request.originalUrl,
-        details: "Invalid 'id' parameter.",
+        details: ["Invalid 'id' parameter."],
       },
       ...response.locals["defaultProperties"],
     };
@@ -301,9 +303,10 @@ export async function patchSubcontrollerHandlerAsync(
   } catch (error) {
     return {
       statusCode: 500,
-      content: {
-        error: "Failed to update subcontroller.",
-        details: (error as Error).message,
+      error: {
+        name: "Internal Server Error",
+        url: request.originalUrl,
+        details: ["Failed to update subcontroller.", (error as Error).message],
       },
       ...response.locals["defaultProperties"],
     };
@@ -368,9 +371,10 @@ export async function deleteSubcontrollerAsync(
   } catch (error) {
     return {
       statusCode: 500,
-      content: {
-        error: "Failed to delete subcontroller.",
-        details: (error as Error).message,
+      error: {
+        name: "Internal Server Error",
+        url: request.originalUrl,
+        details: ["Failed to delete subcontroller.", (error as Error).message],
       },
       ...response.locals["defaultProperties"],
     };
