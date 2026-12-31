@@ -27,7 +27,3 @@ export const NOTIFICATION_DELIVERY_STATUSES = [
  * was sent.
  */
 export type NotificationDeliveryStatus = (typeof NOTIFICATION_DELIVERY_STATUSES)[number];
-
-export function isNotificationDeliveryStatus(value: unknown): value is NotificationDeliveryStatus {
-  return (NOTIFICATION_DELIVERY_STATUSES as readonly unknown[]).includes(value);
-}

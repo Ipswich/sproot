@@ -415,6 +415,101 @@ describe("RequestValidation", () => {
     await assertRejected("patch", "/notification-actions/1", settings, details);
   });
 
+  it("fills in the defaults of a new notification destination, but not of an update", async () => {
+    const body = { name: "Phone", appriseUrl: "pover://user@token" };
+    await request(app)
+      .post("/api/v2/notification-destinations")
+      .send(body)
+      .expect(200, {
+        ...body,
+        minSeverity: "info",
+        maxPerHour: 20,
+        maxBodyLength: null,
+        enabled: true,
+      });
+    await request(app)
+      .patch("/api/v2/notification-destinations/1")
+      .send({ maxBodyLength: null })
+      .expect(200, { maxBodyLength: null });
+  });
+
+  it("reports the missing and invalid fields of a new and an updated notification destination", async () => {
+    const url = `pover://${"secret".repeat(400)}`;
+    const fields = {
+      name: "x".repeat(65),
+      appriseUrl: url,
+      minSeverity: "critical",
+      maxPerHour: 0,
+      maxBodyLength: 31,
+      enabled: "yes",
+    };
+    const details = [
+      "name must be at most 64 characters",
+      "appriseUrl must be at most 2048 characters",
+      "minSeverity must be one of info, success, warning, failure",
+      "maxPerHour must be at least 1",
+      "maxBodyLength must be at least 32",
+      "enabled must be true or false",
+    ];
+    await assertRejected("post", "/notification-destinations", fields, details);
+    await assertRejected("patch", "/notification-destinations/1", fields, details);
+    await assertRejected("post", "/notification-destinations", {}, [
+      "Missing required field: name",
+      "Missing required field: appriseUrl",
+    ]);
+    await assertRejected(
+      "patch",
+      "/notification-destinations/1",
+      { name: "", appriseUrl: 4, maxPerHour: 1001, maxBodyLength: 10_001 },
+      [
+        "name must not be empty",
+        "appriseUrl must be text",
+        "maxPerHour must be at most 1000",
+        "maxBodyLength must be at most 10000",
+      ],
+    );
+    await request(app).post("/api/v2/notification-destinations").expect(415);
+  });
+
+  it("reports an invalid notification destination id", async () => {
+    for (const [method, path] of [
+      ["get", ""],
+      ["patch", ""],
+      ["delete", ""],
+      ["post", "/test"],
+    ] as const) {
+      await assertRejected(method, `/notification-destinations/1.5${path}`, {}, [
+        "notificationDestinationId must be a whole number",
+      ]);
+    }
+  });
+
+  it("reports invalid filters of notification episodes and deliveries", async () => {
+    await assertRejected(
+      "get",
+      "/notification-episodes?notificationActionId=two&open=yes&limit=501",
+      {},
+      [
+        "notificationActionId must be a whole number",
+        "open must be true or false",
+        "limit must be at most 500",
+      ],
+    );
+    await assertRejected(
+      "get",
+      "/notification-deliveries?notificationDestinationId=2147483648&status=queued&limit=0",
+      {},
+      [
+        "notificationDestinationId must be at most 2147483647",
+        "status must be one of pending, sending, sent, failed, expired, superseded, suppressed, cancelled",
+        "limit must be at least 1",
+      ],
+    );
+    await assertRejected("get", "/notification-episodes?limit=", {}, [
+      "limit must be a whole number",
+    ]);
+  });
+
   it("reports a missing or invalid automation in the query", async () => {
     for (const path of ["placeholders", "missing-placeholders"]) {
       await assertRejected("get", `/notification-actions/${path}`, {}, [
