@@ -69,6 +69,7 @@ describe("API Tests", function () {
         for (const downsample of [
           `1m', "logTime") AS bucket, (SELECT 1) --`,
           "nope",
+          "   ",
           "0 minutes",
           "-5 minutes",
           "1 month 1 day",

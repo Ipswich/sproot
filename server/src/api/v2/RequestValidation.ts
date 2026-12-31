@@ -16,8 +16,9 @@ type ValidationError = { path: string; message: string; errorCode: string };
 
 /**
  * Rejects requests that differ from the OpenAPI spec, and fills in the defaults of a body. Routes, methods,
- * query parameters and body fields that the spec does not have are let through. Use it after the role check, so that
- * a user who may not use a route is told that first.
+ * query parameters and body fields that the spec does not have are let through, except query parameters of an
+ * operation with `x-eov-allow-unknown-query-parameters: false`. Use it after the role check, so that a user who may
+ * not use a route is told that first.
  */
 export const validateRequest = OpenApiValidator.middleware({
   apiSpec: API_SPEC,
