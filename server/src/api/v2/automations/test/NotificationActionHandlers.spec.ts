@@ -11,7 +11,6 @@ import {
   getPlaceholdersAsync,
   getMissingPlaceholdersAsync,
   updateAsync,
-  validateNotificationActionSettings,
 } from "../handlers/NotificationActionHandlers";
 import { NotificationMessageRenderer } from "../../../../automation/notifications/NotificationMessageRenderer";
 import { SDBNotificationAction } from "@sproot/common/database/SDBNotificationAction";
@@ -309,40 +308,6 @@ describe("NotificationActionHandlers.ts tests", () => {
       );
     });
 
-    it("should return a 400 and details for the invalid request", async () => {
-      const mockResponse = {
-        locals: {
-          defaultProperties: {
-            timestamp: new Date().toISOString(),
-            requestId: "1234",
-          },
-        },
-      } as unknown as Response;
-      const sprootDB = createStubSprootDB();
-
-      const mockRequest = {
-        app: {
-          get: (key: string) => {
-            if (key === "sprootDB") {
-              return sprootDB;
-            }
-          },
-        },
-        params: {
-          notificationActionId: "a",
-        },
-        originalUrl: "/api/v2/notification-actions/a",
-      } as unknown as Request;
-
-      const error = (await getByIdAsync(mockRequest, mockResponse)) as ErrorResponse;
-      assert.equal(error.statusCode, 400);
-      assert.equal(error.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
-      assert.equal(error.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
-      assert.equal(error.error.name, "Bad Request");
-      assert.deepEqual(error.error.details, ["Invalid or missing notification action Id."]);
-      assert.equal(error.error.url, mockRequest.originalUrl);
-    });
-
     it("should return a 404 if the notification action does not exist", async () => {
       const mockResponse = {
         locals: {
@@ -475,7 +440,7 @@ describe("NotificationActionHandlers.ts tests", () => {
       );
     });
 
-    it("should return a 400 and details for the invalid request", async () => {
+    it("should return a 400 for templates without text", async () => {
       const mockResponse = {
         locals: {
           defaultProperties: {
@@ -497,9 +462,10 @@ describe("NotificationActionHandlers.ts tests", () => {
           },
         },
         body: {
-          automationId: "a",
-          subject: "",
+          automationId: 1,
+          subject: " ",
           content: "   ",
+          resolveContent: "",
         },
         originalUrl: "/api/v2/notification-actions",
       } as unknown as Request;
@@ -510,9 +476,9 @@ describe("NotificationActionHandlers.ts tests", () => {
       assert.equal(error.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
       assert.equal(error.error.name, "Bad Request");
       assert.deepEqual(error.error.details, [
-        "Invalid or missing automation Id.",
         "Subject is required.",
         "Content is required.",
+        "Resolve message must be null or text.",
       ]);
       assert.equal(error.error.url, mockRequest.originalUrl);
     });
@@ -638,42 +604,6 @@ describe("NotificationActionHandlers.ts tests", () => {
       assert.equal(success.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
       assert.equal(success.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
       assert.deepEqual(success.content?.data, "Notification action deleted successfully.");
-    });
-
-    it("should return a 400 and details for the invalid request", async () => {
-      const mockResponse = {
-        locals: {
-          defaultProperties: {
-            timestamp: new Date().toISOString(),
-            requestId: "1234",
-          },
-        },
-      } as unknown as Response;
-
-      const mockRequest = {
-        app: {
-          get: (key: string) => {
-            switch (key) {
-              case "sprootDB":
-                return {};
-              case "automationService":
-                return {};
-            }
-          },
-        },
-        params: {
-          notificationActionId: "a",
-        },
-        originalUrl: "/api/v2/notification-actions/a",
-      } as unknown as Request;
-
-      const error = (await deleteAsync(mockRequest, mockResponse)) as ErrorResponse;
-      assert.equal(error.statusCode, 400);
-      assert.equal(error.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
-      assert.equal(error.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
-      assert.equal(error.error.name, "Bad Request");
-      assert.deepEqual(error.error.details, ["Invalid or missing notification action Id."]);
-      assert.equal(error.error.url, mockRequest.originalUrl);
     });
 
     it("should return a 404 if the notification action does not exist", async () => {
@@ -901,66 +831,8 @@ describe("NotificationActionHandlers.ts tests", () => {
       assert.equal(error.error?.url, mockRequest.originalUrl);
     });
   });
-  describe("validateNotificationActionSettings", () => {
-    it("accepts every field within its range", () => {
-      const body = {
-        subject: "Cold",
-        content: "It is cold",
-        severity: "failure",
-        notifyOnResolve: false,
-        triggerDelaySeconds: 0,
-        resolveDelaySeconds: 86_400,
-        cooldownSeconds: 300,
-        renotifySeconds: 3600,
-      };
-      assert.deepEqual(validateNotificationActionSettings(body, false), {
-        settings: body as Partial<SDBNotificationAction>,
-        errors: [],
-      });
-      assert.deepEqual(
-        validateNotificationActionSettings({ renotifySeconds: null }, true).settings,
-        { renotifySeconds: null },
-      );
-    });
-
-    it("requires a subject and content unless the change is partial", () => {
-      assert.deepEqual(validateNotificationActionSettings({}, false).errors, [
-        "Subject is required.",
-        "Content is required.",
-      ]);
-      assert.deepEqual(validateNotificationActionSettings({}, true), { settings: {}, errors: [] });
-      assert.deepEqual(validateNotificationActionSettings({ subject: " " }, true).errors, [
-        "Subject is required.",
-      ]);
-    });
-
-    it("rejects each field outside its range", () => {
-      const { errors } = validateNotificationActionSettings(
-        {
-          subject: "x".repeat(129),
-          severity: "critical",
-          notifyOnResolve: "yes",
-          triggerDelaySeconds: -1,
-          resolveDelaySeconds: 1.5,
-          cooldownSeconds: 86_401,
-          renotifySeconds: 59,
-        },
-        true,
-      );
-      assert.deepEqual(errors, [
-        "Subject must be at most 128 characters.",
-        "Severity must be one of info, success, warning, failure.",
-        "Notify on resolve must be true or false.",
-        "Trigger delay must be a whole number of seconds from 0 to 86400.",
-        "Resolve delay must be a whole number of seconds from 0 to 86400.",
-        "Cooldown must be a whole number of seconds from 0 to 86400.",
-        "Reminder interval must be null or a whole number of seconds from 60 to 604800.",
-      ]);
-    });
-  });
-
   describe("addAsync with notification settings", () => {
-    it("stores the settings given and returns the stored action", async () => {
+    it("stores the settings given, without other fields, and returns the stored action", async () => {
       const mockResponse = { locals: { defaultProperties: {} } } as unknown as Response;
       const sprootDB = createStubSprootDB();
       sprootDB.automations.getByIdAsync.resolves([
@@ -975,7 +847,13 @@ describe("NotificationActionHandlers.ts tests", () => {
         app: {
           get: (key: string) => (key === "sprootDB" ? sprootDB : automationService),
         },
-        body: { automationId: 1, subject: "Cold", content: "It is cold", severity: "failure" },
+        body: {
+          automationId: 1,
+          subject: "Cold",
+          content: "It is cold",
+          severity: "failure",
+          id: 9,
+        },
       } as unknown as Request;
 
       const success = (await addAsync(mockRequest, mockResponse)) as SuccessResponse;
@@ -1026,26 +904,43 @@ describe("NotificationActionHandlers.ts tests", () => {
       ]);
     });
 
-    it("should return a 400 for an invalid id or invalid fields", async () => {
+    it("should return a 400 for a template without text", async () => {
       const sprootDB = createStubSprootDB();
       sprootDB.automations.getAllAsync.resolves([]);
 
-      const badId = (await updateAsync(
-        await requestFor(sprootDB, "abc", {}),
-        mockResponse,
-      )) as ErrorResponse;
-      assert.equal(badId.statusCode, 400);
-      assert.deepEqual(badId.error.details, ["Invalid or missing notification action Id."]);
-
-      const badFields = (await updateAsync(
-        await requestFor(sprootDB, "2", { severity: "loud" }),
-        mockResponse,
-      )) as ErrorResponse;
-      assert.equal(badFields.statusCode, 400);
-      assert.deepEqual(badFields.error.details, [
-        "Severity must be one of info, success, warning, failure.",
-      ]);
+      for (const [body, detail] of [
+        [{ subject: " " }, "Subject is required."],
+        [{ content: " " }, "Content is required."],
+        [{ resolveContent: " " }, "Resolve message must be null or text."],
+      ] as const) {
+        const error = (await updateAsync(
+          await requestFor(sprootDB, "2", body),
+          mockResponse,
+        )) as ErrorResponse;
+        assert.equal(error.statusCode, 400);
+        assert.deepEqual(error.error.details, [detail]);
+      }
       assert.isTrue(sprootDB.automations.actions.notification.updateAsync.notCalled);
+    });
+
+    it("can remove the resolve message", async () => {
+      const sprootDB = createStubSprootDB();
+      sprootDB.automations.getAllAsync.resolves([]);
+      sprootDB.automations.actions.notification.updateAsync.resolves(1);
+      sprootDB.automations.actions.notification.getNotificationActionByIdAsync.resolves([
+        notificationAction({ id: 2, automationId: 1, resolveContent: null }),
+      ]);
+
+      const success = await updateAsync(
+        await requestFor(sprootDB, "2", { resolveContent: null }),
+        mockResponse,
+      );
+
+      assert.equal(success.statusCode, 200);
+      assert.deepEqual(sprootDB.automations.actions.notification.updateAsync.firstCall.args, [
+        2,
+        { resolveContent: null },
+      ]);
     });
 
     it("should return a 404 if the notification action does not exist", async () => {
@@ -1090,23 +985,7 @@ describe("NotificationActionHandlers.ts tests", () => {
       };
     }
 
-    it("accepts a list of destination ids, removing duplicates", () => {
-      const { settings, errors } = validateNotificationActionSettings(
-        { destinationIds: [3, 1, 3] },
-        true,
-      );
-      assert.isEmpty(errors);
-      assert.deepEqual(settings.destinationIds, [1, 3]);
-    });
-
-    it("rejects anything but a list of positive integers", () => {
-      for (const destinationIds of [3, "1", [0], [1.5], ["1"], null, Array(51).fill(1)]) {
-        const { errors } = validateNotificationActionSettings({ destinationIds }, true);
-        assert.deepEqual(errors, ["Destinations must be a list of at most 50 destination Ids."]);
-      }
-    });
-
-    it("stores the destinations given when the action is created", async () => {
+    it("stores each destination given once when the action is created", async () => {
       const sprootDB = createStubSprootDB();
       withDestinations(sprootDB, [1, 2]);
       sprootDB.automations.getByIdAsync.resolves([
@@ -1116,11 +995,16 @@ describe("NotificationActionHandlers.ts tests", () => {
       const automationService = await createAutomationServiceAsync(sprootDB);
       sprootDB.automations.actions.notification.addAsync.resolves(4);
       sprootDB.automations.actions.notification.getNotificationActionByIdAsync.resolves([
-        notificationAction({ id: 4, automationId: 1, destinationIds: [2] }),
+        notificationAction({ id: 4, automationId: 1, destinationIds: [1, 2] }),
       ]);
       const mockRequest = {
         app: { get: (key: string) => (key === "sprootDB" ? sprootDB : automationService) },
-        body: { automationId: 1, subject: "Cold", content: "It is cold", destinationIds: [2] },
+        body: {
+          automationId: 1,
+          subject: "Cold",
+          content: "It is cold",
+          destinationIds: [2, 1, 2],
+        },
       } as unknown as Request;
 
       const success = (await addAsync(mockRequest, mockResponse)) as SuccessResponse;
@@ -1129,7 +1013,7 @@ describe("NotificationActionHandlers.ts tests", () => {
       assert.deepEqual(sprootDB.automations.actions.notification.addAsync.firstCall.args[1], {
         subject: "Cold",
         content: "It is cold",
-        destinationIds: [2],
+        destinationIds: [1, 2],
       });
     });
 
@@ -1197,23 +1081,6 @@ describe("NotificationActionHandlers.ts tests", () => {
         2,
         { destinationIds: [] },
       ]);
-    });
-  });
-  describe("resolveContent", () => {
-    it("accepts text or null, and rejects anything else", () => {
-      assert.deepEqual(
-        validateNotificationActionSettings({ resolveContent: "Warm again" }, true).settings,
-        { resolveContent: "Warm again" },
-      );
-      assert.deepEqual(
-        validateNotificationActionSettings({ resolveContent: null }, true).settings,
-        { resolveContent: null },
-      );
-      for (const resolveContent of ["", "  ", 4]) {
-        assert.deepEqual(validateNotificationActionSettings({ resolveContent }, true).errors, [
-          "Resolve message must be null or text.",
-        ]);
-      }
     });
   });
 
@@ -1424,20 +1291,14 @@ describe("NotificationActionHandlers.ts tests", () => {
       );
     });
 
-    it("returns 400 for missing or invalid fields", async () => {
+    it("returns 400 for templates without text", async () => {
       const response = (await renderAsync(
-        requestFor({ automationId: "one", subject: "", kind: "loud", notificationActionId: 0 }),
+        requestFor({ automationId: 1, subject: "", content: " " }),
         mockResponse,
       )) as ErrorResponse;
 
       assert.equal(response.statusCode, 400);
-      assert.deepEqual(response.error.details, [
-        "Subject is required.",
-        "Content is required.",
-        "Invalid or missing automation Id.",
-        "kind must be one of triggered, renotify, resolved, data_unavailable, data_restored.",
-        "notificationActionId must be a positive integer.",
-      ]);
+      assert.deepEqual(response.error.details, ["Subject is required.", "Content is required."]);
     });
 
     it("returns 404 for a missing automation and 503 when the database is unreachable", async () => {
@@ -1509,14 +1370,7 @@ describe("NotificationActionHandlers.ts tests", () => {
       );
     });
 
-    it("returns 400 for a bad id, 404 for a missing automation and 503 on database errors", async () => {
-      for (const automationId of [undefined, "x", "0"]) {
-        const response = (await getPlaceholdersAsync(
-          requestFor({ automationId }),
-          mockResponse,
-        )) as ErrorResponse;
-        assert.equal(response.statusCode, 400);
-      }
+    it("returns 404 for a missing automation and 503 on database errors", async () => {
       const missing = (await getPlaceholdersAsync(
         requestFor({ automationId: "1" }, false),
         mockResponse,
@@ -1595,15 +1449,7 @@ describe("NotificationActionHandlers.ts tests", () => {
       ]);
     });
 
-    it("returns 400 for a bad id, 404 for a missing automation and 503 on database errors", async () => {
-      for (const automationId of [undefined, "x", "0"]) {
-        const response = (await getMissingPlaceholdersAsync(
-          requestFor({ automationId }),
-          mockResponse,
-        )) as ErrorResponse;
-        assert.equal(response.statusCode, 400);
-        assert.deepEqual(response.error.details, ["Invalid or missing automation Id."]);
-      }
+    it("returns 404 for a missing automation and 503 on database errors", async () => {
       const missing = (await getMissingPlaceholdersAsync(
         requestFor({ automationId: "1" }, { automationExists: false }),
         mockResponse,

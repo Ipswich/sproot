@@ -329,40 +329,6 @@ describe("OutputActionHandlers.ts tests", () => {
       });
     });
 
-    it("should return a 400 and details for the invalid request", async () => {
-      const mockResponse = {
-        locals: {
-          defaultProperties: {
-            timestamp: new Date().toISOString(),
-            requestId: "1234",
-          },
-        },
-      } as unknown as Response;
-      const sprootDB = createStubSprootDB();
-
-      const mockRequest = {
-        app: {
-          get: (key: string) => {
-            if (key === "sprootDB") {
-              return sprootDB;
-            }
-          },
-        },
-        params: {
-          outputActionId: "a",
-        },
-        originalUrl: "/api/v2/output-action/a",
-      } as unknown as Request;
-
-      const error = (await getByIdAsync(mockRequest, mockResponse)) as ErrorResponse;
-      assert.equal(error.statusCode, 400);
-      assert.equal(error.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
-      assert.equal(error.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
-      assert.equal(error.error.name, "Bad Request");
-      assert.deepEqual(error.error.details, ["Invalid or missing outputAction Id."]);
-      assert.equal(error.error.url, mockRequest.originalUrl);
-    });
-
     it("should return a 404 if the outputAction does not exist", async () => {
       const mockResponse = {
         locals: {
@@ -486,7 +452,7 @@ describe("OutputActionHandlers.ts tests", () => {
           },
         },
         body: {
-          automationId: "1",
+          automationId: 1,
           outputId: 1,
           value: 100,
           precedence: "High",
@@ -526,64 +492,6 @@ describe("OutputActionHandlers.ts tests", () => {
         precedence: "High",
         automationName: "Automation 1",
       });
-    });
-
-    it("should return a 400 and details for the invalid request", async () => {
-      const outputList = sinon.createStubInstance(OutputList);
-      sinon.stub(outputList, "outputs").value({ 1: { id: 1, name: "test", type: "test" } });
-      const mockResponse = {
-        locals: {
-          defaultProperties: {
-            timestamp: new Date().toISOString(),
-            requestId: "1234",
-          },
-        },
-      } as unknown as Response;
-
-      const mockRequest = {
-        app: {
-          get: (key: string) => {
-            switch (key) {
-              case "sprootDB":
-                return {};
-              case "outputList":
-                return outputList;
-              case "automationService":
-                return {};
-            }
-          },
-        },
-        body: {
-          automationId: "a",
-          outputId: "b",
-          value: "c",
-          precedence: "Unexpected",
-        },
-        originalUrl: "/api/v2/output-action",
-      } as unknown as Request;
-
-      const error = (await addAsync(mockRequest, mockResponse)) as ErrorResponse;
-      assert.equal(error.statusCode, 400);
-      assert.equal(error.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
-      assert.equal(error.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
-      assert.equal(error.error.name, "Bad Request");
-      assert.deepEqual(error.error.details, [
-        "Invalid or missing automation Id.",
-        "Invalid or missing output Id.",
-        "Invalid or missing value.",
-        "Precedence must be one of: Normal, High, Emergency.",
-      ]);
-      assert.equal(error.error.url, mockRequest.originalUrl);
-
-      mockRequest.body.value = -1;
-      const error2 = (await addAsync(mockRequest, mockResponse)) as ErrorResponse;
-      assert.equal(error2.statusCode, 400);
-      assert.deepEqual(error2.error.details, [
-        "Invalid or missing automation Id.",
-        "Invalid or missing output Id.",
-        "Value must be between 0 and 100.",
-        "Precedence must be one of: Normal, High, Emergency.",
-      ]);
     });
 
     it("should return a 503 if the database is unreachable", async () => {
@@ -662,7 +570,7 @@ describe("OutputActionHandlers.ts tests", () => {
       variation: null,
     } as SDBNamedOutputAction;
 
-    const createHarnessAsync = async (body: object, outputActionId = "1") => {
+    const createHarnessAsync = async (body: object) => {
       const sprootDB = createStubSprootDB();
       sprootDB.automations.getAllAsync.resolves([]);
       sprootDB.automations.getByIdAsync.resolves([
@@ -684,7 +592,7 @@ describe("OutputActionHandlers.ts tests", () => {
       };
       const request = {
         app: { get: (key: string) => services[key] },
-        params: { outputActionId },
+        params: { outputActionId: "1" },
         body,
         originalUrl: "/api/v2/output-actions",
       } as unknown as Request;
@@ -855,6 +763,24 @@ describe("OutputActionHandlers.ts tests", () => {
       assert.equal((result.content?.data as SDBOutputAction).value, 100);
     });
 
+    it("returns a 404 for an output that does not exist", async () => {
+      const { request, response, actions } = await createHarnessAsync({
+        automationId: 1,
+        outputId: 3,
+        value: 5,
+      });
+      const result = (await addAsync(request, response)) as ErrorResponse;
+      assert.equal(result.statusCode, 404);
+      assert.deepEqual(result.error.details, ["Output not found."]);
+      sinon.assert.notCalled(actions.addAsync);
+    });
+
+    it("drops the fraction of a value", async () => {
+      const { request, response } = await createHarnessAsync({ value: 30.9 });
+      const result = (await updateAsync(request, response)) as SuccessResponse;
+      assert.equal((result.content?.data as SDBOutputAction).value, 30);
+    });
+
     it("keeps the value as sent when the output is not loaded", async () => {
       const { request, response, outputs } = await createHarnessAsync({ value: 30 });
       delete outputs[1];
@@ -866,17 +792,13 @@ describe("OutputActionHandlers.ts tests", () => {
 
     it("refuses an update that is empty or invalid", async () => {
       for (const [body, details] of [
-        [undefined, ["Provide a value, a curve, a range, a variation or a precedence."]],
-        [
-          { value: 101, precedence: "Low" },
-          [
-            "Value must be between 0 and 100.",
-            "Precedence must be one of: Normal, High, Emergency.",
-          ],
-        ],
+        [{}, ["Provide a value, a curve, a range, a variation or a precedence."]],
         [{ value: 5, curve: CURVE }, ["Provide either a value or a curve, not both."]],
-        [{ value: 5, range: 60 }, ["Range must be an object."]],
-        [{ variation: 60 }, ["Variation must be an object."]],
+        [
+          { value: 5, range: { minimum: 61, maximum: 60 } },
+          ["Range minimum cannot be above its maximum."],
+        ],
+        [{ variation: {} }, ["Variation needs drift, events or both."]],
       ] as const) {
         const { request, response, actions } = await createHarnessAsync(body as object);
         const result = (await updateAsync(request, response)) as ErrorResponse;
@@ -884,13 +806,6 @@ describe("OutputActionHandlers.ts tests", () => {
         assert.deepEqual(result.error.details, [...details]);
         sinon.assert.notCalled(actions.updateAsync);
       }
-    });
-
-    it("refuses to update an invalid id", async () => {
-      const { request, response } = await createHarnessAsync({ value: 5 }, "1abc");
-      const result = (await updateAsync(request, response)) as ErrorResponse;
-      assert.equal(result.statusCode, 400);
-      assert.deepEqual(result.error.details, ["Invalid or missing output action Id."]);
     });
 
     it("returns a 404 when the action does not exist, or is deleted meanwhile", async () => {
@@ -966,44 +881,6 @@ describe("OutputActionHandlers.ts tests", () => {
       assert.equal(success.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
       assert.equal(success.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
       assert.deepEqual(success.content?.data, "Output action deleted successfully.");
-    });
-
-    it("should return a 400 and details for the invalid request", async () => {
-      const mockResponse = {
-        locals: {
-          defaultProperties: {
-            timestamp: new Date().toISOString(),
-            requestId: "1234",
-          },
-        },
-      } as unknown as Response;
-
-      const mockRequest = {
-        app: {
-          get: (key: string) => {
-            switch (key) {
-              case "sprootDB":
-                return {};
-              case "outputList":
-                return {};
-              case "automationService":
-                return {};
-            }
-          },
-        },
-        params: {
-          outputActionId: "a",
-        },
-        originalUrl: "/api/v2/output-action/a",
-      } as unknown as Request;
-
-      const error = (await deleteAsync(mockRequest, mockResponse)) as ErrorResponse;
-      assert.equal(error.statusCode, 400);
-      assert.equal(error.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
-      assert.equal(error.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
-      assert.equal(error.error.name, "Bad Request");
-      assert.deepEqual(error.error.details, ["Invalid or missing output action Id."]);
-      assert.equal(error.error.url, mockRequest.originalUrl);
     });
 
     it("should return a 404 if the outputAction does not exist", async () => {

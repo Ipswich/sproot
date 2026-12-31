@@ -2109,6 +2109,12 @@ describe("API Tests", function () {
       const response = await request(server).delete("/api/v2/automations/1e9").expect(404);
       assert.deepEqual(response.body.error.details, ["Automation with Id 1e9 not found."]);
       await request(server).get("/api/v2/automations/1").expect(200);
+
+      for (const path of ["output-actions", "notification-actions"]) {
+        await request(server).get(`/api/v2/${path}/1`).expect(200);
+        await request(server).delete(`/api/v2/${path}/1e9`).expect(404);
+        await request(server).get(`/api/v2/${path}/1`).expect(200);
+      }
     });
   });
 

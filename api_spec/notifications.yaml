@@ -111,6 +111,7 @@ paths:
           schema:
             type: integer
             minimum: 1
+            maximum: 2147483647
           example: 1
       responses:
         200:
@@ -163,6 +164,7 @@ paths:
           schema:
             type: integer
             minimum: 1
+            maximum: 2147483647
           example: 1
       responses:
         200:
@@ -1483,11 +1485,13 @@ components:
         automationId:
           type: integer
           minimum: 1
+          maximum: 2147483647
           example: 1
         notificationActionId:
           description: "An existing action of this automation whose open episode supplies the times. Without one, the episode starts now. An action of another automation is a 400; a missing one is a 404."
           type: integer
           minimum: 1
+          maximum: 2147483647
         subject:
           type: string
           maxLength: 128
