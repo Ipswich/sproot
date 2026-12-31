@@ -6,12 +6,14 @@ import { Pca9685Driver } from "pca9685";
 import * as sinon from "sinon";
 import { Client } from "tplink-smarthome-api";
 import mainAsync, { gracefulHaltAsync } from "../program";
+import { checkResponses } from "./responseChecks";
 
 let server: Server;
 let app: Express;
 let baseUrl: string;
 /** Tests announce TP-Link devices by emitting its events. */
 let tplinkClient: Client;
+let responseMismatches = new Set<string>();
 before(async function () {
   this.timeout(0);
   process.env["NODE_ENV"] = "test";
@@ -54,7 +56,9 @@ before(async function () {
 
   app = await mainAsync();
   tplinkClient = startDiscovery.firstCall.thisValue as Client;
-  server = app.listen(0);
+  const { checkedApp, mismatches } = checkResponses(app);
+  responseMismatches = mismatches;
+  server = checkedApp.listen(0);
   await new Promise<void>((resolve) => server.once("listening", () => resolve()));
   const address = server.address() as AddressInfo;
   baseUrl = `http://127.0.0.1:${address.port}`;
@@ -68,6 +72,14 @@ after(async () => {
   }
   sinon.restore();
   console.log("Server closed!");
+});
+
+after("responses match the OpenAPI spec", () => {
+  if (responseMismatches.size > 0) {
+    throw new Error(
+      `Responses differ from openapi_v2.yaml:\n${[...responseMismatches].sort().join("\n")}`,
+    );
+  }
 });
 
 export { app, server, baseUrl, tplinkClient };
