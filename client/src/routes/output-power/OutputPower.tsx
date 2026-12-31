@@ -3,7 +3,7 @@ import {
   OUTPUT_METRIC_UNITS,
   type OutputPowerMetric,
 } from "@sproot/common/api/v2/QueryTypes";
-import type { IOutputBase } from "@sproot/common/outputs/IOutputBase";
+import type { Output } from "@sproot/common/api/v2/Schemas";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 import { fetchOutputDataAsync, outputsQuery } from "../../requests/outputs";
@@ -67,8 +67,7 @@ export default function OutputPower() {
   const loadedLines = useQuery({
     ...outputsQuery,
     select: useCallback(
-      (outputs: Record<string, IOutputBase>) =>
-        listChartedLines(outputs, metric),
+      (outputs: Output[]) => listChartedLines(outputs, metric),
       [metric],
     ),
   });

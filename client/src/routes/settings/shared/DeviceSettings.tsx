@@ -20,7 +20,7 @@ import { useHasRole } from "../../../session/useSession";
 interface DeviceSettingsProps<T extends NamedItem> {
   kind: "Output" | "Sensor";
   description: string;
-  devicesQuery: UseQueryResult<T[] | Record<string, T>>;
+  devicesQuery: UseQueryResult<T[]>;
   /** Renders the form for this device, or for a new one, which calls `onDone` once it has saved or deleted it. */
   renderForm: (device: T | undefined, onDone: () => void) => ReactNode;
 }
@@ -87,7 +87,7 @@ export default function DeviceSettings<T extends NamedItem>({
       />
       <Paper withBorder shadow="xs" radius="lg" p="md">
         <EditablesTable
-          editables={Object.values(devicesQuery.data ?? {})}
+          editables={devicesQuery.data ?? []}
           sort={sort}
           onEditClick={isAdmin ? openForm : undefined}
         />

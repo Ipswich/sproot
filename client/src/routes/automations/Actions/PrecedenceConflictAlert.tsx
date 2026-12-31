@@ -3,11 +3,11 @@ import {
   getOutputActionPrecedenceColor,
   type OutputActionPrecedence,
 } from "@sproot/common/automation/OutputActionPrecedence";
-import type { IOutputBase } from "@sproot/common/outputs/IOutputBase";
+import type { Output } from "@sproot/common/api/v2/Schemas";
 
 interface PrecedenceConflictAlertProps {
   automationId: number;
-  output: Pick<IOutputBase, "name" | "actionWarnings">;
+  output: Pick<Output, "name" | "actionWarnings">;
   precedence: OutputActionPrecedence;
 }
 

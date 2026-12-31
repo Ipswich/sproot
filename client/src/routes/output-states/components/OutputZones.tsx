@@ -46,7 +46,7 @@ function OutputZones({
     <>
       <RequestErrorAlert title="Unable to load outputs" error={outputs.error} />
       <ChartLineList
-        lines={listOutputs(outputs.data ?? {})}
+        lines={listOutputs(outputs.data ?? [])}
         zones={zones.data ?? []}
         zoneOrderKey={outputZoneOrderKey()}
         lineOrderKey={outputStateOrderKey}

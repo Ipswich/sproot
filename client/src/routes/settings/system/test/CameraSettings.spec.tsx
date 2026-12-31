@@ -106,7 +106,7 @@ describe("camera settings", () => {
     Object.assign(responses, {
       "GET /authenticate/session": AUTHENTICATION_OFF,
       "GET /sensors/reading-types": {},
-      "GET /outputs": {},
+      "GET /outputs": [],
     });
     clearRootData();
     expect((await rootLoader()).cameraSettings[0]!.name).toBe("Greenhouse");

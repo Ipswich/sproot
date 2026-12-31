@@ -1,14 +1,11 @@
 import type { OutputPowerMetric } from "@sproot/common/api/v2/QueryTypes";
-import type { IOutputBase } from "@sproot/common/outputs/IOutputBase";
+import type { Output } from "@sproot/common/api/v2/Schemas";
 
-export type PowerLine = Pick<IOutputBase, "id" | "color"> & { name: string };
+export type PowerLine = Pick<Output, "id" | "color"> & { name: string };
 
 /** The outputs to list for a metric. Groups have no volts or amps, so their children take their place. */
-export function listPowerLines(
-  outputs: Record<string, IOutputBase>,
-  metric: OutputPowerMetric,
-) {
-  const metered = Object.values(outputs)
+export function listPowerLines(outputs: Output[], metric: OutputPowerMetric) {
+  const metered = outputs
     .filter(({ power }) => power)
     .map((output) => ({ ...output, name: output.name ?? "" }));
   const listsChildren = metric === "volts" || metric === "amps";
@@ -29,7 +26,7 @@ export function listPowerLines(
 
 /** The listed outputs without what changes with each reading, so that the chart is not drawn again for it. */
 export function listChartedLines(
-  outputs: Record<string, IOutputBase>,
+  outputs: Output[],
   metric: OutputPowerMetric,
 ): PowerLine[] {
   return listPowerLines(outputs, metric).map(({ id, name, color }) => ({

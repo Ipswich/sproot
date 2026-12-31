@@ -70,7 +70,7 @@ function renderTable(conditions: Record<string, Groups>, readOnly = false) {
     ),
     "GET /settings": {},
     "GET /sensors": [],
-    "GET /outputs": {},
+    "GET /outputs": [],
     ...Object.fromEntries(
       ["sensor", "output", "time", "weekday", "month", "date-range"].map(
         (type) => [`DELETE /automations/7/conditions/${type}/1`, null],

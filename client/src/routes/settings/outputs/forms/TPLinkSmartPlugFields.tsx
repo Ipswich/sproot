@@ -1,6 +1,6 @@
 import { Select } from "@mantine/core";
 import type { AvailableDevice } from "@sproot/common/outputs/AvailableDevice";
-import type { IOutputBase } from "@sproot/common/outputs/IOutputBase";
+import type { Output } from "@sproot/common/api/v2/Schemas";
 import { Models } from "@sproot/common/outputs/Models";
 import { useQuery } from "@tanstack/react-query";
 import RequestErrorAlert from "../../../../components/RequestErrorAlert";
@@ -11,7 +11,7 @@ const plugIdOf = ({ externalId, address }: AvailableDevice) =>
   externalId ?? address;
 
 interface TPLinkSmartPlugFieldsProps {
-  output: IOutputBase | undefined;
+  output: Output | undefined;
   form: OutputFormState;
 }
 

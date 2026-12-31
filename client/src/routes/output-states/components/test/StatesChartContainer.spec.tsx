@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MantineProvider } from "@mantine/core";
-import type { IOutputBase } from "@sproot/common/outputs/IOutputBase";
+import type { Output } from "@sproot/common/api/v2/Schemas";
 import { render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { advance, CHART_NOW, stubChartApi } from "../../../../test/chartData";
@@ -28,16 +28,15 @@ afterEach(() => {
 });
 
 function renderChart(
-  outputs: IOutputBase[],
+  outputs: Output[],
   hiddenOutputs: string[] = [],
   downsample = "auto",
 ) {
-  const byId = Object.fromEntries(outputs.map((o) => [o.id, o]));
-  const api = stubChartApi({ responses: { "/outputs": byId }, units: "%" });
+  const api = stubChartApi({ responses: { "/outputs": outputs }, units: "%" });
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  queryClient.setQueryData(["outputs"], byId);
+  queryClient.setQueryData(["outputs"], outputs);
   const element = (chartInterval: string, hidden = hiddenOutputs) => (
     <MantineProvider env="test">
       <QueryClientProvider client={queryClient}>

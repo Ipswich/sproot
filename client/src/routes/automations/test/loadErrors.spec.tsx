@@ -9,7 +9,7 @@ import ConditionsTable from "../Conditions/ConditionsTable";
 
 let api: ReturnType<typeof stubApi>;
 beforeEach(() => {
-  api = stubApi({ "GET /outputs": {}, "GET /settings": {} });
+  api = stubApi({ "GET /outputs": [], "GET /settings": {} });
 });
 
 describe("a list that cannot be loaded says why", () => {

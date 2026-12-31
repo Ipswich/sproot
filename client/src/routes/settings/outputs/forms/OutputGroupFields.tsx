@@ -1,12 +1,12 @@
 import { Checkbox, Paper, ScrollArea, Stack } from "@mantine/core";
-import type { IOutputBase } from "@sproot/common/outputs/IOutputBase";
+import type { Output } from "@sproot/common/api/v2/Schemas";
 import { Models } from "@sproot/common/outputs/Models";
 import type { OutputFormState } from "../outputFormValues";
 
 interface OutputGroupFieldsProps {
   /** The group being edited, or undefined for a new one. */
   groupId: number | undefined;
-  outputs: Record<string, IOutputBase>;
+  outputs: Output[];
   form: OutputFormState;
 }
 
@@ -22,7 +22,7 @@ export default function OutputGroupFields({
     <Paper withBorder radius="sm" p="sm" mt="xs">
       <ScrollArea.Autosize mah={260} scrollbarSize={8} type="always">
         <Stack gap="sm">
-          {Object.values(outputs)
+          {outputs
             .filter(({ model }) => model !== Models.OUTPUT_GROUP)
             .map(({ id, name, parentOutputId }) => (
               <Checkbox

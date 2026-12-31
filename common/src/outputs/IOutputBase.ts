@@ -2,10 +2,11 @@ import { SDBOutputState } from "../database/SDBOutputState";
 import { OutputActionPrecedence } from "../automation/OutputActionPrecedence";
 import { Models } from "./Models";
 
-enum ControlMode {
-  manual = "manual",
-  automatic = "automatic",
-}
+const ControlMode = {
+  manual: "manual",
+  automatic: "automatic",
+} as const;
+type ControlMode = keyof typeof ControlMode;
 
 interface IOutputBase {
   id: number;

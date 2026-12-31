@@ -1,5 +1,5 @@
 import type { BarChartProps, LineChartProps } from "@mantine/charts";
-import type { IOutputBase } from "@sproot/common/outputs/IOutputBase";
+import type { Output } from "@sproot/common/api/v2/Schemas";
 import { screen, waitFor } from "@testing-library/react";
 import type { ReactElement } from "react";
 import userEvent from "@testing-library/user-event";
@@ -50,7 +50,7 @@ const OUTPUTS = [
 ];
 
 /** Answers every history request with one value of 1.5, two hours ago. */
-function stubHistory(outputs: IOutputBase[]) {
+function stubHistory(outputs: Output[]) {
   const requests: URL[] = [];
   const hour = 60 * 60_000;
   const time = new Date(
@@ -62,9 +62,7 @@ function stubHistory(outputs: IOutputBase[]) {
       const url = new URL(String(input));
       const id = /outputs\/(\d+)\/data/.exec(url.pathname)?.[1];
       if (id === undefined) {
-        const data = url.pathname.endsWith("/outputs")
-          ? Object.fromEntries(outputs.map((output) => [output.id, output]))
-          : [];
+        const data = url.pathname.endsWith("/outputs") ? outputs : [];
         return Response.json({ content: { data } });
       }
       requests.push(url);

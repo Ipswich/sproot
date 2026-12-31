@@ -1,12 +1,9 @@
-import {
-  ControlMode,
-  type IOutputBase,
-} from "@sproot/common/outputs/IOutputBase";
+import { ControlMode, type Output } from "@sproot/common/api/v2/Schemas";
 
 /** An output with only what the components read. */
 export function testOutput(
-  output: Pick<IOutputBase, "id" | "name"> & Partial<IOutputBase>,
-): IOutputBase {
+  output: Pick<Output, "id" | "name"> & Partial<Output>,
+): Output {
   return {
     parentOutputId: null,
     deviceZoneId: null,
@@ -22,5 +19,5 @@ export function testOutput(
     activeConflict: null,
     power: null,
     ...output,
-  } as unknown as IOutputBase;
+  } as unknown as Output;
 }

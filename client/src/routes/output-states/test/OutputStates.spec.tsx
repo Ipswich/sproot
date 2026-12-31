@@ -1,9 +1,6 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import {
-  ControlMode,
-  type IOutputBase,
-} from "@sproot/common/outputs/IOutputBase";
+import { ControlMode, type Output } from "@sproot/common/api/v2/Schemas";
 import { describe, expect, it, vi } from "vitest";
 import { stubApi } from "../../../test/api";
 import { testOutput } from "../../../test/outputs";
@@ -24,9 +21,9 @@ const ZONES = [
   { id: 3, name: "Propagator" },
 ];
 
-function renderPage(outputs: IOutputBase[]) {
+function renderPage(outputs: Output[]) {
   const responses: Record<string, unknown> = {
-    "GET /outputs": Object.fromEntries(outputs.map((o) => [o.id, o])),
+    "GET /outputs": outputs,
     "GET /device-zones": ZONES,
   };
   for (const { id } of outputs) {
@@ -39,10 +36,8 @@ function renderPage(outputs: IOutputBase[]) {
     api,
     user: userEvent.setup(),
     /** Changes what the server returns for the outputs from now on. */
-    setOutputs: (changed: IOutputBase[]) => {
-      responses["GET /outputs"] = Object.fromEntries(
-        changed.map((o) => [o.id, o]),
-      );
+    setOutputs: (changed: Output[]) => {
+      responses["GET /outputs"] = changed;
     },
   };
 }
@@ -126,7 +121,7 @@ describe("OutputStates", () => {
             controlMode: ControlMode.automatic,
             manual: { value: 10 },
             automatic: { value: 60 },
-          } as IOutputBase["state"],
+          } as Output["state"],
         }),
       ]);
       expect(await screen.findByText("60%")).toBeVisible();
@@ -185,9 +180,9 @@ describe("OutputStates", () => {
           controlMode: ControlMode.manual,
           manual: { value },
           automatic: { value: 0 },
-        } as IOutputBase["state"],
+        } as Output["state"],
       });
-    const automatic = (value: number, rest: Partial<IOutputBase> = {}) =>
+    const automatic = (value: number, rest: Partial<Output> = {}) =>
       testOutput({
         id: 1,
         name: "Fan",
@@ -195,11 +190,11 @@ describe("OutputStates", () => {
           controlMode: ControlMode.automatic,
           manual: { value: 0 },
           automatic: { value },
-        } as IOutputBase["state"],
+        } as Output["state"],
         ...rest,
       });
 
-    async function openFan(output: IOutputBase) {
+    async function openFan(output: Output) {
       const page = renderPage([output]);
       await page.user.click(
         await screen.findByRole("button", { name: "Control Fan" }),
@@ -348,7 +343,7 @@ describe("OutputStates", () => {
       expect(screen.getByText("No active automations")).toBeVisible();
     });
 
-    const conflict: IOutputBase["activeConflict"] = {
+    const conflict: Output["activeConflict"] = {
       precedence: "High",
       actions: [
         { automationId: 7, automationName: "Vent", value: 100 },

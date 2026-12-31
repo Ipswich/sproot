@@ -1,12 +1,11 @@
 import type { UseFormReturnType } from "@mantine/form";
-import type { IOutputBase } from "@sproot/common/outputs/IOutputBase";
+import type { Output, OutputCreate } from "@sproot/common/api/v2/Schemas";
 import { Models } from "@sproot/common/outputs/Models";
-import type { OutputSettingValues } from "../../../requests/outputs";
 
 export interface OutputFormValues {
   name: string;
   color: string;
-  model: IOutputBase["model"] | "";
+  model: Output["model"] | "";
   subcontrollerId: number | null;
   address: string;
   pin: string;
@@ -23,8 +22,8 @@ export type OutputFormState = UseFormReturnType<OutputFormValues>;
 
 /** The values to start the form with, for this output or for a new one. */
 export function getOutputFormValues(
-  output: IOutputBase | undefined,
-  outputs: Record<string, IOutputBase>,
+  output: Output | undefined,
+  outputs: Output[],
   newColor: () => string,
 ): OutputFormValues {
   return {
@@ -40,7 +39,7 @@ export function getOutputFormValues(
     automationTimeout: output?.automationTimeout ?? "",
     failsafeValue: output ? output.failsafeValue : 0,
     groupedOutputIds: output
-      ? Object.values(outputs)
+      ? outputs
           .filter(({ parentOutputId }) => parentOutputId === output.id)
           .map(({ id }) => id)
       : [],
@@ -51,10 +50,10 @@ export function getOutputFormValues(
 export function toOutputSettings({
   groupedOutputIds: _,
   ...values
-}: OutputFormValues): OutputSettingValues {
+}: OutputFormValues): OutputCreate {
   return {
     ...values,
-    model: values.model as IOutputBase["model"],
+    model: values.model as Output["model"],
     subcontrollerId:
       values.model === Models.ESP32_PCA9685 ? values.subcontrollerId : null,
     address: values.model === Models.OUTPUT_GROUP ? "" : values.address,

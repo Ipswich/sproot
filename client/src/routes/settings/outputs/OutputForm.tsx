@@ -1,6 +1,6 @@
 import { NumberInput, Select, TextInput } from "@mantine/core";
 import { useForm } from "@mantine/form";
-import type { IOutputBase } from "@sproot/common/outputs/IOutputBase";
+import type { Output } from "@sproot/common/api/v2/Schemas";
 import { Models } from "@sproot/common/outputs/Models";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -28,12 +28,12 @@ import {
 
 interface OutputFormProps {
   /** The output to edit, or undefined to add one. */
-  output: IOutputBase | undefined;
+  output: Output | undefined;
   onDone: () => void;
 }
 
 export default function OutputForm({ output, onDone }: OutputFormProps) {
-  const { data: outputs = {} } = useQuery(outputsQuery);
+  const { data: outputs = [] } = useQuery(outputsQuery);
   const modelsQuery = useQuery(supportedOutputModelsQuery);
   const [addedId, setAddedId] = useState<number>();
   const id = output?.id ?? addedId;
@@ -148,10 +148,10 @@ export default function OutputForm({ output, onDone }: OutputFormProps) {
 async function moveGroupMembersAsync(
   groupId: number,
   memberIds: number[],
-  outputs: Record<string, IOutputBase>,
+  outputs: Output[],
 ) {
   await Promise.all(
-    Object.values(outputs)
+    outputs
       .filter(({ model }) => model !== Models.OUTPUT_GROUP)
       .flatMap(({ id, parentOutputId }) => {
         const isMember = memberIds.includes(id);
