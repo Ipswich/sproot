@@ -449,88 +449,431 @@ export type OutputManualStateUpdate = {
     value: number;
 };
 
-/**
- * A generic automation object stored in the database. This is the base object that all automations are built from. Contains the base automation data plus the current runtime triggered state.
- */
+export type AutomationOperator = "and" | "or";
+
+export const AutomationOperator = {
+    and: "and",
+    or: "or"
+} as const;
+
 export type Automation = {
-    readonly id?: number;
-    name?: string;
-    operator?: string;
-    enabled?: boolean;
-    triggered?: boolean;
-};
-
-/**
- * Defines a condition based on a sensor value.
- */
-export type SensorCondition = Record<string, unknown> & {
-    readonly id?: number;
-    groupType?: "allOf" | "anyOf" | "oneOf";
-    operator?: string;
-    comparisonValue?: number;
-    comparisonLookback?: number | null;
-    sensorId?: number;
-    readonly sensorName?: string;
-    readingType?: string;
-};
-
-/**
- * Defines a condition based on an output value.
- */
-export type OutputCondition = Record<string, unknown> & {
-    readonly id?: number;
-    groupType?: "allOf" | "anyOf" | "oneOf";
-    operator?: string;
-    comparisonValue?: number;
-    comparisonLookback?: number | null;
-    outputId?: number;
+    id: number;
+    name: string;
+    operator: AutomationOperator;
+    enabled: boolean;
     /**
-     * What to compare: the output's level in percent (value), or its power in watts (watts). watts needs an output with a power meter, or a group with one, and a comparisonValue of 0 or more.
+     * Whether its conditions were met at the latest evaluation.
      */
-    metric?: "value" | "watts";
-    readonly outputName?: string;
+    triggered: boolean;
+};
+
+export type AutomationCreate = {
+    name: string;
+    operator: AutomationOperator;
+};
+
+export type AutomationUpdate = {
+    name?: string;
+    operator?: AutomationOperator;
+    enabled?: boolean;
 };
 
 /**
- * Defines a condition based on time.
+ * How the conditions of a group combine: all of them, at least one, or exactly one must match.
  */
-export type TimeCondition = Record<string, unknown> & {
-    readonly id?: number;
-    groupType?: "allOf" | "anyOf" | "oneOf";
+export type ConditionGroupType = "allOf" | "anyOf" | "oneOf";
+
+export const ConditionGroupType = {
+    allOf: "allOf",
+    anyOf: "anyOf",
+    oneOf: "oneOf"
+} as const;
+
+export type ReadingType = "temperature" | "humidity" | "pressure" | "moisture" | "voltage";
+
+export const ReadingType = {
+    temperature: "temperature",
+    humidity: "humidity",
+    pressure: "pressure",
+    moisture: "moisture",
+    voltage: "voltage"
+} as const;
+
+export type ConditionOperator = "equal" | "notEqual" | "greater" | "less" | "greaterOrEqual" | "lessOrEqual";
+
+export const ConditionOperator = {
+    equal: "equal",
+    notEqual: "notEqual",
+    greater: "greater",
+    less: "less",
+    greaterOrEqual: "greaterOrEqual",
+    lessOrEqual: "lessOrEqual"
+} as const;
+
+/**
+ * Compares a sensor's reading.
+ */
+export type SensorCondition = {
+    id: number;
+    automationId: number;
+    groupType: ConditionGroupType;
+    sensorId: number;
+    readingType: ReadingType;
+    operator: ConditionOperator;
+    comparisonValue: number;
+    /**
+     * For how many minutes the comparison must hold, or null for no hold time.
+     */
+    comparisonLookback: number | null;
+    sensorName: string;
+};
+
+export type SensorConditionGroups = {
+    allOf: SensorCondition[];
+    anyOf: SensorCondition[];
+    oneOf: SensorCondition[];
+};
+
+/**
+ * What to compare: the output's level in percent (value), or its power in watts (watts). watts needs an output with a power meter, or a group with one, and a comparisonValue of 0 or more.
+ */
+export type OutputConditionMetric = "value" | "watts";
+
+export const OutputConditionMetric = {
+    value: "value",
+    watts: "watts"
+} as const;
+
+/**
+ * Compares an output's level or power.
+ */
+export type OutputCondition = {
+    id: number;
+    automationId: number;
+    groupType: ConditionGroupType;
+    outputId: number;
+    metric: OutputConditionMetric;
+    operator: ConditionOperator;
+    comparisonValue: number;
+    /**
+     * For how many minutes the comparison must hold, or null for no hold time.
+     */
+    comparisonLookback: number | null;
+    outputName: string;
+};
+
+export type OutputConditionGroups = {
+    allOf: OutputCondition[];
+    anyOf: OutputCondition[];
+    oneOf: OutputCondition[];
+};
+
+/**
+ * What a repeating time condition counts its periods from. `clock` is a time of day or a solar or lunar event, `fixed` a date and time, `window` the start time, and `epoch` the start of 1970 in UTC. `default` is `window` with a start and end time, and `epoch` without.
+ */
+export type TimeConditionPhaseAnchorType = "default" | "epoch" | "window" | "clock" | "fixed";
+
+export const TimeConditionPhaseAnchorType = {
+    default: "default",
+    epoch: "epoch",
+    window: "window",
+    clock: "clock",
+    fixed: "fixed"
+} as const;
+
+/**
+ * Matches during a time of day, or in repeating periods. Without a start time, it matches all day.
+ */
+export type TimeCondition = {
+    id: number;
+    automationId: number;
+    groupType: ConditionGroupType;
+    /**
+     * Local time as HH:MM, or a solar or lunar event. Without an end time, the condition matches once a day at this time.
+     */
+    startTime: string | null;
+    /**
+     * How long after an event the start is, or before it when negative. Events only.
+     */
+    startOffsetSeconds: number | null;
+    /**
+     * Local time as HH:MM, or a solar or lunar event.
+     */
+    endTime: string | null;
+    /**
+     * How long after an event the end is, or before it when negative. Events only.
+     */
+    endOffsetSeconds: number | null;
+    /**
+     * The length of a period in minutes, or null for a condition that does not repeat.
+     */
+    repeatInterval: number | null;
+    /**
+     * For how many minutes at the start of each period the condition matches. Must be below `repeatInterval`.
+     */
+    repeatDuration: number | null;
+    phaseAnchorType: TimeConditionPhaseAnchorType | NullValue;
+    /**
+     * The time of day, event, or date and time to count from. Only for `clock` and `fixed`.
+     */
+    phaseAnchorValue: string | null;
+};
+
+export type TimeConditionGroups = {
+    allOf: TimeCondition[];
+    anyOf: TimeCondition[];
+    oneOf: TimeCondition[];
+};
+
+/**
+ * Matches on days of the week.
+ */
+export type WeekdayCondition = {
+    id: number;
+    automationId: number;
+    groupType: ConditionGroupType;
+    /**
+     * A decimal conversion of a bitmask representing the days of the week: Sunday = 1, Monday = 2, Tuesday = 4, etc.
+     */
+    weekdays: number;
+};
+
+export type WeekdayConditionGroups = {
+    allOf: WeekdayCondition[];
+    anyOf: WeekdayCondition[];
+    oneOf: WeekdayCondition[];
+};
+
+/**
+ * Matches in months of the year.
+ */
+export type MonthCondition = {
+    id: number;
+    automationId: number;
+    groupType: ConditionGroupType;
+    /**
+     * A decimal conversion of a bitmask representing the months of the year: January = 1, February = 2, March = 4, etc.
+     */
+    months: number;
+};
+
+export type MonthConditionGroups = {
+    allOf: MonthCondition[];
+    anyOf: MonthCondition[];
+    oneOf: MonthCondition[];
+};
+
+/**
+ * Matches between two dates of the year.
+ */
+export type DateRangeCondition = {
+    id: number;
+    automationId: number;
+    groupType: ConditionGroupType;
+    /**
+     * The month the date range starts on, as a number from 1 to 12.
+     */
+    startMonth: number;
+    /**
+     * The day the date range starts on, with the first day of the month as 1 and the last day as 28-31.
+     */
+    startDate: number;
+    /**
+     * The month the date range ends on, as a number from 1 to 12.
+     */
+    endMonth: number;
+    /**
+     * The day the date range ends on, with the first day of the month as 1 and the last day as 28-31.
+     */
+    endDate: number;
+};
+
+export type DateRangeConditionGroups = {
+    allOf: DateRangeCondition[];
+    anyOf: DateRangeCondition[];
+    oneOf: DateRangeCondition[];
+};
+
+/**
+ * The conditions that decide when an automation runs, by type.
+ */
+export type AutomationConditions = {
+    sensor: SensorConditionGroups;
+    output: OutputConditionGroups;
+    time: TimeConditionGroups;
+    weekday: WeekdayConditionGroups;
+    month: MonthConditionGroups;
+    dateRange: DateRangeConditionGroups;
+};
+
+export type SensorConditionCreate = {
+    groupType: ConditionGroupType;
+    sensorId: number;
+    readingType: ReadingType;
+    operator: ConditionOperator;
+    comparisonValue: number;
+    /**
+     * For how many minutes the comparison must hold, or null for no hold time.
+     */
+    comparisonLookback?: number | null;
+};
+
+export type OutputConditionCreate = {
+    groupType: ConditionGroupType;
+    outputId: number;
+    metric?: OutputConditionMetric;
+    operator: ConditionOperator;
+    comparisonValue: number;
+    /**
+     * For how many minutes the comparison must hold, or null for no hold time.
+     */
+    comparisonLookback?: number | null;
+};
+
+export type TimeConditionCreate = {
+    groupType: ConditionGroupType;
+    /**
+     * Local time as HH:MM, or a solar or lunar event. Without an end time, the condition matches once a day at this time.
+     */
     startTime?: string | null;
+    /**
+     * How long after an event the start is, or before it when negative. Events only.
+     */
+    startOffsetSeconds?: number | null;
+    /**
+     * Local time as HH:MM, or a solar or lunar event.
+     */
     endTime?: string | null;
+    /**
+     * How long after an event the end is, or before it when negative. Events only.
+     */
+    endOffsetSeconds?: number | null;
+    /**
+     * The length of a period in minutes, or null for a condition that does not repeat.
+     */
+    repeatInterval?: number | null;
+    /**
+     * For how many minutes at the start of each period the condition matches. Must be below `repeatInterval`.
+     */
+    repeatDuration?: number | null;
+    phaseAnchorType?: TimeConditionPhaseAnchorType | NullValue;
+    /**
+     * The time of day, event, or date and time to count from. Only for `clock` and `fixed`.
+     */
+    phaseAnchorValue?: string | null;
 };
 
-/**
- * Defines a condition based on the days of the week.
- */
-export type WeekdayCondition = Record<string, unknown> & {
-    readonly id?: number;
-    groupType?: "allOf" | "anyOf" | "oneOf";
+export type WeekdayConditionCreate = {
+    groupType: ConditionGroupType;
+    /**
+     * A decimal conversion of a bitmask representing the days of the week: Sunday = 1, Monday = 2, Tuesday = 4, etc.
+     */
+    weekdays: number;
+};
+
+export type MonthConditionCreate = {
+    groupType: ConditionGroupType;
+    /**
+     * A decimal conversion of a bitmask representing the months of the year: January = 1, February = 2, March = 4, etc.
+     */
+    months: number;
+};
+
+export type DateRangeConditionCreate = {
+    groupType: ConditionGroupType;
+    /**
+     * The month the date range starts on, as a number from 1 to 12.
+     */
+    startMonth: number;
+    /**
+     * The day the date range starts on, with the first day of the month as 1 and the last day as 28-31.
+     */
+    startDate: number;
+    /**
+     * The month the date range ends on, as a number from 1 to 12.
+     */
+    endMonth: number;
+    /**
+     * The day the date range ends on, with the first day of the month as 1 and the last day as 28-31.
+     */
+    endDate: number;
+};
+
+export type SensorConditionUpdate = {
+    groupType?: ConditionGroupType;
+    sensorId?: number;
+    readingType?: ReadingType;
+    operator?: ConditionOperator;
+    comparisonValue?: number;
+    /**
+     * For how many minutes the comparison must hold, or null for no hold time.
+     */
+    comparisonLookback?: number | null;
+};
+
+export type OutputConditionUpdate = {
+    groupType?: ConditionGroupType;
+    outputId?: number;
+    metric?: OutputConditionMetric;
+    operator?: ConditionOperator;
+    comparisonValue?: number;
+    /**
+     * For how many minutes the comparison must hold, or null for no hold time.
+     */
+    comparisonLookback?: number | null;
+};
+
+export type TimeConditionUpdate = {
+    groupType?: ConditionGroupType;
+    /**
+     * Local time as HH:MM, or a solar or lunar event. Without an end time, the condition matches once a day at this time.
+     */
+    startTime?: string | null;
+    /**
+     * How long after an event the start is, or before it when negative. Events only.
+     */
+    startOffsetSeconds?: number | null;
+    /**
+     * Local time as HH:MM, or a solar or lunar event.
+     */
+    endTime?: string | null;
+    /**
+     * How long after an event the end is, or before it when negative. Events only.
+     */
+    endOffsetSeconds?: number | null;
+    /**
+     * The length of a period in minutes, or null for a condition that does not repeat.
+     */
+    repeatInterval?: number | null;
+    /**
+     * For how many minutes at the start of each period the condition matches. Must be below `repeatInterval`.
+     */
+    repeatDuration?: number | null;
+    phaseAnchorType?: TimeConditionPhaseAnchorType | NullValue;
+    /**
+     * The time of day, event, or date and time to count from. Only for `clock` and `fixed`.
+     */
+    phaseAnchorValue?: string | null;
+};
+
+export type WeekdayConditionUpdate = {
+    groupType?: ConditionGroupType;
     /**
      * A decimal conversion of a bitmask representing the days of the week: Sunday = 1, Monday = 2, Tuesday = 4, etc.
      */
     weekdays?: number;
 };
 
-/**
- * Defines a condition based on the months of the year.
- */
-export type MonthCondition = Record<string, unknown> & {
-    readonly id?: number;
-    groupType?: "allOf" | "anyOf" | "oneOf";
+export type MonthConditionUpdate = {
+    groupType?: ConditionGroupType;
     /**
      * A decimal conversion of a bitmask representing the months of the year: January = 1, February = 2, March = 4, etc.
      */
     months?: number;
 };
 
-/**
- * Defines a condition for an interval of dates of the year.
- */
-export type DateRangeCondition = Record<string, unknown> & {
-    readonly id?: number;
-    groupType?: "allOf" | "anyOf" | "oneOf";
+export type DateRangeConditionUpdate = {
+    groupType?: ConditionGroupType;
     /**
      * The month the date range starts on, as a number from 1 to 12.
      */
@@ -538,7 +881,7 @@ export type DateRangeCondition = Record<string, unknown> & {
     /**
      * The day the date range starts on, with the first day of the month as 1 and the last day as 28-31.
      */
-    startDay?: number;
+    startDate?: number;
     /**
      * The month the date range ends on, as a number from 1 to 12.
      */
@@ -546,29 +889,21 @@ export type DateRangeCondition = Record<string, unknown> & {
     /**
      * The day the date range ends on, with the first day of the month as 1 and the last day as 28-31.
      */
-    endDay?: number;
+    endDate?: number;
 };
 
 /**
- * These conditions define when an automation will run.
+ * How to get to the next point. `step` holds the level until then, `linear` changes evenly, `smooth` is flat at both ends, `easeOut` flattens towards the next point, and `easeIn` starts flat.
  */
-export type AutomationConditions = {
-    sensor?: {
-        allOf?: unknown;
-        anyOf?: unknown;
-        oneOf?: unknown;
-    };
-    output?: {
-        allOf?: unknown;
-        anyOf?: unknown;
-        oneOf?: unknown;
-    };
-    time?: {
-        allOf?: unknown;
-        anyOf?: unknown;
-        oneOf?: unknown;
-    };
-};
+export type CurveTransition = "step" | "linear" | "smooth" | "easeOut" | "easeIn";
+
+export const CurveTransition = {
+    step: "step",
+    linear: "linear",
+    smooth: "smooth",
+    easeOut: "easeOut",
+    easeIn: "easeIn"
+} as const;
 
 /**
  * A level that follows the server's local time of day. After the last point of the day, the curve leads to the first point of the next day.
@@ -584,7 +919,7 @@ export type TimeOfDayCurve = {
         /**
          * Local time as HH:MM, or a solar or lunar event. Events need system.latitude and system.longitude to be configured.
          */
-        time: "sunrise" | "sunriseEnd" | "goldenHourEnd" | "solarNoon" | "goldenHour" | "sunsetStart" | "sunset" | "dusk" | "nauticalDusk" | "night" | "nadir" | "nightEnd" | "nauticalDawn" | "dawn" | "moonrise" | "moonset";
+        time: string | ("sunrise" | "sunriseEnd" | "goldenHourEnd" | "solarNoon" | "goldenHour" | "sunsetStart" | "sunset" | "dusk" | "nauticalDusk" | "night" | "nadir" | "nightEnd" | "nauticalDawn" | "dawn" | "moonrise" | "moonset");
         /**
          * How long after an event the point is, or before it when negative. Events only.
          */
@@ -594,10 +929,7 @@ export type TimeOfDayCurve = {
          * @maximum 100
          */
         level: number;
-        /**
-         * How to get to the next point. `step` holds the level until then, `linear` changes evenly, `smooth` is flat at both ends, `easeOut` flattens towards the next point, and `easeIn` starts flat.
-         */
-        transition: "step" | "linear" | "smooth" | "easeOut" | "easeIn";
+        transition: CurveTransition;
     }[];
 };
 
@@ -629,12 +961,19 @@ export type CycleCurve = {
          * @maximum 100
          */
         level: number;
-        /**
-         * How to get to the next point. `step` holds the level until then, `linear` changes evenly, `smooth` is flat at both ends, `easeOut` flattens towards the next point, and `easeIn` starts flat.
-         */
-        transition: "step" | "linear" | "smooth" | "easeOut" | "easeIn";
+        transition: CurveTransition;
     }[];
 };
+
+/**
+ * The sun that counts as 100: `day` is the highest of the day, and `year` the highest of the year at that latitude.
+ */
+export type FullSun = "day" | "year";
+
+export const FullSun = {
+    day: "day",
+    year: "year"
+} as const;
 
 /**
  * A level that follows how strongly the sun shines on level ground at a latitude, from 0 while it is down to 100. It is worked out from the sun's height, without weather. Use the range to limit or scale it.
@@ -650,15 +989,12 @@ export type SunCurve = {
     /**
      * The date to stay at, as MM-DD. Null follows the calendar.
      */
-    date?: string | null;
+    date: string | null;
     /**
      * The local time at which the sun is highest, as HH:MM. Null uses the real solar noon, which needs system.latitude and system.longitude to be configured.
      */
-    noon?: string | null;
-    /**
-     * The sun that counts as 100: `day` is the highest of the day, and `year` the highest of the year at that latitude.
-     */
-    fullSun: "day" | "year";
+    noon: string | null;
+    fullSun: FullSun;
 };
 
 /**
@@ -671,7 +1007,7 @@ export type SensorCurve = {
      * @minimum 1
      */
     sensorId: number;
-    readingType: "temperature" | "humidity" | "pressure" | "moisture" | "voltage";
+    readingType: ReadingType;
     /**
      * The level while the sensor has no recent reading. The variation and range do not change it.
      * @minimum 0
@@ -692,22 +1028,163 @@ export type SensorCurve = {
          * @maximum 100
          */
         level: number;
-        /**
-         * How the level changes between this reading and that of the next point.
-         */
-        transition: "step" | "linear" | "smooth" | "easeOut" | "easeIn";
+        transition: CurveTransition;
     }[];
 };
 
 /**
  * A level that changes by itself: over the day, in a repeating cycle, with the sun or with the readings of a sensor. An output that is not PWM is on at any level above 0.
  */
-export type OutputCurve = TimeOfDayCurve | CycleCurve | SunCurve | SensorCurve | NullValue;
+export type OutputCurve = TimeOfDayCurve | CycleCurve | SunCurve | SensorCurve;
 
 /**
- * Limits on the level that an output action asks for, whether it is a fixed value or a curve. Manual control ignores them. Null means no limits.
+ * `clamp` cuts levels off at the ends of the range. `scale` stretches 0 to 100 over the range.
+ */
+export type RangeFit = "clamp" | "scale";
+
+export const RangeFit = {
+    clamp: "clamp",
+    scale: "scale"
+} as const;
+
+/**
+ * What happens to a level below the minimum. `raise` lifts it to the minimum but leaves 0 off, `off` turns the output off, and `hold` lifts every level to the minimum, 0 included. With `scale`, `off` does the same as `raise`.
+ */
+export type BelowMinimumRule = "raise" | "off" | "hold";
+
+export const BelowMinimumRule = {
+    raise: "raise",
+    off: "off",
+    hold: "hold"
+} as const;
+
+/**
+ * Limits on the level that an output action asks for, whether it is a fixed value or a curve. Manual control ignores them.
  */
 export type OutputRange = {
+    /**
+     * @minimum 0
+     * @maximum 100
+     */
+    minimum: number;
+    /**
+     * Cannot be below the minimum.
+     * @minimum 0
+     * @maximum 100
+     */
+    maximum: number;
+    fit: RangeFit;
+    belowMinimum: BelowMinimumRule;
+};
+
+/**
+ * Wanders slowly either side of the level.
+ */
+export type OutputDrift = {
+    /**
+     * The most it moves from the level, in percentage points.
+     * @minimum 1
+     * @maximum 100
+     */
+    amount: number;
+    /**
+     * How long it takes to move from one random level to the next.
+     * @minimum 1
+     * @maximum 1440
+     */
+    everyMinutes: number;
+};
+
+/**
+ * Passing changes, such as clouds or gusts, each at a random moment.
+ */
+export type OutputVariationEvents = {
+    /**
+     * The most an event changes the level, as a percentage of it. Negative lowers it. Cannot be 0. Each event does at least half of it.
+     * @minimum -100
+     * @maximum 100
+     */
+    change: number;
+    /**
+     * There is one event in every period of this length.
+     * @minimum 1
+     * @maximum 1440
+     */
+    everyMinutes: number;
+    /**
+     * The shortest event.
+     * @minimum 1
+     * @maximum 1440
+     */
+    minMinutes: number;
+    /**
+     * The longest event. Cannot be below `minMinutes` or above `everyMinutes`.
+     * @minimum 1
+     * @maximum 1440
+     */
+    maxMinutes: number;
+};
+
+/**
+ * Random changes to an output action's fixed value or curve, applied before its range. The same seed gives the same level at the same moment. A level of 0 stays 0, and a level above 0 stays above it. Needs `drift`, `events` or both.
+ */
+export type OutputVariation = {
+    /**
+     * Tells one random pattern from another.
+     * @minimum 0
+     * @maximum 2147483647
+     */
+    seed: number;
+    drift?: OutputDrift;
+    events?: OutputVariationEvents;
+};
+
+/**
+ * What an automation sets an output to. It has either a fixed value or a curve, and the other one is null.
+ */
+export type OutputAction = {
+    id: number;
+    outputId: number;
+    automationId: number;
+    automationName: string;
+    /**
+     * Fixed value from 0 to 100, or null when the action follows a curve.
+     */
+    value: number | null;
+    curve: OutputCurve | NullValue;
+    range: OutputRange | NullValue;
+    variation: OutputVariation | NullValue;
+    precedence: OutputActionPrecedence;
+};
+
+/**
+ * A `SunCurve` whose `date` and `noon` may be left out, which is the same as null.
+ */
+export type SunCurveInput = {
+    input: "sun";
+    /**
+     * In degrees, negative in the south.
+     * @minimum -90
+     * @maximum 90
+     */
+    latitude: number;
+    /**
+     * The date to stay at, as MM-DD. Null follows the calendar.
+     */
+    date?: string | null;
+    /**
+     * The local time at which the sun is highest, as HH:MM. Null uses the real solar noon, which needs system.latitude and system.longitude to be configured.
+     */
+    noon?: string | null;
+    fullSun: FullSun;
+};
+
+export type OutputCurveInput = TimeOfDayCurve | CycleCurve | SunCurveInput | SensorCurve;
+
+/**
+ * An `OutputRange` whose fields may be left out for their defaults.
+ */
+export type OutputRangeInput = {
     /**
      * @minimum 0
      * @maximum 100
@@ -719,89 +1196,46 @@ export type OutputRange = {
      * @maximum 100
      */
     maximum?: number;
-    /**
-     * `clamp` cuts levels off at the ends of the range. `scale` stretches 0 to 100 over the range.
-     */
-    fit?: "clamp" | "scale";
-    /**
-     * What happens to a level below the minimum. `raise` lifts it to the minimum but leaves 0 off, `off` turns the output off, and `hold` lifts every level to the minimum, 0 included. With `scale`, `off` does the same as `raise`.
-     */
-    belowMinimum?: "raise" | "off" | "hold";
-} | null;
+    fit?: RangeFit;
+    belowMinimum?: BelowMinimumRule;
+};
 
 /**
- * Random changes to an output action's fixed value or curve, applied before its range. The same seed gives the same level at the same moment. A level of 0 stays 0, and a level above 0 stays above it. Needs `drift`, `events` or both. Null means no variation.
+ * An `OutputVariation` whose seed may be left out for a random one. Needs `drift`, `events` or both.
  */
-export type OutputVariation = {
+export type OutputVariationInput = {
     /**
      * Tells one random pattern from another. Picked at random when it is left out.
      * @minimum 0
      * @maximum 2147483647
      */
     seed?: number;
-    /**
-     * Wanders slowly either side of the level.
-     */
-    drift?: {
-        /**
-         * The most it moves from the level, in percentage points.
-         * @minimum 1
-         * @maximum 100
-         */
-        amount: number;
-        /**
-         * How long it takes to move from one random level to the next.
-         * @minimum 1
-         * @maximum 1440
-         */
-        everyMinutes: number;
-    } | null;
-    /**
-     * Passing changes, such as clouds or gusts, each at a random moment.
-     */
-    events?: {
-        /**
-         * The most an event changes the level, as a percentage of it. Negative lowers it. Cannot be 0. Each event does at least half of it.
-         * @minimum -100
-         * @maximum 100
-         */
-        change: number;
-        /**
-         * There is one event in every period of this length.
-         * @minimum 1
-         * @maximum 1440
-         */
-        everyMinutes: number;
-        /**
-         * The shortest event.
-         * @minimum 1
-         * @maximum 1440
-         */
-        minMinutes: number;
-        /**
-         * The longest event. Cannot be below `minMinutes` or above `everyMinutes`.
-         * @minimum 1
-         * @maximum 1440
-         */
-        maxMinutes: number;
-    } | null;
-} | null;
+    drift?: OutputDrift | NullValue;
+    events?: OutputVariationEvents | NullValue;
+};
 
-/**
- * An action object that is stored in the database. Contains the information needed to create an output action based on an existing automation. An action has either a fixed value or a curve, and the other one is null.
- */
-export type OutputAction = {
-    id?: number;
+export type OutputActionCreate = {
     outputId: number;
     automationId: number;
     /**
-     * Fixed value from 0 to 100, or null when the action follows a curve.
+     * Cannot be sent together with a curve.
      */
     value?: number | null;
-    curve?: OutputCurve;
-    range?: OutputRange;
-    variation?: OutputVariation;
-    precedence: "Normal" | "High" | "Emergency";
+    curve?: OutputCurveInput | NullValue;
+    range?: OutputRangeInput | NullValue;
+    variation?: OutputVariationInput | NullValue;
+    precedence?: OutputActionPrecedence;
+};
+
+export type OutputActionUpdate = {
+    /**
+     * Cannot be sent together with a curve.
+     */
+    value?: number | null;
+    curve?: OutputCurveInput | NullValue;
+    range?: OutputRangeInput | NullValue;
+    variation?: OutputVariationInput | NullValue;
+    precedence?: OutputActionPrecedence;
 };
 
 export type NotificationSeverity = "info" | "success" | "warning" | "failure";
@@ -1263,16 +1697,6 @@ export type SensorUpdate = {
     lowCalibrationPoint?: number;
     highCalibrationPoint?: number;
 };
-
-export type ReadingType = "temperature" | "humidity" | "pressure" | "moisture" | "voltage";
-
-export const ReadingType = {
-    temperature: "temperature",
-    humidity: "humidity",
-    pressure: "pressure",
-    moisture: "moisture",
-    voltage: "voltage"
-} as const;
 
 export type SensorDataQueryResponse = {
     xAxis: DataQueryXAxis;

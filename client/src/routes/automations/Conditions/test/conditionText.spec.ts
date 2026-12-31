@@ -1,4 +1,4 @@
-import type { SDBTimeCondition } from "@sproot/common/database/SDBTimeCondition";
+import type { TimeCondition } from "@sproot/common/api/v2/Schemas";
 import { describe, expect, it } from "vitest";
 import {
   describeAnchor,
@@ -17,13 +17,15 @@ const TIMES = {
   moonrise: null,
 } as unknown as SolarLunarTimesMap;
 
-function timeCondition(values: Partial<SDBTimeCondition>): SDBTimeCondition {
+function timeCondition(values: Partial<TimeCondition>): TimeCondition {
   return {
     id: 1,
     automationId: 1,
     groupType: "allOf",
     startTime: null,
+    startOffsetSeconds: null,
     endTime: null,
+    endOffsetSeconds: null,
     repeatInterval: null,
     repeatDuration: null,
     phaseAnchorType: null,
@@ -51,7 +53,7 @@ describe("conditionText.ts", () => {
     expect(describeOffset(seconds)).toBe(text);
   });
 
-  it.each<[Partial<SDBTimeCondition>, string]>([
+  it.each<[Partial<TimeCondition>, string]>([
     [{}, "Always"],
     [{ startTime: "08:00" }, "At 8:00AM"],
     [{ startTime: "22:00", endTime: "06:30" }, "Between 10:00PM and 6:30AM"],
@@ -100,9 +102,7 @@ describe("conditionText.ts", () => {
   });
 
   describe("describeAnchor", () => {
-    it.each<
-      [SDBTimeCondition["phaseAnchorType"], string | null, string | null]
-    >([
+    it.each<[TimeCondition["phaseAnchorType"], string | null, string | null]>([
       ["epoch", null, "Global reference"],
       ["window", null, "Period anchor: Window start"],
       ["clock", "06:00", "Period anchor: Daily at 6:00AM"],

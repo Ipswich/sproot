@@ -1,3 +1,8 @@
+import type {
+  Automation,
+  AutomationOperator,
+  AutomationUpdate,
+} from "@sproot/common/api/v2/Schemas";
 import {
   Badge,
   TextInput,
@@ -30,10 +35,6 @@ import {
   updateAutomationAsync,
 } from "../../requests/automations";
 import { outputsQuery } from "../../requests/outputs";
-import {
-  AutomationOperator,
-  IAutomation,
-} from "@sproot/common/automation/IAutomation";
 import { Fragment } from "react/jsx-runtime";
 import { useForm } from "@mantine/form";
 import ConditionsTable from "./Conditions/ConditionsTable";
@@ -54,13 +55,9 @@ import FormButtons from "../../components/FormButtons";
 import BuilderToggleIcon from "./BuilderToggleIcon";
 import OwnPowerAlert from "./OwnPowerAlert";
 
-type AutomationChanges = Partial<
-  Pick<IAutomation, "name" | "operator" | "enabled">
->;
-
 interface EditAutomationModalProps {
-  editAutomation: IAutomation | null;
-  setTargetAutomation: Dispatch<SetStateAction<IAutomation | null>>;
+  editAutomation: Automation | null;
+  setTargetAutomation: Dispatch<SetStateAction<Automation | null>>;
   modalOpened: boolean;
   closeModal: () => void;
   readOnly?: boolean;
@@ -109,13 +106,8 @@ export default function EditAutomationModal({
   });
 
   const updateAutomationMutation = useMutation({
-    mutationFn: ({ id, changes }: { id: number; changes: AutomationChanges }) =>
-      updateAutomationAsync(
-        id,
-        changes.name,
-        changes.operator,
-        changes.enabled,
-      ),
+    mutationFn: ({ id, changes }: { id: number; changes: AutomationUpdate }) =>
+      updateAutomationAsync(id, changes),
     onSuccess: (_data, { id, changes }) => {
       setTargetAutomation((current) =>
         current?.id === id ? { ...current, ...changes } : current,

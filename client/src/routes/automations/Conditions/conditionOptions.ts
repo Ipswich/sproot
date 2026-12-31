@@ -1,7 +1,7 @@
 import type {
   ConditionGroupType,
   ConditionOperator,
-} from "@sproot/common/automation/ConditionTypes";
+} from "@sproot/common/api/v2/Schemas";
 
 export const GROUP_OPTIONS: { value: ConditionGroupType; label: string }[] = [
   { value: "allOf", label: "All Of" },

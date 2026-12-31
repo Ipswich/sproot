@@ -1,52 +1,53 @@
-import {
+import type {
+  Automation,
+  AutomationConditions,
+  AutomationCreate,
   AutomationOperator,
-  IAutomation,
-} from "@sproot/common/automation/IAutomation";
-import { SDBSensorCondition } from "@sproot/common/database/SDBSensorCondition";
-import { SDBOutputCondition } from "@sproot/common/database/SDBOutputCondition";
-import { SDBTimeCondition } from "@sproot/common/database/SDBTimeCondition";
-import { SDBWeekdayCondition } from "@sproot/common/database/SDBWeekdayCondition";
-import { SDBOutputAction } from "@sproot/common/database/SDBOutputAction";
-import { ReadingType } from "@sproot/common/sensors/ReadingType";
-import {
+  AutomationUpdate,
   ConditionGroupType,
   ConditionOperator,
+  DateRangeConditionCreate,
+  MonthConditionCreate,
+  OutputAction,
+  OutputActionCreate,
+  OutputActionPrecedence,
+  OutputActionUpdate,
+  OutputConditionCreate,
   OutputConditionMetric,
-} from "@sproot/common/automation/ConditionTypes";
-import { SDBMonthCondition } from "@sproot/common/database/SDBMonthCondition";
-import { SDBDateRangeCondition } from "@sproot/common/database/SDBDateRangeCondition";
-import { SDBNotificationAction } from "@sproot/common/database/SDBNotificationAction";
-import type { OutputActionPrecedence } from "@sproot/common/automation/OutputActionPrecedence";
-import type { OutputCurve } from "@sproot/common/automation/OutputCurve";
-import type { OutputRange } from "@sproot/common/automation/OutputRange";
-import type { OutputVariation } from "@sproot/common/automation/OutputVariation";
+  OutputCurve,
+  OutputRange,
+  OutputVariation,
+  ReadingType,
+  SensorConditionCreate,
+  TimeConditionCreate,
+  WeekdayConditionCreate,
+} from "@sproot/common/api/v2/Schemas";
+import type { SDBNotificationAction } from "@sproot/common/database/SDBNotificationAction";
 import { requestAsync } from "./api";
 
-export async function getAutomationsAsync(): Promise<IAutomation[]> {
+export async function getAutomationsAsync(): Promise<Automation[]> {
   return requestAsync("GET", "/automations", "Error fetching automations");
 }
 
 export async function addAutomationAsync(
   name: string,
   operator: AutomationOperator,
-): Promise<IAutomation> {
+): Promise<Automation> {
   return requestAsync("POST", "/automations", "Error adding automation", {
     name,
     operator,
-  });
+  } satisfies AutomationCreate);
 }
 
 export async function updateAutomationAsync(
   id: number,
-  name?: string,
-  operator?: AutomationOperator,
-  enabled?: boolean,
+  changes: AutomationUpdate,
 ): Promise<void> {
   return requestAsync(
     "PATCH",
     `/automations/${id}`,
     "Error updating automation",
-    { name, operator, enabled },
+    changes,
   );
 }
 
@@ -58,38 +59,9 @@ export async function deleteAutomationAsync(id: number): Promise<void> {
   );
 }
 
-export async function getConditionsAsync(automationId: number): Promise<{
-  sensor: {
-    allOf: SDBSensorCondition[];
-    anyOf: SDBSensorCondition[];
-    oneOf: SDBSensorCondition[];
-  };
-  output: {
-    allOf: SDBOutputCondition[];
-    anyOf: SDBOutputCondition[];
-    oneOf: SDBOutputCondition[];
-  };
-  time: {
-    allOf: SDBTimeCondition[];
-    anyOf: SDBTimeCondition[];
-    oneOf: SDBTimeCondition[];
-  };
-  weekday: {
-    allOf: SDBWeekdayCondition[];
-    anyOf: SDBWeekdayCondition[];
-    oneOf: SDBWeekdayCondition[];
-  };
-  month: {
-    allOf: SDBMonthCondition[];
-    anyOf: SDBMonthCondition[];
-    oneOf: SDBMonthCondition[];
-  };
-  dateRange: {
-    allOf: SDBDateRangeCondition[];
-    anyOf: SDBDateRangeCondition[];
-    oneOf: SDBDateRangeCondition[];
-  };
-}> {
+export async function getConditionsAsync(
+  automationId: number,
+): Promise<AutomationConditions> {
   return requestAsync(
     "GET",
     `/automations/${automationId}/conditions`,
@@ -103,7 +75,7 @@ export async function addSensorConditionAsync(
   operator: ConditionOperator,
   comparisonValue: number,
   comparisonLookback: number | null,
-  sensorId: string,
+  sensorId: number,
   readingType: ReadingType,
 ): Promise<void> {
   return requestAsync(
@@ -117,7 +89,7 @@ export async function addSensorConditionAsync(
       comparisonLookback,
       sensorId,
       readingType,
-    },
+    } satisfies SensorConditionCreate,
   );
 }
 
@@ -138,7 +110,7 @@ export async function addOutputConditionAsync(
   operator: ConditionOperator,
   comparisonValue: number,
   comparisonLookback: number | null,
-  outputId: string,
+  outputId: number,
   metric: OutputConditionMetric,
 ): Promise<void> {
   return requestAsync(
@@ -152,7 +124,7 @@ export async function addOutputConditionAsync(
       comparisonLookback,
       outputId,
       metric,
-    },
+    } satisfies OutputConditionCreate,
   );
 }
 
@@ -170,22 +142,13 @@ export async function deleteOutputConditionAsync(
 export async function addTimeConditionAsync(
   automationId: number,
   groupType: ConditionGroupType,
-  timeCondition: {
-    startTime: string | null;
-    startOffsetSeconds: number | null;
-    endTime: string | null;
-    endOffsetSeconds: number | null;
-    repeatInterval: number | null;
-    repeatDuration: number | null;
-    phaseAnchorType: "default" | "epoch" | "window" | "clock" | "fixed" | null;
-    phaseAnchorValue: string | null;
-  },
+  timeCondition: Omit<TimeConditionCreate, "groupType">,
 ): Promise<void> {
   return requestAsync(
     "POST",
     `/automations/${automationId}/conditions/time`,
     "Error adding time condition",
-    { groupType, ...timeCondition },
+    { groupType, ...timeCondition } satisfies TimeConditionCreate,
   );
 }
 
@@ -209,7 +172,7 @@ export async function addWeekdayConditionAsync(
     "POST",
     `/automations/${automationId}/conditions/weekday`,
     "Error adding weekday condition",
-    { groupType, weekdays },
+    { groupType, weekdays } satisfies WeekdayConditionCreate,
   );
 }
 
@@ -233,7 +196,7 @@ export async function addMonthConditionAsync(
     "POST",
     `/automations/${automationId}/conditions/month`,
     "Error adding month condition",
-    { groupType, months },
+    { groupType, months } satisfies MonthConditionCreate,
   );
 }
 
@@ -266,7 +229,7 @@ export async function addDateRangeConditionAsync(
       startDate,
       endMonth,
       endDate,
-    },
+    } satisfies DateRangeConditionCreate,
   );
 }
 
@@ -283,7 +246,7 @@ export async function deleteDateRangeConditionAsync(
 
 export async function getOutputActionsByAutomationIdAsync(
   automationId: number,
-): Promise<SDBOutputAction[]> {
+): Promise<OutputAction[]> {
   return requestAsync(
     "GET",
     `/output-actions?automationId=${automationId}`,
@@ -308,7 +271,7 @@ export async function addOutputActionAsync(
     outputId,
     ...level,
     precedence,
-  });
+  } satisfies OutputActionCreate);
 }
 
 export async function updateOutputActionAsync(
@@ -320,7 +283,7 @@ export async function updateOutputActionAsync(
     "PATCH",
     `/output-actions/${id}`,
     "Error updating output action",
-    { ...level, precedence },
+    { ...level, precedence } satisfies OutputActionUpdate,
   );
 }
 

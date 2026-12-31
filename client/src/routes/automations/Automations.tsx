@@ -1,3 +1,4 @@
+import type { Automation } from "@sproot/common/api/v2/Schemas";
 import { Fragment, useState } from "react";
 import {
   ActionIcon,
@@ -19,7 +20,6 @@ import { IconEdit, IconPlus, IconRefresh } from "@tabler/icons-react";
 
 import { getAutomationsAsync } from "../../requests/automations";
 import { outputsQuery } from "../../requests/outputs";
-import { IAutomation } from "@sproot/common/automation/IAutomation";
 import SortMenu from "../../components/SortMenu";
 import {
   CREATED_SORT,
@@ -39,12 +39,8 @@ const STATUS_SORT = {
 
 export default function Automations() {
   const canEdit = useHasRole("operator");
-  const [viewAutomation, setViewAutomation] = useState<IAutomation | null>(
-    null,
-  );
-  const [editAutomation, setEditAutomation] = useState<IAutomation | null>(
-    null,
-  );
+  const [viewAutomation, setViewAutomation] = useState<Automation | null>(null);
+  const [editAutomation, setEditAutomation] = useState<Automation | null>(null);
   const [sort, setSort] = useState<Sort<"name" | "id" | "status">>({
     by: "name",
     direction: "asc",
@@ -67,7 +63,7 @@ export default function Automations() {
         [],
     ),
   );
-  const statusOf = (automation: IAutomation) => {
+  const statusOf = (automation: Automation) => {
     const isConflicting =
       Boolean(automation.triggered) &&
       conflictingAutomationIds.has(automation.id);

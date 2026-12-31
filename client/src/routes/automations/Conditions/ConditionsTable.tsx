@@ -1,3 +1,4 @@
+import type { ConditionGroupType } from "@sproot/common/api/v2/Schemas";
 import {
   Alert,
   Badge,
@@ -13,7 +14,6 @@ import {
 } from "@mantine/core";
 import PageLoadingOverlay from "../../../components/PageLoadingOverlay";
 import { useDisclosure } from "@mantine/hooks";
-import type { ConditionGroupType } from "@sproot/common/automation/ConditionTypes";
 import { IconLogicAnd, IconLogicOr, IconLogicXor } from "@tabler/icons-react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Fragment, type ReactNode, useEffect } from "react";

@@ -1,5 +1,7 @@
-import type { SDBDateRangeCondition } from "@sproot/common/database/SDBDateRangeCondition";
-import type { SDBTimeCondition } from "@sproot/common/database/SDBTimeCondition";
+import type {
+  DateRangeCondition,
+  TimeCondition,
+} from "@sproot/common/api/v2/Schemas";
 import {
   getDynamicTimePointLabel,
   type DynamicTimePoint,
@@ -48,7 +50,7 @@ function describeTimePoint(
   return [describeOffset(offsetSeconds), label].filter(Boolean).join(" ");
 }
 
-export function describeTimeWindow(condition: SDBTimeCondition): string {
+export function describeTimeWindow(condition: TimeCondition): string {
   const start = describeTimePoint(
     condition.startTime,
     condition.startOffsetSeconds,
@@ -74,7 +76,7 @@ function solarLunarTimeOf(
 
 /** The clock times that the window's solar and lunar events fall on today, or null when it uses none. */
 export function describeEventTimes(
-  condition: SDBTimeCondition,
+  condition: TimeCondition,
   times: SolarLunarTimesMap | null,
 ): string | null {
   const eventTimes = [
@@ -84,7 +86,7 @@ export function describeEventTimes(
   return eventTimes.length > 0 ? eventTimes.join(" and ") : null;
 }
 
-export function describeRepeat(condition: SDBTimeCondition): string | null {
+export function describeRepeat(condition: TimeCondition): string | null {
   const { repeatInterval, repeatDuration } = condition;
   if (repeatInterval == null || repeatDuration == null) {
     return null;
@@ -94,7 +96,7 @@ export function describeRepeat(condition: SDBTimeCondition): string | null {
 
 /** Describes what a repeating condition counts its periods from, or returns null when it does not repeat. */
 export function describeAnchor(
-  condition: SDBTimeCondition,
+  condition: TimeCondition,
   times: SolarLunarTimesMap | null,
 ): string | null {
   if (condition.repeatInterval == null || condition.repeatDuration == null) {
@@ -126,7 +128,7 @@ export function describeAnchor(
 
 export function describeDateRange(
   range: Pick<
-    SDBDateRangeCondition,
+    DateRangeCondition,
     "startMonth" | "startDate" | "endMonth" | "endDate"
   >,
 ): string {

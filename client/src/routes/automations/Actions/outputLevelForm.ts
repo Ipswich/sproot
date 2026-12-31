@@ -1,3 +1,4 @@
+import type { OutputAction } from "@sproot/common/api/v2/Schemas";
 import {
   evaluateOutputCurveAt,
   MAX_OFFSET_SECONDS,
@@ -28,7 +29,6 @@ import {
   type DynamicTimePoint,
   type EventTimes,
 } from "@sproot/common/automation/TimeConditionTimePoints";
-import type { SDBOutputAction } from "@sproot/common/database/SDBOutputAction";
 import { formatMilitaryTime } from "@sproot/common/utility/TimeMethods";
 import type { OutputLevel } from "../../../requests/automations";
 import { MONTHS } from "../Conditions/conditionOptions";
@@ -92,10 +92,8 @@ export interface VariationValues {
   };
 }
 
-type ActionLevel = Pick<
-  SDBOutputAction,
-  "value" | "curve" | "range" | "variation"
->;
+type ActionLevel = Pick<OutputAction, "value"> &
+  Partial<Pick<OutputAction, "curve" | "range" | "variation">>;
 
 /** What an output action sets its output to. Each kind keeps its values while another is shown. */
 export interface OutputLevelValues {

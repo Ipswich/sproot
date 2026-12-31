@@ -20,9 +20,28 @@ import { DateRangeCondition } from "../../../../automation/conditions/DateRangeC
 import { SDBDateRangeCondition } from "@sproot/common/database/SDBDateRangeCondition";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
 import { TimeConditionPhaseAnchorType } from "@sproot/common/automation/ITimeCondition";
+import {
+  AutomationConditions,
+  DateRangeCondition as ApiDateRangeCondition,
+  MonthCondition as ApiMonthCondition,
+  OutputCondition as ApiOutputCondition,
+  SensorCondition as ApiSensorCondition,
+  TimeCondition as ApiTimeCondition,
+  WeekdayCondition as ApiWeekdayCondition,
+} from "@sproot/common/api/v2/Schemas";
 import { isDynamicTimePoint } from "@sproot/common/automation/TimeConditionTimePoints";
 import { SettingsService } from "../../../../settings/SettingsService";
 import { SETTINGS } from "../../../../database/settings/SettingsSchema";
+import {
+  ConditionGroups,
+  groupConditions,
+  toDateRangeConditionResponse,
+  toMonthConditionResponse,
+  toOutputConditionResponse,
+  toSensorConditionResponse,
+  toTimeConditionResponse,
+  toWeekdayConditionResponse,
+} from "../toConditionResponse";
 
 const TIME_REGEX = /^([01][0-9]|2[0-3]):([0-5][0-9])$/;
 const TIME_CONDITION_PHASE_ANCHOR_TYPES: TimeConditionPhaseAnchorType[] = [
@@ -223,15 +242,48 @@ function getDefinedOrFallback<T>(value: T | undefined, fallback: T): T {
   return value === undefined ? fallback : value;
 }
 
+type Condition =
+  | ApiSensorCondition
+  | ApiOutputCondition
+  | ApiTimeCondition
+  | ApiWeekdayCondition
+  | ApiMonthCondition
+  | ApiDateRangeCondition;
+
+/** `type` is the one in the path, where a date range is `date-range`. Another type has no conditions. */
+async function getConditionsOfTypeAsync(
+  sprootDB: ISprootDB,
+  automationId: number,
+  type: string,
+): Promise<Condition[]> {
+  const { conditions } = sprootDB.automations;
+  switch (type) {
+    case "sensor":
+      return (await conditions.sensor.getAsync(automationId)).map(toSensorConditionResponse);
+    case "output":
+      return (await conditions.output.getAsync(automationId)).map(toOutputConditionResponse);
+    case "time":
+      return (await conditions.time.getAsync(automationId)).map(toTimeConditionResponse);
+    case "weekday":
+      return (await conditions.weekday.getAsync(automationId)).map(toWeekdayConditionResponse);
+    case "month":
+      return (await conditions.month.getAsync(automationId)).map(toMonthConditionResponse);
+    case "date-range":
+      return (await conditions.dateRange.getAsync(automationId)).map(toDateRangeConditionResponse);
+    default:
+      return [];
+  }
+}
+
 /**
  * Possible statusCodes: 200, 400, 401, 404, 503
  */
 export async function getAllAsync(
   request: Request,
   response: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<AutomationConditions> | ErrorResponse> {
   const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
-  let getAllConditionsResponse: SuccessResponse | ErrorResponse;
+  let getAllConditionsResponse: SuccessResponse<AutomationConditions> | ErrorResponse;
 
   const automationId = parseInt(request.params["automationId"] as string);
 
@@ -268,47 +320,29 @@ export async function getAllAsync(
       return getAllConditionsResponse;
     }
 
-    const sensorConditions = await sprootDB.automations.conditions.sensor.getAsync(automationId);
-    const outputConditions = await sprootDB.automations.conditions.output.getAsync(automationId);
-    const timeConditions = await sprootDB.automations.conditions.time.getAsync(automationId);
-    const weekdayConditions = await sprootDB.automations.conditions.weekday.getAsync(automationId);
-    const monthConditions = await sprootDB.automations.conditions.month.getAsync(automationId);
-    const dateRangeConditions =
-      await sprootDB.automations.conditions.dateRange.getAsync(automationId);
+    const { conditions } = sprootDB.automations;
     getAllConditionsResponse = {
       statusCode: 200,
       content: {
         data: {
-          sensor: {
-            allOf: sensorConditions.filter((c) => c.groupType == "allOf"),
-            anyOf: sensorConditions.filter((c) => c.groupType == "anyOf"),
-            oneOf: sensorConditions.filter((c) => c.groupType == "oneOf"),
-          },
-          output: {
-            allOf: outputConditions.filter((c) => c.groupType == "allOf"),
-            anyOf: outputConditions.filter((c) => c.groupType == "anyOf"),
-            oneOf: outputConditions.filter((c) => c.groupType == "oneOf"),
-          },
-          time: {
-            allOf: timeConditions.filter((c) => c.groupType == "allOf"),
-            anyOf: timeConditions.filter((c) => c.groupType == "anyOf"),
-            oneOf: timeConditions.filter((c) => c.groupType == "oneOf"),
-          },
-          weekday: {
-            allOf: weekdayConditions.filter((c) => c.groupType == "allOf"),
-            anyOf: weekdayConditions.filter((c) => c.groupType == "anyOf"),
-            oneOf: weekdayConditions.filter((c) => c.groupType == "oneOf"),
-          },
-          month: {
-            allOf: monthConditions.filter((c) => c.groupType == "allOf"),
-            anyOf: monthConditions.filter((c) => c.groupType == "anyOf"),
-            oneOf: monthConditions.filter((c) => c.groupType == "oneOf"),
-          },
-          dateRange: {
-            allOf: dateRangeConditions.filter((c) => c.groupType == "allOf"),
-            anyOf: dateRangeConditions.filter((c) => c.groupType == "anyOf"),
-            oneOf: dateRangeConditions.filter((c) => c.groupType == "oneOf"),
-          },
+          sensor: groupConditions(
+            (await conditions.sensor.getAsync(automationId)).map(toSensorConditionResponse),
+          ),
+          output: groupConditions(
+            (await conditions.output.getAsync(automationId)).map(toOutputConditionResponse),
+          ),
+          time: groupConditions(
+            (await conditions.time.getAsync(automationId)).map(toTimeConditionResponse),
+          ),
+          weekday: groupConditions(
+            (await conditions.weekday.getAsync(automationId)).map(toWeekdayConditionResponse),
+          ),
+          month: groupConditions(
+            (await conditions.month.getAsync(automationId)).map(toMonthConditionResponse),
+          ),
+          dateRange: groupConditions(
+            (await conditions.dateRange.getAsync(automationId)).map(toDateRangeConditionResponse),
+          ),
         },
       },
       ...response.locals["defaultProperties"],
@@ -333,9 +367,9 @@ export async function getAllAsync(
 export async function getByTypeAsync(
   request: Request,
   response: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<ConditionGroups<Condition>> | ErrorResponse> {
   const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
-  let getConditionResponse: SuccessResponse | ErrorResponse;
+  let getConditionResponse: SuccessResponse<ConditionGroups<Condition>> | ErrorResponse;
 
   const automationId = parseInt(request.params["automationId"] as string);
   const type = request.params["type"] as string;
@@ -376,42 +410,11 @@ export async function getByTypeAsync(
       return getConditionResponse;
     }
 
-    let conditions:
-      | SDBSensorCondition[]
-      | SDBOutputCondition[]
-      | SDBTimeCondition[]
-      | SDBWeekdayCondition[]
-      | SDBMonthCondition[]
-      | SDBDateRangeCondition[] = [];
-    switch (type) {
-      case "sensor":
-        conditions = await sprootDB.automations.conditions.sensor.getAsync(automationId);
-        break;
-      case "output":
-        conditions = await sprootDB.automations.conditions.output.getAsync(automationId);
-        break;
-      case "time":
-        conditions = await sprootDB.automations.conditions.time.getAsync(automationId);
-        break;
-      case "weekday":
-        conditions = await sprootDB.automations.conditions.weekday.getAsync(automationId);
-        break;
-      case "month":
-        conditions = await sprootDB.automations.conditions.month.getAsync(automationId);
-        break;
-      case "date-range":
-        conditions = await sprootDB.automations.conditions.dateRange.getAsync(automationId);
-        break;
-    }
-
+    const conditions = await getConditionsOfTypeAsync(sprootDB, automationId, type);
     getConditionResponse = {
       statusCode: 200,
       content: {
-        data: {
-          allOf: conditions.filter((c) => c.groupType == "allOf"),
-          anyOf: conditions.filter((c) => c.groupType == "anyOf"),
-          oneOf: conditions.filter((c) => c.groupType == "oneOf"),
-        },
+        data: groupConditions(conditions),
       },
       ...response.locals["defaultProperties"],
     };
@@ -435,9 +438,9 @@ export async function getByTypeAsync(
 export async function getOneOfByTypeAsync(
   request: Request,
   response: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<Condition> | ErrorResponse> {
   const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
-  let getConditionResponse: SuccessResponse | ErrorResponse;
+  let getConditionResponse: SuccessResponse<Condition> | ErrorResponse;
 
   const automationId = parseInt(request.params["automationId"] as string);
   const type = request.params["type"] as string;
@@ -482,46 +485,11 @@ export async function getOneOfByTypeAsync(
       return getConditionResponse;
     }
 
-    let condition:
-      | SDBSensorCondition[]
-      | SDBOutputCondition[]
-      | SDBTimeCondition[]
-      | SDBWeekdayCondition[]
-      | SDBMonthCondition[]
-      | SDBDateRangeCondition[] = [];
-    switch (type) {
-      case "sensor":
-        condition = (await sprootDB.automations.conditions.sensor.getAsync(automationId)).filter(
-          (c) => c.id == conditionId,
-        );
-        break;
-      case "output":
-        condition = (await sprootDB.automations.conditions.output.getAsync(automationId)).filter(
-          (conditions) => conditions.id == conditionId,
-        );
-        break;
-      case "time":
-        condition = (await sprootDB.automations.conditions.time.getAsync(automationId)).filter(
-          (conditions) => conditions.id == conditionId,
-        );
-        break;
-      case "weekday":
-        condition = (await sprootDB.automations.conditions.weekday.getAsync(automationId)).filter(
-          (conditions) => conditions.id == conditionId,
-        );
-        break;
-      case "month":
-        condition = (await sprootDB.automations.conditions.month.getAsync(automationId)).filter(
-          (conditions) => conditions.id == conditionId,
-        );
-        break;
-      case "date-range":
-        condition = (await sprootDB.automations.conditions.dateRange.getAsync(automationId)).filter(
-          (conditions) => conditions.id == conditionId,
-        );
-    }
+    const condition = (await getConditionsOfTypeAsync(sprootDB, automationId, type)).find(
+      ({ id }) => id === conditionId,
+    );
 
-    if (condition.length == 0) {
+    if (condition == null) {
       getConditionResponse = {
         statusCode: 404,
         error: {
@@ -535,7 +503,7 @@ export async function getOneOfByTypeAsync(
       getConditionResponse = {
         statusCode: 200,
         content: {
-          data: condition[0],
+          data: condition,
         },
         ...response.locals["defaultProperties"],
       };
@@ -560,11 +528,13 @@ export async function getOneOfByTypeAsync(
 export async function addAsync(
   request: Request,
   response: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<Condition> | ErrorResponse> {
   const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
   const automationService = request.app.get(DI_KEYS.AutomationService) as AutomationService;
+  const sensorList = request.app.get(DI_KEYS.SensorList) as SensorList;
+  const outputList = request.app.get(DI_KEYS.OutputList) as OutputList;
   const settingsService = request.app.get(DI_KEYS.SettingsService) as SettingsService;
-  let addConditionResponse: SuccessResponse | ErrorResponse;
+  let addConditionResponse: SuccessResponse<Condition> | ErrorResponse;
 
   const automationId = parseInt(request.params["automationId"] as string);
   const conditionType = request.params["type"] as string as
@@ -610,20 +580,13 @@ export async function addAsync(
 
     const invalidFields = [];
     let resultId: number | undefined = undefined;
-    let creationResult:
-      | SensorCondition
-      | OutputCondition
-      | TimeCondition
-      | WeekdayCondition
-      | MonthCondition
-      | DateRangeCondition
-      | undefined = undefined;
+    let creationResult: Condition | undefined = undefined;
 
     if (!["allOf", "anyOf", "oneOf"].includes(request.body.groupType)) {
       invalidFields.push("Invalid or missing condition groupType.");
     }
     switch (conditionType) {
-      case "sensor":
+      case "sensor": {
         if (request.body.operator == null) {
           invalidFields.push("Invalid or missing operator.");
         }
@@ -633,17 +596,17 @@ export async function addAsync(
         if (request.body.comparisonLookback != null && isNaN(request.body.comparisonLookback)) {
           invalidFields.push("Invalid comparison lookback value.");
         }
+        const sensorId = Number(request.body.sensorId);
+        const sensor = sensorList.sensors[sensorId];
         if (request.body.sensorId == null || isNaN(request.body.sensorId)) {
           invalidFields.push("Invalid or missing sensor Id.");
-        } else if (
-          (request.app.get(DI_KEYS.SensorList) as SensorList).sensors[request.body.sensorId] == null
-        ) {
+        } else if (sensor == null) {
           invalidFields.push("Sensor does not exist.");
         }
         if (request.body.readingType == null) {
           invalidFields.push("Invalid or missing reading type.");
         }
-        if (invalidFields.length > 0) {
+        if (sensor == null || invalidFields.length > 0) {
           break;
         }
         resultId = await automationService.addSensorConditionAsync(
@@ -652,20 +615,23 @@ export async function addAsync(
           request.body.operator,
           request.body.comparisonValue,
           request.body.comparisonLookback ?? null,
-          request.body.sensorId,
+          sensorId,
           request.body.readingType,
         );
-        creationResult = new SensorCondition(
-          resultId,
-          request.body.groupType,
-          request.body.sensorId,
-          request.body.readingType,
-          request.body.operator,
-          request.body.comparisonValue,
-          request.body.comparisonLookback ?? null,
-        );
+        creationResult = toSensorConditionResponse({
+          id: resultId,
+          automationId,
+          groupType: request.body.groupType,
+          sensorId,
+          sensorName: sensor.name,
+          readingType: request.body.readingType,
+          operator: request.body.operator,
+          comparisonValue: request.body.comparisonValue,
+          comparisonLookback: request.body.comparisonLookback ?? null,
+        });
         break;
-      case "output":
+      }
+      case "output": {
         if (request.body.operator == null) {
           invalidFields.push("Invalid or missing operator.");
         }
@@ -675,17 +641,19 @@ export async function addAsync(
         if (request.body.comparisonLookback != null && isNaN(request.body.comparisonLookback)) {
           invalidFields.push("Invalid comparison lookback value.");
         }
+        const outputId = Number(request.body.outputId);
+        const output = outputList.outputs[outputId];
         if (request.body.outputId == null || isNaN(request.body.outputId)) {
           invalidFields.push("Invalid or missing output Id.");
-        } else if (request.app.get(DI_KEYS.OutputList).outputs[request.body.outputId] == null) {
+        } else if (output == null) {
           invalidFields.push("Output does not exist.");
         }
         validateOutputConditionMetric(
-          request.app.get(DI_KEYS.OutputList),
+          outputList,
           { ...request.body, metric: request.body.metric ?? "value" },
           invalidFields,
         );
-        if (invalidFields.length > 0) {
+        if (output == null || invalidFields.length > 0) {
           break;
         }
         resultId = await automationService.addOutputConditionAsync(
@@ -694,19 +662,22 @@ export async function addAsync(
           request.body.operator,
           request.body.comparisonValue,
           request.body.comparisonLookback ?? null,
-          request.body.outputId,
+          outputId,
           request.body.metric ?? "value",
         );
-        creationResult = new OutputCondition(
-          resultId,
-          request.body.groupType,
-          request.body.outputId,
-          request.body.operator,
-          request.body.comparisonValue,
-          request.body.comparisonLookback ?? null,
-          request.body.metric ?? "value",
-        );
+        creationResult = toOutputConditionResponse({
+          id: resultId,
+          automationId,
+          groupType: request.body.groupType,
+          outputId,
+          outputName: output.name,
+          metric: request.body.metric ?? "value",
+          operator: request.body.operator,
+          comparisonValue: request.body.comparisonValue,
+          comparisonLookback: request.body.comparisonLookback ?? null,
+        });
         break;
+      }
       case "time": {
         const config = normalizeTimeConditionConfig({
           startTime: request.body.startTime,
@@ -735,19 +706,12 @@ export async function addAsync(
           config.phaseAnchorType,
           config.phaseAnchorValue,
         );
-        creationResult = new TimeCondition(
-          resultId,
-          request.body.groupType,
-          config.startTime,
-          config.endTime,
-          config.repeatInterval,
-          config.repeatDuration,
-          config.phaseAnchorType,
-          config.phaseAnchorValue,
-          automationService.timeExpressionResolver,
-          config.startOffsetSeconds,
-          config.endOffsetSeconds,
-        );
+        creationResult = toTimeConditionResponse({
+          id: resultId,
+          automationId,
+          groupType: request.body.groupType,
+          ...config,
+        });
         break;
       }
       case "weekday":
@@ -768,11 +732,12 @@ export async function addAsync(
           request.body.groupType,
           request.body.weekdays,
         );
-        creationResult = new WeekdayCondition(
-          resultId,
-          request.body.groupType,
-          request.body.weekdays,
-        );
+        creationResult = toWeekdayConditionResponse({
+          id: resultId,
+          automationId,
+          groupType: request.body.groupType,
+          weekdays: request.body.weekdays,
+        });
         break;
       case "month":
         if (request.body.months == null || request.body.months < 0 || request.body.months > 4095) {
@@ -788,7 +753,12 @@ export async function addAsync(
           request.body.groupType,
           request.body.months,
         );
-        creationResult = new MonthCondition(resultId, request.body.groupType, request.body.months);
+        creationResult = toMonthConditionResponse({
+          id: resultId,
+          automationId,
+          groupType: request.body.groupType,
+          months: request.body.months,
+        });
         break;
       case "date-range":
         if (
@@ -835,18 +805,19 @@ export async function addAsync(
           request.body.endMonth,
           request.body.endDate,
         );
-        creationResult = new DateRangeCondition(
-          resultId,
-          request.body.groupType,
-          request.body.startMonth,
-          request.body.startDate,
-          request.body.endMonth,
-          request.body.endDate,
-        );
+        creationResult = toDateRangeConditionResponse({
+          id: resultId,
+          automationId,
+          groupType: request.body.groupType,
+          startMonth: request.body.startMonth,
+          startDate: request.body.startDate,
+          endMonth: request.body.endMonth,
+          endDate: request.body.endDate,
+        });
         break;
     }
 
-    if (!resultId) {
+    if (creationResult == null) {
       addConditionResponse = {
         statusCode: 400,
         error: {
@@ -885,11 +856,13 @@ export async function addAsync(
 export async function updateAsync(
   request: Request,
   response: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<Condition> | ErrorResponse> {
   const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
   const automationService = request.app.get(DI_KEYS.AutomationService) as AutomationService;
+  const sensorList = request.app.get(DI_KEYS.SensorList) as SensorList;
+  const outputList = request.app.get(DI_KEYS.OutputList) as OutputList;
   const settingsService = request.app.get(DI_KEYS.SettingsService) as SettingsService;
-  let updateConditionResponse: SuccessResponse | ErrorResponse;
+  let updateConditionResponse: SuccessResponse<Condition> | ErrorResponse;
 
   const automationId = parseInt(request.params["automationId"] as string);
   const conditionId = parseInt(request.params["conditionId"] as string);
@@ -981,22 +954,7 @@ export async function updateAsync(
       return updateConditionResponse;
     }
 
-    let condition:
-      | SensorCondition
-      | OutputCondition
-      | TimeCondition
-      | WeekdayCondition
-      | MonthCondition
-      | DateRangeCondition
-      | undefined = undefined;
-    let updateResult:
-      | SensorCondition
-      | OutputCondition
-      | TimeCondition
-      | WeekdayCondition
-      | MonthCondition
-      | DateRangeCondition
-      | undefined = undefined;
+    let updateResult: Condition | undefined = undefined;
     sdbcondition.groupType = request.body.groupType ?? sdbcondition.groupType;
     if (!["allOf", "anyOf", "oneOf"].includes(sdbcondition.groupType)) {
       invalidDetails.push("Invalid or missing condition groupType.");
@@ -1004,7 +962,7 @@ export async function updateAsync(
     switch (conditionType) {
       case "sensor": {
         const sdbSensorCondition = sdbcondition as SDBSensorCondition;
-        condition = new SensorCondition(
+        const condition = new SensorCondition(
           sdbSensorCondition.id,
           sdbSensorCondition.groupType,
           request.body.sensorId ?? sdbSensorCondition.sensorId,
@@ -1026,26 +984,30 @@ export async function updateAsync(
         if (condition.comparisonLookback != null && isNaN(condition.comparisonLookback)) {
           invalidDetails.push("Invalid comparison lookback value.");
         }
+        const sensor = sensorList.sensors[condition.sensorId];
         if (isNaN(condition.sensorId)) {
           invalidDetails.push("Invalid sensor Id.");
-        } else if (
-          (request.app.get(DI_KEYS.SensorList) as SensorList).sensors[condition.sensorId] == null
-        ) {
+        } else if (sensor == null) {
           invalidDetails.push("Sensor does not exist.");
         }
         if (!Object.keys(ReadingType).includes(condition.readingType)) {
           invalidDetails.push("Invalid reading type.");
         }
-        if (invalidDetails.length > 0) {
+        if (sensor == null || invalidDetails.length > 0) {
           break;
         }
         await automationService.updateConditionAsync(automationId, condition);
-        updateResult = condition;
+        updateResult = toSensorConditionResponse({
+          ...condition,
+          automationId,
+          sensorId: Number(condition.sensorId),
+          sensorName: sensor.name,
+        });
         break;
       }
       case "output": {
         const sdbOutputCondition = sdbcondition as SDBOutputCondition;
-        condition = new OutputCondition(
+        const condition = new OutputCondition(
           sdbOutputCondition.id,
           sdbOutputCondition.groupType,
           request.body.outputId ?? sdbOutputCondition.outputId,
@@ -1067,22 +1029,24 @@ export async function updateAsync(
         if (condition.comparisonLookback != null && isNaN(condition.comparisonLookback)) {
           invalidDetails.push("Invalid comparison lookback value.");
         }
+        const output = outputList.outputs[condition.outputId];
         if (isNaN(condition.outputId)) {
           invalidDetails.push("Invalid output Id.");
-        } else if (request.app.get(DI_KEYS.OutputList).outputs[condition.outputId] == null) {
+        } else if (output == null) {
           invalidDetails.push("Output does not exist.");
         }
-        validateOutputConditionMetric(
-          request.app.get(DI_KEYS.OutputList),
-          condition,
-          invalidDetails,
-        );
-        if (invalidDetails.length > 0) {
+        validateOutputConditionMetric(outputList, condition, invalidDetails);
+        if (output == null || invalidDetails.length > 0) {
           break;
         }
 
         await automationService.updateConditionAsync(automationId, condition);
-        updateResult = condition;
+        updateResult = toOutputConditionResponse({
+          ...condition,
+          automationId,
+          outputId: Number(condition.outputId),
+          outputName: output.name,
+        });
         break;
       }
       case "time": {
@@ -1116,7 +1080,7 @@ export async function updateAsync(
           ),
         });
 
-        condition = new TimeCondition(
+        const condition = new TimeCondition(
           sdbTimeCondition.id,
           sdbTimeCondition.groupType,
           config.startTime,
@@ -1135,13 +1099,18 @@ export async function updateAsync(
           break;
         }
         await automationService.updateConditionAsync(automationId, condition);
-        updateResult = condition;
+        updateResult = toTimeConditionResponse({
+          id: condition.id,
+          automationId,
+          groupType: condition.groupType,
+          ...config,
+        });
         break;
       }
       case "weekday": {
         const sdbWeekdayCondition = sdbcondition as SDBWeekdayCondition;
 
-        condition = new WeekdayCondition(
+        const condition = new WeekdayCondition(
           sdbWeekdayCondition.id,
           sdbWeekdayCondition.groupType,
           request.body.weekdays ?? sdbWeekdayCondition.weekdays,
@@ -1157,13 +1126,13 @@ export async function updateAsync(
           break;
         }
         await automationService.updateConditionAsync(automationId, condition);
-        updateResult = condition;
+        updateResult = toWeekdayConditionResponse({ ...condition, automationId });
         break;
       }
       case "month": {
         const sdbMonthCondition = sdbcondition as SDBMonthCondition;
 
-        condition = new MonthCondition(
+        const condition = new MonthCondition(
           sdbMonthCondition.id,
           sdbMonthCondition.groupType,
           request.body.months ?? sdbMonthCondition.months,
@@ -1175,13 +1144,13 @@ export async function updateAsync(
           break;
         }
         await automationService.updateConditionAsync(automationId, condition);
-        updateResult = condition;
+        updateResult = toMonthConditionResponse({ ...condition, automationId });
         break;
       }
       case "date-range": {
         const sdbDateRangeCondition = sdbcondition as SDBDateRangeCondition;
 
-        condition = new DateRangeCondition(
+        const condition = new DateRangeCondition(
           sdbDateRangeCondition.id,
           sdbDateRangeCondition.groupType,
           request.body.startMonth ?? sdbDateRangeCondition.startMonth,
@@ -1226,7 +1195,7 @@ export async function updateAsync(
           break;
         }
         await automationService.updateConditionAsync(automationId, condition);
-        updateResult = condition;
+        updateResult = toDateRangeConditionResponse({ ...condition, automationId });
         break;
       }
     }
@@ -1270,10 +1239,10 @@ export async function updateAsync(
 export async function deleteAsync(
   request: Request,
   response: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<{ message: string }> | ErrorResponse> {
   const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
   const automationService = request.app.get(DI_KEYS.AutomationService) as AutomationService;
-  let deleteConditionResponse: SuccessResponse | ErrorResponse;
+  let deleteConditionResponse: SuccessResponse<{ message: string }> | ErrorResponse;
 
   const automationId = parseInt(request.params["automationId"] as string);
   const conditionId = parseInt(request.params["conditionId"] as string);

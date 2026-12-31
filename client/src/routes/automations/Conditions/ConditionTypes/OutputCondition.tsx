@@ -1,3 +1,8 @@
+import type {
+  ConditionOperator,
+  Output,
+  OutputConditionMetric,
+} from "@sproot/common/api/v2/Schemas";
 import {
   Box,
   Group,
@@ -10,11 +15,6 @@ import {
   Text,
 } from "@mantine/core";
 import { useForm } from "@mantine/form";
-import type {
-  ConditionOperator,
-  OutputConditionMetric,
-} from "@sproot/common/automation/ConditionTypes";
-import type { Output } from "@sproot/common/api/v2/Schemas";
 import { addOutputConditionAsync } from "../../../../requests/automations";
 import PartialBadge from "../../../common/PartialBadge";
 import { holdTimeError } from "../conditionOptions";
@@ -57,7 +57,7 @@ export default function OutputCondition({
         values.operator,
         values.metric === "watts" ? values.watts : values.level,
         values.comparisonLookback || null,
-        values.outputId,
+        Number(values.outputId),
         values.metric,
       ),
   );

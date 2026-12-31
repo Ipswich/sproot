@@ -1,10 +1,11 @@
-enum ReadingType {
-  temperature = "temperature",
-  humidity = "humidity",
-  pressure = "pressure",
-  moisture = "moisture",
-  voltage = "voltage",
-}
+const ReadingType = {
+  temperature: "temperature",
+  humidity: "humidity",
+  pressure: "pressure",
+  moisture: "moisture",
+  voltage: "voltage",
+} as const;
+type ReadingType = keyof typeof ReadingType;
 
 enum Units {
   temperature = "°C",

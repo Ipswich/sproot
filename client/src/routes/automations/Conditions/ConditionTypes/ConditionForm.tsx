@@ -1,5 +1,5 @@
+import type { ConditionGroupType } from "@sproot/common/api/v2/Schemas";
 import { Button, Paper, Stack, Text } from "@mantine/core";
-import type { ConditionGroupType } from "@sproot/common/automation/ConditionTypes";
 import type { UseMutationResult } from "@tanstack/react-query";
 import type { ReactNode, SubmitEvent } from "react";
 import RequestErrorAlert from "../../../../components/RequestErrorAlert";

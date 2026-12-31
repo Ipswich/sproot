@@ -2047,6 +2047,62 @@ describe("API Tests", function () {
     });
   });
 
+  describe("Saved conditions and actions", async () => {
+    const comparison = { groupType: "allOf", operator: "less", comparisonValue: 5 };
+    for (const [type, body, changes] of [
+      [
+        "sensor",
+        { ...comparison, sensorId: "1", readingType: "temperature" },
+        { comparisonLookback: 3 },
+      ],
+      ["output", { ...comparison, outputId: "1" }, { comparisonValue: 7 }],
+      ["time", { groupType: "anyOf", startTime: "08:00", endTime: "17:00" }, { endTime: "18:00" }],
+      ["weekday", { groupType: "oneOf", weekdays: 3 }, { groupType: "allOf" }],
+      ["month", { groupType: "allOf", months: 5 }, { months: 7 }],
+      [
+        "date-range",
+        { groupType: "allOf", startMonth: 1, startDate: 2, endMonth: 3, endDate: 4 },
+        { endDate: 5 },
+      ],
+    ] as const) {
+      it(`returns the ${type} condition the same way when it is saved as when it is read`, async () => {
+        const url = `/api/v2/automations/1/conditions/${type}`;
+        const readAsync = async (id: number) =>
+          (await request(server).get(`${url}/${id}`).expect(200)).body.content.data;
+
+        const created = (await request(server).post(url).send(body).expect(201)).body.content.data;
+        try {
+          assert.deepEqual(created, await readAsync(created.id));
+
+          const updated = await request(server)
+            .patch(`${url}/${created.id}`)
+            .send(changes)
+            .expect(200);
+          assert.notDeepEqual(updated.body.content.data, created);
+          assert.deepEqual(updated.body.content.data, await readAsync(created.id));
+        } finally {
+          await request(server).delete(`${url}/${created.id}`).expect(200);
+        }
+      });
+    }
+
+    it("returns an output action the same way when it is saved as when it is read", async () => {
+      const url = "/api/v2/output-actions";
+      const created = (
+        await request(server)
+          .post(url)
+          .send({ automationId: 1, outputId: 1, value: 50 })
+          .expect(201)
+      ).body.content.data;
+      try {
+        const read = await request(server).get(`${url}/${created.id}`).expect(200);
+        assert.deepEqual(created, read.body.content.data);
+      } finally {
+        await request(server).delete(`${url}/${created.id}`).expect(200);
+      }
+    });
+  });
+
   describe("Notification Episode Routes", async () => {
     it("rejects invalid filters", async () => {
       const response = await request(server)

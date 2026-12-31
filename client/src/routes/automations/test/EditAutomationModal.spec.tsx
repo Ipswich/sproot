@@ -1,6 +1,6 @@
+import type { Automation } from "@sproot/common/api/v2/Schemas";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { IAutomation } from "@sproot/common/automation/IAutomation";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { stubApi } from "../../../test/api";
@@ -9,16 +9,17 @@ import { testOutput } from "../../../test/outputs";
 import { renderWithProviders } from "../../../test/render";
 import EditAutomationModal from "../EditAutomationModal";
 
-const VENT: IAutomation = {
+const VENT: Automation = {
   id: 7,
   name: "Vent",
   operator: "or",
   enabled: true,
+  triggered: false,
 };
 const NO_CONDITIONS = { allOf: [], anyOf: [], oneOf: [] };
 
 function renderModal(
-  automation: IAutomation | null,
+  automation: Automation | null,
   readOnly = false,
   responses: Parameters<typeof stubApi>[0] = {},
 ) {
