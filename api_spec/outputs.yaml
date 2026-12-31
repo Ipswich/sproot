@@ -96,8 +96,10 @@ paths:
           required: true
           description: "Output Id"
           schema:
-            type: string
-          example: "1"
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+          example: 1
       responses:
         200:
           headers:
@@ -140,8 +142,10 @@ paths:
           required: true
           description: "Output Id"
           schema:
-            type: string
-          example: "1"
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+          example: 1
       requestBody:
         required: true
         content:
@@ -192,8 +196,10 @@ paths:
           required: true
           description: "Output Id"
           schema:
-            type: string
-          example: "1"
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+          example: 1
       responses:
         200:
           headers:
@@ -500,8 +506,10 @@ paths:
           required: true
           description: "Output Id"
           schema:
-            type: string
-          example: "1"
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+          example: 1
       requestBody:
         required: true
         content:
@@ -556,8 +564,10 @@ paths:
           required: true
           description: "Output Id"
           schema:
-            type: string
-          example: "1"
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+          example: 1
       requestBody:
         required: true
         content:
@@ -757,20 +767,25 @@ components:
       properties:
         name:
           type: string
+          maxLength: 64
           example: "Grow Light"
         model:
           $ref: "#/components/schemas/OutputModel"
         subcontrollerId:
           description: "The host's id. Only an ESP32 model uses one."
           type: integer
+          minimum: 1
+          maximum: 2147483647
           nullable: true
           example: null
         address:
           description: "Empty for an output group."
           type: string
+          maxLength: 64
           example: "0x40"
         pin:
           type: string
+          maxLength: 255
           example: "0"
         deviceZoneId:
           $ref: "device-zones.yaml#/components/schemas/DeviceZoneIdInput"
@@ -782,6 +797,7 @@ components:
           example: false
         color:
           type: string
+          maxLength: 64
           example: "#ff0000"
         automationTimeout:
           type: integer
@@ -802,26 +818,33 @@ components:
       properties:
         name:
           type: string
+          maxLength: 64
           example: "Grow Light"
         model:
           $ref: "#/components/schemas/OutputModel"
         subcontrollerId:
           description: "The host's id. An ESP32 model requires one, and it is cleared for any other model."
           type: integer
+          minimum: 1
+          maximum: 2147483647
           nullable: true
           example: 1
         address:
           description: "Empty for an output group."
           type: string
+          maxLength: 64
           example: "0x40"
         pin:
           type: string
+          maxLength: 255
           example: "0"
         deviceZoneId:
           $ref: "device-zones.yaml#/components/schemas/DeviceZoneIdInput"
         parentOutputId:
           description: "The id of the output group, or null when the output is not in one."
           type: integer
+          minimum: 1
+          maximum: 2147483647
           nullable: true
           example: null
         isPwm:
@@ -832,6 +855,7 @@ components:
           example: false
         color:
           type: string
+          maxLength: 64
           example: "#ff0000"
         automationTimeout:
           type: integer

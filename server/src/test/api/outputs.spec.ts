@@ -4,7 +4,6 @@ import { EventEmitter } from "events";
 import {
   flushAsync,
   validateMiddlewareValues,
-  validationDetail,
   waitForOutputAsync,
   waitForOutputDataAsync,
 } from "../utils";
@@ -384,10 +383,7 @@ describe("API Tests", function () {
               .expect(400);
             validateMiddlewareValues(response);
             assert.deepEqual(response.body["error"]["details"], [
-              validationDetail(
-                "Invalid failsafeValue: must be null or an integer from 0 to 100",
-                "/body/failsafeValue must be <= 100",
-              ),
+              "failsafeValue must be at most 100",
             ]);
             assert.lengthOf(Object.keys(app.get("outputList").outputs), 3);
           });
@@ -450,10 +446,7 @@ describe("API Tests", function () {
               .expect(400);
             validateMiddlewareValues(response);
             assert.deepEqual(response.body["error"]["details"], [
-              validationDetail(
-                "Invalid failsafeValue: must be null or an integer from 0 to 100",
-                "/body/failsafeValue must be integer",
-              ),
+              "failsafeValue must be a whole number",
             ]);
             assert.strictEqual(app.get("outputList").outputs[createdOutputId].failsafeValue, 40);
           });
@@ -476,9 +469,7 @@ describe("API Tests", function () {
               .send({ pin: null })
               .expect(400);
             validateMiddlewareValues(response);
-            assert.deepEqual(response.body["error"]["details"], [
-              validationDetail("Missing required field: pin", "/body/pin must be string"),
-            ]);
+            assert.deepEqual(response.body["error"]["details"], ["pin must be text"]);
             assert.equal(app.get("outputList").outputs[createdOutputId].pin, "0");
           });
 

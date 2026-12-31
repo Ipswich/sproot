@@ -2,6 +2,7 @@ import express, { NextFunction, Request, Response } from "express";
 import type { AuthenticationService } from "../../../authentication/AuthenticationService";
 import { DI_KEYS } from "../../../utils/DependencyInjectionConstants";
 import { requireRole } from "../middleware/RequireRole";
+import { validateRequest } from "../RequestValidation";
 import { error } from "../ResponseHelpers";
 import {
   addAsync,
@@ -24,12 +25,12 @@ router.use((req: Request, res: Response, next: NextFunction) => {
   res.status(501).json(error(req, res, 501, "Not Implemented", ["Authentication is not enabled."]));
 });
 
-router.put("/me/password", async (req: Request, res: Response) => {
+router.put("/me/password", validateRequest, async (req: Request, res: Response) => {
   const response = await changeOwnPasswordAsync(req, res);
   res.status(response.statusCode).json(response);
 });
 
-router.use(requireRole("admin"));
+router.use(requireRole("admin"), validateRequest);
 
 router.get("/", async (req: Request, res: Response) => {
   const response = await getAllAsync(req, res);

@@ -98,8 +98,10 @@ paths:
           required: true
           description: "device zone Id"
           schema:
-            type: string
-          example: "1"
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+          example: 1
       requestBody:
         required: true
         content:
@@ -150,8 +152,10 @@ paths:
           required: true
           description: "device zone Id"
           schema:
-            type: string
-          example: "1"
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+          example: 1
       responses:
         200:
           headers:
