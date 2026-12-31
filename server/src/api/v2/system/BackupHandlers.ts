@@ -1,3 +1,4 @@
+import { BackupCreationStatus } from "@sproot/common/api/v2/Schemas";
 import { SuccessResponse, ErrorResponse } from "@sproot/common/api/v2/Responses";
 import { Request, Response } from "express";
 import winston from "winston";
@@ -10,7 +11,9 @@ import { tmpdir } from "os";
 import { pipeline } from "stream/promises";
 import { DI_KEYS } from "../../../utils/DependencyInjectionConstants";
 
-export async function systemBackupListHandlerAsync(response: Response): Promise<SuccessResponse> {
+export async function systemBackupListHandlerAsync(
+  response: Response,
+): Promise<SuccessResponse<string[]>> {
   const backupFileNames = await Backups.getCompletedFileNamesAsync();
   return {
     statusCode: 200,
@@ -64,7 +67,7 @@ export async function systemBackupDownloadHandlerAsync(
 export async function systemBackupRestoreHandlerAsync(
   request: Request,
   response: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<string> | ErrorResponse> {
   const tempDirectory = await fs.promises.mkdtemp(path.join(tmpdir(), "sproot-backup-"));
   const tempFile = `${tempDirectory}/uploaded-backup.sproot`;
   const writeStream = fs.createWriteStream(tempFile, { flags: "w" });
@@ -126,7 +129,7 @@ export async function systemBackupRestoreHandlerAsync(
 export async function systemBackupCreateHandlerAsync(
   request: Request,
   response: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<string> | ErrorResponse> {
   const logger = request.app.get(DI_KEYS.Logger) as winston.Logger;
   try {
     // Runs past the response. createAsync logs its own failures.
@@ -156,7 +159,7 @@ export async function systemBackupCreateHandlerAsync(
 
 export async function systemBackupCreateStatusHandlerAsync(
   response: Response,
-): Promise<SuccessResponse> {
+): Promise<SuccessResponse<BackupCreationStatus>> {
   return {
     statusCode: 200,
     content: {

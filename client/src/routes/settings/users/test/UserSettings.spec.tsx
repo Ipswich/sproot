@@ -1,4 +1,4 @@
-import type { IAuthenticationSession } from "@sproot/common/authentication/IUser";
+import type { AuthenticationSession } from "@sproot/common/api/v2/Schemas";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -17,7 +17,7 @@ const SAM = {
   role: "viewer",
 };
 
-function renderPage(session: IAuthenticationSession = sessionOf("admin")) {
+function renderPage(session: AuthenticationSession = sessionOf("admin")) {
   const location = stubLocation("http://sproot.test/settings/users");
   const responses: Record<string, unknown> = {
     "GET /users": [ROBIN, SAM],

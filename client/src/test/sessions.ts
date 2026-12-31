@@ -1,13 +1,15 @@
-import type { IAuthenticationSession } from "@sproot/common/authentication/IUser";
-import type { UserRole } from "@sproot/common/authentication/UserRole";
+import type {
+  AuthenticationSession,
+  UserRole,
+} from "@sproot/common/api/v2/Schemas";
 
-export const AUTHENTICATION_OFF: IAuthenticationSession = {
+export const AUTHENTICATION_OFF: AuthenticationSession = {
   authenticationEnabled: false,
   user: null,
   passwordOnly: false,
 };
 
-export function sessionOf(role: UserRole): IAuthenticationSession {
+export function sessionOf(role: UserRole): AuthenticationSession {
   return {
     authenticationEnabled: true,
     user: { id: 1, username: "robin", email: null, role },

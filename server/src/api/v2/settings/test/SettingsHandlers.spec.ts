@@ -4,6 +4,7 @@ import { createSandbox, SinonSandbox, SinonStub } from "sinon";
 import { Request, Response } from "express";
 import { getSettingsAsync, updateSettingsAsync } from "../handlers/SettingsHandlers";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
+import { ApplicationSettings } from "@sproot/common/api/v2/Schemas";
 import { ErrorResponse, SuccessResponse } from "@sproot/common/api/v2/Responses";
 import { SETTINGS } from "../../../../database/settings/SettingsSchema";
 
@@ -72,12 +73,16 @@ describe("SettingsHandlers", () => {
         [SETTINGS.sensors.data_retention]: "30 days",
       });
 
-      const result = (await getSettingsAsync(mockRequest, mockResponse)) as SuccessResponse;
+      const result = (await getSettingsAsync(
+        mockRequest,
+        mockResponse,
+      )) as SuccessResponse<ApplicationSettings>;
 
-      assert.deepEqual(result.content!.data, {
-        [SETTINGS.notifications.heartbeat_url]: "https://hc-ping.com/•••",
-        [SETTINGS.sensors.data_retention]: "30 days",
-      });
+      assert.equal(
+        result.content!.data[SETTINGS.notifications.heartbeat_url],
+        "https://hc-ping.com/•••",
+      );
+      assert.equal(result.content!.data[SETTINGS.sensors.data_retention], "30 days");
     });
 
     it("should return 503 when service throws", async () => {

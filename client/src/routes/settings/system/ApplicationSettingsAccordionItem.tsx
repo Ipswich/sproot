@@ -68,7 +68,7 @@ export default function ApplicationSettingsAccordionItem() {
     onSuccess: (savedSettings) => {
       queryClient.setQueryData(
         applicationSettingsQuery.queryKey,
-        (current) => ({ ...current, ...savedSettings }),
+        (current) => current && { ...current, ...savedSettings },
       );
       setEdits({});
       void queryClient.invalidateQueries({

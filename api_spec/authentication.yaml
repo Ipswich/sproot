@@ -41,17 +41,7 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              required:
-                - password
-              properties:
-                username:
-                  type: string
-                  description: "Can be left out while there is only one user."
-                  example: "username"
-                password:
-                  type: string
-                  example: "password"
+              $ref: "#/components/schemas/Credentials"
       responses:
         200:
           headers:
@@ -69,14 +59,7 @@ paths:
                       content:
                         properties:
                           data:
-                            type: object
-                            properties:
-                              token:
-                                type: string
-                                example: "x5cXo1RkMWlV0m3mJ0iZ2mJXo3b9QmT8kq1n5yq0a7E"
-                              expiresAt:
-                                type: string
-                                format: date-time
+                            $ref: "#/components/schemas/AuthenticationToken"
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
         401:
@@ -146,17 +129,7 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              required:
-                - password
-              properties:
-                username:
-                  type: string
-                  description: "Can be left out while there is only one user."
-                  example: "username"
-                password:
-                  type: string
-                  example: "password"
+              $ref: "#/components/schemas/Credentials"
       responses:
         200:
           headers:
@@ -179,10 +152,7 @@ paths:
                       content:
                         properties:
                           data:
-                            type: object
-                            properties:
-                              user:
-                                $ref: "#/components/schemas/User"
+                            $ref: "#/components/schemas/LoginResult"
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
         401:
@@ -262,11 +232,7 @@ paths:
                       content:
                         properties:
                           data:
-                            type: object
-                            properties:
-                              loggedOut:
-                                type: boolean
-                                example: true
+                            $ref: "#/components/schemas/LogoutResult"
         503:
           $ref: "common.yaml#/components/responses/ServiceUnavailable"
 
@@ -324,27 +290,7 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              required:
-                - username
-                - password
-                - role
-              properties:
-                username:
-                  type: string
-                  description: "1 to 32 characters. Case is ignored when logging in."
-                  example: "username"
-                password:
-                  type: string
-                  description: "At least 8 characters and at most 72 bytes."
-                  example: "correct horse"
-                email:
-                  type: string
-                  nullable: true
-                  example: "username@example.com"
-                role:
-                  type: string
-                  enum: ["viewer", "operator", "admin"]
+              $ref: "#/components/schemas/UserCreate"
       responses:
         201:
           headers:
@@ -468,23 +414,7 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                username:
-                  type: string
-                  description: "1 to 32 characters. Case is ignored when logging in."
-                  example: "username"
-                password:
-                  type: string
-                  description: "At least 8 characters and at most 72 bytes."
-                  example: "correct horse"
-                email:
-                  type: string
-                  nullable: true
-                  example: "username@example.com"
-                role:
-                  type: string
-                  enum: ["viewer", "operator", "admin"]
+              $ref: "#/components/schemas/UserUpdate"
       responses:
         200:
           headers:
@@ -625,16 +555,7 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              required:
-                - currentPassword
-                - newPassword
-              properties:
-                currentPassword:
-                  type: string
-                newPassword:
-                  type: string
-                  description: "At least 8 characters and at most 72 bytes."
+              $ref: "#/components/schemas/PasswordChange"
       responses:
         200:
           headers:
@@ -734,8 +655,21 @@ components:
                         example:
                           - "Authentication is not enabled."
   schemas:
+    UserRole:
+      type: string
+      enum:
+        - "viewer"
+        - "operator"
+        - "admin"
+      example: "operator"
+
     User:
       type: object
+      required:
+        - "id"
+        - "username"
+        - "email"
+        - "role"
       properties:
         id:
           type: integer
@@ -748,11 +682,14 @@ components:
           nullable: true
           example: "username@example.com"
         role:
-          type: string
-          enum: ["viewer", "operator", "admin"]
+          $ref: "#/components/schemas/UserRole"
 
     AuthenticationSession:
       type: object
+      required:
+        - "authenticationEnabled"
+        - "user"
+        - "passwordOnly"
       properties:
         authenticationEnabled:
           type: boolean
@@ -765,3 +702,98 @@ components:
           type: boolean
           description: "True when nobody is logged in and there is only one user, who can log in without a username."
           example: false
+
+    Credentials:
+      type: object
+      required:
+        - password
+      properties:
+        username:
+          type: string
+          description: "Can be left out while there is only one user."
+          example: "username"
+        password:
+          type: string
+          example: "password"
+
+    UserCreate:
+      type: object
+      required:
+        - username
+        - password
+        - role
+      properties:
+        username:
+          type: string
+          description: "1 to 32 characters. Case is ignored when logging in."
+          example: "username"
+        password:
+          type: string
+          description: "At least 8 characters and at most 72 bytes."
+          example: "correct horse"
+        email:
+          type: string
+          nullable: true
+          example: "username@example.com"
+        role:
+          $ref: "#/components/schemas/UserRole"
+
+    UserUpdate:
+      type: object
+      properties:
+        username:
+          type: string
+          description: "1 to 32 characters. Case is ignored when logging in."
+          example: "username"
+        password:
+          type: string
+          description: "At least 8 characters and at most 72 bytes."
+          example: "correct horse"
+        email:
+          type: string
+          nullable: true
+          example: "username@example.com"
+        role:
+          $ref: "#/components/schemas/UserRole"
+
+    PasswordChange:
+      type: object
+      required:
+        - currentPassword
+        - newPassword
+      properties:
+        currentPassword:
+          type: string
+        newPassword:
+          type: string
+          description: "At least 8 characters and at most 72 bytes."
+
+    AuthenticationToken:
+      type: object
+      required:
+        - "token"
+        - "expiresAt"
+      properties:
+        token:
+          type: string
+          example: "x5cXo1RkMWlV0m3mJ0iZ2mJXo3b9QmT8kq1n5yq0a7E"
+        expiresAt:
+          type: string
+          format: date-time
+
+    LoginResult:
+      type: object
+      required:
+        - "user"
+      properties:
+        user:
+          $ref: "#/components/schemas/User"
+
+    LogoutResult:
+      type: object
+      required:
+        - "loggedOut"
+      properties:
+        loggedOut:
+          type: boolean
+          example: true

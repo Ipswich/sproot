@@ -1,12 +1,9 @@
-import { SuccessResponse, ErrorResponse } from "@sproot/common/api/v2/Responses";
+import { SuccessResponse } from "@sproot/common/api/v2/Responses";
 import { Request, Response } from "express";
 import winston from "winston";
 import { DI_KEYS } from "../../../utils/DependencyInjectionConstants";
 
-export function powerOffHandler(
-  request: Request,
-  response: Response,
-): SuccessResponse | ErrorResponse {
+export function powerOffHandler(request: Request, response: Response): SuccessResponse<string> {
   const powerOffResponse = {
     statusCode: 200,
     content: {

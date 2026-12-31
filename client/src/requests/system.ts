@@ -1,5 +1,10 @@
 import { apiFetch } from "./apiFetch";
-import { SystemStatus } from "@sproot/common/system/SystemStatus";
+import type {
+  ApplicationSettings,
+  ApplicationSettingsUpdate,
+  BackupCreationStatus,
+  SystemStatus,
+} from "@sproot/common/api/v2/Schemas";
 import { queryOptions } from "@tanstack/react-query";
 import { SERVER_URL, requestAsync } from "./api";
 
@@ -9,20 +14,6 @@ export type SystemLogEvent = {
   message: string;
   metadata?: Record<string, unknown>;
 };
-
-export type ApplicationSettings = Partial<{
-  "sensors.data_retention": string | null;
-  "outputs.data_retention": string | null;
-  "system.backup_retention": string | null;
-  "system.log_debug": boolean;
-  "system.latitude": string | null;
-  "system.longitude": string | null;
-  "notifications.stale_after": string | null;
-  "notifications.episode_retention": string | null;
-  "notifications.max_delivery_age": string | null;
-  "notifications.temperature_unit": "celsius" | "fahrenheit";
-  "notifications.heartbeat_url": string | null;
-}>;
 
 export function getSystemLogStreamUrl(): string {
   return `${SERVER_URL}/api/v2/system/logs/stream`;
@@ -54,12 +45,11 @@ export async function getSystemStatusAsync(): Promise<SystemStatus> {
 }
 
 export async function getApplicationSettingsAsync(): Promise<ApplicationSettings> {
-  const settings = await requestAsync<ApplicationSettings | undefined>(
+  return requestAsync(
     "GET",
     "/settings",
     "Failed to load application settings.",
   );
-  return settings ?? {};
 }
 
 export const applicationSettingsQuery = queryOptions({
@@ -67,16 +57,16 @@ export const applicationSettingsQuery = queryOptions({
   queryFn: () => getApplicationSettingsAsync(),
 });
 
+/** Returns the settings that were changed, as they were saved. */
 export async function patchApplicationSettingsAsync(
-  settings: ApplicationSettings,
-): Promise<ApplicationSettings> {
-  const saved = await requestAsync<ApplicationSettings | undefined>(
+  settings: ApplicationSettingsUpdate,
+): Promise<ApplicationSettingsUpdate> {
+  return requestAsync(
     "PATCH",
     "/settings",
     "Failed to update application settings.",
     settings,
   );
-  return saved ?? settings;
 }
 
 export async function getBackupsListAsync(): Promise<string[]> {
@@ -110,9 +100,7 @@ export async function createBackupAsync(): Promise<void> {
   );
 }
 
-export async function getBackupCreationStatusAsync(): Promise<{
-  isGeneratingBackup: boolean;
-}> {
+export async function getBackupCreationStatusAsync(): Promise<BackupCreationStatus> {
   return requestAsync(
     "GET",
     "/system/backups/create/status",

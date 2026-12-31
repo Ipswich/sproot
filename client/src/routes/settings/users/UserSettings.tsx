@@ -12,7 +12,7 @@ import {
 } from "@mantine/core";
 import { IconPencil, IconPlus } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { IUser } from "@sproot/common/authentication/IUser";
+import type { User } from "@sproot/common/api/v2/Schemas";
 import ConfirmDeleteButton from "../../../components/ConfirmDeleteButton";
 import { deleteUserAsync, getUsersAsync } from "../../../requests/users";
 import { useHasRole, useSession } from "../../../session/useSession";
@@ -23,7 +23,7 @@ export default function UserSettings() {
   const queryClient = useQueryClient();
   const session = useSession();
   const isAdmin = useHasRole("admin");
-  const [modal, setModal] = useState<{ opened: boolean; user?: IUser }>({
+  const [modal, setModal] = useState<{ opened: boolean; user?: User }>({
     opened: false,
   });
 

@@ -1,21 +1,23 @@
+import { DeviceZone, DeviceZoneCreate, DeviceZoneUpdate } from "@sproot/common/api/v2/Schemas";
 import { SDBDeviceZone } from "@sproot/common/database/SDBDeviceZone";
 import { Request, Response } from "express";
 import { ISprootDB } from "../../../../database/ISprootDB";
 import { ErrorResponse, SuccessResponse } from "@sproot/common/api/v2/Responses";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
+import { toDeviceZoneResponse } from "../toDeviceZoneResponse";
 
 export async function getAsync(
   req: Request,
   res: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<DeviceZone[]> | ErrorResponse> {
   const sprootDB: ISprootDB = req.app.get(DI_KEYS.SprootDB);
-  let response: SuccessResponse | ErrorResponse;
+  let response: SuccessResponse<DeviceZone[]> | ErrorResponse;
   try {
     const results = await sprootDB.deviceZones.getAllAsync();
     response = {
       statusCode: 200,
       content: {
-        data: results,
+        data: results.map(toDeviceZoneResponse),
       },
       ...res.locals["defaultProperties"],
     };
@@ -36,11 +38,11 @@ export async function getAsync(
 export async function addAsync(
   req: Request,
   res: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<DeviceZone> | ErrorResponse> {
   const sprootDB: ISprootDB = req.app.get(DI_KEYS.SprootDB);
-  let response: SuccessResponse | ErrorResponse;
+  let response: SuccessResponse<DeviceZone> | ErrorResponse;
   try {
-    const deviceZoneData: Partial<SDBDeviceZone> = req.body;
+    const deviceZoneData: Partial<DeviceZoneCreate> = req.body;
     if (deviceZoneData.name == null || deviceZoneData.name === "") {
       response = {
         statusCode: 400,
@@ -57,10 +59,7 @@ export async function addAsync(
     response = {
       statusCode: 201,
       content: {
-        data: {
-          id: newDeviceZone,
-          name: deviceZoneData.name,
-        },
+        data: toDeviceZoneResponse({ id: newDeviceZone, name: deviceZoneData.name }),
       },
       ...res.locals["defaultProperties"],
     };
@@ -81,12 +80,12 @@ export async function addAsync(
 export async function updateAsync(
   req: Request,
   res: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<DeviceZone> | ErrorResponse> {
   const sprootDB: ISprootDB = req.app.get(DI_KEYS.SprootDB);
-  let response: SuccessResponse | ErrorResponse;
+  let response: SuccessResponse<DeviceZone> | ErrorResponse;
   try {
     const { deviceZoneId } = req.params as { deviceZoneId: string | undefined };
-    const deviceZoneData: Partial<SDBDeviceZone> = req.body;
+    const deviceZoneData: Partial<DeviceZoneUpdate> = req.body;
     const errorMessages: string[] = [];
 
     if (deviceZoneData.name == null || deviceZoneData.name === "") {
@@ -128,13 +127,12 @@ export async function updateAsync(
       return response;
     }
 
-    // Null checked above
-    existingDeviceZone!.name = deviceZoneData.name ?? existingDeviceZone!.name;
-    await sprootDB.deviceZones.updateAsync(existingDeviceZone!);
+    existingDeviceZone.name = deviceZoneData.name ?? existingDeviceZone.name;
+    await sprootDB.deviceZones.updateAsync(existingDeviceZone);
     response = {
       statusCode: 200,
       content: {
-        data: existingDeviceZone,
+        data: toDeviceZoneResponse(existingDeviceZone),
       },
       ...res.locals["defaultProperties"],
     };
@@ -155,9 +153,9 @@ export async function updateAsync(
 export async function deleteAsync(
   req: Request,
   res: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<string> | ErrorResponse> {
   const sprootDB: ISprootDB = req.app.get(DI_KEYS.SprootDB);
-  let response: SuccessResponse | ErrorResponse;
+  let response: SuccessResponse<string> | ErrorResponse;
   try {
     const { deviceZoneId } = req.params as { deviceZoneId: string | undefined };
     if (deviceZoneId == null || isNaN(parseInt(deviceZoneId as string, 10))) {

@@ -2,7 +2,7 @@ import os from "os";
 import { statfs } from "fs";
 import { ISystemRepository } from "../database/repositories/system/ISystemRepository";
 import { promisify } from "util";
-import { SystemStatus } from "@sproot/common/system/SystemStatus";
+import { SystemStatus } from "@sproot/common/api/v2/Schemas";
 import { Backups } from "./Backups";
 import { CameraManager } from "../camera/CameraManager";
 import { Knex } from "knex";

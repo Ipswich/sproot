@@ -1,6 +1,7 @@
 import { Request, Response } from "express";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
 import { SettingsService } from "../../../../settings/SettingsService";
+import { ApplicationSettings, ApplicationSettingsUpdate } from "@sproot/common/api/v2/Schemas";
 import { ErrorResponse, SuccessResponse } from "@sproot/common/api/v2/Responses";
 import {
   SettingsKey,
@@ -11,6 +12,7 @@ import {
 } from "../../../../database/settings/SettingsSchema";
 import { durationToMilliseconds, validateDuration } from "../../../../utils/DurationValidation";
 import { RetentionService } from "../../../../retention/RetentionService";
+import { toSettingsResponse } from "../toSettingsResponse";
 
 const KNOWN_KEYS = new Set<string>();
 for (const section of Object.values(SETTINGS)) {
@@ -100,15 +102,15 @@ function getActualType(value: unknown): string {
 export async function getSettingsAsync(
   request: Request,
   response: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<ApplicationSettings> | ErrorResponse> {
   const service = request.app.get(DI_KEYS.SettingsService) as SettingsService;
 
   try {
-    const allSettings = await service.getAllAsync();
+    const allSettings = (await service.getAllAsync()) as Partial<SettingsSchema>;
     return {
       statusCode: 200,
       content: {
-        data: maskSecrets(allSettings),
+        data: toSettingsResponse(maskSecrets(allSettings)),
       },
       ...response.locals["defaultProperties"],
     };
@@ -128,7 +130,7 @@ export async function getSettingsAsync(
 export async function updateSettingsAsync(
   request: Request,
   response: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<ApplicationSettingsUpdate> | ErrorResponse> {
   const body = request.body;
 
   if (body === null || body === undefined || typeof body !== "object" || Array.isArray(body)) {

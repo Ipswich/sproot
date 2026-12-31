@@ -1,3 +1,4 @@
+import { SystemStatus } from "@sproot/common/api/v2/Schemas";
 import { SuccessResponse, ErrorResponse } from "@sproot/common/api/v2/Responses";
 import { Request, Response } from "express";
 import { DI_KEYS } from "../../../utils/DependencyInjectionConstants";
@@ -6,7 +7,7 @@ import { SystemStatusMonitor } from "../../../system/StatusMonitor";
 export async function systemStatusMonitorHandlerAsync(
   request: Request,
   response: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<SystemStatus> | ErrorResponse> {
   const systemStatusMonitor = request.app.get(DI_KEYS.SystemStatusMonitor) as SystemStatusMonitor;
 
   try {

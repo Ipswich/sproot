@@ -1,12 +1,15 @@
 import { useRouteLoaderData } from "react-router-dom";
-import type { IAuthenticationSession } from "@sproot/common/authentication/IUser";
-import { hasRole, type UserRole } from "@sproot/common/authentication/UserRole";
+import type {
+  AuthenticationSession,
+  UserRole,
+} from "@sproot/common/api/v2/Schemas";
+import { hasRole } from "@sproot/common/authentication/UserRole";
 
 export const ROOT_ROUTE_ID = "root";
 
-export function useSession(): IAuthenticationSession {
+export function useSession(): AuthenticationSession {
   const { session } = useRouteLoaderData(ROOT_ROUTE_ID) as {
-    session: IAuthenticationSession;
+    session: AuthenticationSession;
   };
   return session;
 }

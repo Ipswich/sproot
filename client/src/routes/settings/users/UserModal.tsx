@@ -10,18 +10,14 @@ import {
   TextInput,
 } from "@mantine/core";
 import { useMutation } from "@tanstack/react-query";
-import type { IUser } from "@sproot/common/authentication/IUser";
-import {
-  isUserRole,
-  USER_ROLES,
-  type UserRole,
-} from "@sproot/common/authentication/UserRole";
+import type { User, UserRole } from "@sproot/common/api/v2/Schemas";
+import { isUserRole, USER_ROLES } from "@sproot/common/authentication/UserRole";
 import { addUserAsync, updateUserAsync } from "../../../requests/users";
 import { ROLE_DESCRIPTIONS } from "./roles";
 
 interface UserModalProps {
   opened: boolean;
-  user: IUser | undefined;
+  user: User | undefined;
   onSaved: (id: number) => Promise<void>;
   onClose: () => void;
 }

@@ -4,12 +4,12 @@ import { getOutputsAsync } from "../../requests/outputs";
 import { getReadingTypesAsync } from "../../requests/sensors";
 import { Params, redirect } from "react-router-dom";
 import type { CameraSettings, Output } from "@sproot/common/api/v2/Schemas";
-import type { IAuthenticationSession } from "@sproot/common/authentication/IUser";
+import type { AuthenticationSession } from "@sproot/common/api/v2/Schemas";
 import { getSessionAsync } from "../../requests/authentication";
 import { loginUrl, readReturnTo } from "../../session/loginRedirect";
 
 export type RootLoaderData = {
-  session: IAuthenticationSession;
+  session: AuthenticationSession;
   readingTypes: Partial<Record<ReadingType, string>>;
   outputs: Output[];
   cameraSettings: CameraSettings[];
@@ -58,7 +58,7 @@ async function loadRootDataAsync(): Promise<RootLoaderData> {
 }
 
 /** Leaves the login page when there is nothing to log in to, or someone is logged in already. */
-export async function loginLoader(): Promise<IAuthenticationSession> {
+export async function loginLoader(): Promise<AuthenticationSession> {
   const session = await getSessionAsync();
   if (!session.authenticationEnabled || session.user) {
     throw redirect(readReturnTo(window.location.search));
