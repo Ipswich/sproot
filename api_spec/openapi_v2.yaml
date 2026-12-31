@@ -13616,6 +13616,12 @@ components:
                         example:
                           - "This needs the admin role."
   schemas:
+    NullValue:
+      description: "Null. Use it in a `oneOf` with a `$ref`, because `nullable` next to the reference has no effect."
+      type: object
+      nullable: true
+      enum:
+        - null
     TimelapseDay:
       type: object
       required:
@@ -13655,10 +13661,9 @@ components:
           type: boolean
           example: true
         user:
-          type: object
-          nullable: true
-          allOf:
+          oneOf:
             - $ref: "#/components/schemas/User"
+            - $ref: "#/components/schemas/NullValue"
         passwordOnly:
           type: boolean
           description: "True when nobody is logged in and there is only one user, who can log in without a username."
@@ -13961,10 +13966,9 @@ components:
         xAxis:
           $ref: "#/components/schemas/DataQueryXAxis"
         data:
-          type: object
-          nullable: true
-          allOf:
+          oneOf:
             - $ref: "#/components/schemas/DeviceDataQueryRow"
+            - $ref: "#/components/schemas/NullValue"
         nextCursor:
           type: string
           description: "base64-encoded ISO 8601 timestamp for next page"
@@ -13978,10 +13982,9 @@ components:
         xAxis:
           $ref: "#/components/schemas/DataQueryXAxis"
         data:
-          type: object
-          nullable: true
-          allOf:
+          oneOf:
             - $ref: "#/components/schemas/DeviceDataQueryRow"
+            - $ref: "#/components/schemas/NullValue"
         nextCursor:
           type: string
           description: "base64-encoded ISO 8601 timestamp for next page"
@@ -14093,18 +14096,16 @@ components:
               items:
                 $ref: "#/components/schemas/OutputActionParticipant"
             activeConflict:
-              type: object
-              nullable: true
-              allOf:
+              oneOf:
                 - $ref: "#/components/schemas/OutputActionConflict"
+                - $ref: "#/components/schemas/NullValue"
             power:
               description: >
                 What the output draws, or null when it has no meter. The values are null when it has a
                 meter, or may have one, but no current reading.
-              type: object
-              nullable: true
-              allOf:
+              oneOf:
                 - $ref: "#/components/schemas/OutputPower"
+                - $ref: "#/components/schemas/NullValue"
 
     OutputPower:
       description: >
@@ -14227,13 +14228,12 @@ components:
       description: >
         A level that changes by itself: over the day, in a repeating cycle, with the sun or with the
         readings of a sensor. An output that is not PWM is on at any level above 0.
-      nullable: true
-      type: object
       oneOf:
         - $ref: "#/components/schemas/TimeOfDayCurve"
         - $ref: "#/components/schemas/CycleCurve"
         - $ref: "#/components/schemas/SunCurve"
         - $ref: "#/components/schemas/SensorCurve"
+        - $ref: "#/components/schemas/NullValue"
 
     TimeOfDayCurve:
       description: >
@@ -14829,10 +14829,9 @@ components:
           example: "2026-12-20T07:53:00.000Z"
         resolveConditions:
           description: "Each condition's result and observed value when the episode resolved; null when it ended for another reason or is open."
-          type: object
-          allOf:
+          oneOf:
             - $ref: "#/components/schemas/ConditionEvaluations"
-          nullable: true
+            - $ref: "#/components/schemas/NullValue"
         endReason:
           description: "resolved when the conditions cleared, automation_disabled when the automation stopped being evaluated."
           type: string
