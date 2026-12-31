@@ -2,7 +2,13 @@ import { Request, Response } from "express";
 import { ErrorResponse, SuccessResponse } from "@sproot/common/api/v2/Responses";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
 import { JournalService } from "../../../../journals/JournalService";
-import { Journal, JournalWithTags } from "@sproot/common/api/v2/Schemas";
+import {
+  Journal,
+  JournalCreate,
+  JournalTagAssignment,
+  JournalUpdate,
+  JournalWithTags,
+} from "@sproot/common/api/v2/Schemas";
 import { toJournalResponse, toJournalWithTagsResponse } from "../toJournalResponse";
 
 /**
@@ -14,26 +20,11 @@ export async function getAsync(
 ): Promise<SuccessResponse<JournalWithTags[]> | ErrorResponse> {
   let response: SuccessResponse<JournalWithTags[]> | ErrorResponse;
   const journalService = req.app.get(DI_KEYS.JournalService) as JournalService;
-  let journalId: number | undefined = undefined;
-  if (req.params["journalId"] as string) {
-    journalId = parseInt(req.params["journalId"] as string, 10);
-    if (isNaN(journalId) || journalId <= 0) {
-      response = {
-        statusCode: 400,
-        error: {
-          name: "Bad Request",
-          url: req.originalUrl,
-          details: ["Valid Journal ID is required."],
-        },
-        ...res.locals["defaultProperties"],
-      };
-      return response;
-    }
-  }
+  const journalId = req.params["journalId"] ? Number(req.params["journalId"]) : undefined;
 
   try {
     const results = await journalService.journalManager.getJournalsAsync(journalId);
-    if (journalId && results.length == 0) {
+    if (journalId !== undefined && results.length == 0) {
       response = {
         statusCode: 404,
         error: {
@@ -72,38 +63,12 @@ export async function addAsync(
 ): Promise<SuccessResponse<Journal> | ErrorResponse> {
   let response: SuccessResponse<Journal> | ErrorResponse;
   const journalService = req.app.get(DI_KEYS.JournalService) as JournalService;
-  const title = req.body["title"] as string | undefined;
-  const description = req.body["description"] as string | undefined;
-  const icon = req.body["icon"] as string | undefined;
-  const color = req.body["color"] as string | undefined;
-
-  const badRequests: string[] = [];
-  if (title == null || title === "" || title.length > 64) {
-    badRequests.push("Journal name is required and cannot exceed 64 characters.");
-  }
-  if (icon !== undefined && icon !== null && icon.length > 64) {
-    badRequests.push("Journal icon cannot exceed 64 characters.");
-  }
-  if (color !== undefined && color !== null && color.length > 64) {
-    badRequests.push("Journal color cannot exceed 64 characters.");
-  }
-  if (badRequests.length > 0) {
-    response = {
-      statusCode: 400,
-      error: {
-        name: "Bad Request",
-        url: req.originalUrl,
-        details: badRequests,
-      },
-      ...res.locals["defaultProperties"],
-    };
-    return response;
-  }
+  const { title, description, icon, color }: JournalCreate = req.body;
 
   const startDate = new Date();
   try {
     const newId = await journalService.journalManager.createJournalAsync(
-      title!,
+      title,
       description ?? null,
       icon ?? null,
       color ?? null,
@@ -115,7 +80,7 @@ export async function addAsync(
       content: {
         data: toJournalResponse({
           id: newId,
-          title: title!,
+          title,
           description: description ?? null,
           icon: icon ?? null,
           color: color ?? null,
@@ -149,19 +114,7 @@ export async function updateAsync(
   let response: SuccessResponse<Journal> | ErrorResponse;
   const journalService = req.app.get(DI_KEYS.JournalService) as JournalService;
 
-  const journalId = parseInt((req.params["journalId"] as string) ?? "", 10);
-  if (isNaN(journalId)) {
-    response = {
-      statusCode: 400,
-      error: {
-        name: "Bad Request",
-        url: req.originalUrl,
-        details: ["Valid Journal ID is required."],
-      },
-      ...res.locals["defaultProperties"],
-    };
-    return response;
-  }
+  const journalId = Number(req.params["journalId"]);
 
   try {
     const existingJournal = await journalService.journalManager.getJournalsAsync(journalId);
@@ -178,68 +131,37 @@ export async function updateAsync(
       return response;
     }
 
-    const archived: boolean =
-      req.body["archived"] === undefined
-        ? existingJournal[0]!.journal.archived
-        : Boolean(req.body["archived"] === true || req.body["archived"] === "true");
-
-    const title: string =
-      req.body["title"] === undefined
-        ? existingJournal[0]!.journal.title
-        : String(req.body["title"]);
-
-    const description: string | null =
-      req.body["description"] === undefined
-        ? existingJournal[0]!.journal.description
-        : req.body["description"] === null || req.body["description"] === ""
-          ? null
-          : String(req.body["description"]);
-    const badRequests: string[] = [];
-    if (title === "" || title.length > 64) {
-      badRequests.push("Journal title cannot be empty or exceed 64 characters.");
-    }
-    if (description !== null && description.length > 65535) {
-      badRequests.push("Journal description cannot exceed 65535 characters.");
-    }
-    if (archived === true && existingJournal[0]!.journal.archived) {
-      badRequests.push("Journal is archived; archive must be false to make changes.");
-    }
-    if (badRequests.length > 0) {
+    const { journal } = existingJournal[0]!;
+    const body: JournalUpdate = req.body;
+    const archived = body.archived ?? journal.archived;
+    if (archived && journal.archived) {
       response = {
         statusCode: 400,
         error: {
           name: "Bad Request",
           url: req.originalUrl,
-          details: badRequests,
+          details: ["Journal is archived; archive must be false to make changes."],
         },
         ...res.locals["defaultProperties"],
       };
       return response;
     }
 
-    const icon: string | null =
-      req.body["icon"] === undefined
-        ? existingJournal[0]!.journal.icon
-        : req.body["icon"] === null || req.body["icon"] === ""
-          ? null
-          : String(req.body["icon"]);
-
-    const color: string | null =
-      req.body["color"] === undefined
-        ? existingJournal[0]!.journal.color
-        : req.body["color"] === null || req.body["color"] === ""
-          ? null
-          : String(req.body["color"]);
+    const title = body.title ?? journal.title;
+    const description =
+      body.description === undefined ? journal.description : body.description || null;
+    const icon = body.icon === undefined ? journal.icon : body.icon || null;
+    const color = body.color === undefined ? journal.color : body.color || null;
 
     // existingJournal contains ISO formatted timestamps for responses
-    const createdAtIso = existingJournal[0]!.journal.createdAt;
+    const createdAtIso = journal.createdAt;
     const editedAtIso = new Date().toISOString();
     const archivedAt =
-      archived === true && !existingJournal[0]!.journal.archived
+      archived === true && !journal.archived
         ? editedAtIso
-        : archived === false && existingJournal[0]!.journal.archived
+        : archived === false && journal.archived
           ? null
-          : existingJournal[0]!.journal.archivedAt;
+          : journal.archivedAt;
 
     await journalService.journalManager.updateJournalAsync({
       id: journalId,
@@ -292,19 +214,7 @@ export async function deleteAsync(
   let response: SuccessResponse<string> | ErrorResponse;
   const journalService = req.app.get(DI_KEYS.JournalService) as JournalService;
 
-  const journalId = parseInt((req.params["journalId"] as string) ?? "", 10);
-  if (isNaN(journalId)) {
-    response = {
-      statusCode: 400,
-      error: {
-        name: "Bad Request",
-        url: req.originalUrl,
-        details: ["Valid Journal ID is required."],
-      },
-      ...res.locals["defaultProperties"],
-    };
-    return response;
-  }
+  const journalId = Number(req.params["journalId"]);
 
   try {
     const existingJournal = await journalService.journalManager.getJournalsAsync(journalId);
@@ -350,28 +260,8 @@ export async function addTagAsync(
 ): Promise<SuccessResponse<string> | ErrorResponse> {
   let response: SuccessResponse<string> | ErrorResponse;
   const journalService = req.app.get(DI_KEYS.JournalService) as JournalService;
-  const journalId = parseInt((req.params["journalId"] as string) ?? "", 10);
-  const tagId = parseInt(req.body["tagId"] ?? "", 10);
-
-  const badRequests: string[] = [];
-  if (isNaN(journalId)) {
-    badRequests.push("Valid Journal ID is required.");
-  }
-  if (isNaN(tagId)) {
-    badRequests.push("Valid tag ID is required.");
-  }
-  if (badRequests.length > 0) {
-    response = {
-      statusCode: 400,
-      error: {
-        name: "Bad Request",
-        url: req.originalUrl,
-        details: badRequests,
-      },
-      ...res.locals["defaultProperties"],
-    };
-    return response;
-  }
+  const journalId = Number(req.params["journalId"]);
+  const { tagId }: JournalTagAssignment = req.body;
 
   try {
     const existingJournal = await journalService.journalManager.getJournalsAsync(journalId);
@@ -448,28 +338,8 @@ export async function removeTagAsync(
 ): Promise<SuccessResponse<string> | ErrorResponse> {
   let response: SuccessResponse<string> | ErrorResponse;
   const journalService = req.app.get(DI_KEYS.JournalService) as JournalService;
-  const journalId = parseInt(req.params["journalId"] as string, 10);
-  const tagId = parseInt(req.params["tagId"] as string, 10);
-
-  const badRequests: string[] = [];
-  if (isNaN(journalId)) {
-    badRequests.push("Valid Journal ID is required.");
-  }
-  if (isNaN(tagId)) {
-    badRequests.push("Valid tag ID is required.");
-  }
-  if (badRequests.length > 0) {
-    response = {
-      statusCode: 400,
-      error: {
-        name: "Bad Request",
-        url: req.originalUrl,
-        details: badRequests,
-      },
-      ...res.locals["defaultProperties"],
-    };
-    return response;
-  }
+  const journalId = Number(req.params["journalId"]);
+  const tagId = Number(req.params["tagId"]);
 
   try {
     const existingJournal = await journalService.journalManager.getJournalsAsync(journalId);

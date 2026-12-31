@@ -244,6 +244,23 @@ describe("API Tests", function () {
       });
     });
 
+    describe("Ids in another notation", () => {
+      it("should not change or delete the journal that the id starts with", async () => {
+        const created = await request(server)
+          .post("/api/v2/journals")
+          .send({ title: "Kept" })
+          .expect(201);
+        const id = created.body.content.data.id;
+
+        await request(server).patch(`/api/v2/journals/${id}e6`).send({ title: "x" }).expect(404);
+        await request(server).delete(`/api/v2/journals/${id}e6`).expect(404);
+
+        const saved = await request(server).get(`/api/v2/journals/${id}`).expect(200);
+        assert.equal(saved.body.content.data[0].journal.title, "Kept");
+        await request(server).delete(`/api/v2/journals/${id}`).expect(200);
+      });
+    });
+
     describe("DELETE", () => {
       it("should return 200 and delete the journal", async () => {
         const deleteResponse = await request(server)

@@ -3,7 +3,7 @@ import { ErrorResponse, SuccessResponse } from "@sproot/common/api/v2/Responses"
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
 import { JournalService } from "../../../../journals/JournalService";
 import { toJournalTagResponse } from "../toJournalTagResponse";
-import { JournalTag, JournalTagUpdate } from "@sproot/common/api/v2/Schemas";
+import { JournalTag, JournalTagCreate, JournalTagUpdate } from "@sproot/common/api/v2/Schemas";
 import { SDBJournalEntryTag } from "@sproot/common/database/SDBJournalEntryTag";
 
 /**
@@ -46,33 +46,11 @@ export async function addAsync(
   const journalService = req.app.get(DI_KEYS.JournalService) as JournalService;
   let response: SuccessResponse<JournalTag> | ErrorResponse;
   try {
-    const name = req.body["name"] as string | undefined;
-    const color = req.body["color"] as string | null | undefined;
-
-    const badRequestDetails: string[] = [];
-    if (name == null || name === "" || typeof name !== "string" || name.length > 32) {
-      badRequestDetails.push("Valid tag name is required.");
-    }
-    if (color != null && (typeof color !== "string" || color.length > 32)) {
-      badRequestDetails.push("Valid tag color is required.");
-    }
-    if (badRequestDetails.length > 0) {
-      response = {
-        statusCode: 400,
-        error: {
-          name: "Bad Request",
-          url: req.originalUrl,
-          details: badRequestDetails,
-        },
-        ...res.locals["defaultProperties"],
-      };
-      return response;
-    }
-
-    const newId = await journalService.entryTagManager.createTagAsync(name!, color ?? null);
+    const { name, color }: JournalTagCreate = req.body;
+    const newId = await journalService.entryTagManager.createTagAsync(name, color ?? null);
     response = {
       statusCode: 201,
-      content: { data: toJournalTagResponse({ id: newId, name: name!, color: color ?? null }) },
+      content: { data: toJournalTagResponse({ id: newId, name: name, color: color ?? null }) },
       ...res.locals["defaultProperties"],
     };
   } catch (error) {
@@ -99,21 +77,8 @@ export async function updateAsync(
   const journalService = req.app.get(DI_KEYS.JournalService) as JournalService;
   let response: SuccessResponse<JournalTag> | ErrorResponse;
   try {
-    const tagId = parseInt(req.params["tagId"] as string, 10);
-    const tag = req.body as JournalTagUpdate;
-    if (tag == null || isNaN(tagId) || tagId <= 0) {
-      response = {
-        statusCode: 400,
-        error: {
-          name: "Bad Request",
-          url: req.originalUrl,
-          details: ["Tag object with valid numeric id is required."],
-        },
-        ...res.locals["defaultProperties"],
-      };
-      return response;
-    }
-
+    const tagId = Number(req.params["tagId"]);
+    const tag: JournalTagUpdate = req.body;
     const existing = (await journalService.entryTagManager.getTagsAsync()).find(
       (t) => t.id === tagId,
     );
@@ -166,20 +131,7 @@ export async function deleteAsync(
   const journalService = req.app.get(DI_KEYS.JournalService) as JournalService;
   let response: SuccessResponse<string> | ErrorResponse;
   try {
-    const tagId = parseInt(req.params["tagId"] as string, 10);
-    if (isNaN(tagId) || tagId <= 0) {
-      response = {
-        statusCode: 400,
-        error: {
-          name: "Bad Request",
-          url: req.originalUrl,
-          details: ["Valid tag ID is required."],
-        },
-        ...res.locals["defaultProperties"],
-      };
-      return response;
-    }
-
+    const tagId = Number(req.params["tagId"]);
     const existing = (await journalService.entryTagManager.getTagsAsync()).find(
       (t) => t.id === tagId,
     );

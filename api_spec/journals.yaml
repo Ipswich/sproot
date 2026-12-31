@@ -735,9 +735,10 @@ paths:
         - in: query
           name: withContent
           required: false
-          description: "Whether to include journal entry content in the response. Defaults to true."
+          description: "Whether to include journal entry content in the response."
           schema:
             type: boolean
+            default: true
           example: true
       responses:
         200:
@@ -850,9 +851,10 @@ paths:
         - in: query
           name: withContent
           required: false
-          description: "Whether to include entry content in the response. Defaults to true."
+          description: "Whether to include entry content in the response."
           schema:
             type: boolean
+            default: true
           example: true
       responses:
         200:
