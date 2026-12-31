@@ -32,7 +32,7 @@ COPY --from=build /sproot/common/package.json /sproot/common/package.json
 COPY --from=build /sproot/common/dist /sproot/common/dist
 COPY --from=build /sproot/server/dist /sproot/server/dist
 COPY --from=build /sproot/server/static /sproot/server/static
-COPY --from=build /sproot/api_spec /sproot/api_spec
+COPY --from=build /sproot/api_spec/dist /sproot/api_spec/dist
 COPY --from=ffmpeg /ffmpeg /usr/local/bin/ffmpeg
 
 ENV DEBIAN_FRONTEND=noninteractive
