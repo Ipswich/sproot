@@ -496,6 +496,12 @@ class TPLinkPlug extends OutputBase implements MeteredPlug {
 
   #onPowerOn = () => this.#handlePowerEventAsync(true);
   #onPowerOff = () => this.#handlePowerEventAsync(false);
+  /** The library emits this for every state the device reports, changed or not. */
+  #onPowerUpdate = (isOn: boolean) => {
+    if (this.#sendingPowerState === null) {
+      this.settleAfterFailedWrite(isOn);
+    }
+  };
 
   /** The library also emits a power event for each change that Sproot makes. */
   async #handlePowerEventAsync(isOn: boolean): Promise<void> {
@@ -525,12 +531,14 @@ class TPLinkPlug extends OutputBase implements MeteredPlug {
     this.#failedPowerChange = null;
     plug.on("power-on", this.#onPowerOn);
     plug.on("power-off", this.#onPowerOff);
+    plug.on("power-update", this.#onPowerUpdate);
   }
 
   /** Leaves the listeners of other outputs on the same outlet in place. */
   #stopListening(plug: Plug) {
     plug.off("power-on", this.#onPowerOn);
     plug.off("power-off", this.#onPowerOff);
+    plug.off("power-update", this.#onPowerUpdate);
   }
 
   #detach(plug: Plug) {

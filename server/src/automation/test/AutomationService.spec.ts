@@ -690,6 +690,48 @@ describe("AutomationService", () => {
       assert.isTrue(automations.getByIdAsync.calledOnceWith(1));
       assert.equal(service.getAutomations().length, 2);
     });
+
+    for (const { name, enabled, isTriggered } of [
+      { name: "keeps the hold time of an output condition", enabled: true, isTriggered: false },
+      { name: "reads the hold time again after being disabled", enabled: false, isTriggered: true },
+    ]) {
+      it(name, async () => {
+        const row = { id: 1, name: "Pump", operator: "or" as const, enabled };
+        const automations = createStubAutomationsRepository();
+        automations.getAllAsync.resolves([{ ...row, enabled: true }]);
+        automations.getByIdAsync.resolves([row]);
+        automations.conditions.output.getAsync.resolves([
+          {
+            id: 1,
+            automationId: 1,
+            groupType: "allOf",
+            outputId: 1,
+            outputName: "Pump",
+            metric: "watts",
+            operator: "less",
+            comparisonValue: 5,
+            comparisonLookback: 2,
+          },
+        ]);
+        const latestWatts = { watts: 0, readAt: new Date(), isSettled: false };
+        const service = await AutomationService.createInstanceAsync(
+          automations,
+          eventBus,
+          sinon.createStubInstance(SensorList),
+          { outputs: { 1: { latestWatts } }, isReplacing: () => false } as unknown as OutputList,
+          undefined,
+          mockLogger,
+        );
+        await service.evaluateAllAutomationsAsync(new Date());
+
+        await service.updateAutomationAsync(1, "Pump", "or", enabled);
+        latestWatts.isSettled = true;
+        automations.getByIdAsync.resolves([{ ...row, enabled: true }]);
+        await service.updateAutomationAsync(1, "Pump check", "or", true);
+
+        assert.equal(service.getAutomations()[0]!.isTriggered, isTriggered);
+      });
+    }
   });
 
   describe("notification actions", () => {

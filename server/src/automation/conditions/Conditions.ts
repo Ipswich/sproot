@@ -393,6 +393,19 @@ export class Conditions {
     await Promise.all(promises);
   }
 
+  /** Keeps the lookback state of the output conditions that `previous` also has. */
+  continueFrom(previous: Conditions): void {
+    if (!previous.#isLookbackStateInitialized) {
+      return;
+    }
+    for (const condition of Object.values(this.#outputConditions)) {
+      const replaced = previous.#outputConditions[condition.id];
+      if (replaced) {
+        condition.continueFrom(replaced);
+      }
+    }
+  }
+
   /**
    * Initializes the lookback state of the sensor and output conditions from their logged history
    * as of `now`. Does nothing once it has succeeded, until the conditions are loaded again.

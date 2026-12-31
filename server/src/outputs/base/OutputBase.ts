@@ -65,6 +65,8 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
   #hasAutomationValue = false;
   /** Whether the device is on as far as its last answer shows, or null when that is unknown. */
   #isDeviceOn: boolean | null = false;
+  /** The on or off value that the device did not take, as its own report after a failed write showed. */
+  #refusedIsOn: boolean | null = null;
   #switchedAt: Date | null = null;
 
   constructor(
@@ -202,18 +204,35 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
     this.#recordSwitch(value);
   }
 
+  /**
+   * Settles whether the device is on after a failed write, from the state it reports. The value it should hold
+   * stays unknown, so that the write is still tried again.
+   */
+  protected settleAfterFailedWrite(isOn: boolean): void {
+    if (this.#isDeviceOn !== null || this.#isExecuting) {
+      return;
+    }
+    const shouldBeOn = this.value > 0;
+    this.#isDeviceOn = isOn;
+    this.#refusedIsOn = isOn === shouldBeOn ? null : shouldBeOn;
+    this.#switchedAt = new Date();
+  }
+
   #recordSwitch(value: number): void {
     const isOn = value > 0;
+    this.#refusedIsOn = null;
     if (isOn !== this.#isDeviceOn) {
       this.#isDeviceOn = isOn;
       this.#switchedAt = new Date();
     }
   }
 
-  /** Whether a reading from `time` shows the output as it is now switched, on or off. */
+  /** Whether a reading from `time` shows the device after it took, or is known not to have taken, the current value. */
   protected isAfterSwitch(time: Date): boolean {
+    const isOn = this.value > 0;
     return (
-      this.#isDeviceOn === this.value > 0 && (this.#switchedAt === null || time > this.#switchedAt)
+      (this.#isDeviceOn === isOn || this.#refusedIsOn === isOn) &&
+      (this.#switchedAt === null || time > this.#switchedAt)
     );
   }
 
@@ -417,7 +436,10 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
             recordOutputStateChange(this, this.controlMode, "failure");
             // A failed write may or may not have reached the device, so the next execution writes the value again.
             this.state.updateLastState(null);
-            this.#isDeviceOn = null;
+            if (this.#refusedIsOn !== value > 0) {
+              this.#isDeviceOn = null;
+              this.#refusedIsOn = null;
+            }
             this.logger.error("Error executing state for output", {
               ...this.logFields,
               err: error,

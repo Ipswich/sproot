@@ -229,6 +229,44 @@ describe("OutputCondition.ts tests", () => {
       assert.isNull(condition.lastObservedValue);
     });
 
+    describe("replacing a condition", () => {
+      const initializeAsync = async (condition: OutputCondition) => {
+        const getMostRecentViolationAsync = sinon.stub().resolves(null);
+        await condition.initializeLookbackStateAsync(
+          {
+            getMostRecentViolationAsync,
+          } as Partial<IOutputConditionsRepository> as IOutputConditionsRepository,
+          START,
+        );
+        return getMostRecentViolationAsync;
+      };
+
+      it("continues its hold time", async () => {
+        const previous = createCondition(2);
+        previous.read(0, 0, false);
+        previous.evaluateAt(0);
+
+        const { condition, read, evaluateAt } = createCondition(2);
+        condition.continueFrom(previous.condition);
+        sinon.assert.notCalled(await initializeAsync(condition));
+
+        read(0, 10);
+        assert.isFalse(evaluateAt(119));
+        assert.isTrue(evaluateAt(120));
+      });
+
+      it("starts from the history when it compares something else", async () => {
+        const previous = createCondition(3);
+        previous.read(0, 0, false);
+        previous.evaluateAt(0);
+
+        const { condition } = createCondition(2);
+        condition.continueFrom(previous.condition);
+
+        sinon.assert.calledOnce(await initializeAsync(condition));
+      });
+    });
+
     describe("after a restart", () => {
       const restoreAsync = async (condition: OutputCondition) => {
         const getMostRecentViolationAsync = sinon.stub().resolves(null);
