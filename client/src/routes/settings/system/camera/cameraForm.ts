@@ -3,7 +3,7 @@ import {
   CAMERA_LATEST_IMAGE_REFRESH_INTERVAL_SECONDS_MAX,
   CAMERA_LATEST_IMAGE_REFRESH_INTERVAL_SECONDS_MIN,
 } from "@sproot/common/utility/Constants";
-import type { SDBCameraSettings } from "@sproot/database/SDBCameraSettings";
+import type { SDBCameraSettings } from "@sproot/common/database/SDBCameraSettings";
 import type { NewCameraSettings } from "../../../../requests/camera";
 import {
   EMPTY_TIME,

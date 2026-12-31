@@ -1,4 +1,4 @@
-import { SDBDeviceZone } from "@sproot/database/SDBDeviceZone";
+import { SDBDeviceZone } from "@sproot/common/database/SDBDeviceZone";
 import { queryOptions } from "@tanstack/react-query";
 import { requestAsync } from "./api";
 

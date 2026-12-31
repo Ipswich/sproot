@@ -1,5 +1,5 @@
 import type { IOutputActionsRepository } from "../../database/repositories/automations/actions/IOutputActionsRepository";
-import { IAutomationEventPayload } from "@sproot/automation/IAutomationEventPayload";
+import { IAutomationEventPayload } from "@sproot/common/automation/IAutomationEventPayload";
 import {
   OUTPUT_ACTION_PRECEDENCE_PRIORITY,
   OutputActionPrecedence,
@@ -18,7 +18,7 @@ import {
   OutputActionConflict,
   OutputActionParticipant,
   OutputActionWarning,
-} from "@sproot/outputs/IOutputBase";
+} from "@sproot/common/outputs/IOutputBase";
 import {
   BLOCK_REASON_ATTRIBUTE,
   OUTCOME_ATTRIBUTE,

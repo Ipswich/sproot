@@ -7,7 +7,7 @@ import {
   Text,
   TextInput,
 } from "@mantine/core";
-import type { SDBDeviceZone } from "@sproot/database/SDBDeviceZone";
+import type { SDBDeviceZone } from "@sproot/common/database/SDBDeviceZone";
 import { IconDeviceFloppy, IconPlus } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";

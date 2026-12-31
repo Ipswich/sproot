@@ -4,7 +4,7 @@ import { SensorList } from "../../../../sensors/list/SensorList";
 import { addAsync, deleteAsync, get, updateAsync } from "../handlers/SensorHandlers";
 import { SDBSensor } from "@sproot/common/database/SDBSensor";
 import sinon from "sinon";
-import { SuccessResponse, ErrorResponse } from "@sproot/api/v2/Responses";
+import { SuccessResponse, ErrorResponse } from "@sproot/common/api/v2/Responses";
 import { SensorBase } from "../../../../sensors/base/SensorBase";
 import { Models } from "@sproot/common/sensors/Models";
 

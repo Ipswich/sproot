@@ -4,7 +4,7 @@ import {
   getTimelapseDaysAsync,
 } from "../../../requests/camera";
 import { TimelapseDay } from "@sproot/common/camera/TimelapseDay";
-import { SDBCameraSettings } from "@sproot/database/SDBCameraSettings";
+import { SDBCameraSettings } from "@sproot/common/database/SDBCameraSettings";
 import { useQuery } from "@tanstack/react-query";
 import dayjs from "dayjs";
 import { useState } from "react";

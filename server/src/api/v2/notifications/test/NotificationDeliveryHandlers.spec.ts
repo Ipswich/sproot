@@ -1,7 +1,7 @@
 import { assert } from "chai";
 import sinon from "sinon";
 import { Request, Response } from "express";
-import { ErrorResponse, SuccessResponse } from "@sproot/api/v2/Responses";
+import { ErrorResponse, SuccessResponse } from "@sproot/common/api/v2/Responses";
 import { SDBNotificationDelivery } from "@sproot/common/database/SDBNotificationDelivery";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
 import { getAsync } from "../handlers/NotificationDeliveryHandlers";

@@ -13,8 +13,8 @@ import { useState } from "react";
 import { outputsQuery } from "../../../requests/outputs";
 import { sensorsQuery } from "../../../requests/sensors";
 import { useQuery } from "@tanstack/react-query";
-import { ConditionGroupType } from "@sproot/automation/ConditionTypes";
-import { ReadingType } from "@sproot/sensors/ReadingType";
+import { ConditionGroupType } from "@sproot/common/automation/ConditionTypes";
+import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import { GROUP_OPTIONS } from "./conditionOptions";
 import SensorCondition from "./ConditionTypes/SensorCondition";
 import OutputCondition, {

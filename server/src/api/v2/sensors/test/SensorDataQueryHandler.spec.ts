@@ -1,5 +1,5 @@
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
-import { SensorDataQueryRequest } from "../../../../../../common/dist/api/v2/QueryTypes";
+import { SensorDataQueryRequest } from "@sproot/common/api/v2/QueryTypes";
 import { sensorDataQueryHandlerAsync } from "../handlers/SensorDataQueryHandler";
 import { testDataQueryHandlerTests } from "../../shared/test/sharedDataQueryHandlerTests";
 

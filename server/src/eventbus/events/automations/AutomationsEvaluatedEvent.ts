@@ -1,4 +1,4 @@
-import { IAutomationEventPayload } from "@sproot/automation/IAutomationEventPayload";
+import { IAutomationEventPayload } from "@sproot/common/automation/IAutomationEventPayload";
 import type { EventTimes } from "@sproot/common/automation/TimeConditionTimePoints";
 import type { SensorReadingLookup } from "../../../automation/SensorReadings";
 import { SprootEvent } from "../../IEventBus";

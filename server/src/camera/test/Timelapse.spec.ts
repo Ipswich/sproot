@@ -9,7 +9,7 @@ import Timelapse from "../Timelapse";
 import { CAMERA_TIMELAPSE_CAPTURE_SPAN } from "../../telemetry/Spans";
 import { InMemoryTelemetry } from "../../telemetry/test/InMemoryTelemetry";
 import * as Constants from "@sproot/common/utility/Constants";
-import { SDBCameraSettings } from "@sproot/database/SDBCameraSettings";
+import { SDBCameraSettings } from "@sproot/common/database/SDBCameraSettings";
 import { getCameraTimelapseDayDirectory, getCameraTimelapseDirectory } from "../CameraPaths";
 
 describe("Timelapse.ts tests", function () {

@@ -1,4 +1,4 @@
-import type { SDBJournal } from "@sproot/database/SDBJournal";
+import type { SDBJournal } from "@sproot/common/database/SDBJournal";
 import type { ElementType } from "react";
 import { getIcon } from "./utils/getIcon";
 import { readableTextColor } from "./utils/readableTextColor";

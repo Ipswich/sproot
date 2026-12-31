@@ -1,6 +1,9 @@
-import { ITimeCondition, TimeConditionPhaseAnchorType } from "@sproot/automation/ITimeCondition";
+import {
+  ITimeCondition,
+  TimeConditionPhaseAnchorType,
+} from "@sproot/common/automation/ITimeCondition";
 import { evaluateTime } from "./ConditionUtils";
-import { ConditionGroupType } from "@sproot/automation/ConditionTypes";
+import { ConditionGroupType } from "@sproot/common/automation/ConditionTypes";
 import { TimeExpressionResolver } from "./TimeExpressionResolver";
 
 export class TimeCondition implements ITimeCondition {

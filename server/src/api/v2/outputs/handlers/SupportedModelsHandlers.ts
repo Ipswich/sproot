@@ -1,4 +1,4 @@
-import { SuccessResponse } from "@sproot/api/v2/Responses";
+import { SuccessResponse } from "@sproot/common/api/v2/Responses";
 import { ModelList } from "@sproot/common/outputs/Models";
 import { Response } from "express";
 

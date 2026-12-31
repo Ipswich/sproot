@@ -1,5 +1,5 @@
 import { Accordion } from "@mantine/core";
-import type { SDBCameraSettings } from "@sproot/database/SDBCameraSettings";
+import type { SDBCameraSettings } from "@sproot/common/database/SDBCameraSettings";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";

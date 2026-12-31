@@ -1,21 +1,21 @@
 import {
   AutomationOperator,
   IAutomation,
-} from "@sproot/automation/IAutomation";
-import { SDBSensorCondition } from "@sproot/database/SDBSensorCondition";
-import { SDBOutputCondition } from "@sproot/database/SDBOutputCondition";
-import { SDBTimeCondition } from "@sproot/database/SDBTimeCondition";
-import { SDBWeekdayCondition } from "@sproot/database/SDBWeekdayCondition";
-import { SDBOutputAction } from "@sproot/database/SDBOutputAction";
-import { ReadingType } from "@sproot/sensors/ReadingType";
+} from "@sproot/common/automation/IAutomation";
+import { SDBSensorCondition } from "@sproot/common/database/SDBSensorCondition";
+import { SDBOutputCondition } from "@sproot/common/database/SDBOutputCondition";
+import { SDBTimeCondition } from "@sproot/common/database/SDBTimeCondition";
+import { SDBWeekdayCondition } from "@sproot/common/database/SDBWeekdayCondition";
+import { SDBOutputAction } from "@sproot/common/database/SDBOutputAction";
+import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import {
   ConditionGroupType,
   ConditionOperator,
   OutputConditionMetric,
-} from "@sproot/automation/ConditionTypes";
-import { SDBMonthCondition } from "@sproot/database/SDBMonthCondition";
-import { SDBDateRangeCondition } from "@sproot/database/SDBDateRangeCondition";
-import { SDBNotificationAction } from "@sproot/database/SDBNotificationAction";
+} from "@sproot/common/automation/ConditionTypes";
+import { SDBMonthCondition } from "@sproot/common/database/SDBMonthCondition";
+import { SDBDateRangeCondition } from "@sproot/common/database/SDBDateRangeCondition";
+import { SDBNotificationAction } from "@sproot/common/database/SDBNotificationAction";
 import type { OutputActionPrecedence } from "@sproot/common/automation/OutputActionPrecedence";
 import type { OutputCurve } from "@sproot/common/automation/OutputCurve";
 import type { OutputRange } from "@sproot/common/automation/OutputRange";
