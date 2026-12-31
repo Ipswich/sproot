@@ -119,7 +119,7 @@ describe("ESP32Handlers.ts tests", function () {
         status: statusStub,
         setHeader: setHeaderSpy,
         locals: {
-          defaultProperties: { requestId: "test-id" },
+          defaultProperties: { timestamp: "now", requestId: "test-id" },
         },
         on: sinon.stub(),
         once: sinon.stub(),

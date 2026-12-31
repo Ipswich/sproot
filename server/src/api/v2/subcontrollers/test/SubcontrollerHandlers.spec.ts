@@ -70,8 +70,23 @@ function setup(rows: SDBSubcontroller[] = [esp32Row()]) {
       body,
       originalUrl: "/api/v2/subcontrollers",
     }) as unknown as Request;
-  const response = { locals: { defaultProperties: { requestId: "r" } } } as unknown as Response;
+  const response = {
+    locals: { defaultProperties: { timestamp: "now", requestId: "r" } },
+  } as unknown as Response;
   return { subcontrollers, esp32Connections, sensorList, outputList, request, response };
+}
+
+function assertInternalServerError(result: SuccessResponse | ErrorResponse, message: string) {
+  assert.deepEqual(result, {
+    statusCode: 500,
+    error: {
+      name: "Internal Server Error",
+      url: "/api/v2/subcontrollers",
+      details: [message, "down"],
+    },
+    timestamp: "now",
+    requestId: "r",
+  });
 }
 
 describe("SubcontrollerHandlers.ts tests", function () {
@@ -105,7 +120,7 @@ describe("SubcontrollerHandlers.ts tests", function () {
 
       const result = await getSubcontrollerHandlerAsync(request(), response);
 
-      assert.equal(result.statusCode, 500);
+      assertInternalServerError(result, "Failed to retrieve subcontrollers.");
     });
   });
 
@@ -256,6 +271,19 @@ describe("SubcontrollerHandlers.ts tests", function () {
       assert.equal(result.statusCode, 400);
       assert.isTrue(subcontrollers.addAsync.notCalled);
     });
+
+    it("returns 500 when the database fails", async function () {
+      const { request, response, subcontrollers, esp32Connections } = setup();
+      subcontrollers.addAsync.rejects(new Error("down"));
+
+      const result = await postSubcontrollerHandlerAsync(
+        request({}, { name: "New", hostName: "sproot-000001" }),
+        response,
+      );
+
+      assertInternalServerError(result, "Failed to add subcontroller.");
+      assert.isTrue(esp32Connections.rebuildAsync.notCalled);
+    });
   });
 
   describe("patchSubcontrollerHandlerAsync", function () {
@@ -296,15 +324,29 @@ describe("SubcontrollerHandlers.ts tests", function () {
     it("returns 400 for an invalid id or name", async function () {
       const { request, response } = setup();
 
-      assert.equal(
-        (await patchSubcontrollerHandlerAsync(request({ deviceId: "x" }, {}), response)).statusCode,
-        400,
-      );
+      const invalidId = (await patchSubcontrollerHandlerAsync(
+        request({ deviceId: "x" }, {}),
+        response,
+      )) as ErrorResponse;
+      assert.equal(invalidId.statusCode, 400);
+      assert.deepEqual(invalidId.error.details, ["Invalid 'id' parameter."]);
       assert.equal(
         (await patchSubcontrollerHandlerAsync(request({ deviceId: "1" }, { name: 5 }), response))
           .statusCode,
         400,
       );
+    });
+
+    it("returns 500 when the database fails", async function () {
+      const { request, response, subcontrollers } = setup();
+      subcontrollers.updateAsync.rejects(new Error("down"));
+
+      const result = await patchSubcontrollerHandlerAsync(
+        request({ deviceId: "1" }, { name: "Renamed" }),
+        response,
+      );
+
+      assertInternalServerError(result, "Failed to update subcontroller.");
     });
   });
 
@@ -369,6 +411,16 @@ describe("SubcontrollerHandlers.ts tests", function () {
       const result = await deleteSubcontrollerAsync(request({ deviceId: "x" }), response);
 
       assert.equal(result.statusCode, 400);
+    });
+
+    it("returns 500 when the database fails", async function () {
+      const { request, response, subcontrollers, esp32Connections } = setup();
+      subcontrollers.deleteAsync.rejects(new Error("down"));
+
+      const result = await deleteSubcontrollerAsync(request({ deviceId: "1" }), response);
+
+      assertInternalServerError(result, "Failed to delete subcontroller.");
+      assert.isTrue(esp32Connections.removeAsync.notCalled);
     });
   });
 

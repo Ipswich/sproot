@@ -22,8 +22,7 @@ export function getErrorMessage(
   response: ErrorResponse,
   fallbackMessage: string,
 ): string {
-  // Some handlers send a single string instead of a list.
-  const details = [response.error?.details ?? []].flat().filter(Boolean);
+  const details = (response.error?.details ?? []).filter(Boolean);
 
   if (details.length > 0) {
     return details.join(", ");

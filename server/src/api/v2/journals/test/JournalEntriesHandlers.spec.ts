@@ -109,7 +109,7 @@ describe("JournalEntriesHandlers", () => {
 
   const makeRes = () => {
     const res: Partial<Response> = {
-      locals: { defaultProperties: {} },
+      locals: { defaultProperties: { timestamp: "now", requestId: "test-id" } },
     };
     return res as Response;
   };

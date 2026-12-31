@@ -7,7 +7,9 @@ import type { Request, Response } from "express";
 
 function createMockResponse(): Response {
   const res = {} as Response;
-  res.locals = { defaultProperties: { timestamp: "2024-01-01T00:00:00.000Z", version: "v2" } };
+  res.locals = {
+    defaultProperties: { timestamp: "2024-01-01T00:00:00.000Z", requestId: "test-id" },
+  };
   res.status = sinon.stub().returnsThis();
   res.json = sinon.stub().returnsThis();
   return res;
@@ -62,7 +64,9 @@ describe("OutputDataQueryHandler", () => {
       },
       app: { get: sinon.stub().returns(mockDb) },
       originalUrl: "/api/v2/outputs/data/1",
-      locals: { defaultProperties: { timestamp: "2024-01-01T00:00:00.000Z", version: "v2" } },
+      locals: {
+        defaultProperties: { timestamp: "2024-01-01T00:00:00.000Z", requestId: "test-id" },
+      },
     } as unknown as Request;
     const res = createMockResponse();
     const result = await outputDataQueryHandlerAsync(req, res);
@@ -87,7 +91,9 @@ describe("OutputDataQueryHandler", () => {
       },
       app: { get: sinon.stub().returns(mockDb) },
       originalUrl: "/api/v2/outputs/data/1",
-      locals: { defaultProperties: { timestamp: "2024-01-01T00:00:00.000Z", version: "v2" } },
+      locals: {
+        defaultProperties: { timestamp: "2024-01-01T00:00:00.000Z", requestId: "test-id" },
+      },
     } as unknown as Request;
     const res = createMockResponse();
     const result = await outputDataQueryHandlerAsync(req, res);
@@ -114,7 +120,9 @@ describe("OutputDataQueryHandler", () => {
       },
       app: { get: sinon.stub().returns(mockDb) },
       originalUrl: "/api/v2/outputs/data/1",
-      locals: { defaultProperties: { timestamp: "2024-01-01T00:00:00.000Z", version: "v2" } },
+      locals: {
+        defaultProperties: { timestamp: "2024-01-01T00:00:00.000Z", requestId: "test-id" },
+      },
     } as unknown as Request;
     const res = createMockResponse();
     const result = await outputDataQueryHandlerAsync(req, res);
