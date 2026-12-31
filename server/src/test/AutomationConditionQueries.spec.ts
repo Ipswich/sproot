@@ -449,8 +449,11 @@ describe("Automation condition queries", function () {
   });
 
   describe("AutomationService evaluating an automation from the database", () => {
-    /** Years from the wall clock, so a lookback query that read the real time finds no readings. */
-    const evaluatedAt = new Date("2023-05-17T12:00:00Z");
+    /**
+     * Far enough from the wall clock that a lookback query that read the real time finds no readings,
+     * and recent enough that a retention job running during the tests keeps them.
+     */
+    const evaluatedAt = minutesBefore(now, 30 * 24 * 60);
 
     type AutomationOptions = {
       operator: ConditionOperator;
