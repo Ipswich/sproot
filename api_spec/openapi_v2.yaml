@@ -3718,13 +3718,17 @@ paths:
           required: true
           schema:
             type: string
-          description: "Start of time range (ISO 8601)"
+          description: >
+            Start of time range (ISO 8601). A date and time without an offset is in the server's time zone, and a
+            date alone is in UTC.
         - name: timeRange.end
           in: query
           required: true
           schema:
             type: string
-          description: "End of time range (ISO 8601)"
+          description: >
+            End of time range (ISO 8601). A date and time without an offset is in the server's time zone, and a
+            date alone is in UTC.
         - name: downsample
           in: query
           schema:
@@ -8965,13 +8969,17 @@ paths:
           required: true
           schema:
             type: string
-          description: "Start of time range (ISO 8601)"
+          description: >
+            Start of time range (ISO 8601). A date and time without an offset is in the server's time zone, and a
+            date alone is in UTC.
         - name: timeRange.end
           in: query
           required: true
           schema:
             type: string
-          description: "End of time range (ISO 8601)"
+          description: >
+            End of time range (ISO 8601). A date and time without an offset is in the server's time zone, and a
+            date alone is in UTC.
         - name: downsample
           in: query
           schema:
@@ -8998,7 +9006,9 @@ paths:
             type: array
             items:
               type: string
-          description: "Filter by reading type (metric name)"
+          description: >
+            Reading type (metric name) to return. A response holds one reading type, so a query that
+            matches more than one returns 400. Required for sensors that record several.
         - name: aggregates
           in: query
           style: form
@@ -9069,6 +9079,7 @@ paths:
                               example:
                                 - "timeRange.start is required and must be a string"
                                 - "downsample must be a valid, positive interval"
+                                - "readingTypes must select a single reading type"
         403:
           $ref: "#/components/responses/Forbidden"
         404:

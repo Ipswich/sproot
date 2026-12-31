@@ -157,6 +157,25 @@ describe("QueryTypes validation — sensor data", () => {
     }
   });
 
+  for (const [field, start, end, timestamp] of [
+    ["timeRange.start", "-000001-01-01T00:00:00Z", "2024-01-02", "2024-01-01"],
+    ["timeRange.end", "2024-01-01", "+010000-01-01T00:00:00Z", "2024-01-01"],
+    ["cursor", "2024-01-01", "2024-01-02", "+010000-01-01T00:00:00Z"],
+  ] as const) {
+    it(`should reject a ${field} outside the years 0 to 9999`, () => {
+      const result = validateSensorDataQueryRequest(
+        { id: 1 },
+        { timeRange: { start, end }, cursor: Buffer.from(timestamp).toString("base64") },
+      );
+
+      assert.isFalse(result.valid);
+      if (!result.valid) {
+        assert.lengthOf(result.errors, 1);
+        assert.include(result.errors[0], field);
+      }
+    });
+  }
+
   it("should reject invalid cursor (non-base64)", () => {
     const result = validateSensorDataQueryRequest(
       {},

@@ -252,6 +252,12 @@ function normalizeRequestShape(params: unknown, query: unknown): Record<string, 
   return req;
 }
 
+/** Whether the date is real and has a year of four digits, which PostgreSQL can always store. */
+function isUsableDate(date: Date): boolean {
+  const year = date.getUTCFullYear();
+  return year >= 0 && year <= 9999;
+}
+
 function validateTimeRange(
   timeRange: unknown,
 ): { valid: true } | { valid: false; errors: string[] } {
@@ -270,10 +276,10 @@ function validateTimeRange(
   const startDate = new Date(tr["start"]);
   const endDate = new Date(tr["end"]);
 
-  if (isNaN(startDate.getTime())) {
+  if (!isUsableDate(startDate)) {
     return { valid: false, errors: ["timeRange.start is not a valid ISO 8601 date"] };
   }
-  if (isNaN(endDate.getTime())) {
+  if (!isUsableDate(endDate)) {
     return { valid: false, errors: ["timeRange.end is not a valid ISO 8601 date"] };
   }
 
@@ -326,7 +332,7 @@ function validateCursor(cursor: unknown): { valid: true } | { valid: false; erro
   try {
     const decoded = Buffer.from(cursor, "base64").toString();
     const date = new Date(decoded);
-    if (isNaN(date.getTime())) {
+    if (!isUsableDate(date)) {
       return { valid: false, errors: ["cursor contains an invalid timestamp"] };
     }
   } catch {

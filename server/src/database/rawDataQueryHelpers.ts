@@ -52,6 +52,7 @@ export function buildSensorRawQuery(
   interval: string,
   whereRaw: Knex.Raw,
   limit: number,
+  percentile = 0.5,
 ) {
   const bucketExpr = knex.raw('time_bucket(?::interval, "logTime") AS bucket', [interval]);
 
@@ -68,7 +69,7 @@ export function buildSensorRawQuery(
       knex.raw("MIN(data) AS minimum_data"),
       knex.raw("MAX(data) AS maximum_data"),
       knex.raw("STDDEV_SAMP(data) AS stddev_data"),
-      knex.raw("approx_percentile(0.5, percentile_agg(data)) AS percentile_data"),
+      knex.raw("approx_percentile(?, percentile_agg(data)) AS percentile_data", [percentile]),
       knex.raw('first(data, "logTime" ORDER BY "logTime" ASC) AS first_data'),
       knex.raw('last(data, "logTime" ORDER BY "logTime" DESC) AS last_data'),
     )
@@ -83,6 +84,7 @@ export function buildOutputRawQuery(
   interval: string,
   whereRaw: Knex.Raw,
   limit: number,
+  percentile = 0.5,
 ) {
   const bucketExpr = knex.raw('time_bucket(?::interval, "logTime") AS bucket', [interval]);
 
@@ -98,7 +100,7 @@ export function buildOutputRawQuery(
       knex.raw("MIN(value) AS minimum_value"),
       knex.raw("MAX(value) AS maximum_value"),
       knex.raw("STDDEV_SAMP(value) AS stddev_value"),
-      knex.raw("approx_percentile(0.5, percentile_agg(value)) AS percentile_value"),
+      knex.raw("approx_percentile(?, percentile_agg(value)) AS percentile_value", [percentile]),
       knex.raw('first(value, "logTime" ORDER BY "logTime" ASC) AS first_value'),
       knex.raw('last(value, "logTime" ORDER BY "logTime" DESC) AS last_value'),
     )

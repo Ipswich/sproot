@@ -1,7 +1,12 @@
 import { SuccessResponse, ErrorResponse } from "@sproot/api/v2/Responses";
 import { Request, Response } from "express";
 import { DI_KEYS } from "../../../utils/DependencyInjectionConstants";
-import { SprootDB, InvalidCursorError, InvalidDownsampleError } from "../../../database/SprootDB";
+import {
+  SprootDB,
+  InvalidCursorError,
+  InvalidDownsampleError,
+  MultipleReadingTypesError,
+} from "../../../database/SprootDB";
 import { safeErrorMessage, GENERIC_ERROR_MESSAGE } from "../../../utils/errorSanitizer";
 import { ValidationResultType } from "@sproot/api/v2/QueryTypes";
 
@@ -74,7 +79,11 @@ export function createDataQueryHandler<
         ...response.locals["defaultProperties"],
       };
     } catch (error: unknown) {
-      if (error instanceof InvalidCursorError || error instanceof InvalidDownsampleError) {
+      if (
+        error instanceof InvalidCursorError ||
+        error instanceof InvalidDownsampleError ||
+        error instanceof MultipleReadingTypesError
+      ) {
         return {
           statusCode: 400,
           error: {

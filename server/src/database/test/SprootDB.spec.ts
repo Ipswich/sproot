@@ -1,4 +1,4 @@
-import { InvalidDownsampleError, SprootDB } from "../SprootDB";
+import { InvalidDownsampleError, MultipleReadingTypesError, SprootDB } from "../SprootDB";
 import {
   SensorDataQueryRequest,
   OutputDataQueryRequest,
@@ -595,14 +595,18 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
   });
 
   describe("unusable downsample", () => {
-    function createFailingKnexStub(queryCode: string | null, checkCode: string | null) {
+    function createFailingKnexStub(
+      queryCode: string | null,
+      checkCode: string | null,
+      rows: unknown[] = [],
+    ) {
       const queryError = Object.assign(new Error("query failed"), { code: queryCode });
       const raw = sinon.stub().callsFake((sql: string) => {
         return checkCode && sql.startsWith("SELECT time_bucket")
           ? Promise.reject(Object.assign(new Error("check failed"), { code: checkCode }))
           : createRaw(sql);
       });
-      const builder = createQueryBuilderStub([]);
+      const builder = createQueryBuilderStub(rows);
       if (queryCode) {
         builder["then"] = (
           onfulfilled: (value: unknown) => unknown,
@@ -640,12 +644,24 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
         });
       }
 
-      it(`${repository}: does not check the interval when the query succeeds`, async () => {
-        const { knex, raw } = createFailingKnexStub(null, null);
+      it(`${repository}: does not check the interval when the query returns rows`, async () => {
+        const { knex, raw } = createFailingKnexStub(null, null, [
+          { bucket: "2024-01-01T00:00:00.000Z", metric: "temperature" },
+        ]);
 
         await new SprootDB(knex)[repository].getDataAsync({ ...request, downsample: "15 minutes" });
 
         assert.isFalse(raw.calledWith(CHECK_SQL));
+      });
+
+      it(`${repository}: checks the interval when the query returns no rows`, async () => {
+        const { knex } = createFailingKnexStub(null, "22023");
+
+        const error = await captureErrorAsync(
+          new SprootDB(knex)[repository].getDataAsync({ ...request, downsample: "0 minutes" }),
+        );
+
+        assert.instanceOf(error, InvalidDownsampleError);
       });
 
       it(`${repository}: rethrows a value error that the interval did not cause`, async () => {
@@ -677,6 +693,29 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
         );
 
         assert.instanceOf(error, InvalidDownsampleError);
+      });
+    }
+  });
+
+  describe("several reading types", () => {
+    for (const downsample of ["5m", "15 minutes"]) {
+      it(`throws MultipleReadingTypesError for downsample "${downsample}"`, async () => {
+        const bucket = "2024-01-01T00:00:00.000Z";
+        const knex = createKnexStub([
+          { bucket, sensor_id: 1, metric: "temperature" },
+          { bucket, sensor_id: 1, metric: "humidity" },
+        ]);
+
+        const error = await new SprootDB(knex).sensors
+          .getDataAsync({
+            id: 1,
+            timeRange: { start: bucket, end: "2024-01-01T01:00:00.000Z" },
+            downsample,
+            limit: 1,
+          })
+          .catch((reason: unknown) => reason);
+
+        assert.instanceOf(error, MultipleReadingTypesError);
       });
     }
   });

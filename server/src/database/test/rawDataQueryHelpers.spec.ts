@@ -75,7 +75,13 @@ describe("raw query builders", () => {
 
       assert.include(sql, 'time_bucket(?::interval, "logTime") AS bucket');
       assert.notInclude(sql, "SELECT 1");
-      assert.deepEqual(bindings, [interval, 11]);
+      assert.deepEqual(bindings, [interval, 0.5, 11]);
+    });
+
+    it(`${name} uses the requested percentile`, () => {
+      const query = buildQuery(connection, "15 minutes", connection.raw("1=1"), 10, 0.95);
+
+      assert.deepEqual(query.toSQL().bindings, ["15 minutes", 0.95, 11]);
     });
   }
 });

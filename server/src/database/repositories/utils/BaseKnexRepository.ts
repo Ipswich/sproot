@@ -188,7 +188,8 @@ export abstract class BaseKnexRepository {
     readingTypes: string[] | undefined,
   ) {
     const cursor = this.parseCursor(request.cursor);
-    const { start, end } = request.timeRange;
+    const start = new Date(request.timeRange.start);
+    const end = new Date(request.timeRange.end);
     const id = request.id;
 
     const timeFilter = cursor
@@ -214,7 +215,8 @@ export abstract class BaseKnexRepository {
     readingTypes: string[] | undefined,
   ) {
     const cursor = this.parseCursor(request.cursor);
-    const { start, end } = request.timeRange;
+    const start = new Date(request.timeRange.start);
+    const end = new Date(request.timeRange.end);
     const id = request.id;
 
     const timeFilter = cursor
@@ -264,6 +266,7 @@ export abstract class BaseKnexRepository {
       .limit(limit + 1);
 
     const rows = (await query) as Array<Record<string, unknown>>;
+    this.assertSingleReadingType(rows);
     const hasMoreRows = rows.length > limit;
     const truncated = hasMoreRows ? rows.slice(0, limit) : rows;
 
@@ -334,9 +337,16 @@ export abstract class BaseKnexRepository {
   ): Promise<SensorDataQueryResponse> {
     const limit = Math.min(request.limit ?? DEFAULT_LIMIT, MAX_LIMIT);
     const whereRaw = this.buildRawFilters(request, "sensor_id", request.readingTypes);
-    const query = buildSensorRawQuery(this.connection, interval, whereRaw, limit);
+    const query = buildSensorRawQuery(
+      this.connection,
+      interval,
+      whereRaw,
+      limit,
+      request.percentile,
+    );
 
     const rows = await this.runDownsampledQueryAsync(query, interval);
+    this.assertSingleReadingType(rows);
     const hasMoreRows = rows.length > limit;
     const truncated = hasMoreRows ? rows.slice(0, limit) : rows;
 
@@ -360,7 +370,13 @@ export abstract class BaseKnexRepository {
   ): Promise<OutputDataQueryResponse> {
     const limit = Math.min(request.limit ?? DEFAULT_LIMIT, MAX_LIMIT);
     const whereRaw = this.buildRawFilters(request, "output_id", undefined);
-    const query = buildOutputRawQuery(this.connection, interval, whereRaw, limit);
+    const query = buildOutputRawQuery(
+      this.connection,
+      interval,
+      whereRaw,
+      limit,
+      request.percentile,
+    );
 
     const rows = await this.runDownsampledQueryAsync(query, interval);
     const hasMoreRows = rows.length > limit;
@@ -380,19 +396,39 @@ export abstract class BaseKnexRepository {
     );
   }
 
-  /** Runs the query, and throws `InvalidDownsampleError` when it failed because of the interval. */
+  /** A response holds one reading type, so rows of several cannot be returned or paged through. */
+  private assertSingleReadingType(rows: Array<Record<string, unknown>>): void {
+    if (rows.some((row) => row["metric"] !== rows[0]!["metric"])) {
+      throw new MultipleReadingTypesError("readingTypes must select a single reading type");
+    }
+  }
+
+  /**
+   * Runs the query, and throws `InvalidDownsampleError` when the interval is unusable. PostgreSQL
+   * does not evaluate the interval when no rows match, so an empty result is checked separately.
+   */
   protected async runDownsampledQueryAsync(
     query: PromiseLike<unknown>,
     interval: string,
   ): Promise<Array<Record<string, unknown>>> {
+    let rows: Array<Record<string, unknown>> = [];
+    let queryError: unknown;
     try {
-      return (await query) as Array<Record<string, unknown>>;
+      rows = (await query) as Array<Record<string, unknown>>;
     } catch (error) {
-      if (isUnusableValueError(error) && !(await this.isUsableBucketWidthAsync(interval))) {
-        throw new InvalidDownsampleError("downsample must be a valid, positive interval");
+      if (!isUnusableValueError(error)) {
+        throw error;
       }
-      throw error;
+      queryError = error;
     }
+
+    if (rows.length === 0 && !(await this.isUsableBucketWidthAsync(interval))) {
+      throw new InvalidDownsampleError("downsample must be a valid, positive interval");
+    }
+    if (queryError) {
+      throw queryError;
+    }
+    return rows;
   }
 
   private async isUsableBucketWidthAsync(interval: string): Promise<boolean> {
@@ -870,6 +906,12 @@ COMMIT;`,
 }
 
 export class InvalidDownsampleError extends Error {
+  constructor(message: string) {
+    super(message);
+  }
+}
+
+export class MultipleReadingTypesError extends Error {
   constructor(message: string) {
     super(message);
   }
