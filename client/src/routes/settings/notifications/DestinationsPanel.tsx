@@ -15,7 +15,7 @@ import {
 } from "@mantine/core";
 import { IconPencil, IconPlus, IconSend } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { INotificationDestination } from "@sproot/common/notifications/INotificationDestination";
+import type { NotificationDestination } from "@sproot/common/api/v2/Schemas";
 import ConfirmDeleteButton from "../../../components/ConfirmDeleteButton";
 import {
   deleteNotificationDestinationAsync,
@@ -35,7 +35,7 @@ export default function DestinationsPanel({
   const queryClient = useQueryClient();
   const [modal, setModal] = useState<{
     opened: boolean;
-    destination?: INotificationDestination;
+    destination?: NotificationDestination;
   }>({ opened: false });
   const [testResults, setTestResults] = useState<
     Record<number, { ok: boolean; message: string }>

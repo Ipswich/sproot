@@ -142,12 +142,12 @@ describe("NotificationActionHandlers.ts tests", () => {
       } as unknown as Response;
       const sprootDB = createStubSprootDB();
       sprootDB.automations.actions.notification.getAllAsync.resolves([
-        {
+        notificationAction({
           id: 1,
           automationId: 1,
           subject: "Test Subject",
           content: "Test Content",
-        } as SDBNotificationAction,
+        }),
       ]);
 
       const mockRequest = {
@@ -168,12 +168,12 @@ describe("NotificationActionHandlers.ts tests", () => {
       assert.equal(success.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
       assert.equal(success.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
       assert.deepEqual(success.content?.data, [
-        {
+        notificationAction({
           id: 1,
           automationId: 1,
           subject: "Test Subject",
           content: "Test Content",
-        },
+        }),
       ]);
     });
 
@@ -188,12 +188,12 @@ describe("NotificationActionHandlers.ts tests", () => {
       } as unknown as Response;
       const sprootDB = createStubSprootDB();
       sprootDB.automations.actions.notification.getAsync.resolves([
-        {
+        notificationAction({
           id: 1,
           automationId: 1,
           subject: "Test Subject",
           content: "Test Content",
-        } as SDBNotificationAction,
+        }),
       ]);
 
       const mockRequest = {
@@ -216,12 +216,12 @@ describe("NotificationActionHandlers.ts tests", () => {
       assert.equal(success.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
       assert.equal(success.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
       assert.deepEqual(success.content?.data, [
-        {
+        notificationAction({
           id: 1,
           automationId: 1,
           subject: "Test Subject",
           content: "Test Content",
-        },
+        }),
       ]);
     });
 
@@ -273,12 +273,12 @@ describe("NotificationActionHandlers.ts tests", () => {
       } as unknown as Response;
       const sprootDB = createStubSprootDB();
       sprootDB.automations.actions.notification.getNotificationActionByIdAsync.resolves([
-        {
+        notificationAction({
           id: 1,
           automationId: 1,
           subject: "Test Subject",
           content: "Test Content",
-        } as SDBNotificationAction,
+        }),
       ]);
 
       const mockRequest = {
@@ -298,12 +298,15 @@ describe("NotificationActionHandlers.ts tests", () => {
       assert.equal(success.statusCode, 200);
       assert.equal(success.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
       assert.equal(success.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
-      assert.deepEqual(success.content?.data, {
-        id: 1,
-        automationId: 1,
-        subject: "Test Subject",
-        content: "Test Content",
-      });
+      assert.deepEqual(
+        success.content?.data,
+        notificationAction({
+          id: 1,
+          automationId: 1,
+          subject: "Test Subject",
+          content: "Test Content",
+        }),
+      );
     });
 
     it("should return a 400 and details for the invalid request", async () => {
@@ -431,12 +434,12 @@ describe("NotificationActionHandlers.ts tests", () => {
       sprootDB.automations.getAllAsync.resolves([]);
       sprootDB.automations.actions.notification.addAsync.resolves(1);
       sprootDB.automations.actions.notification.getNotificationActionByIdAsync.resolves([
-        {
+        notificationAction({
           id: 1,
           automationId: 1,
           subject: "Test Subject",
           content: "Test Content",
-        } as SDBNotificationAction,
+        }),
       ]);
 
       const mockRequest = {
@@ -461,12 +464,15 @@ describe("NotificationActionHandlers.ts tests", () => {
       assert.equal(success.statusCode, 201);
       assert.equal(success.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
       assert.equal(success.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
-      assert.deepEqual(success.content?.data, {
-        id: 1,
-        automationId: 1,
-        subject: "Test Subject",
-        content: "Test Content",
-      });
+      assert.deepEqual(
+        success.content?.data,
+        notificationAction({
+          id: 1,
+          automationId: 1,
+          subject: "Test Subject",
+          content: "Test Content",
+        }),
+      );
     });
 
     it("should return a 400 and details for the invalid request", async () => {
@@ -774,6 +780,8 @@ describe("NotificationActionHandlers.ts tests", () => {
                   oneOf: [],
                 },
               },
+              conditionsMet: true,
+              episode: { id: 12, triggeredAt: "2026-12-19T23:32:00.000Z", unknownSince: null },
             },
           ],
         }),
@@ -815,6 +823,8 @@ describe("NotificationActionHandlers.ts tests", () => {
                 oneOf: [],
               },
             },
+            conditionsMet: true,
+            episode: { id: 12, triggeredAt: "2026-12-19T23:32:00.000Z", unknownSince: null },
           },
         ],
       });

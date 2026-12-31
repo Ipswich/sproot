@@ -2,7 +2,7 @@ import { assert } from "chai";
 import sinon from "sinon";
 import { Request, Response } from "express";
 import { ErrorResponse, SuccessResponse } from "@sproot/common/api/v2/Responses";
-import { INotificationDeliveryStatus } from "@sproot/common/notifications/INotificationDestination";
+import { NotificationStatus } from "@sproot/common/api/v2/Schemas";
 import { AppriseClient } from "../../../../notifications/AppriseClient";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
 import { getAsync } from "../handlers/NotificationStatusHandlers";
@@ -38,7 +38,7 @@ describe("NotificationStatusHandlers.ts", function () {
   it("reports delivery as disabled when Apprise is not configured", async function () {
     const { req, res } = createRequest(undefined);
 
-    const response = (await getAsync(req, res)) as SuccessResponse<INotificationDeliveryStatus>;
+    const response = (await getAsync(req, res)) as SuccessResponse<NotificationStatus>;
 
     assert.equal(response.statusCode, 200);
     assert.deepEqual(response.content!.data, {
@@ -55,7 +55,7 @@ describe("NotificationStatusHandlers.ts", function () {
       } as unknown as AppriseClient;
       const { req, res } = createRequest(client);
 
-      const response = (await getAsync(req, res)) as SuccessResponse<INotificationDeliveryStatus>;
+      const response = (await getAsync(req, res)) as SuccessResponse<NotificationStatus>;
 
       assert.deepEqual(response.content!.data, { enabled: true, reachable, recentFailures: [] });
     });
@@ -69,7 +69,7 @@ describe("NotificationStatusHandlers.ts", function () {
     const { req, res } = createRequest(undefined, summary);
     const before = Date.now();
 
-    const response = (await getAsync(req, res)) as SuccessResponse<INotificationDeliveryStatus>;
+    const response = (await getAsync(req, res)) as SuccessResponse<NotificationStatus>;
 
     assert.deepEqual(response.content!.data.recentFailures, [
       {

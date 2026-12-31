@@ -1,39 +1,37 @@
-import { IActiveNotificationsResponse } from "@sproot/common/automation/IActiveNotificationResponse";
-import { SDBNotificationAction } from "@sproot/common/database/SDBNotificationAction";
 import type {
-  INotificationDeliveryStatus,
-  INotificationDestination,
-} from "@sproot/common/notifications/INotificationDestination";
-import type {
-  INotificationDelivery,
+  ActiveNotifications,
+  NotificationAction,
+  NotificationActionCreate,
+  NotificationActionUpdate,
+  NotificationDelivery,
   NotificationDeliveryStatus,
-} from "@sproot/common/notifications/NotificationDelivery";
-import type { INotificationPlaceholder } from "@sproot/common/notifications/NotificationPlaceholder";
-import type { NotificationSeverity } from "@sproot/common/notifications/NotificationSeverity";
+  NotificationDestination,
+  NotificationDestinationCreate,
+  NotificationDestinationUpdate,
+  NotificationMissingPlaceholders,
+  NotificationPlaceholder,
+  NotificationPreview,
+  NotificationPreviewInput,
+  NotificationStatus,
+} from "@sproot/common/api/v2/Schemas";
 import { requestAsync } from "./api";
-
-export type NotificationActionSettings = Omit<
-  SDBNotificationAction,
-  "id" | "automationId"
->;
 
 export async function addNotificationActionAsync(
   automationId: number,
-  settings: Partial<NotificationActionSettings> &
-    Pick<NotificationActionSettings, "subject" | "content">,
-): Promise<SDBNotificationAction> {
+  settings: Omit<NotificationActionCreate, "automationId">,
+): Promise<NotificationAction> {
   return requestAsync(
     "POST",
     "/notification-actions",
     "Failed to add the notification action.",
-    { automationId, ...settings },
+    { automationId, ...settings } satisfies NotificationActionCreate,
   );
 }
 
 export async function updateNotificationActionAsync(
   id: number,
-  changes: Partial<NotificationActionSettings>,
-): Promise<SDBNotificationAction> {
+  changes: NotificationActionUpdate,
+): Promise<NotificationAction> {
   return requestAsync(
     "PATCH",
     `/notification-actions/${id}`,
@@ -42,17 +40,9 @@ export async function updateNotificationActionAsync(
   );
 }
 
-export type NotificationPreviewKind =
-  "triggered" | "renotify" | "resolved" | "data_unavailable" | "data_restored";
-
-export async function renderNotificationPreviewAsync(request: {
-  automationId: number;
-  notificationActionId?: number;
-  subject: string;
-  content: string;
-  resolveContent: string | null;
-  kind: NotificationPreviewKind;
-}): Promise<{ title: string; body: string; missingPlaceholders: string[] }> {
+export async function renderNotificationPreviewAsync(
+  request: NotificationPreviewInput,
+): Promise<NotificationPreview> {
   return requestAsync(
     "POST",
     "/notification-actions/render",
@@ -63,7 +53,7 @@ export async function renderNotificationPreviewAsync(request: {
 
 export async function getNotificationPlaceholdersAsync(
   automationId: number,
-): Promise<INotificationPlaceholder[]> {
+): Promise<NotificationPlaceholder[]> {
   return requestAsync(
     "GET",
     `/notification-actions/placeholders?automationId=${automationId}`,
@@ -74,7 +64,7 @@ export async function getNotificationPlaceholdersAsync(
 /** The placeholders in each of an automation's notification actions that refer to deleted items. */
 export async function getMissingNotificationPlaceholdersAsync(
   automationId: number,
-): Promise<{ notificationActionId: number; missingPlaceholders: string[] }[]> {
+): Promise<NotificationMissingPlaceholders[]> {
   return requestAsync(
     "GET",
     `/notification-actions/missing-placeholders?automationId=${automationId}`,
@@ -82,17 +72,8 @@ export async function getMissingNotificationPlaceholdersAsync(
   );
 }
 
-export type NewNotificationDestination = {
-  name: string;
-  appriseUrl: string;
-  minSeverity: NotificationSeverity;
-  maxPerHour: number;
-  maxBodyLength: number | null;
-  enabled: boolean;
-};
-
 export async function getNotificationDestinationsAsync(): Promise<
-  INotificationDestination[]
+  NotificationDestination[]
 > {
   return requestAsync(
     "GET",
@@ -102,8 +83,8 @@ export async function getNotificationDestinationsAsync(): Promise<
 }
 
 export async function addNotificationDestinationAsync(
-  destination: NewNotificationDestination,
-): Promise<INotificationDestination> {
+  destination: NotificationDestinationCreate,
+): Promise<NotificationDestination> {
   return requestAsync(
     "POST",
     "/notification-destinations",
@@ -114,8 +95,8 @@ export async function addNotificationDestinationAsync(
 
 export async function updateNotificationDestinationAsync(
   id: number,
-  changes: Partial<NewNotificationDestination>,
-): Promise<INotificationDestination> {
+  changes: NotificationDestinationUpdate,
+): Promise<NotificationDestination> {
   return requestAsync(
     "PATCH",
     `/notification-destinations/${id}`,
@@ -144,7 +125,7 @@ export async function testNotificationDestinationAsync(
   );
 }
 
-export async function getNotificationStatusAsync(): Promise<INotificationDeliveryStatus> {
+export async function getNotificationStatusAsync(): Promise<NotificationStatus> {
   return requestAsync(
     "GET",
     "/notification-status",
@@ -156,7 +137,7 @@ export async function getNotificationDeliveriesAsync(query: {
   notificationDestinationId?: number;
   status?: NotificationDeliveryStatus;
   limit?: number;
-}): Promise<INotificationDelivery[]> {
+}): Promise<NotificationDelivery[]> {
   const parameters = new URLSearchParams();
   for (const [key, value] of Object.entries(query)) {
     if (value !== undefined) {
@@ -178,7 +159,7 @@ export async function deleteNotificationActionAsync(id: number): Promise<void> {
   );
 }
 
-export async function getActiveNotificationsAsync(): Promise<IActiveNotificationsResponse> {
+export async function getActiveNotificationsAsync(): Promise<ActiveNotifications> {
   return requestAsync(
     "GET",
     "/notification-actions/active",

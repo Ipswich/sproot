@@ -1542,6 +1542,62 @@ describe("API Tests", function () {
       assert.isAtLeast(Date.parse(evaluation.observedAt), evaluatedAt.getTime());
     });
 
+    it("describes every kind of condition, in the app and in the episode", async () => {
+      const automationResponse = await request(server)
+        .post("/api/v2/automations")
+        .send({ name: "Every Condition", operator: "and" })
+        .expect(201);
+      automationId = automationResponse.body.content.data.id as number;
+      const conditions = {
+        sensor: {
+          sensorId: 1,
+          readingType: "temperature",
+          operator: "greater",
+          comparisonValue: 0,
+        },
+        output: { outputId: 1, operator: "greaterOrEqual", comparisonValue: 0 },
+        time: { startTime: "08:00", endTime: "20:00" },
+        weekday: { weekdays: 127 },
+        month: { months: 4095 },
+        "date-range": { startMonth: 1, startDate: 1, endMonth: 12, endDate: 31 },
+      };
+      for (const [type, condition] of Object.entries(conditions)) {
+        await request(server)
+          .post(`/api/v2/automations/${automationId}/conditions/${type}`)
+          .send({ groupType: "anyOf", ...condition })
+          .expect(201);
+      }
+      const actionResponse = await request(server)
+        .post("/api/v2/notification-actions")
+        .send({ automationId, subject: "Every condition", content: "Every condition" })
+        .expect(201);
+      const actionId = actionResponse.body.content.data.id as number;
+      await (app.get(DI_KEYS.AutomationService) as AutomationService).evaluateAllAutomationsAsync(
+        new Date(),
+      );
+      await (
+        app.get(DI_KEYS.NotificationEpisodeTracker) as NotificationEpisodeTracker
+      ).whenIdleAsync();
+
+      const activeResponse = await request(server)
+        .get("/api/v2/notification-actions/active")
+        .expect(200);
+      const episodeResponse = await request(server)
+        .get(`/api/v2/notification-episodes?notificationActionId=${actionId}`)
+        .expect(200);
+
+      const active = activeResponse.body.content.data.notifications.find(
+        (candidate: { notificationId: number }) => candidate.notificationId === actionId,
+      );
+      const [episode] = episodeResponse.body.content.data;
+      for (const { anyOf } of [active.payload.conditions, episode.triggerConditions]) {
+        assert.sameMembers(
+          anyOf.map((evaluation: { condition: { kind: string } }) => evaluation.condition.kind),
+          ["sensor", "output", "time", "weekday", "month", "dateRange"],
+        );
+      }
+    });
+
     it("opens an episode when the automation triggers and resolves it when it clears", async () => {
       const automationResponse = await request(server)
         .post("/api/v2/automations")

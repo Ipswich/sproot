@@ -21,14 +21,15 @@ import {
 import { useDebouncedValue } from "@mantine/hooks";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { SDBNotificationAction } from "@sproot/common/database/SDBNotificationAction";
-import { NotificationSeverity } from "@sproot/common/notifications/NotificationSeverity";
+import type {
+  NotificationAction,
+  NotificationPreviewKind,
+  NotificationSeverity,
+} from "@sproot/common/api/v2/Schemas";
 import {
   addNotificationActionAsync,
   getNotificationDestinationsAsync,
   getNotificationStatusAsync,
-  NotificationActionSettings,
-  NotificationPreviewKind,
   renderNotificationPreviewAsync,
   updateNotificationActionAsync,
 } from "../../../requests/notifications";
@@ -36,6 +37,11 @@ import { SEVERITY_OPTIONS } from "../../settings/notifications/severity";
 import DurationSecondsInput from "./DurationSecondsInput";
 import PlaceholderPicker from "./PlaceholderPicker";
 import { MissingPlaceholdersAlert } from "./MissingPlaceholders";
+
+type NotificationActionSettings = Omit<
+  NotificationAction,
+  "id" | "automationId"
+>;
 
 type TemplateField = "subject" | "content" | "resolveContent";
 
@@ -53,7 +59,7 @@ const DEFAULTS: NotificationActionSettings = {
 };
 
 function settingsOf(
-  action: SDBNotificationAction | undefined,
+  action: NotificationAction | undefined,
 ): NotificationActionSettings {
   if (action == null) {
     return DEFAULTS;
@@ -65,7 +71,7 @@ function settingsOf(
 export interface NotificationActionFormProps {
   automationId: number;
   /** The action to edit; a new one is added when omitted. */
-  action?: SDBNotificationAction;
+  action?: NotificationAction;
   onSaved: () => void;
   onCancel?: () => void;
 }

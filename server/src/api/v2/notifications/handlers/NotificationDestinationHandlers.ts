@@ -1,8 +1,8 @@
 import { Request, Response } from "express";
 import { ErrorResponse, SuccessResponse } from "@sproot/common/api/v2/Responses";
+import { NotificationDestination, NotificationTestResult } from "@sproot/common/api/v2/Schemas";
 import { SDBNotificationDestination } from "@sproot/common/database/SDBNotificationDestination";
-import { INotificationDestination } from "@sproot/common/notifications/INotificationDestination";
-import { maskAppriseUrl, validateAppriseUrl } from "@sproot/common/notifications/AppriseUrl";
+import { validateAppriseUrl } from "@sproot/common/notifications/AppriseUrl";
 import {
   isNotificationSeverity,
   NOTIFICATION_SEVERITY_VALUES,
@@ -14,36 +14,21 @@ import { AppriseClient } from "../../../../notifications/AppriseClient";
 import { SlidingWindowRateLimiter } from "../../../../notifications/SlidingWindowRateLimiter";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
 import { badRequest, error, notFound, serviceUnavailable, success } from "../../ResponseHelpers";
+import { toNotificationDestinationResponse } from "../toNotificationDestinationResponse";
 
 export const NAME_MAX_LENGTH = 64;
 export const MAX_PER_HOUR_RANGE = { min: 1, max: 1000 } as const;
 export const MAX_BODY_LENGTH_RANGE = { min: 32, max: 10000 } as const;
 export const DEFAULT_MAX_PER_HOUR = 20;
 
-export function toApiDestination(
-  destination: SDBNotificationDestination,
-): INotificationDestination {
-  return {
-    id: destination.id,
-    name: destination.name,
-    scheme: destination.scheme,
-    maskedUrl: maskAppriseUrl(destination.scheme),
-    minSeverity: destination.minSeverity,
-    maxPerHour: destination.maxPerHour,
-    maxBodyLength: destination.maxBodyLength,
-    enabled: destination.enabled,
-    status: destination.appriseUrl == null ? "needs_reentry" : "ok",
-  };
-}
-
 export async function getAllAsync(
   req: Request,
   res: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<NotificationDestination[]> | ErrorResponse> {
   const sprootDB: ISprootDB = req.app.get(DI_KEYS.SprootDB);
   try {
     const destinations = await sprootDB.notificationDestinations.getAllAsync();
-    return success(res, 200, destinations.map(toApiDestination));
+    return success(res, 200, destinations.map(toNotificationDestinationResponse));
   } catch (err) {
     return serviceUnavailable(req, res, "Failed to retrieve notification destinations", err);
   }
@@ -52,7 +37,7 @@ export async function getAllAsync(
 export async function getByIdAsync(
   req: Request,
   res: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<NotificationDestination> | ErrorResponse> {
   const sprootDB: ISprootDB = req.app.get(DI_KEYS.SprootDB);
   const id = parseDestinationId(req);
   if (id == null) {
@@ -63,7 +48,7 @@ export async function getByIdAsync(
     if (destination == null) {
       return notFound(req, res, `Notification destination with Id ${id} not found.`);
     }
-    return success(res, 200, toApiDestination(destination));
+    return success(res, 200, toNotificationDestinationResponse(destination));
   } catch (err) {
     return serviceUnavailable(req, res, "Failed to retrieve notification destination", err);
   }
@@ -72,7 +57,7 @@ export async function getByIdAsync(
 export async function addAsync(
   req: Request,
   res: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<NotificationDestination> | ErrorResponse> {
   const sprootDB: ISprootDB = req.app.get(DI_KEYS.SprootDB);
   const body = asRecord(req.body);
   const errors: string[] = [];
@@ -109,7 +94,7 @@ export async function addAsync(
       enabled: enabled!,
     };
     const id = await sprootDB.notificationDestinations.addAsync(values);
-    return success(res, 201, toApiDestination({ id, ...values }));
+    return success(res, 201, toNotificationDestinationResponse({ id, ...values }));
   } catch (err) {
     return serviceUnavailable(req, res, "Failed to add notification destination", err);
   }
@@ -118,7 +103,7 @@ export async function addAsync(
 export async function updateAsync(
   req: Request,
   res: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<NotificationDestination> | ErrorResponse> {
   const sprootDB: ISprootDB = req.app.get(DI_KEYS.SprootDB);
   const id = parseDestinationId(req);
   if (id == null) {
@@ -172,7 +157,7 @@ export async function updateAsync(
     return success(
       res,
       200,
-      toApiDestination({
+      toNotificationDestinationResponse({
         ...existing,
         ...otherChanges,
         appriseUrl: appriseUrl ?? existing.appriseUrl,
@@ -186,7 +171,7 @@ export async function updateAsync(
 export async function deleteAsync(
   req: Request,
   res: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<string> | ErrorResponse> {
   const sprootDB: ISprootDB = req.app.get(DI_KEYS.SprootDB);
   const id = parseDestinationId(req);
   if (id == null) {
@@ -207,7 +192,7 @@ export async function deleteAsync(
 export async function testAsync(
   req: Request,
   res: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<NotificationTestResult> | ErrorResponse> {
   const sprootDB: ISprootDB = req.app.get(DI_KEYS.SprootDB);
   const appriseClient: AppriseClient | null = req.app.get(DI_KEYS.AppriseClient) ?? null;
   const limiter: SlidingWindowRateLimiter = req.app.get(DI_KEYS.NotificationTestSendLimiter);

@@ -1,29 +1,14 @@
 import { Request, Response } from "express";
 import { ErrorResponse, SuccessResponse } from "@sproot/common/api/v2/Responses";
-import { SDBNotificationEpisode } from "@sproot/common/database/SDBNotificationEpisode";
-import { INotificationEpisode } from "@sproot/common/notifications/NotificationEpisode";
+import { NotificationEpisode } from "@sproot/common/api/v2/Schemas";
 import { ISprootDB } from "../../../../database/ISprootDB";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
 import { badRequest, serviceUnavailable, success } from "../../ResponseHelpers";
+import { toNotificationEpisodeResponse } from "../toNotificationEpisodeResponse";
 import type { NotificationEpisodeQuery } from "../../../../database/repositories/notifications/INotificationEpisodesRepository";
 
 const DEFAULT_LIMIT = 100;
 const MAX_LIMIT = 500;
-
-export function toApiEpisode(episode: SDBNotificationEpisode): INotificationEpisode {
-  return {
-    id: episode.id,
-    notificationActionId: episode.notificationActionId,
-    triggeredAt: episode.triggeredAt.toISOString(),
-    triggerConditions: episode.triggerConditions,
-    notifiedAt: episode.notifiedAt?.toISOString() ?? null,
-    lastNotifiedAt: episode.lastNotifiedAt?.toISOString() ?? null,
-    resolvedAt: episode.resolvedAt?.toISOString() ?? null,
-    resolveConditions: episode.resolveConditions,
-    endReason: episode.endReason,
-    unknownSince: episode.unknownSince?.toISOString() ?? null,
-  };
-}
 
 /** Request validation, when enabled, has already converted the values to numbers and booleans. */
 function parseQuery(query: Request["query"]): {
@@ -70,7 +55,7 @@ function parseQuery(query: Request["query"]): {
 export async function getAsync(
   request: Request,
   response: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<NotificationEpisode[]> | ErrorResponse> {
   const { query, errors } = parseQuery(request.query);
   if (errors.length > 0) {
     return badRequest(request, response, errors);
@@ -79,7 +64,7 @@ export async function getAsync(
   const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
   try {
     const episodes = await sprootDB.notificationEpisodes.getAsync(query);
-    return success(response, 200, episodes.map(toApiEpisode));
+    return success(response, 200, episodes.map(toNotificationEpisodeResponse));
   } catch (error) {
     return serviceUnavailable(request, response, "Failed to retrieve notification episodes", error);
   }

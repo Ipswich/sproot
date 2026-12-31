@@ -3,7 +3,7 @@ import sinon from "sinon";
 import { Request, Response } from "express";
 import { ErrorResponse, SuccessResponse } from "@sproot/common/api/v2/Responses";
 import { SDBNotificationDestination } from "@sproot/common/database/SDBNotificationDestination";
-import { INotificationDestination } from "@sproot/common/notifications/INotificationDestination";
+import { NotificationDestination } from "@sproot/common/api/v2/Schemas";
 import { ISprootDB } from "../../../../database/ISprootDB";
 import type { INotificationDestinationsRepository } from "../../../../database/repositories/notifications/INotificationDestinationsRepository";
 import { DeepStubbed } from "../../../../test/stubs";
@@ -16,7 +16,6 @@ import {
   getAllAsync,
   getByIdAsync,
   testAsync,
-  toApiDestination,
   updateAsync,
 } from "../handlers/NotificationDestinationHandlers";
 
@@ -84,28 +83,6 @@ function detailsOf(response: SuccessResponse | ErrorResponse): string[] {
 }
 
 describe("NotificationDestinationHandlers.ts", function () {
-  describe("toApiDestination", function () {
-    it("masks the URL and reports ok when it was decrypted", function () {
-      const result = toApiDestination(destination);
-      assert.deepEqual(result, {
-        id: 1,
-        name: "Phone",
-        scheme: "pover",
-        maskedUrl: "pover://•••",
-        minSeverity: "info",
-        maxPerHour: 20,
-        maxBodyLength: null,
-        enabled: true,
-        status: "ok",
-      });
-      assert.notProperty(result, "appriseUrl");
-    });
-
-    it("reports needs_reentry when the URL could not be decrypted", function () {
-      assert.equal(toApiDestination({ ...destination, appriseUrl: null }).status, "needs_reentry");
-    });
-  });
-
   describe("getAllAsync", function () {
     it("returns 200 and masked destinations", async function () {
       const repository = createRepository();
@@ -115,7 +92,7 @@ describe("NotificationDestinationHandlers.ts", function () {
       const response = await getAllAsync(req, res);
 
       assert.equal(response.statusCode, 200);
-      const data = dataOf<INotificationDestination[]>(response);
+      const data = dataOf<NotificationDestination[]>(response);
       assert.lengthOf(data, 1);
       assert.equal(data[0]!.maskedUrl, "pover://•••");
       assert.notInclude(JSON.stringify(response), "token");
@@ -145,7 +122,7 @@ describe("NotificationDestinationHandlers.ts", function () {
       const response = await getByIdAsync(req, res);
 
       assert.equal(response.statusCode, 200);
-      assert.equal(dataOf<INotificationDestination>(response).id, 1);
+      assert.equal(dataOf<NotificationDestination>(response).id, 1);
       assert.isTrue(repository.getByIdAsync.calledOnceWith(1));
     });
 
@@ -210,7 +187,7 @@ describe("NotificationDestinationHandlers.ts", function () {
         maxBodyLength: null,
         enabled: true,
       });
-      const data = dataOf<INotificationDestination>(response);
+      const data = dataOf<NotificationDestination>(response);
       assert.equal(data.id, 7);
       assert.equal(data.maskedUrl, "pover://•••");
       assert.notInclude(JSON.stringify(response), "token");
@@ -311,7 +288,7 @@ describe("NotificationDestinationHandlers.ts", function () {
         1,
         { name: "Renamed", maxBodyLength: null, enabled: false },
       ]);
-      const data = dataOf<INotificationDestination>(response);
+      const data = dataOf<NotificationDestination>(response);
       assert.equal(data.name, "Renamed");
       assert.isFalse(data.enabled);
       assert.equal(data.status, "ok");
@@ -336,7 +313,7 @@ describe("NotificationDestinationHandlers.ts", function () {
         minSeverity: "warning",
         maxPerHour: 3,
       });
-      const data = dataOf<INotificationDestination>(response);
+      const data = dataOf<NotificationDestination>(response);
       assert.equal(data.maskedUrl, "ntfys://•••");
       assert.equal(data.status, "ok");
     });
