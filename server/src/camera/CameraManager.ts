@@ -252,14 +252,16 @@ class CameraManager {
     };
   }
 
+  /** Settings that are left out keep their values. Resolves to null when the camera does not exist. */
   async updateCameraSettingsAsync(
-    newSettings: SDBCameraSettings,
+    changes: Partial<SDBCameraSettings> & Pick<SDBCameraSettings, "id">,
   ): Promise<SDBCameraSettings | null> {
-    const existingSettings = await this.#cameraRepository.getByIdAsync(newSettings.id);
+    const existingSettings = await this.#cameraRepository.getByIdAsync(changes.id);
     if (!existingSettings) {
       return null;
     }
 
+    const newSettings = { ...existingSettings, ...changes };
     await this.#cameraRepository.updateAsync(newSettings);
     await this.#eventBus.publishAsync(new CameraSettingsModifiedEvent({}));
     return newSettings;

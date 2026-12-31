@@ -32,7 +32,7 @@ import SystemSettings from "./routes/settings/system/SystemSettings";
 import UserSettings from "./routes/settings/users/UserSettings";
 import Login from "./routes/login/Login";
 import NotificationSettings from "./routes/settings/notifications/NotificationSettings";
-import { SDBCameraSettings } from "@sproot/common/database/SDBCameraSettings";
+import type { CameraSettings } from "@sproot/common/api/v2/Schemas";
 import { startTelemetryIfEnabledAsync } from "./telemetry/TelemetryConfig";
 
 // Before the router is created, because it starts the route loaders' requests straight away.
@@ -46,7 +46,7 @@ const liveViewLoader = async () => {
   if (enabledCameras.length === 0) {
     return redirect("/sensor-data/temperature");
   }
-  return { cameraSettings: enabledCameras as SDBCameraSettings[] };
+  return { cameraSettings: enabledCameras as CameraSettings[] };
 };
 
 const sensorDataPageLoader = async ({ params }: LoaderFunctionArgs) => {

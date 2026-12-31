@@ -3,8 +3,10 @@ import {
   downloadTimelapse,
   getTimelapseDaysAsync,
 } from "../../../requests/camera";
-import { TimelapseDay } from "@sproot/common/camera/TimelapseDay";
-import { SDBCameraSettings } from "@sproot/common/database/SDBCameraSettings";
+import type {
+  CameraSettings,
+  TimelapseDay,
+} from "@sproot/common/api/v2/Schemas";
 import { useQuery } from "@tanstack/react-query";
 import dayjs from "dayjs";
 import { useState } from "react";
@@ -16,7 +18,7 @@ const API_DATE_FORMAT = "YYYY-MM-DD";
 export default function TimelapseDetails({
   camera,
 }: {
-  camera: SDBCameraSettings;
+  camera: CameraSettings;
 }) {
   const [dateRange, setDateRange] = useState<[Date | null, Date | null]>([
     null,

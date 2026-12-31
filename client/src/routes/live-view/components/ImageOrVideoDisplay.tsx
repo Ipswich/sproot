@@ -3,7 +3,7 @@ import {
   getLatestImageAsync,
   getLivestreamAsync,
 } from "../../../requests/camera";
-import { SDBCameraSettings } from "@sproot/common/database/SDBCameraSettings";
+import type { CameraSettings } from "@sproot/common/api/v2/Schemas";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment } from "react/jsx-runtime";
 import {
@@ -16,7 +16,7 @@ import { useEffect, useRef, useState } from "react";
 export default function ImageOrVideoDisplay({
   camera,
 }: {
-  camera: SDBCameraSettings;
+  camera: CameraSettings;
 }) {
   const queryClient = useQueryClient();
   const hasCaptureUrl = camera.captureUrl.trim() !== "";

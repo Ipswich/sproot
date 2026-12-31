@@ -1,5 +1,5 @@
 import { Accordion } from "@mantine/core";
-import type { SDBCameraSettings } from "@sproot/common/database/SDBCameraSettings";
+import type { CameraSettings } from "@sproot/common/api/v2/Schemas";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -10,9 +10,7 @@ import { AUTHENTICATION_OFF } from "../../../../test/sessions";
 import { clearRootData, rootLoader } from "../../../utility/Loaders";
 import CameraSettingsAccordionItem from "../CameraSettingsAccordionItem";
 
-const makeCamera = (
-  values: Partial<SDBCameraSettings> = {},
-): SDBCameraSettings => ({
+const makeCamera = (values: Partial<CameraSettings> = {}): CameraSettings => ({
   id: 1,
   enabled: true,
   name: "Greenhouse",
