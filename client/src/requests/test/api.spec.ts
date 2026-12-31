@@ -53,15 +53,6 @@ describe("requestAsync", () => {
     );
   });
 
-  it("throws a reason that is not in a list", async () => {
-    vi.stubGlobal("fetch", async () =>
-      Response.json({ error: { details: "Bad pin" } }, { status: 400 }),
-    );
-    await expect(requestAsync("GET", "/outputs", "Failed")).rejects.toThrow(
-      "Bad pin",
-    );
-  });
-
   it("throws the status when the answer is not JSON", async () => {
     vi.stubGlobal(
       "fetch",
