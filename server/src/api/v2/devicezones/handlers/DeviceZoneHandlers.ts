@@ -1,5 +1,4 @@
 import { DeviceZone, DeviceZoneCreate, DeviceZoneUpdate } from "@sproot/common/api/v2/Schemas";
-import { SDBDeviceZone } from "@sproot/common/database/SDBDeviceZone";
 import { Request, Response } from "express";
 import { ISprootDB } from "../../../../database/ISprootDB";
 import { ErrorResponse, SuccessResponse } from "@sproot/common/api/v2/Responses";
@@ -42,24 +41,12 @@ export async function addAsync(
   const sprootDB: ISprootDB = req.app.get(DI_KEYS.SprootDB);
   let response: SuccessResponse<DeviceZone> | ErrorResponse;
   try {
-    const deviceZoneData: Partial<DeviceZoneCreate> = req.body;
-    if (deviceZoneData.name == null || deviceZoneData.name === "") {
-      response = {
-        statusCode: 400,
-        error: {
-          name: "Bad Request",
-          url: req.originalUrl,
-          details: ["Device zone name is required."],
-        },
-        ...res.locals["defaultProperties"],
-      };
-      return response;
-    }
-    const newDeviceZone = await sprootDB.deviceZones.addAsync(deviceZoneData.name);
+    const { name }: DeviceZoneCreate = req.body;
+    const newDeviceZone = await sprootDB.deviceZones.addAsync(name);
     response = {
       statusCode: 201,
       content: {
-        data: toDeviceZoneResponse({ id: newDeviceZone, name: deviceZoneData.name }),
+        data: toDeviceZoneResponse({ id: newDeviceZone, name }),
       },
       ...res.locals["defaultProperties"],
     };
@@ -84,50 +71,26 @@ export async function updateAsync(
   const sprootDB: ISprootDB = req.app.get(DI_KEYS.SprootDB);
   let response: SuccessResponse<DeviceZone> | ErrorResponse;
   try {
-    const { deviceZoneId } = req.params as { deviceZoneId: string | undefined };
-    const deviceZoneData: Partial<DeviceZoneUpdate> = req.body;
-    const errorMessages: string[] = [];
+    const id = Number(req.params["deviceZoneId"]);
+    const { name }: DeviceZoneUpdate = req.body;
 
-    if (deviceZoneData.name == null || deviceZoneData.name === "") {
-      errorMessages.push("Device zone name is required.");
-    }
-
-    let existingDeviceZone: SDBDeviceZone | undefined;
-    const deviceZoneIdAsInt = parseInt(deviceZoneId ?? "", 10);
-    if (deviceZoneId == null || isNaN(deviceZoneIdAsInt)) {
-      errorMessages.push("Valid device zone ID is required.");
-    } else {
-      existingDeviceZone = (await sprootDB.deviceZones.getAllAsync()).find(
-        (dg) => dg.id === deviceZoneIdAsInt,
-      );
-    }
+    const existingDeviceZone = (await sprootDB.deviceZones.getAllAsync()).find(
+      (zone) => zone.id === id,
+    );
     if (existingDeviceZone == null) {
       response = {
         statusCode: 404,
         error: {
           name: "Not Found",
           url: req.originalUrl,
-          details: [`Device zone with ID ${deviceZoneId} not found.`],
+          details: [`Device zone with ID ${id} not found.`],
         },
         ...res.locals["defaultProperties"],
       };
       return response;
     }
 
-    if (errorMessages.length > 0) {
-      response = {
-        statusCode: 400,
-        error: {
-          name: "Bad Request",
-          url: req.originalUrl,
-          details: errorMessages,
-        },
-        ...res.locals["defaultProperties"],
-      };
-      return response;
-    }
-
-    existingDeviceZone.name = deviceZoneData.name ?? existingDeviceZone.name;
+    existingDeviceZone.name = name;
     await sprootDB.deviceZones.updateAsync(existingDeviceZone);
     response = {
       statusCode: 200,
@@ -157,20 +120,7 @@ export async function deleteAsync(
   const sprootDB: ISprootDB = req.app.get(DI_KEYS.SprootDB);
   let response: SuccessResponse<string> | ErrorResponse;
   try {
-    const { deviceZoneId } = req.params as { deviceZoneId: string | undefined };
-    if (deviceZoneId == null || isNaN(parseInt(deviceZoneId as string, 10))) {
-      response = {
-        statusCode: 400,
-        error: {
-          name: "Bad Request",
-          url: req.originalUrl,
-          details: ["Valid device zone ID is required."],
-        },
-        ...res.locals["defaultProperties"],
-      };
-      return response;
-    }
-    const id = parseInt(deviceZoneId as string, 10);
+    const id = Number(req.params["deviceZoneId"]);
     await sprootDB.deviceZones.deleteAsync(id);
     response = {
       statusCode: 200,

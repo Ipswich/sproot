@@ -18,6 +18,17 @@ describe("API Tests", function () {
       });
     });
 
+    describe("Ids in another notation", async () => {
+      it("should not rename or delete the device zone that the id starts with", async () => {
+        const before = await app.get("sprootDB").deviceZones.getAllAsync();
+
+        await request(server).patch("/api/v2/device-zones/1e6").send({ name: "x" }).expect(404);
+        await request(server).delete("/api/v2/device-zones/1e6").expect(200);
+
+        assert.deepEqual(await app.get("sprootDB").deviceZones.getAllAsync(), before);
+      });
+    });
+
     describe("Create, Update, Delete", async () => {
       describe("POST", async () => {
         it("should return 201", async () => {
