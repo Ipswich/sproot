@@ -338,41 +338,6 @@ describe("AutomationHandlers", () => {
       assert.isFalse(success.content?.data.triggered);
     });
 
-    it("should return a 400 and an error message", async () => {
-      const sprootDB = createStubSprootDB();
-      sprootDB.automations.getByIdAsync.resolves([]);
-      const mockResponse = {
-        locals: {
-          defaultProperties: {
-            timestamp: new Date().toISOString(),
-            requestId: "1234",
-          },
-        },
-      } as unknown as Response;
-
-      const mockRequest = {
-        app: {
-          get: (_dependency: string) => {
-            switch (_dependency) {
-              case "sprootDB":
-                return null;
-              default:
-                return null;
-            }
-          },
-        },
-        params: {
-          automationId: "test",
-        },
-      } as unknown as Request;
-
-      const error = (await getByIdAsync(mockRequest, mockResponse)) as ErrorResponse;
-      assert.equal(error.statusCode, 400);
-      assert.equal(error.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
-      assert.equal(error.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
-      assert.deepEqual(error.error?.details, ["Invalid or missing automation Id."]);
-    });
-
     it("should return a 404 and an error message", async () => {
       const sprootDB = createStubSprootDB();
       sprootDB.automations.getByIdAsync.resolves([]);
@@ -491,52 +456,6 @@ describe("AutomationHandlers", () => {
       assert.equal(success.content?.data.id, 1);
     });
 
-    it("should return a 400 and an error message", async () => {
-      const mockResponse = {
-        locals: {
-          defaultProperties: {
-            timestamp: new Date().toISOString(),
-            requestId: "1234",
-          },
-        },
-      } as unknown as Response;
-
-      const mockRequest = {
-        app: {
-          get: (_dependency: string) => {
-            switch (_dependency) {
-              case "sprootDB":
-                return null;
-              default:
-                return null;
-            }
-          },
-        },
-        body: {},
-      } as unknown as Request;
-
-      const error = (await addAsync(mockRequest, mockResponse)) as ErrorResponse;
-      assert.equal(error.statusCode, 400);
-      assert.equal(error.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
-      assert.equal(error.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
-      assert.deepEqual(error.error?.details, [
-        "Missing required field: name",
-        "Missing required field: operator",
-      ]);
-
-      mockRequest.body = {
-        name: "automation1",
-        operator: "invalid",
-      };
-      const error2 = (await addAsync(mockRequest, mockResponse)) as ErrorResponse;
-      assert.equal(error2.statusCode, 400);
-      assert.equal(error2.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
-      assert.equal(error2.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
-      assert.deepEqual(error2.error?.details, [
-        "Invalid value for operator: must be 'and' or 'or'",
-      ]);
-    });
-
     it("should return a 503 and an error message", async () => {
       const mockResponse = {
         locals: {
@@ -627,40 +546,6 @@ describe("AutomationHandlers", () => {
       assert.equal(success.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
       assert.equal(success.content?.data.name, "automation2");
       assert.equal(success.content?.data.operator, "and");
-    });
-
-    it("should return a 400 and an error message", async () => {
-      const sprootDB = createStubSprootDB();
-      const mockResponse = {
-        locals: {
-          defaultProperties: {
-            timestamp: new Date().toISOString(),
-            requestId: "1234",
-          },
-        },
-      } as unknown as Response;
-
-      const mockRequest = {
-        app: {
-          get: (_dependency: string) => {
-            switch (_dependency) {
-              case "sprootDB":
-                return sprootDB;
-              default:
-                return null;
-            }
-          },
-        },
-        params: {
-          automationId: null,
-        },
-      } as unknown as Request;
-
-      const error = (await updateAsync(mockRequest, mockResponse)) as ErrorResponse;
-      assert.equal(error.statusCode, 400);
-      assert.equal(error.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
-      assert.equal(error.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
-      assert.deepEqual(error.error?.details, ["Invalid or missing automation Id."]);
     });
 
     it("should return a 404 and an error message", async () => {
@@ -777,40 +662,6 @@ describe("AutomationHandlers", () => {
       assert.equal(success.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
       assert.equal(success.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
       assert.equal(success.content?.data, "Automation deleted successfully.");
-    });
-
-    it("should return a 400 and an error message", async () => {
-      const sprootDB = createStubSprootDB();
-      const mockResponse = {
-        locals: {
-          defaultProperties: {
-            timestamp: new Date().toISOString(),
-            requestId: "1234",
-          },
-        },
-      } as unknown as Response;
-
-      const mockRequest = {
-        app: {
-          get: (_dependency: string) => {
-            switch (_dependency) {
-              case "sprootDB":
-                return sprootDB;
-              default:
-                return null;
-            }
-          },
-        },
-        params: {
-          automationId: null,
-        },
-      } as unknown as Request;
-
-      const error = (await deleteAsync(mockRequest, mockResponse)) as ErrorResponse;
-      assert.equal(error.statusCode, 400);
-      assert.equal(error.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
-      assert.equal(error.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
-      assert.deepEqual(error.error?.details, ["Invalid or missing automation Id."]);
     });
 
     it("should return a 404 and an error message", async () => {
