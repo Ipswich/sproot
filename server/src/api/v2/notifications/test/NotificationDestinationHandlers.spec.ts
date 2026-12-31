@@ -30,6 +30,16 @@ const destination: SDBNotificationDestination = {
   enabled: true,
 };
 
+/** A new destination as request validation leaves it, with the defaults filled in. */
+const newDestination = {
+  name: "Phone",
+  appriseUrl: "pover://user@token",
+  minSeverity: "info",
+  maxPerHour: 20,
+  maxBodyLength: null,
+  enabled: true,
+};
+
 function createRepository(): DeepStubbed<INotificationDestinationsRepository> {
   return {
     getAllAsync: sinon.stub(),
@@ -126,21 +136,6 @@ describe("NotificationDestinationHandlers.ts", function () {
       assert.isTrue(repository.getByIdAsync.calledOnceWith(1));
     });
 
-    it("returns 400 for an invalid id", async function () {
-      for (const id of ["abc", "-1", "1.5"]) {
-        const repository = createRepository();
-        const { req, res } = createRequest({
-          repository,
-          params: { notificationDestinationId: id },
-        });
-
-        const response = await getByIdAsync(req, res);
-
-        assert.equal(response.statusCode, 400, id);
-        assert.isTrue(repository.getByIdAsync.notCalled);
-      }
-    });
-
     it("returns 404 when the destination does not exist", async function () {
       const repository = createRepository();
       repository.getByIdAsync.resolves(undefined);
@@ -167,12 +162,12 @@ describe("NotificationDestinationHandlers.ts", function () {
   });
 
   describe("addAsync", function () {
-    it("returns 201 with defaults applied and stores the URL and scheme", async function () {
+    it("returns 201, trims the name and stores the URL and scheme", async function () {
       const repository = createRepository();
       repository.addAsync.resolves(7);
       const { req, res } = createRequest({
         repository,
-        body: { name: "  Phone  ", appriseUrl: "Pover://user@token" },
+        body: { ...newDestination, name: "  Phone  ", appriseUrl: "Pover://user@token", id: 3 },
       });
 
       const response = await addAsync(req, res);
@@ -219,43 +214,38 @@ describe("NotificationDestinationHandlers.ts", function () {
       });
     });
 
-    it("returns 400 with every validation error", async function () {
+    it("returns 400 for a blank name and more than one URL, without repeating the URL", async function () {
       const repository = createRepository();
       const { req, res } = createRequest({
         repository,
-        body: {
-          name: "x".repeat(65),
-          appriseUrl: "pover://user@secret,ntfy://topic",
-          minSeverity: "critical",
-          maxPerHour: 0,
-          maxBodyLength: 10,
-          enabled: "yes",
-        },
+        body: { ...newDestination, name: "  ", appriseUrl: "pover://user@secret,ntfy://topic" },
       });
 
       const response = await addAsync(req, res);
 
       assert.equal(response.statusCode, 400);
       assert.deepEqual(detailsOf(response), [
-        "Name must be at most 64 characters.",
+        "Name is required.",
         "Apprise URL must contain exactly one URL.",
-        "Minimum severity must be one of info, success, warning, failure.",
-        "Max per hour must be a whole number from 1 to 1000.",
-        "Max body length must be null or a whole number from 32 to 10000.",
-        "Enabled must be true or false.",
       ]);
-      assert.notInclude(JSON.stringify(response), "secret@");
+      assert.notInclude(JSON.stringify(response), "secret");
       assert.isTrue(repository.addAsync.notCalled);
     });
 
-    it("returns 400 when the body is missing", async function () {
-      const repository = createRepository();
-      const { req, res } = createRequest({ repository, body: undefined });
+    it("returns 400 when only the name or only the URL is invalid", async function () {
+      for (const [fields, detail] of [
+        [{ name: "  " }, "Name is required."],
+        [{ appriseUrl: "  " }, "Apprise URL is required."],
+      ] as const) {
+        const repository = createRepository();
+        const { req, res } = createRequest({ repository, body: { ...newDestination, ...fields } });
 
-      const response = await addAsync(req, res);
+        const response = await addAsync(req, res);
 
-      assert.equal(response.statusCode, 400);
-      assert.deepEqual(detailsOf(response), ["Name is required.", "Apprise URL is required."]);
+        assert.equal(response.statusCode, 400);
+        assert.deepEqual(detailsOf(response), [detail]);
+        assert.isTrue(repository.addAsync.notCalled);
+      }
     });
 
     it("returns 503 when the database fails", async function () {
@@ -263,7 +253,7 @@ describe("NotificationDestinationHandlers.ts", function () {
       repository.addAsync.rejects(new Error("Database error"));
       const { req, res } = createRequest({
         repository,
-        body: { name: "Phone", appriseUrl: "pover://user@token" },
+        body: newDestination,
       });
 
       assert.equal((await addAsync(req, res)).statusCode, 503);
@@ -278,7 +268,7 @@ describe("NotificationDestinationHandlers.ts", function () {
       const { req, res } = createRequest({
         repository,
         params: { notificationDestinationId: "1" },
-        body: { name: "Renamed", maxBodyLength: null, enabled: false },
+        body: { name: " Renamed ", maxBodyLength: null, enabled: false, id: 3 },
       });
 
       const response = await updateAsync(req, res);
@@ -289,6 +279,7 @@ describe("NotificationDestinationHandlers.ts", function () {
         { name: "Renamed", maxBodyLength: null, enabled: false },
       ]);
       const data = dataOf<NotificationDestination>(response);
+      assert.equal(data.id, 1);
       assert.equal(data.name, "Renamed");
       assert.isFalse(data.enabled);
       assert.equal(data.status, "ok");
@@ -318,36 +309,22 @@ describe("NotificationDestinationHandlers.ts", function () {
       assert.equal(data.status, "ok");
     });
 
-    it("returns 400 for an invalid id", async function () {
-      const repository = createRepository();
-      const { req, res } = createRequest({
-        repository,
-        params: { notificationDestinationId: "x" },
-      });
-
-      assert.equal((await updateAsync(req, res)).statusCode, 400);
-    });
-
-    it("returns 400 for invalid fields", async function () {
+    it("returns 400 for a blank name and an invalid URL", async function () {
       const repository = createRepository();
       repository.getByIdAsync.resolves(destination);
       const { req, res } = createRequest({
         repository,
         params: { notificationDestinationId: "1" },
-        body: {
-          name: "",
-          appriseUrl: "nope",
-          minSeverity: 1,
-          maxPerHour: 1.5,
-          maxBodyLength: "x",
-          enabled: 1,
-        },
+        body: { name: " ", appriseUrl: "nope", enabled: false },
       });
 
       const response = await updateAsync(req, res);
 
       assert.equal(response.statusCode, 400);
-      assert.lengthOf(detailsOf(response), 6);
+      assert.deepEqual(detailsOf(response), [
+        "Name is required.",
+        "Apprise URL must look like scheme://... and contain no spaces.",
+      ]);
       assert.isTrue(repository.updateAsync.notCalled);
     });
 
@@ -389,13 +366,6 @@ describe("NotificationDestinationHandlers.ts", function () {
 
       assert.equal((await deleteAsync(req, res)).statusCode, 200);
       assert.isTrue(repository.deleteAsync.calledOnceWith(1));
-    });
-
-    it("returns 400 for an invalid id", async function () {
-      const repository = createRepository();
-      const { req, res } = createRequest({ repository, params: {} });
-
-      assert.equal((await deleteAsync(req, res)).statusCode, 400);
     });
 
     it("returns 404 when nothing was deleted", async function () {
@@ -447,18 +417,6 @@ describe("NotificationDestinationHandlers.ts", function () {
         body: 'This is a test notification from Sproot for "Phone".',
         type: "info",
       });
-    });
-
-    it("returns 400 for an invalid id", async function () {
-      const repository = createRepository();
-      const { client } = createClient({ ok: true });
-      const { req, res } = createRequest({
-        repository,
-        appriseClient: client,
-        params: { notificationDestinationId: "x" },
-      });
-
-      assert.equal((await testAsync(req, res)).statusCode, 400);
     });
 
     it("returns 503 without looking up the destination when Apprise is not configured", async function () {

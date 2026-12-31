@@ -3,10 +3,6 @@ const NOTIFICATION_SEVERITY_VALUES = ["info", "success", "warning", "failure"] a
 
 type NotificationSeverity = (typeof NOTIFICATION_SEVERITY_VALUES)[number];
 
-function isNotificationSeverity(value: unknown): value is NotificationSeverity {
-  return NOTIFICATION_SEVERITY_VALUES.includes(value as NotificationSeverity);
-}
-
 /**
  * Whether a message of `severity` reaches a destination whose minimum is `minimum`, in the order
  * info, success, warning, failure.
@@ -20,5 +16,5 @@ function meetsMinimumSeverity(
   );
 }
 
-export { NOTIFICATION_SEVERITY_VALUES, isNotificationSeverity, meetsMinimumSeverity };
+export { meetsMinimumSeverity };
 export type { NotificationSeverity };

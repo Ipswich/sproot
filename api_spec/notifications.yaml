@@ -854,6 +854,7 @@ paths:
           schema:
             type: integer
             minimum: 1
+            maximum: 2147483647
           example: 1
         - in: query
           name: open
@@ -918,6 +919,7 @@ paths:
           schema:
             type: integer
             minimum: 1
+            maximum: 2147483647
           example: 1
         - in: query
           name: status
