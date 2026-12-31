@@ -128,6 +128,83 @@ describe("RequestValidation", () => {
     ]);
   });
 
+  it("reports the invalid fields of a new and an updated sensor", async () => {
+    const fields = {
+      model: "THERMOCOUPLE",
+      address: "",
+      subcontrollerId: 0,
+      pin: 1,
+      deviceZoneId: "zone",
+    };
+    const details = [
+      "model must be one of BME280, CAPACITIVE_MOISTURE_SENSOR, DS18B20, ADS1115, ESP32_BME280, ESP32_CAPACITIVE_MOISTURE_SENSOR, ESP32_DS18B20, ESP32_ADS1115",
+      "subcontrollerId must be at least 1",
+      "address must not be empty",
+      "pin must be text",
+      "deviceZoneId must be a whole number",
+      "deviceZoneId is not in the expected format",
+    ];
+    await assertRejected("post", "/sensors", fields, [
+      "Missing required field: name",
+      "Missing required field: color",
+      ...details,
+    ]);
+    await assertRejected("patch", "/sensors/1", fields, details);
+    await assertRejected("patch", "/sensors/1", { lowCalibrationPoint: null }, [
+      "lowCalibrationPoint must be a number",
+    ]);
+  });
+
+  it("reports the missing and invalid fields of an output", async () => {
+    await assertRejected("post", "/outputs", {}, [
+      "Missing required field: name",
+      "Missing required field: model",
+      "Missing required field: address",
+      "Missing required field: pin",
+      "Missing required field: isPwm",
+      "Missing required field: isInvertedPwm",
+      "Missing required field: color",
+      "Missing required field: automationTimeout",
+    ]);
+    await assertRejected(
+      "patch",
+      "/outputs/1",
+      { model: "TRIAC", pin: null, automationTimeout: 2147483648, failsafeValue: -1 },
+      [
+        "model must be one of PCA9685, TPLINK_SMART_PLUG, ESP32_PCA9685, OUTPUT_GROUP",
+        "pin must be text",
+        "automationTimeout must be at most 2147483647",
+        "failsafeValue must be at least 0",
+      ],
+    );
+    await assertRejected("put", "/outputs/1/control-mode", { controlMode: "off" }, [
+      "controlMode must be one of manual, automatic",
+    ]);
+    await assertRejected("put", "/outputs/1/manual-state", { value: "50" }, [
+      "value must be a number",
+    ]);
+  });
+
+  it("accepts a device zone as a number, as text or as none, and refuses other ids", async () => {
+    for (const path of ["sensors", "outputs"]) {
+      for (const deviceZoneId of [2, "2", null, ""]) {
+        await request(app).patch(`/api/v2/${path}/1`).send({ deviceZoneId }).expect(200);
+      }
+      for (const deviceZoneId of [0, "0", -1, 1.5, 2147483648, "zone"]) {
+        await request(app).patch(`/api/v2/${path}/1`).send({ deviceZoneId }).expect(400);
+      }
+    }
+  });
+
+  it("reports a model without available devices", async () => {
+    await assertRejected("get", "/outputs/available-devices/TRIAC", {}, [
+      "model must be one of PCA9685, TPLINK_SMART_PLUG, ESP32_PCA9685, OUTPUT_GROUP",
+    ]);
+    await assertRejected("get", "/sensors/available-devices/BME280?filterUsed=no", {}, [
+      "filterUsed must be true or false",
+    ]);
+  });
+
   it("reports values too long for their column", () =>
     assertRejected("post", "/automations", { name: "a".repeat(33), operator: "and" }, [
       "name must be at most 32 characters",

@@ -439,7 +439,7 @@ paths:
           required: true
           description: "Output model"
           schema:
-            type: string
+            $ref: "#/components/schemas/OutputModel"
           example: "TPLINK_SMART_PLUG"
         - in: query
           name: address
@@ -801,6 +801,7 @@ components:
           example: "#ff0000"
         automationTimeout:
           type: integer
+          maximum: 2147483647
           example: 60
         failsafeValue:
           description: >
@@ -859,6 +860,7 @@ components:
           example: "#ff0000"
         automationTimeout:
           type: integer
+          maximum: 2147483647
           example: 60
         failsafeValue:
           description: >

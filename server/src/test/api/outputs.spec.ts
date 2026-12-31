@@ -872,6 +872,13 @@ describe("API Tests", function () {
         });
       });
 
+      it("should read an id the way it was validated", async () => {
+        await request(server).delete("/api/v2/outputs/1e9").expect(404);
+        await request(server).patch("/api/v2/outputs/1e9").send({ name: "Renamed" }).expect(404);
+        const response = await request(server).get("/api/v2/outputs/1e0").expect(200);
+        assert.equal(response.body["content"].data[0].id, 1);
+      });
+
       describe("AvailableDevices", async () => {
         it("should return static PCA9685 options", async () => {
           const response = await request(server)
@@ -888,6 +895,14 @@ describe("API Tests", function () {
           assert.isNull(firstBoard.subcontrollerId);
           assert.isArray(firstBoard.pins);
           assert.notInclude(firstBoard.pins, "0");
+        });
+
+        it("should include used pins when they are not filtered out", async () => {
+          const response = await request(server)
+            .get("/api/v2/outputs/available-devices/PCA9685?filterUsed=false")
+            .expect(200);
+
+          assert.include(response.body["content"].data[0].pins, "0");
         });
 
         describe("a TP-Link plug with a single outlet", () => {

@@ -1,4 +1,5 @@
 import { SuccessResponse, ErrorResponse } from "@sproot/common/api/v2/Responses";
+import { OutputControlModeUpdate, OutputManualStateUpdate } from "@sproot/common/api/v2/Schemas";
 import { ControlMode } from "@sproot/common/outputs/IOutputBase";
 import { Request, Response } from "express";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
@@ -14,7 +15,8 @@ export async function setControlModeAsync(
   response: Response,
 ): Promise<SuccessResponse<string[]> | ErrorResponse> {
   const outputList = request.app.get(DI_KEYS.OutputList) as OutputList;
-  const outputId = String(request.params["outputId"]);
+  const outputId = String(Number(request.params["outputId"]));
+  const { controlMode }: OutputControlModeUpdate = request.body;
   const output = outputList.outputData[outputId];
   let controlModeResponse: SuccessResponse<string[]> | ErrorResponse;
 
@@ -46,25 +48,7 @@ export async function setControlModeAsync(
     return controlModeResponse;
   }
 
-  switch (request.body["controlMode"]) {
-    case ControlMode.manual:
-      await outputList.updateControlModeAsync(outputId, ControlMode.manual);
-      break;
-    case ControlMode.automatic:
-      await outputList.updateControlModeAsync(outputId, ControlMode.automatic);
-      break;
-    default:
-      controlModeResponse = {
-        statusCode: 400,
-        error: {
-          name: "Bad Request",
-          url: request.originalUrl,
-          details: ["Invalid control mode."],
-        },
-        ...response.locals["defaultProperties"],
-      };
-      return controlModeResponse;
-  }
+  await outputList.updateControlModeAsync(outputId, controlMode);
 
   controlModeResponse = {
     statusCode: 200,
@@ -84,23 +68,10 @@ export async function setManualStateAsync(
   response: Response,
 ): Promise<SuccessResponse<string[]> | ErrorResponse> {
   const outputList = request.app.get(DI_KEYS.OutputList) as OutputList;
-  const outputId = String(request.params["outputId"]);
-  const value = parseInt(request.body["value"]);
+  const outputId = String(Number(request.params["outputId"]));
+  const body: OutputManualStateUpdate = request.body;
   const output = outputList.outputData[outputId];
   let manualStateResponse: SuccessResponse<string[]> | ErrorResponse;
-
-  if (isNaN(value) || value < 0 || value > 100) {
-    manualStateResponse = {
-      statusCode: 400,
-      error: {
-        name: "Bad Request",
-        url: request.originalUrl,
-        details: ["Invalid value.", "Value must be a number between 0 and 100."],
-      },
-      ...response.locals["defaultProperties"],
-    };
-    return manualStateResponse;
-  }
 
   if (!output) {
     manualStateResponse = {
@@ -131,7 +102,7 @@ export async function setManualStateAsync(
   }
 
   await outputList.setStateAsync(outputId, {
-    value: value,
+    value: Math.trunc(body.value),
     controlMode: ControlMode.manual,
     logTime: toDbDate(),
   } as SDBOutputState);
