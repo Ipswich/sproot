@@ -6,7 +6,7 @@ import type { IOutputActionsRepository } from "../database/repositories/automati
 import type { ISubcontrollersRepository } from "../database/repositories/subcontrollers/ISubcontrollersRepository";
 import winston from "winston";
 import { MultiOutputBase } from "./base/MultiOutputBase";
-import { PowerReadings } from "./base/PowerReadings";
+import { PowerReadings, WattsReading } from "./base/PowerReadings";
 import { AvailableDevice } from "@sproot/common/outputs/AvailableDevice";
 import { ControlMode, OutputPower, OutputPowerValues } from "@sproot/common/outputs/IOutputBase";
 import { EventEmitter } from "events";
@@ -311,7 +311,7 @@ class TPLinkPlug extends OutputBase implements MeteredPlug {
       return;
     }
     if (this.controlMode === ControlMode.manual) {
-      this.state.updateLastState(this.tplinkPlug.relayState ? 100 : 0);
+      this.confirmDeviceValue(this.tplinkPlug.relayState ? 100 : 0);
     }
     await this.executeStateAsync();
   }
@@ -402,6 +402,11 @@ class TPLinkPlug extends OutputBase implements MeteredPlug {
 
   override get isMeterUnknown(): boolean {
     return this.#hasMeter === undefined;
+  }
+
+  override get latestWatts(): WattsReading | null {
+    const latest = this.#hasMeter === false ? null : this.#powerReadings.latestWatts;
+    return latest && { ...latest, isSettled: this.isAfterSwitch(latest.readAt) };
   }
 
   override get minutePower(): OutputPowerValues {
@@ -549,7 +554,7 @@ class TPLinkPlug extends OutputBase implements MeteredPlug {
     }
     let retryCount = 0;
     this.#powerUpdateEventRunning = true;
-    this.state.updateLastState(value ? 100 : 0);
+    this.confirmDeviceValue(value ? 100 : 0);
     while (retryCount < 3) {
       retryCount++;
       try {

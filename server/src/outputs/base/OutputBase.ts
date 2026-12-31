@@ -9,7 +9,7 @@ import {
   OutputPowerValues,
 } from "@sproot/common/outputs/IOutputBase";
 import { OutputCache } from "./OutputCache";
-import { NO_POWER_VALUES } from "./PowerReadings";
+import { NO_POWER_VALUES, WattsReading } from "./PowerReadings";
 import winston from "winston";
 import { OutputState } from "./OutputState";
 import { OutputActionManager } from "../../automation/outputs/OutputActionManager";
@@ -63,6 +63,9 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
   #isExecuting = false;
   #isDisposed = false;
   #hasAutomationValue = false;
+  /** Whether the device is on as far as its last answer shows, or null when that is unknown. */
+  #isDeviceOn: boolean | null = false;
+  #switchedAt: Date | null = null;
 
   constructor(
     sdbOutput: SDBOutput,
@@ -130,6 +133,11 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
     return false;
   }
 
+  /** The latest power reading, whatever its age, or null when there is none. */
+  get latestWatts(): WattsReading | null {
+    return null;
+  }
+
   get minutePower(): OutputPowerValues {
     return NO_POWER_VALUES;
   }
@@ -186,6 +194,27 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
   async [Symbol.asyncDispose](): Promise<void> {
     this.#isDisposed = true;
     this.#actionManager?.[Symbol.dispose]();
+  }
+
+  /** Records a value that the device reports. */
+  protected confirmDeviceValue(value: number): void {
+    this.state.updateLastState(value);
+    this.#recordSwitch(value);
+  }
+
+  #recordSwitch(value: number): void {
+    const isOn = value > 0;
+    if (isOn !== this.#isDeviceOn) {
+      this.#isDeviceOn = isOn;
+      this.#switchedAt = new Date();
+    }
+  }
+
+  /** Whether a reading from `time` shows the output as it is now switched, on or off. */
+  protected isAfterSwitch(time: Date): boolean {
+    return (
+      this.#isDeviceOn === this.value > 0 && (this.#switchedAt === null || time > this.#switchedAt)
+    );
   }
 
   /** Loads the output's state and cache, and starts handling its automation actions. */
@@ -380,6 +409,7 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
             );
             this.state.updateLastState();
             await executionFnAsync(validatedValue);
+            this.#recordSwitch(value);
             recordOutputStateChange(this, this.controlMode, "success");
             return true;
           } catch (error) {
@@ -387,6 +417,7 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
             recordOutputStateChange(this, this.controlMode, "failure");
             // A failed write may or may not have reached the device, so the next execution writes the value again.
             this.state.updateLastState(null);
+            this.#isDeviceOn = null;
             this.logger.error("Error executing state for output", {
               ...this.logFields,
               err: error,

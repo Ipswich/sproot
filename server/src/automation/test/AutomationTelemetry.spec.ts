@@ -56,6 +56,7 @@ describe("AutomationTelemetry", () => {
           "sproot.condition.group": "oneOf",
           "sproot.condition.passed": false,
           "sproot.output.id": 2,
+          "sproot.output.metric": "value",
           "sproot.condition.operator": "equal",
           "sproot.condition.comparison_value": 100,
         },

@@ -2,7 +2,7 @@ import { SDBOutput } from "@sproot/common/database/SDBOutput";
 import type { IOutputsRepository } from "../database/repositories/outputs/IOutputsRepository";
 import type { IOutputActionsRepository } from "../database/repositories/automations/actions/IOutputActionsRepository";
 import { OutputBase } from "./base/OutputBase";
-import { NO_POWER_VALUES } from "./base/PowerReadings";
+import { NO_POWER_VALUES, WattsReading } from "./base/PowerReadings";
 import { SDBOutputState } from "@sproot/common/database/SDBOutputState";
 import { ControlMode, OutputPower, OutputPowerValues } from "@sproot/common/outputs/IOutputBase";
 import winston from "winston";
@@ -121,6 +121,22 @@ export class OutputGroup extends OutputBase {
 
   #getMeteredChildren(): OutputBase[] {
     return this.getChildren().filter((output) => output.power !== null && !output.isMeterUnknown);
+  }
+
+  /** The sum of the metered children, as old as the oldest reading. Null while a metered child has none. */
+  override get latestWatts(): WattsReading | null {
+    const readings = this.#getMeteredChildren().map((output) => output.latestWatts);
+    return readings.reduce(
+      (total, reading) =>
+        total && reading
+          ? {
+              watts: total.watts + reading.watts,
+              readAt: reading.readAt < total.readAt ? reading.readAt : total.readAt,
+              isSettled: total.isSettled && reading.isSettled,
+            }
+          : null,
+      readings[0] ? { watts: 0, readAt: readings[0].readAt, isSettled: true } : null,
+    );
   }
 
   override get minutePower(): OutputPowerValues {

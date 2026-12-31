@@ -1462,6 +1462,92 @@ describe("tplinkPlug.ts tests", async function () {
       assert.isFalse(Number.isNaN(Date.parse(power.logTime!)));
     });
 
+    describe("latest watts", function () {
+      const setManualAsync = (output: TPLinkPlug, value: number) =>
+        output.setAndExecuteStateAsync({
+          controlMode: ControlMode.manual,
+          value,
+          logTime: toDbDate(),
+        });
+      /** Readings and switches that share a millisecond cannot be told apart. */
+      const nextMillisecondAsync = () => new Promise((resolve) => setTimeout(resolve, 2));
+
+      async function createManualPlugAsync(tplinkSmartPlugs: TPLinkSmartPlugs) {
+        const output = await createPlugAsync(tplinkSmartPlugs);
+        const setPowerState = sinon.stub(output.tplinkPlug!, "setPowerState").resolves(true);
+        await output.updateControlModeAsync(ControlMode.manual);
+        await setManualAsync(output, 100);
+        await nextMillisecondAsync();
+        await output.readPowerAsync();
+        assert.isTrue(output.latestWatts!.isSettled);
+        await nextMillisecondAsync();
+        return { output, setPowerState };
+      }
+
+      it("are not settled from a switch until the next reading", async function () {
+        await using tplinkSmartPlugs = createSmartPlugs();
+        const { output } = await createManualPlugAsync(tplinkSmartPlugs);
+
+        await setManualAsync(output, 0);
+        assert.isFalse(output.latestWatts!.isSettled);
+
+        await nextMillisecondAsync();
+        await output.readPowerAsync();
+        assert.isTrue(output.latestWatts!.isSettled);
+      });
+
+      it("stay settled when the same value is sent again", async function () {
+        await using tplinkSmartPlugs = createSmartPlugs();
+        const { output } = await createManualPlugAsync(tplinkSmartPlugs);
+
+        await output.executeStateAsync(true);
+
+        assert.isTrue(output.latestWatts!.isSettled);
+      });
+
+      it("are not settled by a reading while a switch is on its way", async function () {
+        await using tplinkSmartPlugs = createSmartPlugs();
+        const { output, setPowerState } = await createManualPlugAsync(tplinkSmartPlugs);
+        let finishSwitch = (_isSuccessful: true) => {};
+        setPowerState.returns(new Promise((resolve) => (finishSwitch = resolve)));
+
+        const switching = setManualAsync(output, 0);
+        await nextMillisecondAsync();
+        await output.readPowerAsync();
+        assert.isFalse(output.latestWatts!.isSettled);
+
+        await nextMillisecondAsync();
+        finishSwitch(true);
+        await switching;
+        assert.isFalse(output.latestWatts!.isSettled);
+      });
+
+      it("are not settled while it is unknown whether a switch worked", async function () {
+        await using tplinkSmartPlugs = createSmartPlugs();
+        const { output, setPowerState } = await createManualPlugAsync(tplinkSmartPlugs);
+        setPowerState.rejects(new Error("timeout"));
+
+        await setManualAsync(output, 0);
+        await nextMillisecondAsync();
+        await output.readPowerAsync();
+
+        assert.isFalse(output.latestWatts!.isSettled);
+      });
+
+      it("are not settled after an external switch until the next reading", async function () {
+        await using tplinkSmartPlugs = createSmartPlugs();
+        const { output } = await createManualPlugAsync(tplinkSmartPlugs);
+
+        output.tplinkPlug!.emit("power-off");
+        await nextMillisecondAsync();
+        assert.equal(output.value, 0);
+        assert.isFalse(output.latestWatts!.isSettled);
+
+        await output.readPowerAsync();
+        assert.isTrue(output.latestWatts!.isSettled);
+      });
+    });
+
     it("keeps the last reading when a read fails, and leaves the read out of the minute", async function () {
       await using tplinkSmartPlugs = createSmartPlugs();
       const output = await createPlugAsync(tplinkSmartPlugs);

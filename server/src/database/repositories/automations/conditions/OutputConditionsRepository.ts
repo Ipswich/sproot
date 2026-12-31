@@ -1,4 +1,8 @@
-import { ConditionGroupType, ConditionOperator } from "@sproot/common/automation/ConditionTypes";
+import {
+  ConditionGroupType,
+  ConditionOperator,
+  OutputConditionMetric,
+} from "@sproot/common/automation/ConditionTypes";
 import { IOutputCondition } from "@sproot/common/automation/IOutputCondition";
 import type { IOutputConditionsRepository } from "./IOutputConditionsRepository";
 import { SDBOutputCondition } from "@sproot/common/database/SDBOutputCondition";
@@ -25,6 +29,7 @@ export class OutputConditionsRepository
         "oc.comparisonValue",
         "oc.comparisonLookback",
         "oc.output_id as outputId",
+        "oc.metric",
         "o.name as outputName",
       ])
       .innerJoin("outputs as o", "oc.output_id", "o.id")
@@ -40,6 +45,7 @@ export class OutputConditionsRepository
     comparisonValue: number,
     comparisonLookback: number | null,
     outputId: number,
+    metric: OutputConditionMetric,
   ): Promise<number> {
     return this.insertAndGetIdAsync("output_conditions", {
       automation_id: automationId,
@@ -48,6 +54,7 @@ export class OutputConditionsRepository
       comparisonValue,
       comparisonLookback,
       output_id: outputId,
+      metric,
     });
   }
 
@@ -61,17 +68,19 @@ export class OutputConditionsRepository
         comparisonValue: condition.comparisonValue,
         comparisonLookback: condition.comparisonLookback,
         output_id: condition.outputId,
+        metric: condition.metric,
       });
   }
 
   async getMostRecentViolationAsync(
     outputId: number,
+    metric: OutputConditionMetric,
     operator: ConditionOperator,
     comparisonValue: number,
     comparisonLookback: number,
     now: Date = new Date(),
   ): Promise<Date | null> {
-    const violationPredicate = buildViolationPredicate("d.value", operator);
+    const violationPredicate = buildViolationPredicate(`d.${metric}::numeric`, operator);
     const row = await this.connection("output_data as d")
       .select("d.logTime")
       .where("d.output_id", outputId)

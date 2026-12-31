@@ -245,6 +245,7 @@ export class Conditions {
         kind: "output",
         id: condition.id,
         outputId: condition.outputId,
+        metric: condition.metric,
         operator: condition.operator,
         comparisonValue: condition.comparisonValue,
         comparisonLookback: condition.comparisonLookback,
@@ -326,6 +327,7 @@ export class Conditions {
             outputCondition.operator,
             outputCondition.comparisonValue,
             outputCondition.comparisonLookback,
+            outputCondition.metric,
           );
         });
       }),

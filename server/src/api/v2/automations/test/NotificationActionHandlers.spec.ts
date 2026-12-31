@@ -1282,7 +1282,7 @@ describe("NotificationActionHandlers.ts tests", () => {
           {
             sensor: () => undefined,
             output: (id: number) =>
-              id === 4 ? { name: "Heater", isPwm: true, value: 80 } : undefined,
+              id === 4 ? { name: "Heater", isPwm: true, value: 80, watts: null } : undefined,
           },
           async () => "celsius",
           "UTC",
@@ -1556,7 +1556,7 @@ describe("NotificationActionHandlers.ts tests", () => {
           {
             sensor: () => undefined,
             output: (id: number) =>
-              id === 4 ? { name: "Heater", isPwm: true, value: 80 } : undefined,
+              id === 4 ? { name: "Heater", isPwm: true, value: 80, watts: null } : undefined,
           },
           async () => "celsius",
           "UTC",

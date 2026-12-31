@@ -1,6 +1,6 @@
 import { assert } from "chai";
 import { Knex } from "knex";
-import { ConditionOperator } from "@sproot/common/automation/ConditionTypes";
+import { ConditionOperator, OutputConditionMetric } from "@sproot/common/automation/ConditionTypes";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import { app } from "./setup";
 import { DI_KEYS } from "../utils/DependencyInjectionConstants";
@@ -273,9 +273,11 @@ describe("Automation condition queries", function () {
       operator: ConditionOperator,
       comparisonValue: number,
       lookbackMinutes: number = LOOKBACK_MINUTES,
+      metric: OutputConditionMetric = "value",
     ): Promise<Date | null> {
       return repository.getMostRecentViolationAsync(
         outputId,
+        metric,
         operator,
         comparisonValue,
         lookbackMinutes,
@@ -316,6 +318,32 @@ describe("Automation condition queries", function () {
       assert.deepEqual(
         await getViolationAsync(outputId, "greater", 20),
         new Date(minutesBefore(now, LOOKBACK_MINUTES).getTime() + 1000),
+      );
+    });
+
+    it("compares whole levels with a fractional value", async () => {
+      const outputId = await insertOutputAsync();
+      await insertOutputReadingsAsync(outputId, [
+        { minutesAgo: 2, value: 8 },
+        { minutesAgo: 4, value: 7 },
+      ]);
+
+      assert.deepEqual(await getViolationAsync(outputId, "greater", 7.5), minutesBefore(now, 4));
+    });
+
+    it("compares watts for a condition on power, and skips minutes without a reading", async () => {
+      const outputId = await insertOutputAsync();
+      const row = { output_id: outputId, value: 100, controlMode: "automatic" };
+      await knex("output_data").insert([
+        { ...row, watts: null, logTime: minutesBefore(now, 2) },
+        { ...row, watts: 0, logTime: minutesBefore(now, 4) },
+        { ...row, watts: 8.5, logTime: minutesBefore(now, 6) },
+        { ...row, watts: 9, logTime: minutesBefore(now, 8) },
+      ]);
+
+      assert.deepEqual(
+        await getViolationAsync(outputId, "less", 5, LOOKBACK_MINUTES, "watts"),
+        minutesBefore(now, 6),
       );
     });
 
@@ -370,11 +398,13 @@ describe("Automation condition queries", function () {
         42.25,
         null,
         outputId,
+        "watts",
       );
 
       const [condition] = await automationsRepository.conditions.output.getAsync(automationId);
 
       assert.strictEqual(condition!.comparisonValue, 42.25);
+      assert.equal(condition!.metric, "watts");
     });
   });
 

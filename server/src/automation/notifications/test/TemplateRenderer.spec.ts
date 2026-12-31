@@ -76,9 +76,9 @@ function context(fields: Partial<TemplateContext> = {}): TemplateContext {
           : undefined,
       output: (id) =>
         id === 4
-          ? { name: "Heater", isPwm: true, value: 75 }
+          ? { name: "Heater", isPwm: true, value: 75, watts: null }
           : id === 6
-            ? { name: "Fan", isPwm: false, value: 100 }
+            ? { name: "Fan", isPwm: false, value: 100, watts: 3.25 }
             : undefined,
     },
     temperatureUnit: "celsius",
@@ -113,6 +113,60 @@ describe("TemplateRenderer.ts", function () {
         context({ episode: null }),
       ),
       "[][][][][][]",
+    );
+  });
+
+  it("renders an output's power, or that it has no reading", function () {
+    assert.equal(
+      renderTemplate("{{output:6.watts}} {{output:4.watts}} {{output:9.watts}}", context()),
+      "3.25 W no reading [missing output 9]",
+    );
+  });
+
+  describe("conditions on an output's power", function () {
+    const powerContext = (observedValue: number | null) =>
+      context({
+        conditions: conditions({
+          condition: {
+            kind: "output",
+            id: 9,
+            outputId: 6,
+            metric: "watts",
+            operator: "less",
+            comparisonValue: 5,
+            comparisonLookback: 2,
+          },
+          result: observedValue != null,
+          observedValue,
+          observedAt: observedValue == null ? null : NOW.toISOString(),
+        }),
+      });
+
+    it("render in watts", function () {
+      assert.equal(
+        renderTemplate(
+          "{{conditions}}, {{condition:output:9.value}}, {{condition:output:9.threshold}}",
+          powerContext(0),
+        ),
+        "Fan power is 0 W (below 5 W), 0 W, 5 W",
+      );
+    });
+
+    it("say when there is no reading", function () {
+      assert.equal(
+        renderTemplate("{{conditions}}, {{condition:output:9.value}}", powerContext(null)),
+        "Fan power has no reading (below 5 W), no reading",
+      );
+    });
+  });
+
+  it("finds a missing output behind a power placeholder", function () {
+    assert.deepEqual(
+      findMissingReferences(["{{output:6.watts}} {{output:9.watts}}"], {
+        lookup: context().lookup,
+        conditions: new Set(),
+      }),
+      ["{{output:9.watts}}"],
     );
   });
 

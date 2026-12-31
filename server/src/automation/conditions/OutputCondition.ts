@@ -1,4 +1,9 @@
-import { ConditionGroupType, ConditionOperator } from "@sproot/automation/ConditionTypes";
+import {
+  ConditionGroupType,
+  ConditionOperator,
+  OutputConditionMetric,
+} from "@sproot/automation/ConditionTypes";
+import { MISSING_READING_MILLISECONDS } from "@sproot/common/sensors/MissingReading";
 import { OutputList } from "../../outputs/list/OutputList";
 import { evaluateNumber } from "./ConditionUtils";
 import { IOutputCondition } from "@sproot/automation/IOutputCondition";
@@ -11,7 +16,10 @@ export class OutputCondition implements IOutputCondition {
   operator: ConditionOperator;
   comparisonValue: number;
   comparisonLookback: number | null;
+  metric: OutputConditionMetric;
   #latestViolationAt: number | null = null;
+  /** When the latest power reading was taken, or without any reading yet, when one was first asked for. */
+  #latestReadingAt: number | null = null;
   #lastObservedValue: number | null = null;
   #lastObservedAt: Date | null = null;
 
@@ -22,6 +30,7 @@ export class OutputCondition implements IOutputCondition {
     operator: ConditionOperator,
     comparisonValue: number,
     comparisonLookback: number | null,
+    metric: OutputConditionMetric = "value",
   ) {
     this.id = id;
     this.groupType = groupType;
@@ -29,6 +38,7 @@ export class OutputCondition implements IOutputCondition {
     this.operator = operator;
     this.comparisonValue = comparisonValue;
     this.comparisonLookback = comparisonLookback;
+    this.metric = metric;
   }
 
   /** The value the last evaluation compared, or null when there was none to compare. */
@@ -41,22 +51,57 @@ export class OutputCondition implements IOutputCondition {
     return this.#lastObservedAt;
   }
 
-  /** An output that is being replaced counts as still having its last value. */
   evaluate(outputList: OutputList, now: Date): boolean {
+    return this.metric === "watts"
+      ? this.#evaluatePower(outputList, now)
+      : this.#evaluateLevel(outputList, now);
+  }
+
+  /** An output that is being replaced counts as still having its last value. */
+  #evaluateLevel(outputList: OutputList, now: Date): boolean {
     const output = outputList.outputs[this.outputId];
     if (output || !outputList.isReplacing(this.outputId)) {
       this.#lastObservedValue = output?.value ?? null;
       this.#lastObservedAt = this.#lastObservedValue == null ? null : now;
     }
-    if (this.#lastObservedValue == null) {
-      return false;
+    return this.#lastObservedValue != null && this.#compare(this.#lastObservedValue, now);
+  }
+
+  /**
+   * A missing reading never meets the condition, and restarts its lookback. So does an output that was
+   * switched on or off or replaced, until its next reading. The last reading stays observed meanwhile, so
+   * that a switch does not count as missing data.
+   */
+  #evaluatePower(outputList: OutputList, now: Date): boolean {
+    const output = outputList.outputs[this.outputId];
+    const reading = output?.latestWatts ?? null;
+    if (reading) {
+      this.#lastObservedValue = reading.watts;
+      this.#lastObservedAt = reading.readAt;
+      this.#latestReadingAt = reading.readAt.getTime();
+    }
+    this.#latestReadingAt ??= now.getTime();
+
+    const isMissing =
+      now.getTime() - this.#latestReadingAt > MISSING_READING_MILLISECONDS ||
+      (!output && !outputList.isReplacing(this.outputId));
+    if (isMissing) {
+      this.#lastObservedValue = null;
+      this.#lastObservedAt = null;
+    }
+    if (reading?.isSettled && !isMissing) {
+      return this.#compare(reading.watts, now);
     }
 
-    const isSatisfied = evaluateNumber(
-      this.#lastObservedValue,
-      this.operator,
-      this.comparisonValue,
-    );
+    const isFirstReadingPending = !isMissing && this.#lastObservedValue == null;
+    if (!isFirstReadingPending) {
+      this.#latestViolationAt = now.getTime();
+    }
+    return false;
+  }
+
+  #compare(value: number, now: Date): boolean {
+    const isSatisfied = evaluateNumber(value, this.operator, this.comparisonValue);
     if (this.comparisonLookback == null || this.comparisonLookback <= 0) {
       return isSatisfied;
     }
@@ -80,6 +125,7 @@ export class OutputCondition implements IOutputCondition {
 
     const latestViolation = await repository.getMostRecentViolationAsync(
       this.outputId,
+      this.metric,
       this.operator,
       this.comparisonValue,
       this.comparisonLookback,

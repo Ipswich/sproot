@@ -51,6 +51,7 @@ function kindAttributes(condition: IConditionProperties, observedValue: number |
     case "output":
       return {
         "sproot.output.id": condition.outputId,
+        "sproot.output.metric": condition.metric ?? "value",
         ...comparisonAttributes(condition, observedValue),
       };
     case "time":

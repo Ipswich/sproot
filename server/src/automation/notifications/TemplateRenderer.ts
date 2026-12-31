@@ -23,6 +23,8 @@ export interface TemplateOutput {
   isPwm: boolean;
   /** 0 to 100. */
   value: number;
+  /** Null without a recent power reading. */
+  watts: number | null;
 }
 
 /** Current sensors and outputs by id. */
@@ -69,7 +71,7 @@ const PLACEHOLDER = /\{\{\s*([^{}]+?)\s*\}\}/g;
 const CONDITION_REFERENCE =
   /^condition:(sensor|output|time|weekday|month|dateRange):(\d+)\.(value|threshold|summary)$/;
 const SENSOR_REFERENCE = /^sensor:(\d+)\.([a-zA-Z]+)$/;
-const OUTPUT_REFERENCE = /^output:(\d+)$/;
+const OUTPUT_REFERENCE = /^output:(\d+)(\.watts)?$/;
 const SNAPSHOTS = ["trigger", "resolve"] as const;
 type ConditionField = "value" | "threshold" | "summary";
 
@@ -228,7 +230,13 @@ function resolvePlaceholder(name: string, context: TemplateContext): string | nu
   const output = OUTPUT_REFERENCE.exec(name);
   if (output != null) {
     const found = context.lookup.output(Number(output[1]));
-    return found == null ? `[missing output ${output[1]}]` : formatOutput(found.value, found.isPwm);
+    if (found == null) {
+      return `[missing output ${output[1]}]`;
+    }
+    if (output[2] != null) {
+      return found.watts == null ? "no reading" : formatWatts(found.watts);
+    }
+    return formatOutput(found.value, found.isPwm);
   }
 
   return null;
@@ -258,6 +266,10 @@ function conditionField(
     return value == null
       ? "no reading"
       : formatReading(value, condition.readingType, context.temperatureUnit);
+  }
+  if (condition.kind === "output" && condition.metric === "watts") {
+    const value = field === "value" ? evaluation.observedValue : condition.comparisonValue;
+    return value == null ? "no reading" : formatWatts(value);
   }
   if (condition.kind === "output") {
     const isPwm = context.lookup.output(condition.outputId)?.isPwm ?? true;
@@ -300,6 +312,13 @@ function summarize(evaluation: IConditionEvaluation, context: TemplateContext): 
   if (condition.kind === "output") {
     const output = context.lookup.output(condition.outputId);
     const name = output?.name ?? `[missing output ${condition.outputId}]`;
+    if (condition.metric === "watts") {
+      const observed =
+        evaluation.observedValue == null
+          ? "has no reading"
+          : `is ${formatWatts(evaluation.observedValue)}`;
+      return `${name} power ${observed} (${OPERATOR_TEXT[condition.operator]} ${formatWatts(condition.comparisonValue)})`;
+    }
     const isPwm = output?.isPwm ?? true;
     const observed =
       evaluation.observedValue == null
@@ -343,6 +362,10 @@ export function describeOnOffCondition(
 function onOffConditionNote(operator: ConditionOperator, comparisonValue: number): string {
   const wanted = describeOnOffCondition(operator, comparisonValue);
   return wanted === "on" || wanted === "off" ? `met when ${wanted}` : wanted;
+}
+
+export function formatWatts(watts: number): string {
+  return `${formatNumberForDisplay(watts)} W`;
 }
 
 function formatOutput(value: number, isPwm: boolean): string {
