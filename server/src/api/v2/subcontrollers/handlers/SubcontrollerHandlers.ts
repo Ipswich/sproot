@@ -4,34 +4,33 @@ import { MdnsService } from "../../../../system/MdnsService";
 import { ISprootDB } from "../../../../database/ISprootDB";
 import { randomBytes } from "crypto";
 import { SDBSubcontroller } from "@sproot/common/database/SDBSubcontroller";
-import { ISubcontrollerHotspotPassword } from "@sproot/common/system/ISubcontroller";
+import {
+  ESP32Adoption,
+  ESP32ProvisionedResult,
+  Subcontroller,
+  SubcontrollerConnectionStatus,
+  SubcontrollerHotspotPassword,
+  SubcontrollerList,
+} from "@sproot/common/api/v2/Schemas";
 import { DEVICE_KEY_BYTES, PROTOCOL_VERSION } from "@sproot/common/esp32/Protocol";
 import { ESP32ConnectionRegistry } from "../../../../esp32/ESP32ConnectionRegistry";
 import { SensorList } from "../../../../sensors/list/SensorList";
 import { OutputList } from "../../../../outputs/list/OutputList";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
+import { toSubcontrollerResponse } from "../toSubcontrollerResponse";
 
 export async function getSubcontrollerHandlerAsync(
   request: Request,
   response: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<SubcontrollerList> | ErrorResponse> {
   const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
   const mdnsService = request.app.get(DI_KEYS.MdnsService) as MdnsService;
 
   try {
     const recognizedDevices = await sprootDB.subcontrollers.getAllAsync();
 
-    const returnData = {
-      recognized: recognizedDevices.map((device) => {
-        const {
-          deviceKey: _deviceKey,
-          pendingDeviceKey: _pendingDeviceKey,
-          hotspotPassword: _hotspotPassword,
-          pendingHotspotPassword: _pendingHotspotPassword,
-          ...deviceWithoutSecrets
-        } = device;
-        return deviceWithoutSecrets;
-      }),
+    const returnData: SubcontrollerList = {
+      recognized: recognizedDevices.map(toSubcontrollerResponse),
       unrecognized: mdnsService.devices.filter((service) => {
         return !recognizedDevices.some((device) => device.hostName === service.hostName);
       }),
@@ -60,7 +59,7 @@ export async function getSubcontrollerHandlerAsync(
 export async function getSubcontrollerOnlineAsync(
   request: Request,
   response: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<SubcontrollerConnectionStatus> | ErrorResponse> {
   const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
   const esp32Connections = request.app.get(DI_KEYS.ESP32Connections) as ESP32ConnectionRegistry;
   const { deviceId } = request.params;
@@ -116,7 +115,7 @@ export async function getSubcontrollerOnlineAsync(
 export async function getSubcontrollerHotspotPasswordAsync(
   request: Request,
   response: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<SubcontrollerHotspotPassword> | ErrorResponse> {
   const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
   const { deviceId } = request.params as { deviceId: string | undefined };
 
@@ -160,7 +159,7 @@ export async function getSubcontrollerHotspotPasswordAsync(
     };
   }
 
-  const data: ISubcontrollerHotspotPassword = { hotspotPassword: device.hotspotPassword };
+  const data: SubcontrollerHotspotPassword = { hotspotPassword: device.hotspotPassword };
   return {
     statusCode: 200,
     content: { data },
@@ -171,7 +170,7 @@ export async function getSubcontrollerHotspotPasswordAsync(
 export async function postSubcontrollerHandlerAsync(
   request: Request,
   response: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<Subcontroller> | ErrorResponse> {
   const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
   const { name, hostName } = request.body;
 
@@ -211,7 +210,7 @@ export async function postSubcontrollerHandlerAsync(
     return {
       statusCode: 201,
       content: {
-        data: { id, name: newDevice.name, hostName: newDevice.hostName },
+        data: toSubcontrollerResponse({ ...newDevice, id }),
       },
       ...response.locals["defaultProperties"],
     };
@@ -231,7 +230,7 @@ export async function postSubcontrollerHandlerAsync(
 export async function patchSubcontrollerHandlerAsync(
   request: Request,
   response: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<Subcontroller> | ErrorResponse> {
   const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
   const { deviceId } = request.params as { deviceId: string | undefined };
   const { name } = request.body;
@@ -285,18 +284,11 @@ export async function patchSubcontrollerHandlerAsync(
     updatedDevice.name = name ?? updatedDevice.name;
 
     await sprootDB.subcontrollers.updateAsync(updatedDevice);
-    const {
-      deviceKey: _deviceKey,
-      pendingDeviceKey: _pendingDeviceKey,
-      hotspotPassword: _hotspotPassword,
-      pendingHotspotPassword: _pendingHotspotPassword,
-      ...deviceWithoutSecrets
-    } = updatedDevice;
 
     return {
       statusCode: 200,
       content: {
-        data: deviceWithoutSecrets,
+        data: toSubcontrollerResponse(updatedDevice),
       },
       ...response.locals["defaultProperties"],
     };
@@ -316,7 +308,7 @@ export async function patchSubcontrollerHandlerAsync(
 export async function deleteSubcontrollerAsync(
   request: Request,
   response: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<string> | ErrorResponse> {
   const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
   const { deviceId } = request.params as { deviceId: string | undefined };
 
@@ -396,7 +388,7 @@ const HOTSPOT_PASSWORD_BYTES = 12;
 export async function adoptESP32HandlerAsync(
   request: Request,
   response: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<ESP32Adoption> | ErrorResponse> {
   const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
   const { hostName, version, protocol, name } = (request.body ?? {}) as Record<string, unknown>;
 
@@ -503,7 +495,7 @@ export async function adoptESP32HandlerAsync(
 export async function confirmESP32ProvisionedHandlerAsync(
   request: Request,
   response: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<ESP32ProvisionedResult> | ErrorResponse> {
   const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
   const { deviceId } = request.params as { deviceId: string | undefined };
   const { apPassword } = (request.body ?? {}) as Record<string, unknown>;
@@ -572,7 +564,7 @@ export async function confirmESP32ProvisionedHandlerAsync(
   return confirmedResponse(response);
 }
 
-function confirmedResponse(response: Response): SuccessResponse {
+function confirmedResponse(response: Response): SuccessResponse<ESP32ProvisionedResult> {
   return {
     statusCode: 200,
     content: { data: { confirmed: true } },

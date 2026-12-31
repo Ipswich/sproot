@@ -1,4 +1,4 @@
-import type { ConnectionStatus } from "@sproot/common/esp32/ConnectionStatus";
+import type { ESP32ConnectionStatus } from "@sproot/common/api/v2/Schemas";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import {
@@ -38,7 +38,7 @@ export interface SetupProgress {
   notice: string | null;
   flashProgress: number;
   identity: DeviceIdentity | null;
-  connectionStatus: ConnectionStatus | undefined;
+  connectionStatus: ESP32ConnectionStatus | undefined;
 }
 
 const NO_PROGRESS: SetupProgress = {

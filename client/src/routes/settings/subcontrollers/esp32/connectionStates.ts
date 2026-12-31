@@ -1,4 +1,4 @@
-import { ConnectionState } from "@sproot/common/esp32/ConnectionStatus";
+import type { ESP32ConnectionState } from "@sproot/common/api/v2/Schemas";
 import {
   Icon,
   IconAntennaBars5,
@@ -19,7 +19,7 @@ interface ConnectionStatePresentation {
 }
 
 export const CONNECTION_STATE_PRESENTATION: Record<
-  ConnectionState,
+  ESP32ConnectionState,
   ConnectionStatePresentation
 > = {
   connected: {

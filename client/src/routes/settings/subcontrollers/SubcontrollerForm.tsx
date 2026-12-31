@@ -1,5 +1,5 @@
 import { Button, Paper, Stack, Text, TextInput } from "@mantine/core";
-import type { ISubcontroller } from "@sproot/common/system/ISubcontroller";
+import type { Subcontroller } from "@sproot/common/api/v2/Schemas";
 import { type FormEvent, useState } from "react";
 import ConfirmDeleteButton from "../../../components/ConfirmDeleteButton";
 import RequestErrorAlert from "../../../components/RequestErrorAlert";
@@ -14,7 +14,7 @@ import { ConnectionStatusPanel } from "./ConnectionStatusPanel";
 import UpdateFirmwareContainer from "./UpdateFirmwareContainer";
 
 interface SubcontrollerFormProps {
-  subcontroller: ISubcontroller;
+  subcontroller: Subcontroller;
   onDone: () => void;
   onSetUp: (options: { flash: boolean }) => void;
 }

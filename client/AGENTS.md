@@ -5,7 +5,7 @@ The React frontend, built with Mantine and TanStack Query. The values and rules 
 ## Conventions
 
 - API calls go in `src/requests/`, one file per domain, and use `requestAsync`. Components never call `fetch`.
-- Type sensor, output, automation, notification and camera requests and responses with `@sproot/common/api/v2/Schemas`, which is generated from the API spec. Other domains still use `SDB*` types until their part of the spec is strict.
+- Type sensor, output, automation, notification, camera and subcontroller requests and responses with `@sproot/common/api/v2/Schemas`, which is generated from the API spec. Other domains still use `SDB*` types until their part of the spec is strict.
 - Hide or disable a control the user's role does not allow with `useHasRole`. The server is what enforces roles.
 - End a form or dialog with `FormButtons`: the negative button (cancel, close, reset, delete) on the left edge and the positive one (save, confirm, next, done) on the right, on phones too. A button on its own stays on its side.
 - Full-width buttons are only for the login page and the builders inside the automation editor.
