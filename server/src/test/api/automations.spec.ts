@@ -8,7 +8,7 @@ import { applyOutputVariation } from "@sproot/common/automation/OutputVariation"
 import { assert } from "chai";
 import { NotificationEpisodeTracker } from "../../automation/notifications/NotificationEpisodeTracker";
 import request from "supertest";
-import { delayAsync, validateMiddlewareValues, validationDetail } from "../utils";
+import { delayAsync, validateMiddlewareValues } from "../utils";
 import { app, server } from "../setup";
 import { DI_KEYS } from "../../utils/DependencyInjectionConstants";
 import { AutomationService } from "../../automation/AutomationService";
@@ -1780,12 +1780,7 @@ describe("API Tests", function () {
         .post("/api/v2/notification-actions")
         .send({ automationId: 1, subject: "Frost", content: "Frost", cooldownSeconds: -5 })
         .expect(400);
-      assert.deepEqual(response.body.error.details, [
-        validationDetail(
-          "Cooldown must be a whole number of seconds from 0 to 86400.",
-          "/body/cooldownSeconds must be >= 0",
-        ),
-      ]);
+      assert.deepEqual(response.body.error.details, ["cooldownSeconds must be at least 0"]);
     });
 
     it("updates the settings given and keeps the rest", async () => {
@@ -1821,19 +1816,14 @@ describe("API Tests", function () {
         .send({ subject: "x" })
         .expect(400);
       assert.deepEqual(invalidId.body.error.details, [
-        "Invalid or missing notification action Id.",
+        "notificationActionId must be a whole number",
       ]);
 
       const invalidField = await request(server)
         .patch("/api/v2/notification-actions/1")
         .send({ renotifySeconds: 10 })
         .expect(400);
-      assert.deepEqual(invalidField.body.error.details, [
-        validationDetail(
-          "Reminder interval must be null or a whole number of seconds from 60 to 604800.",
-          "/body/renotifySeconds must be >= 60",
-        ),
-      ]);
+      assert.deepEqual(invalidField.body.error.details, ["renotifySeconds must be at least 60"]);
     });
 
     it("stores and clears a resolve template", async () => {
@@ -2165,9 +2155,7 @@ describe("API Tests", function () {
         .get("/api/v2/notification-episodes?limit=0")
         .expect(400);
       validateMiddlewareValues(response);
-      assert.deepEqual(response.body.error.details, [
-        validationDetail("limit must be an integer from 1 to 500.", "/query/limit must be >= 1"),
-      ]);
+      assert.deepEqual(response.body.error.details, ["limit must be at least 1"]);
     });
 
     it("returns an empty list for an action with no episodes", async () => {

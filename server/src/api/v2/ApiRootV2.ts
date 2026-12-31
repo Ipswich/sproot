@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import { Express, Request, Response, NextFunction } from "express";
 import { DI_KEYS } from "../../utils/DependencyInjectionConstants";
 import { redactSensitiveFields } from "../../utils/redactSensitiveFields";
-import * as OpenApiValidator from "express-openapi-validator";
 import swaggerUi, { JsonObject } from "swagger-ui-express";
 import { load as loadYaml } from "js-yaml";
 
@@ -13,6 +12,7 @@ import addDefaultProperties, {
 import { authenticateMiddleware } from "./middleware/Authenticate";
 import { rejectOtherOrigins } from "./middleware/RejectOtherOrigins";
 import { requireRoles } from "./middleware/RequireRole";
+import { formatErrorDetails, validateRequest } from "./RequestValidation";
 import authenticationRouter from "./authentication/AuthenticationRouter";
 import pingRouter from "./ping/PingRouter";
 import systemRouter from "./system/SystemRouter";
@@ -48,30 +48,6 @@ const swaggerUiOptions = {
     },
   },
 };
-const enableOpenApiValidation = process.env["OPENAPI_VALIDATE_REQUESTS"]?.toLowerCase() === "true";
-
-/** Request validation against the OpenAPI spec. Responses are not validated. */
-export function createOpenApiValidator() {
-  return OpenApiValidator.middleware({
-    apiSpec: spec_path,
-    validateRequests: true,
-    validateResponses: false,
-    // authenticateMiddleware checks sessions, and lets every request through while authentication is off.
-    validateSecurity: false,
-  });
-}
-
-/** Formats the validator's error objects as strings, the type of every other error's details. */
-export function formatErrorDetails(errors: unknown[] | undefined): unknown[] {
-  return (errors ?? []).map((error) => {
-    if (typeof error === "object" && error !== null && "message" in error) {
-      const { path, message } = error as { path?: unknown; message: unknown };
-      return typeof path === "string" ? `${path} ${String(message)}` : String(message);
-    }
-    return error;
-  });
-}
-
 function ApiRootV2(app: Express) {
   const logger = app.get(DI_KEYS.Logger);
 
@@ -81,19 +57,15 @@ function ApiRootV2(app: Express) {
     swaggerUi.setup(openapi_v2_doc),
   );
 
-  if (enableOpenApiValidation) {
-    app.use(createOpenApiValidator());
-  }
-
   app.use("/api/v2/", addDefaultProperties);
   app.use("/api/v2/", rejectOtherOrigins);
   app.use("/api/v2/ping", pingRouter);
-  app.use("/api/v2/authenticate", authenticationRouter);
+  app.use("/api/v2/authenticate", validateRequest, authenticationRouter);
 
   // Every route registered below this line needs a session. Routers narrow single routes further.
   app.use("/api/v2", authenticateMiddleware);
-  const adminsWrite = requireRoles({ read: "viewer", write: "admin" });
-  const operatorsWrite = requireRoles({ read: "viewer", write: "operator" });
+  const adminsWrite = [requireRoles({ read: "viewer", write: "admin" }), ...validateRequest];
+  const operatorsWrite = [requireRoles({ read: "viewer", write: "operator" }), ...validateRequest];
   app.use("/api/v2/users", usersRouter);
   app.use("/api/v2/system", adminsWrite, systemRouter);
   app.use("/api/v2/sensors", adminsWrite, sensorsRouter);
@@ -120,15 +92,20 @@ function ApiRootV2(app: Express) {
     _next: NextFunction,
   ) {
     const defaultProperties = res.locals["defaultProperties"] ?? createDefaultProperties();
+    const statusCode = err.status ?? 500;
     const errorResponse = {
-      statusCode: err.status ?? 500,
+      statusCode,
       error: {
-        request: {
-          method: req.method,
-          url: req.originalUrl,
-          body: req.body,
-          query: req.query,
-        },
+        ...(statusCode >= 500
+          ? {
+              request: {
+                method: req.method,
+                url: req.originalUrl,
+                body: req.body,
+                query: req.query,
+              },
+            }
+          : {}),
         name: err.name ?? "Internal Server Error",
         url: req.originalUrl,
         details: formatErrorDetails(err.errors),
@@ -151,7 +128,7 @@ function ApiRootV2(app: Express) {
     }
 
     res.setHeader(REQUEST_ID_HEADER, defaultProperties.requestId);
-    res.status(err.status ?? 500).json(errorResponse);
+    res.status(statusCode).json(errorResponse);
   });
 }
 

@@ -150,9 +150,7 @@ describe("API Tests", function () {
               .send({ address: "" })
               .expect(400);
             validateMiddlewareValues(response);
-            assert.deepEqual(response.body["error"]["details"], [
-              "Missing required field: address",
-            ]);
+            assert.deepEqual(response.body["error"]["details"], ["address must not be empty"]);
             assert.equal(app.get("sensorList").sensors[createdSensorId].address, "0x76");
           });
 

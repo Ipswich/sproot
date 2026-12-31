@@ -98,8 +98,10 @@ paths:
           required: true
           description: "Automation Id"
           schema:
-            type: string
-          example: "1"
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+          example: 1
       responses:
         200:
           headers:
@@ -142,8 +144,10 @@ paths:
           required: true
           description: "Automation Id"
           schema:
-            type: string
-          example: "1"
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+          example: 1
       responses:
         200:
           headers:
@@ -189,8 +193,10 @@ paths:
           required: true
           description: "Automation Id"
           schema:
-            type: string
-          example: "1"
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+          example: 1
       requestBody:
         required: true
         content:
@@ -243,8 +249,10 @@ paths:
           required: true
           description: "Automation Id"
           schema:
-            type: string
-          example: "1"
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+          example: 1
       responses:
         200:
           headers:
@@ -289,8 +297,10 @@ paths:
           required: true
           description: "Automation Id"
           schema:
-            type: string
-          example: "1"
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+          example: 1
         - in: path
           name: type
           required: true
@@ -354,8 +364,10 @@ paths:
           required: true
           description: "Automation Id"
           schema:
-            type: string
-          example: "1"
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+          example: 1
         - in: path
           name: type
           required: true
@@ -433,8 +445,10 @@ paths:
           required: true
           description: "Automation Id"
           schema:
-            type: string
-          example: "1"
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+          example: 1
         - in: path
           name: type
           required: true
@@ -453,8 +467,10 @@ paths:
           required: true
           description: "Condition Id"
           schema:
-            type: string
-          example: "1"
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+          example: 1
       responses:
         200:
           headers:
@@ -504,8 +520,10 @@ paths:
           required: true
           description: "Automation Id"
           schema:
-            type: string
-          example: "1"
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+          example: 1
         - in: path
           name: type
           required: true
@@ -524,8 +542,10 @@ paths:
           required: true
           description: "Condition Id"
           schema:
-            type: string
-          example: "1"
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+          example: 1
       requestBody:
         required: true
         content:
@@ -588,8 +608,10 @@ paths:
           required: true
           description: "Automation Id"
           schema:
-            type: string
-          example: "1"
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+          example: 1
         - in: path
           name: type
           required: true
@@ -608,8 +630,10 @@ paths:
           required: true
           description: "Condition Id"
           schema:
-            type: string
-          example: "1"
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+          example: 1
       responses:
         200:
           headers:
@@ -660,8 +684,10 @@ paths:
           required: false
           description: "Automation Id"
           schema:
-            type: string
-          example: "1"
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+          example: 1
       description: >
         Returns a list of output actions. This includes basic information about each action, 
         such as the Id, the output Id, precedence, and the value that will be set when the linked automation is triggered.
@@ -753,8 +779,10 @@ paths:
           required: true
           description: "Output Action Id"
           schema:
-            type: string
-          example: "1"
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+          example: 1
       responses:
         200:
           headers:
@@ -801,8 +829,10 @@ paths:
           required: true
           description: "Output Action Id"
           schema:
-            type: string
-          example: "1"
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+          example: 1
       requestBody:
         required: true
         content:
@@ -854,8 +884,10 @@ paths:
           required: true
           description: "Output Action Id"
           schema:
-            type: string
-          example: "1"
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+          example: 1
       responses:
         200:
           headers:
@@ -921,6 +953,7 @@ components:
       properties:
         name:
           type: string
+          maxLength: 32
           example: "Turn on light"
         operator:
           $ref: "#/components/schemas/AutomationOperator"
@@ -930,6 +963,7 @@ components:
       properties:
         name:
           type: string
+          maxLength: 32
           example: "Turn on light"
         operator:
           $ref: "#/components/schemas/AutomationOperator"
@@ -998,13 +1032,19 @@ components:
       properties:
         outputId:
           type: integer
+          minimum: 1
+          maximum: 2147483647
           example: 3
         automationId:
           type: integer
+          minimum: 1
+          maximum: 2147483647
           example: 2
         value:
           description: "Cannot be sent together with a curve."
           type: number
+          minimum: 0
+          maximum: 100
           nullable: true
           example: 60
         curve:
@@ -1030,6 +1070,8 @@ components:
         value:
           description: "Cannot be sent together with a curve."
           type: number
+          minimum: 0
+          maximum: 100
           nullable: true
           example: 60
         curve:
@@ -1063,6 +1105,8 @@ components:
         - $ref: "#/components/schemas/CycleCurve"
         - $ref: "#/components/schemas/SunCurveInput"
         - $ref: "#/components/schemas/SensorCurve"
+      discriminator:
+        propertyName: input
 
     TimeOfDayCurve:
       description: >

@@ -280,7 +280,7 @@ export default function EditAutomationModal({
                           </ActionIcon>
                         )
                       }
-                      maxLength={64}
+                      maxLength={32}
                       aria-label="Automation name"
                       placeholder="Example: Vent fan on hot afternoons"
                       required

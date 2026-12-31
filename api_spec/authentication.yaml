@@ -359,8 +359,10 @@ paths:
           required: true
           description: "User Id"
           schema:
-            type: string
-          example: "1"
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+          example: 1
       responses:
         200:
           headers:
@@ -407,8 +409,10 @@ paths:
           required: true
           description: "User Id"
           schema:
-            type: string
-          example: "1"
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+          example: 1
       requestBody:
         required: true
         content:
@@ -483,8 +487,10 @@ paths:
           required: true
           description: "User Id"
           schema:
-            type: string
-          example: "1"
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+          example: 1
       responses:
         200:
           headers:
@@ -710,10 +716,12 @@ components:
       properties:
         username:
           type: string
+          minLength: 1
           description: "Can be left out while there is only one user."
           example: "username"
         password:
           type: string
+          minLength: 1
           example: "password"
 
     UserCreate:
@@ -725,14 +733,19 @@ components:
       properties:
         username:
           type: string
+          minLength: 1
+          maxLength: 32
           description: "1 to 32 characters. Case is ignored when logging in."
           example: "username"
         password:
           type: string
+          minLength: 8
+          maxLength: 72
           description: "At least 8 characters and at most 72 bytes."
           example: "correct horse"
         email:
           type: string
+          maxLength: 255
           nullable: true
           example: "username@example.com"
         role:
@@ -743,14 +756,19 @@ components:
       properties:
         username:
           type: string
+          minLength: 1
+          maxLength: 32
           description: "1 to 32 characters. Case is ignored when logging in."
           example: "username"
         password:
           type: string
+          minLength: 8
+          maxLength: 72
           description: "At least 8 characters and at most 72 bytes."
           example: "correct horse"
         email:
           type: string
+          maxLength: 255
           nullable: true
           example: "username@example.com"
         role:
@@ -764,8 +782,11 @@ components:
       properties:
         currentPassword:
           type: string
+          minLength: 1
         newPassword:
           type: string
+          minLength: 8
+          maxLength: 72
           description: "At least 8 characters and at most 72 bytes."
 
     AuthenticationToken:
