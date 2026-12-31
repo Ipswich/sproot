@@ -2,11 +2,22 @@ import { Request, Response } from "express";
 import { ErrorResponse, SuccessResponse } from "@sproot/common/api/v2/Responses";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
 import { JournalService } from "../../../../journals/JournalService";
-import { JournalEntry, JournalEntryWithTags } from "@sproot/common/api/v2/Schemas";
+import {
+  JournalEntry,
+  JournalEntryCreate,
+  JournalEntryUpdate,
+  JournalEntryWithTags,
+  JournalTagAssignment,
+} from "@sproot/common/api/v2/Schemas";
 import { SDBJournalEntry } from "@sproot/common/database/SDBJournalEntry";
 import { SDBJournalEntryTag } from "@sproot/common/database/SDBJournalEntryTag";
 import { toJournalEntryResponse, toJournalEntryWithTagsResponse } from "../toJournalEntryResponse";
 import { toDbDate, isoToDb } from "../../../../utils/dateUtils";
+
+/** Request validation has converted the value to a boolean and filled in the default. */
+function readWithContent(req: Request): boolean {
+  return (req.query as unknown as { withContent: boolean }).withContent;
+}
 
 /**
  * Possible statusCodes: 200, 400, 404, 503
@@ -17,42 +28,8 @@ export async function getByJournalIdAsync(
 ): Promise<SuccessResponse<JournalEntryWithTags[]> | ErrorResponse> {
   let response: SuccessResponse<JournalEntryWithTags[]> | ErrorResponse;
   const journalService = req.app.get(DI_KEYS.JournalService) as JournalService;
-  let withContent = true;
-
-  const journalId = parseInt((req.params["journalId"] as string) ?? "", 10);
-  const badRequests: string[] = [];
-  if (isNaN(journalId) || journalId <= 0) {
-    badRequests.push("Valid Journal ID is required.");
-  }
-  if (req.query["withContent"] !== undefined) {
-    const raw = req.query["withContent"];
-    if (typeof raw === "boolean") {
-      withContent = raw;
-    } else if (typeof raw === "string") {
-      const valueAsString = raw.toLowerCase();
-      if (valueAsString === "true") {
-        withContent = true;
-      } else if (valueAsString === "false") {
-        withContent = false;
-      } else {
-        badRequests.push("withContent query parameter must be 'true' or 'false' if provided.");
-      }
-    } else {
-      badRequests.push("withContent query parameter must be 'true' or 'false' if provided.");
-    }
-  }
-  if (badRequests.length > 0) {
-    response = {
-      statusCode: 400,
-      error: {
-        name: "Bad Request",
-        url: req.originalUrl,
-        details: badRequests,
-      },
-      ...res.locals["defaultProperties"],
-    };
-    return response;
-  }
+  const journalId = Number(req.params["journalId"]);
+  const withContent = readWithContent(req);
 
   try {
     let results: { entry: SDBJournalEntry; tags: SDBJournalEntryTag[] }[] = [];
@@ -101,46 +78,8 @@ export async function getByEntryIdAsync(
 ): Promise<SuccessResponse<JournalEntryWithTags[]> | ErrorResponse> {
   let response: SuccessResponse<JournalEntryWithTags[]> | ErrorResponse;
   const journalService = req.app.get(DI_KEYS.JournalService) as JournalService;
-  let entryId: number | undefined = undefined;
-  let withContent = true;
-  const badRequests: string[] = [];
-
-  if ((req.params["entryId"] as string) != null) {
-    entryId = parseInt(req.params["entryId"] as string, 10);
-    if (isNaN(entryId) || entryId <= 0) {
-      badRequests.push("Valid Journal Entry ID is required.");
-    }
-  }
-
-  if (req.query["withContent"] !== undefined) {
-    const raw = req.query["withContent"];
-    if (typeof raw === "boolean") {
-      withContent = raw;
-    } else if (typeof raw === "string") {
-      const valueAsString = raw.toLowerCase();
-      if (valueAsString === "true") {
-        withContent = true;
-      } else if (valueAsString === "false") {
-        withContent = false;
-      } else {
-        badRequests.push("withContent query parameter must be 'true' or 'false' if provided.");
-      }
-    } else {
-      badRequests.push("withContent query parameter must be 'true' or 'false' if provided.");
-    }
-  }
-  if (badRequests.length > 0) {
-    response = {
-      statusCode: 400,
-      error: {
-        name: "Bad Request",
-        url: req.originalUrl,
-        details: badRequests,
-      },
-      ...res.locals["defaultProperties"],
-    };
-    return response;
-  }
+  const entryId = Number(req.params["entryId"]);
+  const withContent = readWithContent(req);
 
   try {
     let results: { entry: SDBJournalEntry; tags: SDBJournalEntryTag[] }[] = [];
@@ -184,36 +123,8 @@ export async function addAsync(
 ): Promise<SuccessResponse<JournalEntry> | ErrorResponse> {
   let response: SuccessResponse<JournalEntry> | ErrorResponse;
   const journalService = req.app.get(DI_KEYS.JournalService) as JournalService;
-  const journalId = parseInt((req.params["journalId"] as string) ?? "", 10);
-  const content = req.body["content"] as string | undefined;
-  const title = req.body["title"] as string | null | undefined;
-
-  const badRequests: string[] = [];
-
-  if (isNaN(journalId) || journalId <= 0) {
-    badRequests.push("Valid Journal ID is required.");
-  }
-
-  if (content == null || content === "") {
-    badRequests.push("Journal Entry content is required.");
-  }
-
-  if (title != null && title.length > 64) {
-    badRequests.push("Journal Entry title cannot exceed 64 characters.");
-  }
-
-  if (badRequests.length > 0) {
-    response = {
-      statusCode: 400,
-      error: {
-        name: "Bad Request",
-        url: req.originalUrl,
-        details: badRequests,
-      },
-      ...res.locals["defaultProperties"],
-    };
-    return response;
-  }
+  const journalId = Number(req.params["journalId"]);
+  const { content, title }: JournalEntryCreate = req.body;
 
   try {
     const doesJournalExist = await journalService.journalManager.getJournalsAsync(journalId);
@@ -232,8 +143,8 @@ export async function addAsync(
 
     const createdAt = new Date();
     const newId = await journalService.entryManager.createAsync(
-      journalId!,
-      content!,
+      journalId,
+      content,
       title,
       createdAt,
     );
@@ -243,7 +154,7 @@ export async function addAsync(
       content: {
         data: toJournalEntryResponse({
           id: newId,
-          journalId: journalId!,
+          journalId,
           title: title ?? null,
           content,
           createdAt: createdAt.toISOString(),
@@ -274,31 +185,7 @@ export async function updateAsync(
   let response: SuccessResponse<JournalEntry> | ErrorResponse;
   const journalService = req.app.get(DI_KEYS.JournalService) as JournalService;
 
-  const entryId = parseInt(req.params["entryId"] as string, 10);
-
-  const badRequests: string[] = [];
-  if (isNaN(entryId)) {
-    badRequests.push("Valid Journal Entry ID is required.");
-  }
-  if (req.body["content"] === null) {
-    badRequests.push("Journal Entry content cannot be null.");
-  }
-  if (req.body["title"] && req.body["title"].length > 64) {
-    badRequests.push("Journal Entry title cannot exceed 64 characters.");
-  }
-
-  if (badRequests.length > 0) {
-    response = {
-      statusCode: 400,
-      error: {
-        name: "Bad Request",
-        url: req.originalUrl,
-        details: badRequests,
-      },
-      ...res.locals["defaultProperties"],
-    };
-    return response;
-  }
+  const entryId = Number(req.params["entryId"]);
 
   try {
     const existingEntry = await journalService.entryManager.getAsync(undefined, entryId);
@@ -315,25 +202,18 @@ export async function updateAsync(
       return response;
     }
 
-    const content: string =
-      req.body["content"] == undefined
-        ? existingEntry[0]!.entry.content!
-        : String(req.body["content"]);
-
-    const title: string | null =
-      req.body["title"] === undefined
-        ? existingEntry[0]!.entry.title
-        : req.body["title"] === null
-          ? null
-          : String(req.body["title"]);
+    const { entry } = existingEntry[0]!;
+    const body: JournalEntryUpdate = req.body;
+    const content = body.content ?? entry.content!;
+    const title = body.title === undefined ? entry.title : body.title;
 
     const editedAt = new Date();
     await journalService.entryManager.updateAsync({
       id: entryId,
-      journalId: existingEntry[0]!.entry.journalId,
+      journalId: entry.journalId,
       content,
       title,
-      createdAt: isoToDb(existingEntry[0]!.entry.createdAt)!,
+      createdAt: isoToDb(entry.createdAt)!,
       editedAt: toDbDate(editedAt),
     } as SDBJournalEntry);
 
@@ -342,10 +222,10 @@ export async function updateAsync(
       content: {
         data: toJournalEntryResponse({
           id: entryId,
-          journalId: existingEntry[0]!.entry.journalId,
+          journalId: entry.journalId,
           content,
           title,
-          createdAt: existingEntry[0]!.entry.createdAt,
+          createdAt: entry.createdAt,
           editedAt: editedAt.toISOString(),
         }),
       },
@@ -373,20 +253,7 @@ export async function deleteAsync(
   let response: SuccessResponse<string> | ErrorResponse;
   const journalService = req.app.get(DI_KEYS.JournalService) as JournalService;
 
-  const entryId = parseInt(req.params["entryId"] as string, 10);
-
-  if (isNaN(entryId)) {
-    response = {
-      statusCode: 400,
-      error: {
-        name: "Bad Request",
-        url: req.originalUrl,
-        details: ["Valid Journal Entry ID is required."],
-      },
-      ...res.locals["defaultProperties"],
-    };
-    return response;
-  }
+  const entryId = Number(req.params["entryId"]);
 
   try {
     const existingEntry = await journalService.entryManager.getAsync(undefined, entryId, false);
@@ -432,29 +299,8 @@ export async function addTagAsync(
   let response: SuccessResponse<string> | ErrorResponse;
   const journalService = req.app.get(DI_KEYS.JournalService) as JournalService;
 
-  const entryId = parseInt(req.params["entryId"] as string, 10);
-  const tagId = parseInt(req.body["tagId"] ?? "", 10);
-
-  const badRequests: string[] = [];
-  if (isNaN(entryId)) {
-    badRequests.push("Valid Journal Entry ID is required.");
-  }
-  if (isNaN(tagId)) {
-    badRequests.push("Valid Tag ID is required.");
-  }
-
-  if (badRequests.length > 0) {
-    response = {
-      statusCode: 400,
-      error: {
-        name: "Bad Request",
-        url: req.originalUrl,
-        details: badRequests,
-      },
-      ...res.locals["defaultProperties"],
-    };
-    return response;
-  }
+  const entryId = Number(req.params["entryId"]);
+  const { tagId }: JournalTagAssignment = req.body;
 
   try {
     const existingEntry = await journalService.entryManager.getAsync(undefined, entryId, false);
@@ -530,29 +376,8 @@ export async function removeTagAsync(
   let response: SuccessResponse<string> | ErrorResponse;
   const journalService = req.app.get(DI_KEYS.JournalService) as JournalService;
 
-  const entryId = parseInt(req.params["entryId"] as string, 10);
-  const tagId = parseInt(req.params["tagId"] as string, 10);
-
-  const badRequests: string[] = [];
-  if (isNaN(entryId)) {
-    badRequests.push("Valid Journal Entry ID is required.");
-  }
-  if (isNaN(tagId)) {
-    badRequests.push("Valid Tag ID is required.");
-  }
-
-  if (badRequests.length > 0) {
-    response = {
-      statusCode: 400,
-      error: {
-        name: "Bad Request",
-        url: req.originalUrl,
-        details: badRequests,
-      },
-      ...res.locals["defaultProperties"],
-    };
-    return response;
-  }
+  const entryId = Number(req.params["entryId"]);
+  const tagId = Number(req.params["tagId"]);
 
   try {
     const existingEntry = await journalService.entryManager.getAsync(undefined, entryId, false);

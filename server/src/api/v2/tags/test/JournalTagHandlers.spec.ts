@@ -91,20 +91,6 @@ describe("JournalTagHandlers.ts tests", () => {
       assert.deepEqual(success.content.data, { id: 5, name: "tag1", color: "#fff" });
     });
 
-    it("should return 400 when name missing", async () => {
-      const mockResponse = {
-        locals: { defaultProperties: { timestamp: new Date().toISOString(), requestId: "r2" } },
-      } as unknown as Response;
-      const mockRequest = {
-        app: { get: (k: string) => (k === "journalService" ? {} : undefined) },
-        body: {},
-      } as unknown as Request;
-
-      const error = (await addAsync(mockRequest, mockResponse)) as ErrorResponse;
-      assert.equal(error.statusCode, 400);
-      assert.equal(error.error.name, "Bad Request");
-    });
-
     it("should return 503 when DB fails", async () => {
       const mockResponse = {
         locals: { defaultProperties: { timestamp: new Date().toISOString(), requestId: "r3" } },
@@ -131,21 +117,6 @@ describe("JournalTagHandlers.ts tests", () => {
   });
 
   describe("updateAsync", () => {
-    it("should return 400 for invalid id param", async () => {
-      const mockResponse = {
-        locals: { defaultProperties: { timestamp: new Date().toISOString(), requestId: "r4" } },
-      } as unknown as Response;
-      const mockRequest = {
-        app: { get: (k: string) => (k === "journalService" ? {} : undefined) },
-        params: { tagId: "a" },
-        originalUrl: "/api/v2/journal/tags/a",
-      } as unknown as Request;
-
-      const error = (await updateAsync(mockRequest, mockResponse)) as ErrorResponse;
-      assert.equal(error.statusCode, 400);
-      assert.equal(error.error.name, "Bad Request");
-    });
-
     it("should return 404 when tag not found", async () => {
       const mockResponse = {
         locals: { defaultProperties: { timestamp: new Date().toISOString(), requestId: "r4" } },
@@ -224,19 +195,6 @@ describe("JournalTagHandlers.ts tests", () => {
   });
 
   describe("deleteAsync", () => {
-    it("should return 400 for invalid id param", async () => {
-      const mockResponse = {
-        locals: { defaultProperties: { timestamp: new Date().toISOString(), requestId: "r7" } },
-      } as unknown as Response;
-      const mockRequest = {
-        app: { get: (k: string) => (k === "journalService" ? {} : undefined) },
-        params: { tagId: "x" },
-      } as unknown as Request;
-
-      const error = (await deleteAsync(mockRequest, mockResponse)) as ErrorResponse;
-      assert.equal(error.statusCode, 400);
-    });
-
     it("should return 404 when tag not found", async () => {
       const mockResponse = {
         locals: { defaultProperties: { timestamp: new Date().toISOString(), requestId: "r7" } },

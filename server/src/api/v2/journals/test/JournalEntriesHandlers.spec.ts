@@ -130,29 +130,6 @@ describe("JournalEntriesHandlers", () => {
   } as SDBJournalEntryTag;
 
   describe("getByJournalIdAsync", () => {
-    it("should return 400 when journalId is not a number", async () => {
-      const repos = createMockRepositories();
-      stubRepositories(repos);
-      (repos.journalsRepo.getByIdAsync as sinon.SinonStub).resolves([]);
-      (repos.journalsRepo.tags.getTagsAsync as sinon.SinonStub).resolves([]);
-      (repos.journalsRepo.tags.getLookupsAsync as sinon.SinonStub).resolves([]);
-      const journalService = new JournalService(repos.journalsRepo);
-
-      const req = {
-        params: { journalId: "not-a-number" },
-        query: {},
-        originalUrl: "/api/journals/xyz/entries",
-        app: { get: () => journalService },
-      } as unknown as Request;
-
-      const res = makeRes();
-      const result = (await getByJournalIdAsync(req, res)) as ErrorResponse;
-      assert.equal(result.statusCode, 400);
-      const err = result.error;
-      assert.isArray(err.details);
-      assert.includeMembers(err.details, ["Valid Journal ID is required."]);
-    });
-
     it("should return 404 when journal not found", async () => {
       const repos = createMockRepositories();
       stubRepositories(repos);
@@ -289,26 +266,6 @@ describe("JournalEntriesHandlers", () => {
   });
 
   describe("getByEntryIdAsync", () => {
-    it("should return 400 when entryId param invalid", async () => {
-      const repos = createMockRepositories();
-      stubRepositories(repos);
-      const journalService = new JournalService(repos.journalsRepo);
-
-      const req = {
-        params: { entryId: "bad" },
-        query: {},
-        originalUrl: "/api/journals/entries/bad",
-        app: { get: () => journalService },
-      } as unknown as Request;
-
-      const res = makeRes();
-      const result = (await getByEntryIdAsync(req, res)) as ErrorResponse;
-      assert.equal(result.statusCode, 400);
-      const err = result.error;
-      assert.isArray(err.details);
-      assert.includeMembers(err.details, ["Valid Journal Entry ID is required."]);
-    });
-
     it("should return 404 when entry not found", async () => {
       const repos = createMockRepositories();
       stubRepositories(repos);
@@ -437,65 +394,6 @@ describe("JournalEntriesHandlers", () => {
       assert.includeMembers(err.details, [`Journal with ID 2 not found.`]);
     });
 
-    it("should return 400 when journalId invalid", async () => {
-      const repos = createMockRepositories();
-      stubRepositories(repos);
-      (repos.journalsRepo.getByIdAsync as sinon.SinonStub).resolves([]);
-      (repos.journalsRepo.tags.getTagsAsync as sinon.SinonStub).resolves([]);
-      (repos.journalsRepo.tags.getLookupsAsync as sinon.SinonStub).resolves([]);
-      const journalService = new JournalService(repos.journalsRepo);
-
-      const req = {
-        params: { journalId: "x" },
-        body: { content: "ok" },
-        originalUrl: "/api/journals/x/entries",
-        app: { get: () => journalService },
-      } as unknown as Request;
-
-      const res = makeRes();
-      const result = (await addAsync(req, res)) as ErrorResponse;
-      assert.equal(result.statusCode, 400);
-      const err = result.error;
-      assert.exists(err);
-      assert.isArray(err.details);
-      assert.includeMembers(err.details, [`Valid Journal ID is required.`]);
-    });
-
-    it("should return 400 when content missing", async () => {
-      const repos = createMockRepositories();
-      stubRepositories(repos);
-      (repos.journalsRepo.getByIdAsync as sinon.SinonStub).resolves([
-        {
-          id: 2,
-          title: "j",
-          description: null,
-          archived: false,
-          icon: null,
-          color: null,
-          createdAt: new Date().toISOString(),
-          editedAt: new Date().toISOString(),
-          archivedAt: null,
-        },
-      ]);
-      (repos.journalsRepo.tags.getTagsAsync as sinon.SinonStub).resolves([]);
-      (repos.journalsRepo.tags.getLookupsAsync as sinon.SinonStub).resolves([]);
-      const journalService = new JournalService(repos.journalsRepo);
-
-      const req = {
-        params: { journalId: "2" },
-        body: { content: "" },
-        originalUrl: "/api/journals/2/entries",
-        app: { get: () => journalService },
-      } as unknown as Request;
-
-      const res = makeRes();
-      const result = (await addAsync(req, res)) as ErrorResponse;
-      assert.equal(result.statusCode, 400);
-      const err = result.error;
-      assert.isArray(err.details);
-      assert.includeMembers(err.details, ["Journal Entry content is required."]);
-    });
-
     it("should return 201 when created", async () => {
       const repos = createMockRepositories();
       stubRepositories(repos);
@@ -607,46 +505,6 @@ describe("JournalEntriesHandlers", () => {
   });
 
   describe("updateAsync", () => {
-    it("should return 400 when entryId invalid", async () => {
-      const repos = createMockRepositories();
-      stubRepositories(repos);
-      const journalService = new JournalService(repos.journalsRepo);
-
-      const req = {
-        params: { entryId: "x" },
-        body: { content: "ok" },
-        originalUrl: "/api/journals/entries/x",
-        app: { get: () => journalService },
-      } as unknown as Request;
-
-      const res = makeRes();
-      const result = (await updateAsync(req, res)) as ErrorResponse;
-      assert.equal(result.statusCode, 400);
-      const err = result.error;
-      assert.isArray(err.details);
-      assert.includeMembers(err.details, ["Valid Journal Entry ID is required."]);
-    });
-
-    it("should return 400 when content is explicitly null", async () => {
-      const repos = createMockRepositories();
-      stubRepositories(repos);
-      const journalService = new JournalService(repos.journalsRepo);
-
-      const req = {
-        params: { entryId: "5" },
-        body: { content: null },
-        originalUrl: "/api/journals/entries/5",
-        app: { get: () => journalService },
-      } as unknown as Request;
-
-      const res = makeRes();
-      const result = (await updateAsync(req, res)) as ErrorResponse;
-      assert.equal(result.statusCode, 400);
-      const err = result.error;
-      assert.isArray(err.details);
-      assert.includeMembers(err.details, ["Journal Entry content cannot be null."]);
-    });
-
     it("should return 404 when entry not found", async () => {
       const repos = createMockRepositories();
       stubRepositories(repos);
@@ -691,6 +549,30 @@ describe("JournalEntriesHandlers", () => {
       assert.equal(result.statusCode, 200);
     });
 
+    it("should keep what is left out, and clear a title that is null", async () => {
+      const repos = createMockRepositories();
+      stubRepositories(repos);
+      (repos.entriesRepoInner.getEntryAsync as sinon.SinonStub).resolves([sampleEntry]);
+      const updateStub = repos.entriesRepoInner.updateEntryAsync as sinon.SinonStub;
+      const journalService = new JournalService(repos.journalsRepo);
+
+      for (const [body, expected] of [
+        [{ content: "new" }, { title: "t", content: "new" }],
+        [{ title: null }, { title: null, content: "c" }],
+      ] as const) {
+        const req = {
+          params: { entryId: "5" },
+          body,
+          app: { get: () => journalService },
+        } as unknown as Request;
+
+        const result = (await updateAsync(req, makeRes())) as SuccessResponse;
+
+        assert.equal(result.statusCode, 200);
+        assert.deepInclude(updateStub.lastCall.args[0], expected);
+      }
+    });
+
     it("should return 503 when update throws", async () => {
       const repos = createMockRepositories();
       stubRepositories(repos);
@@ -718,25 +600,6 @@ describe("JournalEntriesHandlers", () => {
   });
 
   describe("deleteAsync", () => {
-    it("should return 400 when entryId invalid", async () => {
-      const repos = createMockRepositories();
-      stubRepositories(repos);
-      const journalService = new JournalService(repos.journalsRepo);
-
-      const req = {
-        params: { entryId: "x" },
-        originalUrl: "/api/journals/entries/x",
-        app: { get: () => journalService },
-      } as unknown as Request;
-
-      const res = makeRes();
-      const result = (await deleteAsync(req, res)) as ErrorResponse;
-      assert.equal(result.statusCode, 400);
-      const err = result.error;
-      assert.isArray(err.details);
-      assert.includeMembers(err.details, ["Valid Journal Entry ID is required."]);
-    });
-
     it("should return 404 when entry not found", async () => {
       const repos = createMockRepositories();
       stubRepositories(repos);
@@ -804,29 +667,6 @@ describe("JournalEntriesHandlers", () => {
   });
 
   describe("addTagAsync", () => {
-    it("should return 400 when ids invalid", async () => {
-      const repos = createMockRepositories();
-      stubRepositories(repos);
-      const journalService = new JournalService(repos.journalsRepo);
-
-      const req = {
-        params: { entryId: "x" },
-        body: { tagId: "y" },
-        originalUrl: "/api/journals/entries/x/tags",
-        app: { get: () => journalService },
-      } as unknown as Request;
-
-      const res = makeRes();
-      const result = (await addTagAsync(req, res)) as ErrorResponse;
-      assert.equal(result.statusCode, 400);
-      const err = result.error;
-      assert.isArray(err.details);
-      assert.includeMembers(err.details, [
-        "Valid Journal Entry ID is required.",
-        "Valid Tag ID is required.",
-      ]);
-    });
-
     it("should return 404 when entry not found", async () => {
       const repos = createMockRepositories();
       stubRepositories(repos);
@@ -966,28 +806,6 @@ describe("JournalEntriesHandlers", () => {
   });
 
   describe("removeTagAsync", () => {
-    it("should return 400 when ids invalid", async () => {
-      const repos = createMockRepositories();
-      stubRepositories(repos);
-      const journalService = new JournalService(repos.journalsRepo);
-
-      const req = {
-        params: { entryId: "x", tagId: "y" },
-        originalUrl: "/api/journals/entries/x/tags/y",
-        app: { get: () => journalService },
-      } as unknown as Request;
-
-      const res = makeRes();
-      const result = (await removeTagAsync(req, res)) as ErrorResponse;
-      assert.equal(result.statusCode, 400);
-      const err = result.error;
-      assert.isArray(err.details);
-      assert.includeMembers(err.details, [
-        "Valid Journal Entry ID is required.",
-        "Valid Tag ID is required.",
-      ]);
-    });
-
     it("should return 404 when entry not found", async () => {
       const repos = createMockRepositories();
       stubRepositories(repos);
