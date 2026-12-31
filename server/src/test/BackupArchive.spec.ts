@@ -5,7 +5,9 @@ import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import knex, { Knex } from "knex";
+import sinon from "sinon";
 import winston from "winston";
+import { PostgresTools } from "../database/repositories/system/PostgresTools";
 import { SystemRepository } from "../database/repositories/system/SystemRepository";
 import { getKnexConfigForEnvironment } from "../knexfile";
 import { DI_KEYS } from "../utils/DependencyInjectionConstants";
@@ -24,31 +26,6 @@ function getConnectionArguments(): [host: string, port: number, user: string, pa
     process.env["DATABASE_USER"]!,
     process.env["DATABASE_PASSWORD"]!,
   ];
-}
-
-/** Restores as the app does, but into a scratch database that is never swapped with the live one. */
-class ScratchRestoreRepository extends SystemRepository {
-  async restoreToAsync(databaseName: string, file: string): Promise<void> {
-    const connection = getConnectionArguments();
-    await this.createDatabaseAsync(...connection, databaseName, logger);
-    await this.restoreDatabaseArchiveAsync(...connection, file, databaseName, logger);
-  }
-}
-
-/** Swaps a scratch database, with a hook that runs right before the databases are renamed. */
-class ScratchSwapRepository extends SystemRepository {
-  beforeSwapAsync: () => Promise<void> = async () => {};
-
-  constructor() {
-    super({ client: { database: () => LIVE_DATABASE } } as unknown as Knex);
-  }
-
-  protected override async swapDatabasesAsync(
-    ...args: Parameters<SystemRepository["swapDatabasesAsync"]>
-  ): Promise<void> {
-    await this.beforeSwapAsync();
-    return super.swapDatabasesAsync(...args);
-  }
 }
 
 function connectTo(databaseName: string): Knex {
@@ -90,15 +67,17 @@ describe("Backup archive", function () {
   let file: string;
   let backedUpAt: Date;
   let connection: Knex;
-  let repository: ScratchRestoreRepository;
 
   before(async () => {
     directory = await fs.promises.mkdtemp(path.join(os.tmpdir(), "sproot-backup-test-"));
     file = path.join(directory, "backup.sproot");
     connection = app.get(DI_KEYS.KnexConnection);
-    repository = new ScratchRestoreRepository(connection);
     backedUpAt = new Date();
-    await repository.backupDatabaseAsync(...getConnectionArguments(), file, logger);
+    await new SystemRepository(connection).backupDatabaseAsync(
+      ...getConnectionArguments(),
+      file,
+      logger,
+    );
   });
 
   after(async () => {
@@ -113,7 +92,10 @@ describe("Backup archive", function () {
   });
 
   it("restores the configuration and history it was made from", async () => {
-    await repository.restoreToAsync(RESTORED_DATABASE, file);
+    const [host, port, user, password] = getConnectionArguments();
+    const tools = new PostgresTools({ host, port, user, password }, logger);
+    await tools.createDatabaseAsync(RESTORED_DATABASE);
+    await tools.restoreAsync(file, RESTORED_DATABASE);
 
     const restored = connectTo(RESTORED_DATABASE);
     try {
@@ -129,10 +111,13 @@ describe("Backup archive", function () {
   });
 
   describe("swapping it with the live database", () => {
-    let swapRepository: ScratchSwapRepository;
+    const swapRepository = new SystemRepository({
+      client: { database: () => LIVE_DATABASE },
+    } as unknown as Knex);
+    let swapStub: sinon.SinonStub;
 
     beforeEach(async () => {
-      swapRepository = new ScratchSwapRepository();
+      swapStub = sinon.stub(PostgresTools.prototype, "swapDatabasesAsync").callThrough();
       await connection.raw("CREATE DATABASE ??", [LIVE_DATABASE]);
       await withDatabaseAsync(LIVE_DATABASE, (live) =>
         live.schema.createTable("original_marker", (table) => table.increments("id")),
@@ -140,6 +125,7 @@ describe("Backup archive", function () {
     });
 
     afterEach(async () => {
+      swapStub.restore();
       for (const suffix of ["", "-restore", "-old"]) {
         await connection.raw("DROP DATABASE IF EXISTS ?? WITH (FORCE)", [LIVE_DATABASE + suffix]);
       }
@@ -155,6 +141,17 @@ describe("Backup archive", function () {
       } finally {
         await database.destroy();
       }
+    }
+
+    /** Runs the work right before the databases are renamed. */
+    function beforeSwap(workAsync: () => Promise<void>): void {
+      swapStub.callsFake(async function (
+        this: PostgresTools,
+        ...args: Parameters<PostgresTools["swapDatabasesAsync"]>
+      ) {
+        await workAsync();
+        return swapStub.wrappedMethod.apply(this, args);
+      });
     }
 
     function isOriginalAsync(databaseName: string): Promise<boolean> {
@@ -180,9 +177,9 @@ describe("Backup archive", function () {
 
     it("keeps the live database when the restored one cannot be renamed", async () => {
       const session = connectTo(`${LIVE_DATABASE}-restore`);
-      swapRepository.beforeSwapAsync = async () => {
+      beforeSwap(async () => {
         await session.raw("SELECT 1");
-      };
+      });
 
       let error: unknown;
       try {
@@ -199,12 +196,12 @@ describe("Backup archive", function () {
     });
 
     it("never drops the previous database when cleaning up", async () => {
-      swapRepository.beforeSwapAsync = async () => {
+      beforeSwap(async () => {
         await connection.raw("ALTER DATABASE ?? RENAME TO ??", [
           LIVE_DATABASE,
           `${LIVE_DATABASE}-old`,
         ]);
-      };
+      });
 
       let error: unknown;
       await swapRepository

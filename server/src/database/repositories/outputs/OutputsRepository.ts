@@ -23,9 +23,9 @@ import {
   getRecentTailStart,
   normalizeBucketMinutes,
 } from "../../databaseQueryUtils";
-import { BaseKnexRepository } from "../utils/BaseKnexRepository";
+import { HistoryRepository } from "../utils/HistoryRepository";
 
-export class OutputsRepository extends BaseKnexRepository implements IOutputsRepository {
+export class OutputsRepository extends HistoryRepository implements IOutputsRepository {
   constructor(connection: Knex) {
     super(connection);
   }

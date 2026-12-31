@@ -15,6 +15,7 @@ import type {
 import { Knex } from "knex";
 import * as winston from "winston";
 import { BaseKnexRepository } from "../utils/BaseKnexRepository";
+import { PostgresTools, validateArchiveAsync } from "./PostgresTools";
 import {
   refreshContinuousAggregateAsync,
   RefreshOptions,
@@ -257,14 +258,12 @@ export class SystemRepository extends BaseKnexRepository implements ISystemRepos
     outputFile: string,
     logger: winston.Logger,
   ): Promise<void> {
-    return this.backupDatabaseArchiveAsync(host, port, user, password, outputFile, logger);
+    const tools = new PostgresTools({ host, port, user, password }, logger);
+    return tools.backUpAsync(this.connection.client.database(), outputFile);
   }
 
-  override async validateBackupArchiveAsync(
-    inputFile: string,
-    logger: winston.Logger,
-  ): Promise<void> {
-    return super.validateBackupArchiveAsync(inputFile, logger);
+  async validateBackupArchiveAsync(inputFile: string, logger: winston.Logger): Promise<void> {
+    return validateArchiveAsync(inputFile, logger);
   }
 
   async swapRestoreDatabaseAsync(
@@ -275,43 +274,29 @@ export class SystemRepository extends BaseKnexRepository implements ISystemRepos
     inputFile: string,
     logger: winston.Logger,
   ): Promise<void> {
+    const tools = new PostgresTools({ host, port, user, password }, logger);
     const dbName = this.connection.client.database();
     const restoreDbName = `${dbName}-restore`;
     const oldDbName = `${dbName}-old`;
     let cleanupNeeded = false;
 
     try {
-      await super.validateBackupArchiveAsync(inputFile, logger);
+      await validateArchiveAsync(inputFile, logger);
 
-      await this.dropDatabaseIfExistsAsync(host, port, user, password, oldDbName, logger);
-      await this.dropDatabaseIfExistsAsync(host, port, user, password, restoreDbName, logger);
-      await this.createDatabaseAsync(host, port, user, password, restoreDbName, logger);
+      await tools.dropDatabaseIfExistsAsync(oldDbName);
+      await tools.dropDatabaseIfExistsAsync(restoreDbName);
+      await tools.createDatabaseAsync(restoreDbName);
       cleanupNeeded = true;
 
-      await this.restoreDatabaseArchiveAsync(
-        host,
-        port,
-        user,
-        password,
-        inputFile,
-        restoreDbName,
-        logger,
-      );
+      await tools.restoreAsync(inputFile, restoreDbName);
 
-      await this.terminateOtherConnectionsAsync(host, port, user, password, dbName, logger);
-      await this.terminateOtherConnectionsAsync(host, port, user, password, restoreDbName, logger);
-      await this.swapDatabasesAsync(
-        host,
-        port,
-        user,
-        password,
-        { live: dbName, replacement: restoreDbName, old: oldDbName },
-        logger,
-      );
+      await tools.terminateOtherConnectionsAsync(dbName);
+      await tools.terminateOtherConnectionsAsync(restoreDbName);
+      await tools.swapDatabasesAsync({ live: dbName, replacement: restoreDbName, old: oldDbName });
     } catch (error) {
       if (cleanupNeeded) {
         try {
-          await this.dropDatabaseIfExistsAsync(host, port, user, password, restoreDbName, logger);
+          await tools.dropDatabaseIfExistsAsync(restoreDbName);
           logger.warn("Cleaned up orphaned database after failed restore");
         } catch (cleanupError) {
           logger.error("Failed to clean up orphaned database after restore error", {
@@ -324,15 +309,19 @@ export class SystemRepository extends BaseKnexRepository implements ISystemRepos
   }
 
   async deleteOldDatabaseAsync(logger: winston.Logger): Promise<void> {
-    const dbName = this.connection.client.database();
-    const oldDbName = `${dbName}-old`;
-    const host = process.env["DATABASE_HOST"]!;
-    const port = parseInt(process.env["DATABASE_PORT"]!);
-    const user = process.env["DATABASE_USER"]!;
-    const password = process.env["DATABASE_PASSWORD"]!;
+    const oldDbName = `${this.connection.client.database()}-old`;
+    const tools = new PostgresTools(
+      {
+        host: process.env["DATABASE_HOST"]!,
+        port: parseInt(process.env["DATABASE_PORT"]!),
+        user: process.env["DATABASE_USER"]!,
+        password: process.env["DATABASE_PASSWORD"]!,
+      },
+      logger,
+    );
 
     try {
-      await this.dropDatabaseIfExistsAsync(host, port, user, password, oldDbName, logger);
+      await tools.dropDatabaseIfExistsAsync(oldDbName);
       logger.info(`Deleted old database: ${oldDbName}`);
     } catch (err) {
       logger.error("Failed to delete old database", {
@@ -455,5 +444,25 @@ export class SystemRepository extends BaseKnexRepository implements ISystemRepos
   private formatDbDate(date: Date): string {
     const pad = (value: number) => String(value).padStart(2, "0");
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+  }
+
+  private getFirstRawRow(
+    result: { rows?: unknown } | null | undefined,
+  ): Record<string, unknown> | undefined {
+    return Array.isArray(result?.rows)
+      ? (result.rows[0] as Record<string, unknown> | undefined)
+      : undefined;
+  }
+
+  private parseSizeValue(value: unknown): number {
+    if (typeof value === "number") {
+      return value;
+    }
+
+    if (typeof value === "string") {
+      return parseFloat(value);
+    }
+
+    return 0;
   }
 }

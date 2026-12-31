@@ -15,10 +15,10 @@ import {
   getRecentTailStart,
   normalizeBucketMinutes,
 } from "../../databaseQueryUtils";
-import { BaseKnexRepository } from "../utils/BaseKnexRepository";
+import { HistoryRepository } from "../utils/HistoryRepository";
 import { settleAllAsync } from "../../../utils/settleAll";
 
-export class SensorsRepository extends BaseKnexRepository implements ISensorsRepository {
+export class SensorsRepository extends HistoryRepository implements ISensorsRepository {
   constructor(connection: Knex) {
     super(connection);
   }
@@ -202,5 +202,30 @@ export class SensorsRepository extends BaseKnexRepository implements ISensorsRep
       return this.querySensorDataAggregateAsync(request, tableName);
     }
     return this.querySensorDataRawAsync(request, downsample);
+  }
+
+  private normalizeSensors(sensors: SDBSensor[]): SDBSensor[] {
+    return sensors.map((sensor) => ({
+      ...sensor,
+      lowCalibrationPoint: this.normalizeNullableNumber(sensor.lowCalibrationPoint),
+      highCalibrationPoint: this.normalizeNullableNumber(sensor.highCalibrationPoint),
+    }));
+  }
+
+  private normalizeNullableNumber(value: unknown): number | null {
+    if (value == null) {
+      return null;
+    }
+
+    if (typeof value === "number") {
+      return Number.isFinite(value) ? value : null;
+    }
+
+    if (typeof value === "bigint") {
+      return Number(value);
+    }
+
+    const normalizedValue = Number(value);
+    return Number.isFinite(normalizedValue) ? normalizedValue : null;
   }
 }
