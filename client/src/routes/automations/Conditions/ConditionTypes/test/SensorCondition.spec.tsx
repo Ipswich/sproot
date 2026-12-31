@@ -57,6 +57,14 @@ describe("SensorCondition", () => {
     });
   });
 
+  it("only takes whole minutes as the hold time", async () => {
+    const { user } = renderForm();
+    const holdTime = screen.getByLabelText(/^Hold time/);
+    await user.clear(holdTime);
+    await user.type(holdTime, "1.5");
+    expect(holdTime).toHaveValue("15 minutes");
+  });
+
   it("sends no hold time when it is zero", async () => {
     const form = renderForm();
     setNumber("Target value", "20");

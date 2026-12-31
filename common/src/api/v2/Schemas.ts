@@ -929,10 +929,38 @@ export type AutomationConditions = {
 
 export type SensorConditionCreate = {
     groupType: ConditionGroupType;
+    /**
+     * @minimum 1
+     * @maximum 2147483647
+     */
     sensorId: number;
     readingType: ReadingType;
     operator: ConditionOperator;
+    /**
+     * @minimum -99999.9999999
+     * @maximum 99999.9999999
+     */
     comparisonValue: number;
+    /**
+     * For how many minutes the comparison must hold, or null for no hold time.
+     */
+    comparisonLookback?: number | null;
+};
+
+export type SensorConditionUpdate = {
+    groupType?: ConditionGroupType;
+    /**
+     * @minimum 1
+     * @maximum 2147483647
+     */
+    sensorId?: number;
+    readingType?: ReadingType;
+    operator?: ConditionOperator;
+    /**
+     * @minimum -99999.9999999
+     * @maximum 99999.9999999
+     */
+    comparisonValue?: number;
     /**
      * For how many minutes the comparison must hold, or null for no hold time.
      */
@@ -941,9 +969,17 @@ export type SensorConditionCreate = {
 
 export type OutputConditionCreate = {
     groupType: ConditionGroupType;
+    /**
+     * @minimum 1
+     * @maximum 2147483647
+     */
     outputId: number;
     metric?: OutputConditionMetric;
     operator: ConditionOperator;
+    /**
+     * @minimum -99999.9999999
+     * @maximum 99999.9999999
+     */
     comparisonValue: number;
     /**
      * For how many minutes the comparison must hold, or null for no hold time.
@@ -951,12 +987,37 @@ export type OutputConditionCreate = {
     comparisonLookback?: number | null;
 };
 
+export type OutputConditionUpdate = {
+    groupType?: ConditionGroupType;
+    /**
+     * @minimum 1
+     * @maximum 2147483647
+     */
+    outputId?: number;
+    metric?: OutputConditionMetric;
+    operator?: ConditionOperator;
+    /**
+     * @minimum -99999.9999999
+     * @maximum 99999.9999999
+     */
+    comparisonValue?: number;
+    /**
+     * For how many minutes the comparison must hold, or null for no hold time.
+     */
+    comparisonLookback?: number | null;
+};
+
+/**
+ * Local time as HH:MM, or a solar or lunar event.
+ */
+export type TimePoint = string | ("sunrise" | "sunriseEnd" | "goldenHourEnd" | "solarNoon" | "goldenHour" | "sunsetStart" | "sunset" | "dusk" | "nauticalDusk" | "night" | "nadir" | "nightEnd" | "nauticalDawn" | "dawn" | "moonrise" | "moonset");
+
 export type TimeConditionCreate = {
     groupType: ConditionGroupType;
     /**
      * Local time as HH:MM, or a solar or lunar event. Without an end time, the condition matches once a day at this time.
      */
-    startTime?: string | null;
+    startTime?: TimePoint | NullValue;
     /**
      * How long after an event the start is, or before it when negative. Events only.
      */
@@ -964,7 +1025,40 @@ export type TimeConditionCreate = {
     /**
      * Local time as HH:MM, or a solar or lunar event.
      */
-    endTime?: string | null;
+    endTime?: TimePoint | NullValue;
+    /**
+     * How long after an event the end is, or before it when negative. Events only.
+     */
+    endOffsetSeconds?: number | null;
+    /**
+     * The length of a period in minutes, or null for a condition that does not repeat.
+     */
+    repeatInterval?: number | null;
+    /**
+     * For how many minutes at the start of each period the condition matches. Must be below `repeatInterval`.
+     */
+    repeatDuration?: number | null;
+    phaseAnchorType?: TimeConditionPhaseAnchorType | NullValue;
+    /**
+     * The time of day, event, or date and time to count from. Only for `clock` and `fixed`.
+     */
+    phaseAnchorValue?: string | null;
+};
+
+export type TimeConditionUpdate = {
+    groupType?: ConditionGroupType;
+    /**
+     * Local time as HH:MM, or a solar or lunar event. Without an end time, the condition matches once a day at this time.
+     */
+    startTime?: TimePoint | NullValue;
+    /**
+     * How long after an event the start is, or before it when negative. Events only.
+     */
+    startOffsetSeconds?: number | null;
+    /**
+     * Local time as HH:MM, or a solar or lunar event.
+     */
+    endTime?: TimePoint | NullValue;
     /**
      * How long after an event the end is, or before it when negative. Events only.
      */
@@ -988,127 +1082,94 @@ export type WeekdayConditionCreate = {
     groupType: ConditionGroupType;
     /**
      * A decimal conversion of a bitmask representing the days of the week: Sunday = 1, Monday = 2, Tuesday = 4, etc.
+     * @minimum 0
+     * @maximum 127
      */
     weekdays: number;
-};
-
-export type MonthConditionCreate = {
-    groupType: ConditionGroupType;
-    /**
-     * A decimal conversion of a bitmask representing the months of the year: January = 1, February = 2, March = 4, etc.
-     */
-    months: number;
-};
-
-export type DateRangeConditionCreate = {
-    groupType: ConditionGroupType;
-    /**
-     * The month the date range starts on, as a number from 1 to 12.
-     */
-    startMonth: number;
-    /**
-     * The day the date range starts on, with the first day of the month as 1 and the last day as 28-31.
-     */
-    startDate: number;
-    /**
-     * The month the date range ends on, as a number from 1 to 12.
-     */
-    endMonth: number;
-    /**
-     * The day the date range ends on, with the first day of the month as 1 and the last day as 28-31.
-     */
-    endDate: number;
-};
-
-export type SensorConditionUpdate = {
-    groupType?: ConditionGroupType;
-    sensorId?: number;
-    readingType?: ReadingType;
-    operator?: ConditionOperator;
-    comparisonValue?: number;
-    /**
-     * For how many minutes the comparison must hold, or null for no hold time.
-     */
-    comparisonLookback?: number | null;
-};
-
-export type OutputConditionUpdate = {
-    groupType?: ConditionGroupType;
-    outputId?: number;
-    metric?: OutputConditionMetric;
-    operator?: ConditionOperator;
-    comparisonValue?: number;
-    /**
-     * For how many minutes the comparison must hold, or null for no hold time.
-     */
-    comparisonLookback?: number | null;
-};
-
-export type TimeConditionUpdate = {
-    groupType?: ConditionGroupType;
-    /**
-     * Local time as HH:MM, or a solar or lunar event. Without an end time, the condition matches once a day at this time.
-     */
-    startTime?: string | null;
-    /**
-     * How long after an event the start is, or before it when negative. Events only.
-     */
-    startOffsetSeconds?: number | null;
-    /**
-     * Local time as HH:MM, or a solar or lunar event.
-     */
-    endTime?: string | null;
-    /**
-     * How long after an event the end is, or before it when negative. Events only.
-     */
-    endOffsetSeconds?: number | null;
-    /**
-     * The length of a period in minutes, or null for a condition that does not repeat.
-     */
-    repeatInterval?: number | null;
-    /**
-     * For how many minutes at the start of each period the condition matches. Must be below `repeatInterval`.
-     */
-    repeatDuration?: number | null;
-    phaseAnchorType?: TimeConditionPhaseAnchorType | NullValue;
-    /**
-     * The time of day, event, or date and time to count from. Only for `clock` and `fixed`.
-     */
-    phaseAnchorValue?: string | null;
 };
 
 export type WeekdayConditionUpdate = {
     groupType?: ConditionGroupType;
     /**
      * A decimal conversion of a bitmask representing the days of the week: Sunday = 1, Monday = 2, Tuesday = 4, etc.
+     * @minimum 0
+     * @maximum 127
      */
     weekdays?: number;
+};
+
+export type MonthConditionCreate = {
+    groupType: ConditionGroupType;
+    /**
+     * A decimal conversion of a bitmask representing the months of the year: January = 1, February = 2, March = 4, etc.
+     * @minimum 0
+     * @maximum 4095
+     */
+    months: number;
 };
 
 export type MonthConditionUpdate = {
     groupType?: ConditionGroupType;
     /**
      * A decimal conversion of a bitmask representing the months of the year: January = 1, February = 2, March = 4, etc.
+     * @minimum 0
+     * @maximum 4095
      */
     months?: number;
+};
+
+export type DateRangeConditionCreate = {
+    groupType: ConditionGroupType;
+    /**
+     * The month the date range starts on, as a number from 1 to 12.
+     * @minimum 1
+     * @maximum 12
+     */
+    startMonth: number;
+    /**
+     * The day the date range starts on, with the first day of the month as 1 and the last day as 28-31.
+     * @minimum 1
+     * @maximum 31
+     */
+    startDate: number;
+    /**
+     * The month the date range ends on, as a number from 1 to 12.
+     * @minimum 1
+     * @maximum 12
+     */
+    endMonth: number;
+    /**
+     * The day the date range ends on, with the first day of the month as 1 and the last day as 28-31.
+     * @minimum 1
+     * @maximum 31
+     */
+    endDate: number;
 };
 
 export type DateRangeConditionUpdate = {
     groupType?: ConditionGroupType;
     /**
      * The month the date range starts on, as a number from 1 to 12.
+     * @minimum 1
+     * @maximum 12
      */
     startMonth?: number;
     /**
      * The day the date range starts on, with the first day of the month as 1 and the last day as 28-31.
+     * @minimum 1
+     * @maximum 31
      */
     startDate?: number;
     /**
      * The month the date range ends on, as a number from 1 to 12.
+     * @minimum 1
+     * @maximum 12
      */
     endMonth?: number;
     /**
      * The day the date range ends on, with the first day of the month as 1 and the last day as 28-31.
+     * @minimum 1
+     * @maximum 31
      */
     endDate?: number;
 };
@@ -1140,7 +1201,7 @@ export type TimeOfDayCurve = {
         /**
          * Local time as HH:MM, or a solar or lunar event. Events need system.latitude and system.longitude to be configured.
          */
-        time: string | ("sunrise" | "sunriseEnd" | "goldenHourEnd" | "solarNoon" | "goldenHour" | "sunsetStart" | "sunset" | "dusk" | "nauticalDusk" | "night" | "nadir" | "nightEnd" | "nauticalDawn" | "dawn" | "moonrise" | "moonset");
+        time: TimePoint;
         /**
          * How long after an event the point is, or before it when negative. Events only.
          */
