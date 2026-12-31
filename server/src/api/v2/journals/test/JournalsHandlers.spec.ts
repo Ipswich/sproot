@@ -103,22 +103,6 @@ describe("JournalsHandlers.ts tests", () => {
       );
     });
 
-    it("should return 400 for invalid id param", async () => {
-      const mockResponse = {
-        locals: { defaultProperties: { timestamp: new Date().toISOString(), requestId: "r2" } },
-      } as unknown as Response;
-      const mockRequest = {
-        app: { get: (k: string) => (k === "journalService" ? {} : undefined) },
-        params: { journalId: "x" },
-        originalUrl: "/api/v2/journals/x",
-      } as unknown as Request;
-
-      const error = (await getAsync(mockRequest, mockResponse)) as ErrorResponse;
-      assert.equal(error.statusCode, 400);
-      assert.equal(error.error.name, "Bad Request");
-      assert.includeMembers(error.error.details, ["Valid Journal ID is required."]);
-    });
-
     it("should return 404 when specific journal not found", async () => {
       const mockResponse = {
         locals: { defaultProperties: { timestamp: new Date().toISOString(), requestId: "r3" } },
@@ -186,23 +170,6 @@ describe("JournalsHandlers.ts tests", () => {
       assert.equal(success.content?.data.title, "New Journal");
     });
 
-    it("should return 400 when title missing", async () => {
-      const mockResponse = {
-        locals: { defaultProperties: { timestamp: new Date().toISOString(), requestId: "r6" } },
-      } as unknown as Response;
-      const mockRequest = {
-        app: { get: (k: string) => (k === "journalService" ? {} : undefined) },
-        body: {},
-      } as unknown as Request;
-
-      const error = (await addAsync(mockRequest, mockResponse)) as ErrorResponse;
-      assert.equal(error.statusCode, 400);
-      assert.equal(error.error.name, "Bad Request");
-      assert.includeMembers(error.error.details, [
-        "Journal name is required and cannot exceed 64 characters.",
-      ]);
-    });
-
     it("should return 503 when DB fails", async () => {
       const mockResponse = {
         locals: { defaultProperties: { timestamp: new Date().toISOString(), requestId: "r7" } },
@@ -225,22 +192,6 @@ describe("JournalsHandlers.ts tests", () => {
   });
 
   describe("updateAsync", () => {
-    it("should return 400 for invalid id param", async () => {
-      const mockResponse = {
-        locals: { defaultProperties: { timestamp: new Date().toISOString(), requestId: "r8" } },
-      } as unknown as Response;
-      const mockRequest = {
-        app: { get: (k: string) => (k === "journalService" ? {} : undefined) },
-        params: { journalId: "a" },
-        originalUrl: "/api/v2/journals/a",
-      } as unknown as Request;
-
-      const error = (await updateAsync(mockRequest, mockResponse)) as ErrorResponse;
-      assert.equal(error.statusCode, 400);
-      assert.equal(error.error.name, "Bad Request");
-      assert.includeMembers(error.error.details, ["Valid Journal ID is required."]);
-    });
-
     it("should return 404 when journal not found", async () => {
       const mockResponse = {
         locals: { defaultProperties: { timestamp: new Date().toISOString(), requestId: "r9" } },
@@ -336,6 +287,61 @@ describe("JournalsHandlers.ts tests", () => {
       assert.equal(success.content?.data.title, "new");
     });
 
+    it("should keep what is left out, and clear what is null or empty", async () => {
+      const mockResponse = {
+        locals: { defaultProperties: { timestamp: new Date().toISOString(), requestId: "r11" } },
+      } as unknown as Response;
+      const sprootDB = createMockSprootDB();
+      stubJournalsMethods(sprootDB);
+      const existing = {
+        id: 8,
+        title: "Fern",
+        description: "Care",
+        icon: "leaf",
+        color: "#00ff00",
+        archived: true,
+        archivedAt: new Date().toISOString(),
+        createdAt: new Date().toISOString(),
+        editedAt: new Date().toISOString(),
+      };
+      (sprootDB.journals.getByIdAsync as sinon.SinonStub).resolves([existing]);
+      (sprootDB.journals.tags.getTagsAsync as sinon.SinonStub).resolves([]);
+      (sprootDB.journals.tags.getLookupsAsync as sinon.SinonStub).resolves([]);
+      const updateStub = (sprootDB.journals.updateAsync as sinon.SinonStub).resolves();
+      const journalManager = new JournalManager(sprootDB.journals);
+      const { title, description, icon, color } = existing;
+
+      for (const [body, expected] of [
+        [
+          { archived: false },
+          { title, description, icon, color, archived: false, archivedAt: null },
+        ],
+        [
+          { archived: false, description: null, icon: null, color: null },
+          { title, description: null, icon: null, color: null },
+        ],
+        [
+          { archived: false, description: "", icon: "", color: "" },
+          { title, description: null, icon: null, color: null },
+        ],
+      ] as const) {
+        const mockRequest = {
+          app: { get: (k: string) => (k === "journalService" ? { journalManager } : undefined) },
+          params: { journalId: "8" },
+          body,
+        } as unknown as Request;
+
+        const success = (await updateAsync(
+          mockRequest,
+          mockResponse,
+        )) as SuccessResponse<SDBJournal>;
+
+        assert.equal(success.statusCode, 200);
+        assert.deepInclude(updateStub.lastCall.args[0], expected);
+        assert.deepInclude(success.content!.data, expected);
+      }
+    });
+
     it("should return 503 when update fails", async () => {
       const mockResponse = {
         locals: { defaultProperties: { timestamp: new Date().toISOString(), requestId: "r12" } },
@@ -376,20 +382,6 @@ describe("JournalsHandlers.ts tests", () => {
   });
 
   describe("deleteAsync", () => {
-    it("should return 400 for invalid id param", async () => {
-      const mockResponse = {
-        locals: { defaultProperties: { timestamp: new Date().toISOString(), requestId: "r13" } },
-      } as unknown as Response;
-      const mockRequest = {
-        app: { get: (k: string) => (k === "journalService" ? {} : undefined) },
-        params: { journalId: "x" },
-      } as unknown as Request;
-
-      const error = (await deleteAsync(mockRequest, mockResponse)) as ErrorResponse;
-      assert.equal(error.statusCode, 400);
-      assert.includeMembers(error.error.details, ["Valid Journal ID is required."]);
-    });
-
     it("should return 404 when not found", async () => {
       const mockResponse = {
         locals: { defaultProperties: { timestamp: new Date().toISOString(), requestId: "r14" } },
@@ -484,24 +476,6 @@ describe("JournalsHandlers.ts tests", () => {
   });
 
   describe("addTagAsync", () => {
-    it("should return 400 when missing params for addTagAsync", async () => {
-      const mockResponse = {
-        locals: { defaultProperties: { timestamp: new Date().toISOString(), requestId: "r17" } },
-      } as unknown as Response;
-      const mockRequest = {
-        app: { get: (k: string) => (k === "journalService" ? {} : undefined) },
-        params: {},
-        body: {},
-      } as unknown as Request;
-
-      const error = (await addTagAsync(mockRequest, mockResponse)) as ErrorResponse;
-      assert.equal(error.statusCode, 400);
-      assert.includeMembers(error.error.details, [
-        "Valid Journal ID is required.",
-        "Valid tag ID is required.",
-      ]);
-    });
-
     it("should return 404 when journal not found for addTagAsync", async () => {
       const mockResponse = {
         locals: { defaultProperties: { timestamp: new Date().toISOString(), requestId: "r18" } },
@@ -656,23 +630,6 @@ describe("JournalsHandlers.ts tests", () => {
   });
 
   describe("removeTagAsync", () => {
-    it("should return 400 when missing params for removeTagAsync", async () => {
-      const mockResponse = {
-        locals: { defaultProperties: { timestamp: new Date().toISOString(), requestId: "r22" } },
-      } as unknown as Response;
-      const mockRequest = {
-        app: { get: (k: string) => (k === "journalService" ? {} : undefined) },
-        params: { journalId: "x", tagId: "y" },
-      } as unknown as Request;
-
-      const error = (await removeTagAsync(mockRequest, mockResponse)) as ErrorResponse;
-      assert.equal(error.statusCode, 400);
-      assert.includeMembers(error.error.details, [
-        "Valid Journal ID is required.",
-        "Valid tag ID is required.",
-      ]);
-    });
-
     it("should return 404 when journal not found for removeTagAsync", async () => {
       const mockResponse = {
         locals: { defaultProperties: { timestamp: new Date().toISOString(), requestId: "r23" } },

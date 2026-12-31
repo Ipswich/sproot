@@ -338,6 +338,87 @@ describe("RequestValidation", () => {
     ]);
   });
 
+  it("reports the missing and invalid fields of a new and an updated journal", async () => {
+    const fields = {
+      title: "a".repeat(65),
+      description: 4,
+      icon: "a".repeat(65),
+      color: "a".repeat(33),
+    };
+    const details = [
+      "title must be at most 64 characters",
+      "description must be text",
+      "icon must be at most 64 characters",
+      "color must be at most 32 characters",
+    ];
+    await assertRejected("post", "/journals", fields, details);
+    await assertRejected("patch", "/journals/1", fields, details);
+    await assertRejected("post", "/journals", {}, ["Missing required field: title"]);
+    await assertRejected(
+      "patch",
+      "/journals/1",
+      { title: null, description: "a".repeat(65_536), archived: "true" },
+      [
+        "title must be text",
+        "description must be at most 65535 characters",
+        "archived must be true or false",
+      ],
+    );
+  });
+
+  it("reports the missing and invalid fields of a new and an updated journal entry", async () => {
+    const fields = { title: "a".repeat(65), content: null };
+    const details = ["title must be at most 64 characters", "content must be text"];
+    await assertRejected("post", "/journals/1/entries", fields, details);
+    await assertRejected("patch", "/entries/1", fields, details);
+    await assertRejected("post", "/journals/1/entries", {}, ["Missing required field: content"]);
+    await assertRejected("post", "/journals/1/entries", { content: "" }, [
+      "content must not be empty",
+    ]);
+  });
+
+  for (const kind of ["journals", "entries"]) {
+    it(`reports the missing and invalid fields of tags of ${kind}`, async () => {
+      const fields = { name: "", color: "a".repeat(33) };
+      const details = ["name must not be empty", "color must be at most 32 characters"];
+      await assertRejected("post", `/tags/${kind}`, fields, details);
+      await assertRejected("patch", `/tags/${kind}/1`, fields, details);
+      await assertRejected("post", `/tags/${kind}`, {}, ["Missing required field: name"]);
+      await assertRejected("patch", `/tags/${kind}/1`, { name: "a".repeat(33) }, [
+        "name must be at most 32 characters",
+      ]);
+      for (const method of ["patch", "delete"] as const) {
+        await assertRejected(method, `/tags/${kind}/0`, {}, ["tagId must be at least 1"]);
+      }
+    });
+
+    it(`reports an invalid id or tag of ${kind}`, async () => {
+      const idName = kind === "journals" ? "journalId" : "entryId";
+      for (const method of ["get", "patch", "delete"] as const) {
+        await assertRejected(method, `/${kind}/abc`, {}, [`${idName} must be a whole number`]);
+      }
+      await assertRejected("put", `/${kind}/abc/tags`, {}, [
+        `${idName} must be a whole number`,
+        "Missing required field: tagId",
+      ]);
+      await assertRejected("put", `/${kind}/1/tags`, { tagId: "1" }, [
+        "tagId must be a whole number",
+      ]);
+      await assertRejected("delete", `/${kind}/0/tags/x`, {}, [
+        `${idName} must be at least 1`,
+        "tagId must be a whole number",
+      ]);
+    });
+  }
+
+  it("reports a withContent that is not true or false", async () => {
+    for (const path of ["/journals/1/entries", "/entries/1"]) {
+      await assertRejected("get", `${path}?withContent=maybe`, {}, [
+        "withContent must be true or false",
+      ]);
+    }
+  });
+
   it("reports values too long for their column", () =>
     assertRejected("post", "/automations", { name: "a".repeat(33), operator: "and" }, [
       "name must be at most 32 characters",
