@@ -2,6 +2,7 @@ import { Request, Response } from "express";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
 import { CameraManager } from "../../../../camera/CameraManager";
 import { ErrorResponse, SuccessResponse } from "@sproot/common/api/v2/Responses";
+import { CameraSettings } from "@sproot/common/api/v2/Schemas";
 import { SDBCameraSettings } from "@sproot/common/database/SDBCameraSettings";
 import { isDynamicTimePoint } from "@sproot/common/automation/TimeConditionTimePoints";
 import {
@@ -10,8 +11,19 @@ import {
 } from "@sproot/common/utility/Constants";
 import { SettingsService } from "../../../../settings/SettingsService";
 import { SETTINGS } from "../../../../database/settings/SettingsSchema";
+import { toCameraSettingsResponse } from "../toCameraSettingsResponse";
 
 type CameraSettingsInput = Omit<SDBCameraSettings, "id">;
+const OPTIONAL_SETTINGS = {
+  captureUrl: "",
+  streamUrl: "",
+  healthUrl: "",
+  timelapseInterval: null,
+  timelapseStartTime: null,
+  timelapseStartOffsetSeconds: null,
+  timelapseEndTime: null,
+  timelapseEndOffsetSeconds: null,
+} satisfies Partial<CameraSettingsInput>;
 const TIME_REGEX = /^\d{2}:\d{2}$/;
 
 function getCameraId(request: Request): number | null {
@@ -206,13 +218,13 @@ async function validateCameraSettingsInput(
 export async function listCameraSettingsAsync(
   request: Request,
   response: Response,
-): Promise<SuccessResponse> {
+): Promise<SuccessResponse<CameraSettings[]>> {
   const cameraManager = request.app.get(DI_KEYS.CameraManager) as CameraManager;
   const settings = await cameraManager.listCameraSettingsAsync();
   return {
     statusCode: 200,
     content: {
-      data: settings,
+      data: settings.map(toCameraSettingsResponse),
     },
     ...response.locals["defaultProperties"],
   };
@@ -221,7 +233,7 @@ export async function listCameraSettingsAsync(
 export async function getCameraSettingsAsync(
   request: Request,
   response: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<CameraSettings> | ErrorResponse> {
   const cameraId = getCameraId(request);
   if (cameraId === null) {
     return {
@@ -252,7 +264,7 @@ export async function getCameraSettingsAsync(
   return {
     statusCode: 200,
     content: {
-      data: settings,
+      data: toCameraSettingsResponse(settings),
     },
     ...response.locals["defaultProperties"],
   };
@@ -261,7 +273,7 @@ export async function getCameraSettingsAsync(
 export async function createCameraSettingsAsync(
   request: Request,
   response: Response,
-): Promise<SuccessResponse<SDBCameraSettings> | ErrorResponse> {
+): Promise<SuccessResponse<CameraSettings> | ErrorResponse> {
   const newSettings = request.body as Partial<CameraSettingsInput>;
   const settingsService = request.app.get(DI_KEYS.SettingsService) as SettingsService;
   const missingOrInvalidFields = await validateCameraSettingsInput(settingsService, newSettings);
@@ -279,13 +291,14 @@ export async function createCameraSettingsAsync(
 
   try {
     const cameraManager = request.app.get(DI_KEYS.CameraManager) as CameraManager;
-    const createdSettings = await cameraManager.addCameraSettingsAsync(
-      newSettings as CameraSettingsInput,
-    );
+    const createdSettings = await cameraManager.addCameraSettingsAsync({
+      ...OPTIONAL_SETTINGS,
+      ...(newSettings as CameraSettingsInput),
+    });
     return {
       statusCode: 201,
       content: {
-        data: createdSettings,
+        data: toCameraSettingsResponse(createdSettings),
       },
       ...response.locals["defaultProperties"],
     };
@@ -305,7 +318,7 @@ export async function createCameraSettingsAsync(
 export async function updateCameraSettingsAsync(
   request: Request,
   response: Response,
-): Promise<SuccessResponse<SDBCameraSettings> | ErrorResponse> {
+): Promise<SuccessResponse<CameraSettings> | ErrorResponse> {
   const cameraId = getCameraId(request);
   if (cameraId === null) {
     return {
@@ -337,7 +350,7 @@ export async function updateCameraSettingsAsync(
   try {
     const cameraManager = request.app.get(DI_KEYS.CameraManager) as CameraManager;
     const updatedSettings = await cameraManager.updateCameraSettingsAsync({
-      ...(newSettings as CameraSettingsInput),
+      ...newSettings,
       id: cameraId,
     });
     if (!updatedSettings) {
@@ -355,7 +368,7 @@ export async function updateCameraSettingsAsync(
     return {
       statusCode: 200,
       content: {
-        data: updatedSettings,
+        data: toCameraSettingsResponse(updatedSettings),
       },
       ...response.locals["defaultProperties"],
     };
@@ -375,7 +388,7 @@ export async function updateCameraSettingsAsync(
 export async function deleteCameraSettingsAsync(
   request: Request,
   response: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<string> | ErrorResponse> {
   const cameraId = getCameraId(request);
   if (cameraId === null) {
     return {

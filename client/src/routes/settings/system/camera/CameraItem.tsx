@@ -7,7 +7,7 @@ import {
   Stack,
   Text,
 } from "@mantine/core";
-import type { SDBCameraSettings } from "@sproot/common/database/SDBCameraSettings";
+import type { CameraSettings } from "@sproot/common/api/v2/Schemas";
 import { IconDeviceFloppy } from "@tabler/icons-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -37,10 +37,10 @@ interface CameraItemProps {
   /** Identifies the section in the accordion. */
   value: string;
   /** The saved camera. Without one, the section adds a camera. */
-  camera?: SDBCameraSettings;
+  camera?: CameraSettings;
   /** The name that a new camera starts with. */
   newName?: string;
-  onCreated?: (camera: SDBCameraSettings) => void;
+  onCreated?: (camera: CameraSettings) => void;
   /** Called when a camera that was never saved is deleted. */
   onDiscard?: () => void;
 }
@@ -83,7 +83,7 @@ export default function CameraItem({
     },
   });
 
-  const handleSaved = (saved: SDBCameraSettings) => {
+  const handleSaved = (saved: CameraSettings) => {
     queryClient.setQueryData(queryKey, (cameras = []) =>
       camera
         ? cameras.map((other) => (other.id === saved.id ? saved : other))

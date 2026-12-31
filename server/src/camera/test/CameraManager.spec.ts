@@ -268,6 +268,16 @@ describe("CameraManager", () => {
     assert.isTrue((cameraRepository.updateAsync as sinon.SinonStub).calledOnce);
   });
 
+  it("keeps the settings that an update leaves out", async () => {
+    const { manager, cameraRepository } = await createManager([cameraSettings]);
+
+    const updated = await manager.updateCameraSettingsAsync({ id: 1, name: "Updated Camera" });
+
+    const expected = { ...cameraSettings, name: "Updated Camera" };
+    assert.deepEqual(updated, expected);
+    assert.deepEqual((cameraRepository.updateAsync as sinon.SinonStub).firstCall.args, [expected]);
+  });
+
   it("returns null when updating a missing camera", async () => {
     const { manager } = await createManager([]);
 

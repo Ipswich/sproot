@@ -1,4 +1,4 @@
-import type { SDBCameraSettings } from "@sproot/common/database/SDBCameraSettings";
+import type { CameraSettings } from "@sproot/common/api/v2/Schemas";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -10,7 +10,7 @@ const CAMERA = {
   id: 1,
   name: "Greenhouse",
   timelapseEnabled: true,
-} as SDBCameraSettings;
+} as CameraSettings;
 
 const DAYS = [
   { day: "2026-03-10", video: "ready" },

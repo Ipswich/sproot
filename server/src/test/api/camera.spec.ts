@@ -136,6 +136,41 @@ describe("API Tests", function () {
         });
       });
 
+      describe("Settings left out", () => {
+        const required = {
+          enabled: false,
+          name: "Partial Camera",
+          streamUrl: "http://camera:3002/stream.mjpg",
+          latestImageRefreshIntervalSeconds: 60,
+          timelapseEnabled: false,
+          imageRetentionDays: 7,
+          imageRetentionSize: 1024,
+        };
+
+        it("should return what was saved, without unknown fields", async () => {
+          const created = await request(server)
+            .post("/api/v2/camera")
+            .send({ ...required, healthUrl: "http://camera:3002/health", unknown: 1 })
+            .expect(201);
+          const { id } = created.body["content"].data;
+          try {
+            const saved = await request(server).get(`/api/v2/camera/${id}/settings`).expect(200);
+            assert.deepEqual(created.body["content"].data, saved.body["content"].data);
+
+            const updated = await request(server)
+              .patch(`/api/v2/camera/${id}/settings`)
+              .send({ ...required, name: "Renamed Camera", unknown: 1 })
+              .expect(200);
+            assert.deepEqual(updated.body["content"].data, {
+              ...saved.body["content"].data,
+              name: "Renamed Camera",
+            });
+          } finally {
+            await request(server).delete(`/api/v2/camera/${id}`).expect(200);
+          }
+        });
+      });
+
       describe("DELETE", () => {
         it("should return 200 and delete a camera", async () => {
           const createResponse = await request(server)

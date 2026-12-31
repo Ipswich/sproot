@@ -1,4 +1,4 @@
-import type { SDBCameraSettings } from "@sproot/common/database/SDBCameraSettings";
+import type { CameraSettings } from "@sproot/common/api/v2/Schemas";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useLoaderData } from "react-router-dom";
@@ -8,7 +8,7 @@ import { renderWithProviders } from "../../../test/render";
 import LiveView from "../LiveView";
 
 vi.mock("../components/ImageOrVideoDisplay", () => ({
-  default: ({ camera }: { camera: SDBCameraSettings }) => (
+  default: ({ camera }: { camera: CameraSettings }) => (
     <p>Showing {camera.name}</p>
   ),
 }));
@@ -19,21 +19,20 @@ vi.mock("react-router-dom", async (importOriginal) => ({
 }));
 
 const STORAGE_KEY = "sproot-live-view-camera-id";
-const camera = (id: number, name: string) =>
-  ({ id, name }) as SDBCameraSettings;
+const camera = (id: number, name: string) => ({ id, name }) as CameraSettings;
 const BENCH = camera(1, "Bench");
 const SHELF = camera(2, "Shelf");
 const DOOR = camera(3, "Door");
 
-const load = (cameraSettings: SDBCameraSettings[]) =>
+const load = (cameraSettings: CameraSettings[]) =>
   vi.mocked(useLoaderData).mockReturnValue({ cameraSettings });
 
-function renderPage(cameras: SDBCameraSettings[]) {
+function renderPage(cameras: CameraSettings[]) {
   load(cameras);
   const { rerender } = renderWithProviders(<LiveView />);
   return {
     user: userEvent.setup(),
-    reload: (next: SDBCameraSettings[]) => {
+    reload: (next: CameraSettings[]) => {
       load(next);
       rerender(<LiveView />);
     },
