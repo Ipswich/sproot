@@ -1,6 +1,6 @@
 import { Select, TextInput } from "@mantine/core";
 import { useForm } from "@mantine/form";
-import type { ISensorBase } from "@sproot/common/sensors/ISensorBase";
+import type { Sensor } from "@sproot/common/api/v2/Schemas";
 import { useQuery } from "@tanstack/react-query";
 import RequestErrorAlert from "../../../components/RequestErrorAlert";
 import {
@@ -23,7 +23,7 @@ import { usesHost, usesPin } from "./sensorModels";
 interface SensorFormValues {
   name: string;
   color: string;
-  model: ISensorBase["model"] | "";
+  model: Sensor["model"] | "";
   subcontrollerId: number | null;
   address: string;
   pin: string | null;
@@ -32,7 +32,7 @@ interface SensorFormValues {
 
 interface SensorFormProps {
   /** The sensor to edit, or undefined to add one. */
-  sensor: ISensorBase | undefined;
+  sensor: Sensor | undefined;
   onDone: () => void;
 }
 
@@ -75,7 +75,7 @@ export default function SensorForm({ sensor, onDone }: SensorFormProps) {
     (values: SensorFormValues) => {
       const settings = {
         ...values,
-        model: values.model as ISensorBase["model"],
+        model: values.model as Sensor["model"],
         subcontrollerId: usesHost(values.model) ? values.subcontrollerId : null,
         pin: usesPin(values.model) ? values.pin : null,
       };

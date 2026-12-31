@@ -1,6 +1,6 @@
 import { act, cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ISensorBase } from "@sproot/common/sensors/ISensorBase";
+import type { Sensor } from "@sproot/common/api/v2/Schemas";
 import { useLoaderData } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { stubApi } from "../../../test/api";
@@ -38,7 +38,7 @@ const sensor = (
         UNITS[type as keyof typeof UNITS],
       ]),
     ),
-  }) as unknown as ISensorBase;
+  }) as unknown as Sensor;
 
 const BENCH = sensor(1, "Bench", { temperature: "20", humidity: "50" });
 const SHELF = sensor(2, "Shelf", { temperature: "21" });
@@ -47,9 +47,9 @@ beforeEach(() => {
   vi.mocked(useLoaderData).mockReturnValue("temperature");
 });
 
-function renderPage(sensors: ISensorBase[]) {
+function renderPage(sensors: Sensor[]) {
   const responses: Record<string, unknown> = {
-    "GET /sensors": Object.fromEntries(sensors.map((s) => [s.id, s])),
+    "GET /sensors": sensors,
     "GET /device-zones": [{ id: 1, name: "Greenhouse" }],
   };
   stubApi(responses);
@@ -101,9 +101,7 @@ describe("SensorData", () => {
     try {
       const { responses } = renderPage([BENCH]);
       await screen.findByText("20 °C");
-      responses["GET /sensors"] = {
-        "1": sensor(1, "Bench", { temperature: "23" }),
-      };
+      responses["GET /sensors"] = [sensor(1, "Bench", { temperature: "23" })];
       await act(() => vi.advanceTimersByTimeAsync(61000));
 
       expect(await screen.findByText("23 °C")).toBeVisible();

@@ -5,7 +5,7 @@ import {
   ChartSeries,
 } from "../../../requests/chartDataTypes";
 import { formatDateForDisplay } from "@sproot/common/utility/DisplayFormats";
-import type { ISensorBase } from "@sproot/common/sensors/ISensorBase";
+import type { Sensor } from "@sproot/common/api/v2/Schemas";
 import type { Aggregate } from "../../../requests/queryTypes";
 import type { MergedChartData } from "../../../requests/chartDataPagination";
 
@@ -25,7 +25,7 @@ export interface TransformedSensorData {
 export const ReadingsChartTransformer = {
   transform(
     mergedData: MergedChartData | null,
-    sensors: ISensorBase[],
+    sensors: Sensor[],
     aggregate: Aggregate,
   ): TransformedSensorData | null {
     if (

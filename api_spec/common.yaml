@@ -306,11 +306,10 @@ components:
 
     SupportedModels:
       description: >
-        A Record of supported device models, mapped to a presentable label.
+        The supported device models, each with its display name.
       type: object
-      properties:
-        type:
-          type: string
+      additionalProperties:
+        type: string
 
     AvailableDevice:
       description: >
@@ -318,6 +317,7 @@ components:
         sensor or output.
       type: object
       required:
+        - alias
         - address
         - pins
         - subcontrollerId

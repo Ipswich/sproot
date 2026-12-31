@@ -1,3 +1,4 @@
+import { AvailableDevices } from "@sproot/common/api/v2/Schemas";
 import { SuccessResponse, ErrorResponse } from "@sproot/common/api/v2/Responses";
 import { Request, Response } from "express";
 import { Models } from "@sproot/common/sensors/Models";
@@ -7,7 +8,7 @@ import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
 export async function getAvailableDevices(
   request: Request,
   response: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<AvailableDevices> | ErrorResponse> {
   const sensorList = request.app.get(DI_KEYS.SensorList) as SensorList;
 
   if (request.params["model"] == undefined) {

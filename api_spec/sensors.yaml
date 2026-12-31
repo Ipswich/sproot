@@ -28,8 +28,9 @@ paths:
                       content:
                         properties:
                           data:
+                            type: array
                             items:
-                              $ref: "#/components/schemas/SensorBase"
+                              $ref: "#/components/schemas/Sensor"
         401:
           $ref: "common.yaml#/components/responses/Unauthorized"
         403:
@@ -50,7 +51,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/SDBSensor"
+              $ref: "#/components/schemas/SensorCreate"
       responses:
         201:
           headers:
@@ -68,7 +69,7 @@ paths:
                       content:
                         properties:
                           data:
-                            $ref: "#/components/schemas/SDBSensor"
+                            $ref: "#/components/schemas/SensorConfiguration"
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
         401:
@@ -88,7 +89,7 @@ paths:
         - "Sensors"
       summary: Get a sensor by Id.
       description: >
-        Returns data for the given sensor. This includes basic information, such as name, model, 
+        Returns a list with only the given sensor. This includes basic information, such as name, model, 
         and address. Also contains the last reading and time of the last reading.
       parameters:
         - in: path
@@ -115,8 +116,9 @@ paths:
                       content:
                         properties:
                           data:
+                            type: array
                             items:
-                              $ref: "#/components/schemas/SensorBase"
+                              $ref: "#/components/schemas/Sensor"
         401:
           $ref: "common.yaml#/components/responses/Unauthorized"
 
@@ -147,30 +149,7 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                name:
-                  type: string
-                  example: "Windowsill"
-                model:
-                  type: string
-                  example: "BME280"
-                subcontrollerId:
-                  description: "The host's id. An ESP32 model requires one, and it is cleared for any other model."
-                  nullable: true
-                  type: number
-                  example: 1
-                address:
-                  type: string
-                  example: "0x76"
-                pin:
-                  description: "The device's pin. A model read from one pin requires it, and it is cleared for any other model."
-                  nullable: true
-                  type: string
-                  example: "0"
-                color:
-                  type: string
-                  example: "#ff0000"
+              $ref: "#/components/schemas/SensorUpdate"
       responses:
         200:
           headers:
@@ -188,7 +167,7 @@ paths:
                       content:
                         properties:
                           data:
-                            $ref: "#/components/schemas/SDBSensor"
+                            $ref: "#/components/schemas/Sensor"
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
         401:
@@ -234,8 +213,8 @@ paths:
                       content:
                         properties:
                           data:
-                            example: "Sensor sucessfully deleted."
-
+                            type: string
+                            example: "Sensor deleted successfully."
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
         401:
@@ -309,7 +288,7 @@ paths:
           schema:
             type: array
             items:
-              type: string
+              $ref: "#/components/schemas/ReadingType"
           description: >
             Reading type (metric name) to return. A response holds one reading type, so a query that
             matches more than one returns 400. Required for sensors that record several.
@@ -425,11 +404,8 @@ paths:
                             allOf:
                               - $ref: "common.yaml#/components/schemas/SupportedModels"
                             example:
-                              object:
-                                DS18B20: "DS18B20"
-                                BME280: "BME280"
-                                ADS1115: "ADS1115"
-                                CAPACITIVE_MOISTURE_SENSOR: "Capacitive Moisture Sensor"
+                              DS18B20: "DS18B20"
+                              CAPACITIVE_MOISTURE_SENSOR: "Capacitive Moisture Sensor"
         401:
           $ref: "common.yaml#/components/responses/Unauthorized"
         403:
@@ -494,8 +470,7 @@ paths:
                       content:
                         properties:
                           data:
-                            allOf:
-                              - $ref: "common.yaml#/components/schemas/AvailableDevices"
+                            $ref: "common.yaml#/components/schemas/AvailableDevices"
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
         401:
@@ -532,14 +507,7 @@ paths:
                       content:
                         properties:
                           data:
-                            type: object
-                            allOf:
-                              - $ref: "#/components/schemas/ReadingTypes"
-                            properties:
-                              temperature:
-                                type: string
-                              humidity:
-                                type: string
+                            $ref: "#/components/schemas/ReadingTypes"
         401:
           $ref: "common.yaml#/components/responses/Unauthorized"
         403:
@@ -563,10 +531,144 @@ components:
           type: string
           description: "base64-encoded ISO 8601 timestamp for next page"
 
-    SDBSensor:
-      description: >
-        A sensor object that is stored in the database. Contains all the information needed to 
-        create a sensor, including name, model, address, and, color.
+    SensorModel:
+      type: string
+      enum:
+        - "BME280"
+        - "CAPACITIVE_MOISTURE_SENSOR"
+        - "DS18B20"
+        - "ADS1115"
+        - "ESP32_BME280"
+        - "ESP32_CAPACITIVE_MOISTURE_SENSOR"
+        - "ESP32_DS18B20"
+        - "ESP32_ADS1115"
+      example: "BME280"
+
+    ReadingType:
+      type: string
+      enum:
+        - "temperature"
+        - "humidity"
+        - "pressure"
+        - "moisture"
+        - "voltage"
+      example: "temperature"
+
+    ReadingTypes:
+      description: "Reading types and their units."
+      type: object
+      properties:
+        temperature:
+          type: string
+          example: "°C"
+        humidity:
+          type: string
+          example: "%rH"
+        pressure:
+          type: string
+          example: "hPa"
+        moisture:
+          type: string
+          example: "%"
+        voltage:
+          type: string
+          example: "V"
+
+    LastReading:
+      description: "The latest value of each reading type, with three decimals. Empty until the first reading."
+      type: object
+      properties:
+        temperature:
+          type: string
+          example: "23.500"
+        humidity:
+          type: string
+          example: "48.120"
+        pressure:
+          type: string
+          example: "1013.250"
+        moisture:
+          type: string
+          example: "41.000"
+        voltage:
+          type: string
+          example: "3.300"
+
+    SensorConfiguration:
+      description: "A sensor's settings, without its readings."
+      type: object
+      required:
+        - "id"
+        - "name"
+        - "model"
+        - "subcontrollerId"
+        - "address"
+        - "pin"
+        - "color"
+        - "deviceZoneId"
+        - "lowCalibrationPoint"
+        - "highCalibrationPoint"
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: "Windowsill"
+        model:
+          $ref: "#/components/schemas/SensorModel"
+        subcontrollerId:
+          description: "The host's id, or null when the sensor is wired to the server."
+          type: integer
+          nullable: true
+          example: null
+        address:
+          type: string
+          example: "0x76"
+        pin:
+          description: "The device's pin, or null for a model that is not read from one."
+          type: string
+          nullable: true
+          example: null
+        color:
+          type: string
+          example: "#ff0000"
+        deviceZoneId:
+          description: "The device zone's id, or null for no zone."
+          type: integer
+          nullable: true
+          example: 1
+        lowCalibrationPoint:
+          type: number
+          nullable: true
+          example: null
+        highCalibrationPoint:
+          type: number
+          nullable: true
+          example: null
+
+    Sensor:
+      description: "A sensor with its latest readings."
+      allOf:
+        - $ref: "#/components/schemas/SensorConfiguration"
+        - type: object
+          required:
+            - "lastReading"
+            - "lastReadingTime"
+            - "units"
+          properties:
+            lastReading:
+              $ref: "#/components/schemas/LastReading"
+            lastReadingTime:
+              description: "When the sensor was last read, or null before the first reading."
+              type: string
+              format: date-time
+              nullable: true
+              example: "2021-01-01T00:00:00.000Z"
+            units:
+              $ref: "#/components/schemas/ReadingTypes"
+
+    SensorCreate:
       type: object
       required:
         - "name"
@@ -578,81 +680,55 @@ components:
           type: string
           example: "Windowsill"
         model:
-          type: string
-          example: "DS18B20"
+          $ref: "#/components/schemas/SensorModel"
         subcontrollerId:
+          description: "The host's id. Only an ESP32 model uses one."
+          type: integer
           nullable: true
-          type: number
-          example: 1
+          example: null
         address:
           type: string
-          example: "28-00000"
-        deviceZoneId:
-          description: >
-            The device zone's id, or null for no zone. Requests may also send the id as a string of
-            digits, or an empty string for no zone.
-          anyOf:
-            - type: integer
-              minimum: 1
-              nullable: true
-            - type: string
-              pattern: "^\\d*$"
-          example: 1
+          example: "0x76"
+        pin:
+          description: "The device's pin. A model read from one pin requires it."
+          type: string
+          nullable: true
+          example: null
         color:
           type: string
           example: "#ff0000"
-        pin:
-          nullable: true
-          type: string
-          example: "0"
-        lowCalibrationPoint:
-          nullable: true
-          type: number
-          example: 0
-        highCalibrationPoint:
-          nullable: true
-          type: number
-          example: 100
+        deviceZoneId:
+          $ref: "device-zones.yaml#/components/schemas/DeviceZoneIdInput"
 
-    SensorBase:
-      description: >
-        A basic sensor object that is returned by the API. This expands upon SDBSensor, including the
-        last reading, last reading time, and units. This maps to what the app keeps in memory.
-      allOf:
-        - $ref: "#/components/schemas/SDBSensor"
-        - type: object
-          required:
-            - "id"
-            - "name"
-            - "color"
-            - "model"
-            - "address"
-            - "lastReading"
-            - "lastReadingTime"
-            - "units"
-          properties:
-            id:
-              type: number
-              example: 1
-            lastReading:
-              type: object
-              properties:
-                temperature:
-                  type: string
-                  example: "23.5"
-            lastReadingTime:
-              type: string
-              format: date-time
-              nullable: true
-              example: "2021-01-01T00:00:00.000Z"
-            units:
-              type: object
-              properties:
-                temperature:
-                  type: string
-                  example: "C"
-
-    ReadingTypes:
-      description: >
-        An obejct of active sensor reading types and their units.
+    SensorUpdate:
       type: object
+      properties:
+        name:
+          type: string
+          example: "Windowsill"
+        model:
+          $ref: "#/components/schemas/SensorModel"
+        subcontrollerId:
+          description: "The host's id. An ESP32 model requires one, and it is cleared for any other model."
+          type: integer
+          nullable: true
+          example: 1
+        address:
+          type: string
+          example: "0x76"
+        pin:
+          description: "The device's pin. A model read from one pin requires it, and it is cleared for any other model."
+          type: string
+          nullable: true
+          example: "0"
+        color:
+          type: string
+          example: "#ff0000"
+        deviceZoneId:
+          $ref: "device-zones.yaml#/components/schemas/DeviceZoneIdInput"
+        lowCalibrationPoint:
+          type: number
+          example: 12000
+        highCalibrationPoint:
+          type: number
+          example: 23000

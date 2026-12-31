@@ -27,7 +27,7 @@ const DIMMER_CHANNEL = testOutput({ id: 5, name: "Red", parentOutputId: 3 });
 function renderWidget(
   settings: object = {},
   outputs: IOutputBase[] = [DIMMER, PUMP, DIMMER_CHANNEL],
-  sensors: object = {},
+  sensors: object = [],
 ) {
   const api = stubApi({
     "POST /output-actions": {},
@@ -148,9 +148,9 @@ describe("AddActionWidget", () => {
   });
 
   it("saves a curve of the first sensor", async () => {
-    const { api, user, save, onSaved } = renderWidget({}, undefined, {
-      3: { id: 3, name: "Bed", units: { moisture: "%" }, lastReading: {} },
-    });
+    const { api, user, save, onSaved } = renderWidget({}, undefined, [
+      { id: 3, name: "Bed", units: { moisture: "%" }, lastReading: {} },
+    ]);
     await waitFor(() =>
       expect(api.requests.some(({ path }) => path === "/sensors")).toBe(true),
     );

@@ -69,7 +69,7 @@ function renderTable(conditions: Record<string, Groups>, readOnly = false) {
       ),
     ),
     "GET /settings": {},
-    "GET /sensors": {},
+    "GET /sensors": [],
     "GET /outputs": {},
     ...Object.fromEntries(
       ["sensor", "output", "time", "weekday", "month", "date-range"].map(

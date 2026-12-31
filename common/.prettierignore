@@ -130,3 +130,6 @@ dist
 
 # Docker volumes
 docker_volumes/
+
+# Generated from the API spec
+src/api/v2/Schemas.ts

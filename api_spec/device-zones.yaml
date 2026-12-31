@@ -197,3 +197,14 @@ components:
         name:
           type: string
           example: "Living Room"
+
+    DeviceZoneIdInput:
+      description: >
+        A device zone's id, as a number or a string of digits. Null or an empty string means no zone.
+      anyOf:
+        - type: integer
+          minimum: 1
+          nullable: true
+        - type: string
+          pattern: "^\\d*$"
+      example: 1

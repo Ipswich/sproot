@@ -438,9 +438,8 @@ paths:
                             allOf:
                               - $ref: "common.yaml#/components/schemas/SupportedModels"
                             example:
-                              object:
-                                PCA9685: "PCA9685"
-                                TPLinkSmartPlug: "TPLink Smart Plug"
+                              PCA9685: "PCA9685"
+                              TPLinkSmartPlug: "TPLink Smart Plug"
         401:
           $ref: "common.yaml#/components/responses/Unauthorized"
         403:

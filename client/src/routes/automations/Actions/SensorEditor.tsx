@@ -60,7 +60,7 @@ export default function SensorEditor({
     ...sensorsQuery,
     refetchInterval: REFRESH_MILLISECONDS,
   });
-  const sensors = Object.values(sensorsResult.data ?? {});
+  const sensors = sensorsResult.data ?? [];
   const { sensorId, readingType, points } = value;
   const sensor = sensors.find(({ id }) => Number(id) === sensorId);
   const curve = useMemo(() => toSensorCurve(value), [value]);

@@ -16,7 +16,6 @@ import { useChartData } from "../../common/useChartData";
 import { ReadingsChartTransformer } from "./ReadingsChartTransformer";
 import ReadingsChart from "./ReadingsChart";
 import { isUnitlessAggregate } from "../../../requests/queryTypes";
-import { ISensorBase } from "@sproot/common/sensors/ISensorBase";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
 
 interface ReadingsChartContainerProps {
@@ -46,7 +45,7 @@ function ReadingsChartContainer({
     queryKey: ["sensors", readingType],
     queryFn: async () => {
       const allSensors = await getSensorsAsync();
-      return Object.values(allSensors).filter((sensor: ISensorBase) =>
+      return allSensors.filter((sensor) =>
         Object.keys(sensor.units ?? {}).includes(readingType),
       );
     },

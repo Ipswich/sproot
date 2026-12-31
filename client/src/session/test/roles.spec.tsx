@@ -38,7 +38,7 @@ beforeEach(() => {
       { id: 1, name: "Water", operator: "or", enabled: true, triggered: false },
     ],
     "GET /outputs": OUTPUTS,
-    "GET /sensors": { 1: { id: 1, name: "Bench" } },
+    "GET /sensors": [{ id: 1, name: "Bench" }],
     "GET /subcontrollers": {
       recognized: [{ id: 1, name: "Greenhouse", hostName: "sproot-a.local" }],
       unrecognized: [],

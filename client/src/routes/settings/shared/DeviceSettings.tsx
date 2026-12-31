@@ -20,7 +20,7 @@ import { useHasRole } from "../../../session/useSession";
 interface DeviceSettingsProps<T extends NamedItem> {
   kind: "Output" | "Sensor";
   description: string;
-  devicesQuery: UseQueryResult<Record<string, T>>;
+  devicesQuery: UseQueryResult<T[] | Record<string, T>>;
   /** Renders the form for this device, or for a new one, which calls `onDone` once it has saved or deleted it. */
   renderForm: (device: T | undefined, onDone: () => void) => ReactNode;
 }
