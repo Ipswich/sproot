@@ -417,8 +417,11 @@ describe("Automation condition queries", function () {
         lastReading: { [ReadingType.temperature]: options.currentReading },
         lastReadingTime: evaluatedAt,
       };
-      const sensorList = { sensors: { [sensorId]: sensor } } as unknown as SensorList;
-      const outputList = { outputs: {} } as unknown as OutputList;
+      const sensorList = {
+        sensors: { [sensorId]: sensor },
+        isReplacing: () => false,
+      } as unknown as SensorList;
+      const outputList = { outputs: {}, isReplacing: () => false } as unknown as OutputList;
       const logger = winston.createLogger({ silent: true });
       const eventBus = new MemoryEventBus(logger);
       let triggered: AutomationsEvaluatedPayload | undefined;

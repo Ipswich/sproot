@@ -49,7 +49,8 @@ export class SensorCondition implements ISensorCondition {
 
   /**
    * A missing reading never meets the condition, and restarts its lookback. A sensor that has not
-   * given a reading yet has the same time to give one, counted from the first evaluation.
+   * given a reading yet has the same time to give one, counted from the first evaluation. Until then, a sensor that
+   * was replaced counts as still having its last reading.
    */
   evaluate(sensorList: SensorList, now: Date): boolean {
     const sensor = sensorList.sensors[this.sensorId];
@@ -63,9 +64,14 @@ export class SensorCondition implements ISensorCondition {
     }
 
     const lastSensorValue = sensor?.lastReading[this.readingType];
-    this.#lastObservedValue = lastSensorValue == null ? null : parseFloat(lastSensorValue);
-    this.#lastObservedAt =
-      this.#lastObservedValue == null ? null : (sensor?.lastReadingTime ?? null);
+    const isAwaitingReading = sensor
+      ? lastSensorValue == null && sensor.lastReadingTime === null
+      : sensorList.isReplacing(this.sensorId);
+    if (!isAwaitingReading) {
+      this.#lastObservedValue = lastSensorValue == null ? null : parseFloat(lastSensorValue);
+      this.#lastObservedAt =
+        this.#lastObservedValue == null ? null : (sensor?.lastReadingTime ?? null);
+    }
     if (this.#lastObservedValue == null) {
       return false;
     }

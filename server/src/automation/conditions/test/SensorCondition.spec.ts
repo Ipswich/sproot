@@ -186,7 +186,12 @@ describe("SensorCondition.ts tests", () => {
       const sensorMock = sinon.createStubInstance(SensorBase);
       sensorMock.lastReading = {} as SensorBase["lastReading"];
 
-      assert.isFalse(sensorCondition.evaluate({ sensors: {} } as unknown as SensorList, now));
+      assert.isFalse(
+        sensorCondition.evaluate(
+          { sensors: {}, isReplacing: () => false } as unknown as SensorList,
+          now,
+        ),
+      );
       assert.isFalse(
         sensorCondition.evaluate({ sensors: { 1: sensorMock } } as unknown as SensorList, now),
       );

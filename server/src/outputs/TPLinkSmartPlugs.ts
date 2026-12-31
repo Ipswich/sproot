@@ -16,6 +16,7 @@ import { IEventBus } from "../eventbus/IEventBus";
 /** A power change waits for a read in progress on the same outlet, so this also limits that wait. */
 const POWER_READ_TIMEOUT_MS = 800;
 const POWER_CHANGE_TIMEOUT_MS = 800;
+const POWER_CHANGE_ATTEMPTS = 3;
 
 class TPLinkSmartPlugs extends MultiOutputBase<string[]> {
   readonly plugRegistry = new PlugRegistry();
@@ -140,6 +141,9 @@ class TPLinkSmartPlugs extends MultiOutputBase<string[]> {
         this.cacheBucketMinutes,
         this.logger,
       );
+      if (Array.isArray(this.usedPins[output.address])) {
+        (this.usedPins[output.address] as string[]).push(output.pin);
+      }
     } catch (error) {
       this.logger.error("Error creating TPLink Smart Plug output", {
         ...outputLogFields(output),
@@ -147,14 +151,19 @@ class TPLinkSmartPlugs extends MultiOutputBase<string[]> {
         err: error,
       });
     } finally {
-      if (Array.isArray(this.usedPins[output.address])) {
-        (this.usedPins[output.address] as string[]).push(output.pin);
-      }
       this.initializingPlugs[output.address] = this.initializingPlugs[output.address]!.filter(
         (pin) => pin !== output.pin,
       );
     }
     return this.outputs[output.id];
+  }
+
+  /** Follows a plug to the address its device now has. The outlet stays the same. */
+  updateAddress(output: TPLinkPlug, address: string): void {
+    this.freePin(output);
+    output.address = address;
+    this.boardRecord[address] ??= [output.pin];
+    ((this.usedPins[address] ??= []) as string[]).push(output.pin);
   }
 
   override async [Symbol.asyncDispose](): Promise<void> {
@@ -177,8 +186,12 @@ class TPLinkPlug extends OutputBase {
   #hasMeter: boolean | undefined;
   /** False until the saved state is loaded and, for an output in a group, replaced by the group's. */
   #isStateReady = false;
+  /** True once the output is moving away or disposed of, from when only a turn-off may reach the outlet. */
+  #isReleased = false;
+  /** The power state being sent, until the outlet has answered. */
+  #sendingPowerState: boolean | null = null;
 
-  static createInstanceAsync(
+  static async createInstanceAsync(
     plugRegistry: PlugRegistry,
     output: SDBOutput,
     eventBus: IEventBus,
@@ -200,7 +213,14 @@ class TPLinkPlug extends OutputBase {
       cacheBucketMinutes,
       logger,
     );
-    return tplinkSmartPlug.initializeAsync();
+    try {
+      return await tplinkSmartPlug.initializeAsync();
+    } catch (error) {
+      // Its listeners would keep driving the device. Nothing was sent to it, so disposal must not turn it off.
+      tplinkSmartPlug.isDeviceShared = true;
+      await tplinkSmartPlug[Symbol.asyncDispose]();
+      throw error;
+    }
   }
 
   private constructor(
@@ -242,7 +262,7 @@ class TPLinkPlug extends OutputBase {
     }
     if (this.parentOutputId == null) {
       this.#isStateReady = true;
-      void this.#restoreManualValueAsync();
+      void this.#restoreValueAsync();
     }
     return this;
   }
@@ -251,16 +271,18 @@ class TPLinkPlug extends OutputBase {
     await super.updateControlModeAsync(controlMode);
     if (!this.#isStateReady) {
       this.#isStateReady = true;
-      await this.#restoreManualValueAsync();
+      await this.#restoreValueAsync();
     }
   }
 
-  /** Switches the plug to the manual value when its relay does not match. */
-  async #restoreManualValueAsync(): Promise<void> {
-    if (!this.tplinkPlug || !this.#isStateReady || this.controlMode !== ControlMode.manual) {
+  /** Switches the plug to the manual value when its relay does not match, or to an automatic value it has not got. */
+  async #restoreValueAsync(): Promise<void> {
+    if (!this.tplinkPlug || !this.#isStateReady) {
       return;
     }
-    this.state.updateLastState(this.tplinkPlug.relayState ? 100 : 0);
+    if (this.controlMode === ControlMode.manual) {
+      this.state.updateLastState(this.tplinkPlug.relayState ? 100 : 0);
+    }
     await this.executeStateAsync();
   }
 
@@ -277,36 +299,53 @@ class TPLinkPlug extends OutputBase {
   }
 
   async executeStateAsync(forceExecution: boolean = false): Promise<void> {
+    if (this.#isReleased) {
+      return;
+    }
     if (!this.tplinkPlug) {
       this.logger.error(
         "TPLink Smart Plug is not currently registered. Cannot execute state.",
         this.logFields,
       );
+      if (forceExecution) {
+        this.state.updateLastState(null);
+      }
       return;
     }
-    await this.executeStateHelperAsync(async (value) => {
-      const targetState = !!value;
-      let retryCount = 0;
-      let result = false;
-      while (!result && retryCount < 3) {
-        try {
-          retryCount++;
-          result = await this.tplinkPlug!.setPowerState(targetState, {
-            timeout: POWER_CHANGE_TIMEOUT_MS,
-          });
-        } catch (error) {
-          this.logger.error("Error setting power state for TPLink Smart Plug. Retrying...", {
-            ...this.logFields,
-            err: error,
-          });
+    await this.executeStateHelperAsync(
+      (value) => this.#setPowerStateAsync(!!value),
+      forceExecution,
+    );
+  }
+
+  /** Throws when every attempt fails. */
+  async #setPowerStateAsync(isOn: boolean): Promise<void> {
+    for (let attempt = 1; attempt <= POWER_CHANGE_ATTEMPTS; attempt++) {
+      if (isOn && this.#isReleased) {
+        return;
+      }
+      this.#sendingPowerState = isOn;
+      try {
+        if (await this.tplinkPlug!.setPowerState(isOn, { timeout: POWER_CHANGE_TIMEOUT_MS })) {
+          return;
         }
+      } catch (error) {
+        this.logger.error("Error setting power state for TPLink Smart Plug. Retrying...", {
+          ...this.logFields,
+          err: error,
+        });
+      } finally {
+        this.#sendingPowerState = null;
       }
-      if (!result) {
-        throw new Error(
-          `Failed to set power state for TPLink Smart Plug ${this.id} after 3 attempts.`,
-        );
-      }
-    }, forceExecution);
+    }
+    throw new Error(
+      `Failed to set power state for TPLink Smart Plug ${this.id} after ${POWER_CHANGE_ATTEMPTS} attempts.`,
+    );
+  }
+
+  /** An outlet keeps its id when its device gets another address. */
+  override isSameDevice(saved: Pick<SDBOutput, "model" | "pin">): boolean {
+    return this.model === saved.model && this.pin === saved.pin;
   }
 
   override get power(): OutputPower | null {
@@ -362,15 +401,15 @@ class TPLinkPlug extends OutputBase {
     }
   }
 
-  /** Disposal turns off only an automatic plug. A manual one is turned off here, since Sproot stops controlling it. */
+  /** Turns the outlet off in both control modes, since Sproot stops controlling it, and waits for it. */
   override async turnOffBeforeMoveAsync(): Promise<void> {
-    if (!this.tplinkPlug || this.controlMode === ControlMode.automatic) {
+    this.#isReleased = true;
+    if (!this.tplinkPlug) {
       return;
     }
-    this.tplinkPlug.removeAllListeners("power-on");
-    this.tplinkPlug.removeAllListeners("power-off");
+    this.#stopListening(this.tplinkPlug);
     try {
-      await this.tplinkPlug.setPowerState(false, { timeout: POWER_CHANGE_TIMEOUT_MS });
+      await this.#setPowerStateAsync(false);
     } catch (err) {
       this.logger.error("Could not turn off the TPLink Smart Plug that the output moved from", {
         ...this.logFields,
@@ -380,25 +419,31 @@ class TPLinkPlug extends OutputBase {
   }
 
   override async [Symbol.asyncDispose](): Promise<void> {
+    const isTurnedOffForMove = this.#isReleased;
+    this.#isReleased = true;
     await super[Symbol.asyncDispose]();
     this.plugRegistry.off("registered", this.#onPlugAdded);
     this.plugRegistry.off("unregistered", this.#onPlugRemoved);
-    this.tplinkPlug?.removeAllListeners("power-on");
-    this.tplinkPlug?.removeAllListeners("power-off");
+    if (this.tplinkPlug) {
+      this.#stopListening(this.tplinkPlug);
+    }
 
-    if (this.controlMode == ControlMode.automatic) {
+    if (this.controlMode == ControlMode.automatic && !this.isDeviceShared && !isTurnedOffForMove) {
       this.tplinkPlug?.setPowerState(false).catch(() => {
         this.logger.error("Disposal error turning off TPLink Smart Plug", this.logFields);
       });
     }
   }
 
+  #onPowerOn = () => this.#powerUpdateFunctionAsync(true);
+  #onPowerOff = () => this.#powerUpdateFunctionAsync(false);
+
   #onPlugAdded = (plug: Plug) => {
     if (plug.childId !== this.pin) {
       return;
     }
     this.#attach(plug);
-    void this.#restoreManualValueAsync();
+    void this.#restoreValueAsync();
   };
 
   #onPlugRemoved = (plug: Plug) => {
@@ -411,27 +456,31 @@ class TPLinkPlug extends OutputBase {
   #attach(plug: Plug) {
     this.tplinkPlug = plug;
     this.#hasMeter = plug.supportsEmeter;
-    plug.on("power-on", async () => {
-      await this.#powerUpdateFunctionAsync(true);
-    });
-    plug.on("power-off", async () => {
-      await this.#powerUpdateFunctionAsync(false);
-    });
+    plug.on("power-on", this.#onPowerOn);
+    plug.on("power-off", this.#onPowerOff);
+  }
+
+  /** Leaves the listeners of other outputs on the same outlet in place. */
+  #stopListening(plug: Plug) {
+    plug.off("power-on", this.#onPowerOn);
+    plug.off("power-off", this.#onPowerOff);
   }
 
   #detach(plug: Plug) {
-    plug.removeAllListeners("power-on");
-    plug.removeAllListeners("power-off");
+    this.#stopListening(plug);
     if (this.tplinkPlug === plug) {
       this.tplinkPlug = undefined;
     }
   }
 
   /**
-   * Handles a change in the plug's power. In manual it becomes the manual state, and in automatic
-   * Sproot's own state is sent again.
+   * Handles a change in the plug's power. In manual it becomes the manual state, unless Sproot is making the change
+   * itself, and in automatic Sproot's own state is sent again.
    */
   async #powerUpdateFunctionAsync(value: boolean): Promise<void> {
+    if (this.controlMode === ControlMode.manual && value === this.#sendingPowerState) {
+      return;
+    }
     if (this.#powerUpdateEventRunning) {
       this.logger.debug(
         `TPLink Smart Plug {id: ${this.id}, pin: ${this.pin}} is already processing a power update event. ` +

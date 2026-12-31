@@ -223,6 +223,9 @@ class PCA9685Output extends OutputBase {
   /** Turns the channel off, as other outputs do on shutdown or delete. */
   override async [Symbol.asyncDispose](): Promise<void> {
     await super[Symbol.asyncDispose]();
+    if (this.isDeviceShared) {
+      return;
+    }
     try {
       await this.#turnOffAsync();
     } catch (error) {

@@ -75,6 +75,9 @@ export class ESP32_CapacitiveMoistureSensor extends SensorBase {
         this.pin,
         ESP32_CapacitiveMoistureSensor.GAIN,
       );
+      if (this.isDisposed) {
+        return;
+      }
       await this.#recalibrateAsync(rawReading);
 
       const normalizedReading = this.#normalizeRawReading(rawReading);

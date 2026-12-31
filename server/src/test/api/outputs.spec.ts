@@ -515,6 +515,36 @@ describe("API Tests", function () {
             }
           });
 
+          it("should store no subcontroller for a model that has none", async () => {
+            const subcontroller = await request(server)
+              .post("/api/v2/subcontrollers")
+              .send({ name: "Unused Host", hostName: "unused-host.local" })
+              .expect(201);
+            const subcontrollerId = subcontroller.body["content"].data.id;
+            const created = await request(server)
+              .post("/api/v2/outputs")
+              .send({
+                model: "PCA9685",
+                subcontrollerId,
+                address: "0x42",
+                name: "Local Output",
+                pin: "12",
+                isPwm: true,
+                isInvertedPwm: false,
+                color: "#82c91e",
+                automationTimeout: 1,
+              })
+              .expect(201);
+            const { id } = created.body["content"].data;
+
+            const response = await request(server).get(`/api/v2/outputs/${id}`).expect(200);
+            await request(server).delete(`/api/v2/outputs/${id}`).expect(200);
+            await request(server).delete(`/api/v2/subcontrollers/${subcontrollerId}`).expect(200);
+
+            assert.isNull(created.body["content"].data.subcontrollerId);
+            assert.isNull(response.body["content"].data[0].subcontrollerId);
+          });
+
           it("should ignore inversion while the output is not PWM", async () => {
             const created = await request(server)
               .post("/api/v2/outputs")

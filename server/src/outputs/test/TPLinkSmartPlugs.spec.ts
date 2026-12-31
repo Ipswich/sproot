@@ -1104,7 +1104,7 @@ describe("tplinkPlug.ts tests", async function () {
         childId: "missing",
         supportsEmeter: false,
         on: sinon.stub(),
-        removeAllListeners: sinon.stub(),
+        off: sinon.stub(),
         setPowerState: sinon.stub().resolves(true),
       } as unknown as Plug;
 

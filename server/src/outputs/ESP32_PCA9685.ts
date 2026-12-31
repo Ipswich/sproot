@@ -93,6 +93,11 @@ class ESP32_PCA9685 extends MultiOutputBase {
     return this.outputs[output.id];
   }
 
+  protected override getUsedPins(output: OutputBase): string[] | undefined {
+    const usedPins = this.usedPins[output.subcontrollerId!] as Record<string, string[]> | undefined;
+    return usedPins?.[output.address];
+  }
+
   override async getAvailableDevices(
     address?: string,
     filterUsed: boolean = true,
@@ -209,7 +214,14 @@ class ESP32_PCA9685Output extends OutputBase {
       cacheBucketMinutes,
       logger,
     );
-    await esp32PCA9685Output.initializeAsync();
+    try {
+      await esp32PCA9685Output.initializeAsync();
+    } catch (error) {
+      // Its listeners would keep driving the device. Nothing was sent to it, so disposal must not turn it off.
+      esp32PCA9685Output.isDeviceShared = true;
+      await esp32PCA9685Output[Symbol.asyncDispose]();
+      throw error;
+    }
     if (esp32PCA9685Output.#isConnected()) {
       void esp32PCA9685Output.resyncAsync();
     }
@@ -284,6 +296,12 @@ class ESP32_PCA9685Output extends OutputBase {
     }
   }
 
+  override async resendAsync(): Promise<void> {
+    if (this.#isConnected()) {
+      void this.resyncAsync();
+    }
+  }
+
   override updateFailsafeValue(failsafeValue: number | null): void {
     super.updateFailsafeValue(failsafeValue);
     if (this.#isConnected()) {
@@ -302,8 +320,11 @@ class ESP32_PCA9685Output extends OutputBase {
     this.#endResyncWait?.();
     this.#esp32Connections.off("event", this.#onEvent);
     await super[Symbol.asyncDispose]();
+    if (this.isDeviceShared) {
+      return;
+    }
     try {
-      await this.#setPCA9685ValueAsync(0);
+      await this.#setPCA9685ValueAsync(this.isInvertedPwm ? 100 : 0);
       await this.#sendFailsafeAsync(null);
     } catch (error) {
       this.logger.warn("Failed to turn off PCA9685 output", {

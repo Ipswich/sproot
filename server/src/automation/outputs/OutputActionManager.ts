@@ -176,6 +176,30 @@ export class OutputActionManager implements Disposable {
     this.#automationTimeout = timeoutSeconds;
   }
 
+  /**
+   * Takes over the timeout of the manager that this one replaces, and what it last asked the output for. Returns
+   * whether that timeout is still running. If it is not, a different value that this manager has already asked for
+   * stays, with the timeout it started.
+   */
+  continueFrom(replaced: OutputActionManager, now = Date.now()): boolean {
+    if (replaced.#lastRunAt === null) {
+      return false;
+    }
+    const isTimeoutRunning = now < replaced.#lastRunAt + this.#automationTimeout * 1000;
+    const hasNewValue =
+      this.#lastRunAt !== null && this.#lastActionValue !== replaced.#lastActionValue;
+    if (!isTimeoutRunning && hasNewValue) {
+      return false;
+    }
+    this.#lastRunAt = replaced.#lastRunAt;
+    this.#lastActionValue = replaced.#lastActionValue;
+    this.#lastDesiredSource = replaced.#lastDesiredSource;
+    this.#lastDesiredValue = replaced.#lastDesiredValue;
+    this.#triggeredBy = replaced.#triggeredBy;
+    this.#activeConflict = replaced.#activeConflict;
+    return isTimeoutRunning;
+  }
+
   set outputId(outputId: number) {
     this.#outputId = outputId;
     void this.#reloadActionsAsync();

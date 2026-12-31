@@ -1,13 +1,12 @@
 import { PCA9685 } from "../PCA9685";
 import { ESP32_PCA9685, ESP32_PCA9685Output } from "../ESP32_PCA9685";
-import { TPLinkSmartPlugs } from "../TPLinkSmartPlugs";
+import { TPLinkPlug, TPLinkSmartPlugs } from "../TPLinkSmartPlugs";
 import type { IOutputsRepository } from "../../database/repositories/outputs/IOutputsRepository";
 import type { IOutputActionsRepository } from "../../database/repositories/automations/actions/IOutputActionsRepository";
 import type { ISubcontrollersRepository } from "../../database/repositories/subcontrollers/ISubcontrollersRepository";
 import { IOutputBase, ControlMode } from "@sproot/common/outputs/IOutputBase";
 import { OutputBase, outputLogFields } from "../base/OutputBase";
 import { MultiOutputBase } from "../base/MultiOutputBase";
-import { OutputState } from "../base/OutputState";
 import { SDBOutput } from "@sproot/common/database/SDBOutput";
 import { SDBSubcontroller } from "@sproot/common/database/SDBSubcontroller";
 import { SDBOutputState } from "@sproot/common/database/SDBOutputState";
@@ -18,17 +17,28 @@ import { OutputGroup } from "../OutputGroup";
 import { IEventBus } from "../../eventbus/IEventBus";
 import { Events } from "../../eventbus/events/Events";
 import { OutputModifiedEvent } from "../../eventbus/events/outputs/OutputModifiedEvent";
+import { detachFromTrace } from "../../telemetry/Spans";
 import { settleAllAsync } from "../../utils/settleAll";
 import { UpdateQueue } from "../../utils/UpdateQueue";
+
+/** The first wait before a failed replacement is tried again; each later wait doubles, up to the maximum. */
+const REPLACE_INITIAL_DELAY_MS = 1000;
+const REPLACE_MAX_DELAY_MS = 60000;
 
 class OutputList implements AsyncDisposable {
   #eventBus: IEventBus;
   #outputsRepository: IOutputsRepository;
   #outputActionsRepository: IOutputActionsRepository;
   #subcontrollersRepository: ISubcontrollersRepository;
+  #plugs: TPLinkSmartPlugs;
   #devicesByModel: Map<string, MultiOutputBase>;
   #outputs: Record<string, OutputBase> = {};
   #logger: winston.Logger;
+  #replacedIds = new Set<number>();
+  /** Disposed outputs by id, whose state the new instance has not taken over yet. */
+  #replacedOutputs = new Map<number, OutputBase>();
+  #retryDelayMs = REPLACE_INITIAL_DELAY_MS;
+  #retryTimer: NodeJS.Timeout | undefined;
   #updates = new UpdateQueue(() => this.#updateOutputsAsync());
   maxCacheSize: number;
   initialCacheLookback: number;
@@ -76,7 +86,7 @@ class OutputList implements AsyncDisposable {
     this.#outputActionsRepository = outputActionsRepository;
     this.#subcontrollersRepository = subcontrollersRepository;
     this.#logger = logger;
-    const plugs = new TPLinkSmartPlugs(
+    this.#plugs = new TPLinkSmartPlugs(
       eventBus,
       outputsRepository,
       outputActionsRepository,
@@ -110,7 +120,7 @@ class OutputList implements AsyncDisposable {
       logger,
     );
     this.#devicesByModel = new Map<string, MultiOutputBase>([
-      [Models.TPLINK_SMART_PLUG, plugs],
+      [Models.TPLINK_SMART_PLUG, this.#plugs],
       [Models.ESP32_PCA9685, esp32Boards],
       [Models.PCA9685, boards],
     ]);
@@ -134,6 +144,11 @@ class OutputList implements AsyncDisposable {
 
   get outputs(): Record<string, OutputBase> {
     return this.#outputs;
+  }
+
+  /** True while an output is missing from `outputs` because its new instance is not ready yet. */
+  isReplacing(outputId: number): boolean {
+    return this.#replacedIds.has(outputId);
   }
 
   get outputData(): Record<string, IOutputBase> {
@@ -181,6 +196,7 @@ class OutputList implements AsyncDisposable {
   async [Symbol.asyncDispose](): Promise<void> {
     this.#listenerCleanupFunction();
     await this.#updates.closeAsync();
+    clearTimeout(this.#retryTimer);
     this.#logger.debug("Disposing of system OutputList");
     for (const key in this.#outputs) {
       try {
@@ -207,9 +223,14 @@ class OutputList implements AsyncDisposable {
     const subcontrollers = await this.#subcontrollersRepository.getAllAsync();
 
     // Removals come first, so that turning an old device off cannot undo what a new output has sent to it.
-    const replacedStates = await this.#removeOutdatedOutputsAsync(savedOutputs);
-    await this.#updateCurrentOutputsAsync(savedOutputs, subcontrollers);
-    await this.#createMissingOutputsAsync(savedOutputs, replacedStates);
+    try {
+      await this.#removeOutdatedOutputsAsync(savedOutputs);
+      await this.#updateCurrentOutputsAsync(savedOutputs, subcontrollers);
+      await this.#createMissingOutputsAsync(savedOutputs);
+    } finally {
+      this.#replacedIds.clear();
+      this.#scheduleRetry();
+    }
     // Joining comes after every creation, so that a new group exists before its children join it.
     await this.#joinGroupsAsync();
 
@@ -219,30 +240,52 @@ class OutputList implements AsyncDisposable {
     });
   }
 
-  /** Removes the outputs that were deleted, and those that need a new instance. Returns the states of the latter by id. */
-  async #removeOutdatedOutputsAsync(savedOutputs: SDBOutput[]): Promise<Map<number, OutputState>> {
-    const replacedStates = new Map<number, OutputState>();
+  /** Requests another update while a replaced output still has no new instance. */
+  #scheduleRetry(): void {
+    clearTimeout(this.#retryTimer);
+    if (this.#replacedOutputs.size === 0) {
+      this.#retryDelayMs = REPLACE_INITIAL_DELAY_MS;
+      return;
+    }
+    this.#retryTimer = detachFromTrace(() =>
+      setTimeout(() => {
+        this.regenerateAsync().catch((err) => {
+          this.#logger.error("Could not retry replacing outputs", { err });
+          this.#scheduleRetry();
+        });
+      }, this.#retryDelayMs),
+    );
+    this.#retryTimer.unref();
+    this.#retryDelayMs = Math.min(this.#retryDelayMs * 2, REPLACE_MAX_DELAY_MS);
+  }
+
+  /** Removes the outputs that were deleted, and those that need a new instance. */
+  async #removeOutdatedOutputsAsync(savedOutputs: SDBOutput[]): Promise<void> {
+    for (const id of this.#replacedOutputs.keys()) {
+      if (!savedOutputs.some((row) => row.id === id)) {
+        this.#replacedOutputs.delete(id);
+      }
+    }
     for (const output of Object.values(this.#outputs)) {
       const saved = savedOutputs.find((row) => row.id === output.id);
       if (!saved) {
         this.#logger.info(`Deleting output {model: ${output.model}, id: ${output.id}}`);
         try {
-          await this.#removeOutputAsync(output);
+          await this.#removeOutputAsync(output, savedOutputs);
         } catch (err) {
           this.#logger.error("Could not delete output", { ...output.logFields, err });
         }
       } else if (this.#needsReplacement(output, saved)) {
         this.#logger.info(`Replacing output {model: ${output.model}, id: ${output.id}}`);
-        const state = output.state;
         try {
-          await this.#releaseOutputAsync(output);
-          replacedStates.set(output.id, state);
+          this.#replacedIds.add(output.id);
+          await this.#releaseOutputAsync(output, saved, savedOutputs);
+          this.#replacedOutputs.set(output.id, output);
         } catch (err) {
           this.#logger.error("Could not replace output", { ...output.logFields, err });
         }
       }
     }
-    return replacedStates;
   }
 
   /** Skips an output that still needs replacement, which is one that could not be disposed of. */
@@ -263,10 +306,7 @@ class OutputList implements AsyncDisposable {
     }
   }
 
-  async #createMissingOutputsAsync(
-    savedOutputs: SDBOutput[],
-    replacedStates: Map<number, OutputState>,
-  ): Promise<void> {
+  async #createMissingOutputsAsync(savedOutputs: SDBOutput[]): Promise<void> {
     const missing = savedOutputs.filter((saved) => !this.#outputs[saved.id]);
     await Promise.all(
       missing.map(async (saved) => {
@@ -276,10 +316,17 @@ class OutputList implements AsyncDisposable {
           if (!output) {
             return;
           }
-          this.#outputs[saved.id] = output;
-          const replacedState = replacedStates.get(saved.id);
-          if (replacedState) {
-            await output.takeOverStateAsync(replacedState);
+          const replaced = this.#replacedOutputs.get(saved.id);
+          try {
+            if (replaced) {
+              await output.takeOverStateAsync(replaced);
+            }
+          } finally {
+            this.#outputs[saved.id] = output;
+            this.#replacedOutputs.delete(saved.id);
+            if (replaced) {
+              await output.executeStateAsync(true);
+            }
           }
         } catch (err) {
           this.#logger.error("Could not build output", { ...outputLogFields(saved), err });
@@ -312,13 +359,7 @@ class OutputList implements AsyncDisposable {
    * no device, and its children refer to it as their parent, so it is never replaced.
    */
   #needsReplacement(output: OutputBase, saved: SDBOutput): boolean {
-    return (
-      !(output instanceof OutputGroup) &&
-      (output.model !== saved.model ||
-        output.address !== saved.address ||
-        output.pin !== saved.pin ||
-        output.subcontrollerId != saved.subcontrollerId)
-    );
+    return !(output instanceof OutputGroup) && !output.isSameDevice(saved);
   }
 
   async #applyChangesAsync(
@@ -338,6 +379,11 @@ class OutputList implements AsyncDisposable {
         changeList.push("Subcontroller Details");
         output.subcontroller = subcontroller;
       }
+    }
+
+    if (output instanceof TPLinkPlug && output.address !== saved.address) {
+      changeList.push("Address");
+      this.#plugs.updateAddress(output, saved.address);
     }
 
     if (output.name != saved.name) {
@@ -363,12 +409,9 @@ class OutputList implements AsyncDisposable {
     if (failsafeValueChanged) {
       changeList.push("Failsafe Value");
     }
-    // The value the device applies depends on whether the output is PWM and inverted.
-    if (
-      failsafeValueChanged ||
-      changeList.includes("Is Pwm") ||
-      changeList.includes("Is Inverted Pwm")
-    ) {
+    // The values the device applies depend on whether the output is PWM and inverted.
+    const pwmChanged = changeList.includes("Is Pwm") || changeList.includes("Is Inverted Pwm");
+    if (failsafeValueChanged || pwmChanged) {
       output.updateFailsafeValue(saved.failsafeValue);
     }
 
@@ -385,6 +428,10 @@ class OutputList implements AsyncDisposable {
     if (output.deviceZoneId != saved.deviceZoneId) {
       changeList.push("Device Zone");
       output.deviceZoneId = saved.deviceZoneId;
+    }
+
+    if (pwmChanged) {
+      await output.reapplyStateAsync();
     }
 
     if (output.parentOutputId != saved.parentOutputId) {
@@ -471,16 +518,55 @@ class OutputList implements AsyncDisposable {
   }
 
   /** Removes an output from its group, if it has one, and then disposes of it. */
-  async #removeOutputAsync(output: OutputBase): Promise<void> {
+  async #removeOutputAsync(output: OutputBase, savedOutputs: SDBOutput[]): Promise<void> {
     await this.#findGroup(output.parentOutputId)?.removeOutputAsync(output.id);
-    await this.#deleteOutputAsync(output);
+    await this.#leaveDeviceAsync(output, savedOutputs);
   }
 
-  /** Turns an output's device off and disposes of it, leaving its group's value as it is for the replacement. */
-  async #releaseOutputAsync(output: OutputBase): Promise<void> {
-    this.#findGroup(output.parentOutputId)?.detachOutput(output.id);
-    await output.turnOffBeforeMoveAsync();
+  /**
+   * Turns an output's device off and disposes of it. A group that the replacement returns to keeps its value as it
+   * is.
+   */
+  async #releaseOutputAsync(
+    output: OutputBase,
+    saved: SDBOutput,
+    savedOutputs: SDBOutput[],
+  ): Promise<void> {
+    const group = this.#findGroup(output.parentOutputId);
+    if (output.parentOutputId == saved.parentOutputId) {
+      group?.detachOutput(output.id);
+    } else {
+      await group?.removeOutputAsync(output.id);
+    }
+    if (this.#findOutputsStayingOnDevice(output, savedOutputs).length === 0) {
+      await output.turnOffBeforeMoveAsync();
+    }
+    await this.#leaveDeviceAsync(output, savedOutputs);
+  }
+
+  /** Disposes of an output, and hands its device to the outputs that still use it, if there are any. */
+  async #leaveDeviceAsync(output: OutputBase, savedOutputs: SDBOutput[]): Promise<void> {
+    const staying = this.#findOutputsStayingOnDevice(output, savedOutputs);
+    output.isDeviceShared = staying.length > 0;
     await this.#deleteOutputAsync(output);
+    for (const other of staying) {
+      await other.resendAsync();
+    }
+  }
+
+  #findOutputsStayingOnDevice(output: OutputBase, savedOutputs: SDBOutput[]): OutputBase[] {
+    if (output instanceof OutputGroup) {
+      return [];
+    }
+    return Object.values(this.#outputs).filter((other) => {
+      const saved = savedOutputs.find((row) => row.id === other.id);
+      return (
+        other !== output &&
+        other.isSameDevice(output) &&
+        saved !== undefined &&
+        !this.#needsReplacement(other, saved)
+      );
+    });
   }
 
   async #deleteOutputAsync(output: OutputBase): Promise<void> {

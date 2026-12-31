@@ -80,7 +80,12 @@ describe("OutputCondition.ts tests", () => {
       const outputMock = sinon.createStubInstance(OutputBase);
       sinon.stub(outputMock, "value").value(null);
 
-      assert.isFalse(outputCondition.evaluate({ outputs: {} } as unknown as OutputList, now));
+      assert.isFalse(
+        outputCondition.evaluate(
+          { outputs: {}, isReplacing: () => false } as unknown as OutputList,
+          now,
+        ),
+      );
       assert.isFalse(
         outputCondition.evaluate({ outputs: { 1: outputMock } } as unknown as OutputList, now),
       );
