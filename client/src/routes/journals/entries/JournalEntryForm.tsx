@@ -1,10 +1,10 @@
+import type { JournalEntryWithTags } from "@sproot/common/api/v2/Schemas";
 import { Stack, Textarea, TextInput } from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { useState } from "react";
 import {
   deleteJournalEntryAsync,
   type EntryValues,
-  type EntryWithTags,
   saveJournalEntryAsync,
 } from "../../../requests/journals";
 import FormActions from "../FormActions";
@@ -16,7 +16,7 @@ import { useSaveWithTags } from "../useSaveWithTags";
 interface JournalEntryFormProps {
   journalId: number;
   /** The entry to edit. Without one, the form adds an entry. */
-  current?: EntryWithTags;
+  current?: JournalEntryWithTags;
   onSaved: () => void;
   onDeleted?: () => void;
 }

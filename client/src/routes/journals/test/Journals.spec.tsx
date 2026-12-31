@@ -118,7 +118,7 @@ describe("creating a journal", () => {
         path: "/journals",
         body: { title: "Mint", icon: "IconPlant", archived: false },
       },
-      { path: "/journals/9/tags", body: { tagId: "1" } },
+      { path: "/journals/9/tags", body: { tagId: 1 } },
     ]);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
@@ -178,7 +178,7 @@ describe("editing a journal", () => {
       body: { title: "Sweet basil", archived: false },
     });
     expect(api.changes().slice(1)).toEqual([
-      { method: "PUT", path: "/journals/1/tags", body: { tagId: "2" } },
+      { method: "PUT", path: "/journals/1/tags", body: { tagId: 2 } },
       { method: "DELETE", path: "/journals/1/tags/1", body: undefined },
     ]);
   });
