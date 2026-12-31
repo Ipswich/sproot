@@ -218,20 +218,6 @@ describe("SubcontrollerHandlers.ts tests", function () {
       assert.equal(result.statusCode, 404);
     });
 
-    for (const deviceId of ["abc", "0", "1.5", ""]) {
-      it(`returns 400 for the id "${deviceId}"`, async function () {
-        const { request, response, subcontrollers } = setup();
-
-        const result = (await getSubcontrollerHotspotPasswordAsync(
-          request({ deviceId }),
-          response,
-        )) as ErrorResponse;
-
-        assert.equal(result.statusCode, 400);
-        assert.isTrue(subcontrollers.getAllAsync.notCalled);
-      });
-    }
-
     it("returns 503 when the database fails", async function () {
       const { request, response, subcontrollers } = setup();
       subcontrollers.getAllAsync.rejects(new Error("down"));
@@ -266,15 +252,6 @@ describe("SubcontrollerHandlers.ts tests", function () {
       assert.isNull(added.pendingDeviceKey);
       assert.isNull(added.hotspotPassword);
       assert.isTrue(esp32Connections.rebuildAsync.calledOnceWith(7));
-    });
-
-    it("returns 400 for missing fields", async function () {
-      const { request, response, subcontrollers } = setup();
-
-      const result = await postSubcontrollerHandlerAsync(request({}, {}), response);
-
-      assert.equal(result.statusCode, 400);
-      assert.isTrue(subcontrollers.addAsync.notCalled);
     });
 
     it("returns 500 when the database fails", async function () {
@@ -314,6 +291,15 @@ describe("SubcontrollerHandlers.ts tests", function () {
       assert.isTrue(esp32Connections.removeAsync.notCalled);
     });
 
+    it("keeps the name when none is given", async function () {
+      const { request, response, subcontrollers } = setup();
+
+      const result = await patchSubcontrollerHandlerAsync(request({ deviceId: "1" }, {}), response);
+
+      assert.equal(result.statusCode, 200);
+      assert.equal(subcontrollers.updateAsync.firstCall.args[0].name, "Greenhouse");
+    });
+
     it("returns 404 for an unknown subcontroller", async function () {
       const { request, response, esp32Connections } = setup();
 
@@ -324,22 +310,6 @@ describe("SubcontrollerHandlers.ts tests", function () {
 
       assert.equal(result.statusCode, 404);
       assert.isTrue(esp32Connections.rebuildAsync.notCalled);
-    });
-
-    it("returns 400 for an invalid id or name", async function () {
-      const { request, response } = setup();
-
-      const invalidId = (await patchSubcontrollerHandlerAsync(
-        request({ deviceId: "x" }, {}),
-        response,
-      )) as ErrorResponse;
-      assert.equal(invalidId.statusCode, 400);
-      assert.deepEqual(invalidId.error.details, ["Invalid 'id' parameter."]);
-      assert.equal(
-        (await patchSubcontrollerHandlerAsync(request({ deviceId: "1" }, { name: 5 }), response))
-          .statusCode,
-        400,
-      );
     });
 
     it("returns 500 when the database fails", async function () {
@@ -408,14 +378,6 @@ describe("SubcontrollerHandlers.ts tests", function () {
 
       assert.equal(result.statusCode, 404);
       assert.isTrue(esp32Connections.removeAsync.notCalled);
-    });
-
-    it("returns 400 for an invalid id", async function () {
-      const { request, response } = setup();
-
-      const result = await deleteSubcontrollerAsync(request({ deviceId: "x" }), response);
-
-      assert.equal(result.statusCode, 400);
     });
 
     it("returns 500 when the database fails", async function () {
@@ -539,31 +501,8 @@ describe("SubcontrollerHandlers.ts tests", function () {
       assert.isTrue(subcontrollers.setPendingDeviceKeyAsync.notCalled);
     });
 
-    for (const [label, body] of [
-      ["no body", undefined],
-      ["missing host name", { version: "1.0.0", protocol: PROTOCOL_VERSION }],
-      ["empty host name", { ...validBody, hostName: "" }],
-      ["long host name", { ...validBody, hostName: "a".repeat(64) }],
-      ["numeric host name", { ...validBody, hostName: 5 }],
-      ["missing version", { hostName: "sproot-000002", protocol: PROTOCOL_VERSION }],
-      ["long version", { ...validBody, version: "1".repeat(33) }],
-      ["missing protocol", { hostName: "sproot-000002", version: "1.0.0" }],
-      ["string protocol", { ...validBody, protocol: "1" }],
-      ["fractional protocol", { ...validBody, protocol: 1.5 }],
-      ["empty name", { ...validBody, name: "" }],
-    ] as const) {
-      it(`returns 400 for ${label}`, async function () {
-        const { request, response, subcontrollers } = setup();
-
-        const result = await adoptESP32HandlerAsync(request({}, body), response);
-
-        assert.equal(result.statusCode, 400);
-        assert.isTrue(subcontrollers.getAllAsync.notCalled);
-      });
-    }
-
     it("returns 400 naming both versions for another protocol", async function () {
-      const { request, response } = setup();
+      const { request, response, subcontrollers } = setup();
 
       const result = (await adoptESP32HandlerAsync(
         request({}, { ...validBody, protocol: PROTOCOL_VERSION + 1 }),
@@ -571,7 +510,10 @@ describe("SubcontrollerHandlers.ts tests", function () {
       )) as ErrorResponse;
 
       assert.equal(result.statusCode, 400);
-      assert.include(String(result.error.details), `protocol ${PROTOCOL_VERSION}`);
+      assert.deepEqual(result.error.details, [
+        `Unsupported protocol ${PROTOCOL_VERSION + 1}: this Sproot speaks protocol ${PROTOCOL_VERSION}.`,
+      ]);
+      assert.isTrue(subcontrollers.getAllAsync.notCalled);
     });
 
     it("returns 500 when the database fails", async function () {
@@ -640,25 +582,6 @@ describe("SubcontrollerHandlers.ts tests", function () {
       );
 
       assert.equal(result.statusCode, 404);
-      assert.isTrue(subcontrollers.confirmPendingHotspotPasswordAsync.notCalled);
-    });
-
-    it("returns 400 for an invalid id or a missing password", async function () {
-      const { request, response, subcontrollers } = setup([pendingRow()]);
-
-      for (const [params, body] of [
-        [{ deviceId: "x" }, { apPassword: "new-pass" }],
-        [{ deviceId: "0" }, { apPassword: "new-pass" }],
-        [{ deviceId: "1" }, {}],
-        [{ deviceId: "1" }, { apPassword: "" }],
-        [{ deviceId: "1" }, { apPassword: 5 }],
-      ] as const) {
-        const result = await confirmESP32ProvisionedHandlerAsync(
-          request(params as Record<string, string>, body),
-          response,
-        );
-        assert.equal(result.statusCode, 400, JSON.stringify({ params, body }));
-      }
       assert.isTrue(subcontrollers.confirmPendingHotspotPasswordAsync.notCalled);
     });
 

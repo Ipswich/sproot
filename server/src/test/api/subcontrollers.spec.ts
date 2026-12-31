@@ -433,6 +433,26 @@ describe("API Tests", function () {
       });
     });
 
+    describe("Ids in another notation", async () => {
+      it("should not rename or delete the subcontroller that the id starts with", async () => {
+        const created = await request(server)
+          .post("/api/v2/subcontrollers")
+          .send({ name: "Kept", hostName: "sproot-kept.local" })
+          .expect(201);
+        const { id } = created.body["content"].data;
+        try {
+          const path = `/api/v2/subcontrollers/${id}e6`;
+          await request(server).patch(path).send({ name: "x" }).expect(404);
+          await request(server).delete(path).expect(404);
+
+          const listed = await request(server).get("/api/v2/subcontrollers").expect(200);
+          assert.deepInclude(listed.body["content"].data.recognized, created.body["content"].data);
+        } finally {
+          await request(server).delete(`/api/v2/subcontrollers/${id}`).expect(200);
+        }
+      });
+    });
+
     describe("DELETE", async () => {
       it("should return a 200 and delete a subcontroller from the database", async () => {
         let subcontrollers = await app.get("sprootDB").subcontrollers.getAllAsync();

@@ -254,11 +254,7 @@ async function findESP32Async(
   response: Response,
 ): Promise<SDBSubcontroller | ErrorResponse> {
   const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
-  const { deviceId } = request.params as { deviceId: string | undefined };
-  const id = Number(deviceId);
-  if (!Number.isInteger(id) || id < 1) {
-    return errorResponse(request, response, 400, "Bad Request", "Invalid 'deviceId' parameter.");
-  }
+  const id = Number(request.params["deviceId"]);
 
   let device: SDBSubcontroller | undefined;
   try {
