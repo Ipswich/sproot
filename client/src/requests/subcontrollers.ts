@@ -1,26 +1,20 @@
 import { apiFetch } from "./apiFetch";
-import { SDBSubcontroller } from "@sproot/common/database/SDBSubcontroller";
 import type {
+  ESP32Adoption,
+  ESP32AdoptionRequest,
+  ESP32ProvisionedReport,
   FirmwareManifest,
+  FirmwareUpdateStart,
   FirmwareUpdateStatus,
-} from "@sproot/common/esp32/FirmwareUpdate";
-import type {
-  IESP32Adoption,
-  IESP32AdoptionRequest,
-  ISubcontrollerConnectionStatus,
-  ISubcontrollerHotspotPassword,
-} from "@sproot/common/system/ISubcontroller";
+  SubcontrollerConnectionStatus,
+  SubcontrollerHotspotPassword,
+  SubcontrollerList,
+  SubcontrollerUpdate,
+} from "@sproot/common/api/v2/Schemas";
 import { queryOptions } from "@tanstack/react-query";
 import { SERVER_URL, requestAsync } from "./api";
 
-export async function getSubcontrollersAsync(): Promise<{
-  recognized: SDBSubcontroller[];
-  unrecognized: {
-    name: string;
-    hostName: string;
-    address: string | string[];
-  }[];
-}> {
+export async function getSubcontrollersAsync(): Promise<SubcontrollerList> {
   return requestAsync(
     "GET",
     "/subcontrollers",
@@ -35,7 +29,7 @@ export const subcontrollersQuery = queryOptions({
 
 export async function getSubcontrollerConnectionStatusAsync(
   id: number,
-): Promise<ISubcontrollerConnectionStatus> {
+): Promise<SubcontrollerConnectionStatus> {
   return requestAsync(
     "GET",
     `/subcontrollers/${id}/connection-status`,
@@ -54,8 +48,8 @@ export const connectionStatusQuery = (id: number) =>
 
 /** Creates or updates the subcontroller for a device read over USB, and returns the settings to provision it with. */
 export async function adoptESP32Async(
-  device: IESP32AdoptionRequest,
-): Promise<IESP32Adoption> {
+  device: ESP32AdoptionRequest,
+): Promise<ESP32Adoption> {
   return requestAsync(
     "POST",
     "/subcontrollers/esp32/adopt",
@@ -73,13 +67,13 @@ export async function confirmESP32ProvisionedAsync(
     "POST",
     `/subcontrollers/${id}/esp32/provisioned`,
     "Sproot could not record the new hotspot password.",
-    { apPassword },
+    { apPassword } satisfies ESP32ProvisionedReport,
   );
 }
 
 export async function getSubcontrollerHotspotPasswordAsync(
   id: number,
-): Promise<ISubcontrollerHotspotPassword> {
+): Promise<SubcontrollerHotspotPassword> {
   return requestAsync(
     "GET",
     `/subcontrollers/${id}/hotspot-password`,
@@ -103,7 +97,7 @@ export async function renameSubcontrollerAsync(
     "PATCH",
     `/subcontrollers/${id}`,
     "Error updating subcontroller",
-    { name },
+    { name } satisfies SubcontrollerUpdate,
   );
 }
 
@@ -124,10 +118,7 @@ export const firmwareManifestQuery = queryOptions({
 export async function triggerSubcontrollerFirmwareUpdateAsync(
   id: number,
 ): Promise<FirmwareUpdateStatus> {
-  const { update } = await requestAsync<{
-    message: string;
-    update: FirmwareUpdateStatus;
-  }>(
+  const { update } = await requestAsync<FirmwareUpdateStart>(
     "POST",
     `/subcontrollers/firmware/esp32/ota-update/${id}`,
     "The update could not start.",

@@ -2,12 +2,15 @@ import { createHash } from "crypto";
 import { Request, Response } from "express";
 import { FirmwareManager } from "../../../../system/FirmwareManager";
 import { SuccessResponse, ErrorResponse } from "@sproot/common/api/v2/Responses";
+import {
+  FirmwareManifest,
+  FirmwareUpdateStart,
+  FirmwareUpdateStatus,
+} from "@sproot/common/api/v2/Schemas";
 import { ISprootDB } from "../../../../database/ISprootDB";
 import { SDBSubcontroller } from "@sproot/common/database/SDBSubcontroller";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
 import {
-  FirmwareManifest,
-  FirmwareUpdateStatus,
   isNewerFirmwareVersion,
   parseFirmwareManifest,
   parseFirmwareVersion,
@@ -15,33 +18,26 @@ import {
 import { ConnectionStatus } from "@sproot/common/esp32/ConnectionStatus";
 import { ESP32ConnectionRegistry } from "../../../../esp32/ESP32ConnectionRegistry";
 import { ESP32RequestError } from "../../../../esp32/ESP32Connection";
+import { success } from "../../ResponseHelpers";
 
 export async function getESP32ManifestAsync(
   req: Request,
   res: Response,
-): Promise<SuccessResponse | ErrorResponse> {
-  let response: SuccessResponse | ErrorResponse;
+): Promise<SuccessResponse<FirmwareManifest> | ErrorResponse> {
   try {
-    const manifest = await FirmwareManager.ESP32.getESP32ManifestAsync();
-    response = {
-      statusCode: 200,
-      content: {
-        data: manifest,
-      },
-      ...res.locals["defaultProperties"],
-    };
+    const parsed = parseFirmwareManifest(await FirmwareManager.ESP32.getESP32ManifestAsync());
+    return parsed.valid
+      ? success<FirmwareManifest>(res, 200, parsed.manifest)
+      : malformedManifestResponse(req, res, parsed.message);
   } catch (e) {
-    response = {
-      statusCode: 500,
-      error: {
-        name: "Internal Server Error",
-        url: req.originalUrl,
-        details: [`Failed to retrieve ESP32 manifest: ${(e as Error).message}`],
-      },
-      ...res.locals["defaultProperties"],
-    };
+    return errorResponse(
+      req,
+      res,
+      500,
+      "Internal Server Error",
+      `Failed to retrieve ESP32 manifest: ${(e as Error).message}`,
+    );
   }
-  return response;
 }
 
 export async function getESP32FirmwareBinaryAsync(
@@ -238,6 +234,20 @@ function errorResponse(
   };
 }
 
+function malformedManifestResponse(
+  request: Request,
+  response: Response,
+  message: string,
+): ErrorResponse {
+  return errorResponse(
+    request,
+    response,
+    500,
+    "Internal Server Error",
+    `The firmware manifest is malformed: ${message}.`,
+  );
+}
+
 /** Finds the ESP32 subcontroller named by the `deviceId` path parameter, or the error response to send. */
 async function findESP32Async(
   request: Request,
@@ -334,7 +344,7 @@ function notConnectedResponse(
 export async function updateESP32FirmwareOTAAsync(
   request: Request,
   response: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<FirmwareUpdateStart> | ErrorResponse> {
   const device = await findESP32Async(request, response);
   if ("error" in device) {
     return device;
@@ -350,13 +360,7 @@ export async function updateESP32FirmwareOTAAsync(
   try {
     const parsed = parseFirmwareManifest(await FirmwareManager.ESP32.getESP32ManifestAsync());
     if (!parsed.valid) {
-      return errorResponse(
-        request,
-        response,
-        500,
-        "Internal Server Error",
-        `The firmware manifest is malformed: ${parsed.message}.`,
-      );
+      return malformedManifestResponse(request, response, parsed.message);
     }
     manifest = parsed.manifest;
   } catch (e) {
@@ -449,7 +453,7 @@ export async function updateESP32FirmwareOTAAsync(
     content: {
       data: {
         message: `Updating ${device.hostName} to ${manifest.version}.`,
-        update: registry.updateStatusOf(device.id),
+        update: updateStatusOf(registry, device),
       },
     },
     ...response.locals["defaultProperties"],
@@ -459,19 +463,22 @@ export async function updateESP32FirmwareOTAAsync(
 export async function getESP32FirmwareUpdateStatusAsync(
   request: Request,
   response: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<FirmwareUpdateStatus> | ErrorResponse> {
   const device = await findESP32Async(request, response);
   if ("error" in device) {
     return device;
   }
   const registry = request.app.get(DI_KEYS.ESP32Connections) as ESP32ConnectionRegistry;
-  const update: FirmwareUpdateStatus = registry.updateStatusOf(device.id) ?? {
-    state: "idle",
-    since: new Date().toISOString(),
-  };
   return {
     statusCode: 200,
-    content: { data: update },
+    content: { data: updateStatusOf(registry, device) },
     ...response.locals["defaultProperties"],
   };
+}
+
+function updateStatusOf(
+  registry: ESP32ConnectionRegistry,
+  device: SDBSubcontroller,
+): FirmwareUpdateStatus {
+  return registry.updateStatusOf(device.id) ?? { state: "idle", since: new Date().toISOString() };
 }

@@ -1,5 +1,5 @@
 import { PROTOCOL_VERSION } from "@sproot/common/esp32/Protocol";
-import { ConnectionStatus } from "@sproot/common/esp32/ConnectionStatus";
+import type { ESP32ConnectionStatus } from "@sproot/common/api/v2/Schemas";
 import { ApiError } from "../../../../requests/api";
 import {
   adoptESP32Async,
@@ -96,7 +96,7 @@ export interface SetupOptions {
   onLog: (line: string) => void;
   onFlashProgress: (percent: number) => void;
   onIdentity: (identity: DeviceIdentity) => void;
-  onConnectionStatus: (status: ConnectionStatus | undefined) => void;
+  onConnectionStatus: (status: ESP32ConnectionStatus | undefined) => void;
 }
 
 export interface SetupResult {
@@ -427,7 +427,7 @@ async function waitForConnectionAsync(
   options: SetupOptions,
 ): Promise<void> {
   const started = Date.now();
-  let last: ConnectionStatus | undefined;
+  let last: ESP32ConnectionStatus | undefined;
   while (Date.now() - started < CONNECT_TOTAL_MS) {
     throwIfAborted(options.signal);
     try {

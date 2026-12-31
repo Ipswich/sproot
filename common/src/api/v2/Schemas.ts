@@ -101,44 +101,110 @@ export type SystemStatus = {
 };
 
 /**
- * A subcontroller object that is stored in the database. Likely means an ESP32. Contains all the information needed to  reference a subcontroller, including name, ID, and host name.
+ * A device Sproot controls over the network.
  */
-export type SDBSubcontroller = {
-    readonly id?: number;
+export type Subcontroller = {
+    id: number;
     name: string;
     hostName: string;
-    readonly type?: string;
+    type: string;
 };
 
 /**
  * An object representing a subcontroller discovered on the network.
  */
-export type UnrecognizedSubcontrollers = {
+export type UnrecognizedSubcontroller = {
     name: string;
     hostName: string;
     address: string | string[];
+};
+
+export type SubcontrollerList = {
+    /**
+     * Subcontrollers in the database. Keys and hotspot passwords are never returned.
+     */
+    recognized: Subcontroller[];
+    /**
+     * Devices found over mDNS that are not in the database.
+     */
+    unrecognized: UnrecognizedSubcontroller[];
+};
+
+export type SubcontrollerCreate = {
+    /**
+     * @minLength 1
+     * @maxLength 255
+     */
+    name: string;
+    /**
+     * @minLength 1
+     * @maxLength 255
+     */
+    hostName: string;
+};
+
+export type ESP32AdoptionRequest = {
+    /**
+     * The host name from `identify`. The subcontroller stores it as the mDNS name ending in `.local`, and an existing subcontroller matches with or without the suffix.
+     * @minLength 1
+     * @maxLength 63
+     */
+    hostName: string;
+    /**
+     * @minLength 1
+     * @maxLength 32
+     */
+    version: string;
+    /**
+     * The device's protocol version. Only this Sproot's protocol version is accepted.
+     */
+    protocol: number;
+    /**
+     * The name of a new subcontroller. Defaults to the host name; ignored when re-adopting.
+     * @minLength 1
+     * @maxLength 255
+     */
+    name?: string;
 };
 
 /**
  * The settings to write to an ESP32 with the serial `provision` command.
  */
 export type ESP32Adoption = {
-    id?: number;
+    id: number;
     /**
      * The pending device key, as 64 hex characters.
      */
-    key?: string;
+    key: string;
     /**
      * The WPA2 password of the device's setup hotspot. Report that the device accepted it with `POST /api/v2/subcontrollers/{deviceId}/esp32/provisioned`.
      */
-    apPassword?: string;
+    apPassword: string;
 };
+
+export type SubcontrollerUpdate = {
+    /**
+     * @maxLength 255
+     */
+    name?: string;
+};
+
+export type ESP32ConnectionState = "connecting" | "connected" | "unreachable" | "handshakeFailed" | "oldFirmware" | "notAdopted";
+
+export const ESP32ConnectionState = {
+    connecting: "connecting",
+    connected: "connected",
+    unreachable: "unreachable",
+    handshakeFailed: "handshakeFailed",
+    oldFirmware: "oldFirmware",
+    notAdopted: "notAdopted"
+} as const;
 
 /**
  * The state of Sproot's encrypted connection to an ESP32. `connecting` covers the first attempt and reconnecting after a session closes; `handshakeFailed` means the device refused Sproot's key; `oldFirmware` means the device answers the HTTP API of firmware from before the encrypted connection; `notAdopted` means Sproot has no key for the device.
  */
 export type ESP32ConnectionStatus = {
-    state: "connecting" | "connected" | "unreachable" | "handshakeFailed" | "oldFirmware" | "notAdopted";
+    state: ESP32ConnectionState;
     detail?: string;
     version?: string;
     /**
@@ -146,6 +212,34 @@ export type ESP32ConnectionStatus = {
      * @format date-time
      */
     since: string;
+};
+
+export type SubcontrollerConnectionStatus = {
+    /**
+     * True when Sproot has an established encrypted session with the device.
+     */
+    online: boolean;
+    /**
+     * The device's firmware version, while online.
+     */
+    version?: string;
+    status?: ESP32ConnectionStatus;
+};
+
+export type ESP32ProvisionedReport = {
+    /**
+     * The `apPassword` from the adoption whose settings the device accepted.
+     * @minLength 1
+     */
+    apPassword: string;
+};
+
+export type ESP32ProvisionedResult = {
+    confirmed: boolean;
+};
+
+export type SubcontrollerHotspotPassword = {
+    hotspotPassword: string | null;
 };
 
 /**
@@ -161,11 +255,20 @@ export type FirmwareManifest = {
     sha256: string;
 };
 
+export type FirmwareUpdateState = "idle" | "updating" | "succeeded" | "failed";
+
+export const FirmwareUpdateState = {
+    idle: "idle",
+    updating: "updating",
+    succeeded: "succeeded",
+    failed: "failed"
+} as const;
+
 /**
  * The state of an ESP32's firmware update over the network. `idle`: no update since Sproot connected to the device. `updating`: Sproot is sending the firmware and the device is writing it. `succeeded`: the device checked and installed it and is restarting, or has restarted on it. `failed`: the device refused the image, or the connection failed while sending it.
  */
 export type FirmwareUpdateStatus = {
-    state: "idle" | "updating" | "succeeded" | "failed";
+    state: FirmwareUpdateState;
     /**
      * The firmware version being installed.
      */
@@ -184,6 +287,11 @@ export type FirmwareUpdateStatus = {
      * @format date-time
      */
     since: string;
+};
+
+export type FirmwareUpdateStart = {
+    message: string;
+    update: FirmwareUpdateStatus;
 };
 
 export type OutputModel = "PCA9685" | "TPLINK_SMART_PLUG" | "ESP32_PCA9685" | "OUTPUT_GROUP";
