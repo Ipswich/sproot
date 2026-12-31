@@ -626,6 +626,23 @@ describe("RequestValidation", () => {
     );
   });
 
+  it("accepts times, URLs and addresses in the query that are not URL encoded", async () => {
+    const timeRange =
+      "timeRange.start=2026-12-29T23:00:00.000Z&timeRange.end=2026-12-30T23:00:00.000Z";
+    for (const path of [
+      `/sensors/1/data?${timeRange}&cursor=MjAyNi0xMi0zMA==`,
+      `/outputs/1/data?${timeRange}&cursor=MjAyNi0xMi0zMA==`,
+      "/sensors/available-devices/BME280?address=fe80::1",
+      "/outputs/available-devices/TPLINK_SMART_PLUG?address=fe80::1",
+      "/camera/test/latest-image?captureUrl=http://camera:3002/capture",
+      "/camera/test/stream?streamUrl=http://camera:3002/stream.mjpg",
+      "/camera/test/health?healthUrl=http://camera:3002/health",
+    ]) {
+      const response = await request(app).get(`/api/v2${path}`);
+      assert.equal(response.status, 200, `${path}: ${JSON.stringify(response.body)}`);
+    }
+  });
+
   it("reports a body that is not an object", () =>
     assertRejected("post", "/device-zones", [1], ["Request body must be an object"]));
 
@@ -636,6 +653,18 @@ describe("RequestValidation", () => {
     ]);
     await assertRejected("post", "/output-actions", { ...action, range: "all" }, [
       "range must be an object",
+    ]);
+  });
+
+  it("accepts null for the curve, range and variation of an output action", async () => {
+    const action = { value: 50, curve: null, range: null, variation: null };
+    await request(app)
+      .post("/api/v2/output-actions")
+      .send({ automationId: 1, outputId: 1, ...action })
+      .expect(200);
+    await request(app).patch("/api/v2/output-actions/1").send(action).expect(200);
+    await assertRejected("patch", "/output-actions/1", { curve: "daily" }, [
+      "curve must be an object",
     ]);
   });
 

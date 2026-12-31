@@ -255,6 +255,7 @@ paths:
           description: "Output ID to query"
         - name: timeRange.start
           in: query
+          allowReserved: true
           required: true
           schema:
             type: string
@@ -263,6 +264,7 @@ paths:
             date alone is in UTC.
         - name: timeRange.end
           in: query
+          allowReserved: true
           required: true
           schema:
             type: string
@@ -276,6 +278,7 @@ paths:
           description: "Downsample interval (e.g. '5m', '1h', '1d', '15 minutes')"
         - name: cursor
           in: query
+          allowReserved: true
           schema:
             type: string
           description: "Base64-encoded ISO 8601 timestamp for pagination"
@@ -446,6 +449,7 @@ paths:
           example: "TPLINK_SMART_PLUG"
         - in: query
           name: address
+          allowReserved: true
           required: false
           description: Output address
           schema:

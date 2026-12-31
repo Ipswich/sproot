@@ -1098,6 +1098,15 @@ describe("API Tests", function () {
       });
     });
 
+    it("stores a value sent with a null curve", async () => {
+      const actionId = await createActionAsync({ value: 40, curve: null });
+      const response = await request(server)
+        .patch(`/api/v2/output-actions/${actionId}`)
+        .send({ value: 55, curve: null })
+        .expect(200);
+      assert.deepInclude(response.body.content.data, { value: 55, curve: null });
+    });
+
     it("limits the output to the action's range", async () => {
       await createActionAsync({
         curve: curveAt(80),

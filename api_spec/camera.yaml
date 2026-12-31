@@ -668,6 +668,7 @@ paths:
       parameters:
         - in: query
           name: captureUrl
+          allowReserved: true
           required: true
           description: "Camera capture URL to test."
           schema:
@@ -706,6 +707,7 @@ paths:
       parameters:
         - in: query
           name: streamUrl
+          allowReserved: true
           required: true
           description: "Camera stream URL to test."
           schema:
@@ -744,6 +746,7 @@ paths:
       parameters:
         - in: query
           name: healthUrl
+          allowReserved: true
           required: true
           description: "Camera health URL to test."
           schema:
