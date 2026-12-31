@@ -39,52 +39,11 @@ paths:
                             items:
                               $ref: "#/components/schemas/NotificationAction"
         401:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Unauthorized"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 401
-                      error:
-                        properties:
-                          name:
-                            example: "Unauthorized"
-                          url:
-                            example: "/api/v2/notification-actions"
-                          details:
-                            example: "Not logged in."
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         503:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Service unavailable"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 503
-                      error:
-                        properties:
-                          name:
-                            example: "Service Unavailable"
-                          url:
-                            example: "/api/v2/notification-actions"
-                          details:
-                            items:
-                              example:
-                                - "Failed to get notification actions from database."
-                                - "Database connection failed."
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
     post:
       x-minimum-role: operator
       security:
@@ -120,98 +79,15 @@ paths:
                           data:
                             $ref: "#/components/schemas/NotificationAction"
         400:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Bad request"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 400
-                      error:
-                        properties:
-                          name:
-                            example: "Bad Request"
-                          url:
-                            example: "/api/v2/notification-actions"
-                          details:
-                            example:
-                              - "Invalid or missing automation Id."
-                              - "Subject is required."
-                              - "Content is required."
+          $ref: "common.yaml#/components/responses/BadRequest"
         401:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Unauthorized"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 401
-                      error:
-                        properties:
-                          name:
-                            example: "Unauthorized"
-                          url:
-                            example: "/api/v2/notification-actions"
-                          details:
-                            example: "Not logged in."
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Not Found"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 404
-                      error:
-                        properties:
-                          name:
-                            example: "Not Found"
-                          url:
-                            example: "/api/v2/notification-actions"
-                          details:
-                            items:
-                              example: "Automation with Id -1 not found."
+          $ref: "common.yaml#/components/responses/NotFound"
         503:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Service unavailable"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 503
-                      error:
-                        properties:
-                          name:
-                            example: "Service Unavailable"
-                          url:
-                            example: "/api/v2/notification-actions"
-                          details:
-                            items:
-                              example:
-                                - "Failed to create notification action."
-                                - "Database connection failed."
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
 
   /api/v2/notification-actions/placeholders:
     get:
@@ -254,55 +130,15 @@ paths:
                             items:
                               $ref: "#/components/schemas/NotificationPlaceholder"
         400:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Bad request"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 400
-                      error:
-                        properties:
-                          name:
-                            example: "Bad Request"
-                          details:
-                            items:
-                              example:
-                                - "Invalid or missing automation Id."
+          $ref: "common.yaml#/components/responses/BadRequest"
         401:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Unauthorized"
-          content:
-            application/json:
-              schema:
-                $ref: "common.yaml#/components/schemas/ErrorResponse"
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Not found"
-          content:
-            application/json:
-              schema:
-                $ref: "common.yaml#/components/schemas/ErrorResponse"
+          $ref: "common.yaml#/components/responses/NotFound"
         503:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Service unavailable"
-          content:
-            application/json:
-              schema:
-                $ref: "common.yaml#/components/schemas/ErrorResponse"
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
 
   /api/v2/notification-actions/missing-placeholders:
     get:
@@ -356,55 +192,15 @@ paths:
                                   example:
                                     - "{{sensor:12.temperature}}"
         400:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Bad request"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 400
-                      error:
-                        properties:
-                          name:
-                            example: "Bad Request"
-                          details:
-                            items:
-                              example:
-                                - "Invalid or missing automation Id."
+          $ref: "common.yaml#/components/responses/BadRequest"
         401:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Unauthorized"
-          content:
-            application/json:
-              schema:
-                $ref: "common.yaml#/components/schemas/ErrorResponse"
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Not found"
-          content:
-            application/json:
-              schema:
-                $ref: "common.yaml#/components/schemas/ErrorResponse"
+          $ref: "common.yaml#/components/responses/NotFound"
         503:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Service unavailable"
-          content:
-            application/json:
-              schema:
-                $ref: "common.yaml#/components/schemas/ErrorResponse"
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
 
   /api/v2/notification-actions/render:
     post:
@@ -509,79 +305,15 @@ paths:
                                   type: string
                                 example: ["{{sensor:3.temperature}}"]
         400:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Bad request"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 400
-                      error:
-                        properties:
-                          name:
-                            example: "Bad Request"
-                          url:
-                            example: "/api/v2/notification-actions/render"
-                          details:
-                            items:
-                              example:
-                                - "Content is required."
+          $ref: "common.yaml#/components/responses/BadRequest"
         401:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Unauthorized"
-          content:
-            application/json:
-              schema:
-                $ref: "common.yaml#/components/schemas/ErrorResponse"
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Not found"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 404
-                      error:
-                        properties:
-                          name:
-                            example: "Not Found"
-                          url:
-                            example: "/api/v2/notification-actions/render"
-                          details:
-                            items:
-                              example:
-                                - "Automation not found."
+          $ref: "common.yaml#/components/responses/NotFound"
         503:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Service unavailable"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 503
-                      error:
-                        properties:
-                          name:
-                            example: "Service Unavailable"
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
 
   /api/v2/notification-actions/{notificationActionId}:
     get:
@@ -621,74 +353,13 @@ paths:
                           data:
                             $ref: "#/components/schemas/NotificationAction"
         401:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Unauthorized"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 401
-                      error:
-                        properties:
-                          name:
-                            example: "Unauthorized"
-                          url:
-                            example: "/api/v2/notification-actions/1"
-                          details:
-                            example: "Not logged in."
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Not Found"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 404
-                      error:
-                        properties:
-                          name:
-                            example: "Not Found"
-                          url:
-                            example: "/api/v2/notification-actions/-1"
-                          details:
-                            items:
-                              example: "Notification action with Id -1 not found."
+          $ref: "common.yaml#/components/responses/NotFound"
         503:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Service unavailable"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 503
-                      error:
-                        properties:
-                          name:
-                            example: "Service Unavailable"
-                          url:
-                            example: "/api/v2/notification-actions/1"
-                          details:
-                            items:
-                              example:
-                                - "Failed to get notification action from database."
-                                - "Database connection failed."
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
 
     patch:
       x-minimum-role: operator
@@ -733,79 +404,15 @@ paths:
                           data:
                             $ref: "#/components/schemas/NotificationAction"
         400:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Bad request"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 400
-                      error:
-                        properties:
-                          name:
-                            example: "Bad Request"
-                          url:
-                            example: "/api/v2/notification-actions/1"
-                          details:
-                            items:
-                              example:
-                                - "cooldownSeconds must be an integer from 0 to 86400."
+          $ref: "common.yaml#/components/responses/BadRequest"
         401:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Unauthorized"
-          content:
-            application/json:
-              schema:
-                $ref: "common.yaml#/components/schemas/ErrorResponse"
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Not found"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 404
-                      error:
-                        properties:
-                          name:
-                            example: "Not Found"
-                          url:
-                            example: "/api/v2/notification-actions/99"
-                          details:
-                            items:
-                              example:
-                                - "Notification action with Id 99 not found."
+          $ref: "common.yaml#/components/responses/NotFound"
         503:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Service unavailable"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 503
-                      error:
-                        properties:
-                          name:
-                            example: "Service Unavailable"
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
     delete:
       x-minimum-role: operator
       security:
@@ -843,96 +450,15 @@ paths:
                           data:
                             example: "Notification action deleted successfully."
         400:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Bad request"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 400
-                      error:
-                        properties:
-                          name:
-                            example: "Bad Request"
-                          url:
-                            example: "/api/v2/notification-actions/1"
-                          details:
-                            example:
-                              - "Invalid or missing notification action Id."
+          $ref: "common.yaml#/components/responses/BadRequest"
         401:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Unauthorized"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 401
-                      error:
-                        properties:
-                          name:
-                            example: "Unauthorized"
-                          url:
-                            example: "/api/v2/notification-actions/1"
-                          details:
-                            example: "Not logged in."
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Not Found"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 404
-                      error:
-                        properties:
-                          name:
-                            example: "Not Found"
-                          url:
-                            example: "/api/v2/notification-actions/-1"
-                          details:
-                            items:
-                              example: "Notification action with ID -1 not found."
+          $ref: "common.yaml#/components/responses/NotFound"
         503:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Service unavailable"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 503
-                      error:
-                        properties:
-                          name:
-                            example: "Service Unavailable"
-                          url:
-                            example: "/api/v2/notification-actions/1"
-                          details:
-                            items:
-                              example:
-                                - "Failed to delete notification action from database."
-                                - "Database connection failed."
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
 
   /api/v2/notification-actions/active:
     get:
@@ -968,52 +494,11 @@ paths:
                           data:
                             $ref: "#/components/schemas/ActiveNotifications"
         401:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Unauthorized"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 401
-                      error:
-                        properties:
-                          name:
-                            example: "Unauthorized"
-                          url:
-                            example: "/api/v2/notification-actions/active"
-                          details:
-                            example: "Not logged in."
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         503:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Service unavailable"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 503
-                      error:
-                        properties:
-                          name:
-                            example: "Service Unavailable"
-                          url:
-                            example: "/api/v2/notification-actions/active"
-                          details:
-                            items:
-                              example:
-                                - "Failed to get active notification actions."
-                                - "Database connection failed."
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
 
   /api/v2/notification-destinations:
     get:
@@ -1047,53 +532,11 @@ paths:
                             items:
                               $ref: "#/components/schemas/NotificationDestination"
         401:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Unauthorized"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 401
-                      error:
-                        properties:
-                          name:
-                            example: "Unauthorized"
-                          url:
-                            example: "/api/v2/notification-destinations"
-                          details:
-                            items:
-                              example:
-                                - "Not logged in."
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         503:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Service unavailable"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 503
-                      error:
-                        properties:
-                          name:
-                            example: "Service Unavailable"
-                          url:
-                            example: "/api/v2/notification-destinations"
-                          details:
-                            items:
-                              example:
-                                - "Failed to retrieve notification destinations: Database connection failed."
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
     post:
       x-minimum-role: admin
       security:
@@ -1129,77 +572,13 @@ paths:
                           data:
                             $ref: "#/components/schemas/NotificationDestination"
         400:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Bad request"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 400
-                      error:
-                        properties:
-                          name:
-                            example: "Bad Request"
-                          url:
-                            example: "/api/v2/notification-destinations"
-                          details:
-                            items:
-                              example:
-                                - "Name is required."
-                                - "Apprise URL must contain exactly one URL."
+          $ref: "common.yaml#/components/responses/BadRequest"
         401:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Unauthorized"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 401
-                      error:
-                        properties:
-                          name:
-                            example: "Unauthorized"
-                          url:
-                            example: "/api/v2/notification-destinations"
-                          details:
-                            items:
-                              example:
-                                - "Not logged in."
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         503:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Service unavailable"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 503
-                      error:
-                        properties:
-                          name:
-                            example: "Service Unavailable"
-                          url:
-                            example: "/api/v2/notification-destinations"
-                          details:
-                            items:
-                              example:
-                                - "Failed to add notification destination: Database connection failed."
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
 
   /api/v2/notification-destinations/{notificationDestinationId}:
     get:
@@ -1239,99 +618,15 @@ paths:
                           data:
                             $ref: "#/components/schemas/NotificationDestination"
         400:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Bad request"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 400
-                      error:
-                        properties:
-                          name:
-                            example: "Bad Request"
-                          url:
-                            example: "/api/v2/notification-destinations/1"
-                          details:
-                            items:
-                              example:
-                                - "Invalid or missing notification destination Id."
+          $ref: "common.yaml#/components/responses/BadRequest"
         401:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Unauthorized"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 401
-                      error:
-                        properties:
-                          name:
-                            example: "Unauthorized"
-                          url:
-                            example: "/api/v2/notification-destinations/1"
-                          details:
-                            items:
-                              example:
-                                - "Not logged in."
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Not Found"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 404
-                      error:
-                        properties:
-                          name:
-                            example: "Not Found"
-                          url:
-                            example: "/api/v2/notification-destinations/1"
-                          details:
-                            items:
-                              example:
-                                - "Notification destination with Id 1 not found."
+          $ref: "common.yaml#/components/responses/NotFound"
         503:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Service unavailable"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 503
-                      error:
-                        properties:
-                          name:
-                            example: "Service Unavailable"
-                          url:
-                            example: "/api/v2/notification-destinations/1"
-                          details:
-                            items:
-                              example:
-                                - "Failed to retrieve notification destination: Database connection failed."
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
     patch:
       x-minimum-role: admin
       security:
@@ -1375,99 +670,15 @@ paths:
                           data:
                             $ref: "#/components/schemas/NotificationDestination"
         400:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Bad request"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 400
-                      error:
-                        properties:
-                          name:
-                            example: "Bad Request"
-                          url:
-                            example: "/api/v2/notification-destinations/1"
-                          details:
-                            items:
-                              example:
-                                - "Max per hour must be a whole number from 1 to 1000."
+          $ref: "common.yaml#/components/responses/BadRequest"
         401:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Unauthorized"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 401
-                      error:
-                        properties:
-                          name:
-                            example: "Unauthorized"
-                          url:
-                            example: "/api/v2/notification-destinations/1"
-                          details:
-                            items:
-                              example:
-                                - "Not logged in."
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Not Found"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 404
-                      error:
-                        properties:
-                          name:
-                            example: "Not Found"
-                          url:
-                            example: "/api/v2/notification-destinations/1"
-                          details:
-                            items:
-                              example:
-                                - "Notification destination with Id 1 not found."
+          $ref: "common.yaml#/components/responses/NotFound"
         503:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Service unavailable"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 503
-                      error:
-                        properties:
-                          name:
-                            example: "Service Unavailable"
-                          url:
-                            example: "/api/v2/notification-destinations/1"
-                          details:
-                            items:
-                              example:
-                                - "Failed to update notification destination: Database connection failed."
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
     delete:
       x-minimum-role: admin
       security:
@@ -1506,99 +717,15 @@ paths:
                             type: string
                             example: "Notification destination with Id 1 successfully deleted."
         400:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Bad request"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 400
-                      error:
-                        properties:
-                          name:
-                            example: "Bad Request"
-                          url:
-                            example: "/api/v2/notification-destinations/1"
-                          details:
-                            items:
-                              example:
-                                - "Invalid or missing notification destination Id."
+          $ref: "common.yaml#/components/responses/BadRequest"
         401:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Unauthorized"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 401
-                      error:
-                        properties:
-                          name:
-                            example: "Unauthorized"
-                          url:
-                            example: "/api/v2/notification-destinations/1"
-                          details:
-                            items:
-                              example:
-                                - "Not logged in."
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Not Found"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 404
-                      error:
-                        properties:
-                          name:
-                            example: "Not Found"
-                          url:
-                            example: "/api/v2/notification-destinations/1"
-                          details:
-                            items:
-                              example:
-                                - "Notification destination with Id 1 not found."
+          $ref: "common.yaml#/components/responses/NotFound"
         503:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Service unavailable"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 503
-                      error:
-                        properties:
-                          name:
-                            example: "Service Unavailable"
-                          url:
-                            example: "/api/v2/notification-destinations/1"
-                          details:
-                            items:
-                              example:
-                                - "Failed to delete notification destination: Database connection failed."
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
 
   /api/v2/notification-destinations/{notificationDestinationId}/test:
     post:
@@ -1642,76 +769,13 @@ paths:
                                 type: boolean
                                 example: true
         400:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Bad request"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 400
-                      error:
-                        properties:
-                          name:
-                            example: "Bad Request"
-                          url:
-                            example: "/api/v2/notification-destinations/1/test"
-                          details:
-                            items:
-                              example:
-                                - "Invalid or missing notification destination Id."
+          $ref: "common.yaml#/components/responses/BadRequest"
         401:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Unauthorized"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 401
-                      error:
-                        properties:
-                          name:
-                            example: "Unauthorized"
-                          url:
-                            example: "/api/v2/notification-destinations/1/test"
-                          details:
-                            items:
-                              example:
-                                - "Not logged in."
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Not Found"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 404
-                      error:
-                        properties:
-                          name:
-                            example: "Not Found"
-                          url:
-                            example: "/api/v2/notification-destinations/1/test"
-                          details:
-                            items:
-                              example:
-                                - "Notification destination with Id 1 not found."
+          $ref: "common.yaml#/components/responses/NotFound"
         409:
           headers:
             X-Request-Id:
@@ -1864,56 +928,13 @@ paths:
                             items:
                               $ref: "#/components/schemas/NotificationEpisode"
         400:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Bad request"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 400
-                      error:
-                        properties:
-                          name:
-                            example: "Bad Request"
-                          url:
-                            example: "/api/v2/notification-episodes?limit=0"
-                          details:
-                            items:
-                              example:
-                                - "limit must be an integer from 1 to 500."
+          $ref: "common.yaml#/components/responses/BadRequest"
         401:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Unauthorized"
-          content:
-            application/json:
-              schema:
-                $ref: "common.yaml#/components/schemas/ErrorResponse"
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         503:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Service unavailable"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 503
-                      error:
-                        properties:
-                          name:
-                            example: "Service Unavailable"
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
 
   /api/v2/notification-deliveries:
     get:
@@ -1980,56 +1001,13 @@ paths:
                             items:
                               $ref: "#/components/schemas/NotificationDelivery"
         400:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Bad request"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 400
-                      error:
-                        properties:
-                          name:
-                            example: "Bad Request"
-                          url:
-                            example: "/api/v2/notification-deliveries?limit=0"
-                          details:
-                            items:
-                              example:
-                                - "limit must be an integer from 1 to 500."
+          $ref: "common.yaml#/components/responses/BadRequest"
         401:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Unauthorized"
-          content:
-            application/json:
-              schema:
-                $ref: "common.yaml#/components/schemas/ErrorResponse"
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         503:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Service unavailable"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 503
-                      error:
-                        properties:
-                          name:
-                            example: "Service Unavailable"
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
 
   /api/v2/notification-status:
     get:
@@ -2061,28 +1039,7 @@ paths:
                           data:
                             $ref: "#/components/schemas/NotificationDeliveryStatus"
         401:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Unauthorized"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 401
-                      error:
-                        properties:
-                          name:
-                            example: "Unauthorized"
-                          url:
-                            example: "/api/v2/notification-status"
-                          details:
-                            items:
-                              example:
-                                - "Not logged in."
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
 

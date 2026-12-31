@@ -61,25 +61,11 @@ paths:
                           data:
                             $ref: "#/components/schemas/CameraSettings"
         400:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Bad request"
-          content:
-            application/json:
-              schema:
-                $ref: "common.yaml#/components/schemas/ErrorResponse"
+          $ref: "common.yaml#/components/responses/BadRequest"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         503:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Service unavailable"
-          content:
-            application/json:
-              schema:
-                $ref: "common.yaml#/components/schemas/ErrorResponse"
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
 
   /api/v2/camera/{cameraId}:
     delete:
@@ -110,25 +96,11 @@ paths:
               schema:
                 $ref: "common.yaml#/components/schemas/SuccessResponse"
         400:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Bad request"
-          content:
-            application/json:
-              schema:
-                $ref: "common.yaml#/components/schemas/ErrorResponse"
+          $ref: "common.yaml#/components/responses/BadRequest"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Not found"
-          content:
-            application/json:
-              schema:
-                $ref: "common.yaml#/components/schemas/ErrorResponse"
+          $ref: "common.yaml#/components/responses/NotFound"
 
   /api/v2/camera/{cameraId}/settings:
     get:
@@ -165,25 +137,11 @@ paths:
                           data:
                             $ref: "#/components/schemas/CameraSettings"
         400:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Bad request"
-          content:
-            application/json:
-              schema:
-                $ref: "common.yaml#/components/schemas/ErrorResponse"
+          $ref: "common.yaml#/components/responses/BadRequest"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Not found"
-          content:
-            application/json:
-              schema:
-                $ref: "common.yaml#/components/schemas/ErrorResponse"
+          $ref: "common.yaml#/components/responses/NotFound"
     patch:
       x-minimum-role: admin
       security:
@@ -224,34 +182,13 @@ paths:
                           data:
                             $ref: "#/components/schemas/CameraSettings"
         400:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Bad request"
-          content:
-            application/json:
-              schema:
-                $ref: "common.yaml#/components/schemas/ErrorResponse"
+          $ref: "common.yaml#/components/responses/BadRequest"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Not found"
-          content:
-            application/json:
-              schema:
-                $ref: "common.yaml#/components/schemas/ErrorResponse"
+          $ref: "common.yaml#/components/responses/NotFound"
         503:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Service unavailable"
-          content:
-            application/json:
-              schema:
-                $ref: "common.yaml#/components/schemas/ErrorResponse"
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
 
   /api/v2/camera/{cameraId}/stream:
     get:
@@ -283,25 +220,11 @@ paths:
                 type: string
                 format: binary
         400:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Bad request"
-          content:
-            application/json:
-              schema:
-                $ref: "common.yaml#/components/schemas/ErrorResponse"
+          $ref: "common.yaml#/components/responses/BadRequest"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         502:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Bad Gateway"
-          content:
-            application/json:
-              schema:
-                $ref: "common.yaml#/components/schemas/ErrorResponse"
+          $ref: "#/components/responses/BadGateway"
 
   /api/v2/camera/{cameraId}/latest-image:
     get:
@@ -341,34 +264,13 @@ paths:
                 type: string
                 format: binary
         400:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Bad request"
-          content:
-            application/json:
-              schema:
-                $ref: "common.yaml#/components/schemas/ErrorResponse"
+          $ref: "common.yaml#/components/responses/BadRequest"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Image not found"
-          content:
-            application/json:
-              schema:
-                $ref: "common.yaml#/components/schemas/ErrorResponse"
+          $ref: "common.yaml#/components/responses/NotFound"
         502:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Bad Gateway"
-          content:
-            application/json:
-              schema:
-                $ref: "common.yaml#/components/schemas/ErrorResponse"
+          $ref: "#/components/responses/BadGateway"
 
   /api/v2/camera/{cameraId}/timelapse/images:
     delete:
@@ -399,14 +301,7 @@ paths:
               schema:
                 $ref: "common.yaml#/components/schemas/SuccessResponse"
         400:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Bad request"
-          content:
-            application/json:
-              schema:
-                $ref: "common.yaml#/components/schemas/ErrorResponse"
+          $ref: "common.yaml#/components/responses/BadRequest"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         409:
@@ -419,14 +314,7 @@ paths:
               schema:
                 $ref: "common.yaml#/components/schemas/ErrorResponse"
         500:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Internal Server Error"
-          content:
-            application/json:
-              schema:
-                $ref: "common.yaml#/components/schemas/ErrorResponse"
+          $ref: "common.yaml#/components/responses/InternalServerError"
 
   /api/v2/camera/{cameraId}/timelapse/archive:
     get:
@@ -481,14 +369,7 @@ paths:
                 type: string
                 format: binary
         400:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Bad request"
-          content:
-            application/json:
-              schema:
-                $ref: "common.yaml#/components/schemas/ErrorResponse"
+          $ref: "common.yaml#/components/responses/BadRequest"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
@@ -510,14 +391,7 @@ paths:
               schema:
                 $ref: "common.yaml#/components/schemas/ErrorResponse"
         500:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Internal server error"
-          content:
-            application/json:
-              schema:
-                $ref: "common.yaml#/components/schemas/ErrorResponse"
+          $ref: "common.yaml#/components/responses/InternalServerError"
 
   /api/v2/camera/{cameraId}/timelapse/video:
     get:
@@ -572,14 +446,7 @@ paths:
                 type: string
                 format: binary
         400:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Bad request"
-          content:
-            application/json:
-              schema:
-                $ref: "common.yaml#/components/schemas/ErrorResponse"
+          $ref: "common.yaml#/components/responses/BadRequest"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
@@ -601,14 +468,7 @@ paths:
               schema:
                 $ref: "common.yaml#/components/schemas/ErrorResponse"
         500:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Internal server error"
-          content:
-            application/json:
-              schema:
-                $ref: "common.yaml#/components/schemas/ErrorResponse"
+          $ref: "common.yaml#/components/responses/InternalServerError"
 
   /api/v2/camera/{cameraId}/timelapse/days:
     get:
@@ -653,34 +513,13 @@ paths:
                             items:
                               $ref: "#/components/schemas/TimelapseDay"
         400:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Bad request"
-          content:
-            application/json:
-              schema:
-                $ref: "common.yaml#/components/schemas/ErrorResponse"
+          $ref: "common.yaml#/components/responses/BadRequest"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Camera not found"
-          content:
-            application/json:
-              schema:
-                $ref: "common.yaml#/components/schemas/ErrorResponse"
+          $ref: "common.yaml#/components/responses/NotFound"
         500:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Internal server error"
-          content:
-            application/json:
-              schema:
-                $ref: "common.yaml#/components/schemas/ErrorResponse"
+          $ref: "common.yaml#/components/responses/InternalServerError"
 
   /api/v2/camera/{cameraId}/timelapse/days/{day}/video:
     get:
@@ -744,14 +583,7 @@ paths:
                 type: string
                 format: binary
         400:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Bad request"
-          content:
-            application/json:
-              schema:
-                $ref: "common.yaml#/components/schemas/ErrorResponse"
+          $ref: "common.yaml#/components/responses/BadRequest"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
@@ -773,14 +605,7 @@ paths:
               schema:
                 $ref: "common.yaml#/components/schemas/ErrorResponse"
         500:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Internal server error"
-          content:
-            application/json:
-              schema:
-                $ref: "common.yaml#/components/schemas/ErrorResponse"
+          $ref: "common.yaml#/components/responses/InternalServerError"
 
   /api/v2/camera/test/latest-image:
     get:
@@ -812,25 +637,11 @@ paths:
                 type: string
                 format: binary
         400:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Bad request"
-          content:
-            application/json:
-              schema:
-                $ref: "common.yaml#/components/schemas/ErrorResponse"
+          $ref: "common.yaml#/components/responses/BadRequest"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         502:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Bad Gateway"
-          content:
-            application/json:
-              schema:
-                $ref: "common.yaml#/components/schemas/ErrorResponse"
+          $ref: "#/components/responses/BadGateway"
 
   /api/v2/camera/test/stream:
     get:
@@ -862,25 +673,11 @@ paths:
                 type: string
                 format: binary
         400:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Bad request"
-          content:
-            application/json:
-              schema:
-                $ref: "common.yaml#/components/schemas/ErrorResponse"
+          $ref: "common.yaml#/components/responses/BadRequest"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         502:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Bad Gateway"
-          content:
-            application/json:
-              schema:
-                $ref: "common.yaml#/components/schemas/ErrorResponse"
+          $ref: "#/components/responses/BadGateway"
 
   /api/v2/camera/test/health:
     get:
@@ -929,27 +726,35 @@ paths:
                               bodyPreview:
                                 type: string
         400:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Bad request"
-          content:
-            application/json:
-              schema:
-                $ref: "common.yaml#/components/schemas/ErrorResponse"
+          $ref: "common.yaml#/components/responses/BadRequest"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         502:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Bad Gateway"
-          content:
-            application/json:
-              schema:
-                $ref: "common.yaml#/components/schemas/ErrorResponse"
+          $ref: "#/components/responses/BadGateway"
 
 components:
+  responses:
+    BadGateway:
+      description: >
+        The camera server could not be reached, or answered with an error.
+      headers:
+        X-Request-Id:
+          $ref: "common.yaml#/components/headers/XRequestId"
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: "common.yaml#/components/schemas/ErrorResponse"
+              - properties:
+                  statusCode:
+                    example: 502
+                  error:
+                    properties:
+                      name:
+                        example: "Bad Gateway"
+                      details:
+                        example:
+                          - "Camera health test failed"
   schemas:
     TimelapseDay:
       type: object

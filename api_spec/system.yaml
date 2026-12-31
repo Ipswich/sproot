@@ -87,27 +87,7 @@ paths:
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         500:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Internal server error"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 500
-                      error:
-                        properties:
-                          name:
-                            example: "Internal Server Error"
-                          url:
-                            example: "/api/v2/system/status"
-                          details:
-                            items:
-                              example: "Failed to retrieve system status."
+          $ref: "common.yaml#/components/responses/InternalServerError"
 
   /api/v2/system/backups:
     get:
@@ -141,27 +121,7 @@ paths:
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         500:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Internal server error"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 500
-                      error:
-                        properties:
-                          name:
-                            example: "Internal Server Error"
-                          url:
-                            example: "/api/v2/system/backups"
-                          details:
-                            items:
-                              example: "Failed to retrieve system backups."
+          $ref: "common.yaml#/components/responses/InternalServerError"
 
   /api/v2/system/backups/download/{fileName}:
     get:
@@ -201,73 +161,13 @@ paths:
                 type: string
                 format: binary
         400:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Bad request"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 400
-                      error:
-                        properties:
-                          name:
-                            example: "Bad Request"
-                          url:
-                            example: "/api/v2/system/backups/download/sproot-backup-2023-10-01-12-00-00.sproot"
-                          details:
-                            items:
-                              example: "Invalid backup file name."
+          $ref: "common.yaml#/components/responses/BadRequest"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Backup not found"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 404
-                      error:
-                        properties:
-                          name:
-                            example: "Not Found"
-                          url:
-                            example: "/api/v2/system/backups/download/sproot-backup-2023-10-01-12-00-00.sproot"
-                          details:
-                            items:
-                              example: "Backup file sproot-backup-2023-10-01-12-00-00.sproot not found."
+          $ref: "common.yaml#/components/responses/NotFound"
         500:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Internal server error"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 500
-                      error:
-                        properties:
-                          name:
-                            example: "Internal Server Error"
-                          url:
-                            example: "/api/v2/system/backups/download/sproot-backup-2023-10-01-12-00-00.sproot"
-                          details:
-                            items:
-                              example: "Failed to download backup."
+          $ref: "common.yaml#/components/responses/InternalServerError"
 
   /api/v2/system/backups/restore:
     post:
@@ -303,51 +203,11 @@ paths:
                           data:
                             example: "Backup restored queued."
         400:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Bad request"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 400
-                      error:
-                        properties:
-                          name:
-                            example: "Bad Request"
-                          url:
-                            example: "/api/v2/system/backup/restore"
-                          details:
-                            items:
-                              example: "Invalid backup file."
+          $ref: "common.yaml#/components/responses/BadRequest"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         500:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Internal server error"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 500
-                      error:
-                        properties:
-                          name:
-                            example: "Internal Server Error"
-                          url:
-                            example: "/api/v2/system/backup/restore"
-                          details:
-                            items:
-                              example: "Failed to restore backup."
+          $ref: "common.yaml#/components/responses/InternalServerError"
 
   /api/v2/system/backups/create:
     post:
@@ -378,27 +238,7 @@ paths:
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         500:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Internal server error"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 500
-                      error:
-                        properties:
-                          name:
-                            example: "Internal Server Error"
-                          url:
-                            example: "/api/v2/system/backup/create"
-                          details:
-                            items:
-                              example: "Failed to create backup."
+          $ref: "common.yaml#/components/responses/InternalServerError"
 
   /api/v2/system/backups/create/status:
     get:
@@ -432,27 +272,7 @@ paths:
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         500:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Internal server error"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 500
-                      error:
-                        properties:
-                          name:
-                            example: "Internal Server Error"
-                          url:
-                            example: "/api/v2/system/backups/create-status"
-                          details:
-                            items:
-                              example: "Failed to retrieve backup status."
+          $ref: "common.yaml#/components/responses/InternalServerError"
 
   /api/v2/system/logs/stream:
     get:
@@ -490,14 +310,7 @@ paths:
                   A heartbeat is sent as a comment: `: heartbeat\n\n`
                   every 30 seconds.
         401:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Unauthorized"
-          content:
-            application/json:
-              schema:
-                $ref: "common.yaml#/components/schemas/ErrorResponse"
+          $ref: "common.yaml#/components/responses/Unauthorized"
         "403":
           $ref: "common.yaml#/components/responses/Forbidden"
 
@@ -557,27 +370,7 @@ paths:
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         503:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: Service Unavailable
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 503
-                      error:
-                        properties:
-                          name:
-                            example: "Service Unavailable"
-                          url:
-                            example: "/api/v2/settings"
-                          details:
-                            items:
-                              example: "Failed to retrieve settings."
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
     patch:
       x-minimum-role: admin
       tags:
@@ -615,27 +408,7 @@ paths:
                           data:
                             $ref: "#/components/schemas/SettingsSchema"
         400:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: Bad Request
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 400
-                      error:
-                        properties:
-                          name:
-                            example: "Bad Request"
-                          url:
-                            example: "/api/v2/settings"
-                          details:
-                            items:
-                              example: "Unknown setting key: unknown.key"
+          $ref: "common.yaml#/components/responses/BadRequest"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         503:

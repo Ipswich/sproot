@@ -1,5 +1,49 @@
 components:
   responses:
+    BadRequest:
+      description: >
+        A parameter or the body is missing or invalid. `details` lists the problems.
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/XRequestId"
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: "#/components/schemas/ErrorResponse"
+              - properties:
+                  statusCode:
+                    example: 400
+                  error:
+                    properties:
+                      name:
+                        example: "Bad Request"
+                      details:
+                        example:
+                          - "Missing required field: name"
+
+    Unauthorized:
+      description: >
+        Authentication is on, and the request has no active session.
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/XRequestId"
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: "#/components/schemas/ErrorResponse"
+              - properties:
+                  statusCode:
+                    example: 401
+                  error:
+                    properties:
+                      name:
+                        example: "Unauthorized"
+                      details:
+                        example:
+                          - "Not logged in."
+
     Forbidden:
       description: >
         The user's role is below the operation's `x-minimum-role`, or a change made by a browser, or with the session
@@ -22,6 +66,72 @@ components:
                       details:
                         example:
                           - "This needs the admin role."
+
+    NotFound:
+      description: >
+        Something the request names does not exist. `details` says what.
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/XRequestId"
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: "#/components/schemas/ErrorResponse"
+              - properties:
+                  statusCode:
+                    example: 404
+                  error:
+                    properties:
+                      name:
+                        example: "Not Found"
+                      details:
+                        example:
+                          - "Sensor with ID 1 not found."
+
+    InternalServerError:
+      description: >
+        The server could not complete the request.
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/XRequestId"
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: "#/components/schemas/ErrorResponse"
+              - properties:
+                  statusCode:
+                    example: 500
+                  error:
+                    properties:
+                      name:
+                        example: "Internal Server Error"
+                      details:
+                        example:
+                          - "Failed to create backup."
+
+    ServiceUnavailable:
+      description: >
+        The database, or a service the request needs, is unavailable.
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/XRequestId"
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: "#/components/schemas/ErrorResponse"
+              - properties:
+                  statusCode:
+                    example: 503
+                  error:
+                    properties:
+                      name:
+                        example: "Service Unavailable"
+                      details:
+                        example:
+                          - "Database connection failed."
   schemas:
     NullValue:
       description: "Null. Use it in a `oneOf` with a `$ref`, because `nullable` next to the reference has no effect."
@@ -87,6 +197,10 @@ components:
               type: integer
             error:
               type: object
+              required:
+                - "name"
+                - "url"
+                - "details"
               properties:
                 request:
                   type: object
@@ -105,6 +219,8 @@ components:
                   type: string
                 details:
                   type: array
+                  items:
+                    type: string
         - $ref: "#/components/schemas/ApiResponse"
 
     DataQueryXAxis:

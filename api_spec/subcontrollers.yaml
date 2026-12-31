@@ -41,27 +41,7 @@ paths:
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         500:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Internal server error"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 500
-                      error:
-                        properties:
-                          name:
-                            example: "Internal Server Error"
-                          url:
-                            example: "/api/v2/subcontrollers"
-                          details:
-                            items:
-                              example: "Failed to retrieve subcontrollers."
+          $ref: "common.yaml#/components/responses/InternalServerError"
     post:
       x-minimum-role: admin
       tags:
@@ -94,52 +74,11 @@ paths:
                           data:
                             $ref: "#/components/schemas/SDBSubcontroller"
         400:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Bad request"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 400
-                      error:
-                        properties:
-                          name:
-                            example: "Bad Request"
-                          url:
-                            example: "/api/v2/subcontrollers"
-                          details:
-                            example:
-                              - "Missing required field: name"
-                              - "Missing required field: address"
+          $ref: "common.yaml#/components/responses/BadRequest"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         500:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Internal server error"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 500
-                      error:
-                        properties:
-                          name:
-                            example: "Internal Server Error"
-                          url:
-                            example: "/api/v2/subcontrollers"
-                          details:
-                            items:
-                              example: "Failed to add subcontroller."
+          $ref: "common.yaml#/components/responses/InternalServerError"
 
   /api/v2/subcontrollers/esp32/adopt:
     post:
@@ -269,27 +208,7 @@ paths:
                             items:
                               example: "Subcontroller sproot-esp32-6C6F.local exists and is not an ESP32."
         500:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Internal server error"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 500
-                      error:
-                        properties:
-                          name:
-                            example: "Internal Server Error"
-                          url:
-                            example: "/api/v2/subcontrollers/esp32/adopt"
-                          details:
-                            items:
-                              example: "Failed to adopt subcontroller."
+          $ref: "common.yaml#/components/responses/InternalServerError"
 
   /api/v2/subcontrollers/{deviceId}:
     patch:
@@ -336,73 +255,13 @@ paths:
                           data:
                             $ref: "#/components/schemas/SDBSubcontroller"
         400:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Bad request"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 400
-                      error:
-                        properties:
-                          name:
-                            example: "Bad Request"
-                          url:
-                            example: "/api/v2/subcontrollers"
-                          details:
-                            example:
-                              - "Missing required field: name"
+          $ref: "common.yaml#/components/responses/BadRequest"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "subcontroller not found"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 404
-                      error:
-                        properties:
-                          name:
-                            example: "Not Found"
-                          url:
-                            example: "/api/v2/subcontrollers"
-                          details:
-                            items:
-                              example: "subcontroller with ID 1 not found."
+          $ref: "common.yaml#/components/responses/NotFound"
         500:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Internal server error"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 500
-                      error:
-                        properties:
-                          name:
-                            example: "Internal Server Error"
-                          url:
-                            example: "/api/v2/subcontrollers"
-                          details:
-                            items:
-                              example: "Failed to update subcontroller."
+          $ref: "common.yaml#/components/responses/InternalServerError"
     delete:
       x-minimum-role: admin
       tags:
@@ -439,49 +298,9 @@ paths:
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "subcontroller not found"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 404
-                      error:
-                        properties:
-                          name:
-                            example: "Not Found"
-                          url:
-                            example: "/api/v2/subcontrollers"
-                          details:
-                            items:
-                              example: "subcontroller with ID 1 not found."
+          $ref: "common.yaml#/components/responses/NotFound"
         500:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Internal server error"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 500
-                      error:
-                        properties:
-                          name:
-                            example: "Internal Server Error"
-                          url:
-                            example: "/api/v2/subcontrollers"
-                          details:
-                            items:
-                              example: "Failed to delete subcontroller."
+          $ref: "common.yaml#/components/responses/InternalServerError"
 
   /api/v2/subcontrollers/{deviceId}/connection-status:
     get:
@@ -531,49 +350,9 @@ paths:
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "subcontroller not found"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 404
-                      error:
-                        properties:
-                          name:
-                            example: "Not Found"
-                          url:
-                            example: "/api/v2/subcontrollers/1/connection-status"
-                          details:
-                            items:
-                              example: "subcontroller with ID 1 not found."
+          $ref: "common.yaml#/components/responses/NotFound"
         503:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Service unavailable"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 503
-                      error:
-                        properties:
-                          name:
-                            example: "Service Unavailable"
-                          url:
-                            example: "/api/v2/subcontrollers/1/connection-status"
-                          details:
-                            items:
-                              example: "Database connection failed."
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
 
   /api/v2/subcontrollers/{deviceId}/esp32/provisioned:
     post:
@@ -630,51 +409,11 @@ paths:
                                 type: boolean
                                 example: true
         400:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Invalid id or missing apPassword"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 400
-                      error:
-                        properties:
-                          name:
-                            example: "Bad Request"
-                          url:
-                            example: "/api/v2/subcontrollers/1/esp32/provisioned"
-                          details:
-                            items:
-                              example: "Invalid or missing 'apPassword' field."
+          $ref: "common.yaml#/components/responses/BadRequest"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "subcontroller not found"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 404
-                      error:
-                        properties:
-                          name:
-                            example: "Not Found"
-                          url:
-                            example: "/api/v2/subcontrollers/1/esp32/provisioned"
-                          details:
-                            items:
-                              example: "Subcontroller with id 1 not found."
+          $ref: "common.yaml#/components/responses/NotFound"
         409:
           headers:
             X-Request-Id:
@@ -695,18 +434,7 @@ paths:
                           url:
                             example: "/api/v2/subcontrollers/1/esp32/provisioned"
         500:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "The database failed"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 500
+          $ref: "common.yaml#/components/responses/InternalServerError"
 
   /api/v2/subcontrollers/{deviceId}/hotspot-password:
     get:
@@ -749,73 +477,13 @@ paths:
                                 nullable: true
                                 example: "pE3x8qkV1sQ2uZ7m"
         400:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Invalid id"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 400
-                      error:
-                        properties:
-                          name:
-                            example: "Bad Request"
-                          url:
-                            example: "/api/v2/subcontrollers/1/hotspot-password"
-                          details:
-                            items:
-                              example: "Invalid 'id' parameter."
+          $ref: "common.yaml#/components/responses/BadRequest"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "subcontroller not found"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 404
-                      error:
-                        properties:
-                          name:
-                            example: "Not Found"
-                          url:
-                            example: "/api/v2/subcontrollers/1/hotspot-password"
-                          details:
-                            items:
-                              example: "Subcontroller with id 1 not found."
+          $ref: "common.yaml#/components/responses/NotFound"
         503:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Service unavailable"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 503
-                      error:
-                        properties:
-                          name:
-                            example: "Service Unavailable"
-                          url:
-                            example: "/api/v2/subcontrollers/1/hotspot-password"
-                          details:
-                            items:
-                              example: "Database connection failed."
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
 
   /api/v2/subcontrollers/firmware/esp32/manifest:
     get:
@@ -878,27 +546,7 @@ paths:
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         500:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Internal server error"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 500
-                      error:
-                        properties:
-                          name:
-                            example: "Internal Server Error"
-                          url:
-                            example: "/api/v2/subcontrollers/firmware/esp32/binary"
-                          details:
-                            items:
-                              example: "Error retrieving firmware binary."
+          $ref: "common.yaml#/components/responses/InternalServerError"
 
   /api/v2/subcontrollers/firmware/esp32/bootloader:
     get:
@@ -932,27 +580,7 @@ paths:
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         500:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Internal server error"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 500
-                      error:
-                        properties:
-                          name:
-                            example: "Internal Server Error"
-                          url:
-                            example: "/api/v2/subcontrollers/firmware/esp32/bootloader"
-                          details:
-                            items:
-                              example: "Error retrieving bootloader binary."
+          $ref: "common.yaml#/components/responses/InternalServerError"
 
   /api/v2/subcontrollers/firmware/esp32/partitions:
     get:
@@ -986,27 +614,7 @@ paths:
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         500:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Internal server error"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 500
-                      error:
-                        properties:
-                          name:
-                            example: "Internal Server Error"
-                          url:
-                            example: "/api/v2/subcontrollers/firmware/esp32/partitions"
-                          details:
-                            items:
-                              example: "Error retrieving partitions binary."
+          $ref: "common.yaml#/components/responses/InternalServerError"
 
   /api/v2/subcontrollers/firmware/esp32/application:
     get:
@@ -1040,27 +648,7 @@ paths:
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         500:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Internal server error"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 500
-                      error:
-                        properties:
-                          name:
-                            example: "Internal Server Error"
-                          url:
-                            example: "/api/v2/subcontrollers/firmware/esp32/application"
-                          details:
-                            items:
-                              example: "Error retrieving application binary."
+          $ref: "common.yaml#/components/responses/InternalServerError"
 
   /api/v2/subcontrollers/firmware/esp32/ota-update/{deviceId}:
     get:
@@ -1122,49 +710,9 @@ paths:
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "subcontroller not found"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 404
-                      error:
-                        properties:
-                          name:
-                            example: "Not Found"
-                          url:
-                            example: "/api/v2/subcontrollers/firmware/esp32/ota-update/1"
-                          details:
-                            items:
-                              example: "Subcontroller with id 1 not found."
+          $ref: "common.yaml#/components/responses/NotFound"
         503:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Service unavailable"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 503
-                      error:
-                        properties:
-                          name:
-                            example: "Service Unavailable"
-                          url:
-                            example: "/api/v2/subcontrollers/firmware/esp32/ota-update/1"
-                          details:
-                            items:
-                              example: "Database connection failed."
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
     post:
       x-minimum-role: admin
       tags:
@@ -1233,27 +781,7 @@ paths:
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "subcontroller not found"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 404
-                      error:
-                        properties:
-                          name:
-                            example: "Not Found"
-                          url:
-                            example: "/api/v2/subcontrollers/firmware/esp32/ota-update/1"
-                          details:
-                            items:
-                              example: "Subcontroller with id 1 not found."
+          $ref: "common.yaml#/components/responses/NotFound"
         409:
           headers:
             X-Request-Id:
