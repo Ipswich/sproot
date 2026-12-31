@@ -1,14 +1,13 @@
 import {
   BUCKET_MINUTES_TO_OUTPUT_TABLE,
-  DEFAULT_LIMIT,
-  MAX_LIMIT,
+  DEFAULT_AGGREGATES,
+  getDefaultOutputAggregates,
   OUTPUT_AGGREGATE_TABLES,
   OUTPUT_METRIC_UNITS,
   OUTPUT_POWER_AGGREGATE_TABLES,
   OutputDataQueryRequest,
   OutputDataQueryResponse,
   OutputPowerMetric,
-  getDefaultOutputAggregates,
 } from "@sproot/common/api/v2/QueryTypes";
 import type { IOutputsRepository } from "./IOutputsRepository";
 import { SDBOutput } from "@sproot/common/database/SDBOutput";
@@ -16,13 +15,15 @@ import { SDBOutputState } from "@sproot/common/database/SDBOutputState";
 import { ControlMode, IOutputBase, OutputPowerValues } from "@sproot/common/outputs/IOutputBase";
 import { Knex } from "knex";
 import { OUTPUT_HISTORY_INTERVAL_MINUTES } from "@sproot/common/utility/Constants";
-import { dbToIso } from "../../../utils/dateUtils";
 import {
-  formatOutputDataQueryRows,
+  buildHistoryPage,
+  buildOutputRawQuery,
   getLookbackDate,
+  getPageLimit,
   getRecentTailStart,
   normalizeBucketMinutes,
-} from "../../databaseQueryUtils";
+  OUTPUT_HISTORY_COLUMNS,
+} from "../../historyQueries";
 import { HistoryRepository } from "../utils/HistoryRepository";
 
 export class OutputsRepository extends HistoryRepository implements IOutputsRepository {
@@ -136,7 +137,7 @@ export class OutputsRepository extends HistoryRepository implements IOutputsRepo
       .andWhere("d.output_id", output.id)
       .orderBy("d.logTime", "asc");
 
-    return this.normalizeOutputStates(states, toIsoString);
+    return this.normalizeLogTimes(states, toIsoString);
   }
 
   async getBucketedOutputStatesAsync(
@@ -188,8 +189,8 @@ export class OutputsRepository extends HistoryRepository implements IOutputsRepo
       ),
     ]);
 
-    return this.normalizeOutputStates(
-      this.mergeOutputStates(
+    return this.normalizeLogTimes(
+      this.mergeHistory(
         this.getRawRows<SDBOutputState>(aggregateResult),
         this.getRawRows<SDBOutputState>(tailResult),
       ),
@@ -215,16 +216,71 @@ export class OutputsRepository extends HistoryRepository implements IOutputsRepo
       ? OUTPUT_AGGREGATE_TABLES[downsample]
       : undefined;
     if (tableName) {
-      return this.queryOutputDataAggregateAsync(request, tableName);
+      return this.#queryAggregateAsync(request, tableName);
     }
-    return this.queryOutputDataRawAsync(request, downsample);
+    return this.#queryRawAsync(request, downsample);
+  }
+
+  async #queryAggregateAsync(
+    request: OutputDataQueryRequest,
+    aggregateTableName: string,
+  ): Promise<OutputDataQueryResponse> {
+    const limit = getPageLimit(request);
+    const filter = this.buildHistoryFilter(request, "output_id", "bucket");
+
+    const query = this.connection(aggregateTableName)
+      .join("outputs", `${aggregateTableName}.output_id`, "outputs.id")
+      .select(
+        "bucket",
+        "output_id",
+        this.connection.raw('"outputs"."name" as output_name'),
+        this.connection.raw("'%' as output_units"),
+        "sample_count",
+        "average_value",
+        "minimum_value",
+        "maximum_value",
+        "stddev_value",
+        "first_value",
+        "last_value",
+        this.connection.raw("approx_percentile(?, percentile_sketch) AS percentile_value", [
+          request.percentile ?? 0.5,
+        ]),
+      )
+      .where(filter)
+      .orderBy("bucket", "DESC")
+      .limit(limit + 1);
+
+    const rows = (await query) as Array<Record<string, unknown>>;
+    return buildHistoryPage(
+      rows,
+      limit,
+      OUTPUT_HISTORY_COLUMNS,
+      request.aggregates ?? DEFAULT_AGGREGATES,
+    );
+  }
+
+  async #queryRawAsync(
+    request: OutputDataQueryRequest,
+    interval: string,
+  ): Promise<OutputDataQueryResponse> {
+    const limit = getPageLimit(request);
+    const filter = this.buildHistoryFilter(request, "output_id", "logTime");
+    const query = buildOutputRawQuery(this.connection, interval, filter, limit, request.percentile);
+
+    const rows = await this.runDownsampledQueryAsync(query, interval);
+    return buildHistoryPage(
+      rows,
+      limit,
+      OUTPUT_HISTORY_COLUMNS,
+      request.aggregates ?? DEFAULT_AGGREGATES,
+    );
   }
 
   async #queryPowerAsync(
     request: OutputDataQueryRequest,
     metric: OutputPowerMetric,
   ): Promise<OutputDataQueryResponse> {
-    const limit = Math.min(request.limit ?? DEFAULT_LIMIT, MAX_LIMIT);
+    const limit = getPageLimit(request);
     const interval = request.downsample ?? "5m";
     const viewName = Object.hasOwn(OUTPUT_POWER_AGGREGATE_TABLES, interval)
       ? OUTPUT_POWER_AGGREGATE_TABLES[interval]
@@ -266,22 +322,15 @@ export class OutputsRepository extends HistoryRepository implements IOutputsRepo
       .limit(limit + 1);
     const rows = viewName ? await query : await this.runDownsampledQueryAsync(query, interval);
 
-    const page = rows.slice(0, limit).map((row) => ({
-      ...row,
-      output_units: OUTPUT_METRIC_UNITS[metric],
-      ...(metric === "energy" ? { sum_value: wattsToKilowattHours(row["watts_sum"]) } : {}),
-    }));
-    const oldestBucket = (page.at(-1) as Record<string, unknown> | undefined)?.["bucket"] as
-      Date | string | undefined;
-    const nextCursor =
-      rows.length > limit && oldestBucket !== undefined
-        ? Buffer.from(dbToIso(oldestBucket) ?? String(oldestBucket)).toString("base64")
-        : undefined;
-
-    return formatOutputDataQueryRows(
-      page,
+    return buildHistoryPage(
+      rows.map((row) => ({
+        ...row,
+        output_units: OUTPUT_METRIC_UNITS[metric],
+        ...(metric === "energy" ? { sum_value: wattsToKilowattHours(row["watts_sum"]) } : {}),
+      })),
+      limit,
+      OUTPUT_HISTORY_COLUMNS,
       request.aggregates ?? getDefaultOutputAggregates(metric),
-      nextCursor,
     );
   }
 }

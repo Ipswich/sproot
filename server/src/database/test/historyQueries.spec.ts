@@ -6,17 +6,22 @@ import {
   DOWNSAMPLE_TO_BUCKET_MINUTES,
 } from "@sproot/common/api/v2/QueryTypes";
 import {
-  normalizeBucketMinutes,
-  getLookbackDate,
-  getRecentTailStart,
+  buildHistoryPage,
+  buildOutputRawQuery,
+  buildSensorRawQuery,
   extractPercentile,
   extractRowAggregates,
-  formatSensorDataQueryRows,
-  formatOutputDataQueryRows,
-} from "../databaseQueryUtils";
+  getLookbackDate,
+  getPageLimit,
+  getRecentTailStart,
+  normalizeBucketMinutes,
+  OUTPUT_HISTORY_COLUMNS,
+  SENSOR_HISTORY_COLUMNS,
+} from "../historyQueries";
 import { assert } from "chai";
+import knex from "knex";
 
-describe("databaseQueryUtils constants", () => {
+describe("history tables", () => {
   it("should export correct aggregate table mappings", () => {
     assert.deepStrictEqual(SENSOR_AGGREGATE_TABLES, {
       "5m": "sensor_data_5m",
@@ -299,129 +304,92 @@ describe("extractOutputAggregateValue (via extractRowAggregates)", () => {
   });
 });
 
-describe("formatSensorDataQueryRows", () => {
-  it("should format sensor rows into column-based response structure", () => {
-    const rows = [
-      {
-        bucket: "2024-01-15T10:00:00.000Z",
-        sensor_id: 1,
-        sensor_name: "Temp Sensor",
-        metric: "temperature",
-        units: "°C",
-        average_data: 22,
-        minimum_data: 20,
-        maximum_data: 24,
-        sample_count: 3,
-        stddev_data: 2,
-        percentile_data: { percentile: 22 },
-        first_data: 20,
-        last_data: 24,
-      },
-      {
-        bucket: "2024-01-15T10:05:00.000Z",
-        sensor_id: 1,
-        sensor_name: "Temp Sensor",
-        metric: "temperature",
-        units: "°C",
-        average_data: 23,
-        minimum_data: 21,
-        maximum_data: 25,
-        sample_count: 3,
-        stddev_data: 2,
-        percentile_data: { percentile: 23 },
-        first_data: 21,
-        last_data: 25,
-      },
-      {
-        bucket: "2024-01-15T10:00:00.000Z",
-        sensor_id: 1,
-        sensor_name: "Temp Sensor",
-        metric: "humidity",
-        units: "%",
-        average_data: 60,
-        minimum_data: 55,
-        maximum_data: 65,
-        sample_count: 3,
-        stddev_data: 3,
-        percentile_data: { percentile: 60 },
-        first_data: 55,
-        last_data: 65,
-      },
-    ];
-    const result = formatSensorDataQueryRows(rows, ["min", "max", "avg"]);
-    assert.notProperty(result, "nextCursor");
-    assert.strictEqual(result.data!.name, "temperature");
-    assert.strictEqual(result.data!.units, "°C");
-    assert.strictEqual(result.data!.statistics["avg"]!.length, 2);
-    assert.strictEqual(result.data!.statistics["avg"]![0], 23);
-    assert.strictEqual(result.data!.statistics["avg"]![1], 22);
-    const xAxisValues = result.xAxis.values;
-    assert.isArray(xAxisValues);
-    assert.strictEqual(xAxisValues.length, 2);
-    assert.strictEqual(xAxisValues[0], "2024-01-15T10:05:00.000Z");
-    assert.strictEqual(xAxisValues[1], "2024-01-15T10:00:00.000Z");
-  });
-
-  it("should return empty data when rows array is empty", () => {
-    const result = formatSensorDataQueryRows([], ["min", "max", "avg"]);
-    assert.isNull(result.data);
-    assert.deepEqual(result.xAxis.values, []);
-    assert.notProperty(result, "nextCursor");
-  });
-
-  it("should include nextCursor when provided", () => {
-    const result = formatSensorDataQueryRows([], ["min", "max", "avg"], "cursor-123");
-    assert.strictEqual(result.nextCursor, "cursor-123");
+describe("getPageLimit", () => {
+  it("uses the default without a limit, and caps a larger one", () => {
+    assert.equal(getPageLimit({}), 500);
+    assert.equal(getPageLimit({ limit: 7 }), 7);
+    assert.equal(getPageLimit({ limit: 10001 }), 10000);
   });
 });
 
-describe("formatOutputDataQueryRows", () => {
-  it("should format output rows into column-based response structure", () => {
-    const rows = [
-      {
-        bucket: "2024-01-15T10:00:00.000Z",
-        output_id: 1,
-        output_name: "Output 1",
-        output_units: "V",
-        average_value: 0.5,
-        minimum_value: 0,
-        maximum_value: 1,
-        sample_count: 10,
-        stddev_value: 0.3,
-        percentile_value: { percentile: 0.8 },
+describe("buildHistoryPage", () => {
+  const sensorRow = (time: string, average: number) => ({
+    bucket: time,
+    sensor_id: 1,
+    metric: "temperature",
+    units: "°C",
+    average_data: average,
+    minimum_data: average - 1,
+  });
+  const NEWEST = "2024-01-15T10:10:00.000Z";
+  const MIDDLE = "2024-01-15T10:05:00.000Z";
+  const OLDEST = "2024-01-15T10:00:00.000Z";
+  const rows = [sensorRow(NEWEST, 24), sensorRow(MIDDLE, 23), sensorRow(OLDEST, 22)];
+
+  it("lists each requested aggregate in the order of the times, newest first", () => {
+    assert.deepEqual(buildHistoryPage(rows, 3, SENSOR_HISTORY_COLUMNS, ["avg", "min"]), {
+      xAxis: { field: "time", values: [NEWEST, MIDDLE, OLDEST] },
+      data: {
+        id: 1,
+        name: "temperature",
+        units: "°C",
+        statistics: { avg: [24, 23, 22], min: [23, 22, 21] },
       },
-      {
-        bucket: "2024-01-15T10:05:00.000Z",
-        output_id: 1,
-        output_name: "Output 1",
-        output_units: "V",
-        average_value: 0.7,
-        minimum_value: 0.2,
-        maximum_value: 1,
-        sample_count: 10,
-        stddev_value: 0.2,
-        percentile_value: { percentile: 0.9 },
-      },
-    ];
-    const result = formatOutputDataQueryRows(rows, ["min", "max", "avg"], "some-cursor");
-    assert.strictEqual(result.nextCursor, "some-cursor");
-    assert.strictEqual(result.data!.id, 1);
-    assert.strictEqual(result.data!.name, "Output 1");
-    assert.strictEqual(result.data!.units, "V");
-    assert.strictEqual(result.data!.statistics["avg"]!.length, 2);
-    assert.strictEqual(result.data!.statistics["avg"]![0], 0.7);
-    assert.strictEqual(result.data!.statistics["avg"]![1], 0.5);
-    const xAxisValues = result.xAxis.values;
-    assert.isArray(xAxisValues);
-    assert.strictEqual(xAxisValues.length, 2);
-    assert.strictEqual(xAxisValues[0], "2024-01-15T10:05:00.000Z");
-    assert.strictEqual(xAxisValues[1], "2024-01-15T10:00:00.000Z");
+    });
   });
 
-  it("should return empty data when rows array is empty", () => {
-    const result = formatOutputDataQueryRows([], ["min", "max", "avg"]);
-    assert.isNull(result.data);
-    assert.deepEqual(result.xAxis.values, []);
-    assert.notProperty(result, "nextCursor");
+  it("leaves out the row past the limit and points the cursor at the last one returned", () => {
+    const page = buildHistoryPage(rows, 2, SENSOR_HISTORY_COLUMNS, ["avg"]);
+
+    assert.deepEqual(page.xAxis.values, [NEWEST, MIDDLE]);
+    assert.deepEqual(page.data!.statistics, { avg: [24, 23] });
+    assert.equal(Buffer.from(page.nextCursor!, "base64").toString(), MIDDLE);
   });
+
+  it("reads the columns of outputs", () => {
+    const row = {
+      bucket: new Date(NEWEST),
+      output_id: 2,
+      output_name: "Fan",
+      output_units: "%",
+      average_value: "50.5",
+    };
+
+    assert.deepEqual(buildHistoryPage([row], 1, OUTPUT_HISTORY_COLUMNS, ["avg"]), {
+      xAxis: { field: "time", values: [NEWEST] },
+      data: { id: 2, name: "Fan", units: "%", statistics: { avg: [50.5] } },
+    });
+  });
+
+  it("has no data or cursor without rows", () => {
+    assert.deepEqual(buildHistoryPage([], 10, SENSOR_HISTORY_COLUMNS, ["avg"]), {
+      xAxis: { field: "time", values: [] },
+      data: null,
+    });
+  });
+});
+
+describe("raw query builders", () => {
+  const connection = knex({ client: "pg" });
+  const noFilter = () => {};
+  const interval = "1m', now()) AS bucket, (SELECT 1) --";
+
+  for (const [name, buildQuery] of [
+    ["buildSensorRawQuery", buildSensorRawQuery],
+    ["buildOutputRawQuery", buildOutputRawQuery],
+  ] as const) {
+    it(`${name} binds the interval instead of writing it into the SQL`, () => {
+      const { sql, bindings } = buildQuery(connection, interval, noFilter, 10).toSQL();
+
+      assert.include(sql, 'time_bucket(?::interval, "logTime") AS bucket');
+      assert.notInclude(sql, "SELECT 1");
+      assert.deepEqual(bindings, [interval, 0.5, 11]);
+    });
+
+    it(`${name} uses the requested percentile`, () => {
+      const query = buildQuery(connection, "15 minutes", noFilter, 10, 0.95);
+
+      assert.deepEqual(query.toSQL().bindings, ["15 minutes", 0.95, 11]);
+    });
+  }
 });

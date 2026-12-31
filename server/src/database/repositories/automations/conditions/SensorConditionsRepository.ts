@@ -5,7 +5,7 @@ import { SDBSensorCondition } from "@sproot/common/database/SDBSensorCondition";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import { Knex } from "knex";
 import { BaseKnexRepository } from "../../utils/BaseKnexRepository";
-import { getLookbackDate } from "../../../databaseQueryUtils";
+import { getLookbackDate } from "../../../historyQueries";
 import { buildViolationPredicate } from "./ViolationPredicate";
 
 export class SensorConditionsRepository

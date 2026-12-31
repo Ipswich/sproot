@@ -9,7 +9,7 @@ import type { IOutputConditionsRepository } from "./IOutputConditionsRepository"
 import { SDBOutputCondition } from "@sproot/common/database/SDBOutputCondition";
 import { Knex } from "knex";
 import { BaseKnexRepository } from "../../utils/BaseKnexRepository";
-import { getLookbackDate } from "../../../databaseQueryUtils";
+import { getLookbackDate } from "../../../historyQueries";
 import { buildViolationPredicate } from "./ViolationPredicate";
 
 export class OutputConditionsRepository
