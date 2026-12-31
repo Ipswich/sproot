@@ -33,7 +33,7 @@ interface TimeOfDayPoint {
   /** Local clock time as HH:MM, or a solar or lunar event. */
   time: string;
   /** How long after an event the point is, or before it when negative. */
-  offsetSeconds?: number;
+  offsetSeconds?: number | null;
   /** Whole percent, from 0 to 100. */
   level: number;
   transition: CurveTransition;
@@ -203,14 +203,14 @@ function levelBetween(
 
 /** Seconds after local midnight at which a point falls, or null when its event does not happen that day. */
 function pointSecondsOfDay(
-  { time, offsetSeconds = 0 }: Pick<TimeOfDayPoint, "time" | "offsetSeconds">,
+  { time, offsetSeconds }: Pick<TimeOfDayPoint, "time" | "offsetSeconds">,
   eventTimes: EventTimes = {},
 ): number | null {
   if (!isDynamicTimePoint(time)) {
     return clockSecondsOfDay(time);
   }
   const eventSeconds = eventTimes[time];
-  return eventSeconds == null ? null : secondsForward(0, eventSeconds + offsetSeconds);
+  return eventSeconds == null ? null : secondsForward(0, eventSeconds + (offsetSeconds ?? 0));
 }
 
 /** The solar and lunar events that a curve depends on. */

@@ -11,7 +11,7 @@ import {
 import { OutputCurve } from "@sproot/common/automation/OutputCurve";
 import { OutputRange } from "@sproot/common/automation/OutputRange";
 import { OutputVariation } from "@sproot/common/automation/OutputVariation";
-import { SDBOutputAction } from "@sproot/common/database/SDBOutputAction";
+import { SDBNamedOutputAction, SDBOutputAction } from "@sproot/common/database/SDBOutputAction";
 
 import { assert } from "chai";
 import sinon from "sinon";
@@ -143,7 +143,11 @@ describe("OutputActionHandlers.ts tests", () => {
           outputId: 1,
           value: 100,
           precedence: "Normal",
-        } as SDBOutputAction,
+          automationName: "Automation 1",
+          curve: null,
+          range: null,
+          variation: null,
+        } as SDBNamedOutputAction,
       ]);
 
       const mockRequest = {
@@ -170,6 +174,10 @@ describe("OutputActionHandlers.ts tests", () => {
           automationId: 1,
           value: 100,
           precedence: "Normal",
+          automationName: "Automation 1",
+          curve: null,
+          range: null,
+          variation: null,
         },
       ]);
     });
@@ -191,7 +199,11 @@ describe("OutputActionHandlers.ts tests", () => {
           outputId: 1,
           value: 100,
           precedence: "Normal",
-        } as SDBOutputAction,
+          automationName: "Automation 1",
+          curve: null,
+          range: null,
+          variation: null,
+        } as SDBNamedOutputAction,
       ]);
 
       const mockRequest = {
@@ -220,6 +232,10 @@ describe("OutputActionHandlers.ts tests", () => {
           automationId: 1,
           value: 100,
           precedence: "Normal",
+          automationName: "Automation 1",
+          curve: null,
+          range: null,
+          variation: null,
         },
       ]);
     });
@@ -276,7 +292,11 @@ describe("OutputActionHandlers.ts tests", () => {
           outputId: 1,
           value: 100,
           precedence: "Normal",
-        } as SDBOutputAction,
+          automationName: "Automation 1",
+          curve: null,
+          range: null,
+          variation: null,
+        } as SDBNamedOutputAction,
       ]);
 
       const mockRequest = {
@@ -302,6 +322,10 @@ describe("OutputActionHandlers.ts tests", () => {
         outputId: 1,
         value: 100,
         precedence: "Normal",
+        automationName: "Automation 1",
+        curve: null,
+        range: null,
+        variation: null,
       });
     });
 
@@ -424,7 +448,7 @@ describe("OutputActionHandlers.ts tests", () => {
       } as unknown as Response;
       const sprootDB = createStubSprootDB();
       sprootDB.automations.getByIdAsync.resolves([
-        { id: 1, name: "test", operator: "or" } as SDBAutomation,
+        { id: 1, name: "Automation 1", operator: "or" } as SDBAutomation,
       ]);
       const outputList = sinon.createStubInstance(OutputList);
       sinon.stub(outputList, "outputs").value({
@@ -440,7 +464,11 @@ describe("OutputActionHandlers.ts tests", () => {
           outputId: 1,
           value: 100,
           precedence: "High",
-        } as SDBOutputAction,
+          automationName: "Automation 1",
+          curve: null,
+          range: null,
+          variation: null,
+        } as SDBNamedOutputAction,
       ]);
       const automationService = await createAutomationServiceAsync(sprootDB);
 
@@ -478,6 +506,7 @@ describe("OutputActionHandlers.ts tests", () => {
         range: null,
         variation: null,
         precedence: "High",
+        automationName: "Automation 1",
       });
 
       // Not PWM, value should get adjusted to 100 since it's greater than 0
@@ -495,6 +524,7 @@ describe("OutputActionHandlers.ts tests", () => {
         range: null,
         variation: null,
         precedence: "High",
+        automationName: "Automation 1",
       });
     });
 
@@ -627,12 +657,17 @@ describe("OutputActionHandlers.ts tests", () => {
       value: 40,
       curve: null,
       precedence: "Normal",
-    } as SDBOutputAction;
+      automationName: "Automation 1",
+      range: null,
+      variation: null,
+    } as SDBNamedOutputAction;
 
     const createHarnessAsync = async (body: object, outputActionId = "1") => {
       const sprootDB = createStubSprootDB();
       sprootDB.automations.getAllAsync.resolves([]);
-      sprootDB.automations.getByIdAsync.resolves([{ id: 1 } as SDBAutomation]);
+      sprootDB.automations.getByIdAsync.resolves([
+        { id: 1, name: "Automation 1" } as SDBAutomation,
+      ]);
       sprootDB.automations.actions.output.addAsync.resolves(7);
       sprootDB.automations.actions.output.getOutputActionAsync.resolves([EXISTING]);
       const outputList = sinon.createStubInstance(OutputList);
@@ -679,6 +714,7 @@ describe("OutputActionHandlers.ts tests", () => {
           range: RANGE,
           variation: VARIATION,
           precedence: "Normal",
+          automationName: "Automation 1",
         });
         sinon.assert.calledOnceWithExactly(
           actions.addAsync,
@@ -890,14 +926,18 @@ describe("OutputActionHandlers.ts tests", () => {
       const sprootDB = createStubSprootDB();
       const outputList = sinon.createStubInstance(OutputList);
       sprootDB.automations.actions.output.getOutputActionAsync.resolves([
-        { id: 1, automationId: 1, outputId: 1, value: 100 } as SDBOutputAction,
+        { id: 1, automationId: 1, outputId: 1, value: 100 } as SDBNamedOutputAction,
         {
           id: 1,
           automationId: 1,
           outputId: 1,
           value: 100,
           precedence: "Normal",
-        } as SDBOutputAction,
+          automationName: "Automation 1",
+          curve: null,
+          range: null,
+          variation: null,
+        } as SDBNamedOutputAction,
       ]);
       sprootDB.automations.getAllAsync.resolves([]);
       sprootDB.automations.actions.output.deleteAsync.resolves();

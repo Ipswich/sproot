@@ -31,7 +31,7 @@ describe("OutputCondition", () => {
     setNumber("Hold time", "5");
 
     await form.expectSaved({
-      outputId: "4",
+      outputId: 4,
       operator: "equal",
       comparisonValue: 100,
       comparisonLookback: 5,
@@ -41,7 +41,7 @@ describe("OutputCondition", () => {
 
   it("starts with the first output, below half, without a hold time", async () => {
     await renderForm().expectSaved({
-      outputId: "3",
+      outputId: 3,
       operator: "less",
       comparisonValue: 50,
       comparisonLookback: null,
@@ -58,7 +58,7 @@ describe("OutputCondition", () => {
     setNumber("Hold time", "2");
 
     await form.expectSaved({
-      outputId: "4",
+      outputId: 4,
       operator: "less",
       comparisonValue: 7.5,
       comparisonLookback: 2,
@@ -75,7 +75,7 @@ describe("OutputCondition", () => {
     expect(screen.queryByRole("radio", { name: "Power" })).toBeNull();
 
     await form.expectSaved({
-      outputId: "3",
+      outputId: 3,
       operator: "less",
       comparisonValue: 50,
       comparisonLookback: null,

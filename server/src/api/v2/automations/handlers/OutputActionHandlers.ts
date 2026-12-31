@@ -5,6 +5,7 @@ import { OutputList } from "../../../../outputs/list/OutputList";
 import { SensorList } from "../../../../sensors/list/SensorList";
 import { AutomationService } from "../../../../automation/AutomationService";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
+import { toOutputActionResponse } from "../toOutputActionResponse";
 import {
   isOutputActionPrecedence,
   OutputActionPrecedence,
@@ -12,6 +13,7 @@ import {
 import { curveEvents, parseOutputCurve } from "@sproot/common/automation/OutputCurve";
 import { OutputRange, parseOutputRange } from "@sproot/common/automation/OutputRange";
 import { OutputVariation, parseOutputVariation } from "@sproot/common/automation/OutputVariation";
+import { OutputAction } from "@sproot/common/api/v2/Schemas";
 import { SDBOutputAction } from "@sproot/common/database/SDBOutputAction";
 
 const INVALID_PRECEDENCE = "Precedence must be one of: Normal, High, Emergency.";
@@ -22,9 +24,9 @@ const INVALID_PRECEDENCE = "Precedence must be one of: Normal, High, Emergency."
 export async function getAsync(
   request: Request,
   response: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<OutputAction[]> | ErrorResponse> {
   const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
-  let automationResponse: SuccessResponse | ErrorResponse;
+  let automationResponse: SuccessResponse<OutputAction[]> | ErrorResponse;
 
   try {
     if (
@@ -37,7 +39,7 @@ export async function getAsync(
       automationResponse = {
         statusCode: 200,
         content: {
-          data: automations,
+          data: automations.map(toOutputActionResponse),
         },
         ...response.locals["defaultProperties"],
       };
@@ -48,7 +50,7 @@ export async function getAsync(
     automationResponse = {
       statusCode: 200,
       content: {
-        data: actions,
+        data: actions.map(toOutputActionResponse),
       },
       ...response.locals["defaultProperties"],
     };
@@ -72,9 +74,9 @@ export async function getAsync(
 export async function getByIdAsync(
   request: Request,
   response: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<OutputAction> | ErrorResponse> {
   const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
-  let automationResponse: SuccessResponse | ErrorResponse;
+  let automationResponse: SuccessResponse<OutputAction> | ErrorResponse;
 
   if (
     (request.params["outputActionId"] as string) == null ||
@@ -115,7 +117,7 @@ export async function getByIdAsync(
     automationResponse = {
       statusCode: 200,
       content: {
-        data: automation,
+        data: toOutputActionResponse(automation),
       },
       ...response.locals["defaultProperties"],
     };
@@ -140,12 +142,12 @@ export async function getByIdAsync(
 export async function addAsync(
   request: Request,
   response: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<OutputAction> | ErrorResponse> {
   const outputList = request.app.get(DI_KEYS.OutputList) as OutputList;
   const sensorList = request.app.get(DI_KEYS.SensorList) as SensorList;
   const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
   const automationService = request.app.get(DI_KEYS.AutomationService) as AutomationService;
-  let automationResponse: SuccessResponse | ErrorResponse;
+  let automationResponse: SuccessResponse<OutputAction> | ErrorResponse;
 
   const automationId = parseInt(request.body["automationId"] ?? "");
   const outputId = parseInt(request.body["outputId"] ?? "");
@@ -202,7 +204,8 @@ export async function addAsync(
   }
 
   try {
-    if ((await sprootDB.automations.getByIdAsync(automationId)).length == 0) {
+    const automation = (await sprootDB.automations.getByIdAsync(automationId))[0];
+    if (automation == null) {
       automationResponse = {
         statusCode: 404,
         error: {
@@ -215,7 +218,7 @@ export async function addAsync(
       return automationResponse;
     }
 
-    const automation = await automationService.addOutputActionAsync(
+    const outputActionId = await automationService.addOutputActionAsync(
       automationId,
       outputId,
       level.value,
@@ -227,15 +230,16 @@ export async function addAsync(
     automationResponse = {
       statusCode: 201,
       content: {
-        data: {
-          id: automation,
-          outputId: outputId,
-          automationId: automationId,
+        data: toOutputActionResponse({
+          id: outputActionId,
+          outputId,
+          automationId,
+          automationName: automation.name,
           ...level,
           range,
           variation,
-          precedence,
-        },
+          precedence: precedence as OutputActionPrecedence,
+        }),
       },
       ...response.locals["defaultProperties"],
     };
@@ -261,7 +265,7 @@ export async function addAsync(
 export async function updateAsync(
   request: Request,
   response: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<OutputAction> | ErrorResponse> {
   const outputList = request.app.get(DI_KEYS.OutputList) as OutputList;
   const sensorList = request.app.get(DI_KEYS.SensorList) as SensorList;
   const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
@@ -327,7 +331,7 @@ export async function updateAsync(
     }
     return {
       statusCode: 200,
-      content: { data: updated },
+      content: { data: toOutputActionResponse(updated) },
       ...response.locals["defaultProperties"],
     };
   } catch (error) {
@@ -341,10 +345,10 @@ export async function updateAsync(
 export async function deleteAsync(
   request: Request,
   response: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<string> | ErrorResponse> {
   const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
   const automationService = request.app.get(DI_KEYS.AutomationService) as AutomationService;
-  let automationResponse: SuccessResponse | ErrorResponse;
+  let automationResponse: SuccessResponse<string> | ErrorResponse;
 
   if (
     (request.params["outputActionId"] as string) == null ||

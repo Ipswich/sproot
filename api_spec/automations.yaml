@@ -28,6 +28,7 @@ paths:
                       content:
                         properties:
                           data:
+                            type: array
                             items:
                               $ref: "#/components/schemas/Automation"
         401:
@@ -52,7 +53,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/Automation"
+              $ref: "#/components/schemas/AutomationCreate"
       responses:
         201:
           headers:
@@ -160,7 +161,8 @@ paths:
                       content:
                         properties:
                           data:
-                            example: "Automation sucessfully deleted."
+                            type: string
+                            example: "Automation deleted successfully."
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
         401:
@@ -194,7 +196,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/Automation"
+              $ref: "#/components/schemas/AutomationUpdate"
       responses:
         200:
           headers:
@@ -234,8 +236,7 @@ paths:
         - "Automation Conditions"
       summary: Get all conditions for an automation.
       description: >
-        Returns a list of all conditions for the given automation. This includes basic information about each condition,
-        such as the type, the operator, and the value.
+        Returns all conditions for the given automation, by type and then by group.
       parameters:
         - in: path
           name: automationId
@@ -261,8 +262,7 @@ paths:
                       content:
                         properties:
                           data:
-                            anyOf:
-                              - $ref: "#/components/schemas/AutomationConditions"
+                            $ref: "#/components/schemas/AutomationConditions"
         401:
           $ref: "common.yaml#/components/responses/Unauthorized"
         403:
@@ -280,10 +280,9 @@ paths:
         - cookieAuth: []
       tags:
         - "Automation Conditions"
-      summary: Get all conditions for an automation.
+      summary: Get the conditions of one type for an automation.
       description: >
-        Returns a list of all conditions for the given automation. This includes basic information about each condition,
-        such as the type, the operator, and the value.
+        Returns the conditions of the given type for an automation, by group.
       parameters:
         - in: path
           name: automationId
@@ -322,14 +321,13 @@ paths:
                       content:
                         properties:
                           data:
-                            items:
-                              anyOf:
-                                - $ref: "#/components/schemas/SensorCondition"
-                                - $ref: "#/components/schemas/OutputCondition"
-                                - $ref: "#/components/schemas/TimeCondition"
-                                - $ref: "#/components/schemas/WeekdayCondition"
-                                - $ref: "#/components/schemas/MonthCondition"
-                                - $ref: "#/components/schemas/DateRangeCondition"
+                            anyOf:
+                              - $ref: "#/components/schemas/SensorConditionGroups"
+                              - $ref: "#/components/schemas/OutputConditionGroups"
+                              - $ref: "#/components/schemas/TimeConditionGroups"
+                              - $ref: "#/components/schemas/WeekdayConditionGroups"
+                              - $ref: "#/components/schemas/MonthConditionGroups"
+                              - $ref: "#/components/schemas/DateRangeConditionGroups"
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
         401:
@@ -377,12 +375,12 @@ paths:
           application/json:
             schema:
               anyOf:
-                - $ref: "#/components/schemas/SensorCondition"
-                - $ref: "#/components/schemas/OutputCondition"
-                - $ref: "#/components/schemas/TimeCondition"
-                - $ref: "#/components/schemas/WeekdayCondition"
-                - $ref: "#/components/schemas/MonthCondition"
-                - $ref: "#/components/schemas/DateRangeCondition"
+                - $ref: "#/components/schemas/SensorConditionCreate"
+                - $ref: "#/components/schemas/OutputConditionCreate"
+                - $ref: "#/components/schemas/TimeConditionCreate"
+                - $ref: "#/components/schemas/WeekdayConditionCreate"
+                - $ref: "#/components/schemas/MonthConditionCreate"
+                - $ref: "#/components/schemas/DateRangeConditionCreate"
       responses:
         201:
           headers:
@@ -534,12 +532,12 @@ paths:
           application/json:
             schema:
               anyOf:
-                - $ref: "#/components/schemas/SensorCondition"
-                - $ref: "#/components/schemas/OutputCondition"
-                - $ref: "#/components/schemas/TimeCondition"
-                - $ref: "#/components/schemas/WeekdayCondition"
-                - $ref: "#/components/schemas/MonthCondition"
-                - $ref: "#/components/schemas/DateRangeCondition"
+                - $ref: "#/components/schemas/SensorConditionUpdate"
+                - $ref: "#/components/schemas/OutputConditionUpdate"
+                - $ref: "#/components/schemas/TimeConditionUpdate"
+                - $ref: "#/components/schemas/WeekdayConditionUpdate"
+                - $ref: "#/components/schemas/MonthConditionUpdate"
+                - $ref: "#/components/schemas/DateRangeConditionUpdate"
       responses:
         200:
           headers:
@@ -629,7 +627,13 @@ paths:
                       content:
                         properties:
                           data:
-                            example: "Condition sucessfully deleted."
+                            type: object
+                            required:
+                              - "message"
+                            properties:
+                              message:
+                                type: string
+                                example: "Condition deleted successfully."
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
         401:
@@ -678,6 +682,7 @@ paths:
                       content:
                         properties:
                           data:
+                            type: array
                             items:
                               $ref: "#/components/schemas/OutputAction"
         401:
@@ -701,7 +706,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/OutputAction"
+              $ref: "#/components/schemas/OutputActionCreate"
       responses:
         201:
           headers:
@@ -803,25 +808,7 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                value:
-                  type: number
-                  nullable: true
-                  description: "Cannot be sent together with a curve."
-                  example: 60
-                curve:
-                  $ref: "#/components/schemas/OutputCurve"
-                range:
-                  $ref: "#/components/schemas/OutputRange"
-                variation:
-                  $ref: "#/components/schemas/OutputVariation"
-                precedence:
-                  type: string
-                  enum:
-                    - "Normal"
-                    - "High"
-                    - "Emergency"
+              $ref: "#/components/schemas/OutputActionUpdate"
       responses:
         200:
           headers:
@@ -886,7 +873,8 @@ paths:
                       content:
                         properties:
                           data:
-                            example: "Output action successfully deleted."
+                            type: string
+                            example: "Output action deleted successfully."
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
         401:
@@ -901,66 +889,163 @@ paths:
 components:
   schemas:
     Automation:
-      description: >
-        A generic automation object stored in the database. This is the base object that all automations
-        are built from. Contains the base automation data plus the current runtime triggered state.
       type: object
+      required:
+        - "id"
+        - "name"
+        - "operator"
+        - "enabled"
+        - "triggered"
       properties:
         id:
-          readOnly: true
-          type: number
+          type: integer
           example: 1
         name:
           type: string
           example: "Turn on light"
         operator:
-          type: string
-          example: "or"
+          $ref: "#/components/schemas/AutomationOperator"
         enabled:
           type: boolean
           example: true
         triggered:
+          description: "Whether its conditions were met at the latest evaluation."
           type: boolean
           example: false
 
-    OutputAction:
-      description: >
-        An action object that is stored in the database. Contains the information needed to
-        create an output action based on an existing automation. An action has either a fixed value or a
-        curve, and the other one is null.
+    AutomationCreate:
       type: object
       required:
-        - "automationId"
+        - "name"
+        - "operator"
+      properties:
+        name:
+          type: string
+          example: "Turn on light"
+        operator:
+          $ref: "#/components/schemas/AutomationOperator"
+
+    AutomationUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          example: "Turn on light"
+        operator:
+          $ref: "#/components/schemas/AutomationOperator"
+        enabled:
+          type: boolean
+          example: true
+
+    AutomationOperator:
+      type: string
+      enum:
+        - "and"
+        - "or"
+      example: "and"
+
+    OutputAction:
+      description: "What an automation sets an output to. It has either a fixed value or a curve, and the other one is null."
+      type: object
+      required:
+        - "id"
         - "outputId"
+        - "automationId"
+        - "automationName"
+        - "value"
+        - "curve"
+        - "range"
+        - "variation"
         - "precedence"
       properties:
         id:
-          type: number
+          type: integer
           example: 1
         outputId:
-          type: number
+          type: integer
           example: 3
         automationId:
-          type: number
+          type: integer
+          example: 2
+        automationName:
+          type: string
+          example: "Turn on light"
+        value:
+          description: "Fixed value from 0 to 100, or null when the action follows a curve."
+          type: integer
+          nullable: true
+          example: 60
+        curve:
+          oneOf:
+            - $ref: "#/components/schemas/OutputCurve"
+            - $ref: "common.yaml#/components/schemas/NullValue"
+        range:
+          oneOf:
+            - $ref: "#/components/schemas/OutputRange"
+            - $ref: "common.yaml#/components/schemas/NullValue"
+        variation:
+          oneOf:
+            - $ref: "#/components/schemas/OutputVariation"
+            - $ref: "common.yaml#/components/schemas/NullValue"
+        precedence:
+          $ref: "outputs.yaml#/components/schemas/OutputActionPrecedence"
+
+    OutputActionCreate:
+      type: object
+      required:
+        - "outputId"
+        - "automationId"
+      properties:
+        outputId:
+          type: integer
+          example: 3
+        automationId:
+          type: integer
           example: 2
         value:
+          description: "Cannot be sent together with a curve."
           type: number
           nullable: true
-          description: "Fixed value from 0 to 100, or null when the action follows a curve."
-          example: 100
+          example: 60
         curve:
-          $ref: "#/components/schemas/OutputCurve"
+          oneOf:
+            - $ref: "#/components/schemas/OutputCurveInput"
+            - $ref: "common.yaml#/components/schemas/NullValue"
         range:
-          $ref: "#/components/schemas/OutputRange"
+          oneOf:
+            - $ref: "#/components/schemas/OutputRangeInput"
+            - $ref: "common.yaml#/components/schemas/NullValue"
         variation:
-          $ref: "#/components/schemas/OutputVariation"
+          oneOf:
+            - $ref: "#/components/schemas/OutputVariationInput"
+            - $ref: "common.yaml#/components/schemas/NullValue"
         precedence:
-          type: string
-          enum:
-            - "Normal"
-            - "High"
-            - "Emergency"
-          example: "High"
+          allOf:
+            - $ref: "outputs.yaml#/components/schemas/OutputActionPrecedence"
+          default: "Normal"
+
+    OutputActionUpdate:
+      type: object
+      properties:
+        value:
+          description: "Cannot be sent together with a curve."
+          type: number
+          nullable: true
+          example: 60
+        curve:
+          oneOf:
+            - $ref: "#/components/schemas/OutputCurveInput"
+            - $ref: "common.yaml#/components/schemas/NullValue"
+        range:
+          oneOf:
+            - $ref: "#/components/schemas/OutputRangeInput"
+            - $ref: "common.yaml#/components/schemas/NullValue"
+        variation:
+          oneOf:
+            - $ref: "#/components/schemas/OutputVariationInput"
+            - $ref: "common.yaml#/components/schemas/NullValue"
+        precedence:
+          $ref: "outputs.yaml#/components/schemas/OutputActionPrecedence"
 
     OutputCurve:
       description: >
@@ -971,7 +1056,13 @@ components:
         - $ref: "#/components/schemas/CycleCurve"
         - $ref: "#/components/schemas/SunCurve"
         - $ref: "#/components/schemas/SensorCurve"
-        - $ref: "common.yaml#/components/schemas/NullValue"
+
+    OutputCurveInput:
+      oneOf:
+        - $ref: "#/components/schemas/TimeOfDayCurve"
+        - $ref: "#/components/schemas/CycleCurve"
+        - $ref: "#/components/schemas/SunCurveInput"
+        - $ref: "#/components/schemas/SensorCurve"
 
     TimeOfDayCurve:
       description: >
@@ -1005,8 +1096,10 @@ components:
                   Local time as HH:MM, or a solar or lunar event. Events need system.latitude and
                   system.longitude to be configured.
                 anyOf:
-                  - pattern: "^([01][0-9]|2[0-3]):([0-5][0-9])$"
-                  - enum:
+                  - type: string
+                    pattern: "^([01][0-9]|2[0-3]):([0-5][0-9])$"
+                  - type: string
+                    enum:
                       - "sunrise"
                       - "sunriseEnd"
                       - "goldenHourEnd"
@@ -1037,18 +1130,7 @@ components:
                 maximum: 100
                 example: 20
               transition:
-                type: string
-                description: >
-                  How to get to the next point. `step` holds the level until then, `linear` changes evenly,
-                  `smooth` is flat at both ends, `easeOut` flattens towards the next point, and `easeIn`
-                  starts flat.
-                enum:
-                  - "step"
-                  - "linear"
-                  - "smooth"
-                  - "easeOut"
-                  - "easeIn"
-                example: "easeOut"
+                $ref: "#/components/schemas/CurveTransition"
 
     CycleCurve:
       description: >
@@ -1096,18 +1178,7 @@ components:
                 maximum: 100
                 example: 20
               transition:
-                type: string
-                description: >
-                  How to get to the next point. `step` holds the level until then, `linear` changes evenly,
-                  `smooth` is flat at both ends, `easeOut` flattens towards the next point, and `easeIn`
-                  starts flat.
-                enum:
-                  - "step"
-                  - "linear"
-                  - "smooth"
-                  - "easeOut"
-                  - "easeIn"
-                example: "easeOut"
+                $ref: "#/components/schemas/CurveTransition"
 
     SensorCurve:
       description: >
@@ -1133,14 +1204,7 @@ components:
           description: "A sensor that measures `readingType`."
           example: 1
         readingType:
-          type: string
-          enum:
-            - "temperature"
-            - "humidity"
-            - "pressure"
-            - "moisture"
-            - "voltage"
-          example: "temperature"
+          $ref: "sensors.yaml#/components/schemas/ReadingType"
         fallbackLevel:
           type: integer
           minimum: 0
@@ -1171,21 +1235,51 @@ components:
                 maximum: 100
                 example: 0
               transition:
-                type: string
-                description: "How the level changes between this reading and that of the next point."
-                enum:
-                  - "step"
-                  - "linear"
-                  - "smooth"
-                  - "easeOut"
-                  - "easeIn"
-                example: "linear"
+                $ref: "#/components/schemas/CurveTransition"
 
     SunCurve:
       description: >
         A level that follows how strongly the sun shines on level ground at a latitude, from 0 while it is
         down to 100. It is worked out from the sun's height, without weather. Use the range to limit or
         scale it.
+      type: object
+      required:
+        - "input"
+        - "latitude"
+        - "date"
+        - "noon"
+        - "fullSun"
+      properties:
+        input:
+          type: string
+          enum:
+            - "sun"
+          example: "sun"
+        latitude:
+          type: number
+          minimum: -90
+          maximum: 90
+          description: "In degrees, negative in the south."
+          example: 45.5
+        date:
+          type: string
+          nullable: true
+          pattern: "^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$"
+          description: "The date to stay at, as MM-DD. Null follows the calendar."
+          example: "06-21"
+        noon:
+          type: string
+          nullable: true
+          pattern: "^([01][0-9]|2[0-3]):([0-5][0-9])$"
+          description: >
+            The local time at which the sun is highest, as HH:MM. Null uses the real solar noon, which needs
+            system.latitude and system.longitude to be configured.
+          example: "13:00"
+        fullSun:
+          $ref: "#/components/schemas/FullSun"
+
+    SunCurveInput:
+      description: "A `SunCurve` whose `date` and `noon` may be left out, which is the same as null."
       type: object
       required:
         - "input"
@@ -1218,21 +1312,48 @@ components:
             system.latitude and system.longitude to be configured.
           example: "13:00"
         fullSun:
-          type: string
-          description: >
-            The sun that counts as 100: `day` is the highest of the day, and `year` the highest of the year
-            at that latitude.
-          enum:
-            - "day"
-            - "year"
-          example: "year"
+          $ref: "#/components/schemas/FullSun"
+
+    FullSun:
+      description: >
+        The sun that counts as 100: `day` is the highest of the day, and `year` the highest of the year
+        at that latitude.
+      type: string
+      enum:
+        - "day"
+        - "year"
+      example: "year"
 
     OutputRange:
       description: >
         Limits on the level that an output action asks for, whether it is a fixed value or a curve. Manual
-        control ignores them. Null means no limits.
+        control ignores them.
       type: object
-      nullable: true
+      required:
+        - "minimum"
+        - "maximum"
+        - "fit"
+        - "belowMinimum"
+      properties:
+        minimum:
+          type: integer
+          minimum: 0
+          maximum: 100
+          example: 10
+        maximum:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: "Cannot be below the minimum."
+          example: 60
+        fit:
+          $ref: "#/components/schemas/RangeFit"
+        belowMinimum:
+          $ref: "#/components/schemas/BelowMinimumRule"
+
+    OutputRangeInput:
+      description: "An `OutputRange` whose fields may be left out for their defaults."
+      type: object
       properties:
         minimum:
           type: integer
@@ -1248,34 +1369,58 @@ components:
           description: "Cannot be below the minimum."
           example: 60
         fit:
-          type: string
-          description: >
-            `clamp` cuts levels off at the ends of the range. `scale` stretches 0 to 100 over the range.
-          enum:
-            - "clamp"
-            - "scale"
+          allOf:
+            - $ref: "#/components/schemas/RangeFit"
           default: "clamp"
-          example: "clamp"
         belowMinimum:
-          type: string
-          description: >
-            What happens to a level below the minimum. `raise` lifts it to the minimum but leaves 0 off,
-            `off` turns the output off, and `hold` lifts every level to the minimum, 0 included. With
-            `scale`, `off` does the same as `raise`.
-          enum:
-            - "raise"
-            - "off"
-            - "hold"
+          allOf:
+            - $ref: "#/components/schemas/BelowMinimumRule"
           default: "hold"
-          example: "hold"
+
+    RangeFit:
+      type: string
+      description: >
+        `clamp` cuts levels off at the ends of the range. `scale` stretches 0 to 100 over the range.
+      enum:
+        - "clamp"
+        - "scale"
+      example: "clamp"
+
+    BelowMinimumRule:
+      type: string
+      description: >
+        What happens to a level below the minimum. `raise` lifts it to the minimum but leaves 0 off,
+        `off` turns the output off, and `hold` lifts every level to the minimum, 0 included. With
+        `scale`, `off` does the same as `raise`.
+      enum:
+        - "raise"
+        - "off"
+        - "hold"
+      example: "hold"
 
     OutputVariation:
       description: >
         Random changes to an output action's fixed value or curve, applied before its range. The same seed
         gives the same level at the same moment. A level of 0 stays 0, and a level above 0 stays above it.
-        Needs `drift`, `events` or both. Null means no variation.
+        Needs `drift`, `events` or both.
       type: object
-      nullable: true
+      required:
+        - "seed"
+      properties:
+        seed:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+          description: "Tells one random pattern from another."
+          example: 7
+        drift:
+          $ref: "#/components/schemas/OutputDrift"
+        events:
+          $ref: "#/components/schemas/OutputVariationEvents"
+
+    OutputVariationInput:
+      description: "An `OutputVariation` whose seed may be left out for a random one. Needs `drift`, `events` or both."
+      type: object
       properties:
         seed:
           type: integer
@@ -1284,344 +1429,780 @@ components:
           description: "Tells one random pattern from another. Picked at random when it is left out."
           example: 7
         drift:
-          description: "Wanders slowly either side of the level."
-          type: object
-          nullable: true
-          required:
-            - amount
-            - everyMinutes
-          properties:
-            amount:
-              type: integer
-              minimum: 1
-              maximum: 100
-              description: "The most it moves from the level, in percentage points."
-              example: 10
-            everyMinutes:
-              type: integer
-              minimum: 1
-              maximum: 1440
-              description: "How long it takes to move from one random level to the next."
-              example: 30
+          oneOf:
+            - $ref: "#/components/schemas/OutputDrift"
+            - $ref: "common.yaml#/components/schemas/NullValue"
         events:
-          description: "Passing changes, such as clouds or gusts, each at a random moment."
-          type: object
-          nullable: true
-          required:
-            - change
-            - everyMinutes
-            - minMinutes
-            - maxMinutes
-          properties:
-            change:
-              type: integer
-              minimum: -100
-              maximum: 100
-              description: >
-                The most an event changes the level, as a percentage of it. Negative lowers it. Cannot be 0.
-                Each event does at least half of it.
-              example: -60
-            everyMinutes:
-              type: integer
-              minimum: 1
-              maximum: 1440
-              description: "There is one event in every period of this length."
-              example: 60
-            minMinutes:
-              type: integer
-              minimum: 1
-              maximum: 1440
-              description: "The shortest event."
-              example: 5
-            maxMinutes:
-              type: integer
-              minimum: 1
-              maximum: 1440
-              description: "The longest event. Cannot be below `minMinutes` or above `everyMinutes`."
-              example: 15
+          oneOf:
+            - $ref: "#/components/schemas/OutputVariationEvents"
+            - $ref: "common.yaml#/components/schemas/NullValue"
+
+    OutputDrift:
+      description: "Wanders slowly either side of the level."
+      type: object
+      required:
+        - amount
+        - everyMinutes
+      properties:
+        amount:
+          type: integer
+          minimum: 1
+          maximum: 100
+          description: "The most it moves from the level, in percentage points."
+          example: 10
+        everyMinutes:
+          type: integer
+          minimum: 1
+          maximum: 1440
+          description: "How long it takes to move from one random level to the next."
+          example: 30
+
+    OutputVariationEvents:
+      description: "Passing changes, such as clouds or gusts, each at a random moment."
+      type: object
+      required:
+        - change
+        - everyMinutes
+        - minMinutes
+        - maxMinutes
+      properties:
+        change:
+          type: integer
+          minimum: -100
+          maximum: 100
+          description: >
+            The most an event changes the level, as a percentage of it. Negative lowers it. Cannot be 0.
+            Each event does at least half of it.
+          example: -60
+        everyMinutes:
+          type: integer
+          minimum: 1
+          maximum: 1440
+          description: "There is one event in every period of this length."
+          example: 60
+        minMinutes:
+          type: integer
+          minimum: 1
+          maximum: 1440
+          description: "The shortest event."
+          example: 5
+        maxMinutes:
+          type: integer
+          minimum: 1
+          maximum: 1440
+          description: "The longest event. Cannot be below `minMinutes` or above `everyMinutes`."
+          example: 15
+
+    CurveTransition:
+      description: >
+        How to get to the next point. `step` holds the level until then, `linear` changes evenly,
+        `smooth` is flat at both ends, `easeOut` flattens towards the next point, and `easeIn`
+        starts flat.
+      type: string
+      enum:
+        - "step"
+        - "linear"
+        - "smooth"
+        - "easeOut"
+        - "easeIn"
+      example: "step"
 
     AutomationConditions:
-      description: >
-        These conditions define when an automation will run.
-      readOnly: true
+      description: "The conditions that decide when an automation runs, by type."
+      type: object
+      required:
+        - "sensor"
+        - "output"
+        - "time"
+        - "weekday"
+        - "month"
+        - "dateRange"
       properties:
         sensor:
-          type: object
-          properties:
-            allOf:
-              items:
-                anyOf:
-                  - $ref: "#/components/schemas/SensorCondition"
-                  - $ref: "#/components/schemas/OutputCondition"
-                  - $ref: "#/components/schemas/TimeCondition"
-                  - $ref: "#/components/schemas/WeekdayCondition"
-                  - $ref: "#/components/schemas/MonthCondition"
-                  - $ref: "#/components/schemas/DateRangeCondition"
-            anyOf:
-              items:
-                anyOf:
-                  - $ref: "#/components/schemas/SensorCondition"
-                  - $ref: "#/components/schemas/OutputCondition"
-                  - $ref: "#/components/schemas/TimeCondition"
-                  - $ref: "#/components/schemas/WeekdayCondition"
-                  - $ref: "#/components/schemas/MonthCondition"
-                  - $ref: "#/components/schemas/DateRangeCondition"
-            oneOf:
-              items:
-                anyOf:
-                  - $ref: "#/components/schemas/SensorCondition"
-                  - $ref: "#/components/schemas/OutputCondition"
-                  - $ref: "#/components/schemas/TimeCondition"
-                  - $ref: "#/components/schemas/WeekdayCondition"
-                  - $ref: "#/components/schemas/MonthCondition"
-                  - $ref: "#/components/schemas/DateRangeCondition"
+          $ref: "#/components/schemas/SensorConditionGroups"
         output:
-          type: object
-          properties:
-            allOf:
-              items:
-                anyOf:
-                  - $ref: "#/components/schemas/SensorCondition"
-                  - $ref: "#/components/schemas/OutputCondition"
-                  - $ref: "#/components/schemas/TimeCondition"
-                  - $ref: "#/components/schemas/WeekdayCondition"
-                  - $ref: "#/components/schemas/MonthCondition"
-                  - $ref: "#/components/schemas/DateRangeCondition"
-            anyOf:
-              items:
-                anyOf:
-                  - $ref: "#/components/schemas/SensorCondition"
-                  - $ref: "#/components/schemas/OutputCondition"
-                  - $ref: "#/components/schemas/TimeCondition"
-                  - $ref: "#/components/schemas/WeekdayCondition"
-                  - $ref: "#/components/schemas/MonthCondition"
-                  - $ref: "#/components/schemas/DateRangeCondition"
-            oneOf:
-              items:
-                anyOf:
-                  - $ref: "#/components/schemas/SensorCondition"
-                  - $ref: "#/components/schemas/OutputCondition"
-                  - $ref: "#/components/schemas/TimeCondition"
-                  - $ref: "#/components/schemas/WeekdayCondition"
-                  - $ref: "#/components/schemas/MonthCondition"
-                  - $ref: "#/components/schemas/DateRangeCondition"
+          $ref: "#/components/schemas/OutputConditionGroups"
         time:
-          type: object
-          properties:
-            allOf:
-              items:
-                anyOf:
-                  - $ref: "#/components/schemas/SensorCondition"
-                  - $ref: "#/components/schemas/OutputCondition"
-                  - $ref: "#/components/schemas/TimeCondition"
-                  - $ref: "#/components/schemas/WeekdayCondition"
-                  - $ref: "#/components/schemas/MonthCondition"
-                  - $ref: "#/components/schemas/DateRangeCondition"
-            anyOf:
-              items:
-                anyOf:
-                  - $ref: "#/components/schemas/SensorCondition"
-                  - $ref: "#/components/schemas/OutputCondition"
-                  - $ref: "#/components/schemas/TimeCondition"
-                  - $ref: "#/components/schemas/WeekdayCondition"
-                  - $ref: "#/components/schemas/MonthCondition"
-                  - $ref: "#/components/schemas/DateRangeCondition"
-            oneOf:
-              items:
-                anyOf:
-                  - $ref: "#/components/schemas/SensorCondition"
-                  - $ref: "#/components/schemas/OutputCondition"
-                  - $ref: "#/components/schemas/TimeCondition"
-                  - $ref: "#/components/schemas/WeekdayCondition"
-                  - $ref: "#/components/schemas/MonthCondition"
-                  - $ref: "#/components/schemas/DateRangeCondition"
+          $ref: "#/components/schemas/TimeConditionGroups"
+        weekday:
+          $ref: "#/components/schemas/WeekdayConditionGroups"
+        month:
+          $ref: "#/components/schemas/MonthConditionGroups"
+        dateRange:
+          $ref: "#/components/schemas/DateRangeConditionGroups"
+
+    ConditionGroupType:
+      description: >
+        How the conditions of a group combine: all of them, at least one, or exactly one must match.
+      type: string
+      enum:
+        - "allOf"
+        - "anyOf"
+        - "oneOf"
+      example: "allOf"
+
+    ConditionOperator:
+      type: string
+      enum:
+        - "equal"
+        - "notEqual"
+        - "greater"
+        - "less"
+        - "greaterOrEqual"
+        - "lessOrEqual"
+      example: "equal"
+
+    OutputConditionMetric:
+      description: >
+        What to compare: the output's level in percent (value), or its power in watts (watts).
+        watts needs an output with a power meter, or a group with one, and a comparisonValue of
+        0 or more.
+      type: string
+      enum:
+        - "value"
+        - "watts"
+      example: "value"
+
+    TimeConditionPhaseAnchorType:
+      description: >
+        What a repeating time condition counts its periods from. `clock` is a time of day or a solar or
+        lunar event, `fixed` a date and time, `window` the start time, and `epoch` the start of 1970 in UTC.
+        `default` is `window` with a start and end time, and `epoch` without.
+      type: string
+      enum:
+        - "default"
+        - "epoch"
+        - "window"
+        - "clock"
+        - "fixed"
+      example: "default"
 
     SensorCondition:
-      description: >
-        Defines a condition based on a sensor value.
-      allOf:
-        - type: object
-          required:
-            - operator
-            - comparisonValue
-            - sensorId
-            - readingType
-        - properties:
-            id:
-              type: number
-              readOnly: true
-              example: 1
-            groupType:
-              type: string
-              enum:
-                - allOf
-                - anyOf
-                - oneOf
-            operator:
-              type: string
-              example: "greaterOrEqual"
-            comparisonValue:
-              type: number
-              example: 50
-            comparisonLookback:
-              nullable: true
-              type: number
-              example: 3
-            sensorId:
-              type: number
-              example: 1
-            sensorName:
-              readOnly: true
-              type: string
-              example: "Windowsill"
-            readingType:
-              type: string
-              example: "temperature"
+      description: "Compares a sensor's reading."
+      type: object
+      required:
+        - "id"
+        - "automationId"
+        - "groupType"
+        - "sensorId"
+        - "readingType"
+        - "operator"
+        - "comparisonValue"
+        - "comparisonLookback"
+        - "sensorName"
+      properties:
+        id:
+          type: integer
+          example: 1
+        automationId:
+          type: integer
+          example: 2
+        groupType:
+          $ref: "#/components/schemas/ConditionGroupType"
+        sensorId:
+          type: integer
+          example: 1
+        readingType:
+          $ref: "sensors.yaml#/components/schemas/ReadingType"
+        operator:
+          $ref: "#/components/schemas/ConditionOperator"
+        comparisonValue:
+          type: number
+          example: 50
+        comparisonLookback:
+          description: "For how many minutes the comparison must hold, or null for no hold time."
+          type: integer
+          nullable: true
+          example: 3
+        sensorName:
+          type: string
+          example: "Windowsill"
+
+    SensorConditionCreate:
+      type: object
+      required:
+        - "groupType"
+        - "sensorId"
+        - "readingType"
+        - "operator"
+        - "comparisonValue"
+      properties:
+        groupType:
+          $ref: "#/components/schemas/ConditionGroupType"
+        sensorId:
+          type: integer
+          example: 1
+        readingType:
+          $ref: "sensors.yaml#/components/schemas/ReadingType"
+        operator:
+          $ref: "#/components/schemas/ConditionOperator"
+        comparisonValue:
+          type: number
+          example: 50
+        comparisonLookback:
+          description: "For how many minutes the comparison must hold, or null for no hold time."
+          type: integer
+          nullable: true
+          example: 3
+
+    SensorConditionUpdate:
+      type: object
+      properties:
+        groupType:
+          $ref: "#/components/schemas/ConditionGroupType"
+        sensorId:
+          type: integer
+          example: 1
+        readingType:
+          $ref: "sensors.yaml#/components/schemas/ReadingType"
+        operator:
+          $ref: "#/components/schemas/ConditionOperator"
+        comparisonValue:
+          type: number
+          example: 50
+        comparisonLookback:
+          description: "For how many minutes the comparison must hold, or null for no hold time."
+          type: integer
+          nullable: true
+          example: 3
+
+    SensorConditionGroups:
+      type: object
+      required:
+        - "allOf"
+        - "anyOf"
+        - "oneOf"
+      properties:
+        allOf:
+          type: array
+          items:
+            $ref: "#/components/schemas/SensorCondition"
+        anyOf:
+          type: array
+          items:
+            $ref: "#/components/schemas/SensorCondition"
+        oneOf:
+          type: array
+          items:
+            $ref: "#/components/schemas/SensorCondition"
 
     OutputCondition:
-      description: >
-        Defines a condition based on an output value.
-      allOf:
-        - type: object
-          required:
-            - operator
-            - comparisonValue
-            - outputId
-        - properties:
-            id:
-              type: number
-              readOnly: true
-              example: 1
-            groupType:
-              type: string
-              enum:
-                - allOf
-                - anyOf
-                - oneOf
-            operator:
-              type: string
-              example: "greaterOrEqual"
-            comparisonValue:
-              type: number
-              example: 50
-            comparisonLookback:
-              nullable: true
-              type: number
-              example: 3
-            outputId:
-              type: number
-              example: 1
-            metric:
-              description: >
-                What to compare: the output's level in percent (value), or its power in watts (watts).
-                watts needs an output with a power meter, or a group with one, and a comparisonValue of
-                0 or more.
-              type: string
-              enum:
-                - value
-                - watts
-              default: value
-            outputName:
-              readOnly: true
-              type: string
-              example: "Relay #1"
+      description: "Compares an output's level or power."
+      type: object
+      required:
+        - "id"
+        - "automationId"
+        - "groupType"
+        - "outputId"
+        - "metric"
+        - "operator"
+        - "comparisonValue"
+        - "comparisonLookback"
+        - "outputName"
+      properties:
+        id:
+          type: integer
+          example: 1
+        automationId:
+          type: integer
+          example: 2
+        groupType:
+          $ref: "#/components/schemas/ConditionGroupType"
+        outputId:
+          type: integer
+          example: 1
+        metric:
+          $ref: "#/components/schemas/OutputConditionMetric"
+        operator:
+          $ref: "#/components/schemas/ConditionOperator"
+        comparisonValue:
+          type: number
+          example: 50
+        comparisonLookback:
+          description: "For how many minutes the comparison must hold, or null for no hold time."
+          type: integer
+          nullable: true
+          example: 3
+        outputName:
+          type: string
+          example: "Relay #1"
+
+    OutputConditionCreate:
+      type: object
+      required:
+        - "groupType"
+        - "outputId"
+        - "operator"
+        - "comparisonValue"
+      properties:
+        groupType:
+          $ref: "#/components/schemas/ConditionGroupType"
+        outputId:
+          type: integer
+          example: 1
+        metric:
+          $ref: "#/components/schemas/OutputConditionMetric"
+        operator:
+          $ref: "#/components/schemas/ConditionOperator"
+        comparisonValue:
+          type: number
+          example: 50
+        comparisonLookback:
+          description: "For how many minutes the comparison must hold, or null for no hold time."
+          type: integer
+          nullable: true
+          example: 3
+
+    OutputConditionUpdate:
+      type: object
+      properties:
+        groupType:
+          $ref: "#/components/schemas/ConditionGroupType"
+        outputId:
+          type: integer
+          example: 1
+        metric:
+          $ref: "#/components/schemas/OutputConditionMetric"
+        operator:
+          $ref: "#/components/schemas/ConditionOperator"
+        comparisonValue:
+          type: number
+          example: 50
+        comparisonLookback:
+          description: "For how many minutes the comparison must hold, or null for no hold time."
+          type: integer
+          nullable: true
+          example: 3
+
+    OutputConditionGroups:
+      type: object
+      required:
+        - "allOf"
+        - "anyOf"
+        - "oneOf"
+      properties:
+        allOf:
+          type: array
+          items:
+            $ref: "#/components/schemas/OutputCondition"
+        anyOf:
+          type: array
+          items:
+            $ref: "#/components/schemas/OutputCondition"
+        oneOf:
+          type: array
+          items:
+            $ref: "#/components/schemas/OutputCondition"
 
     TimeCondition:
-      description: >
-        Defines a condition based on time.
-      allOf:
-        - type: object
-        - properties:
-            id:
-              type: number
-              readOnly: true
-              example: 1
-            groupType:
-              type: string
-              enum:
-                - allOf
-                - anyOf
-                - oneOf
-            startTime:
-              nullable: true
-              type: string
-              example: "12:00"
-            endTime:
-              nullable: true
-              type: string
-              example: "18:00"
+      description: "Matches during a time of day, or in repeating periods. Without a start time, it matches all day."
+      type: object
+      required:
+        - "id"
+        - "automationId"
+        - "groupType"
+        - "startTime"
+        - "startOffsetSeconds"
+        - "endTime"
+        - "endOffsetSeconds"
+        - "repeatInterval"
+        - "repeatDuration"
+        - "phaseAnchorType"
+        - "phaseAnchorValue"
+      properties:
+        id:
+          type: integer
+          example: 1
+        automationId:
+          type: integer
+          example: 2
+        groupType:
+          $ref: "#/components/schemas/ConditionGroupType"
+        startTime:
+          description: "Local time as HH:MM, or a solar or lunar event. Without an end time, the condition matches once a day at this time."
+          type: string
+          nullable: true
+          example: "12:00"
+        startOffsetSeconds:
+          description: "How long after an event the start is, or before it when negative. Events only."
+          type: integer
+          nullable: true
+          example: null
+        endTime:
+          description: "Local time as HH:MM, or a solar or lunar event."
+          type: string
+          nullable: true
+          example: "18:00"
+        endOffsetSeconds:
+          description: "How long after an event the end is, or before it when negative. Events only."
+          type: integer
+          nullable: true
+          example: null
+        repeatInterval:
+          description: "The length of a period in minutes, or null for a condition that does not repeat."
+          type: integer
+          nullable: true
+          example: 30
+        repeatDuration:
+          description: "For how many minutes at the start of each period the condition matches. Must be below `repeatInterval`."
+          type: integer
+          nullable: true
+          example: 10
+        phaseAnchorType:
+          oneOf:
+            - $ref: "#/components/schemas/TimeConditionPhaseAnchorType"
+            - $ref: "common.yaml#/components/schemas/NullValue"
+        phaseAnchorValue:
+          description: "The time of day, event, or date and time to count from. Only for `clock` and `fixed`."
+          type: string
+          nullable: true
+          example: null
+
+    TimeConditionCreate:
+      type: object
+      required:
+        - "groupType"
+      properties:
+        groupType:
+          $ref: "#/components/schemas/ConditionGroupType"
+        startTime:
+          description: "Local time as HH:MM, or a solar or lunar event. Without an end time, the condition matches once a day at this time."
+          type: string
+          nullable: true
+          example: "12:00"
+        startOffsetSeconds:
+          description: "How long after an event the start is, or before it when negative. Events only."
+          type: integer
+          nullable: true
+          example: null
+        endTime:
+          description: "Local time as HH:MM, or a solar or lunar event."
+          type: string
+          nullable: true
+          example: "18:00"
+        endOffsetSeconds:
+          description: "How long after an event the end is, or before it when negative. Events only."
+          type: integer
+          nullable: true
+          example: null
+        repeatInterval:
+          description: "The length of a period in minutes, or null for a condition that does not repeat."
+          type: integer
+          nullable: true
+          example: 30
+        repeatDuration:
+          description: "For how many minutes at the start of each period the condition matches. Must be below `repeatInterval`."
+          type: integer
+          nullable: true
+          example: 10
+        phaseAnchorType:
+          oneOf:
+            - $ref: "#/components/schemas/TimeConditionPhaseAnchorType"
+            - $ref: "common.yaml#/components/schemas/NullValue"
+        phaseAnchorValue:
+          description: "The time of day, event, or date and time to count from. Only for `clock` and `fixed`."
+          type: string
+          nullable: true
+          example: null
+
+    TimeConditionUpdate:
+      type: object
+      properties:
+        groupType:
+          $ref: "#/components/schemas/ConditionGroupType"
+        startTime:
+          description: "Local time as HH:MM, or a solar or lunar event. Without an end time, the condition matches once a day at this time."
+          type: string
+          nullable: true
+          example: "12:00"
+        startOffsetSeconds:
+          description: "How long after an event the start is, or before it when negative. Events only."
+          type: integer
+          nullable: true
+          example: null
+        endTime:
+          description: "Local time as HH:MM, or a solar or lunar event."
+          type: string
+          nullable: true
+          example: "18:00"
+        endOffsetSeconds:
+          description: "How long after an event the end is, or before it when negative. Events only."
+          type: integer
+          nullable: true
+          example: null
+        repeatInterval:
+          description: "The length of a period in minutes, or null for a condition that does not repeat."
+          type: integer
+          nullable: true
+          example: 30
+        repeatDuration:
+          description: "For how many minutes at the start of each period the condition matches. Must be below `repeatInterval`."
+          type: integer
+          nullable: true
+          example: 10
+        phaseAnchorType:
+          oneOf:
+            - $ref: "#/components/schemas/TimeConditionPhaseAnchorType"
+            - $ref: "common.yaml#/components/schemas/NullValue"
+        phaseAnchorValue:
+          description: "The time of day, event, or date and time to count from. Only for `clock` and `fixed`."
+          type: string
+          nullable: true
+          example: null
+
+    TimeConditionGroups:
+      type: object
+      required:
+        - "allOf"
+        - "anyOf"
+        - "oneOf"
+      properties:
+        allOf:
+          type: array
+          items:
+            $ref: "#/components/schemas/TimeCondition"
+        anyOf:
+          type: array
+          items:
+            $ref: "#/components/schemas/TimeCondition"
+        oneOf:
+          type: array
+          items:
+            $ref: "#/components/schemas/TimeCondition"
 
     WeekdayCondition:
-      description: >
-        Defines a condition based on the days of the week.
-      allOf:
-        - type: object
-        - properties:
-            id:
-              type: number
-              readOnly: true
-              example: 1
-            groupType:
-              type: string
-              enum:
-                - allOf
-                - anyOf
-                - oneOf
-            weekdays:
-              description: "A decimal conversion of a bitmask representing the days of the week: Sunday = 1, Monday = 2, Tuesday = 4, etc."
-              type: number
-              example: 127
+      description: "Matches on days of the week."
+      type: object
+      required:
+        - "id"
+        - "automationId"
+        - "groupType"
+        - "weekdays"
+      properties:
+        id:
+          type: integer
+          example: 1
+        automationId:
+          type: integer
+          example: 2
+        groupType:
+          $ref: "#/components/schemas/ConditionGroupType"
+        weekdays:
+          description: "A decimal conversion of a bitmask representing the days of the week: Sunday = 1, Monday = 2, Tuesday = 4, etc."
+          type: integer
+          example: 127
+
+    WeekdayConditionCreate:
+      type: object
+      required:
+        - "groupType"
+        - "weekdays"
+      properties:
+        groupType:
+          $ref: "#/components/schemas/ConditionGroupType"
+        weekdays:
+          description: "A decimal conversion of a bitmask representing the days of the week: Sunday = 1, Monday = 2, Tuesday = 4, etc."
+          type: integer
+          example: 127
+
+    WeekdayConditionUpdate:
+      type: object
+      properties:
+        groupType:
+          $ref: "#/components/schemas/ConditionGroupType"
+        weekdays:
+          description: "A decimal conversion of a bitmask representing the days of the week: Sunday = 1, Monday = 2, Tuesday = 4, etc."
+          type: integer
+          example: 127
+
+    WeekdayConditionGroups:
+      type: object
+      required:
+        - "allOf"
+        - "anyOf"
+        - "oneOf"
+      properties:
+        allOf:
+          type: array
+          items:
+            $ref: "#/components/schemas/WeekdayCondition"
+        anyOf:
+          type: array
+          items:
+            $ref: "#/components/schemas/WeekdayCondition"
+        oneOf:
+          type: array
+          items:
+            $ref: "#/components/schemas/WeekdayCondition"
 
     MonthCondition:
-      description: >
-        Defines a condition based on the months of the year.
-      allOf:
-        - type: object
-        - properties:
-            id:
-              type: number
-              readOnly: true
-              example: 1
-            groupType:
-              type: string
-              enum:
-                - allOf
-                - anyOf
-                - oneOf
-            months:
-              description: "A decimal conversion of a bitmask representing the months of the year: January = 1, February = 2, March = 4, etc."
-              type: number
-              example: 4095
+      description: "Matches in months of the year."
+      type: object
+      required:
+        - "id"
+        - "automationId"
+        - "groupType"
+        - "months"
+      properties:
+        id:
+          type: integer
+          example: 1
+        automationId:
+          type: integer
+          example: 2
+        groupType:
+          $ref: "#/components/schemas/ConditionGroupType"
+        months:
+          description: "A decimal conversion of a bitmask representing the months of the year: January = 1, February = 2, March = 4, etc."
+          type: integer
+          example: 4095
+
+    MonthConditionCreate:
+      type: object
+      required:
+        - "groupType"
+        - "months"
+      properties:
+        groupType:
+          $ref: "#/components/schemas/ConditionGroupType"
+        months:
+          description: "A decimal conversion of a bitmask representing the months of the year: January = 1, February = 2, March = 4, etc."
+          type: integer
+          example: 4095
+
+    MonthConditionUpdate:
+      type: object
+      properties:
+        groupType:
+          $ref: "#/components/schemas/ConditionGroupType"
+        months:
+          description: "A decimal conversion of a bitmask representing the months of the year: January = 1, February = 2, March = 4, etc."
+          type: integer
+          example: 4095
+
+    MonthConditionGroups:
+      type: object
+      required:
+        - "allOf"
+        - "anyOf"
+        - "oneOf"
+      properties:
+        allOf:
+          type: array
+          items:
+            $ref: "#/components/schemas/MonthCondition"
+        anyOf:
+          type: array
+          items:
+            $ref: "#/components/schemas/MonthCondition"
+        oneOf:
+          type: array
+          items:
+            $ref: "#/components/schemas/MonthCondition"
 
     DateRangeCondition:
-      description: >
-        Defines a condition for an interval of dates of the year.
-      allOf:
-        - type: object
-        - properties:
-            id:
-              type: number
-              readOnly: true
-              example: 1
-            groupType:
-              type: string
-              enum:
-                - allOf
-                - anyOf
-                - oneOf
-            startMonth:
-              description: "The month the date range starts on, as a number from 1 to 12."
-              type: number
-              example: 1
-            startDay:
-              description: "The day the date range starts on, with the first day of the month as 1 and the last day as 28-31."
-              type: number
-              example: 1
-            endMonth:
-              description: "The month the date range ends on, as a number from 1 to 12."
-              type: number
-              example: 12
-            endDay:
-              description: "The day the date range ends on, with the first day of the month as 1 and the last day as 28-31."
-              type: number
-              example: 31
+      description: "Matches between two dates of the year."
+      type: object
+      required:
+        - "id"
+        - "automationId"
+        - "groupType"
+        - "startMonth"
+        - "startDate"
+        - "endMonth"
+        - "endDate"
+      properties:
+        id:
+          type: integer
+          example: 1
+        automationId:
+          type: integer
+          example: 2
+        groupType:
+          $ref: "#/components/schemas/ConditionGroupType"
+        startMonth:
+          description: "The month the date range starts on, as a number from 1 to 12."
+          type: integer
+          example: 1
+        startDate:
+          description: "The day the date range starts on, with the first day of the month as 1 and the last day as 28-31."
+          type: integer
+          example: 1
+        endMonth:
+          description: "The month the date range ends on, as a number from 1 to 12."
+          type: integer
+          example: 12
+        endDate:
+          description: "The day the date range ends on, with the first day of the month as 1 and the last day as 28-31."
+          type: integer
+          example: 31
+
+    DateRangeConditionCreate:
+      type: object
+      required:
+        - "groupType"
+        - "startMonth"
+        - "startDate"
+        - "endMonth"
+        - "endDate"
+      properties:
+        groupType:
+          $ref: "#/components/schemas/ConditionGroupType"
+        startMonth:
+          description: "The month the date range starts on, as a number from 1 to 12."
+          type: integer
+          example: 1
+        startDate:
+          description: "The day the date range starts on, with the first day of the month as 1 and the last day as 28-31."
+          type: integer
+          example: 1
+        endMonth:
+          description: "The month the date range ends on, as a number from 1 to 12."
+          type: integer
+          example: 12
+        endDate:
+          description: "The day the date range ends on, with the first day of the month as 1 and the last day as 28-31."
+          type: integer
+          example: 31
+
+    DateRangeConditionUpdate:
+      type: object
+      properties:
+        groupType:
+          $ref: "#/components/schemas/ConditionGroupType"
+        startMonth:
+          description: "The month the date range starts on, as a number from 1 to 12."
+          type: integer
+          example: 1
+        startDate:
+          description: "The day the date range starts on, with the first day of the month as 1 and the last day as 28-31."
+          type: integer
+          example: 1
+        endMonth:
+          description: "The month the date range ends on, as a number from 1 to 12."
+          type: integer
+          example: 12
+        endDate:
+          description: "The day the date range ends on, with the first day of the month as 1 and the last day as 28-31."
+          type: integer
+          example: 31
+
+    DateRangeConditionGroups:
+      type: object
+      required:
+        - "allOf"
+        - "anyOf"
+        - "oneOf"
+      properties:
+        allOf:
+          type: array
+          items:
+            $ref: "#/components/schemas/DateRangeCondition"
+        anyOf:
+          type: array
+          items:
+            $ref: "#/components/schemas/DateRangeCondition"
+        oneOf:
+          type: array
+          items:
+            $ref: "#/components/schemas/DateRangeCondition"
