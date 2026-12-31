@@ -7,6 +7,7 @@ import {
   getByTypeAsync,
   getOneOfByTypeAsync,
   deleteAsync,
+  CONDITION_TYPES,
 } from "./handlers/ConditionHandlers";
 
 export default function conditionsRouter(router: Router): Router {
@@ -17,49 +18,46 @@ export default function conditionsRouter(router: Router): Router {
     return;
   });
 
-  router.get("/:automationId/conditions/:type", async (req: Request, res: Response) => {
-    const response = await getByTypeAsync(req, res);
+  // A `:type` parameter would also match an encoded type, such as `week%64ay`, which validateRequest does not.
+  for (const type of CONDITION_TYPES) {
+    const conditionsPath = `/:automationId/conditions/${type}`;
+    const conditionPath = `${conditionsPath}/:conditionId`;
 
-    res.status(response.statusCode).json(response);
-    return;
-  });
-
-  router.get(
-    "/:automationId/conditions/:type/:conditionId/",
-    async (req: Request, res: Response) => {
-      const response = await getOneOfByTypeAsync(req, res);
+    router.get(conditionsPath, async (req: Request, res: Response) => {
+      const response = await getByTypeAsync(req, res, type);
 
       res.status(response.statusCode).json(response);
       return;
-    },
-  );
+    });
 
-  router.post("/:automationId/conditions/:type", async (req: Request, res: Response) => {
-    const response = await addAsync(req, res);
-
-    res.status(response.statusCode).json(response);
-    return;
-  });
-
-  router.patch(
-    "/:automationId/conditions/:type/:conditionId",
-    async (req: Request, res: Response) => {
-      const response = await updateAsync(req, res);
+    router.get(conditionPath, async (req: Request, res: Response) => {
+      const response = await getOneOfByTypeAsync(req, res, type);
 
       res.status(response.statusCode).json(response);
       return;
-    },
-  );
+    });
 
-  router.delete(
-    "/:automationId/conditions/:type/:conditionId",
-    async (req: Request, res: Response) => {
-      const response = await deleteAsync(req, res);
+    router.post(conditionsPath, async (req: Request, res: Response) => {
+      const response = await addAsync(req, res, type);
 
       res.status(response.statusCode).json(response);
       return;
-    },
-  );
+    });
+
+    router.patch(conditionPath, async (req: Request, res: Response) => {
+      const response = await updateAsync(req, res, type);
+
+      res.status(response.statusCode).json(response);
+      return;
+    });
+
+    router.delete(conditionPath, async (req: Request, res: Response) => {
+      const response = await deleteAsync(req, res, type);
+
+      res.status(response.statusCode).json(response);
+      return;
+    });
+  }
 
   return router;
 }

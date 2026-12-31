@@ -53,24 +53,8 @@ export async function getByIdAsync(
   const automationService = request.app.get(DI_KEYS.AutomationService) as
     AutomationService | undefined;
   let automationResponse: SuccessResponse<Automation> | ErrorResponse;
-  if (
-    request.params["automationId"] == null ||
-    isNaN(parseInt(request.params["automationId"] as string))
-  ) {
-    automationResponse = {
-      statusCode: 400,
-      error: {
-        name: "Bad Request",
-        url: request.originalUrl,
-        details: ["Invalid or missing automation Id."],
-      },
-      ...response.locals["defaultProperties"],
-    };
-    return automationResponse;
-  }
-
   try {
-    const automationId = parseInt(request.params["automationId"] as string);
+    const automationId = Number(request.params["automationId"]);
     const automation = automationService
       ? automationService.getAutomations().find((candidate) => candidate.id === automationId)
       : (await sprootDB.automations.getByIdAsync(automationId))[0];
@@ -80,7 +64,7 @@ export async function getByIdAsync(
         error: {
           name: "Not Found",
           url: request.originalUrl,
-          details: [`Automation with Id ${request.params["automationId"] as string} not found.`],
+          details: [`Automation with Id ${request.params["automationId"]} not found.`],
         },
         ...response.locals["defaultProperties"],
       };
@@ -115,29 +99,6 @@ export async function addAsync(
 ): Promise<SuccessResponse<Automation> | ErrorResponse> {
   const automationService = request.app.get(DI_KEYS.AutomationService) as AutomationService;
   let addAutomationResponse: SuccessResponse<Automation> | ErrorResponse;
-
-  const missingFields: Array<string> = [];
-  if (request.body["name"] == null) {
-    missingFields.push("Missing required field: name");
-  }
-  if (request.body["operator"] == null) {
-    missingFields.push("Missing required field: operator");
-  } else if (request.body["operator"] != "and" && request.body["operator"] != "or") {
-    missingFields.push("Invalid value for operator: must be 'and' or 'or'");
-  }
-
-  if (missingFields.length > 0) {
-    addAutomationResponse = {
-      statusCode: 400,
-      error: {
-        name: "Bad Request",
-        url: request.originalUrl,
-        details: [...missingFields],
-      },
-      ...response.locals["defaultProperties"],
-    };
-    return addAutomationResponse;
-  }
 
   try {
     const createdAutomationId = await automationService.addAutomationAsync(
@@ -180,25 +141,9 @@ export async function updateAsync(
   const automationService = request.app.get(DI_KEYS.AutomationService) as AutomationService;
   const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
   let updateAutomationResponse: SuccessResponse<Automation> | ErrorResponse;
-  if (
-    request.params["automationId"] == null ||
-    isNaN(parseInt(request.params["automationId"] as string))
-  ) {
-    updateAutomationResponse = {
-      statusCode: 400,
-      error: {
-        name: "Bad Request",
-        url: request.originalUrl,
-        details: ["Invalid or missing automation Id."],
-      },
-      ...response.locals["defaultProperties"],
-    };
-    return updateAutomationResponse;
-  }
-
   try {
     const automation = (
-      await sprootDB.automations.getByIdAsync(parseInt(request.params["automationId"] as string))
+      await sprootDB.automations.getByIdAsync(Number(request.params["automationId"]))
     )[0];
     if (automation == null) {
       updateAutomationResponse = {
@@ -217,7 +162,7 @@ export async function updateAsync(
     automation.operator = request.body["operator"] ?? automation.operator;
     automation.enabled = request.body["enabled"] ?? automation.enabled;
     await automationService.updateAutomationAsync(
-      parseInt(request.params["automationId"] as string),
+      Number(request.params["automationId"]),
       automation.name,
       automation.operator,
       automation.enabled,
@@ -254,26 +199,9 @@ export async function deleteAsync(
   const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
   let deleteAutomationResponse: SuccessResponse<string> | ErrorResponse;
 
-  if (
-    request.params["automationId"] == null ||
-    isNaN(parseInt(request.params["automationId"] as string))
-  ) {
-    deleteAutomationResponse = {
-      statusCode: 400,
-      error: {
-        name: "Bad Request",
-        url: request.originalUrl,
-        details: ["Invalid or missing automation Id."],
-      },
-      ...response.locals["defaultProperties"],
-    };
-
-    return deleteAutomationResponse;
-  }
-
   try {
     const automation = await sprootDB.automations.getByIdAsync(
-      parseInt(request.params["automationId"] as string),
+      Number(request.params["automationId"]),
     );
     if (automation.length == 0) {
       deleteAutomationResponse = {
@@ -281,16 +209,14 @@ export async function deleteAsync(
         error: {
           name: "Not Found",
           url: request.originalUrl,
-          details: [`Automation with Id ${request.params["automationId"] as string} not found.`],
+          details: [`Automation with Id ${request.params["automationId"]} not found.`],
         },
         ...response.locals["defaultProperties"],
       };
       return deleteAutomationResponse;
     }
 
-    await automationService.deleteAutomationAsync(
-      parseInt(request.params["automationId"] as string),
-    );
+    await automationService.deleteAutomationAsync(Number(request.params["automationId"]));
 
     deleteAutomationResponse = {
       statusCode: 200,

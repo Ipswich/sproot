@@ -6,12 +6,12 @@ import * as sinon from "sinon";
 import request from "supertest";
 import { DI_KEYS } from "../../../utils/DependencyInjectionConstants";
 import ApiRootV2 from "../ApiRootV2";
+import { CONDITION_TYPES } from "../automations/handlers/ConditionHandlers";
 import { formatErrorDetails, validateRequest } from "../RequestValidation";
 
 const API_SPEC = "../api_spec/dist/openapi_v2.yaml";
 const METHODS = ["get", "post", "put", "patch", "delete"] as const;
 type Method = (typeof METHODS)[number];
-const CONDITION_TYPES = ["sensor", "output", "time", "weekday", "month", "date-range"];
 
 const spec = loadYaml(readFileSync(API_SPEC, "utf8")) as {
   paths: Record<string, Partial<Record<Method, { responses: Record<string, unknown> }>>>;
@@ -307,7 +307,7 @@ type Layer = {
   handle: { stack?: Layer[] };
 };
 
-/** The API's routes, with a value in place of each parameter. The spec has a path for each type of condition. */
+/** The API's routes, with a value in place of each parameter. */
 function routesOf(app: express.Express): { method: string; path: string }[] {
   const uses = sinon.spy();
   const api = Object.assign(Object.create(app), {
@@ -329,10 +329,7 @@ function routesIn(router: Layer["handle"], prefix: string): { method: string; pa
     if (!route) {
       return routesIn(handle, prefix);
     }
-    const types = route.path.includes("/conditions/:type") ? CONDITION_TYPES : [""];
-    return types.flatMap((type) => {
-      const path = `${prefix}${route.path}`.replace(":type", type).replace(/:\w+/g, "1");
-      return route.stack.flatMap(({ method }) => (method ? [{ method, path }] : []));
-    });
+    const path = `${prefix}${route.path}`.replace(/:\w+/g, "1");
+    return route.stack.flatMap(({ method }) => (method ? [{ method, path }] : []));
   });
 }

@@ -2097,6 +2097,21 @@ describe("API Tests", function () {
     });
   });
 
+  describe("Requests that Express and the spec could read differently", () => {
+    it("has no route for an encoded condition type, which would not be validated", async () => {
+      await request(server)
+        .post("/api/v2/automations/1/conditions/week%64ay")
+        .send({ groupType: "allOf", weekdays: 999 })
+        .expect(404);
+    });
+
+    it("reads an id the way it was validated", async () => {
+      const response = await request(server).delete("/api/v2/automations/1e9").expect(404);
+      assert.deepEqual(response.body.error.details, ["Automation with Id 1e9 not found."]);
+      await request(server).get("/api/v2/automations/1").expect(200);
+    });
+  });
+
   describe("Saved conditions and actions", async () => {
     const comparison = { groupType: "allOf", operator: "less", comparisonValue: 5 };
     for (const [type, body, changes] of [
