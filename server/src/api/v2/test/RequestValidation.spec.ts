@@ -11,6 +11,7 @@ import { formatErrorDetails, validateRequest } from "../RequestValidation";
 const API_SPEC = "../api_spec/dist/openapi_v2.yaml";
 const METHODS = ["get", "post", "put", "patch", "delete"] as const;
 type Method = (typeof METHODS)[number];
+const CONDITION_TYPES = ["sensor", "output", "time", "weekday", "month", "date-range"];
 
 const spec = loadYaml(readFileSync(API_SPEC, "utf8")) as {
   paths: Record<string, Partial<Record<Method, { responses: Record<string, unknown> }>>>;
@@ -170,6 +171,123 @@ describe("RequestValidation", () => {
       ],
     ));
 
+  describe("conditions", () => {
+    const COMPARISON = { groupType: "allOf", operator: "less", comparisonValue: 5 };
+    const VALID: Record<string, object> = {
+      sensor: { ...COMPARISON, sensorId: 1, readingType: "temperature", comparisonLookback: null },
+      output: { ...COMPARISON, outputId: 1, metric: "watts", comparisonLookback: 5 },
+      time: {
+        groupType: "anyOf",
+        startTime: "sunrise",
+        startOffsetSeconds: -600,
+        endTime: "18:00",
+        endOffsetSeconds: null,
+        repeatInterval: 30,
+        repeatDuration: 10,
+        phaseAnchorType: "fixed",
+        phaseAnchorValue: "2026-01-01T00:00:00Z",
+      },
+      weekday: { groupType: "oneOf", weekdays: 127 },
+      month: { groupType: "allOf", months: 4095 },
+      "date-range": { groupType: "allOf", startMonth: 1, startDate: 1, endMonth: 12, endDate: 31 },
+    };
+    const INVALID: [type: string, fields: object, details: string[]][] = [
+      [
+        "sensor",
+        {
+          groupType: "all",
+          sensorId: "1",
+          readingType: "mood",
+          operator: "<",
+          comparisonValue: 100000,
+          comparisonLookback: 1.5,
+        },
+        [
+          "groupType must be one of allOf, anyOf, oneOf",
+          "sensorId must be a whole number",
+          "operator must be one of equal, notEqual, greater, less, greaterOrEqual, lessOrEqual",
+          "comparisonValue must be at most 99999.9999999",
+          "comparisonLookback must be a whole number",
+        ],
+      ],
+      [
+        "output",
+        { outputId: 0, metric: "amps", comparisonValue: null, comparisonLookback: -1 },
+        [
+          "outputId must be at least 1",
+          "metric must be one of value, watts",
+          "comparisonValue must be a number",
+          "comparisonLookback must be at least 0",
+        ],
+      ],
+      [
+        "time",
+        {
+          startTime: "25:00",
+          startOffsetSeconds: 0.5,
+          repeatInterval: 0,
+          repeatDuration: -1,
+          phaseAnchorType: "noon",
+          phaseAnchorValue: "a".repeat(65),
+        },
+        [
+          "startTime is not in the expected format",
+          "startOffsetSeconds must be a whole number",
+          "repeatInterval must be at least 1",
+          "repeatDuration must be at least 1",
+          "phaseAnchorType must be one of default, epoch, window, clock, fixed",
+          "phaseAnchorValue must be at most 64 characters",
+        ],
+      ],
+      ["weekday", { weekdays: 128 }, ["weekdays must be at most 127"]],
+      ["month", { months: -1 }, ["months must be at least 0"]],
+      [
+        "date-range",
+        { startMonth: 0, startDate: 32, endMonth: 13, endDate: 0 },
+        [
+          "startMonth must be at least 1",
+          "startDate must be at most 31",
+          "endMonth must be at most 12",
+          "endDate must be at least 1",
+        ],
+      ],
+    ];
+
+    for (const type of CONDITION_TYPES) {
+      it(`accepts a valid ${type} condition, and an update without fields`, async () => {
+        const path = `/api/v2/automations/1/conditions/${type}`;
+        await request(app).post(path).send(VALID[type]!).expect(200);
+        await request(app).patch(`${path}/1`).send({}).expect(200);
+      });
+    }
+
+    for (const [type, fields, details] of INVALID) {
+      it(`reports invalid fields of a new and an updated ${type} condition`, async () => {
+        const path = `/automations/1/conditions/${type}`;
+        for (const [method, url, body] of [
+          ["post", path, { ...VALID[type], ...fields }],
+          ["patch", `${path}/1`, fields],
+        ] as const) {
+          const response = await request(app)[method](`/api/v2${url}`).send(body);
+          assert.equal(response.status, 400);
+          assert.includeMembers(response.body, details);
+        }
+      });
+    }
+
+    it("reports the fields that a type of condition needs", () =>
+      assertRejected("post", "/automations/1/conditions/weekday", VALID["month"]!, [
+        "Missing required field: weekdays",
+      ]));
+
+    it("accepts a time condition without times", async () => {
+      await request(app)
+        .post("/api/v2/automations/1/conditions/time")
+        .send({ groupType: "allOf", startTime: null, endTime: null })
+        .expect(200);
+    });
+  });
+
   describe("formatErrorDetails", () => {
     it("keeps strings, and the message of errors that are not about a field", () => {
       assert.deepEqual(
@@ -189,7 +307,7 @@ type Layer = {
   handle: { stack?: Layer[] };
 };
 
-/** The API's routes, with a value in place of each parameter. */
+/** The API's routes, with a value in place of each parameter. The spec has a path for each type of condition. */
 function routesOf(app: express.Express): { method: string; path: string }[] {
   const uses = sinon.spy();
   const api = Object.assign(Object.create(app), {
@@ -211,7 +329,10 @@ function routesIn(router: Layer["handle"], prefix: string): { method: string; pa
     if (!route) {
       return routesIn(handle, prefix);
     }
-    const path = `${prefix}${route.path}`.replace(/:\w+/g, "1");
-    return route.stack.flatMap(({ method }) => (method ? [{ method, path }] : []));
+    const types = route.path.includes("/conditions/:type") ? CONDITION_TYPES : [""];
+    return types.flatMap((type) => {
+      const path = `${prefix}${route.path}`.replace(":type", type).replace(/:\w+/g, "1");
+      return route.stack.flatMap(({ method }) => (method ? [{ method, path }] : []));
+    });
   });
 }

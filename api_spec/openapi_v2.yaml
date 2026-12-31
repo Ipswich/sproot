@@ -94,11 +94,31 @@ paths:
   /api/v2/automations/{automationId}:
     $ref: "automations.yaml#/paths/~1api~1v2~1automations~1{automationId}"
   /api/v2/automations/{automationId}/conditions:
-    $ref: "automations.yaml#/paths/~1api~1v2~1automations~1{automationId}~1conditions"
-  /api/v2/automations/{automationId}/conditions/{type}:
-    $ref: "automations.yaml#/paths/~1api~1v2~1automations~1{automationId}~1conditions~1{type}"
-  /api/v2/automations/{automationId}/conditions/{type}/{conditionId}:
-    $ref: "automations.yaml#/paths/~1api~1v2~1automations~1{automationId}~1conditions~1{type}~1{conditionId}"
+    $ref: "automation-conditions.yaml#/paths/~1api~1v2~1automations~1{automationId}~1conditions"
+  /api/v2/automations/{automationId}/conditions/sensor:
+    $ref: "automation-conditions.yaml#/paths/~1api~1v2~1automations~1{automationId}~1conditions~1sensor"
+  /api/v2/automations/{automationId}/conditions/sensor/{conditionId}:
+    $ref: "automation-conditions.yaml#/paths/~1api~1v2~1automations~1{automationId}~1conditions~1sensor~1{conditionId}"
+  /api/v2/automations/{automationId}/conditions/output:
+    $ref: "automation-conditions.yaml#/paths/~1api~1v2~1automations~1{automationId}~1conditions~1output"
+  /api/v2/automations/{automationId}/conditions/output/{conditionId}:
+    $ref: "automation-conditions.yaml#/paths/~1api~1v2~1automations~1{automationId}~1conditions~1output~1{conditionId}"
+  /api/v2/automations/{automationId}/conditions/time:
+    $ref: "automation-conditions.yaml#/paths/~1api~1v2~1automations~1{automationId}~1conditions~1time"
+  /api/v2/automations/{automationId}/conditions/time/{conditionId}:
+    $ref: "automation-conditions.yaml#/paths/~1api~1v2~1automations~1{automationId}~1conditions~1time~1{conditionId}"
+  /api/v2/automations/{automationId}/conditions/weekday:
+    $ref: "automation-conditions.yaml#/paths/~1api~1v2~1automations~1{automationId}~1conditions~1weekday"
+  /api/v2/automations/{automationId}/conditions/weekday/{conditionId}:
+    $ref: "automation-conditions.yaml#/paths/~1api~1v2~1automations~1{automationId}~1conditions~1weekday~1{conditionId}"
+  /api/v2/automations/{automationId}/conditions/month:
+    $ref: "automation-conditions.yaml#/paths/~1api~1v2~1automations~1{automationId}~1conditions~1month"
+  /api/v2/automations/{automationId}/conditions/month/{conditionId}:
+    $ref: "automation-conditions.yaml#/paths/~1api~1v2~1automations~1{automationId}~1conditions~1month~1{conditionId}"
+  /api/v2/automations/{automationId}/conditions/date-range:
+    $ref: "automation-conditions.yaml#/paths/~1api~1v2~1automations~1{automationId}~1conditions~1date-range"
+  /api/v2/automations/{automationId}/conditions/date-range/{conditionId}:
+    $ref: "automation-conditions.yaml#/paths/~1api~1v2~1automations~1{automationId}~1conditions~1date-range~1{conditionId}"
   /api/v2/output-actions:
     $ref: "automations.yaml#/paths/~1api~1v2~1output-actions"
   /api/v2/output-actions/{outputActionId}:

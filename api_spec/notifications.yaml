@@ -1806,7 +1806,7 @@ components:
         readingType:
           $ref: "sensors.yaml#/components/schemas/ReadingType"
         operator:
-          $ref: "automations.yaml#/components/schemas/ConditionOperator"
+          $ref: "automation-conditions.yaml#/components/schemas/ConditionOperator"
         comparisonValue:
           type: number
           example: 30
@@ -1838,9 +1838,9 @@ components:
           type: integer
           example: 1
         metric:
-          $ref: "automations.yaml#/components/schemas/OutputConditionMetric"
+          $ref: "automation-conditions.yaml#/components/schemas/OutputConditionMetric"
         operator:
-          $ref: "automations.yaml#/components/schemas/ConditionOperator"
+          $ref: "automation-conditions.yaml#/components/schemas/ConditionOperator"
         comparisonValue:
           type: number
           example: 30
@@ -1887,7 +1887,7 @@ components:
           example: 10
         phaseAnchorType:
           oneOf:
-            - $ref: "automations.yaml#/components/schemas/TimeConditionPhaseAnchorType"
+            - $ref: "automation-conditions.yaml#/components/schemas/TimeConditionPhaseAnchorType"
             - $ref: "common.yaml#/components/schemas/NullValue"
         phaseAnchorValue:
           type: string
