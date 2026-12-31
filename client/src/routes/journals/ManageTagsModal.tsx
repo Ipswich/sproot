@@ -1,3 +1,4 @@
+import type { JournalTag } from "@sproot/common/api/v2/Schemas";
 import {
   ActionIcon,
   ColorInput,
@@ -16,7 +17,6 @@ import RequestErrorAlert from "../../components/RequestErrorAlert";
 import {
   addTagAsync,
   deleteTagAsync,
-  type JournalTag,
   JOURNALS_KEY,
   type TagKind,
   tagsQuery,

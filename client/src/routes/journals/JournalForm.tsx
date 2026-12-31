@@ -1,3 +1,4 @@
+import type { JournalWithTags } from "@sproot/common/api/v2/Schemas";
 import {
   ActionIcon,
   ColorInput,
@@ -11,11 +12,7 @@ import { useForm } from "@mantine/form";
 import { DefaultColors } from "@sproot/common/utility/Constants";
 import { IconArchive, IconInbox } from "@tabler/icons-react";
 import { useState } from "react";
-import {
-  deleteJournalAsync,
-  type JournalWithTags,
-  saveJournalAsync,
-} from "../../requests/journals";
+import { deleteJournalAsync, saveJournalAsync } from "../../requests/journals";
 import { randomDefaultColor } from "../../utils/randomDefaultColor";
 import FormActions from "./FormActions";
 import FormIntro from "./FormIntro";

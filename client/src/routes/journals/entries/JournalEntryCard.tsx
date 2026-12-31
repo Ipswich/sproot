@@ -1,10 +1,13 @@
+import type { JournalEntryWithTags } from "@sproot/common/api/v2/Schemas";
 import { Stack, Text } from "@mantine/core";
 import { useNavigate } from "react-router-dom";
-import type { EntryWithTags } from "../../../requests/journals";
 import CardWrapper from "../utils/cards/CardWrapper";
 import TagList from "../utils/tags/TagList";
 
-export default function JournalEntryCard({ entry, tags }: EntryWithTags) {
+export default function JournalEntryCard({
+  entry,
+  tags,
+}: JournalEntryWithTags) {
   const navigate = useNavigate();
 
   return (

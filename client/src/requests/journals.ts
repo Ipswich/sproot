@@ -1,34 +1,23 @@
-import type { SDBJournal } from "@sproot/common/database/SDBJournal";
-import type { SDBJournalEntry } from "@sproot/common/database/SDBJournalEntry";
+import type {
+  Journal,
+  JournalCreate,
+  JournalEntry,
+  JournalEntryCreate,
+  JournalEntryUpdate,
+  JournalEntryWithTags,
+  JournalTag,
+  JournalTagAssignment,
+  JournalTagCreate,
+  JournalTagUpdate,
+  JournalUpdate,
+  JournalWithTags,
+} from "@sproot/common/api/v2/Schemas";
 import { queryOptions } from "@tanstack/react-query";
 import { requestAsync } from "./api";
 
-/** A tag of a journal or of an entry. */
-export interface JournalTag {
-  id: number;
-  name: string;
-  color: string | null;
-}
+export type JournalValues = Required<JournalUpdate>;
 
-export interface JournalWithTags {
-  journal: SDBJournal;
-  tags: JournalTag[];
-}
-
-export interface EntryWithTags {
-  entry: SDBJournalEntry;
-  tags: JournalTag[];
-}
-
-export type JournalValues = Pick<
-  SDBJournal,
-  "title" | "description" | "icon" | "color" | "archived"
->;
-
-export interface EntryValues {
-  title: string | null;
-  content: string;
-}
+export type EntryValues = Required<JournalEntryUpdate>;
 
 /** The start of the key of every query below. Tags and journals show each other's data, so they reload together. */
 export const JOURNALS_KEY = ["journals"];
@@ -48,7 +37,7 @@ export const journalEntriesQuery = (journalId: number) =>
   queryOptions({
     queryKey: [...JOURNALS_KEY, "entries", journalId],
     queryFn: () =>
-      requestAsync<EntryWithTags[]>(
+      requestAsync<JournalEntryWithTags[]>(
         "GET",
         `/journals/${journalId}/entries?withContent=false`,
         "Error fetching the journal entries",
@@ -59,7 +48,7 @@ export const journalEntryQuery = (entryId: number) =>
   queryOptions({
     queryKey: [...JOURNALS_KEY, "entry", entryId],
     queryFn: async () => {
-      const [entry] = await requestAsync<EntryWithTags[]>(
+      const [entry] = await requestAsync<JournalEntryWithTags[]>(
         "GET",
         `/entries/${entryId}?withContent=true`,
         "Error fetching the journal entry",
@@ -82,11 +71,11 @@ export async function saveJournalAsync(
     );
     return id;
   }
-  const created = await requestAsync<SDBJournal>(
+  const created = await requestAsync<Journal>(
     "POST",
     "/journals",
     "Error adding the journal",
-    values,
+    values satisfies JournalCreate,
   );
   return created.id;
 }
@@ -110,11 +99,11 @@ export async function saveJournalEntryAsync(
     );
     return id;
   }
-  const created = await requestAsync<SDBJournalEntry>(
+  const created = await requestAsync<JournalEntry>(
     "POST",
     `/journals/${journalId}/entries`,
     "Error adding the entry",
-    values,
+    values satisfies JournalEntryCreate,
   );
   return created.id;
 }
@@ -139,7 +128,7 @@ export const tagsQuery = (kind: TagKind) =>
 
 export async function addTagAsync(
   kind: TagKind,
-  tag: Omit<JournalTag, "id">,
+  tag: JournalTagCreate,
 ): Promise<void> {
   await requestAsync("POST", `/tags/${kind}`, "Error adding the tag", tag);
 }
@@ -151,7 +140,7 @@ export async function updateTagAsync(
   await requestAsync("PATCH", `/tags/${kind}/${id}`, "Error updating the tag", {
     name,
     color,
-  });
+  } satisfies JournalTagUpdate);
 }
 
 export async function deleteTagAsync(kind: TagKind, id: number): Promise<void> {
@@ -172,8 +161,8 @@ export async function setTagsAsync(
   await Promise.all([
     ...added.map((tagId) =>
       requestAsync("PUT", path, "Error adding a tag", {
-        tagId: String(tagId),
-      }),
+        tagId,
+      } satisfies JournalTagAssignment),
     ),
     ...removed.map((tagId) =>
       requestAsync("DELETE", `${path}/${tagId}`, "Error removing a tag"),

@@ -1,5 +1,5 @@
+import type { JournalWithTags } from "@sproot/common/api/v2/Schemas";
 import { describe, expect, it } from "vitest";
-import type { JournalWithTags } from "../../../requests/journals";
 import {
   ARCHIVED_TAG,
   filterEntries,

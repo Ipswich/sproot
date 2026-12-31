@@ -1,3 +1,4 @@
+import type { JournalTag } from "@sproot/common/api/v2/Schemas";
 import { useState } from "react";
 import {
   PillsInput,
@@ -10,7 +11,6 @@ import {
   ActionIcon,
 } from "@mantine/core";
 import { IconX } from "@tabler/icons-react";
-import type { JournalTag } from "../../../../requests/journals";
 import { readableTextColor } from "../readableTextColor";
 
 type Props = {

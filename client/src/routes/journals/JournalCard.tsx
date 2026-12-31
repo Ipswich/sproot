@@ -1,6 +1,6 @@
+import type { JournalWithTags } from "@sproot/common/api/v2/Schemas";
 import { Badge, Box, Group, Stack, Text } from "@mantine/core";
 import { useNavigate } from "react-router-dom";
-import type { JournalWithTags } from "../../requests/journals";
 import JournalIcon from "./JournalIcon";
 import CardWrapper from "./utils/cards/CardWrapper";
 import TagList from "./utils/tags/TagList";

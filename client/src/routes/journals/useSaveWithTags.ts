@@ -1,8 +1,8 @@
+import type { JournalTag } from "@sproot/common/api/v2/Schemas";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
   JOURNALS_KEY,
-  type JournalTag,
   setTagsAsync,
   type TagKind,
 } from "../../requests/journals";

@@ -1,5 +1,8 @@
+import type {
+  JournalEntryWithTags,
+  JournalWithTags,
+} from "@sproot/common/api/v2/Schemas";
 import type { DateRange } from "../../components/dateRange";
-import type { EntryWithTags, JournalWithTags } from "../../requests/journals";
 import { NAME_SORT, type Sort, type SortOption } from "../common/sort";
 
 /** Stands for the archived journals in a selection of tags. */
@@ -54,9 +57,9 @@ export function sortJournals(
 }
 
 export function sortEntries(
-  entries: EntryWithTags[],
+  entries: JournalEntryWithTags[],
   { by, direction }: EntrySort,
-): EntryWithTags[] {
+): JournalEntryWithTags[] {
   return sortByValue(entries, direction, ({ entry }) =>
     by === "name" ? entry.title : toTime(entry.createdAt),
   );
@@ -103,11 +106,11 @@ export function isInDateRange(
 
 /** The entries in the date range with any of the selected tags, or with any tags when none is selected. */
 export function filterEntries(
-  entries: EntryWithTags[],
+  entries: JournalEntryWithTags[],
   selectedIds: number[],
   dateRange: DateRange,
   ignoreYear: boolean,
-): EntryWithTags[] {
+): JournalEntryWithTags[] {
   return entries.filter(
     ({ entry, tags }) =>
       (selectedIds.length === 0 ||

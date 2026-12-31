@@ -295,7 +295,7 @@ describe("API Tests", function () {
 
         const tagAddResponse = await request(server)
           .put(`/api/v2/journals/${localJournalId}/tags`)
-          .send({ tagId: String(tagId) })
+          .send({ tagId })
           .expect(200);
         validateMiddlewareValues(tagAddResponse);
         assert.equal(
@@ -369,6 +369,23 @@ describe("API Tests", function () {
           assert.match(content.data.editedAt, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
           localEntryId = content.data.id;
         });
+      });
+
+      describe("POST without a title", () => {
+        for (const title of [undefined, null]) {
+          it(`should return 201 and the saved entry when the title is ${title}`, async () => {
+            const created = await request(server)
+              .post(`/api/v2/journals/${localJournalId}/entries`)
+              .send({ content: "Untitled", title })
+              .expect(201);
+            const { id } = created.body["content"].data;
+            assert.isNull(created.body["content"].data.title);
+
+            const saved = await request(server).get(`/api/v2/entries/${id}`).expect(200);
+            assert.isNull(saved.body["content"].data[0].entry.title);
+            await request(server).delete(`/api/v2/entries/${id}`).expect(200);
+          });
+        }
       });
 
       describe("GET", () => {
@@ -547,7 +564,7 @@ describe("API Tests", function () {
 
           const tagAddResponse = await request(server)
             .put(`/api/v2/entries/${localEntryId}/tags`)
-            .send({ tagId: String(entryTagId) })
+            .send({ tagId: entryTagId })
             .expect(200);
           validateMiddlewareValues(tagAddResponse);
           assert.equal(

@@ -1,6 +1,5 @@
+import type { Journal, JournalEntry } from "@sproot/common/api/v2/Schemas";
 import type { IAuthenticationSession } from "@sproot/common/authentication/IUser";
-import type { SDBJournal } from "@sproot/common/database/SDBJournal";
-import type { SDBJournalEntry } from "@sproot/common/database/SDBJournalEntry";
 import { screen } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { Navigate, Route, Routes } from "react-router-dom";
@@ -15,7 +14,7 @@ export const TREES = { id: 2, name: "Trees", color: "#00ff00" };
 export const WATER = { id: 5, name: "Water", color: "#0000ff" };
 export const PESTS = { id: 6, name: "Pests", color: "#ff00ff" };
 
-export const makeJournal = (values: Partial<SDBJournal>): SDBJournal => ({
+export const makeJournal = (values: Partial<Journal>): Journal => ({
   id: 1,
   title: "Basil",
   description: null,
@@ -28,13 +27,10 @@ export const makeJournal = (values: Partial<SDBJournal>): SDBJournal => ({
   ...values,
 });
 
-export const makeEntry = (
-  values: Partial<SDBJournalEntry>,
-): SDBJournalEntry => ({
+export const makeEntry = (values: Partial<JournalEntry>): JournalEntry => ({
   id: 10,
   journalId: 1,
   title: "Sown",
-  content: undefined,
   createdAt: "2026-03-10T12:00:00Z",
   editedAt: "2026-03-10T12:00:00Z",
   ...values,

@@ -1,4 +1,4 @@
-import type { SDBJournal } from "@sproot/common/database/SDBJournal";
+import type { Journal } from "@sproot/common/api/v2/Schemas";
 import type { ElementType } from "react";
 import { getIcon } from "./utils/getIcon";
 import { readableTextColor } from "./utils/readableTextColor";
@@ -8,7 +8,7 @@ export default function JournalIcon({
   journal: { icon, color },
   size,
 }: {
-  journal: SDBJournal;
+  journal: Journal;
   size: number;
 }) {
   const background = color ?? "#f1f3f5";
