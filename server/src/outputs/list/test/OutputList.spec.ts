@@ -18,8 +18,11 @@ import { Models } from "@sproot/common/outputs/Models";
 import { ESP32ConnectionRegistry } from "../../../esp32/ESP32ConnectionRegistry";
 import { OutputGroup } from "../../OutputGroup";
 import { PCA9685Output } from "../../PCA9685";
+import { IEventBus } from "../../../eventbus/IEventBus";
 import { MemoryEventBus } from "../../../eventbus/MemoryEventBus";
 import { OutputCondition } from "../../../automation/conditions/OutputCondition";
+import { IAutomationEventPayload } from "@sproot/automation/IAutomationEventPayload";
+import { AutomationsEvaluatedEvent } from "../../../eventbus/events/automations/AutomationsEvaluatedEvent";
 
 const createMockOutputsRepo = (): IOutputsRepository => ({
   getAllAsync: async () => [],
@@ -411,6 +414,46 @@ describe("OutputList.ts tests", function () {
       await outputList.updateControlModeAsync(id, ControlMode.manual);
     }
 
+    /** Holds the first state write, which a replacement makes when it starts to take over the old state. */
+    function blockTakeover() {
+      let startTakeover!: () => void;
+      let finishWrite!: () => void;
+      const takeoverStarted = new Promise<void>((resolve) => {
+        startTakeover = resolve;
+      });
+      const write = new Promise<void>((resolve) => {
+        finishWrite = resolve;
+      });
+      const updateState = sinon.stub(mockOutputsRepo, "updateLastOutputStateAsync").resolves();
+      updateState.onFirstCall().callsFake(() => {
+        startTakeover();
+        return write;
+      });
+      return { takeoverStarted, finishWrite };
+    }
+
+    /** Publishes an evaluation that triggers the given automations, some seconds after `start`. */
+    function createPublisher(eventBus: IEventBus, start: number) {
+      return async (automationIds: number[], seconds: number) => {
+        const triggered = new Map(
+          automationIds.map((id) => [id, { automationId: id } as IAutomationEventPayload]),
+        );
+        await eventBus.publishAsync(
+          new AutomationsEvaluatedEvent(
+            { triggered, evaluated: triggered },
+            new Date(start + seconds * 1000),
+          ),
+        );
+        await new Promise((resolve) => setImmediate(resolve));
+      };
+    }
+
+    function stubAction(value: number) {
+      sinon
+        .stub(mockOutputActionsRepo, "getActionsByOutputIdAsync")
+        .resolves([{ id: 1, outputId: 1, automationId: 4, value, precedence: "Normal" }]);
+    }
+
     function createPlug(childId: string) {
       return Object.assign(new EventEmitter(), {
         childId,
@@ -629,6 +672,312 @@ describe("OutputList.ts tests", function () {
       getAllAsyncStub.resolves([]);
       await outputList.regenerateAsync();
       assert.isFalse(condition.evaluate(outputList, new Date()));
+    });
+
+    it("keeps the last automatic value visible until the replacement has taken it over", async function () {
+      const { outputList, getAllAsyncStub } = await createListAsync([output]);
+      await using _outputList = outputList;
+      await outputList.setStateAsync("1", { ...manual(60), controlMode: ControlMode.automatic });
+      const condition = new OutputCondition(1, "allOf", 1, "greater", 10, 30);
+      assert.isTrue(condition.evaluate(outputList, new Date()));
+      const { takeoverStarted, finishWrite } = blockTakeover();
+
+      getAllAsyncStub.resolves([{ ...output, pin: "5" }]);
+      const update = outputList.regenerateAsync();
+      await takeoverStarted;
+      const isMetDuringTakeover = condition.evaluate(outputList, new Date());
+      finishWrite();
+      await update;
+
+      assert.isTrue(isMetDuringTakeover);
+      assert.isTrue(condition.evaluate(outputList, new Date()));
+      assert.equal(outputList.outputs["1"]!.value, 60);
+    });
+
+    it("keeps a value that an automation sets during the replacement", async function () {
+      const { outputList, getAllAsyncStub, setDutyCycle } = await createListAsync([output]);
+      await using _outputList = outputList;
+      const { eventBus } = outputList.outputs["1"]!;
+      sinon
+        .stub(mockOutputActionsRepo, "getActionsByOutputIdAsync")
+        .resolves([{ id: 1, outputId: 1, automationId: 4, value: 80, precedence: "Normal" }]);
+      const { takeoverStarted, finishWrite } = blockTakeover();
+
+      getAllAsyncStub.resolves([{ ...output, pin: "5" }]);
+      const update = outputList.regenerateAsync();
+      await takeoverStarted;
+      const automations = new Map([[4, { automationId: 4 } as IAutomationEventPayload]]);
+      await eventBus.publishAsync(
+        new AutomationsEvaluatedEvent({ triggered: automations, evaluated: automations }),
+      );
+      await new Promise((resolve) => setImmediate(resolve));
+      finishWrite();
+      await update;
+
+      assert.equal(outputList.outputs["1"]!.value, 80);
+      assert.deepEqual(setDutyCycle.args.at(-1)!.slice(0, 2), [5, 0.8]);
+    });
+
+    it("waits for an automatic plug to turn off, with retries, before its output moves", async function () {
+      const { outputList, getAllAsyncStub, client } = await createListAsync([plugOutput]);
+      await using _outputList = outputList;
+      const oldPlug = createPlug("outlet-1");
+      client.emit("plug-new", oldPlug);
+      await outputList.setAndExecuteStateAsync("1", {
+        ...manual(100),
+        controlMode: ControlMode.automatic,
+      });
+      const original = outputList.outputs["1"]!;
+      oldPlug.setPowerState.resetHistory();
+      let finishTurnOff!: () => void;
+      oldPlug.setPowerState.onFirstCall().rejects(new Error("timeout"));
+      oldPlug.setPowerState.onSecondCall().returns(
+        new Promise((resolve) => {
+          finishTurnOff = () => resolve(true);
+        }),
+      );
+
+      getAllAsyncStub.resolves([{ ...plugOutput, pin: "outlet-2" }]);
+      const update = outputList.regenerateAsync();
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.strictEqual(outputList.outputs["1"], original);
+      await original.executeStateAsync(true);
+      finishTurnOff();
+      await update;
+
+      assert.deepEqual(
+        oldPlug.setPowerState.args.map(([isOn]) => isOn),
+        [false, false],
+      );
+      assert.equal(outputList.outputs["1"]!.pin, "outlet-2");
+      assert.equal(outputList.outputs["1"]!.value, 100);
+    });
+
+    it("stops retrying to turn a plug on once its output has moved away", async function () {
+      const { outputList, getAllAsyncStub, client } = await createListAsync([plugOutput]);
+      await using _outputList = outputList;
+      const oldPlug = createPlug("outlet-1");
+      client.emit("plug-new", oldPlug);
+      let failTurnOn!: () => void;
+      oldPlug.setPowerState.onFirstCall().returns(
+        new Promise((_resolve, reject) => {
+          failTurnOn = () => reject(new Error("timeout"));
+        }),
+      );
+      const turnOn = outputList.setAndExecuteStateAsync("1", {
+        ...manual(100),
+        controlMode: ControlMode.automatic,
+      });
+      await new Promise((resolve) => setImmediate(resolve));
+
+      getAllAsyncStub.resolves([{ ...plugOutput, pin: "outlet-2" }]);
+      await outputList.regenerateAsync();
+      failTurnOn();
+      await turnOn;
+
+      assert.deepEqual(
+        oldPlug.setPowerState.args.map(([isOn]) => isOn),
+        [true, false],
+      );
+    });
+
+    it("lists a moved output while its new plug has not answered yet", async function () {
+      const { outputList, getAllAsyncStub, client } = await createListAsync([plugOutput]);
+      await using _outputList = outputList;
+      client.emit("plug-new", createPlug("outlet-1"));
+      await setManualAsync(outputList, "1", 100);
+      const newPlug = createPlug("outlet-2");
+      let answer!: () => void;
+      const turnOnSent = new Promise<void>((sent) => {
+        newPlug.setPowerState.onFirstCall().callsFake(() => {
+          sent();
+          return new Promise((resolve) => {
+            answer = () => resolve(true);
+          });
+        });
+      });
+      client.emit("plug-new", newPlug);
+
+      getAllAsyncStub.resolves([{ ...plugOutput, pin: "outlet-2" }]);
+      const update = outputList.regenerateAsync();
+      await turnOnSent;
+      const listed = outputList.outputData["1"];
+      answer();
+      await update;
+
+      assert.equal(listed?.pin, "outlet-2");
+      assert.equal(listed?.state.value, 100);
+    });
+
+    it("keeps the automation timeout running when an output moves", async function () {
+      sinon
+        .stub(mockOutputActionsRepo, "getActionsByOutputIdAsync")
+        .resolves([{ id: 1, outputId: 1, automationId: 4, value: 80, precedence: "Normal" }]);
+      const { outputList, getAllAsyncStub } = await createListAsync([output]);
+      await using _outputList = outputList;
+      const { eventBus } = outputList.outputs["1"]!;
+      const publishAsync = createPublisher(eventBus, Date.now());
+      await publishAsync([4], 0);
+      assert.equal(outputList.outputs["1"]!.value, 80);
+
+      getAllAsyncStub.resolves([{ ...output, pin: "5" }]);
+      await outputList.regenerateAsync();
+
+      await publishAsync([], output.automationTimeout - 1);
+      assert.equal(outputList.outputs["1"]!.value, 80);
+      await publishAsync([], output.automationTimeout + 1);
+      assert.equal(outputList.outputs["1"]!.value, 0);
+    });
+
+    it("starts no new automation timeout when an output moves after its timeout has ended", async function () {
+      stubAction(80);
+      const { outputList, getAllAsyncStub } = await createListAsync([output]);
+      await using _outputList = outputList;
+      const ended = output.automationTimeout + 10;
+      const publishAsync = createPublisher(
+        outputList.outputs["1"]!.eventBus,
+        Date.now() - ended * 1000,
+      );
+      await publishAsync([4], 0);
+
+      getAllAsyncStub.resolves([{ ...output, pin: "5" }]);
+      await outputList.regenerateAsync();
+      await publishAsync([4], ended + 1);
+      assert.equal(outputList.outputs["1"]!.value, 80);
+      await publishAsync([], ended + 2);
+
+      assert.equal(outputList.outputs["1"]!.value, 0);
+    });
+
+    it("turns a moved plug on when it is discovered during the automation timeout", async function () {
+      stubAction(100);
+      const { outputList, getAllAsyncStub, client } = await createListAsync([plugOutput]);
+      await using _outputList = outputList;
+      const publishAsync = createPublisher(outputList.outputs["1"]!.eventBus, Date.now());
+      client.emit("plug-new", createPlug("outlet-1"));
+      await publishAsync([4], 0);
+
+      getAllAsyncStub.resolves([{ ...plugOutput, pin: "outlet-2" }]);
+      await outputList.regenerateAsync();
+      const newPlug = createPlug("outlet-2");
+      client.emit("plug-new", newPlug);
+      await new Promise((resolve) => setImmediate(resolve));
+
+      assert.deepEqual(
+        newPlug.setPowerState.args.map(([isOn]) => isOn),
+        [true],
+      );
+    });
+
+    it("sends a moved output's value again during the automation timeout after a failure", async function () {
+      stubAction(100);
+      const { outputList, getAllAsyncStub, client } = await createListAsync([plugOutput]);
+      await using _outputList = outputList;
+      const publishAsync = createPublisher(outputList.outputs["1"]!.eventBus, Date.now());
+      client.emit("plug-new", createPlug("outlet-1"));
+      await publishAsync([4], 0);
+      const newPlug = createPlug("outlet-2");
+      newPlug.setPowerState.rejects(new Error("timeout"));
+      client.emit("plug-new", newPlug);
+
+      getAllAsyncStub.resolves([{ ...plugOutput, pin: "outlet-2" }]);
+      await outputList.regenerateAsync();
+      newPlug.setPowerState.resetHistory();
+      newPlug.setPowerState.resolves(true);
+      await publishAsync([4], 1);
+      await publishAsync([4], 2);
+
+      assert.deepEqual(
+        newPlug.setPowerState.args.map(([isOn]) => isOn),
+        [true],
+      );
+    });
+
+    it("applies a manual change made while a moved output's value is being sent", async function () {
+      const { outputList, getAllAsyncStub, client } = await createListAsync([plugOutput]);
+      await using _outputList = outputList;
+      client.emit("plug-new", createPlug("outlet-1"));
+      await setManualAsync(outputList, "1", 100);
+      const newPlug = createPlug("outlet-2");
+      let answer!: () => void;
+      const turnOnSent = new Promise<void>((sent) => {
+        newPlug.setPowerState.onFirstCall().callsFake(() => {
+          sent();
+          return new Promise((resolve) => {
+            answer = () => {
+              newPlug.emit("power-on");
+              resolve(true);
+            };
+          });
+        });
+      });
+      client.emit("plug-new", newPlug);
+
+      getAllAsyncStub.resolves([{ ...plugOutput, pin: "outlet-2" }]);
+      const update = outputList.regenerateAsync();
+      await turnOnSent;
+      await outputList.setAndExecuteStateAsync("1", manual(0));
+      answer();
+      await update;
+
+      assert.deepEqual(
+        newPlug.setPowerState.args.map(([isOn]) => isOn),
+        [true, false],
+      );
+      assert.equal(outputList.outputs["1"]!.value, 0);
+    });
+
+    it("tries a failed replacement again, and keeps the output's state", async function () {
+      const { outputList, getAllAsyncStub, setDutyCycle } = await createListAsync([output]);
+      await using _outputList = outputList;
+      await outputList.setAndExecuteStateAsync("1", {
+        ...manual(40),
+        controlMode: ControlMode.automatic,
+      });
+      const clock = sinon.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      const getLastState = sinon.stub(mockOutputsRepo, "getLastOutputStateAsync").resolves([]);
+      getLastState.onFirstCall().rejects(new Error("database unavailable"));
+
+      getAllAsyncStub.resolves([{ ...output, pin: "5" }]);
+      await outputList.regenerateAsync();
+      assert.notProperty(outputList.outputs, "1");
+      getAllAsyncStub.onCall(getAllAsyncStub.callCount).rejects(new Error("database unavailable"));
+      for (const delayMs of [1000, 2000]) {
+        clock.tick(delayMs);
+        for (let i = 0; i < 20; i++) {
+          await new Promise((resolve) => setImmediate(resolve));
+        }
+      }
+
+      assert.equal(outputList.outputs["1"]?.value, 40);
+      assert.deepEqual(setDutyCycle.args.at(-1)!.slice(0, 2), [5, 0.4]);
+      assert.equal(clock.countTimers(), 0);
+    });
+
+    it("leaves no listeners behind when an output cannot be created", async function () {
+      const getLastState = sinon.stub(mockOutputsRepo, "getLastOutputStateAsync").resolves([]);
+      getLastState.onFirstCall().rejects(new Error("database unavailable"));
+      getLastState.onSecondCall().rejects(new Error("database unavailable"));
+      const { outputList, client, esp32Connections } = await createListAsync([
+        plugOutput,
+        { ...hosted, id: 3 },
+      ]);
+      await using _outputList = outputList;
+      assert.isEmpty(outputList.outputs);
+
+      await outputList.regenerateAsync();
+      const plug = createPlug("outlet-1");
+      client.emit("plug-new", plug);
+
+      assert.sameMembers(Object.keys(outputList.outputs), ["1", "3"]);
+      assert.equal(plug.listenerCount("power-on"), 1);
+      const countEventCalls = (method: sinon.SinonStub) =>
+        method.args.filter(([name]) => name === "event").length;
+      const { on, off } = esp32Connections;
+      assert.equal(
+        countEventCalls(on as sinon.SinonStub) - countEventCalls(off as sinon.SinonStub),
+        1,
+      );
     });
 
     it("turns off and frees a local output that has a subcontroller", async function () {

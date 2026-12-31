@@ -25,6 +25,8 @@ const BME280_ADDRESSES = ["0x76", "0x77"];
 const ADS1115_ADDRESSES = ["0x48", "0x49", "0x4A", "0x4B"];
 const ADS1115_PINS = ["0", "1", "2", "3"];
 
+type Calibration = Pick<SensorBase, "lowCalibrationPoint" | "highCalibrationPoint">;
+
 class SensorList {
   #eventBus: IEventBus;
   #sensorsRepository: ISensorsRepository;
@@ -34,6 +36,8 @@ class SensorList {
   #logger: winston.Logger;
   #sensorDependencies: SensorDependencies;
   #replacedIds = new Set<number>();
+  /** Edited calibration points by sensor id, for an instance created from a row that was read before the edit. */
+  #editedCalibrations = new Map<number, Calibration>();
   #updates = new UpdateQueue(() => this.#updateSensorsAsync());
   #listenerCleanupFunction: () => void;
 
@@ -219,6 +223,7 @@ class SensorList {
           const sensor = await createSensorAsync(saved, subcontrollers, this.#sensorDependencies);
           if (sensor) {
             this.#sensors[saved.id] = sensor;
+            Object.assign(sensor, this.#editedCalibrations.get(saved.id));
           }
         } catch (err) {
           this.#logger.error("Could not build sensor", { ...sensorLogFields(saved), err });
@@ -355,12 +360,18 @@ class SensorList {
       current?.lowCalibrationPoint != lowCalibrationPoint ||
       current?.highCalibrationPoint != highCalibrationPoint;
     await this.#sensorsRepository.updateAsync(sensor);
-    const running = this.#sensors[sensor.id];
-    if (running && calibrationChanged) {
-      running.lowCalibrationPoint = toNumberOrNull(lowCalibrationPoint);
-      running.highCalibrationPoint = toNumberOrNull(highCalibrationPoint);
+    const calibration: Calibration = {
+      lowCalibrationPoint: toNumberOrNull(lowCalibrationPoint),
+      highCalibrationPoint: toNumberOrNull(highCalibrationPoint),
+    };
+    if (calibrationChanged) {
+      Object.assign(this.#sensors[sensor.id] ?? {}, calibration);
+      this.#editedCalibrations.set(sensor.id, calibration);
     }
     await this.#eventBus.publishAsync(new SensorModifiedEvent({}));
+    if (this.#editedCalibrations.get(sensor.id) === calibration) {
+      this.#editedCalibrations.delete(sensor.id);
+    }
   }
 
   async deleteSensorAsync(sensorId: number): Promise<void> {

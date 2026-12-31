@@ -7,7 +7,6 @@ import type { ISubcontrollersRepository } from "../../database/repositories/subc
 import { IOutputBase, ControlMode } from "@sproot/common/outputs/IOutputBase";
 import { OutputBase, outputLogFields } from "../base/OutputBase";
 import { MultiOutputBase } from "../base/MultiOutputBase";
-import { OutputState } from "../base/OutputState";
 import { SDBOutput } from "@sproot/common/database/SDBOutput";
 import { SDBSubcontroller } from "@sproot/common/database/SDBSubcontroller";
 import { SDBOutputState } from "@sproot/common/database/SDBOutputState";
@@ -18,8 +17,13 @@ import { OutputGroup } from "../OutputGroup";
 import { IEventBus } from "../../eventbus/IEventBus";
 import { Events } from "../../eventbus/events/Events";
 import { OutputModifiedEvent } from "../../eventbus/events/outputs/OutputModifiedEvent";
+import { detachFromTrace } from "../../telemetry/Spans";
 import { settleAllAsync } from "../../utils/settleAll";
 import { UpdateQueue } from "../../utils/UpdateQueue";
+
+/** The first wait before a failed replacement is tried again; each later wait doubles, up to the maximum. */
+const REPLACE_INITIAL_DELAY_MS = 1000;
+const REPLACE_MAX_DELAY_MS = 60000;
 
 class OutputList implements AsyncDisposable {
   #eventBus: IEventBus;
@@ -31,6 +35,10 @@ class OutputList implements AsyncDisposable {
   #outputs: Record<string, OutputBase> = {};
   #logger: winston.Logger;
   #replacedIds = new Set<number>();
+  /** Disposed outputs by id, whose state the new instance has not taken over yet. */
+  #replacedOutputs = new Map<number, OutputBase>();
+  #retryDelayMs = REPLACE_INITIAL_DELAY_MS;
+  #retryTimer: NodeJS.Timeout | undefined;
   #updates = new UpdateQueue(() => this.#updateOutputsAsync());
   maxCacheSize: number;
   initialCacheLookback: number;
@@ -188,6 +196,7 @@ class OutputList implements AsyncDisposable {
   async [Symbol.asyncDispose](): Promise<void> {
     this.#listenerCleanupFunction();
     await this.#updates.closeAsync();
+    clearTimeout(this.#retryTimer);
     this.#logger.debug("Disposing of system OutputList");
     for (const key in this.#outputs) {
       try {
@@ -215,11 +224,12 @@ class OutputList implements AsyncDisposable {
 
     // Removals come first, so that turning an old device off cannot undo what a new output has sent to it.
     try {
-      const replacedStates = await this.#removeOutdatedOutputsAsync(savedOutputs);
+      await this.#removeOutdatedOutputsAsync(savedOutputs);
       await this.#updateCurrentOutputsAsync(savedOutputs, subcontrollers);
-      await this.#createMissingOutputsAsync(savedOutputs, replacedStates);
+      await this.#createMissingOutputsAsync(savedOutputs);
     } finally {
       this.#replacedIds.clear();
+      this.#scheduleRetry();
     }
     // Joining comes after every creation, so that a new group exists before its children join it.
     await this.#joinGroupsAsync();
@@ -230,9 +240,32 @@ class OutputList implements AsyncDisposable {
     });
   }
 
-  /** Removes the outputs that were deleted, and those that need a new instance. Returns the states of the latter by id. */
-  async #removeOutdatedOutputsAsync(savedOutputs: SDBOutput[]): Promise<Map<number, OutputState>> {
-    const replacedStates = new Map<number, OutputState>();
+  /** Requests another update while a replaced output still has no new instance. */
+  #scheduleRetry(): void {
+    clearTimeout(this.#retryTimer);
+    if (this.#replacedOutputs.size === 0) {
+      this.#retryDelayMs = REPLACE_INITIAL_DELAY_MS;
+      return;
+    }
+    this.#retryTimer = detachFromTrace(() =>
+      setTimeout(() => {
+        this.regenerateAsync().catch((err) => {
+          this.#logger.error("Could not retry replacing outputs", { err });
+          this.#scheduleRetry();
+        });
+      }, this.#retryDelayMs),
+    );
+    this.#retryTimer.unref();
+    this.#retryDelayMs = Math.min(this.#retryDelayMs * 2, REPLACE_MAX_DELAY_MS);
+  }
+
+  /** Removes the outputs that were deleted, and those that need a new instance. */
+  async #removeOutdatedOutputsAsync(savedOutputs: SDBOutput[]): Promise<void> {
+    for (const id of this.#replacedOutputs.keys()) {
+      if (!savedOutputs.some((row) => row.id === id)) {
+        this.#replacedOutputs.delete(id);
+      }
+    }
     for (const output of Object.values(this.#outputs)) {
       const saved = savedOutputs.find((row) => row.id === output.id);
       if (!saved) {
@@ -244,17 +277,15 @@ class OutputList implements AsyncDisposable {
         }
       } else if (this.#needsReplacement(output, saved)) {
         this.#logger.info(`Replacing output {model: ${output.model}, id: ${output.id}}`);
-        const state = output.state;
         try {
           this.#replacedIds.add(output.id);
           await this.#releaseOutputAsync(output, saved, savedOutputs);
-          replacedStates.set(output.id, state);
+          this.#replacedOutputs.set(output.id, output);
         } catch (err) {
           this.#logger.error("Could not replace output", { ...output.logFields, err });
         }
       }
     }
-    return replacedStates;
   }
 
   /** Skips an output that still needs replacement, which is one that could not be disposed of. */
@@ -275,10 +306,7 @@ class OutputList implements AsyncDisposable {
     }
   }
 
-  async #createMissingOutputsAsync(
-    savedOutputs: SDBOutput[],
-    replacedStates: Map<number, OutputState>,
-  ): Promise<void> {
+  async #createMissingOutputsAsync(savedOutputs: SDBOutput[]): Promise<void> {
     const missing = savedOutputs.filter((saved) => !this.#outputs[saved.id]);
     await Promise.all(
       missing.map(async (saved) => {
@@ -288,10 +316,17 @@ class OutputList implements AsyncDisposable {
           if (!output) {
             return;
           }
-          this.#outputs[saved.id] = output;
-          const replacedState = replacedStates.get(saved.id);
-          if (replacedState) {
-            await output.takeOverStateAsync(replacedState);
+          const replaced = this.#replacedOutputs.get(saved.id);
+          try {
+            if (replaced) {
+              await output.takeOverStateAsync(replaced);
+            }
+          } finally {
+            this.#outputs[saved.id] = output;
+            this.#replacedOutputs.delete(saved.id);
+            if (replaced) {
+              await output.executeStateAsync(true);
+            }
           }
         } catch (err) {
           this.#logger.error("Could not build output", { ...outputLogFields(saved), err });
@@ -396,7 +431,7 @@ class OutputList implements AsyncDisposable {
     }
 
     if (pwmChanged) {
-      await output.takeOverStateAsync(output.state);
+      await output.reapplyStateAsync();
     }
 
     if (output.parentOutputId != saved.parentOutputId) {

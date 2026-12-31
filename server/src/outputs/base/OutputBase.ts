@@ -61,6 +61,8 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
   #cacheBucketMinutes: number;
   #actionManager: OutputActionManager | null = null;
   #isExecuting = false;
+  #isDisposed = false;
+  #hasAutomationValue = false;
 
   constructor(
     sdbOutput: SDBOutput,
@@ -182,12 +184,10 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
 
   closePowerMinute(): void {}
 
+  /** Stops handling automations and sending values, including those already on their way through this instance. */
   async [Symbol.asyncDispose](): Promise<void> {
-    const actionManager = this.#actionManager;
-    if (actionManager != null) {
-      actionManager[Symbol.dispose]();
-      this.#actionManager = null;
-    }
+    this.#isDisposed = true;
+    this.#actionManager?.[Symbol.dispose]();
   }
 
   /** Loads the output's state and cache, and starts handling its automation actions. */
@@ -225,11 +225,26 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
   /** Called before the output moves to another device, to turn off a device that disposal would leave on. */
   async turnOffBeforeMoveAsync(): Promise<void> {}
 
-  /** Continues with the state of the output that this one replaces, and sends it to the device. */
-  async takeOverStateAsync(state: OutputState): Promise<void> {
-    this.state.updateControlMode(state.controlMode);
-    await this.setStateAsync(state.manual);
-    await this.setStateAsync(state.automatic);
+  /**
+   * Continues with the state and automation timeout of the output that this one replaces, without sending the value
+   * to the device. A value that an automation has already given this output stays, unless that timeout is running.
+   */
+  async takeOverStateAsync(replaced: OutputBase): Promise<void> {
+    this.state.updateControlMode(replaced.state.controlMode);
+    const isTimeoutRunning =
+      replaced.#actionManager != null && this.#actionManager?.continueFrom(replaced.#actionManager);
+    const states = [replaced.state.manual];
+    if (isTimeoutRunning || !this.#hasAutomationValue) {
+      states.push(replaced.state.automatic);
+    }
+    // Both states are set before the first save ends, so a failed save loses neither.
+    await Promise.all(states.map((state) => this.setStateAsync(state)));
+  }
+
+  /** Adjusts both states to the output's PWM setting, and sends the current one to the device again. */
+  async reapplyStateAsync(): Promise<void> {
+    await this.setStateAsync(this.state.manual);
+    await this.setStateAsync(this.state.automatic);
     await this.executeStateAsync(true);
   }
 
@@ -327,11 +342,17 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
     }
   }
 
-  /** Returns false when `executionFnAsync` threw, so the device may not hold the value. */
+  /**
+   * Returns false when `executionFnAsync` threw, so the device may not hold the value. A value that was set in the
+   * meantime is sent afterwards. Does nothing once the output is disposed of.
+   */
   protected async executeStateHelperAsync(
     executionFnAsync: (value: number) => Promise<void>,
     forceExecution: boolean,
   ): Promise<boolean> {
+    if (this.#isDisposed) {
+      return true;
+    }
     if (!forceExecution) {
       if (this.#isExecuting) {
         this.logger.verbose(
@@ -343,13 +364,15 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
         return true;
       }
     }
+    const value = this.value;
+    let isSuccessful: boolean;
     try {
-      const validatedValue = this.#validateAndFixValue(this.value);
+      const validatedValue = this.#validateAndFixValue(value);
       this.#isExecuting = true;
       if (validatedValue === undefined) {
         return true;
       }
-      return await withSpanAsync(
+      isSuccessful = await withSpanAsync(
         OUTPUT_STATE_CHANGE_SPAN,
         { attributes: this.#stateChangeSpanAttributes(validatedValue) },
         async (span) => {
@@ -377,6 +400,13 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
     } finally {
       this.#isExecuting = false;
     }
+    if (this.value === value) {
+      return isSuccessful;
+    }
+    if (isSuccessful) {
+      this.state.updateLastState(value);
+    }
+    return this.executeStateHelperAsync(executionFnAsync, false);
   }
 
   #stateChangeSpanAttributes(value: number): Attributes {
@@ -391,12 +421,19 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
     };
   }
 
-  /** Stores the automatic state, and executes it when the output is under automatic control. */
+  /**
+   * Stores the automatic state, and executes it when the output is under automatic control. Without a new value, it
+   * only sends the current one again if the device may not hold it.
+   */
   async #actionFunctionWrapperAsync(actionValue: number | undefined): Promise<boolean> {
     if (actionValue === undefined) {
+      if (this.controlMode === ControlMode.automatic && this.state.lastValue === null) {
+        await this.executeStateAsync();
+      }
       return false; // No action to take (output in timeout or precedence conflict)
     }
 
+    this.#hasAutomationValue = true;
     await this.setStateAsync({
       value: actionValue ?? 0,
       controlMode: ControlMode.automatic,

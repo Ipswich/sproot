@@ -863,6 +863,39 @@ describe("ESP32_PCA9685.ts tests", function () {
       }
     });
 
+    it("turns an inverted output off on dispose", async function () {
+      const { requestStub, output } = await setupAsync({ isInvertedPwm: true });
+
+      await output[Symbol.asyncDispose]();
+
+      assert.deepEqual(writes(requestStub), [
+        [1, "pca9685Write", { address: "0x40", pin: 4, value: 100 }],
+      ]);
+    });
+
+    it("sends no value after dispose when a resync was waiting for its failsafe reply", async function () {
+      const { esp32Connections, requestStub, output } = await setupAsync();
+      let finishFailsafe!: () => void;
+      requestStub
+        .withArgs(1, "pca9685Failsafe")
+        .onFirstCall()
+        .returns(
+          new Promise((resolve) => {
+            finishFailsafe = () => resolve({});
+          }),
+        );
+      esp32Connections.emit("established", 1);
+      await flush();
+
+      await output[Symbol.asyncDispose]();
+      finishFailsafe();
+      await flush();
+
+      assert.deepEqual(writes(requestStub), [
+        [1, "pca9685Write", { address: "0x40", pin: 4, value: 0 }],
+      ]);
+    });
+
     it("does not resync an output with an invalid pin", async function () {
       const { esp32Connections, requestStub, logger } = await setupAsync({ pin: "16" });
 

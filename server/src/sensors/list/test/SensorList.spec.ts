@@ -10,7 +10,7 @@ import * as sinon from "sinon";
 import winston from "winston";
 import { ESP32ConnectionRegistry } from "../../../esp32/ESP32ConnectionRegistry";
 import { ESP32_DS18B20 } from "../../ESP32_DS18B20";
-import { ESP32_ADS1115 } from "../../ESP32_ADS1115";
+import { ESP32_ADS1115, ESP32_Ads1115Device } from "../../ESP32_ADS1115";
 import { Ads1115Device } from "../../ADS1115";
 import { BME280 } from "../../BME280";
 import { MemoryEventBus } from "../../../eventbus/MemoryEventBus";
@@ -328,6 +328,61 @@ describe("SensorList.ts tests", function () {
 
       assert.deepEqual(updateCalibration.args, [[1, 12000, 24000]]);
     });
+
+    it("applies calibration points saved while the sensor is being replaced", async function () {
+      const { sensorList, getAllAsyncStub } = await createListAsync([sensor]);
+      await using _sensorList = sensorList;
+      const moved = { ...sensor, pin: "2" };
+      const edited = { ...moved, lowCalibrationPoint: 12000, highCalibrationPoint: 23000 };
+      let finishCache!: () => void;
+      sinon.stub(mockSensorsRepo, "getBucketedSensorReadingsAsync").returns(
+        new Promise((resolve) => {
+          finishCache = () => resolve([]);
+        }),
+      );
+
+      getAllAsyncStub.resolves([moved]);
+      const update = sensorList.regenerateAsync();
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.isUndefined(sensorList.sensors["1"]);
+      getAllAsyncStub.resolves([edited]);
+      const edit = sensorList.updateSensorAsync(edited);
+      await new Promise((resolve) => setImmediate(resolve));
+      finishCache();
+      await Promise.all([update, edit]);
+
+      assert.equal(sensorList.sensors["1"]!.lowCalibrationPoint, 12000);
+      assert.equal(sensorList.sensors["1"]!.highCalibrationPoint, 23000);
+    });
+
+    for (const model of [
+      Models.CAPACITIVE_MOISTURE_SENSOR,
+      Models.ESP32_CAPACITIVE_MOISTURE_SENSOR,
+    ] as const) {
+      it(`saves no calibration from a reading that ends after the ${model} was replaced`, async function () {
+        sinon
+          .stub(mockSubcontrollersRepo, "getAllAsync")
+          .resolves([{ id: 7, name: "shed", hostName: "shed.local" } as SDBSubcontroller]);
+        const probe = { ...sensor, model, subcontrollerId: 7 };
+        const { sensorList, getAllAsyncStub } = await createListAsync([probe]);
+        await using _sensorList = sensorList;
+        const updateCalibration = sinon.spy(mockSensorsRepo, "updateSensorCalibrationAsync");
+        let finishReading!: () => void;
+        const reading = new Promise<number>((resolve) => {
+          finishReading = () => resolve(24000);
+        });
+        sinon.stub(Ads1115Device, "getRawReadingAsync").returns(reading);
+        sinon.stub(ESP32_Ads1115Device, "getReadingFromDeviceAsync").returns(reading);
+        const oldReading = sensorList.sensors["1"]!.takeReadingAsync();
+
+        getAllAsyncStub.resolves([{ ...probe, pin: "2" }]);
+        await sensorList.regenerateAsync();
+        finishReading();
+        await oldReading;
+
+        assert.isTrue(updateCalibration.notCalled);
+      });
+    }
 
     it("keeps a recalibration made while an update is running", async function () {
       const { sensorList } = await createListAsync([sensor]);

@@ -214,7 +214,14 @@ class ESP32_PCA9685Output extends OutputBase {
       cacheBucketMinutes,
       logger,
     );
-    await esp32PCA9685Output.initializeAsync();
+    try {
+      await esp32PCA9685Output.initializeAsync();
+    } catch (error) {
+      // Its listeners would keep driving the device. Nothing was sent to it, so disposal must not turn it off.
+      esp32PCA9685Output.isDeviceShared = true;
+      await esp32PCA9685Output[Symbol.asyncDispose]();
+      throw error;
+    }
     if (esp32PCA9685Output.#isConnected()) {
       void esp32PCA9685Output.resyncAsync();
     }
@@ -317,7 +324,7 @@ class ESP32_PCA9685Output extends OutputBase {
       return;
     }
     try {
-      await this.#setPCA9685ValueAsync(0);
+      await this.#setPCA9685ValueAsync(this.isInvertedPwm ? 100 : 0);
       await this.#sendFailsafeAsync(null);
     } catch (error) {
       this.logger.warn("Failed to turn off PCA9685 output", {

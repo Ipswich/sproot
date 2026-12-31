@@ -49,6 +49,7 @@ export abstract class SensorBase implements ISensorBase, AsyncDisposable {
   #initialCacheLookback: number;
   #cacheBucketMinutes: number;
   #isTakingReading = false;
+  #isDisposed = false;
   #lastStoredReadingTime: Date | null = null;
 
   constructor(
@@ -127,6 +128,11 @@ export abstract class SensorBase implements ISensorBase, AsyncDisposable {
       });
     }
     return this;
+  }
+
+  /** A reading that finishes after disposal must not change what is saved for the sensor. */
+  protected get isDisposed(): boolean {
+    return this.#isDisposed;
   }
 
   get logFields(): Record<string, string | number> {
@@ -230,6 +236,7 @@ export abstract class SensorBase implements ISensorBase, AsyncDisposable {
   };
 
   [Symbol.asyncDispose](): Promise<void> {
+    this.#isDisposed = true;
     if (this.#updateInterval) {
       clearInterval(this.#updateInterval);
     }

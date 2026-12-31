@@ -58,6 +58,9 @@ export class CapacitiveMoistureSensor extends SensorBase {
         Number(this.address),
         CapacitiveMoistureSensor.GAIN,
       );
+      if (this.isDisposed) {
+        return;
+      }
       await this.#recalibrateAsync(rawReading);
 
       const normalizedReading = this.#normalizeRawReading(rawReading);
