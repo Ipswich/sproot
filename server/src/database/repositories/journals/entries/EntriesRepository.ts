@@ -48,38 +48,47 @@ export class EntriesRepository extends BaseKnexRepository implements IEntriesRep
     text: string,
     createdAt?: string | null,
   ): Promise<number> {
-    const journalEntryId = await this.insertAndGetIdAsync("journal_entries", {
-      journal_id: journalId,
-      title: name,
-      content: text,
-      createdAt: createdAt ?? toDbDate(),
-      editedAt: createdAt ?? toDbDate(),
+    return this.connection.transaction(async (transaction) => {
+      const [entry] = await transaction("journal_entries")
+        .insert({
+          journal_id: journalId,
+          title: name,
+          content: text,
+          createdAt: createdAt ?? toDbDate(),
+          editedAt: createdAt ?? toDbDate(),
+        })
+        .returning<{ id: number }[]>("id");
+      await this.#markJournalEditedAsync(transaction, journalId);
+      return entry!.id;
     });
-    await this.connection("journals").where("id", journalId).update({ editedAt: toDbDate() });
-    return journalEntryId;
   }
 
   async updateEntryAsync(entry: SDBJournalEntry): Promise<void> {
-    await Promise.all([
-      this.connection("journal_entries").where("id", entry.id).update({
+    await this.connection.transaction(async (transaction) => {
+      await transaction("journal_entries").where("id", entry.id).update({
         journal_id: entry.journalId,
         title: entry.title,
         content: entry.content,
         editedAt: toDbDate(),
-      }),
-      this.connection("journals").where("id", entry.journalId).update({ editedAt: toDbDate() }),
-    ]);
+      });
+      await this.#markJournalEditedAsync(transaction, entry.journalId);
+    });
   }
 
   async deleteEntryAsync(id: number): Promise<void> {
-    const entry = await this.connection("journal_entries")
-      .where("id", id)
-      .select("journal_id as journalId")
-      .first();
-    await Promise.all([
-      this.connection("journal_entries").where("id", id).delete(),
-      this.connection("journals").where("id", entry?.journalId).update({ editedAt: toDbDate() }),
-    ]);
+    await this.connection.transaction(async (transaction) => {
+      const [deleted] = await transaction("journal_entries")
+        .where("id", id)
+        .delete()
+        .returning<{ journal_id: number }[]>("journal_id");
+      if (deleted) {
+        await this.#markJournalEditedAsync(transaction, deleted.journal_id);
+      }
+    });
+  }
+
+  async #markJournalEditedAsync(transaction: Knex.Transaction, journalId: number): Promise<void> {
+    await transaction("journals").where("id", journalId).update({ editedAt: toDbDate() });
   }
 
   private mapJournalEntry(entry: SDBJournalEntry): SDBJournalEntry {
