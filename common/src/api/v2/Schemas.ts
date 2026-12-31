@@ -2324,10 +2324,12 @@ export type CameraSettingsCreate = {
     timelapseEnabled: boolean;
     /**
      * @minimum 0
+     * @maximum 2147483647
      */
     imageRetentionDays: number;
     /**
      * @minimum 0
+     * @maximum 2147483647
      */
     imageRetentionSize: number;
     /**
@@ -2337,7 +2339,7 @@ export type CameraSettingsCreate = {
     /**
      * HH:MM or a solar/lunar time point.
      */
-    timelapseStartTime?: string | null;
+    timelapseStartTime?: TimePoint | NullValue;
     /**
      * Offset from a solar/lunar timelapseStartTime.
      */
@@ -2345,7 +2347,7 @@ export type CameraSettingsCreate = {
     /**
      * HH:MM or a solar/lunar time point.
      */
-    timelapseEndTime?: string | null;
+    timelapseEndTime?: TimePoint | NullValue;
     /**
      * Offset from a solar/lunar timelapseEndTime.
      */
@@ -2385,10 +2387,12 @@ export type CameraSettingsUpdate = {
     timelapseEnabled: boolean;
     /**
      * @minimum 0
+     * @maximum 2147483647
      */
     imageRetentionDays: number;
     /**
      * @minimum 0
+     * @maximum 2147483647
      */
     imageRetentionSize: number;
     /**
@@ -2398,7 +2402,7 @@ export type CameraSettingsUpdate = {
     /**
      * HH:MM or a solar/lunar time point.
      */
-    timelapseStartTime?: string | null;
+    timelapseStartTime?: TimePoint | NullValue;
     /**
      * Offset from a solar/lunar timelapseStartTime.
      */
@@ -2406,7 +2410,7 @@ export type CameraSettingsUpdate = {
     /**
      * HH:MM or a solar/lunar time point.
      */
-    timelapseEndTime?: string | null;
+    timelapseEndTime?: TimePoint | NullValue;
     /**
      * Offset from a solar/lunar timelapseEndTime.
      */

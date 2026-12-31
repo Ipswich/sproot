@@ -2,18 +2,18 @@ import { Request, Response } from "express";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
 import { CameraManager } from "../../../../camera/CameraManager";
 import { ErrorResponse, SuccessResponse } from "@sproot/common/api/v2/Responses";
-import { CameraSettings } from "@sproot/common/api/v2/Schemas";
+import {
+  CameraSettings,
+  CameraSettingsCreate,
+  CameraSettingsUpdate,
+} from "@sproot/common/api/v2/Schemas";
 import { SDBCameraSettings } from "@sproot/common/database/SDBCameraSettings";
 import { isDynamicTimePoint } from "@sproot/common/automation/TimeConditionTimePoints";
-import {
-  CAMERA_LATEST_IMAGE_REFRESH_INTERVAL_SECONDS_MAX,
-  CAMERA_LATEST_IMAGE_REFRESH_INTERVAL_SECONDS_MIN,
-} from "@sproot/common/utility/Constants";
 import { SettingsService } from "../../../../settings/SettingsService";
 import { SETTINGS } from "../../../../database/settings/SettingsSchema";
+import { isHttpUrl } from "../isHttpUrl";
 import { toCameraSettingsResponse } from "../toCameraSettingsResponse";
 
-type CameraSettingsInput = Omit<SDBCameraSettings, "id">;
 const OPTIONAL_SETTINGS = {
   captureUrl: "",
   streamUrl: "",
@@ -23,55 +23,18 @@ const OPTIONAL_SETTINGS = {
   timelapseStartOffsetSeconds: null,
   timelapseEndTime: null,
   timelapseEndOffsetSeconds: null,
-} satisfies Partial<CameraSettingsInput>;
-const TIME_REGEX = /^\d{2}:\d{2}$/;
+} satisfies Partial<SDBCameraSettings>;
 
-function getCameraId(request: Request): number | null {
-  const rawCameraId = request.params["cameraId"];
-  const cameraId = Array.isArray(rawCameraId) ? rawCameraId[0] : rawCameraId;
-  const parsed = Number.parseInt(cameraId ?? "", 10);
-  if (!Number.isInteger(parsed) || parsed < 1) {
-    return null;
-  }
-
-  return parsed;
+function isConfigured(url: string | undefined): url is string {
+  return url !== undefined && url.trim() !== "";
 }
 
-function isValidUrl(value: unknown): value is string {
-  if (typeof value !== "string" || value.trim() === "") {
-    return false;
-  }
-
-  try {
-    const parsed = new URL(value);
-    return parsed.protocol === "http:" || parsed.protocol === "https:";
-  } catch {
-    return false;
-  }
-}
-
-function isConfiguredUrl(value: unknown): value is string {
-  return typeof value === "string" && value.trim() !== "";
-}
-
-function isValidTimeExpression(value: unknown): value is string {
-  return typeof value === "string" && (TIME_REGEX.test(value) || isDynamicTimePoint(value));
-}
-
-function isValidOffsetSeconds(value: unknown): value is number | null {
-  return value == null || (typeof value === "number" && Number.isInteger(value));
-}
-
-async function validateDynamicTimeDependenciesAsync(
+async function findMissingLocationAsync(
   settingsService: SettingsService,
-  newSettings: Partial<CameraSettingsInput>,
-  missingOrInvalidFields: string[],
-) {
-  const usesDynamicPoint = [newSettings.timelapseStartTime, newSettings.timelapseEndTime].some(
-    (value): value is string => typeof value === "string" && isDynamicTimePoint(value),
-  );
-  if (!usesDynamicPoint) {
-    return;
+  { timelapseStartTime, timelapseEndTime }: CameraSettingsUpdate,
+): Promise<string[]> {
+  if (![timelapseStartTime, timelapseEndTime].some((time) => time && isDynamicTimePoint(time))) {
+    return [];
   }
 
   const settings = await settingsService.getManyAsync([
@@ -79,140 +42,62 @@ async function validateDynamicTimeDependenciesAsync(
     SETTINGS.system.longitude,
   ]);
 
+  const problems: string[] = [];
   if (typeof settings[SETTINGS.system.latitude] !== "string") {
-    missingOrInvalidFields.push(
-      "Dynamic solar/lunar time points require system.latitude to be configured.",
-    );
+    problems.push("Dynamic solar/lunar time points require system.latitude to be configured.");
   }
   if (typeof settings[SETTINGS.system.longitude] !== "string") {
-    missingOrInvalidFields.push(
-      "Dynamic solar/lunar time points require system.longitude to be configured.",
-    );
+    problems.push("Dynamic solar/lunar time points require system.longitude to be configured.");
   }
+  return problems;
 }
 
-async function validateCameraSettingsInput(
-  settingsService: SettingsService,
-  newSettings: Partial<CameraSettingsInput>,
-) {
-  const missingOrInvalidFields: string[] = [];
-  const hasCaptureUrl = isConfiguredUrl(newSettings.captureUrl);
-  const hasStreamUrl = isConfiguredUrl(newSettings.streamUrl);
-  const hasHealthUrl = isConfiguredUrl(newSettings.healthUrl);
+function findUrlProblems(settings: CameraSettingsUpdate): string[] {
+  const problems = (["captureUrl", "streamUrl", "healthUrl"] as const)
+    .filter((key) => isConfigured(settings[key]) && !isHttpUrl(settings[key]))
+    .map((key) => `${key} must be a valid http or https URL`);
+  if (!isConfigured(settings.captureUrl) && !isConfigured(settings.streamUrl)) {
+    problems.push("At least one of captureUrl or streamUrl must be configured");
+  }
+  return problems;
+}
 
-  if (typeof newSettings.enabled !== "boolean") {
-    missingOrInvalidFields.push("enabled must be a boolean");
+function findTimelapseProblems(settings: CameraSettingsUpdate): string[] {
+  const problems: string[] = [];
+  if (settings.timelapseEnabled && settings.timelapseInterval == null) {
+    problems.push("timelapseInterval is required when timelapseEnabled is true");
   }
-  if (
-    typeof newSettings.name !== "string" ||
-    newSettings.name.length < 1 ||
-    newSettings.name.length > 64
-  ) {
-    missingOrInvalidFields.push("name must be a string between 1 and 64 characters");
+  if (settings.timelapseEnabled && !isConfigured(settings.captureUrl)) {
+    problems.push("captureUrl is required when timelapseEnabled is true");
   }
-  if (hasCaptureUrl && !isValidUrl(newSettings.captureUrl)) {
-    missingOrInvalidFields.push("captureUrl must be a valid http or https URL");
-  }
-  if (hasStreamUrl && !isValidUrl(newSettings.streamUrl)) {
-    missingOrInvalidFields.push("streamUrl must be a valid http or https URL");
-  }
-  if (hasHealthUrl && !isValidUrl(newSettings.healthUrl)) {
-    missingOrInvalidFields.push("healthUrl must be a valid http or https URL");
-  }
-  if (
-    typeof newSettings.latestImageRefreshIntervalSeconds !== "number" ||
-    newSettings.latestImageRefreshIntervalSeconds <
-      CAMERA_LATEST_IMAGE_REFRESH_INTERVAL_SECONDS_MIN ||
-    newSettings.latestImageRefreshIntervalSeconds > CAMERA_LATEST_IMAGE_REFRESH_INTERVAL_SECONDS_MAX
-  ) {
-    missingOrInvalidFields.push(
-      `latestImageRefreshIntervalSeconds must be a number between ${CAMERA_LATEST_IMAGE_REFRESH_INTERVAL_SECONDS_MIN} and ${CAMERA_LATEST_IMAGE_REFRESH_INTERVAL_SECONDS_MAX}`,
-    );
-  }
-  if (!hasCaptureUrl && !hasStreamUrl) {
-    missingOrInvalidFields.push("At least one of captureUrl or streamUrl must be configured");
-  }
-  if (typeof newSettings.timelapseEnabled !== "boolean") {
-    missingOrInvalidFields.push("timelapseEnabled must be a boolean");
-  }
-  if (typeof newSettings.imageRetentionDays !== "number" || newSettings.imageRetentionDays < 0) {
-    missingOrInvalidFields.push("imageRetentionDays must be a non-negative number");
-  }
-  if (typeof newSettings.imageRetentionSize !== "number" || newSettings.imageRetentionSize < 0) {
-    missingOrInvalidFields.push("imageRetentionSize must be a non-negative number");
-  }
-  if (
-    newSettings.timelapseInterval !== null &&
-    newSettings.timelapseInterval !== undefined &&
-    (typeof newSettings.timelapseInterval !== "number" ||
-      newSettings.timelapseInterval < 1 ||
-      newSettings.timelapseInterval > 1440)
-  ) {
-    missingOrInvalidFields.push("timelapseInterval must be a number between 1 and 1440, or null");
-  }
-  if (newSettings.timelapseEnabled && newSettings.timelapseInterval == null) {
-    missingOrInvalidFields.push("timelapseInterval is required when timelapseEnabled is true");
-  }
-  if (newSettings.timelapseEnabled && !hasCaptureUrl) {
-    missingOrInvalidFields.push("captureUrl is required when timelapseEnabled is true");
-  }
-  if (
-    newSettings.timelapseStartTime !== null &&
-    newSettings.timelapseStartTime !== undefined &&
-    !isValidTimeExpression(newSettings.timelapseStartTime)
-  ) {
-    missingOrInvalidFields.push(
-      "timelapseStartTime must be a string in HH:MM format or a supported solar/lunar point, or null",
-    );
-  }
-  if (
-    newSettings.timelapseEndTime !== null &&
-    newSettings.timelapseEndTime !== undefined &&
-    !isValidTimeExpression(newSettings.timelapseEndTime)
-  ) {
-    missingOrInvalidFields.push(
-      "timelapseEndTime must be a string in HH:MM format or a supported solar/lunar point, or null",
-    );
-  }
-  if ((newSettings.timelapseStartTime === null) !== (newSettings.timelapseEndTime === null)) {
-    missingOrInvalidFields.push(
+  if ((settings.timelapseStartTime === null) !== (settings.timelapseEndTime === null)) {
+    problems.push(
       "Both timelapseStartTime and timelapseEndTime must be provided or both must be null",
     );
   }
-  if (!isValidOffsetSeconds(newSettings.timelapseStartOffsetSeconds)) {
-    missingOrInvalidFields.push(
-      "timelapseStartOffsetSeconds must be a whole number of seconds or null",
-    );
-  }
-  if (!isValidOffsetSeconds(newSettings.timelapseEndOffsetSeconds)) {
-    missingOrInvalidFields.push(
-      "timelapseEndOffsetSeconds must be a whole number of seconds or null",
-    );
-  }
-  if (newSettings.timelapseStartOffsetSeconds != null) {
-    if (newSettings.timelapseStartTime == null) {
-      missingOrInvalidFields.push(
-        "timelapseStartOffsetSeconds requires timelapseStartTime to be set",
-      );
-    } else if (!isDynamicTimePoint(newSettings.timelapseStartTime)) {
-      missingOrInvalidFields.push(
-        "timelapseStartOffsetSeconds is only supported for solar/lunar time points",
-      );
+  for (const point of ["timelapseStart", "timelapseEnd"] as const) {
+    const time = settings[`${point}Time`];
+    if (settings[`${point}OffsetSeconds`] == null) {
+      continue;
+    }
+    if (time == null) {
+      problems.push(`${point}OffsetSeconds requires ${point}Time to be set`);
+    } else if (!isDynamicTimePoint(time)) {
+      problems.push(`${point}OffsetSeconds is only supported for solar/lunar time points`);
     }
   }
-  if (newSettings.timelapseEndOffsetSeconds != null) {
-    if (newSettings.timelapseEndTime == null) {
-      missingOrInvalidFields.push("timelapseEndOffsetSeconds requires timelapseEndTime to be set");
-    } else if (!isDynamicTimePoint(newSettings.timelapseEndTime)) {
-      missingOrInvalidFields.push(
-        "timelapseEndOffsetSeconds is only supported for solar/lunar time points",
-      );
-    }
-  }
+  return problems;
+}
 
-  await validateDynamicTimeDependenciesAsync(settingsService, newSettings, missingOrInvalidFields);
-
-  return missingOrInvalidFields;
+async function findProblemsAsync(
+  settingsService: SettingsService,
+  settings: CameraSettingsUpdate,
+): Promise<string[]> {
+  return [
+    ...findUrlProblems(settings),
+    ...findTimelapseProblems(settings),
+    ...(await findMissingLocationAsync(settingsService, settings)),
+  ];
 }
 
 export async function listCameraSettingsAsync(
@@ -234,18 +119,7 @@ export async function getCameraSettingsAsync(
   request: Request,
   response: Response,
 ): Promise<SuccessResponse<CameraSettings> | ErrorResponse> {
-  const cameraId = getCameraId(request);
-  if (cameraId === null) {
-    return {
-      statusCode: 400,
-      error: {
-        name: "Bad Request",
-        url: request.originalUrl,
-        details: ["cameraId must be a positive integer"],
-      },
-      ...response.locals["defaultProperties"],
-    };
-  }
+  const cameraId = Number(request.params["cameraId"]);
 
   const cameraManager = request.app.get(DI_KEYS.CameraManager) as CameraManager;
   const settings = await cameraManager.getCameraSettingsAsync(cameraId);
@@ -274,16 +148,16 @@ export async function createCameraSettingsAsync(
   request: Request,
   response: Response,
 ): Promise<SuccessResponse<CameraSettings> | ErrorResponse> {
-  const newSettings = request.body as Partial<CameraSettingsInput>;
+  const newSettings: CameraSettingsCreate = request.body;
   const settingsService = request.app.get(DI_KEYS.SettingsService) as SettingsService;
-  const missingOrInvalidFields = await validateCameraSettingsInput(settingsService, newSettings);
-  if (missingOrInvalidFields.length > 0) {
+  const problems = await findProblemsAsync(settingsService, newSettings);
+  if (problems.length > 0) {
     return {
       statusCode: 400,
       error: {
         name: "Bad Request",
         url: request.originalUrl,
-        details: missingOrInvalidFields,
+        details: problems,
       },
       ...response.locals["defaultProperties"],
     };
@@ -293,7 +167,7 @@ export async function createCameraSettingsAsync(
     const cameraManager = request.app.get(DI_KEYS.CameraManager) as CameraManager;
     const createdSettings = await cameraManager.addCameraSettingsAsync({
       ...OPTIONAL_SETTINGS,
-      ...(newSettings as CameraSettingsInput),
+      ...newSettings,
     });
     return {
       statusCode: 201,
@@ -319,29 +193,18 @@ export async function updateCameraSettingsAsync(
   request: Request,
   response: Response,
 ): Promise<SuccessResponse<CameraSettings> | ErrorResponse> {
-  const cameraId = getCameraId(request);
-  if (cameraId === null) {
-    return {
-      statusCode: 400,
-      error: {
-        name: "Bad Request",
-        url: request.originalUrl,
-        details: ["cameraId must be a positive integer"],
-      },
-      ...response.locals["defaultProperties"],
-    };
-  }
+  const cameraId = Number(request.params["cameraId"]);
 
-  const newSettings = request.body as Partial<CameraSettingsInput>;
+  const newSettings: CameraSettingsUpdate = request.body;
   const settingsService = request.app.get(DI_KEYS.SettingsService) as SettingsService;
-  const missingOrInvalidFields = await validateCameraSettingsInput(settingsService, newSettings);
-  if (missingOrInvalidFields.length > 0) {
+  const problems = await findProblemsAsync(settingsService, newSettings);
+  if (problems.length > 0) {
     return {
       statusCode: 400,
       error: {
         name: "Bad Request",
         url: request.originalUrl,
-        details: missingOrInvalidFields,
+        details: problems,
       },
       ...response.locals["defaultProperties"],
     };
@@ -389,18 +252,7 @@ export async function deleteCameraSettingsAsync(
   request: Request,
   response: Response,
 ): Promise<SuccessResponse<string> | ErrorResponse> {
-  const cameraId = getCameraId(request);
-  if (cameraId === null) {
-    return {
-      statusCode: 400,
-      error: {
-        name: "Bad Request",
-        url: request.originalUrl,
-        details: ["cameraId must be a positive integer"],
-      },
-      ...response.locals["defaultProperties"],
-    };
-  }
+  const cameraId = Number(request.params["cameraId"]);
 
   const cameraManager = request.app.get(DI_KEYS.CameraManager) as CameraManager;
   const deleted = await cameraManager.deleteCameraSettingsAsync(cameraId);

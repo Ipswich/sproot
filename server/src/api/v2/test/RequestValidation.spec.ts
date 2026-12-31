@@ -248,6 +248,96 @@ describe("RequestValidation", () => {
     });
   });
 
+  it("reports the missing and invalid settings of a new and an updated camera", async () => {
+    for (const [method, path] of [
+      ["post", "/camera"],
+      ["patch", "/camera/1/settings"],
+    ] as const) {
+      await assertRejected(method, path, {}, [
+        "Missing required field: enabled",
+        "Missing required field: name",
+        "Missing required field: latestImageRefreshIntervalSeconds",
+        "Missing required field: timelapseEnabled",
+        "Missing required field: imageRetentionDays",
+        "Missing required field: imageRetentionSize",
+      ]);
+      await assertRejected(
+        method,
+        path,
+        {
+          enabled: "yes",
+          name: "",
+          captureUrl: null,
+          latestImageRefreshIntervalSeconds: 61,
+          timelapseEnabled: true,
+          imageRetentionDays: -1,
+          imageRetentionSize: 2147483648,
+          timelapseInterval: 1441,
+          timelapseStartOffsetSeconds: 1.5,
+        },
+        [
+          "enabled must be true or false",
+          "name must not be empty",
+          "captureUrl must be text",
+          "latestImageRefreshIntervalSeconds must be at most 60",
+          "imageRetentionDays must be at least 0",
+          "imageRetentionSize must be at most 2147483647",
+          "timelapseInterval must be at most 1440",
+          "timelapseStartOffsetSeconds must be a whole number",
+        ],
+      );
+    }
+  });
+
+  it("accepts a clock time, an event or none for a timelapse, and refuses other times", async () => {
+    const settings = {
+      enabled: true,
+      name: "Camera",
+      latestImageRefreshIntervalSeconds: 60,
+      timelapseEnabled: false,
+      imageRetentionDays: 1,
+      imageRetentionSize: 1,
+    };
+    for (const [time, status] of [
+      ["08:00", 200],
+      ["sunrise", 200],
+      [null, 200],
+      ["", 400],
+      ["8:00", 400],
+      ["25:00", 400],
+      ["noon", 400],
+    ] as const) {
+      for (const field of ["timelapseStartTime", "timelapseEndTime"]) {
+        await request(app)
+          .patch("/api/v2/camera/1/settings")
+          .send({ ...settings, [field]: time })
+          .expect(status);
+      }
+    }
+  });
+
+  it("reports an invalid camera, date or test URL", async () => {
+    for (const range of ["archive", "video"]) {
+      await assertRejected("get", `/camera/zero/timelapse/${range}?from=yesterday&to=`, {}, [
+        "from is not in the expected format",
+        "to is not in the expected format",
+        "cameraId must be a whole number",
+      ]);
+    }
+    for (const day of ["today", "..%2F..%2Flatest", "2026-03-01%0A"]) {
+      await assertRejected("get", `/camera/1/timelapse/days/${day}/video`, {}, [
+        "day is not in the expected format",
+      ]);
+    }
+    await assertRejected("get", "/camera/1/latest-image?captureNew=now", {}, [
+      "captureNew must be true or false",
+    ]);
+    await assertRejected("get", "/camera/test/health", {}, ["Missing required field: healthUrl"]);
+    await assertRejected("get", "/camera/test/health?healthUrl=camera", {}, [
+      "healthUrl is not in the expected format",
+    ]);
+  });
+
   it("reports values too long for their column", () =>
     assertRejected("post", "/automations", { name: "a".repeat(33), operator: "and" }, [
       "name must be at most 32 characters",
