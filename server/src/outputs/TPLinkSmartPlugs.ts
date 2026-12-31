@@ -12,16 +12,26 @@ import { ControlMode, OutputPower, OutputPowerValues } from "@sproot/common/outp
 import { EventEmitter } from "events";
 import { toDbDate } from "../utils/dateUtils";
 import { IEventBus } from "../eventbus/IEventBus";
+import { settleAllAsync } from "../utils/settleAll";
+import { NoAnswerError, TPLinkConnections } from "./TPLinkConnection";
+import { MeteredPlug, TPLinkMeterRounds } from "./TPLinkMeterRounds";
 
-/** A power change waits for a read in progress on the same outlet, so this also limits that wait. */
+/** A power change waits for a read in progress on the same device, so this also limits that wait. */
 const POWER_READ_TIMEOUT_MS = 800;
 const POWER_CHANGE_TIMEOUT_MS = 800;
 const POWER_CHANGE_ATTEMPTS = 3;
+
+/** What an output stores as its pin: the outlet's id, or the device's when it has a single outlet. */
+function outletIdOf(plug: Plug): string {
+  return plug.childId ?? plug.deviceId;
+}
 
 class TPLinkSmartPlugs extends MultiOutputBase<string[]> {
   readonly plugRegistry = new PlugRegistry();
   readonly initializingPlugs: Record<string, string[]> = {};
   #client: Client;
+  #connections: TPLinkConnections;
+  #meterRounds = new Map<string, TPLinkMeterRounds>();
   #discoveryTarget: string;
 
   constructor(
@@ -48,29 +58,18 @@ class TPLinkSmartPlugs extends MultiOutputBase<string[]> {
       logger,
     );
     this.#discoveryTarget = discoveryTarget;
-    this.#client = new Client({
-      defaultSendOptions: {
-        timeout: connectionTimeout,
-        transport: "tcp",
-        useSharedSocket: true,
-        sharedSocketTimeout: connectionTimeout,
-      },
-    });
+    this.#connections = new TPLinkConnections(connectionTimeout);
+    this.#client = new Client();
 
     this.#client.on("plug-new", (plug: Plug) => {
-      if (plug.childId != undefined) {
-        this.plugRegistry.register(plug);
-      }
+      this.#connections.route(plug);
+      this.plugRegistry.register(plug);
     });
     this.#client.on("plug-online", (plug: Plug) => {
-      if (plug.childId != undefined) {
-        this.plugRegistry.register(plug);
-      }
+      this.plugRegistry.register(plug);
     });
-    this.#client.on("plug-offline", async (plug: Plug) => {
-      if (plug.childId != undefined) {
-        this.plugRegistry.unregister(plug.childId);
-      }
+    this.#client.on("plug-offline", (plug: Plug) => {
+      this.plugRegistry.unregister(outletIdOf(plug));
     });
 
     this.#client.on("error", (error: unknown) => {
@@ -90,9 +89,7 @@ class TPLinkSmartPlugs extends MultiOutputBase<string[]> {
     let plugs = this.plugRegistry.getAll();
 
     if (host != undefined) {
-      plugs = plugs.filter((plug) => plug.host == host && plug.childId !== undefined);
-    } else {
-      plugs = plugs.filter((plug) => plug.childId !== undefined);
+      plugs = plugs.filter((plug) => plug.host == host);
     }
 
     if (filterUsed) {
@@ -100,7 +97,7 @@ class TPLinkSmartPlugs extends MultiOutputBase<string[]> {
         const usedForHost = Array.isArray(this.usedPins[plug.host])
           ? (this.usedPins[plug.host] as string[])
           : [];
-        return !usedForHost.includes(plug.childId!);
+        return !usedForHost.includes(outletIdOf(plug));
       });
     }
 
@@ -109,7 +106,7 @@ class TPLinkSmartPlugs extends MultiOutputBase<string[]> {
       address: plug.host,
       pins: null,
       subcontrollerId: null,
-      externalId: plug.childId!,
+      externalId: outletIdOf(plug),
     }));
   }
 
@@ -132,6 +129,7 @@ class TPLinkSmartPlugs extends MultiOutputBase<string[]> {
 
       this.outputs[output.id] = await TPLinkPlug.createInstanceAsync(
         this.plugRegistry,
+        this.#connections,
         output,
         this.eventBus,
         this.outputsRepository,
@@ -166,6 +164,31 @@ class TPLinkSmartPlugs extends MultiOutputBase<string[]> {
     ((this.usedPins[address] ??= []) as string[]).push(output.pin);
   }
 
+  /** Reads each device's meters in turn, and different devices at the same time. */
+  override async updatePowerAsync(): Promise<void> {
+    const plugsByHost = new Map<string, MeteredPlug[]>();
+    for (const output of Object.values(this.outputs) as TPLinkPlug[]) {
+      const host = output.meteredHost;
+      if (host !== null) {
+        plugsByHost.set(host, [...(plugsByHost.get(host) ?? []), output]);
+      }
+    }
+    await settleAllAsync(
+      [...plugsByHost].map(([host, plugs]) => this.#meterRoundsOf(host).runAsync(plugs)),
+      "Could not read the power of every TPLink Smart Plug",
+    );
+  }
+
+  #meterRoundsOf(host: string): TPLinkMeterRounds {
+    let rounds = this.#meterRounds.get(host);
+    if (!rounds) {
+      rounds = new TPLinkMeterRounds(this.#connections.get(host));
+      this.#meterRounds.set(host, rounds);
+    }
+    return rounds;
+  }
+
+  /** Waits for the commands that turn plugs off, because the process may exit right after. */
   override async [Symbol.asyncDispose](): Promise<void> {
     for (const output of Object.values(this.outputs)) {
       await output[Symbol.asyncDispose]();
@@ -173,13 +196,16 @@ class TPLinkSmartPlugs extends MultiOutputBase<string[]> {
     this.plugRegistry.removeAllListeners();
     this.#client.removeAllListeners();
     this.#client.stopDiscovery();
+    await this.#connections.closeAsync();
   }
 }
 
-class TPLinkPlug extends OutputBase {
+class TPLinkPlug extends OutputBase implements MeteredPlug {
   plugRegistry: PlugRegistry;
+  readonly #connections: TPLinkConnections;
   tplinkPlug: Plug | undefined;
   #powerUpdateEventRunning = false;
+  #failedPowerChange: { value: number; failedAt: number } | null = null;
   readonly #powerReadings = new PowerReadings();
   #failedPowerReads = 0;
   /** Undefined until the plug is first discovered, unless it has recorded power before. */
@@ -193,6 +219,7 @@ class TPLinkPlug extends OutputBase {
 
   static async createInstanceAsync(
     plugRegistry: PlugRegistry,
+    connections: TPLinkConnections,
     output: SDBOutput,
     eventBus: IEventBus,
     outputsRepository: IOutputsRepository,
@@ -204,6 +231,7 @@ class TPLinkPlug extends OutputBase {
   ): Promise<TPLinkPlug> {
     const tplinkSmartPlug = new TPLinkPlug(
       plugRegistry,
+      connections,
       output,
       eventBus,
       outputsRepository,
@@ -225,6 +253,7 @@ class TPLinkPlug extends OutputBase {
 
   private constructor(
     plugRegistry: PlugRegistry,
+    connections: TPLinkConnections,
     output: SDBOutput,
     eventBus: IEventBus,
     outputsRepository: IOutputsRepository,
@@ -245,6 +274,7 @@ class TPLinkPlug extends OutputBase {
       logger,
     );
     this.plugRegistry = plugRegistry;
+    this.#connections = connections;
 
     const existingPlug = this.plugRegistry.get(output.pin);
     if (existingPlug) {
@@ -312,15 +342,33 @@ class TPLinkPlug extends OutputBase {
       }
       return;
     }
-    await this.executeStateHelperAsync(
-      (value) => this.#setPowerStateAsync(!!value),
-      forceExecution,
-    );
+    const { value } = this;
+    const failure = this.#failedPowerChange;
+    // Automations send their value every second, which would keep a struggling device from recovering.
+    const isRetry =
+      !forceExecution &&
+      this.controlMode === ControlMode.automatic &&
+      failure?.value === value &&
+      this.state.lastValue === null;
+    if (isRetry && !this.#connections.get(this.tplinkPlug.host).claimRetry(failure.failedAt)) {
+      return;
+    }
+
+    let sentValue = value;
+    const isApplied = await this.executeStateHelperAsync((newValue) => {
+      sentValue = this.value;
+      const isSameRetry = isRetry && sentValue === value;
+      return this.#setPowerStateAsync(!!newValue, isSameRetry ? 1 : POWER_CHANGE_ATTEMPTS);
+    }, forceExecution);
+    this.#failedPowerChange = isApplied ? null : { value: sentValue, failedAt: Date.now() };
   }
 
   /** Throws when every attempt fails. */
-  async #setPowerStateAsync(isOn: boolean): Promise<void> {
-    for (let attempt = 1; attempt <= POWER_CHANGE_ATTEMPTS; attempt++) {
+  async #setPowerStateAsync(
+    isOn: boolean,
+    attempts: number = POWER_CHANGE_ATTEMPTS,
+  ): Promise<void> {
+    for (let attempt = 1; attempt <= attempts; attempt++) {
       if (isOn && this.#isReleased) {
         return;
       }
@@ -339,7 +387,7 @@ class TPLinkPlug extends OutputBase {
       }
     }
     throw new Error(
-      `Failed to set power state for TPLink Smart Plug ${this.id} after ${POWER_CHANGE_ATTEMPTS} attempts.`,
+      `Failed to set power state for TPLink Smart Plug ${this.id} after ${attempts} attempts.`,
     );
   }
 
@@ -364,10 +412,15 @@ class TPLinkPlug extends OutputBase {
     this.#powerReadings.closeMinute();
   }
 
-  override async updatePowerAsync(): Promise<void> {
+  /** The address to read the meter at, or null while there is no meter to read. */
+  get meteredHost(): string | null {
+    return this.tplinkPlug && this.#hasMeter ? this.tplinkPlug.host : null;
+  }
+
+  async readPowerAsync(): Promise<boolean> {
     const plug = this.tplinkPlug;
     if (!plug || !this.#hasMeter) {
-      return;
+      return true;
     }
 
     try {
@@ -389,7 +442,7 @@ class TPLinkPlug extends OutputBase {
         });
       }
       this.#failedPowerReads++;
-      return;
+      return !(error instanceof NoAnswerError);
     }
 
     if (this.#failedPowerReads > 0) {
@@ -399,6 +452,7 @@ class TPLinkPlug extends OutputBase {
       );
       this.#failedPowerReads = 0;
     }
+    return true;
   }
 
   /** Turns the outlet off in both control modes, since Sproot stops controlling it, and waits for it. */
@@ -429,17 +483,24 @@ class TPLinkPlug extends OutputBase {
     }
 
     if (this.controlMode == ControlMode.automatic && !this.isDeviceShared && !isTurnedOffForMove) {
-      this.tplinkPlug?.setPowerState(false).catch(() => {
+      this.tplinkPlug?.setPowerState(false, { timeout: POWER_CHANGE_TIMEOUT_MS }).catch(() => {
         this.logger.error("Disposal error turning off TPLink Smart Plug", this.logFields);
       });
     }
   }
 
-  #onPowerOn = () => this.#powerUpdateFunctionAsync(true);
-  #onPowerOff = () => this.#powerUpdateFunctionAsync(false);
+  #onPowerOn = () => this.#handlePowerEventAsync(true);
+  #onPowerOff = () => this.#handlePowerEventAsync(false);
+
+  /** The library also emits a power event for each change that Sproot makes. */
+  async #handlePowerEventAsync(isOn: boolean): Promise<void> {
+    if (this.#sendingPowerState !== isOn) {
+      await this.#powerUpdateFunctionAsync(isOn);
+    }
+  }
 
   #onPlugAdded = (plug: Plug) => {
-    if (plug.childId !== this.pin) {
+    if (outletIdOf(plug) !== this.pin) {
       return;
     }
     this.#attach(plug);
@@ -447,7 +508,7 @@ class TPLinkPlug extends OutputBase {
   };
 
   #onPlugRemoved = (plug: Plug) => {
-    if (plug.childId !== this.pin) {
+    if (outletIdOf(plug) !== this.pin) {
       return;
     }
     this.#detach(plug);
@@ -456,6 +517,7 @@ class TPLinkPlug extends OutputBase {
   #attach(plug: Plug) {
     this.tplinkPlug = plug;
     this.#hasMeter = plug.supportsEmeter;
+    this.#failedPowerChange = null;
     plug.on("power-on", this.#onPowerOn);
     plug.on("power-off", this.#onPowerOff);
   }
@@ -474,13 +536,10 @@ class TPLinkPlug extends OutputBase {
   }
 
   /**
-   * Handles a change in the plug's power. In manual it becomes the manual state, unless Sproot is making the change
-   * itself, and in automatic Sproot's own state is sent again.
+   * Handles a change in the plug's power. In manual it becomes the manual state, and in automatic
+   * Sproot's own state is sent again.
    */
   async #powerUpdateFunctionAsync(value: boolean): Promise<void> {
-    if (this.controlMode === ControlMode.manual && value === this.#sendingPowerState) {
-      return;
-    }
     if (this.#powerUpdateEventRunning) {
       this.logger.debug(
         `TPLink Smart Plug {id: ${this.id}, pin: ${this.pin}} is already processing a power update event. ` +
@@ -532,26 +591,27 @@ class PlugRegistry extends EventEmitter {
   private plugs = new Map<string, Plug>();
 
   register(plug: Plug) {
-    if (!plug.childId || this.plugs.has(plug.childId)) {
+    const outletId = outletIdOf(plug);
+    if (this.plugs.has(outletId)) {
       return;
     }
 
-    this.plugs.set(plug.childId, plug);
+    this.plugs.set(outletId, plug);
     this.emit("registered", plug);
   }
 
-  unregister(childId: string) {
-    const plug = this.plugs.get(childId);
+  unregister(outletId: string) {
+    const plug = this.plugs.get(outletId);
     if (!plug) {
       return;
     }
 
-    this.plugs.delete(childId);
+    this.plugs.delete(outletId);
     this.emit("unregistered", plug);
   }
 
-  get(childId: string): Plug | undefined {
-    return this.plugs.get(childId);
+  get(outletId: string): Plug | undefined {
+    return this.plugs.get(outletId);
   }
 
   getAll(): Plug[] {

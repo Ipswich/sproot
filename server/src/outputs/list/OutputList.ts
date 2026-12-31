@@ -466,16 +466,8 @@ class OutputList implements AsyncDisposable {
   }
 
   async updatePowerAsync(): Promise<void> {
-    const outputsByAddress: Record<string, OutputBase[]> = {};
-    for (const output of Object.values(this.#outputs)) {
-      (outputsByAddress[output.address] ??= []).push(output);
-    }
     await settleAllAsync(
-      Object.values(outputsByAddress).map(async (outputs) => {
-        for (const output of outputs) {
-          await output.updatePowerAsync();
-        }
-      }),
+      [...this.#devicesByModel.values()].map((devices) => devices.updatePowerAsync()),
       "Could not read the power of every output",
     );
   }

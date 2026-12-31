@@ -180,8 +180,6 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
    */
   abstract executeStateAsync(forceExecution?: boolean): Promise<void>;
 
-  async updatePowerAsync(): Promise<void> {}
-
   closePowerMinute(): void {}
 
   /** Stops handling automations and sending values, including those already on their way through this instance. */
