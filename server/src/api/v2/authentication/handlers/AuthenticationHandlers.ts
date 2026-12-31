@@ -1,4 +1,9 @@
-import { IAuthenticationSession, IUser } from "@sproot/common/authentication/IUser";
+import {
+  AuthenticationSession,
+  AuthenticationToken,
+  LoginResult,
+  LogoutResult,
+} from "@sproot/common/api/v2/Schemas";
 import { ErrorResponse, SuccessResponse } from "@sproot/common/api/v2/Responses";
 import { Request, Response } from "express";
 import winston from "winston";
@@ -10,26 +15,27 @@ import type { LoginRateLimiter } from "../../../../authentication/LoginRateLimit
 import { recordLoginAttempt } from "../../../../telemetry/Metrics";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
 import { badRequest, error, success, tooManyRequests } from "../../ResponseHelpers";
+import { toUserResponse } from "../../users/toUserResponse";
 import { clearSessionCookie, readSessionToken, setSessionCookie } from "../SessionToken";
 
 /** Logs in for a browser: the token is only in the cookie, out of reach of scripts on the page. */
 export async function loginAsync(
   request: Request,
   response: Response,
-): Promise<SuccessResponse<{ user: IUser }> | ErrorResponse> {
+): Promise<SuccessResponse<LoginResult> | ErrorResponse> {
   const result = await startSessionAsync(request, response);
   if ("error" in result) {
     return result;
   }
   setSessionCookie(request, response, result.token, result.expiresAt);
-  return success(response, 200, { user: result.user });
+  return success(response, 200, { user: toUserResponse(result.user) });
 }
 
 /** Logs in for a script: the token is in the response, to send as a bearer token. */
 export async function createTokenAsync(
   request: Request,
   response: Response,
-): Promise<SuccessResponse<{ token: string; expiresAt: string }> | ErrorResponse> {
+): Promise<SuccessResponse<AuthenticationToken> | ErrorResponse> {
   const result = await startSessionAsync(request, response);
   if ("error" in result) {
     return result;
@@ -44,7 +50,7 @@ export async function createTokenAsync(
 export async function logoutAsync(
   request: Request,
   response: Response,
-): Promise<SuccessResponse<{ loggedOut: true }> | ErrorResponse> {
+): Promise<SuccessResponse<LogoutResult> | ErrorResponse> {
   const sessionToken = readSessionToken(request);
   if (sessionToken) {
     try {
@@ -54,14 +60,14 @@ export async function logoutAsync(
     }
   }
   clearSessionCookie(request, response);
-  return success(response, 200, { loggedOut: true as const });
+  return success(response, 200, { loggedOut: true });
 }
 
 /** Whether authentication is on and who is logged in. Answers 200 to anyone. */
 export async function getSessionAsync(
   request: Request,
   response: Response,
-): Promise<SuccessResponse<IAuthenticationSession> | ErrorResponse> {
+): Promise<SuccessResponse<AuthenticationSession> | ErrorResponse> {
   const service = authenticationService(request);
   const sessionToken = readSessionToken(request);
   if (!service.enabled) {
@@ -75,7 +81,7 @@ export async function getSessionAsync(
     const session = sessionToken && (await service.getSessionAsync(sessionToken.token));
     return success(response, 200, {
       authenticationEnabled: true,
-      user: session?.user ?? null,
+      user: session ? toUserResponse(session.user) : null,
       passwordOnly: !session && (await service.getOnlyUsernameAsync()) !== null,
     });
   } catch (err) {

@@ -1,7 +1,10 @@
-import type { IAuthenticationSession } from "@sproot/common/authentication/IUser";
+import type {
+  AuthenticationSession,
+  Credentials,
+} from "@sproot/common/api/v2/Schemas";
 import { requestAsync } from "./api";
 
-export function getSessionAsync(): Promise<IAuthenticationSession> {
+export function getSessionAsync(): Promise<AuthenticationSession> {
   return requestAsync(
     "GET",
     "/authenticate/session",
@@ -9,10 +12,7 @@ export function getSessionAsync(): Promise<IAuthenticationSession> {
   );
 }
 
-export async function loginAsync(credentials: {
-  username?: string;
-  password: string;
-}): Promise<void> {
+export async function loginAsync(credentials: Credentials): Promise<void> {
   await requestAsync(
     "POST",
     "/authenticate/login",

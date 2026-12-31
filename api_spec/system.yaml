@@ -9,6 +9,9 @@ paths:
         Powers off the system. This operation is permanent and cannot be undone. Though, it 
         should come back if you haven't changed any docker settings. It's intent is more of a
         "restart" then a "power off".
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
       responses:
         200:
           headers:
@@ -26,33 +29,12 @@ paths:
                       content:
                         properties:
                           data:
+                            type: string
                             example: "System is powering off."
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
-        503:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Service unavailable"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 503
-                      error:
-                        properties:
-                          name:
-                            example: "Service Unavailable"
-                          url:
-                            example: "/api/v2/power-off"
-                          details:
-                            items:
-                              example:
-                                - "Failed to power off system."
-                                - "System is not available."
 
   /api/v2/system/status:
     get:
@@ -64,6 +46,9 @@ paths:
         Returns the current status of the system, including uptime, memory usage, CPU usage, and other
         relevant information. This is useful for monitoring the health of the system. Uptime is in 
         seconds, memory metrics are in MB, CPU usage is a percentage, and disk sizes are in MB.
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
       responses:
         200:
           headers:
@@ -81,9 +66,9 @@ paths:
                       content:
                         properties:
                           data:
-                            allOf:
-                              - $ref: "#/components/schemas/SystemStatus"
-
+                            $ref: "#/components/schemas/SystemStatus"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         500:
@@ -97,6 +82,9 @@ paths:
       summary: List system backups.
       description: >
         Returns a list of available system backups.
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
       responses:
         200:
           headers:
@@ -118,6 +106,8 @@ paths:
                             items:
                               type: string
                               example: "sproot-backup-2023-10-01-12-00-00.sproot"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         500:
@@ -131,6 +121,9 @@ paths:
       summary: Download a system backup.
       description: >
         Downloads a system backup file by its filename.
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
       parameters:
         - in: path
           name: fileName
@@ -162,6 +155,8 @@ paths:
                 format: binary
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
@@ -177,6 +172,9 @@ paths:
       summary: Restore a system backup.
       description: >
         Restores a system backup from an uploaded PostgreSQL custom-format archive, such as a downloaded backup.
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
       requestBody:
         required: true
         content:
@@ -201,9 +199,12 @@ paths:
                       content:
                         properties:
                           data:
-                            example: "Backup restored queued."
+                            type: string
+                            example: "Backup restore queued."
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         500:
@@ -217,6 +218,9 @@ paths:
       summary: Create a system backup.
       description: >
         Creates a new system backup and stores it as a PostgreSQL custom-format archive compressed with zstd.
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
       responses:
         202:
           headers:
@@ -234,7 +238,10 @@ paths:
                       content:
                         properties:
                           data:
+                            type: string
                             example: "Backup creation queued."
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         500:
@@ -248,6 +255,9 @@ paths:
       summary: Get the status of the current backup creation.
       description: >
         Returns the status of the most recent system backup creation process.
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
       responses:
         200:
           headers:
@@ -265,10 +275,9 @@ paths:
                       content:
                         properties:
                           data:
-                            properties:
-                              inProgress:
-                                type: boolean
-                                example: false
+                            $ref: "#/components/schemas/BackupCreationStatus"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         500:
@@ -286,6 +295,7 @@ paths:
         - System
       security:
         - bearerAuth: []
+        - cookieAuth: []
       responses:
         "200":
           headers:
@@ -338,6 +348,7 @@ paths:
                       content:
                         properties:
                           data:
+                            type: string
                             example: "pong"
 
   /api/v2/settings:
@@ -349,6 +360,7 @@ paths:
       description: Returns a map of all known setting keys to their current values.
       security:
         - bearerAuth: []
+        - cookieAuth: []
       responses:
         200:
           headers:
@@ -366,7 +378,9 @@ paths:
                       content:
                         properties:
                           data:
-                            $ref: "#/components/schemas/SettingsSchema"
+                            $ref: "#/components/schemas/ApplicationSettings"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         503:
@@ -383,12 +397,13 @@ paths:
         changes.
       security:
         - bearerAuth: []
+        - cookieAuth: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/SettingsSchema"
+              $ref: "#/components/schemas/ApplicationSettingsUpdate"
       responses:
         200:
           headers:
@@ -406,9 +421,11 @@ paths:
                       content:
                         properties:
                           data:
-                            $ref: "#/components/schemas/SettingsSchema"
+                            $ref: "#/components/schemas/ApplicationSettingsUpdate"
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
+        401:
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         503:
@@ -443,9 +460,17 @@ components:
         An object containing the current system status, including uptime, memory usage, CPU usage,
         database size, total disk size, and free disk size. All memory metrics are in MB.
       type: object
+      required:
+        - "system"
+        - "process"
+        - "database"
+        - "timelapse"
       properties:
         system:
           type: object
+          required:
+            - "totalDiskSize"
+            - "freeDiskSize"
           properties:
             totalDiskSize:
               type: number
@@ -455,6 +480,11 @@ components:
               example: 32000
         process:
           type: object
+          required:
+            - "uptime"
+            - "memoryUsage"
+            - "heapUsage"
+            - "cpuUsage"
           properties:
             uptime:
               type: number
@@ -470,34 +500,126 @@ components:
               example: 15.5
         database:
           type: object
+          required:
+            - "size"
+            - "connectionsUsed"
+            - "connectionsFree"
+            - "pendingAcquires"
+            - "pendingCreates"
           properties:
             size:
               type: number
               example: 150
             connectionsUsed:
-              type: number
+              type: integer
               example: 5
-            connectionsAvailable:
-              type: number
+            connectionsFree:
+              type: integer
               example: 15
             pendingAcquires:
-              type: number
+              type: integer
               example: 0
             pendingCreates:
-              type: number
+              type: integer
               example: 0
         timelapse:
           type: object
+          required:
+            - "imageCount"
+            - "directorySize"
           properties:
             imageCount:
-              type: number
+              type: integer
               example: 5000
             directorySize:
               description: "Size of the timelapse images in MB."
               type: number
               example: 2500
 
-    SettingsSchema:
+    BackupCreationStatus:
+      type: object
+      required:
+        - "isGeneratingBackup"
+      properties:
+        isGeneratingBackup:
+          type: boolean
+          example: false
+
+    TemperatureUnit:
+      description: "The unit temperatures are shown in within notification messages."
+      type: string
+      enum:
+        - "celsius"
+        - "fahrenheit"
+      example: "celsius"
+
+    ApplicationSettings:
+      type: object
+      required:
+        - "sensors.data_retention"
+        - "outputs.data_retention"
+        - "system.backup_retention"
+        - "system.log_debug"
+        - "system.latitude"
+        - "system.longitude"
+        - "notifications.stale_after"
+        - "notifications.episode_retention"
+        - "notifications.max_delivery_age"
+        - "notifications.temperature_unit"
+        - "notifications.heartbeat_url"
+      properties:
+        sensors.data_retention:
+          type: string
+          nullable: true
+          example: "30 days"
+        outputs.data_retention:
+          type: string
+          nullable: true
+          example: "60 days"
+        system.backup_retention:
+          type: string
+          nullable: true
+          example: "30 days"
+        system.log_debug:
+          type: boolean
+          example: false
+        system.latitude:
+          type: string
+          nullable: true
+          description: "Decimal degrees from -90 to 90. Null when it is not set."
+          example: "40.7128"
+        system.longitude:
+          type: string
+          nullable: true
+          description: "Decimal degrees from -180 to 180. Null when it is not set."
+          example: "-74.0060"
+        notifications.stale_after:
+          description: "How old a sensor reading can be before notifications treat it as unavailable, at least 1 minute. Null never does."
+          type: string
+          nullable: true
+          example: "10 minutes"
+        notifications.episode_retention:
+          description: "How long closed notification episodes are kept. Null keeps them."
+          type: string
+          nullable: true
+          example: "90 days"
+        notifications.max_delivery_age:
+          description: "How long a notification can wait for delivery before it is dropped as out of date. Null never drops one."
+          type: string
+          nullable: true
+          example: "1 hour"
+        notifications.temperature_unit:
+          $ref: "#/components/schemas/TemperatureUnit"
+        notifications.heartbeat_url:
+          description: >
+            The URL that Sproot sends a GET to every minute while its automations are running, shown
+            as its origin followed by a mask. Null sends no ping.
+          type: string
+          nullable: true
+          example: "https://hc-ping.com/•••"
+      additionalProperties: false
+
+    ApplicationSettingsUpdate:
       type: object
       properties:
         sensors.data_retention:
@@ -546,10 +668,7 @@ components:
           pattern: "^\\d+\\s+[a-zA-Z]+$"
           example: "1 hour"
         notifications.temperature_unit:
-          description: "The unit temperatures are shown in within notification messages."
-          type: string
-          enum: ["celsius", "fahrenheit"]
-          example: "celsius"
+          $ref: "#/components/schemas/TemperatureUnit"
         notifications.heartbeat_url:
           description: >
             An http or https URL that Sproot sends a GET to every minute while its automations are

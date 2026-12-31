@@ -28,8 +28,9 @@ paths:
                       content:
                         properties:
                           data:
+                            type: array
                             items:
-                              $ref: "#/components/schemas/SDBDeviceZone"
+                              $ref: "#/components/schemas/DeviceZone"
         401:
           $ref: "common.yaml#/components/responses/Unauthorized"
         403:
@@ -52,7 +53,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/SDBDeviceZone"
+              $ref: "#/components/schemas/DeviceZoneCreate"
       responses:
         201:
           headers:
@@ -70,7 +71,7 @@ paths:
                       content:
                         properties:
                           data:
-                            $ref: "#/components/schemas/SDBDeviceZone"
+                            $ref: "#/components/schemas/DeviceZone"
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
         401:
@@ -90,7 +91,7 @@ paths:
         - "Device Zones"
       summary: Update a device zone.
       description: >
-        Updates a device zone. This operation changes only the fields provided.
+        Renames a device zone.
       parameters:
         - in: path
           name: deviceZoneId
@@ -104,7 +105,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/SDBDeviceZone"
+              $ref: "#/components/schemas/DeviceZoneUpdate"
       responses:
         200:
           headers:
@@ -122,7 +123,7 @@ paths:
                       content:
                         properties:
                           data:
-                            $ref: "#/components/schemas/SDBDeviceZone"
+                            $ref: "#/components/schemas/DeviceZone"
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
         401:
@@ -168,6 +169,7 @@ paths:
                       content:
                         properties:
                           data:
+                            type: string
                             example: "Device zone with ID 1 successfully deleted."
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
@@ -175,27 +177,44 @@ paths:
           $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
-        404:
-          $ref: "common.yaml#/components/responses/NotFound"
         503:
           $ref: "common.yaml#/components/responses/ServiceUnavailable"
 
 components:
   schemas:
-    SDBDeviceZone:
-      description: >
-        A device zone object that is stored in the database. Contains all the information needed to 
-        create a device zone, including name and a list of device IDs.
+    DeviceZone:
+      type: object
+      required:
+        - "id"
+        - "name"
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: "Living Room"
+
+    DeviceZoneCreate:
       type: object
       required:
         - "name"
       properties:
-        id:
-          type: number
-          readOnly: true
-          example: 1
         name:
           type: string
+          minLength: 1
+          maxLength: 255
+          example: "Living Room"
+
+    DeviceZoneUpdate:
+      type: object
+      required:
+        - "name"
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
           example: "Living Room"
 
     DeviceZoneIdInput:

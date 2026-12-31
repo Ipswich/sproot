@@ -1,13 +1,16 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ApplicationSettings } from "../../../../requests/system";
+import type {
+  ApplicationSettings,
+  ApplicationSettingsUpdate,
+} from "@sproot/common/api/v2/Schemas";
 import { stubApi } from "../../../../test/api";
 import { chooseOption } from "../../../../test/forms";
 import { renderWithProviders } from "../../../../test/render";
 import NotificationPreferencesPanel from "../NotificationPreferencesPanel";
 
-const SAVED: ApplicationSettings = {
+const SAVED: Partial<ApplicationSettings> = {
   "notifications.stale_after": "10 minutes",
   "notifications.max_delivery_age": "1 hour",
   "notifications.episode_retention": null,
@@ -46,7 +49,7 @@ describe("NotificationPreferencesPanel", () => {
     await save();
     await user.click(screen.getByRole("radio", { name: "°F" }));
     await chooseOption(user, "Readings are out of date after", "Never");
-    const changes: ApplicationSettings = {
+    const changes: ApplicationSettingsUpdate = {
       "notifications.stale_after": null,
       "notifications.temperature_unit": "fahrenheit",
     };

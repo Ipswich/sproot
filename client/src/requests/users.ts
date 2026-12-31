@@ -1,26 +1,23 @@
-import type { IUser } from "@sproot/common/authentication/IUser";
-import type { UserRole } from "@sproot/common/authentication/UserRole";
+import type {
+  PasswordChange,
+  User,
+  UserCreate,
+  UserUpdate,
+} from "@sproot/common/api/v2/Schemas";
 import { requestAsync } from "./api";
 
-export type UserFields = {
-  username: string;
-  password: string;
-  email: string | null;
-  role: UserRole;
-};
-
-export function getUsersAsync(): Promise<IUser[]> {
+export function getUsersAsync(): Promise<User[]> {
   return requestAsync("GET", "/users", "Failed to load users.");
 }
 
-export function addUserAsync(user: UserFields): Promise<IUser> {
+export function addUserAsync(user: UserCreate): Promise<User> {
   return requestAsync("POST", "/users", "Failed to add the user.", user);
 }
 
 export function updateUserAsync(
   id: number,
-  changes: Partial<UserFields>,
-): Promise<IUser> {
+  changes: UserUpdate,
+): Promise<User> {
   return requestAsync(
     "PATCH",
     `/users/${id}`,
@@ -41,6 +38,6 @@ export async function changeOwnPasswordAsync(
     "PUT",
     "/users/me/password",
     "Failed to change the password.",
-    { currentPassword, newPassword },
+    { currentPassword, newPassword } satisfies PasswordChange,
   );
 }

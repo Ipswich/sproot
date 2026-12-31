@@ -8,7 +8,7 @@ import {
   UnstyledButton,
 } from "@mantine/core";
 import { useReducedMotion } from "@mantine/hooks";
-import type { SDBDeviceZone } from "@sproot/common/database/SDBDeviceZone";
+import type { DeviceZone } from "@sproot/common/api/v2/Schemas";
 import {
   IconChevronRight,
   IconEye,
@@ -44,7 +44,7 @@ interface ListedLine extends ChartLine {
 
 interface ChartLineListProps<T extends ListedLine> {
   lines: T[];
-  zones: SDBDeviceZone[];
+  zones: DeviceZone[];
   /** The local storage keys of the order of the zones, and of the lines in a zone. */
   zoneOrderKey: string;
   lineOrderKey: (zoneId: number) => string;
