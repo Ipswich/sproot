@@ -1,10 +1,15 @@
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
-import { Sensor, SensorConfiguration } from "@sproot/common/api/v2/Schemas";
+import {
+  Sensor,
+  SensorConfiguration,
+  SensorCreate,
+  SensorUpdate,
+} from "@sproot/common/api/v2/Schemas";
 import { SuccessResponse, ErrorResponse } from "@sproot/common/api/v2/Responses";
 import { Request, Response } from "express";
 import { Models } from "@sproot/common/sensors/Models";
 import { SensorList } from "../../../../sensors/list/SensorList";
-import { parseDeviceZoneId } from "../../shared/parseDeviceZoneId";
+import { toDeviceZoneId } from "../../shared/toDeviceZoneId";
 import { toSensorResponse } from "../toSensorResponse";
 
 const HOSTED_MODELS: string[] = [
@@ -41,8 +46,9 @@ export function get(
   const sensorList = request.app.get(DI_KEYS.SensorList) as SensorList;
   let getSensorResponse: SuccessResponse<Sensor[]> | ErrorResponse;
 
-  if ((request.params["sensorId"] as string) !== undefined) {
-    const sensor = sensorList.sensorData[request.params["sensorId"] as string];
+  if (request.params["sensorId"] !== undefined) {
+    const sensorId = Number(request.params["sensorId"]);
+    const sensor = sensorList.sensorData[sensorId];
     if (sensor) {
       getSensorResponse = {
         statusCode: 200,
@@ -57,7 +63,7 @@ export function get(
         error: {
           name: "Not Found",
           url: request.originalUrl,
-          details: [`Sensor with ID ${request.params["sensorId"] as string} not found.`],
+          details: [`Sensor with ID ${sensorId} not found.`],
         },
         ...response.locals["defaultProperties"],
       };
@@ -86,45 +92,25 @@ export async function addAsync(
   const sensorList = request.app.get(DI_KEYS.SensorList) as SensorList;
   let addSensorResponse: SuccessResponse<SensorConfiguration> | ErrorResponse;
 
-  const deviceZoneId = parseDeviceZoneId(request.body["deviceZoneId"]);
+  const body: SensorCreate = request.body;
   const newSensor: Omit<SensorConfiguration, "id"> = {
-    name: request.body["name"],
-    model: request.body["model"],
-    subcontrollerId: request.body["subcontrollerId"] ?? null,
-    address: request.body["address"],
-    color: request.body["color"],
-    pin: request.body["pin"] ?? null,
-    deviceZoneId: deviceZoneId.valid ? deviceZoneId.value : null,
+    name: body.name,
+    model: body.model,
+    subcontrollerId: body.subcontrollerId ?? null,
+    address: body.address,
+    color: body.color,
+    pin: body.pin ?? null,
+    deviceZoneId: toDeviceZoneId(body.deviceZoneId),
     lowCalibrationPoint: null,
     highCalibrationPoint: null,
   };
 
   const missingFields: Array<string> = [];
-  if (newSensor.name == undefined || newSensor.name == null) {
-    missingFields.push("Missing required field: name");
+  if (isPinnedModel(newSensor.model) && newSensor.pin == null) {
+    missingFields.push("Missing required field: pin");
   }
-  if (newSensor.model == undefined || newSensor.model == null) {
-    missingFields.push("Missing required field: model");
-  } else if (
-    !Object.keys(Models)
-      .map((key) => key)
-      .includes(newSensor.model)
-  ) {
-    missingFields.push(
-      `Invalid model: ${newSensor.model}. Supported models are: ${Object.keys(Models).join(", ")}`,
-    );
-  }
-  if (isPinnedModel(newSensor.model)) {
-    if (newSensor.pin == undefined || newSensor.pin == null) {
-      missingFields.push("Missing required field: pin");
-    }
-  }
-
-  if (typeof newSensor.address !== "string" || newSensor.address.trim() === "") {
+  if (newSensor.address.trim() === "") {
     missingFields.push("Missing required field: address");
-  }
-  if (!deviceZoneId.valid) {
-    missingFields.push(`Invalid deviceZoneId: ${String(request.body["deviceZoneId"])}`);
   }
 
   if (missingFields.length > 0) {
@@ -174,20 +160,7 @@ export async function updateAsync(
   const sensorList = request.app.get(DI_KEYS.SensorList) as SensorList;
   let updateSensorResponse: SuccessResponse<Sensor> | ErrorResponse;
 
-  const sensorId = parseInt((request.params["sensorId"] as string) ?? "");
-  if (isNaN(sensorId)) {
-    updateSensorResponse = {
-      statusCode: 400,
-      error: {
-        name: "Bad Request",
-        url: request.originalUrl,
-        details: ["Invalid or missing sensor ID."],
-      },
-      ...response.locals["defaultProperties"],
-    };
-
-    return updateSensorResponse;
-  }
+  const sensorId = Number(request.params["sensorId"]);
 
   const sensorData = sensorList.sensorData[sensorId];
 
@@ -204,31 +177,20 @@ export async function updateAsync(
     return updateSensorResponse;
   }
 
-  const model = request.body["model"] ?? sensorData.model;
-  const { subcontrollerId = sensorData.subcontrollerId, pin = sensorData.pin } = request.body;
-  const address = request.body["address"] ?? sensorData.address;
-  const deviceZoneId =
-    request.body["deviceZoneId"] === undefined
-      ? { valid: true as const, value: sensorData.deviceZoneId }
-      : parseDeviceZoneId(request.body["deviceZoneId"]);
+  const body: SensorUpdate = request.body;
+  const model = body.model ?? sensorData.model;
+  const { subcontrollerId = sensorData.subcontrollerId, pin = sensorData.pin } = body;
+  const address = body.address ?? sensorData.address;
 
   const invalidFields: Array<string> = [];
-  if (model !== sensorData.model && !Object.keys(Models).includes(model)) {
-    invalidFields.push(
-      `Invalid model: ${model}. Supported models are: ${Object.keys(Models).join(", ")}`,
-    );
-  }
   if (isHostedModel(model) && subcontrollerId == null) {
     invalidFields.push("Missing required field: subcontrollerId");
   }
   if (isPinnedModel(model) && pin == null) {
     invalidFields.push("Missing required field: pin");
   }
-  if (typeof address !== "string" || address.trim() === "") {
+  if (!address?.trim()) {
     invalidFields.push("Missing required field: address");
-  }
-  if (!deviceZoneId.valid) {
-    invalidFields.push(`Invalid deviceZoneId: ${String(request.body["deviceZoneId"])}`);
   }
   if (invalidFields.length > 0) {
     updateSensorResponse = {
@@ -243,17 +205,16 @@ export async function updateAsync(
     return updateSensorResponse;
   }
 
-  sensorData.name = request.body["name"] ?? sensorData.name;
+  sensorData.name = body.name ?? sensorData.name;
   sensorData.model = model;
   sensorData.subcontrollerId = isHostedModel(model) ? subcontrollerId : null;
   sensorData.address = address;
-  sensorData.color = request.body["color"] ?? sensorData.color;
+  sensorData.color = body.color ?? sensorData.color;
   sensorData.pin = isPinnedModel(model) ? pin : null;
-  sensorData.lowCalibrationPoint =
-    request.body["lowCalibrationPoint"] ?? sensorData.lowCalibrationPoint;
-  sensorData.highCalibrationPoint =
-    request.body["highCalibrationPoint"] ?? sensorData.highCalibrationPoint;
-  sensorData.deviceZoneId = deviceZoneId.valid ? deviceZoneId.value : null;
+  sensorData.lowCalibrationPoint = body.lowCalibrationPoint ?? sensorData.lowCalibrationPoint;
+  sensorData.highCalibrationPoint = body.highCalibrationPoint ?? sensorData.highCalibrationPoint;
+  sensorData.deviceZoneId =
+    body.deviceZoneId === undefined ? sensorData.deviceZoneId : toDeviceZoneId(body.deviceZoneId);
 
   try {
     await sensorList.updateSensorAsync(sensorData);
@@ -290,21 +251,7 @@ export async function deleteAsync(
   const sensorList = request.app.get(DI_KEYS.SensorList) as SensorList;
   let deleteSensorResponse: SuccessResponse<string> | ErrorResponse;
 
-  const sensorId = parseInt((request.params["sensorId"] as string) ?? "");
-  if (isNaN(sensorId)) {
-    deleteSensorResponse = {
-      statusCode: 400,
-      error: {
-        name: "Bad Request",
-        url: request.originalUrl,
-        details: ["Invalid or missing sensor ID."],
-      },
-      ...response.locals["defaultProperties"],
-    };
-
-    return deleteSensorResponse;
-  }
-
+  const sensorId = Number(request.params["sensorId"]);
   if (sensorList.sensorData[sensorId] === undefined) {
     deleteSensorResponse = {
       statusCode: 404,

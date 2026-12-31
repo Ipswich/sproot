@@ -247,42 +247,19 @@ describe("OutputHandlers.ts tests", () => {
       }
     });
 
-    it("should return a 400 for a failsafe value that is not null or an integer from 0 to 100", async () => {
-      for (const failsafeValue of [101, -1, 50.5, "hold"]) {
-        const mockRequest = {
-          app: {
-            get: (_dependency: string) => (_dependency === "outputList" ? outputList : undefined),
-          },
-          originalUrl: "/api/v2/outputs",
-          body: { ...validOutputBody, failsafeValue },
-        } as unknown as Request;
-
-        const error = (await addAsync(mockRequest, mockResponse)) as ErrorResponse;
-
-        assert.equal(error.statusCode, 400);
-        assert.deepEqual(error.error["details"], [
-          "Invalid failsafeValue: must be null or an integer from 0 to 100",
-        ]);
-      }
-      assert.isTrue(outputList.addOutputAsync.notCalled);
-    });
-
-    it("should return a 400 for an empty address or an invalid device zone", async () => {
+    it("should return a 400 for a blank address", async () => {
       const mockRequest = {
         app: {
           get: (_dependency: string) => (_dependency === "outputList" ? outputList : undefined),
         },
         originalUrl: "/api/v2/outputs",
-        body: { ...validOutputBody, address: "", deviceZoneId: "0" },
+        body: { ...validOutputBody, address: " " },
       } as unknown as Request;
 
       const error = (await addAsync(mockRequest, mockResponse)) as ErrorResponse;
 
       assert.equal(error.statusCode, 400);
-      assert.deepEqual(error.error["details"], [
-        "Missing required field: address",
-        "Invalid deviceZoneId: 0",
-      ]);
+      assert.deepEqual(error.error["details"], ["Missing required field: address"]);
       assert.isTrue(outputList.addOutputAsync.notCalled);
     });
 
@@ -298,36 +275,6 @@ describe("OutputHandlers.ts tests", () => {
 
       assert.equal(success.statusCode, 201);
       assert.isTrue(outputList.addOutputAsync.calledOnce);
-    });
-
-    it("should return a 400 and details for each missing required field", async () => {
-      const newOutput = {} as SDBOutput;
-
-      const mockRequest = {
-        app: {
-          get: (_dependency: string) => (_dependency === "outputList" ? outputList : undefined),
-        },
-        originalUrl: "/api/v2/outputs",
-        params: { outputId: "string" },
-        body: newOutput,
-      } as unknown as Request;
-
-      const error = (await addAsync(mockRequest, mockResponse)) as ErrorResponse;
-      assert.equal(error.statusCode, 400);
-      assert.equal(error.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
-      assert.equal(error.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
-      assert.equal(error.error.name, "Bad Request");
-      assert.equal(error.error.url, "/api/v2/outputs");
-      assert.deepEqual(error.error["details"], [
-        "Missing required field: model",
-        "Missing required field: address",
-        "Missing required field: name",
-        "Missing required field: pin",
-        "Missing required field: isPwm",
-        "Missing required field: isInvertedPwm",
-        "Missing required field: automationTimeout",
-      ]);
-      assert.isTrue(outputList.addOutputAsync.notCalled);
     });
 
     it("should return a 503 if the database is unreachable", async () => {
@@ -499,35 +446,19 @@ describe("OutputHandlers.ts tests", () => {
       });
     }
 
-    it("should return a 400 when null is sent for a host or pin the model needs", async () => {
+    it("should return a 400 when null is sent for a host the model needs", async () => {
       const hostedOutput = existingHostedOutput();
       sinon.stub(outputList, "outputData").value({ 1: hostedOutput });
 
       const error = (await updateAsync(
-        updateRequest({ subcontrollerId: null, pin: null }),
+        updateRequest({ subcontrollerId: null }),
         mockResponse,
       )) as ErrorResponse;
 
       assert.equal(error.statusCode, 400);
-      assert.deepEqual(error.error["details"], [
-        "Missing required field: subcontrollerId",
-        "Missing required field: pin",
-      ]);
+      assert.deepEqual(error.error["details"], ["Missing required field: subcontrollerId"]);
       assert.isTrue(outputList.updateOutputAsync.notCalled);
       assert.deepEqual(hostedOutput, existingHostedOutput());
-    });
-
-    it("should return a 400 when the model changes to one that is not supported", async () => {
-      sinon.stub(outputList, "outputData").value({ 1: existingOutput() });
-
-      const error = (await updateAsync(
-        updateRequest({ model: "TRIAC" }),
-        mockResponse,
-      )) as ErrorResponse;
-
-      assert.equal(error.statusCode, 400);
-      assert.match(error.error["details"]![0]!, /^Invalid model: TRIAC\./);
-      assert.isTrue(outputList.updateOutputAsync.notCalled);
     });
 
     it("should keep the failsafe value when it is not sent, and set null or a new value", async () => {
@@ -541,21 +472,6 @@ describe("OutputHandlers.ts tests", () => {
 
       await updateAsync(updateRequest({ failsafeValue: 100 }), mockResponse);
       assert.strictEqual(outputList.updateOutputAsync.lastCall.args[0].failsafeValue, 100);
-    });
-
-    it("should return a 400 for an invalid failsafe value without updating", async () => {
-      sinon.stub(outputList, "outputData").value({ 1: existingOutput() });
-
-      const error = (await updateAsync(
-        updateRequest({ failsafeValue: 101 }),
-        mockResponse,
-      )) as ErrorResponse;
-
-      assert.equal(error.statusCode, 400);
-      assert.deepEqual(error.error["details"], [
-        "Invalid failsafeValue: must be null or an integer from 0 to 100",
-      ]);
-      assert.isTrue(outputList.updateOutputAsync.notCalled);
     });
 
     it("should clear the device zone when an empty string is sent", async () => {
@@ -582,22 +498,19 @@ describe("OutputHandlers.ts tests", () => {
       assert.strictEqual(outputList.updateOutputAsync.firstCall.args[0].deviceZoneId, 5);
     });
 
-    it("should return a 400 for an empty address or an invalid device zone", async () => {
+    it("should return a 400 for a blank address", async () => {
       const zonedOutput = existingOutput();
       sinon.stub(outputList, "outputData").value({ 1: zonedOutput });
 
       const error = (await updateAsync(
-        updateRequest({ address: "", deviceZoneId: -1 }),
+        updateRequest({ address: " " }),
         mockResponse,
       )) as ErrorResponse;
 
       assert.equal(error.statusCode, 400);
       assert.equal(error.error.name, "Bad Request");
       assert.equal(error.error.url, "/api/v2/outputs/1");
-      assert.deepEqual(error.error["details"], [
-        "Missing required field: address",
-        "Invalid deviceZoneId: -1",
-      ]);
+      assert.deepEqual(error.error["details"], ["Missing required field: address"]);
       assert.isTrue(outputList.updateOutputAsync.notCalled);
       assert.deepEqual(zonedOutput, existingOutput());
     });
@@ -614,42 +527,6 @@ describe("OutputHandlers.ts tests", () => {
 
       assert.equal(success.statusCode, 200);
       assert.isTrue(outputList.updateOutputAsync.calledOnce);
-    });
-
-    it("should return a 400 and details for the invalid request", async () => {
-      const updatedOutput = {
-        1: {
-          id: 1,
-          model: Models.PCA9685,
-          address: "0x40",
-          name: "test output",
-          pin: "0",
-          isPwm: true,
-          isInvertedPwm: true,
-          color: "#FF0000",
-          automationTimeout: 60,
-          failsafeValue: 0,
-        } as SDBOutput,
-      };
-      sinon.stub(outputList, "outputData").value(updatedOutput);
-
-      const mockRequest = {
-        app: {
-          get: (_dependency: string) => (_dependency === "outputList" ? outputList : undefined),
-        },
-        originalUrl: "/api/v2/outputs",
-        params: {},
-        body: updatedOutput,
-      } as unknown as Request;
-
-      const error = (await updateAsync(mockRequest, mockResponse)) as ErrorResponse;
-      assert.equal(error.statusCode, 400);
-      assert.equal(error.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
-      assert.equal(error.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
-      assert.equal(error.error.name, "Bad Request");
-      assert.equal(error.error.url, "/api/v2/outputs");
-      assert.deepEqual(error.error["details"], ["Invalid or missing output ID."]);
-      assert.isTrue(outputList.updateOutputAsync.notCalled);
     });
 
     it("should return a 404 and a 'Not Found' error", async () => {
@@ -775,39 +652,6 @@ describe("OutputHandlers.ts tests", () => {
       assert.equal(success.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
       assert.equal(success.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
       assert.isTrue(outputList.deleteOutputAsync.calledOnceWithExactly(1));
-    });
-
-    it("should return a 400 and details for the invalid request", async () => {
-      const deletedOutput = {
-        1: {
-          id: 1,
-          model: Models.PCA9685,
-          address: "0x40",
-          name: "test output",
-          pin: "0",
-          isPwm: true,
-          isInvertedPwm: true,
-          color: "#FF0000",
-        } as SDBOutput,
-      };
-      sinon.stub(outputList, "outputData").value(deletedOutput);
-
-      const mockRequest = {
-        app: {
-          get: (_dependency: string) => (_dependency === "outputList" ? outputList : undefined),
-        },
-        originalUrl: "/api/v2/outputs",
-        params: {},
-      } as unknown as Request;
-
-      const error = (await deleteAsync(mockRequest, mockResponse)) as ErrorResponse;
-      assert.equal(error.statusCode, 400);
-      assert.equal(error.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
-      assert.equal(error.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
-      assert.equal(error.error.name, "Bad Request");
-      assert.equal(error.error.url, "/api/v2/outputs");
-      assert.deepEqual(error.error["details"], ["Invalid or missing output ID."]);
-      assert.isTrue(outputList.deleteOutputAsync.notCalled);
     });
 
     it("should return a 404 and a 'Not Found' error", async () => {

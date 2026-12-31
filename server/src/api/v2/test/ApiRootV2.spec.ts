@@ -77,7 +77,7 @@ describe("ApiRootV2", () => {
       imageRetentionSize: 1,
     };
     /** Requests for operations whose own role check comes after request validation. */
-    const VALID_REQUESTS: Record<string, { query?: object; body?: object }> = {
+    const VALID_REQUESTS: Record<string, { model?: string; query?: object; body?: object }> = {
       "POST /api/v2/outputs": {
         body: {
           name: "Output",
@@ -91,6 +91,8 @@ describe("ApiRootV2", () => {
         },
       },
       "PATCH /api/v2/outputs/{outputId}": { body: {} },
+      "GET /api/v2/outputs/available-devices/{model}": { model: "PCA9685" },
+      "GET /api/v2/sensors/available-devices/{model}": { model: "BME280" },
       "POST /api/v2/camera": { body: CAMERA },
       "PATCH /api/v2/camera/{cameraId}/settings": { body: CAMERA },
       "GET /api/v2/camera/test/latest-image": { query: { captureUrl: "http://camera/" } },
@@ -121,7 +123,6 @@ describe("ApiRootV2", () => {
         if (/^\/api\/v2\/(ping|authenticate)(\/|$)/.test(path)) {
           continue;
         }
-        const url = path.replace(/\{[^}]+\}/g, "1");
         for (const method of METHODS.filter((name) => operations[name] !== undefined)) {
           const minimum = operations[method]!["x-minimum-role"];
           if (!isUserRole(minimum)) {
@@ -132,7 +133,12 @@ describe("ApiRootV2", () => {
             if (role === "admin" && SKIPPED_FOR_ADMIN.test(path)) {
               continue;
             }
-            const { query = {}, body } = VALID_REQUESTS[`${method.toUpperCase()} ${path}`] ?? {};
+            const {
+              model = "1",
+              query = {},
+              body,
+            } = VALID_REQUESTS[`${method.toUpperCase()} ${path}`] ?? {};
+            const url = path.replace(/\{[^}]+\}/g, model);
             const agent = request(app);
             const response = await agent[method](url)
               .set("Authorization", "Bearer token")

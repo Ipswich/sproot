@@ -436,7 +436,7 @@ paths:
           required: true
           description: "Sensor model"
           schema:
-            type: string
+            $ref: "#/components/schemas/SensorModel"
           example: "DS18B20"
         - in: query
           name: address
