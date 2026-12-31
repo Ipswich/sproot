@@ -37,9 +37,7 @@ export class SettingsRepository extends BaseKnexRepository implements ISettingsR
       return typeof value === "string" ? JSON.stringify(value) : value;
     }
 
-    return typeof this.connection.raw === "function"
-      ? this.connection.raw("'null'::jsonb")
-      : JSON.stringify(null);
+    return this.connection.raw("'null'::jsonb");
   }
 
   async getAsync<K extends SettingsKey>(key: K): Promise<SettingsSchema[K] | undefined> {
