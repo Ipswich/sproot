@@ -121,6 +121,8 @@ export function useChartData<TRequest extends OutputDataQueryRequest, TData>({
     percentile,
     extraRequest,
   };
+  // The rule does not look inside `settings`, and `kind` stands for `fetchFn`.
+  // eslint-disable-next-line @tanstack/query/exhaustive-deps
   const query = useQuery<ChartDataPaginationResult<TData>>({
     queryKey: [
       kind,

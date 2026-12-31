@@ -1,5 +1,5 @@
-import { IActiveNotificationsResponse } from "@sproot/automation/IActiveNotificationResponse";
-import { SDBNotificationAction } from "@sproot/database/SDBNotificationAction";
+import { IActiveNotificationsResponse } from "@sproot/common/automation/IActiveNotificationResponse";
+import { SDBNotificationAction } from "@sproot/common/database/SDBNotificationAction";
 import type {
   INotificationDeliveryStatus,
   INotificationDestination,

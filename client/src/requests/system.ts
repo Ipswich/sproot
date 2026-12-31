@@ -1,5 +1,5 @@
 import { apiFetch } from "./apiFetch";
-import { SystemStatus } from "@sproot/system/SystemStatus";
+import { SystemStatus } from "@sproot/common/system/SystemStatus";
 import { queryOptions } from "@tanstack/react-query";
 import { SERVER_URL, requestAsync } from "./api";
 

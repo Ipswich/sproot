@@ -22,7 +22,7 @@ import { TPLinkSmartPlugs } from "../../TPLinkSmartPlugs";
 import { IEventBus } from "../../../eventbus/IEventBus";
 import { MemoryEventBus } from "../../../eventbus/MemoryEventBus";
 import { OutputCondition } from "../../../automation/conditions/OutputCondition";
-import { IAutomationEventPayload } from "@sproot/automation/IAutomationEventPayload";
+import { IAutomationEventPayload } from "@sproot/common/automation/IAutomationEventPayload";
 import { AutomationsEvaluatedEvent } from "../../../eventbus/events/automations/AutomationsEvaluatedEvent";
 
 const createMockOutputsRepo = (): IOutputsRepository => ({

@@ -1,6 +1,6 @@
-import { SDBCameraSettings } from "@sproot/database/SDBCameraSettings";
-import { IOutputBase } from "@sproot/outputs/IOutputBase";
-import { ReadingType } from "@sproot/sensors/ReadingType";
+import { SDBCameraSettings } from "@sproot/common/database/SDBCameraSettings";
+import { IOutputBase } from "@sproot/common/outputs/IOutputBase";
+import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import type { IconProps } from "@tabler/icons-react";
 import { JSX } from "react";
 import {

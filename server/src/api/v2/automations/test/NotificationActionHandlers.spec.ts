@@ -1,5 +1,5 @@
 import { MockSprootDB, notificationAction } from "../../../../test/stubs";
-import { ErrorResponse, SuccessResponse } from "@sproot/api/v2/Responses";
+import { ErrorResponse, SuccessResponse } from "@sproot/common/api/v2/Responses";
 import { Request, Response } from "express";
 import {
   addAsync,
@@ -15,7 +15,7 @@ import {
 } from "../handlers/NotificationActionHandlers";
 import { NotificationMessageRenderer } from "../../../../automation/notifications/NotificationMessageRenderer";
 import { SDBNotificationAction } from "@sproot/common/database/SDBNotificationAction";
-import { SDBAutomation } from "@sproot/database/SDBAutomation";
+import { SDBAutomation } from "@sproot/common/database/SDBAutomation";
 import { SDBOutputCondition } from "@sproot/common/database/SDBOutputCondition";
 
 import { assert } from "chai";

@@ -1,7 +1,7 @@
 import { SDBSensor } from "@sproot/common/database/SDBSensor";
 import { SDBReading } from "@sproot/common/database/SDBReading";
 import { ISensorBase } from "@sproot/common/sensors/ISensorBase";
-import { SensorDataQueryRequest, SensorDataQueryResponse } from "@sproot/api/v2/QueryTypes";
+import { SensorDataQueryRequest, SensorDataQueryResponse } from "@sproot/common/api/v2/QueryTypes";
 
 export interface ISensorsRepository {
   getAllAsync(): Promise<SDBSensor[]>;

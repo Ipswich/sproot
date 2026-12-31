@@ -17,7 +17,7 @@ import { IconBell, IconBellRinging, IconX } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { getActiveNotificationsAsync } from "../../requests/notifications";
-import { IActiveNotification } from "@sproot/automation/IActiveNotification";
+import { IActiveNotification } from "@sproot/common/automation/IActiveNotification";
 import { formatDateForDisplay } from "@sproot/common/utility/DisplayFormats";
 
 const NOTIFICATION_STATE_STORAGE_KEY = "sproot.activeNotificationStates";

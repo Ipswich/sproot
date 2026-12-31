@@ -5,7 +5,7 @@ import {
   DEFAULT_LIMIT,
   MAX_LIMIT,
   DeviceDataQueryRow,
-} from "../../../../common/dist/api/v2/QueryTypes";
+} from "@sproot/common/api/v2/QueryTypes";
 import { assert } from "chai";
 import sinon from "sinon";
 import { Knex } from "knex";

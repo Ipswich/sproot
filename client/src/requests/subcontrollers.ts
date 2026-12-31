@@ -1,5 +1,5 @@
 import { apiFetch } from "./apiFetch";
-import { SDBSubcontroller } from "@sproot/database/SDBSubcontroller";
+import { SDBSubcontroller } from "@sproot/common/database/SDBSubcontroller";
 import type {
   FirmwareManifest,
   FirmwareUpdateStatus,

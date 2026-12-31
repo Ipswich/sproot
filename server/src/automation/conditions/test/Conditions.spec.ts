@@ -11,9 +11,9 @@ import { Conditions } from "../Conditions";
 
 import { assert } from "chai";
 import sinon from "sinon";
-import { SDBWeekdayCondition } from "@sproot/database/SDBWeekdayCondition";
-import { SDBDateRangeCondition } from "@sproot/database/SDBDateRangeCondition";
-import { SDBMonthCondition } from "@sproot/database/SDBMonthCondition";
+import { SDBWeekdayCondition } from "@sproot/common/database/SDBWeekdayCondition";
+import { SDBDateRangeCondition } from "@sproot/common/database/SDBDateRangeCondition";
+import { SDBMonthCondition } from "@sproot/common/database/SDBMonthCondition";
 
 const stub = () => sinon.stub().resolves();
 const createStubConditionsRepository = () => {

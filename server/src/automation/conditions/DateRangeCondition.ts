@@ -1,6 +1,6 @@
-import { IDateRangeCondition } from "@sproot/automation/IDateRangeCondition";
+import { IDateRangeCondition } from "@sproot/common/automation/IDateRangeCondition";
 import { evaluateDateRange } from "./ConditionUtils";
-import { ConditionGroupType } from "@sproot/automation/ConditionTypes";
+import { ConditionGroupType } from "@sproot/common/automation/ConditionTypes";
 
 export class DateRangeCondition implements IDateRangeCondition {
   id: number;

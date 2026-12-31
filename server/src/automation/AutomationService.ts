@@ -1,12 +1,12 @@
-import { IAutomationEventPayload } from "@sproot/automation/IAutomationEventPayload";
+import { IAutomationEventPayload } from "@sproot/common/automation/IAutomationEventPayload";
 import { Automation } from "./Automation";
 import { OutputList } from "../outputs/list/OutputList";
-import { AutomationOperator } from "@sproot/automation/IAutomation";
-import { ConditionGroupType, ConditionOperator } from "@sproot/automation/ConditionTypes";
+import { AutomationOperator } from "@sproot/common/automation/IAutomation";
+import { ConditionGroupType, ConditionOperator } from "@sproot/common/automation/ConditionTypes";
 import { TimeCondition } from "./conditions/TimeCondition";
 import { SensorCondition } from "./conditions/SensorCondition";
 import { OutputCondition } from "./conditions/OutputCondition";
-import { ReadingType } from "@sproot/sensors/ReadingType";
+import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import { WeekdayCondition } from "./conditions/WeekdayCondition";
 import { MonthCondition } from "./conditions/MonthCondition";
 import { DateRangeCondition } from "./conditions/DateRangeCondition";

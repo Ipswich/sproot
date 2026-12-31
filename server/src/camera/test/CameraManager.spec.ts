@@ -10,7 +10,7 @@ import { CameraManager } from "../CameraManager";
 import ImageCapture from "../ImageCapture";
 import { createCameraRequestHeaders } from "../CameraRequestHeaders";
 import CameraFileCleanup from "../CameraFileCleanup";
-import { SDBCameraSettings } from "@sproot/database/SDBCameraSettings";
+import { SDBCameraSettings } from "@sproot/common/database/SDBCameraSettings";
 import { ICameraRepository } from "../../database/repositories/camera/ICameraRepository";
 import { MemoryEventBus } from "../../eventbus/MemoryEventBus";
 import { TimeExpressionResolver } from "../../automation/conditions/TimeExpressionResolver";

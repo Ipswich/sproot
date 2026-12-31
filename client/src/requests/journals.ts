@@ -1,5 +1,5 @@
-import type { SDBJournal } from "@sproot/database/SDBJournal";
-import type { SDBJournalEntry } from "@sproot/database/SDBJournalEntry";
+import type { SDBJournal } from "@sproot/common/database/SDBJournal";
+import type { SDBJournalEntry } from "@sproot/common/database/SDBJournalEntry";
 import { queryOptions } from "@tanstack/react-query";
 import { requestAsync } from "./api";
 

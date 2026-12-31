@@ -4,7 +4,7 @@ import { readingTypesHandler } from "../handlers/ReadingTypesHandler";
 
 import { assert } from "chai";
 import sinon from "sinon";
-import { SuccessResponse } from "@sproot/api/v2/Responses";
+import { SuccessResponse } from "@sproot/common/api/v2/Responses";
 
 describe("ReadingTypesHandler.ts tests", () => {
   const mockResponse = {

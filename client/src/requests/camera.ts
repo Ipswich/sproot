@@ -1,6 +1,6 @@
 import { apiFetch } from "./apiFetch";
 import { queryOptions } from "@tanstack/react-query";
-import { SDBCameraSettings } from "@sproot/database/SDBCameraSettings";
+import { SDBCameraSettings } from "@sproot/common/database/SDBCameraSettings";
 import { TimelapseDay } from "@sproot/common/camera/TimelapseDay";
 import { ErrorResponse } from "@sproot/common/api/v2/Responses";
 import { SERVER_URL, getErrorMessage, requestAsync } from "./api";

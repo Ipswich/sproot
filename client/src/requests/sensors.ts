@@ -1,8 +1,8 @@
 import { apiFetch } from "./apiFetch";
 import { queryOptions } from "@tanstack/react-query";
-import { ISensorBase } from "@sproot/sensors/ISensorBase";
-import { AvailableDevice } from "@sproot/outputs/AvailableDevice";
-import { ReadingType } from "@sproot/sensors/ReadingType";
+import { ISensorBase } from "@sproot/common/sensors/ISensorBase";
+import { AvailableDevice } from "@sproot/common/outputs/AvailableDevice";
+import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import { SuccessResponse } from "@sproot/common/api/v2/Responses";
 import type {
   SensorDataQueryRequest,

@@ -1,7 +1,7 @@
 import { SDBOutput } from "@sproot/common/database/SDBOutput";
 import { SDBOutputState } from "@sproot/common/database/SDBOutputState";
 import { IOutputBase, ControlMode, OutputPowerValues } from "@sproot/common/outputs/IOutputBase";
-import { OutputDataQueryRequest, OutputDataQueryResponse } from "@sproot/api/v2/QueryTypes";
+import { OutputDataQueryRequest, OutputDataQueryResponse } from "@sproot/common/api/v2/QueryTypes";
 
 export interface IOutputsRepository {
   getAllAsync(): Promise<SDBOutput[]>;

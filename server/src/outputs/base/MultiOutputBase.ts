@@ -4,10 +4,10 @@ import type { ISubcontrollersRepository } from "../../database/repositories/subc
 import { ControlMode, IOutputBase } from "@sproot/common/outputs/IOutputBase";
 
 import winston from "winston";
-import { SDBOutputState } from "@sproot/database/SDBOutputState";
+import { SDBOutputState } from "@sproot/common/database/SDBOutputState";
 import { AvailableDevice } from "@sproot/common/outputs/AvailableDevice";
 import { OutputBase } from "./OutputBase";
-import { SDBOutput } from "@sproot/database/SDBOutput";
+import { SDBOutput } from "@sproot/common/database/SDBOutput";
 import { IEventBus } from "../../eventbus/IEventBus";
 
 export abstract class MultiOutputBase<TBoard = unknown> implements AsyncDisposable {

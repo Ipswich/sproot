@@ -1,7 +1,7 @@
-import { SuccessResponse, ErrorResponse } from "@sproot/api/v2/Responses";
+import { SuccessResponse, ErrorResponse } from "@sproot/common/api/v2/Responses";
 import { Request, Response } from "express";
 import { AutomationService } from "../../../../automation/AutomationService";
-import { IAutomation } from "@sproot/automation/IAutomation";
+import { IAutomation } from "@sproot/common/automation/IAutomation";
 import { ISprootDB } from "../../../../database/ISprootDB";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
 

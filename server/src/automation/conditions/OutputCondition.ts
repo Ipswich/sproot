@@ -1,7 +1,7 @@
-import { ConditionGroupType, ConditionOperator } from "@sproot/automation/ConditionTypes";
+import { ConditionGroupType, ConditionOperator } from "@sproot/common/automation/ConditionTypes";
 import { OutputList } from "../../outputs/list/OutputList";
 import { evaluateNumber } from "./ConditionUtils";
-import { IOutputCondition } from "@sproot/automation/IOutputCondition";
+import { IOutputCondition } from "@sproot/common/automation/IOutputCondition";
 import type { IOutputConditionsRepository } from "../../database/repositories/automations/conditions/IOutputConditionsRepository";
 
 export class OutputCondition implements IOutputCondition {

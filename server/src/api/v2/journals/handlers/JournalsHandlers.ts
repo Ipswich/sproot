@@ -1,8 +1,8 @@
 import { Request, Response } from "express";
-import { ErrorResponse, SuccessResponse } from "@sproot/api/v2/Responses";
+import { ErrorResponse, SuccessResponse } from "@sproot/common/api/v2/Responses";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
 import { JournalService } from "../../../../journals/JournalService";
-import { SDBJournal } from "@sproot/database/SDBJournal";
+import { SDBJournal } from "@sproot/common/database/SDBJournal";
 
 /**
  * Possible statusCodes: 200, 400, 404, 503

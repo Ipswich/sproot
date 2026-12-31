@@ -1,5 +1,5 @@
 import { Request, Response } from "express";
-import { ErrorResponse, SuccessResponse } from "@sproot/api/v2/Responses";
+import { ErrorResponse, SuccessResponse } from "@sproot/common/api/v2/Responses";
 import { SDBNotificationEpisode } from "@sproot/common/database/SDBNotificationEpisode";
 import { INotificationEpisode } from "@sproot/common/notifications/NotificationEpisode";
 import { ISprootDB } from "../../../../database/ISprootDB";

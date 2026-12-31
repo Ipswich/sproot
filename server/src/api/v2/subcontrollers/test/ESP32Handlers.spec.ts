@@ -16,7 +16,7 @@ import { ESP32ConnectionRegistry } from "../../../../esp32/ESP32ConnectionRegist
 import { ESP32RequestError } from "../../../../esp32/ESP32Connection";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
 import { FirmwareManager } from "../../../../system/FirmwareManager";
-import { ErrorResponse, SuccessResponse } from "@sproot/api/v2/Responses";
+import { ErrorResponse, SuccessResponse } from "@sproot/common/api/v2/Responses";
 import { createReadStream } from "fs";
 
 describe("ESP32Handlers.ts tests", function () {

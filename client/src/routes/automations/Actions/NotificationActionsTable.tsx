@@ -1,7 +1,7 @@
 import { ActionIcon, Badge, Group, Paper, Stack, Text } from "@mantine/core";
 import PageLoadingOverlay from "../../../components/PageLoadingOverlay";
 import { IconPencil } from "@tabler/icons-react";
-import { SDBNotificationAction } from "@sproot/database/SDBNotificationAction";
+import { SDBNotificationAction } from "@sproot/common/database/SDBNotificationAction";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useState } from "react";
 import ConfirmDeleteButton from "../../../components/ConfirmDeleteButton";

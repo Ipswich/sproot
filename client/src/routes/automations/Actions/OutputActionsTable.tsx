@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { SDBOutputAction } from "@sproot/database/SDBOutputAction";
+import { SDBOutputAction } from "@sproot/common/database/SDBOutputAction";
 import {
   getOutputActionsByAutomationIdAsync,
   deleteOutputActionAsync,
@@ -9,7 +9,7 @@ import { ActionIcon, Badge, Group, Paper, Stack, Text } from "@mantine/core";
 import { IconPencil } from "@tabler/icons-react";
 import { useState, type ReactNode } from "react";
 import PageLoadingOverlay from "../../../components/PageLoadingOverlay";
-import { IOutputBase } from "@sproot/outputs/IOutputBase";
+import { IOutputBase } from "@sproot/common/outputs/IOutputBase";
 import { Fragment } from "react/jsx-runtime";
 import Reveal from "../../../components/Reveal";
 import useIsPhone from "./useIsPhone";
