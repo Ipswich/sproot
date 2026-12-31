@@ -347,6 +347,46 @@ describe("Automation condition queries", function () {
       );
     });
 
+    describe("for a condition on power", () => {
+      const getPowerViolationAsync = (outputId: number) =>
+        getViolationAsync(outputId, "less", 5, LOOKBACK_MINUTES, "watts");
+
+      /** One row a minute, from the oldest to one minute ago. */
+      async function insertMinutesAsync(rows: { value: number; watts: number | null }[]) {
+        const outputId = await insertOutputAsync();
+        await knex("output_data").insert(
+          rows.map((row, index) => ({
+            ...row,
+            output_id: outputId,
+            controlMode: "automatic",
+            logTime: minutesBefore(now, rows.length - index),
+          })),
+        );
+        return outputId;
+      }
+      const repeat = <T>(count: number, row: T): T[] => Array.from({ length: count }, () => row);
+
+      it("counts a switch on or off", async () => {
+        const off = { value: 0, watts: 0 };
+        const on = { value: 100, watts: 0 };
+        const switchedOn = await insertMinutesAsync([...repeat(4, off), ...repeat(3, on)]);
+        const switchedOff = await insertMinutesAsync([...repeat(4, on), ...repeat(2, off)]);
+
+        assert.deepEqual(await getPowerViolationAsync(switchedOn), minutesBefore(now, 3));
+        assert.deepEqual(await getPowerViolationAsync(switchedOff), minutesBefore(now, 2));
+      });
+
+      it("counts the minutes from 5 minutes after the last reading", async () => {
+        const reading = { value: 100, watts: 0 };
+        const gap = { value: 100, watts: null };
+        const short = await insertMinutesAsync([reading, ...repeat(4, gap), ...repeat(2, reading)]);
+        const long = await insertMinutesAsync([reading, ...repeat(5, gap), ...repeat(2, reading)]);
+
+        assert.isNull(await getPowerViolationAsync(short));
+        assert.deepEqual(await getPowerViolationAsync(long), minutesBefore(now, 3));
+      });
+    });
+
     it("ignores values logged by other outputs", async () => {
       const outputId = await insertOutputAsync();
       const otherOutputId = await insertOutputAsync();

@@ -163,6 +163,9 @@ class AutomationService {
 
     if (previousAutomation != null) {
       nextAutomation.setTriggered(previousAutomation.isTriggered);
+      if (previousAutomation.enabled) {
+        nextAutomation.conditions.continueFrom(previousAutomation.conditions);
+      }
     }
 
     this.#automations.set(automationId, nextAutomation);

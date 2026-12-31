@@ -1534,6 +1534,38 @@ describe("tplinkPlug.ts tests", async function () {
         assert.isFalse(output.latestWatts!.isSettled);
       });
 
+      it("settle after a failed switch once the device reports its state", async function () {
+        await using tplinkSmartPlugs = createSmartPlugs();
+        const { output, setPowerState } = await createManualPlugAsync(tplinkSmartPlugs);
+        setPowerState.rejects(new Error("timeout"));
+        await setManualAsync(output, 0);
+
+        output.tplinkPlug!.emit("power-update", true);
+        assert.isFalse(output.latestWatts!.isSettled);
+        await nextMillisecondAsync();
+        await output.readPowerAsync();
+        assert.isTrue(output.latestWatts!.isSettled);
+        assert.equal(output.value, 0);
+        assert.isNull(output.state.lastValue);
+
+        await output.executeStateAsync();
+        assert.isTrue(output.latestWatts!.isSettled, "another failure changes nothing");
+
+        await nextMillisecondAsync();
+        setPowerState.resolves(true);
+        await output.executeStateAsync();
+        assert.isFalse(output.latestWatts!.isSettled, "the switch worked after all");
+      });
+
+      it("stay settled when the device repeats its state", async function () {
+        await using tplinkSmartPlugs = createSmartPlugs();
+        const { output } = await createManualPlugAsync(tplinkSmartPlugs);
+
+        output.tplinkPlug!.emit("power-update", true);
+
+        assert.isTrue(output.latestWatts!.isSettled);
+      });
+
       it("are not settled after an external switch until the next reading", async function () {
         await using tplinkSmartPlugs = createSmartPlugs();
         const { output } = await createManualPlugAsync(tplinkSmartPlugs);

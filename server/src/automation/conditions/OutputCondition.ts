@@ -22,6 +22,7 @@ export class OutputCondition implements IOutputCondition {
   #latestReadingAt: number | null = null;
   #lastObservedValue: number | null = null;
   #lastObservedAt: Date | null = null;
+  #hasLookbackState = false;
 
   constructor(
     id: number,
@@ -114,10 +115,32 @@ export class OutputCondition implements IOutputCondition {
     return this.#latestViolationAt == null;
   }
 
+  /** Continues with the lookback of the condition that this one replaces, unless they compare something else. */
+  continueFrom(previous: OutputCondition): void {
+    if (
+      this.outputId !== previous.outputId ||
+      this.metric !== previous.metric ||
+      this.operator !== previous.operator ||
+      this.comparisonValue !== previous.comparisonValue ||
+      this.comparisonLookback !== previous.comparisonLookback
+    ) {
+      return;
+    }
+    this.#latestViolationAt = previous.#latestViolationAt;
+    this.#latestReadingAt = previous.#latestReadingAt;
+    this.#lastObservedValue = previous.#lastObservedValue;
+    this.#lastObservedAt = previous.#lastObservedAt;
+    this.#hasLookbackState = true;
+  }
+
+  /** Reads the lookback state from the history. Does nothing after `continueFrom` has set it. */
   async initializeLookbackStateAsync(
     repository: IOutputConditionsRepository,
     now: Date,
   ): Promise<void> {
+    if (this.#hasLookbackState) {
+      return;
+    }
     if (this.comparisonLookback == null || this.comparisonLookback <= 0) {
       this.#latestViolationAt = null;
       return;

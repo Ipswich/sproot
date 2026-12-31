@@ -18,7 +18,10 @@ export interface IOutputConditionsRepository extends IBaseConditionsRepository<S
     metric: OutputConditionMetric,
   ): Promise<number>;
   updateAsync(automationId: number, condition: IOutputCondition): Promise<void>;
-  /** Skips the minutes for which the metric has no reading. */
+  /**
+   * For watts, switching the output on or off also counts as a violation, and so does each minute that ends 5 minutes
+   * or more after the last reading. Shorter gaps are skipped.
+   */
   getMostRecentViolationAsync(
     outputId: number,
     metric: OutputConditionMetric,
