@@ -663,6 +663,7 @@ components:
         - $ref: "#/components/schemas/SensorCurve"
 
     OutputCurveInput:
+      type: object
       oneOf:
         - $ref: "#/components/schemas/TimeOfDayCurve"
         - $ref: "#/components/schemas/CycleCurve"

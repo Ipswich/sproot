@@ -58,6 +58,17 @@ describe("API Tests", function () {
               downsample,
             });
 
+        it("should return 200 for a time range that is not URL encoded", async () => {
+          const start = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString();
+          const end = new Date().toISOString();
+          const response = await request(server)
+            .get(
+              `/api/v2/sensors/1/data?timeRange.start=${start}&timeRange.end=${end}&readingTypes=temperature`,
+            )
+            .expect(200);
+          assert.isAbove(response.body["content"].xAxis.values.length, 0);
+        });
+
         for (const downsample of ["1m", "15 minutes", "4 hours", "1 month"]) {
           it(`should return 200 for "${downsample}"`, async () => {
             const response = await getDataAsync(downsample).expect(200);
