@@ -16,11 +16,14 @@ import {
   TextInput,
 } from "@mantine/core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { INotificationDestination } from "@sproot/common/notifications/INotificationDestination";
-import { NotificationSeverity } from "@sproot/common/notifications/NotificationSeverity";
+import type {
+  NotificationDestination,
+  NotificationDestinationCreate,
+  NotificationDestinationUpdate,
+  NotificationSeverity,
+} from "@sproot/common/api/v2/Schemas";
 import {
   addNotificationDestinationAsync,
-  NewNotificationDestination,
   updateNotificationDestinationAsync,
 } from "../../../requests/notifications";
 import {
@@ -34,7 +37,7 @@ export interface DestinationModalProps {
   opened: boolean;
   onClose: () => void;
   /** The destination to edit; a new one is created when omitted. */
-  destination?: INotificationDestination | undefined;
+  destination?: NotificationDestination | undefined;
 }
 
 export default function DestinationModal({
@@ -65,7 +68,7 @@ function DestinationForm({
   destination,
   onDone,
 }: {
-  destination: INotificationDestination | undefined;
+  destination: NotificationDestination | undefined;
   onDone: () => void;
 }) {
   const queryClient = useQueryClient();
@@ -97,7 +100,7 @@ function DestinationForm({
 
   const saveMutation = useMutation({
     mutationFn: async () => {
-      const values: Partial<NewNotificationDestination> = {
+      const values: NotificationDestinationUpdate = {
         name: name.trim(),
         minSeverity,
         maxPerHour,
@@ -113,7 +116,7 @@ function DestinationForm({
       }
       if (destination == null) {
         await addNotificationDestinationAsync(
-          values as NewNotificationDestination,
+          values as NotificationDestinationCreate,
         );
       } else {
         await updateNotificationDestinationAsync(destination.id, values);

@@ -1248,11 +1248,52 @@ export const NotificationSeverity = {
 } as const;
 
 /**
- * An action object that is stored in the database. Contains the information needed to send a notification when an automation triggers.
+ * A message that an automation sends when it triggers.
  */
 export type NotificationAction = {
-    readonly id?: number;
+    id: number;
     automationId: number;
+    subject: string;
+    /**
+     * The message template for triggers and reminders. See the template placeholders on POST /api/v2/notification-actions/render.
+     */
+    content: string;
+    /**
+     * The message template for resolves, or null for the default.
+     */
+    resolveContent: string | null;
+    severity: NotificationSeverity;
+    /**
+     * Whether a message is sent when an episode resolves. The resolve is recorded either way.
+     */
+    notifyOnResolve: boolean;
+    /**
+     * How long the automation must stay triggered before an episode opens.
+     */
+    triggerDelaySeconds: number;
+    /**
+     * How long the automation must stay clear before an episode resolves.
+     */
+    resolveDelaySeconds: number;
+    /**
+     * Minimum time between trigger messages. A trigger inside it is sent when it ends, if the episode is still open.
+     */
+    cooldownSeconds: number;
+    /**
+     * How often a reminder is sent while an episode stays open, or null for none.
+     */
+    renotifySeconds: number | null;
+    /**
+     * The destinations the action sends to. Empty for in-app only.
+     */
+    destinationIds: number[];
+};
+
+export type NotificationActionCreate = {
+    automationId: number;
+    /**
+     * @maxLength 128
+     */
     subject: string;
     /**
      * The message template for triggers and reminders. See the template placeholders on POST /api/v2/notification-actions/render.
@@ -1296,11 +1337,66 @@ export type NotificationAction = {
     destinationIds?: number[];
 };
 
+export type NotificationPlaceholderGroup = "message" | "episode" | "conditions" | "trigger" | "resolve" | "sensors" | "outputs";
+
+export const NotificationPlaceholderGroup = {
+    message: "message",
+    episode: "episode",
+    conditions: "conditions",
+    trigger: "trigger",
+    resolve: "resolve",
+    sensors: "sensors",
+    outputs: "outputs"
+} as const;
+
 export type NotificationPlaceholder = {
-    placeholder?: string;
-    label?: string;
-    group?: "message" | "episode" | "conditions" | "trigger" | "resolve" | "sensors" | "outputs";
-    description?: string;
+    placeholder: string;
+    label: string;
+    group: NotificationPlaceholderGroup;
+    description: string;
+};
+
+export type NotificationMissingPlaceholders = {
+    notificationActionId: number;
+    missingPlaceholders: string[];
+};
+
+export type NotificationPreviewKind = "triggered" | "renotify" | "resolved" | "data_unavailable" | "data_restored";
+
+export const NotificationPreviewKind = {
+    triggered: "triggered",
+    renotify: "renotify",
+    resolved: "resolved",
+    data_unavailable: "data_unavailable",
+    data_restored: "data_restored"
+} as const;
+
+export type NotificationPreviewInput = {
+    /**
+     * @minimum 1
+     */
+    automationId: number;
+    /**
+     * An existing action of this automation whose open episode supplies the times. Without one, the episode starts now. An action of another automation is a 400; a missing one is a 404.
+     * @minimum 1
+     */
+    notificationActionId?: number;
+    /**
+     * @maxLength 128
+     */
+    subject: string;
+    content: string;
+    resolveContent?: string | null;
+    kind?: NotificationPreviewKind;
+};
+
+export type NotificationPreview = {
+    title: string;
+    body: string;
+    /**
+     * Placeholders in the subject, content or resolve content that refer to a sensor, output or condition that no longer exists, each once and as written.
+     */
+    missingPlaceholders: string[];
 };
 
 /**
@@ -1338,14 +1434,68 @@ export type NotificationActionUpdate = {
     destinationIds?: number[];
 };
 
+export type EvaluatedSensorCondition = {
+    kind: "sensor";
+    id: number;
+    sensorId: number;
+    readingType: ReadingType;
+    operator: ConditionOperator;
+    comparisonValue: number;
+    comparisonLookback: number | null;
+};
+
+export type EvaluatedOutputCondition = {
+    kind: "output";
+    id: number;
+    outputId: number;
+    metric: OutputConditionMetric;
+    operator: ConditionOperator;
+    comparisonValue: number;
+    comparisonLookback: number | null;
+};
+
+export type EvaluatedTimeCondition = {
+    kind: "time";
+    id: number;
+    startTime: string | null;
+    endTime: string | null;
+    repeatInterval: number | null;
+    repeatDuration: number | null;
+    phaseAnchorType: TimeConditionPhaseAnchorType | NullValue;
+    phaseAnchorValue: string | null;
+};
+
+export type EvaluatedWeekdayCondition = {
+    kind: "weekday";
+    id: number;
+    weekdays: number;
+};
+
+export type EvaluatedMonthCondition = {
+    kind: "month";
+    id: number;
+    months: number;
+};
+
+export type EvaluatedDateRangeCondition = {
+    kind: "dateRange";
+    id: number;
+    startMonth: number;
+    startDate: number;
+    endMonth: number;
+    endDate: number;
+};
+
+/**
+ * A condition as it was when it was evaluated.
+ */
+export type EvaluatedCondition = EvaluatedSensorCondition | EvaluatedOutputCondition | EvaluatedTimeCondition | EvaluatedWeekdayCondition | EvaluatedMonthCondition | EvaluatedDateRangeCondition;
+
 /**
  * One condition's result in an automation evaluation.
  */
 export type ConditionEvaluation = {
-    /**
-     * The condition's properties, with a kind of sensor, output, time, weekday, month or dateRange.
-     */
-    condition: Record<string, unknown>;
+    condition: EvaluatedCondition;
     result: boolean;
     /**
      * The value a sensor or output condition compared, or null when there was none to compare. A sensor or power reading more than 5 minutes old is not compared, and its condition's result is false. After an output is switched on or off, a condition on its power is false until the next reading.
@@ -1367,7 +1517,7 @@ export type ConditionEvaluations = {
 };
 
 /**
- * Payload containing information about a triggered automation.
+ * An automation's latest evaluation.
  */
 export type AutomationEventPayload = {
     /**
@@ -1378,14 +1528,20 @@ export type AutomationEventPayload = {
      * The name of the automation.
      */
     automationName: string;
-    /**
-     * The logical operator for conditions (and/or).
-     */
-    operator: "and" | "or";
-    /**
-     * The condition results for the automation.
-     */
+    operator: AutomationOperator;
     conditions: ConditionEvaluations;
+};
+
+/**
+ * The action's open episode.
+ */
+export type ActiveNotificationEpisode = {
+    id: number;
+    /**
+     * @format date-time
+     */
+    triggeredAt: string;
+    unknownSince: string | null;
 };
 
 /**
@@ -1404,25 +1560,12 @@ export type ActiveNotification = {
      * The notification message, rendered with the current readings.
      */
     content: string;
-    /**
-     * The automation's latest evaluation.
-     */
     payload: AutomationEventPayload;
     /**
      * Whether the automation's conditions were met at its latest evaluation, or null while its data is unavailable. False while the notification waits out its resolve delay.
      */
     conditionsMet: boolean | null;
-    /**
-     * The action's open episode.
-     */
-    episode: {
-        id: number;
-        /**
-         * @format date-time
-         */
-        triggeredAt: string;
-        unknownSince: string | null;
-    };
+    episode: ActiveNotificationEpisode;
 };
 
 /**
@@ -1440,21 +1583,28 @@ export type ActiveNotifications = {
 };
 
 /**
+ * needs_reentry means the stored Apprise URL cannot be decrypted with the current ENCRYPTION_KEY and must be sent again. No messages are queued for it until then.
+ */
+export type NotificationDestinationStatus = "ok" | "needs_reentry";
+
+export const NotificationDestinationStatus = {
+    ok: "ok",
+    needs_reentry: "needs_reentry"
+} as const;
+
+/**
  * A place outbound notifications are sent through Apprise. The Apprise URL is never returned.
  */
 export type NotificationDestination = {
-    id?: number;
-    name?: string;
-    scheme?: string;
-    maskedUrl?: string;
-    minSeverity?: NotificationSeverity;
-    maxPerHour?: number;
-    maxBodyLength?: number | null;
-    enabled?: boolean;
-    /**
-     * needs_reentry means the stored Apprise URL cannot be decrypted with the current ENCRYPTION_KEY and must be sent again. No messages are queued for it until then.
-     */
-    status?: "ok" | "needs_reentry";
+    id: number;
+    name: string;
+    scheme: string;
+    maskedUrl: string;
+    minSeverity: NotificationSeverity;
+    maxPerHour: number;
+    maxBodyLength: number | null;
+    enabled: boolean;
+    status: NotificationDestinationStatus;
 };
 
 export type NotificationDestinationCreate = {
@@ -1497,6 +1647,20 @@ export type NotificationDestinationUpdate = {
     enabled?: boolean;
 };
 
+export type NotificationTestResult = {
+    sent: boolean;
+};
+
+/**
+ * resolved when the conditions cleared, automation_disabled when the automation stopped being evaluated.
+ */
+export type NotificationEpisodeEndReason = "resolved" | "automation_disabled";
+
+export const NotificationEpisodeEndReason = {
+    resolved: "resolved",
+    automation_disabled: "automation_disabled"
+} as const;
+
 /**
  * One stretch of time a notification action was triggered. Times are when the conditions started and stopped holding, before the action's trigger and resolve delays.
  */
@@ -1507,9 +1671,6 @@ export type NotificationEpisode = {
      * @format date-time
      */
     triggeredAt: string;
-    /**
-     * Each condition's result and observed value when the episode began.
-     */
     triggerConditions: ConditionEvaluations;
     /**
      * When the trigger message was sent, or null while it has not been.
@@ -1527,10 +1688,7 @@ export type NotificationEpisode = {
      * Each condition's result and observed value when the episode resolved; null when it ended for another reason or is open.
      */
     resolveConditions: ConditionEvaluations | NullValue;
-    /**
-     * resolved when the conditions cleared, automation_disabled when the automation stopped being evaluated.
-     */
-    endReason: (("resolved" | "automation_disabled") | null) | null;
+    endReason: NotificationEpisodeEndReason | NullValue;
     /**
      * When the episode's sensor or output data became stale or missing, or null while it is current.
      */
@@ -1538,58 +1696,84 @@ export type NotificationEpisode = {
 };
 
 /**
+ * pending waits to be sent or retried; sending is being handed to Apprise; superseded was replaced by a newer message for the same action and destination before it was sent, or was a resolve whose episode's trigger never reached the destination; suppressed was over the destination's hourly cap; expired waited longer than notifications.max_delivery_age; cancelled had its destination disabled or deleted before it was sent.
+ */
+export type NotificationDeliveryStatus = "pending" | "sending" | "sent" | "failed" | "expired" | "superseded" | "suppressed" | "cancelled";
+
+export const NotificationDeliveryStatus = {
+    pending: "pending",
+    sending: "sending",
+    sent: "sent",
+    failed: "failed",
+    expired: "expired",
+    superseded: "superseded",
+    suppressed: "suppressed",
+    cancelled: "cancelled"
+} as const;
+
+export type NotificationDeliveryKind = "triggered" | "resolved" | "renotify" | "data_unavailable" | "data_restored" | "rate_limited";
+
+export const NotificationDeliveryKind = {
+    triggered: "triggered",
+    resolved: "resolved",
+    renotify: "renotify",
+    data_unavailable: "data_unavailable",
+    data_restored: "data_restored",
+    rate_limited: "rate_limited"
+} as const;
+
+/**
  * One message to one destination, from the outbox.
  */
 export type NotificationDelivery = {
-    id?: number;
-    notificationDestinationId?: number;
+    id: number;
+    notificationDestinationId: number;
     /**
      * Null for messages Sproot sends itself, such as the rate limit notice.
      */
-    notificationActionId?: number | null;
-    notificationEpisodeId?: number | null;
-    kind?: "triggered" | "resolved" | "renotify" | "data_unavailable" | "data_restored" | "rate_limited";
-    title?: string;
-    body?: string;
-    severity?: NotificationSeverity;
-    /**
-     * pending waits to be sent or retried; sending is being handed to Apprise; superseded was replaced by a newer message for the same action and destination before it was sent, or was a resolve whose episode's trigger never reached the destination; suppressed was over the destination's hourly cap; expired waited longer than notifications.max_delivery_age; cancelled had its destination disabled or deleted before it was sent.
-     */
-    status?: "pending" | "sending" | "sent" | "failed" | "expired" | "superseded" | "suppressed" | "cancelled";
-    attempts?: number;
+    notificationActionId: number | null;
+    notificationEpisodeId: number | null;
+    kind: NotificationDeliveryKind;
+    title: string;
+    body: string;
+    severity: NotificationSeverity;
+    status: NotificationDeliveryStatus;
+    attempts: number;
     /**
      * @format date-time
      */
-    nextAttemptAt?: string;
-    lastError?: string | null;
+    nextAttemptAt: string;
+    lastError: string | null;
     /**
      * @format date-time
      */
-    createdAt?: string;
-    sentAt?: string | null;
+    createdAt: string;
+    sentAt: string | null;
 };
 
-export type NotificationDeliveryStatus = {
+export type NotificationDeliveryFailures = {
+    notificationDestinationId: number;
+    name: string;
+    count: number;
+    /**
+     * @format date-time
+     */
+    lastFailedAt: string;
+};
+
+export type NotificationStatus = {
     /**
      * Whether an Apprise server is configured (APPRISE_URL).
      */
-    enabled?: boolean;
+    enabled: boolean;
     /**
      * Whether the Apprise server answered its status check, or null when none is configured.
      */
-    reachable?: boolean | null;
+    reachable: boolean | null;
     /**
      * Destinations with messages that failed or expired in the last 24 hours.
      */
-    recentFailures?: {
-        notificationDestinationId?: number;
-        name?: string;
-        count?: number;
-        /**
-         * @format date-time
-         */
-        lastFailedAt?: string;
-    }[];
+    recentFailures: NotificationDeliveryFailures[];
 };
 
 export type SensorModel = "BME280" | "CAPACITIVE_MOISTURE_SENSOR" | "DS18B20" | "ADS1115" | "ESP32_BME280" | "ESP32_CAPACITIVE_MOISTURE_SENSOR" | "ESP32_DS18B20" | "ESP32_ADS1115";

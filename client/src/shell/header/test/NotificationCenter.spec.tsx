@@ -1,4 +1,4 @@
-import type { IActiveNotification } from "@sproot/common/automation/IActiveNotification";
+import type { ActiveNotification } from "@sproot/common/api/v2/Schemas";
 import { useQueryClient } from "@tanstack/react-query";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -23,7 +23,7 @@ const notification = (notificationId: number, subject: string, episodeId = 1) =>
       triggeredAt: "2026-03-20T10:00:00Z",
       unknownSince: null,
     },
-  }) as IActiveNotification;
+  }) as ActiveNotification;
 
 const HOT = notification(1, "Too hot");
 const DRY = notification(2, "Too dry");
@@ -47,7 +47,7 @@ const stored = () =>
     ).map(([key, { state }]) => [key, state]),
   );
 
-async function openCenter(notifications: IActiveNotification[]) {
+async function openCenter(notifications: ActiveNotification[]) {
   const responses: Record<string, unknown> = {
     [ROUTE]: { lastRunAt: 0, notifications },
   };
@@ -72,7 +72,7 @@ async function openCenter(notifications: IActiveNotification[]) {
     api,
     user,
     reload,
-    load: async (next: IActiveNotification[]) => {
+    load: async (next: ActiveNotification[]) => {
       responses[ROUTE] = { lastRunAt: 0, notifications: next };
       await reload();
     },

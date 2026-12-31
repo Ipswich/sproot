@@ -1,5 +1,13 @@
 import { ISprootDB } from "../../../../database/ISprootDB";
 import { SuccessResponse, ErrorResponse } from "@sproot/common/api/v2/Responses";
+import {
+  ActiveNotifications,
+  NotificationAction,
+  NotificationMissingPlaceholders,
+  NotificationPlaceholder,
+  NotificationPreview,
+  NotificationPreviewKind,
+} from "@sproot/common/api/v2/Schemas";
 import { Request, Response } from "express";
 import { AutomationService } from "../../../../automation/AutomationService";
 import { NotificationActionManager } from "../../../../automation/notifications/NotificationActionManager";
@@ -15,6 +23,8 @@ import type { NotificationEpisodeTracker } from "../../../../automation/notifica
 import { buildPlaceholderCatalog } from "../../../../automation/notifications/PlaceholderCatalog";
 import type { SensorList } from "../../../../sensors/list/SensorList";
 import type { OutputList } from "../../../../outputs/list/OutputList";
+import { toActiveNotificationsResponse } from "../toActiveNotificationsResponse";
+import { toNotificationActionResponse } from "../toNotificationActionResponse";
 import { SETTINGS } from "../../../../database/settings/SettingsSchema";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
 
@@ -152,9 +162,9 @@ async function findUnknownDestinationsAsync(
 export async function getAsync(
   request: Request,
   response: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<NotificationAction[]> | ErrorResponse> {
   const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
-  let automationResponse: SuccessResponse | ErrorResponse;
+  let automationResponse: SuccessResponse<NotificationAction[]> | ErrorResponse;
 
   try {
     if (
@@ -167,7 +177,7 @@ export async function getAsync(
       automationResponse = {
         statusCode: 200,
         content: {
-          data: notifications,
+          data: notifications.map(toNotificationActionResponse),
         },
         ...response.locals["defaultProperties"],
       };
@@ -178,7 +188,7 @@ export async function getAsync(
     automationResponse = {
       statusCode: 200,
       content: {
-        data: notifications,
+        data: notifications.map(toNotificationActionResponse),
       },
       ...response.locals["defaultProperties"],
     };
@@ -202,9 +212,9 @@ export async function getAsync(
 export async function getByIdAsync(
   request: Request,
   response: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<NotificationAction> | ErrorResponse> {
   const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
-  let automationResponse: SuccessResponse | ErrorResponse;
+  let automationResponse: SuccessResponse<NotificationAction> | ErrorResponse;
 
   if (
     (request.params["notificationActionId"] as string) == null ||
@@ -247,7 +257,7 @@ export async function getByIdAsync(
     automationResponse = {
       statusCode: 200,
       content: {
-        data: notification,
+        data: toNotificationActionResponse(notification),
       },
       ...response.locals["defaultProperties"],
     };
@@ -272,10 +282,10 @@ export async function getByIdAsync(
 export async function addAsync(
   request: Request,
   response: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<NotificationAction> | ErrorResponse> {
   const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
   const automationService = request.app.get(DI_KEYS.AutomationService) as AutomationService;
-  let automationResponse: SuccessResponse | ErrorResponse;
+  let automationResponse: SuccessResponse<NotificationAction> | ErrorResponse;
 
   const body = (request.body ?? {}) as Record<string, unknown>;
   const automationId = parseInt(String(body["automationId"] ?? ""));
@@ -335,7 +345,7 @@ export async function addAsync(
     automationResponse = {
       statusCode: 201,
       content: {
-        data: created,
+        data: toNotificationActionResponse(created!),
       },
       ...response.locals["defaultProperties"],
     };
@@ -359,7 +369,7 @@ export async function addAsync(
 export async function updateAsync(
   request: Request,
   response: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<NotificationAction> | ErrorResponse> {
   const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
   const automationService = request.app.get(DI_KEYS.AutomationService) as AutomationService;
   const idParameter = request.params["notificationActionId"] as string;
@@ -393,7 +403,7 @@ export async function updateAsync(
         notificationActionId,
       )
     )[0];
-    return success(response, 200, updated);
+    return success(response, 200, toNotificationActionResponse(updated!));
   } catch (error) {
     return serviceUnavailable(request, response, "Failed to update notification action", error);
   }
@@ -405,10 +415,10 @@ export async function updateAsync(
 export async function deleteAsync(
   request: Request,
   response: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<string> | ErrorResponse> {
   const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
   const automationService = request.app.get(DI_KEYS.AutomationService) as AutomationService;
-  let automationResponse: SuccessResponse | ErrorResponse;
+  let automationResponse: SuccessResponse<string> | ErrorResponse;
 
   if (
     (request.params["notificationActionId"] as string) == null ||
@@ -476,18 +486,18 @@ export async function deleteAsync(
 export async function getActiveNotificationsAsync(
   request: Request,
   response: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<ActiveNotifications> | ErrorResponse> {
   const notificationActionManager = request.app.get(
     DI_KEYS.NotificationActionManager,
   ) as NotificationActionManager;
-  let automationResponse: SuccessResponse | ErrorResponse;
+  let automationResponse: SuccessResponse<ActiveNotifications> | ErrorResponse;
 
   try {
     const activeNotifications = await notificationActionManager.getActiveNotificationsAsync();
     automationResponse = {
       statusCode: 200,
       content: {
-        data: activeNotifications,
+        data: toActiveNotificationsResponse(activeNotifications),
       },
       ...response.locals["defaultProperties"],
     };
@@ -505,13 +515,7 @@ export async function getActiveNotificationsAsync(
   return automationResponse;
 }
 
-const PREVIEW_KINDS = [
-  "triggered",
-  "renotify",
-  "resolved",
-  "data_unavailable",
-  "data_restored",
-] as const;
+const PREVIEW_KINDS = Object.values(NotificationPreviewKind);
 
 /**
  * Renders a subject and content against an automation's latest evaluation and the current
@@ -524,7 +528,7 @@ const PREVIEW_KINDS = [
 export async function renderAsync(
   request: Request,
   response: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<NotificationPreview> | ErrorResponse> {
   const body = (request.body ?? {}) as Record<string, unknown>;
   const { settings, errors } = validateNotificationActionSettings(
     { subject: body["subject"], content: body["content"], resolveContent: body["resolveContent"] },
@@ -582,7 +586,7 @@ export async function renderAsync(
     const open = actionId == null ? null : (tracker?.openEpisodeFor(actionId as number) ?? null);
     const conditionKeys = await getConditionKeysAsync(sprootDB, automation.id);
     const rendered = await renderer.renderAsync({
-      kind: kind as (typeof PREVIEW_KINDS)[number],
+      kind: kind as NotificationPreviewKind,
       action: {
         id: (actionId as number | undefined) ?? 0,
         automationId: automation.id,
@@ -646,7 +650,7 @@ async function getConditionKeysAsync(
 export async function getMissingPlaceholdersAsync(
   request: Request,
   response: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<NotificationMissingPlaceholders[]> | ErrorResponse> {
   const automationId = Number(String(request.query["automationId"] ?? ""));
   if (!Number.isInteger(automationId) || automationId < 1) {
     return badRequest(request, response, ["Invalid or missing automation Id."]);
@@ -695,7 +699,7 @@ export async function getMissingPlaceholdersAsync(
 export async function getPlaceholdersAsync(
   request: Request,
   response: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<NotificationPlaceholder[]> | ErrorResponse> {
   const automationId = Number(String(request.query["automationId"] ?? ""));
   if (!Number.isInteger(automationId) || automationId < 1) {
     return badRequest(request, response, ["Invalid or missing automation Id."]);

@@ -1,4 +1,4 @@
-import { NotificationSeverity } from "@sproot/common/notifications/NotificationSeverity";
+import type { NotificationSeverity } from "@sproot/common/api/v2/Schemas";
 
 export const SEVERITY_OPTIONS: {
   value: NotificationSeverity;

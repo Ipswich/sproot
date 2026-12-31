@@ -1,8 +1,7 @@
 import { Request, Response } from "express";
 import { ErrorResponse, SuccessResponse } from "@sproot/common/api/v2/Responses";
-import { SDBNotificationDelivery } from "@sproot/common/database/SDBNotificationDelivery";
+import { NotificationDelivery } from "@sproot/common/api/v2/Schemas";
 import {
-  INotificationDelivery,
   isNotificationDeliveryStatus,
   NOTIFICATION_DELIVERY_STATUSES,
 } from "@sproot/common/notifications/NotificationDelivery";
@@ -10,18 +9,10 @@ import { ISprootDB } from "../../../../database/ISprootDB";
 import type { NotificationDeliveryQuery } from "../../../../database/repositories/notifications/INotificationDeliveriesRepository";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
 import { badRequest, serviceUnavailable, success } from "../../ResponseHelpers";
+import { toNotificationDeliveryResponse } from "../toNotificationDeliveryResponse";
 
 const DEFAULT_LIMIT = 100;
 const MAX_LIMIT = 500;
-
-export function toApiDelivery(delivery: SDBNotificationDelivery): INotificationDelivery {
-  return {
-    ...delivery,
-    nextAttemptAt: delivery.nextAttemptAt.toISOString(),
-    createdAt: delivery.createdAt.toISOString(),
-    sentAt: delivery.sentAt?.toISOString() ?? null,
-  };
-}
 
 /** Request validation, when enabled, has already converted numeric values to numbers. */
 function parseQuery(query: Request["query"]): {
@@ -68,7 +59,7 @@ function parseQuery(query: Request["query"]): {
 export async function getAsync(
   request: Request,
   response: Response,
-): Promise<SuccessResponse | ErrorResponse> {
+): Promise<SuccessResponse<NotificationDelivery[]> | ErrorResponse> {
   const { query, errors } = parseQuery(request.query);
   if (errors.length > 0) {
     return badRequest(request, response, errors);
@@ -77,7 +68,7 @@ export async function getAsync(
   const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
   try {
     const deliveries = await sprootDB.notificationDeliveries.getAsync(query);
-    return success(response, 200, deliveries.map(toApiDelivery));
+    return success(response, 200, deliveries.map(toNotificationDeliveryResponse));
   } catch (error) {
     return serviceUnavailable(
       request,

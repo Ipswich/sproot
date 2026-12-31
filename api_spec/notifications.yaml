@@ -36,6 +36,7 @@ paths:
                       content:
                         properties:
                           data:
+                            type: array
                             items:
                               $ref: "#/components/schemas/NotificationAction"
         401:
@@ -59,7 +60,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/NotificationAction"
+              $ref: "#/components/schemas/NotificationActionCreate"
       responses:
         201:
           headers:
@@ -180,17 +181,7 @@ paths:
                           data:
                             type: array
                             items:
-                              type: object
-                              properties:
-                                notificationActionId:
-                                  type: integer
-                                  example: 4
-                                missingPlaceholders:
-                                  type: array
-                                  items:
-                                    type: string
-                                  example:
-                                    - "{{sensor:12.temperature}}"
+                              $ref: "#/components/schemas/NotificationMissingPlaceholders"
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
         401:
@@ -238,41 +229,7 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              required:
-                - "automationId"
-                - "subject"
-                - "content"
-              properties:
-                automationId:
-                  type: integer
-                  minimum: 1
-                  example: 1
-                notificationActionId:
-                  description: "An existing action of this automation whose open episode supplies the times. Without one, the episode starts now. An action of another automation is a 400; a missing one is a 404."
-                  type: integer
-                  minimum: 1
-                subject:
-                  type: string
-                  maxLength: 128
-                  example: "Frost on {{automation.name}}"
-                content:
-                  type: string
-                  example: "The bench is {{sensor:1.temperature}}."
-                resolveContent:
-                  type: string
-                  nullable: true
-                kind:
-                  type: string
-                  enum:
-                    [
-                      "triggered",
-                      "renotify",
-                      "resolved",
-                      "data_unavailable",
-                      "data_restored",
-                    ]
-                  default: "triggered"
+              $ref: "#/components/schemas/NotificationPreviewInput"
       responses:
         200:
           headers:
@@ -290,20 +247,7 @@ paths:
                       content:
                         properties:
                           data:
-                            type: object
-                            properties:
-                              title:
-                                type: string
-                                example: "Frost on Bench"
-                              body:
-                                type: string
-                                example: "The bench is 1.2°C."
-                              missingPlaceholders:
-                                type: array
-                                description: "Placeholders in the subject, content or resolve content that refer to a sensor, output or condition that no longer exists, each once and as written."
-                                items:
-                                  type: string
-                                example: ["{{sensor:3.temperature}}"]
+                            $ref: "#/components/schemas/NotificationPreview"
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
         401:
@@ -352,6 +296,8 @@ paths:
                         properties:
                           data:
                             $ref: "#/components/schemas/NotificationAction"
+        400:
+          $ref: "common.yaml#/components/responses/BadRequest"
         401:
           $ref: "common.yaml#/components/responses/Unauthorized"
         403:
@@ -448,6 +394,7 @@ paths:
                       content:
                         properties:
                           data:
+                            type: string
                             example: "Notification action deleted successfully."
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
@@ -763,11 +710,7 @@ paths:
                       content:
                         properties:
                           data:
-                            type: object
-                            properties:
-                              sent:
-                                type: boolean
-                                example: true
+                            $ref: "#/components/schemas/NotificationTestResult"
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
         401:
@@ -960,18 +903,7 @@ paths:
           name: status
           required: false
           schema:
-            type: string
-            enum:
-              [
-                "pending",
-                "sending",
-                "sent",
-                "failed",
-                "expired",
-                "superseded",
-                "suppressed",
-                "cancelled",
-              ]
+            $ref: "#/components/schemas/NotificationDeliveryStatus"
         - in: query
           name: limit
           required: false
@@ -1037,30 +969,38 @@ paths:
                       content:
                         properties:
                           data:
-                            $ref: "#/components/schemas/NotificationDeliveryStatus"
+                            $ref: "#/components/schemas/NotificationStatus"
         401:
           $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
+        503:
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
 
 components:
   schemas:
     NotificationAction:
-      description: >
-        An action object that is stored in the database. Contains the information needed to
-        send a notification when an automation triggers.
+      description: "A message that an automation sends when it triggers."
       type: object
       required:
+        - "id"
         - "automationId"
         - "subject"
         - "content"
+        - "resolveContent"
+        - "severity"
+        - "notifyOnResolve"
+        - "triggerDelaySeconds"
+        - "resolveDelaySeconds"
+        - "cooldownSeconds"
+        - "renotifySeconds"
+        - "destinationIds"
       properties:
         id:
-          readOnly: true
-          type: number
+          type: integer
           example: 1
         automationId:
-          type: number
+          type: integer
           example: 1
         subject:
           type: string
@@ -1073,10 +1013,59 @@ components:
           type: string
           nullable: true
           description: "The message template for resolves, or null for the default."
-          default: null
           example: "Back above freezing after {{duration}}."
         severity:
           $ref: "#/components/schemas/NotificationSeverity"
+        notifyOnResolve:
+          description: "Whether a message is sent when an episode resolves. The resolve is recorded either way."
+          type: boolean
+        triggerDelaySeconds:
+          description: "How long the automation must stay triggered before an episode opens."
+          type: integer
+        resolveDelaySeconds:
+          description: "How long the automation must stay clear before an episode resolves."
+          type: integer
+        cooldownSeconds:
+          description: "Minimum time between trigger messages. A trigger inside it is sent when it ends, if the episode is still open."
+          type: integer
+        renotifySeconds:
+          description: "How often a reminder is sent while an episode stays open, or null for none."
+          type: integer
+          nullable: true
+        destinationIds:
+          description: "The destinations the action sends to. Empty for in-app only."
+          type: array
+          items:
+            type: integer
+
+    NotificationActionCreate:
+      type: object
+      required:
+        - "automationId"
+        - "subject"
+        - "content"
+      properties:
+        automationId:
+          type: integer
+          example: 1
+        subject:
+          type: string
+          maxLength: 128
+          example: "Test Notification"
+        content:
+          type: string
+          description: "The message template for triggers and reminders. See the template placeholders on POST /api/v2/notification-actions/render."
+          example: "The bench is {{sensor:1.temperature}}."
+        resolveContent:
+          type: string
+          nullable: true
+          description: "The message template for resolves, or null for the default."
+          default: null
+          example: "Back above freezing after {{duration}}."
+        severity:
+          allOf:
+            - $ref: "#/components/schemas/NotificationSeverity"
+          default: "warning"
         notifyOnResolve:
           description: "Whether a message is sent when an episode resolves. The resolve is recorded either way."
           type: boolean
@@ -1187,7 +1176,6 @@ components:
           format: date-time
           example: "2026-12-19T23:32:00.000Z"
         triggerConditions:
-          description: "Each condition's result and observed value when the episode began."
           $ref: "#/components/schemas/ConditionEvaluations"
         notifiedAt:
           description: "When the trigger message was sent, or null while it has not been."
@@ -1213,14 +1201,9 @@ components:
             - $ref: "#/components/schemas/ConditionEvaluations"
             - $ref: "common.yaml#/components/schemas/NullValue"
         endReason:
-          description: "resolved when the conditions cleared, automation_disabled when the automation stopped being evaluated."
-          type: string
-          nullable: true
-          enum:
-            - "resolved"
-            - "automation_disabled"
-            - null
-          example: "resolved"
+          oneOf:
+            - $ref: "#/components/schemas/NotificationEpisodeEndReason"
+            - $ref: "common.yaml#/components/schemas/NullValue"
         unknownSince:
           description: "When the episode's sensor or output data became stale or missing, or null while it is current."
           type: string
@@ -1228,10 +1211,28 @@ components:
           nullable: true
           example: null
 
+    NotificationEpisodeEndReason:
+      description: "resolved when the conditions cleared, automation_disabled when the automation stopped being evaluated."
+      type: string
+      enum:
+        - "resolved"
+        - "automation_disabled"
+      example: "resolved"
+
     NotificationDestination:
       description: >
         A place outbound notifications are sent through Apprise. The Apprise URL is never returned.
       type: object
+      required:
+        - "id"
+        - "name"
+        - "scheme"
+        - "maskedUrl"
+        - "minSeverity"
+        - "maxPerHour"
+        - "maxBodyLength"
+        - "enabled"
+        - "status"
       properties:
         id:
           type: integer
@@ -1258,12 +1259,17 @@ components:
           type: boolean
           example: true
         status:
-          type: string
-          enum: ["ok", "needs_reentry"]
-          description: >
-            needs_reentry means the stored Apprise URL cannot be decrypted with the current ENCRYPTION_KEY
-            and must be sent again. No messages are queued for it until then.
-          example: "ok"
+          $ref: "#/components/schemas/NotificationDestinationStatus"
+
+    NotificationDestinationStatus:
+      description: >
+        needs_reentry means the stored Apprise URL cannot be decrypted with the current ENCRYPTION_KEY
+        and must be sent again. No messages are queued for it until then.
+      type: string
+      enum:
+        - "ok"
+        - "needs_reentry"
+      example: "ok"
 
     NotificationDestinationCreate:
       type: object
@@ -1281,7 +1287,9 @@ components:
           description: "One Apprise URL. Apprise decides which schemes it supports. Stored encrypted."
           example: "pover://user@token"
         minSeverity:
-          $ref: "#/components/schemas/NotificationSeverity"
+          allOf:
+            - $ref: "#/components/schemas/NotificationSeverity"
+          default: "info"
         maxPerHour:
           type: integer
           minimum: 1
@@ -1326,8 +1334,12 @@ components:
       enum: ["info", "success", "warning", "failure"]
       example: "info"
 
-    NotificationDeliveryStatus:
+    NotificationStatus:
       type: object
+      required:
+        - "enabled"
+        - "reachable"
+        - "recentFailures"
       properties:
         enabled:
           type: boolean
@@ -1342,24 +1354,46 @@ components:
           description: "Destinations with messages that failed or expired in the last 24 hours."
           type: array
           items:
-            type: object
-            properties:
-              notificationDestinationId:
-                type: integer
-                example: 1
-              name:
-                type: string
-                example: "Phone (Pushover)"
-              count:
-                type: integer
-                example: 3
-              lastFailedAt:
-                type: string
-                format: date-time
-                example: "2026-12-20T07:53:00.000Z"
+            $ref: "#/components/schemas/NotificationDeliveryFailures"
+
+    NotificationDeliveryFailures:
+      type: object
+      required:
+        - "notificationDestinationId"
+        - "name"
+        - "count"
+        - "lastFailedAt"
+      properties:
+        notificationDestinationId:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: "Phone (Pushover)"
+        count:
+          type: integer
+          example: 3
+        lastFailedAt:
+          type: string
+          format: date-time
+          example: "2026-12-20T07:53:00.000Z"
+
+    NotificationTestResult:
+      type: object
+      required:
+        - "sent"
+      properties:
+        sent:
+          type: boolean
+          example: true
 
     NotificationPlaceholder:
       type: object
+      required:
+        - "placeholder"
+        - "label"
+        - "group"
+        - "description"
       properties:
         placeholder:
           type: string
@@ -1368,25 +1402,117 @@ components:
           type: string
           example: "Bench temperature"
         group:
-          type: string
-          enum:
-            [
-              "message",
-              "episode",
-              "conditions",
-              "trigger",
-              "resolve",
-              "sensors",
-              "outputs",
-            ]
-          example: "sensors"
+          $ref: "#/components/schemas/NotificationPlaceholderGroup"
         description:
           type: string
           example: "The latest reading, with units."
 
+    NotificationPlaceholderGroup:
+      type: string
+      enum:
+        - "message"
+        - "episode"
+        - "conditions"
+        - "trigger"
+        - "resolve"
+        - "sensors"
+        - "outputs"
+      example: "sensors"
+
+    NotificationMissingPlaceholders:
+      type: object
+      required:
+        - "notificationActionId"
+        - "missingPlaceholders"
+      properties:
+        notificationActionId:
+          type: integer
+          example: 4
+        missingPlaceholders:
+          type: array
+          items:
+            type: string
+          example:
+            - "{{sensor:12.temperature}}"
+
+    NotificationPreviewKind:
+      type: string
+      enum:
+        - "triggered"
+        - "renotify"
+        - "resolved"
+        - "data_unavailable"
+        - "data_restored"
+      example: "triggered"
+
+    NotificationPreviewInput:
+      type: object
+      required:
+        - "automationId"
+        - "subject"
+        - "content"
+      properties:
+        automationId:
+          type: integer
+          minimum: 1
+          example: 1
+        notificationActionId:
+          description: "An existing action of this automation whose open episode supplies the times. Without one, the episode starts now. An action of another automation is a 400; a missing one is a 404."
+          type: integer
+          minimum: 1
+        subject:
+          type: string
+          maxLength: 128
+          example: "Frost on {{automation.name}}"
+        content:
+          type: string
+          example: "The bench is {{sensor:1.temperature}}."
+        resolveContent:
+          type: string
+          nullable: true
+        kind:
+          allOf:
+            - $ref: "#/components/schemas/NotificationPreviewKind"
+          default: "triggered"
+
+    NotificationPreview:
+      type: object
+      required:
+        - "title"
+        - "body"
+        - "missingPlaceholders"
+      properties:
+        title:
+          type: string
+          example: "Frost on Bench"
+        body:
+          type: string
+          example: "The bench is 1.2°C."
+        missingPlaceholders:
+          type: array
+          description: "Placeholders in the subject, content or resolve content that refer to a sensor, output or condition that no longer exists, each once and as written."
+          items:
+            type: string
+          example: ["{{sensor:3.temperature}}"]
+
     NotificationDelivery:
       description: "One message to one destination, from the outbox."
       type: object
+      required:
+        - "id"
+        - "notificationDestinationId"
+        - "notificationActionId"
+        - "notificationEpisodeId"
+        - "kind"
+        - "title"
+        - "body"
+        - "severity"
+        - "status"
+        - "attempts"
+        - "nextAttemptAt"
+        - "lastError"
+        - "createdAt"
+        - "sentAt"
       properties:
         id:
           type: integer
@@ -1404,17 +1530,7 @@ components:
           nullable: true
           example: 12
         kind:
-          type: string
-          enum:
-            [
-              "triggered",
-              "resolved",
-              "renotify",
-              "data_unavailable",
-              "data_restored",
-              "rate_limited",
-            ]
-          example: "triggered"
+          $ref: "#/components/schemas/NotificationDeliveryKind"
         title:
           type: string
           example: "Cold weather"
@@ -1424,26 +1540,7 @@ components:
         severity:
           $ref: "#/components/schemas/NotificationSeverity"
         status:
-          type: string
-          description: >
-            pending waits to be sent or retried; sending is being handed to Apprise; superseded was
-            replaced by a newer message for the same action and destination before it was sent, or
-            was a resolve whose episode's trigger never reached the destination;
-            suppressed was over the destination's hourly cap; expired waited longer than
-            notifications.max_delivery_age; cancelled had its destination disabled or deleted before
-            it was sent.
-          enum:
-            [
-              "pending",
-              "sending",
-              "sent",
-              "failed",
-              "expired",
-              "superseded",
-              "suppressed",
-              "cancelled",
-            ]
-          example: "sent"
+          $ref: "#/components/schemas/NotificationDeliveryStatus"
         attempts:
           type: integer
           example: 1
@@ -1461,6 +1558,37 @@ components:
           type: string
           format: date-time
           nullable: true
+
+    NotificationDeliveryKind:
+      type: string
+      enum:
+        - "triggered"
+        - "resolved"
+        - "renotify"
+        - "data_unavailable"
+        - "data_restored"
+        - "rate_limited"
+      example: "triggered"
+
+    NotificationDeliveryStatus:
+      description: >
+        pending waits to be sent or retried; sending is being handed to Apprise; superseded was
+        replaced by a newer message for the same action and destination before it was sent, or
+        was a resolve whose episode's trigger never reached the destination;
+        suppressed was over the destination's hourly cap; expired waited longer than
+        notifications.max_delivery_age; cancelled had its destination disabled or deleted before
+        it was sent.
+      type: string
+      enum:
+        - "pending"
+        - "sending"
+        - "sent"
+        - "failed"
+        - "expired"
+        - "superseded"
+        - "suppressed"
+        - "cancelled"
+      example: "sent"
 
     ActiveNotifications:
       description: >
@@ -1494,7 +1622,7 @@ components:
       properties:
         notificationId:
           description: "The Id of the notification action."
-          type: number
+          type: integer
           example: 1
         subject:
           description: "The notification subject, rendered with the current readings."
@@ -1505,7 +1633,6 @@ components:
           type: string
           example: "Temperature has exceeded threshold."
         payload:
-          description: "The automation's latest evaluation."
           $ref: "#/components/schemas/AutomationEventPayload"
         conditionsMet:
           description: >
@@ -1515,29 +1642,32 @@ components:
           nullable: true
           example: true
         episode:
-          description: "The action's open episode."
-          type: object
-          required:
-            - "id"
-            - "triggeredAt"
-            - "unknownSince"
-          properties:
-            id:
-              type: integer
-              example: 12
-            triggeredAt:
-              type: string
-              format: date-time
-              example: "2026-12-19T23:32:00.000Z"
-            unknownSince:
-              type: string
-              format: date-time
-              nullable: true
-              example: null
+          $ref: "#/components/schemas/ActiveNotificationEpisode"
+
+    ActiveNotificationEpisode:
+      description: "The action's open episode."
+      type: object
+      required:
+        - "id"
+        - "triggeredAt"
+        - "unknownSince"
+      properties:
+        id:
+          type: integer
+          example: 12
+        triggeredAt:
+          type: string
+          format: date-time
+          example: "2026-12-19T23:32:00.000Z"
+        unknownSince:
+          type: string
+          format: date-time
+          nullable: true
+          example: null
 
     AutomationEventPayload:
       description: >
-        Payload containing information about a triggered automation.
+        An automation's latest evaluation.
       type: object
       required:
         - "automationId"
@@ -1547,21 +1677,15 @@ components:
       properties:
         automationId:
           description: "The Id of the automation."
-          type: number
+          type: integer
           example: 1
         automationName:
           description: "The name of the automation."
           type: string
           example: "Temperature Threshold"
         operator:
-          description: "The logical operator for conditions (and/or)."
-          type: string
-          enum:
-            - "and"
-            - "or"
-          example: "or"
+          $ref: "automations.yaml#/components/schemas/AutomationOperator"
         conditions:
-          description: "The condition results for the automation."
           $ref: "#/components/schemas/ConditionEvaluations"
 
     ConditionEvaluations:
@@ -1596,16 +1720,7 @@ components:
         - "observedAt"
       properties:
         condition:
-          description: "The condition's properties, with a kind of sensor, output, time, weekday, month or dateRange."
-          type: object
-          example:
-            kind: "sensor"
-            id: 3
-            sensorId: 1
-            readingType: "temperature"
-            operator: "greater"
-            comparisonValue: 30
-            comparisonLookback: null
+          $ref: "#/components/schemas/EvaluatedCondition"
         result:
           type: boolean
           example: true
@@ -1627,3 +1742,195 @@ components:
           format: date-time
           nullable: true
           example: "2026-12-19T10:00:00.000Z"
+
+    EvaluatedCondition:
+      description: "A condition as it was when it was evaluated."
+      oneOf:
+        - $ref: "#/components/schemas/EvaluatedSensorCondition"
+        - $ref: "#/components/schemas/EvaluatedOutputCondition"
+        - $ref: "#/components/schemas/EvaluatedTimeCondition"
+        - $ref: "#/components/schemas/EvaluatedWeekdayCondition"
+        - $ref: "#/components/schemas/EvaluatedMonthCondition"
+        - $ref: "#/components/schemas/EvaluatedDateRangeCondition"
+
+    EvaluatedSensorCondition:
+      type: object
+      required:
+        - "kind"
+        - "id"
+        - "sensorId"
+        - "readingType"
+        - "operator"
+        - "comparisonValue"
+        - "comparisonLookback"
+      properties:
+        kind:
+          type: string
+          enum:
+            - "sensor"
+          example: "sensor"
+        id:
+          type: integer
+          example: 3
+        sensorId:
+          type: integer
+          example: 1
+        readingType:
+          $ref: "sensors.yaml#/components/schemas/ReadingType"
+        operator:
+          $ref: "automations.yaml#/components/schemas/ConditionOperator"
+        comparisonValue:
+          type: number
+          example: 30
+        comparisonLookback:
+          type: integer
+          nullable: true
+          example: null
+
+    EvaluatedOutputCondition:
+      type: object
+      required:
+        - "kind"
+        - "id"
+        - "outputId"
+        - "metric"
+        - "operator"
+        - "comparisonValue"
+        - "comparisonLookback"
+      properties:
+        kind:
+          type: string
+          enum:
+            - "output"
+          example: "output"
+        id:
+          type: integer
+          example: 3
+        outputId:
+          type: integer
+          example: 1
+        metric:
+          $ref: "automations.yaml#/components/schemas/OutputConditionMetric"
+        operator:
+          $ref: "automations.yaml#/components/schemas/ConditionOperator"
+        comparisonValue:
+          type: number
+          example: 30
+        comparisonLookback:
+          type: integer
+          nullable: true
+          example: null
+
+    EvaluatedTimeCondition:
+      type: object
+      required:
+        - "kind"
+        - "id"
+        - "startTime"
+        - "endTime"
+        - "repeatInterval"
+        - "repeatDuration"
+        - "phaseAnchorType"
+        - "phaseAnchorValue"
+      properties:
+        kind:
+          type: string
+          enum:
+            - "time"
+          example: "time"
+        id:
+          type: integer
+          example: 3
+        startTime:
+          type: string
+          nullable: true
+          example: "12:00"
+        endTime:
+          type: string
+          nullable: true
+          example: "18:00"
+        repeatInterval:
+          type: integer
+          nullable: true
+          example: 30
+        repeatDuration:
+          type: integer
+          nullable: true
+          example: 10
+        phaseAnchorType:
+          oneOf:
+            - $ref: "automations.yaml#/components/schemas/TimeConditionPhaseAnchorType"
+            - $ref: "common.yaml#/components/schemas/NullValue"
+        phaseAnchorValue:
+          type: string
+          nullable: true
+          example: null
+
+    EvaluatedWeekdayCondition:
+      type: object
+      required:
+        - "kind"
+        - "id"
+        - "weekdays"
+      properties:
+        kind:
+          type: string
+          enum:
+            - "weekday"
+          example: "weekday"
+        id:
+          type: integer
+          example: 3
+        weekdays:
+          type: integer
+          example: 62
+
+    EvaluatedMonthCondition:
+      type: object
+      required:
+        - "kind"
+        - "id"
+        - "months"
+      properties:
+        kind:
+          type: string
+          enum:
+            - "month"
+          example: "month"
+        id:
+          type: integer
+          example: 3
+        months:
+          type: integer
+          example: 7
+
+    EvaluatedDateRangeCondition:
+      type: object
+      required:
+        - "kind"
+        - "id"
+        - "startMonth"
+        - "startDate"
+        - "endMonth"
+        - "endDate"
+      properties:
+        kind:
+          type: string
+          enum:
+            - "dateRange"
+          example: "dateRange"
+        id:
+          type: integer
+          example: 3
+        startMonth:
+          type: integer
+          example: 3
+        startDate:
+          type: integer
+          example: 1
+        endMonth:
+          type: integer
+          example: 10
+        endDate:
+          type: integer
+          example: 31
