@@ -9,7 +9,7 @@ import {
   OutputPowerValues,
 } from "@sproot/common/outputs/IOutputBase";
 import { OutputCache } from "./OutputCache";
-import { NO_POWER_VALUES } from "./PowerReadings";
+import { NO_POWER_VALUES, WattsReading } from "./PowerReadings";
 import winston from "winston";
 import { OutputState } from "./OutputState";
 import { OutputActionManager } from "../../automation/outputs/OutputActionManager";
@@ -63,6 +63,11 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
   #isExecuting = false;
   #isDisposed = false;
   #hasAutomationValue = false;
+  /** Whether the device is on as far as its last answer shows, or null when that is unknown. */
+  #isDeviceOn: boolean | null = false;
+  /** The on or off value that the device did not take, as its own report after a failed write showed. */
+  #refusedIsOn: boolean | null = null;
+  #switchedAt: Date | null = null;
 
   constructor(
     sdbOutput: SDBOutput,
@@ -130,6 +135,11 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
     return false;
   }
 
+  /** The latest power reading, whatever its age, or null when there is none. */
+  get latestWatts(): WattsReading | null {
+    return null;
+  }
+
   get minutePower(): OutputPowerValues {
     return NO_POWER_VALUES;
   }
@@ -186,6 +196,44 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
   async [Symbol.asyncDispose](): Promise<void> {
     this.#isDisposed = true;
     this.#actionManager?.[Symbol.dispose]();
+  }
+
+  /** Records a value that the device reports. */
+  protected confirmDeviceValue(value: number): void {
+    this.state.updateLastState(value);
+    this.#recordSwitch(value);
+  }
+
+  /**
+   * Settles whether the device is on after a failed write, from the state it reports. The value it should hold
+   * stays unknown, so that the write is still tried again.
+   */
+  protected settleAfterFailedWrite(isOn: boolean): void {
+    if (this.#isDeviceOn !== null || this.#isExecuting) {
+      return;
+    }
+    const shouldBeOn = this.value > 0;
+    this.#isDeviceOn = isOn;
+    this.#refusedIsOn = isOn === shouldBeOn ? null : shouldBeOn;
+    this.#switchedAt = new Date();
+  }
+
+  #recordSwitch(value: number): void {
+    const isOn = value > 0;
+    this.#refusedIsOn = null;
+    if (isOn !== this.#isDeviceOn) {
+      this.#isDeviceOn = isOn;
+      this.#switchedAt = new Date();
+    }
+  }
+
+  /** Whether a reading from `time` shows the device after it took, or is known not to have taken, the current value. */
+  protected isAfterSwitch(time: Date): boolean {
+    const isOn = this.value > 0;
+    return (
+      (this.#isDeviceOn === isOn || this.#refusedIsOn === isOn) &&
+      (this.#switchedAt === null || time > this.#switchedAt)
+    );
   }
 
   /** Loads the output's state and cache, and starts handling its automation actions. */
@@ -380,6 +428,7 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
             );
             this.state.updateLastState();
             await executionFnAsync(validatedValue);
+            this.#recordSwitch(value);
             recordOutputStateChange(this, this.controlMode, "success");
             return true;
           } catch (error) {
@@ -387,6 +436,10 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
             recordOutputStateChange(this, this.controlMode, "failure");
             // A failed write may or may not have reached the device, so the next execution writes the value again.
             this.state.updateLastState(null);
+            if (this.#refusedIsOn !== value > 0) {
+              this.#isDeviceOn = null;
+              this.#refusedIsOn = null;
+            }
             this.logger.error("Error executing state for output", {
               ...this.logFields,
               err: error,

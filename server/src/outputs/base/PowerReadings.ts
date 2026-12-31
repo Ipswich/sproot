@@ -8,13 +8,25 @@ export const NO_POWER_VALUES: Readonly<OutputPowerValues> = {
   amps: null,
 };
 
+export type WattsReading = {
+  watts: number;
+  readAt: Date;
+  /** False when the reading may be from before the output was last switched on or off. */
+  isSettled: boolean;
+};
+
 export class PowerReadings {
   #latest: { values: OutputPowerValues; time: Date } | null = null;
+  #latestWatts: { watts: number; readAt: Date } | null = null;
   #samples: OutputPowerValues[] = [];
   #minuteAverage: OutputPowerValues = NO_POWER_VALUES;
 
   add(values: OutputPowerValues): void {
-    this.#latest = { values, time: new Date() };
+    const time = new Date();
+    this.#latest = { values, time };
+    if (values.watts !== null) {
+      this.#latestWatts = { watts: values.watts, readAt: time };
+    }
     this.#samples.push(values);
   }
 
@@ -24,6 +36,11 @@ export class PowerReadings {
       return { ...NO_POWER_VALUES, isPartial: false, logTime: null };
     }
     return { ...latest.values, isPartial: false, logTime: latest.time.toISOString() };
+  }
+
+  /** The latest reading in watts, whatever its age. */
+  get latestWatts(): { watts: number; readAt: Date } | null {
+    return this.#latestWatts;
   }
 
   get minuteAverage(): OutputPowerValues {

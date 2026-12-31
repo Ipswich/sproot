@@ -245,6 +245,7 @@ export class Conditions {
         kind: "output",
         id: condition.id,
         outputId: condition.outputId,
+        metric: condition.metric,
         operator: condition.operator,
         comparisonValue: condition.comparisonValue,
         comparisonLookback: condition.comparisonLookback,
@@ -326,6 +327,7 @@ export class Conditions {
             outputCondition.operator,
             outputCondition.comparisonValue,
             outputCondition.comparisonLookback,
+            outputCondition.metric,
           );
         });
       }),
@@ -389,6 +391,19 @@ export class Conditions {
     );
 
     await Promise.all(promises);
+  }
+
+  /** Keeps the lookback state of the output conditions that `previous` also has. */
+  continueFrom(previous: Conditions): void {
+    if (!previous.#isLookbackStateInitialized) {
+      return;
+    }
+    for (const condition of Object.values(this.#outputConditions)) {
+      const replaced = previous.#outputConditions[condition.id];
+      if (replaced) {
+        condition.continueFrom(replaced);
+      }
+    }
   }
 
   /**

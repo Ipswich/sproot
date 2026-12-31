@@ -1,5 +1,5 @@
 import { ReadingType } from "../sensors/ReadingType";
-import { ConditionOperator } from "./ConditionTypes";
+import { ConditionOperator, OutputConditionMetric } from "./ConditionTypes";
 import { TimeConditionPhaseAnchorType } from "./ITimeCondition";
 
 export type IConditionProperties =
@@ -16,6 +16,8 @@ export type IConditionProperties =
       kind: "output";
       id: number;
       outputId: number;
+      /** Missing on conditions saved before there was a choice, which compare the level. */
+      metric?: OutputConditionMetric;
       operator: ConditionOperator;
       comparisonValue: number;
       comparisonLookback: number | null;

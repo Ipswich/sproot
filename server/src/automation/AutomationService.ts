@@ -2,7 +2,11 @@ import { IAutomationEventPayload } from "@sproot/common/automation/IAutomationEv
 import { Automation } from "./Automation";
 import { OutputList } from "../outputs/list/OutputList";
 import { AutomationOperator } from "@sproot/common/automation/IAutomation";
-import { ConditionGroupType, ConditionOperator } from "@sproot/common/automation/ConditionTypes";
+import {
+  ConditionGroupType,
+  ConditionOperator,
+  OutputConditionMetric,
+} from "@sproot/common/automation/ConditionTypes";
 import { TimeCondition } from "./conditions/TimeCondition";
 import { SensorCondition } from "./conditions/SensorCondition";
 import { OutputCondition } from "./conditions/OutputCondition";
@@ -159,6 +163,9 @@ class AutomationService {
 
     if (previousAutomation != null) {
       nextAutomation.setTriggered(previousAutomation.isTriggered);
+      if (previousAutomation.enabled) {
+        nextAutomation.conditions.continueFrom(previousAutomation.conditions);
+      }
     }
 
     this.#automations.set(automationId, nextAutomation);
@@ -286,6 +293,7 @@ class AutomationService {
     comparisonValue: number,
     comparisonLookback: number | null,
     outputId: number,
+    metric: OutputConditionMetric,
   ): Promise<number> {
     const resultId = await this.#automationsRepository.conditions.output.addAsync(
       automationId,
@@ -294,6 +302,7 @@ class AutomationService {
       comparisonValue,
       comparisonLookback,
       outputId,
+      metric,
     );
     await this.#postAutomationChangeFunctionAsync(automationId);
     return resultId;

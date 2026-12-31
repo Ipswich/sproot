@@ -724,7 +724,12 @@ export async function getPlaceholdersAsync(
         }))
         .sort(byName),
       outputs: Object.values(outputList.outputs)
-        .map((output) => ({ id: output.id, name: output.name, isPwm: output.isPwm }))
+        .map((output) => ({
+          id: output.id,
+          name: output.name,
+          isPwm: output.isPwm,
+          hasMeter: output.power !== null,
+        }))
         .sort(byName),
       sensorConditions,
       outputConditions,

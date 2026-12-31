@@ -1,5 +1,6 @@
 import { ErrorResponse, SuccessResponse } from "@sproot/common/api/v2/Responses";
 import { Request, Response } from "express";
+import { OUTPUT_CONDITION_METRICS } from "@sproot/common/automation/ConditionTypes";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import { OutputCondition } from "../../../../automation/conditions/OutputCondition";
 import { SensorCondition } from "../../../../automation/conditions/SensorCondition";
@@ -11,6 +12,7 @@ import { SDBOutputCondition } from "@sproot/common/database/SDBOutputCondition";
 import { SDBSensorCondition } from "@sproot/common/database/SDBSensorCondition";
 import { SDBTimeCondition } from "@sproot/common/database/SDBTimeCondition";
 import { SDBWeekdayCondition } from "@sproot/common/database/SDBWeekdayCondition";
+import { OutputList } from "../../../../outputs/list/OutputList";
 import { SensorList } from "../../../../sensors/list/SensorList";
 import { MonthCondition } from "../../../../automation/conditions/MonthCondition";
 import { SDBMonthCondition } from "@sproot/common/database/SDBMonthCondition";
@@ -41,6 +43,28 @@ type TimeConditionConfig = {
   phaseAnchorType: TimeConditionPhaseAnchorType | null;
   phaseAnchorValue: string | null;
 };
+
+/** Adds what keeps an output condition from comparing `metric` to `invalidFields`. */
+function validateOutputConditionMetric(
+  outputList: OutputList,
+  condition: Pick<OutputCondition, "metric" | "outputId" | "comparisonValue">,
+  invalidFields: string[],
+): void {
+  if (!OUTPUT_CONDITION_METRICS.includes(condition.metric)) {
+    invalidFields.push("Invalid metric.");
+    return;
+  }
+  if (condition.metric !== "watts") {
+    return;
+  }
+  if (!(condition.comparisonValue >= 0)) {
+    invalidFields.push("Comparison value must be 0 or more for watts.");
+  }
+  const output = outputList.outputs[condition.outputId];
+  if (output && output.power === null) {
+    invalidFields.push("Output has no power meter.");
+  }
+}
 
 function isValidOffsetSeconds(value: number | null): boolean {
   return value == null || Number.isInteger(value);
@@ -656,6 +680,11 @@ export async function addAsync(
         } else if (request.app.get(DI_KEYS.OutputList).outputs[request.body.outputId] == null) {
           invalidFields.push("Output does not exist.");
         }
+        validateOutputConditionMetric(
+          request.app.get(DI_KEYS.OutputList),
+          { ...request.body, metric: request.body.metric ?? "value" },
+          invalidFields,
+        );
         if (invalidFields.length > 0) {
           break;
         }
@@ -666,6 +695,7 @@ export async function addAsync(
           request.body.comparisonValue,
           request.body.comparisonLookback ?? null,
           request.body.outputId,
+          request.body.metric ?? "value",
         );
         creationResult = new OutputCondition(
           resultId,
@@ -674,6 +704,7 @@ export async function addAsync(
           request.body.operator,
           request.body.comparisonValue,
           request.body.comparisonLookback ?? null,
+          request.body.metric ?? "value",
         );
         break;
       case "time": {
@@ -1021,6 +1052,7 @@ export async function updateAsync(
           request.body.operator ?? sdbOutputCondition.operator,
           request.body.comparisonValue ?? sdbOutputCondition.comparisonValue,
           request.body.comparisonLookback ?? sdbOutputCondition.comparisonLookback,
+          request.body.metric ?? sdbOutputCondition.metric,
         );
         if (
           !["equal", "notEqual", "greater", "less", "greaterOrEqual", "lessOrEqual"].includes(
@@ -1040,6 +1072,11 @@ export async function updateAsync(
         } else if (request.app.get(DI_KEYS.OutputList).outputs[condition.outputId] == null) {
           invalidDetails.push("Output does not exist.");
         }
+        validateOutputConditionMetric(
+          request.app.get(DI_KEYS.OutputList),
+          condition,
+          invalidDetails,
+        );
         if (invalidDetails.length > 0) {
           break;
         }

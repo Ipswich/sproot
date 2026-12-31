@@ -1,6 +1,8 @@
 import { NotificationSeverity } from "@sproot/common/notifications/NotificationSeverity";
 import type { SensorList } from "../../sensors/list/SensorList";
+import type { WattsReading } from "../../outputs/base/PowerReadings";
 import type { OutputList } from "../../outputs/list/OutputList";
+import { MISSING_READING_MILLISECONDS } from "@sproot/common/sensors/MissingReading";
 import type { TemperatureUnit } from "../../database/settings/SettingsSchema";
 import { NotificationMessage } from "./NotificationSink";
 import {
@@ -46,9 +48,20 @@ export function createTemplateLookup(
       const output = outputList.outputs[id];
       return output == null
         ? undefined
-        : { name: output.name, isPwm: output.isPwm, value: output.value };
+        : {
+            name: output.name,
+            isPwm: output.isPwm,
+            value: output.value,
+            watts: recentWatts(output.latestWatts),
+          };
     },
   };
+}
+
+function recentWatts(reading: WattsReading | null): number | null {
+  return reading && Date.now() - reading.readAt.getTime() <= MISSING_READING_MILLISECONDS
+    ? reading.watts
+    : null;
 }
 
 /**

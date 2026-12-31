@@ -8,7 +8,7 @@ describe("PlaceholderCatalog.ts", function () {
     sensors: [
       { id: 12, name: "Bench", readingTypes: [ReadingType.temperature, ReadingType.humidity] },
     ],
-    outputs: [{ id: 4, name: "Heater", isPwm: true }],
+    outputs: [{ id: 4, name: "Heater", isPwm: true, hasMeter: false }],
     sensorConditions: [
       {
         id: 37,
@@ -31,10 +31,19 @@ describe("PlaceholderCatalog.ts", function () {
         comparisonValue: 50,
         comparisonLookback: null,
         outputId: 4,
+        metric: "value",
         outputName: "Heater",
       },
     ],
     temperatureUnit: "fahrenheit",
+  });
+
+  const meteredCatalog = buildPlaceholderCatalog({
+    sensors: [],
+    outputs: [{ id: 6, name: "Pump", isPwm: false, hasMeter: true }],
+    sensorConditions: [],
+    outputConditions: [],
+    temperatureUnit: "celsius",
   });
 
   it("lists the general placeholders first", function () {
@@ -120,23 +129,30 @@ describe("PlaceholderCatalog.ts", function () {
       groupType: "allOf" as const,
       comparisonLookback: null,
       outputId: 6,
+      metric: "value" as const,
       outputName: "Fan",
     };
     const labels = buildPlaceholderCatalog({
       sensors: [],
-      outputs: [{ id: 6, name: "Fan", isPwm: false }],
+      outputs: [{ id: 6, name: "Fan", isPwm: false, hasMeter: true }],
       sensorConditions: [],
       outputConditions: [
         { ...outputCondition, id: 8, operator: "equal", comparisonValue: 100 },
         { ...outputCondition, id: 9, operator: "less", comparisonValue: 50 },
         { ...outputCondition, id: 10, operator: "greaterOrEqual", comparisonValue: 0 },
+        { ...outputCondition, id: 11, metric: "watts", operator: "less", comparisonValue: 5 },
       ],
       temperatureUnit: "celsius",
     })
       .filter((entry) => entry.placeholder.endsWith(".summary}}"))
       .map((entry) => entry.label);
 
-    assert.deepEqual(labels, ["Fan on: summary", "Fan off: summary", "Fan always met: summary"]);
+    assert.deepEqual(labels, [
+      "Fan on: summary",
+      "Fan off: summary",
+      "Fan always met: summary",
+      "Fan power below 5 W: summary",
+    ]);
   });
 
   it("lists every sensor reading and output", function () {
@@ -152,8 +168,26 @@ describe("PlaceholderCatalog.ts", function () {
     );
   });
 
+  it("lists the power of outputs with a meter", function () {
+    const outputs = meteredCatalog.filter((entry) => entry.group === "outputs");
+    assert.deepEqual(outputs, [
+      {
+        placeholder: "{{output:6}}",
+        label: "Pump",
+        group: "outputs",
+        description: "The current value: a percentage, or on and off.",
+      },
+      {
+        placeholder: "{{output:6.watts}}",
+        label: "Pump power",
+        group: "outputs",
+        description: "The latest power reading, with units.",
+      },
+    ]);
+  });
+
   it("lists only placeholders the renderer understands", function () {
-    for (const { placeholder } of catalog) {
+    for (const { placeholder } of [...catalog, ...meteredCatalog]) {
       const rendered = renderTemplate(placeholder, {
         kind: "triggered",
         automationName: "Frost",

@@ -1420,6 +1420,7 @@ describe("ConditionHandlers.ts", () => {
         operator: "equal",
         comparisonValue: 50,
         comparisonLookback: null,
+        metric: "value",
       });
       assert.isTrue(
         automationService.addOutputConditionAsync.calledOnceWithExactly(
@@ -1429,6 +1430,7 @@ describe("ConditionHandlers.ts", () => {
           50,
           null,
           1,
+          "value",
         ),
       );
     });
@@ -2232,6 +2234,7 @@ describe("ConditionHandlers.ts", () => {
         operator: "less",
         comparisonValue: 51,
         comparisonLookback: undefined,
+        metric: "value",
       });
     });
 

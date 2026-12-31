@@ -1,7 +1,9 @@
 import { assert } from "chai";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import { notificationAction } from "../../../test/stubs";
-import { NotificationMessageRenderer } from "../NotificationMessageRenderer";
+import { createTemplateLookup, NotificationMessageRenderer } from "../NotificationMessageRenderer";
+import type { OutputList } from "../../../outputs/list/OutputList";
+import type { SensorList } from "../../../sensors/list/SensorList";
 import { NotificationMessage } from "../NotificationSink";
 import { TemperatureUnit } from "../../../database/settings/SettingsSchema";
 
@@ -138,4 +140,31 @@ describe("NotificationMessageRenderer.ts", function () {
       /^Data for Bench is available again\.\n/,
     );
   });
+});
+
+describe("createTemplateLookup", function () {
+  const FIVE_MINUTES = 5 * 60 * 1000;
+  for (const { name, age, expected } of [
+    { name: "gives an output's watts for 5 minutes", age: FIVE_MINUTES - 1000, expected: 3 },
+    { name: "gives no watts from an older reading", age: FIVE_MINUTES + 1000, expected: null },
+    { name: "gives no watts without a reading", age: null, expected: null },
+  ]) {
+    it(name, function () {
+      const latestWatts =
+        age === null ? null : { watts: 3, readAt: new Date(Date.now() - age), isSettled: true };
+      const lookup = createTemplateLookup(
+        { sensors: {} } as SensorList,
+        {
+          outputs: { 4: { name: "Pump", isPwm: false, value: 100, latestWatts } },
+        } as unknown as OutputList,
+      );
+
+      assert.deepEqual(lookup.output(4), {
+        name: "Pump",
+        isPwm: false,
+        value: 100,
+        watts: expected,
+      });
+    });
+  }
 });

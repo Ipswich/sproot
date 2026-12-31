@@ -14,6 +14,8 @@ import { DI_KEYS } from "../../utils/DependencyInjectionConstants";
 import { AutomationService } from "../../automation/AutomationService";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import { SensorList } from "../../sensors/list/SensorList";
+import { OutputPower } from "@sproot/common/outputs/IOutputBase";
+import { OutputList } from "../../outputs/list/OutputList";
 
 describe("API Tests", function () {
   this.timeout(5000);
@@ -294,6 +296,89 @@ describe("API Tests", function () {
             assert.lengthOf(await app.get("sprootDB").automations.conditions.output.getAsync(1), 3);
             await request(server).delete("/api/v2/automations/1/conditions/output/3").expect(200);
             assert.lengthOf(await app.get("sprootDB").automations.conditions.output.getAsync(1), 2);
+          });
+        });
+
+        describe("on power", async () => {
+          const url = "/api/v2/automations/1/conditions/output";
+          const body = {
+            groupType: "allOf",
+            operator: "less",
+            comparisonValue: 5,
+            comparisonLookback: 2,
+            outputId: 1,
+            metric: "watts",
+          };
+
+          function setPower(power: OutputPower | null) {
+            const { outputs } = app.get("outputList") as OutputList;
+            Object.defineProperty(outputs["1"], "power", { configurable: true, get: () => power });
+          }
+
+          beforeEach(() =>
+            setPower({ watts: null, volts: null, amps: null, isPartial: false, logTime: null }),
+          );
+          afterEach(() => {
+            const { outputs } = app.get("outputList") as OutputList;
+            Reflect.deleteProperty(outputs["1"]!, "power");
+          });
+
+          it("can be created, read, changed and deleted", async () => {
+            const created = await request(server).post(url).send(body).expect(201);
+            const { id } = created.body.content.data;
+            assert.equal(created.body.content.data.metric, "watts");
+            try {
+              const saved = await request(server).get(`${url}/${id}`).expect(200);
+              assert.equal(saved.body.content.data.metric, "watts");
+              assert.equal(saved.body.content.data.comparisonValue, 5);
+
+              await request(server)
+                .patch(`${url}/${id}`)
+                .send({ comparisonValue: 7.5 })
+                .expect(200);
+              const changed = await request(server).get(`${url}/${id}`).expect(200);
+              assert.equal(changed.body.content.data.metric, "watts");
+              assert.equal(changed.body.content.data.comparisonValue, 7.5);
+
+              await request(server).patch(`${url}/${id}`).send({ comparisonValue: -1 }).expect(400);
+              await request(server).patch(`${url}/${id}`).send({ metric: "volts" }).expect(400);
+              await request(server).patch(`${url}/${id}`).send({ metric: "value" }).expect(200);
+              const level = await request(server).get(`${url}/${id}`).expect(200);
+              assert.equal(level.body.content.data.metric, "value");
+            } finally {
+              await request(server).delete(`${url}/${id}`).expect(200);
+            }
+          });
+
+          it("compares the level without a metric", async () => {
+            const { metric: _metric, ...levelBody } = body;
+            const created = await request(server).post(url).send(levelBody).expect(201);
+            const { id, metric } = created.body.content.data;
+            await request(server).delete(`${url}/${id}`).expect(200);
+            assert.equal(metric, "value");
+          });
+
+          for (const { name, change, detail } of [
+            { name: "an unknown metric", change: { metric: "volts" }, detail: "Invalid metric." },
+            {
+              name: "negative watts",
+              change: { comparisonValue: -1 },
+              detail: "Comparison value must be 0 or more for watts.",
+            },
+          ]) {
+            it(`rejects ${name}`, async () => {
+              const response = await request(server)
+                .post(url)
+                .send({ ...body, ...change })
+                .expect(400);
+              assert.deepEqual(response.body.error.details, [detail]);
+            });
+          }
+
+          it("rejects an output without a meter", async () => {
+            setPower(null);
+            const response = await request(server).post(url).send(body).expect(400);
+            assert.deepEqual(response.body.error.details, ["Output has no power meter."]);
           });
         });
       });

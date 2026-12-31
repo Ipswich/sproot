@@ -6,7 +6,7 @@ import type { IOutputActionsRepository } from "../database/repositories/automati
 import type { ISubcontrollersRepository } from "../database/repositories/subcontrollers/ISubcontrollersRepository";
 import winston from "winston";
 import { MultiOutputBase } from "./base/MultiOutputBase";
-import { PowerReadings } from "./base/PowerReadings";
+import { PowerReadings, WattsReading } from "./base/PowerReadings";
 import { AvailableDevice } from "@sproot/common/outputs/AvailableDevice";
 import { ControlMode, OutputPower, OutputPowerValues } from "@sproot/common/outputs/IOutputBase";
 import { EventEmitter } from "events";
@@ -311,7 +311,7 @@ class TPLinkPlug extends OutputBase implements MeteredPlug {
       return;
     }
     if (this.controlMode === ControlMode.manual) {
-      this.state.updateLastState(this.tplinkPlug.relayState ? 100 : 0);
+      this.confirmDeviceValue(this.tplinkPlug.relayState ? 100 : 0);
     }
     await this.executeStateAsync();
   }
@@ -404,6 +404,11 @@ class TPLinkPlug extends OutputBase implements MeteredPlug {
     return this.#hasMeter === undefined;
   }
 
+  override get latestWatts(): WattsReading | null {
+    const latest = this.#hasMeter === false ? null : this.#powerReadings.latestWatts;
+    return latest && { ...latest, isSettled: this.isAfterSwitch(latest.readAt) };
+  }
+
   override get minutePower(): OutputPowerValues {
     return this.#powerReadings.minuteAverage;
   }
@@ -491,6 +496,12 @@ class TPLinkPlug extends OutputBase implements MeteredPlug {
 
   #onPowerOn = () => this.#handlePowerEventAsync(true);
   #onPowerOff = () => this.#handlePowerEventAsync(false);
+  /** The library emits this for every state the device reports, changed or not. */
+  #onPowerUpdate = (isOn: boolean) => {
+    if (this.#sendingPowerState === null) {
+      this.settleAfterFailedWrite(isOn);
+    }
+  };
 
   /** The library also emits a power event for each change that Sproot makes. */
   async #handlePowerEventAsync(isOn: boolean): Promise<void> {
@@ -520,12 +531,14 @@ class TPLinkPlug extends OutputBase implements MeteredPlug {
     this.#failedPowerChange = null;
     plug.on("power-on", this.#onPowerOn);
     plug.on("power-off", this.#onPowerOff);
+    plug.on("power-update", this.#onPowerUpdate);
   }
 
   /** Leaves the listeners of other outputs on the same outlet in place. */
   #stopListening(plug: Plug) {
     plug.off("power-on", this.#onPowerOn);
     plug.off("power-off", this.#onPowerOff);
+    plug.off("power-update", this.#onPowerUpdate);
   }
 
   #detach(plug: Plug) {
@@ -549,7 +562,7 @@ class TPLinkPlug extends OutputBase implements MeteredPlug {
     }
     let retryCount = 0;
     this.#powerUpdateEventRunning = true;
-    this.state.updateLastState(value ? 100 : 0);
+    this.confirmDeviceValue(value ? 100 : 0);
     while (retryCount < 3) {
       retryCount++;
       try {

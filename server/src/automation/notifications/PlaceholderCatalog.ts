@@ -3,11 +3,16 @@ import { SDBSensorCondition } from "@sproot/common/database/SDBSensorCondition";
 import { INotificationPlaceholder } from "@sproot/common/notifications/NotificationPlaceholder";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import type { TemperatureUnit } from "../../database/settings/SettingsSchema";
-import { describeOnOffCondition, formatReading, OPERATOR_TEXT } from "./TemplateRenderer";
+import {
+  describeOnOffCondition,
+  formatReading,
+  formatWatts,
+  OPERATOR_TEXT,
+} from "./TemplateRenderer";
 
 export interface PlaceholderCatalogInput {
   sensors: { id: number; name: string; readingTypes: ReadingType[] }[];
-  outputs: { id: number; name: string; isPwm: boolean }[];
+  outputs: { id: number; name: string; isPwm: boolean; hasMeter: boolean }[];
   sensorConditions: SDBSensorCondition[];
   outputConditions: SDBOutputCondition[];
   temperatureUnit: TemperatureUnit;
@@ -86,9 +91,7 @@ export function buildPlaceholderCatalog(
     })),
     ...input.outputConditions.map((condition) => ({
       reference: `condition:output:${condition.id}`,
-      label: isOnOff(condition.outputId)
-        ? `${condition.outputName} ${describeOnOffCondition(condition.operator, condition.comparisonValue)}`
-        : `${condition.outputName} ${OPERATOR_TEXT[condition.operator]} ${condition.comparisonValue}%`,
+      label: `${condition.outputName} ${describeOutputCondition(condition, isOnOff(condition.outputId))}`,
     })),
   ];
 
@@ -135,11 +138,35 @@ export function buildPlaceholderCatalog(
         description: "The latest reading, with units.",
       })),
     ),
-    ...input.outputs.map((output) => ({
-      placeholder: `{{output:${output.id}}}`,
-      label: output.name,
-      group: "outputs" as const,
-      description: "The current value: a percentage, or on and off.",
-    })),
+    ...input.outputs.flatMap((output) => [
+      {
+        placeholder: `{{output:${output.id}}}`,
+        label: output.name,
+        group: "outputs" as const,
+        description: "The current value: a percentage, or on and off.",
+      },
+      ...(output.hasMeter
+        ? [
+            {
+              placeholder: `{{output:${output.id}.watts}}`,
+              label: `${output.name} power`,
+              group: "outputs" as const,
+              description: "The latest power reading, with units.",
+            },
+          ]
+        : []),
+    ]),
   ];
+}
+
+function describeOutputCondition(
+  { metric, operator, comparisonValue }: SDBOutputCondition,
+  isOnOff: boolean,
+): string {
+  if (metric === "watts") {
+    return `power ${OPERATOR_TEXT[operator]} ${formatWatts(comparisonValue)}`;
+  }
+  return isOnOff
+    ? describeOnOffCondition(operator, comparisonValue)
+    : `${OPERATOR_TEXT[operator]} ${comparisonValue}%`;
 }

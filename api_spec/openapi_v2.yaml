@@ -6750,6 +6750,7 @@ paths:
         - `{{duration}}`: how long the episode lasted, or has lasted so far, such as "8h21m"
         - `{{sensor:<id>.<readingType>}}`: a sensor's latest reading with units
         - `{{output:<id>}}`: an output's current value
+        - `{{output:<id>.watts}}`: an output's latest power reading
         - `{{condition:<kind>:<id>.value}}`, `.threshold`, `.summary`: one condition, such as `{{condition:sensor:37.value}}`
         - `{{conditions}}`: a summary of each sensor and output condition, one per line
         - `{{trigger.conditions}}`, `{{trigger.condition:<kind>:<id>.value}}` and so on: values from when the episode began
@@ -15232,14 +15233,17 @@ components:
         observedValue:
           description: >
             The value a sensor or output condition compared, or null when there was none to compare. A
-            sensor reading more than 5 minutes old is not compared, and its condition's result is false.
+            sensor or power reading more than 5 minutes old is not compared, and its condition's result
+            is false. After an output is switched on or off, a condition on its power is false until the
+            next reading.
           type: number
           nullable: true
           example: 31.2
         observedAt:
           description: >
-            When observedValue was read: the reading's time for a sensor condition, and the
-            evaluation time for an output condition. Null when observedValue is null.
+            When observedValue was read: the reading's time for a sensor condition or a condition on an
+            output's power, and the evaluation time for a condition on its level. Null when observedValue
+            is null.
           type: string
           format: date-time
           nullable: true
@@ -15416,6 +15420,16 @@ components:
             outputId:
               type: number
               example: 1
+            metric:
+              description: >
+                What to compare: the output's level in percent (value), or its power in watts (watts).
+                watts needs an output with a power meter, or a group with one, and a comparisonValue of
+                0 or more.
+              type: string
+              enum:
+                - value
+                - watts
+              default: value
             outputName:
               readOnly: true
               type: string

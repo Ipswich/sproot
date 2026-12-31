@@ -1,5 +1,9 @@
 import { SDBOutputCondition } from "@sproot/common/database/SDBOutputCondition";
-import { ConditionGroupType, ConditionOperator } from "@sproot/common/automation/ConditionTypes";
+import {
+  ConditionGroupType,
+  ConditionOperator,
+  OutputConditionMetric,
+} from "@sproot/common/automation/ConditionTypes";
 import { IOutputCondition } from "@sproot/common/automation/IOutputCondition";
 import { IBaseConditionsRepository } from "./IBaseConditionsRepository";
 
@@ -11,10 +15,16 @@ export interface IOutputConditionsRepository extends IBaseConditionsRepository<S
     comparisonValue: number,
     comparisonLookback: number | null,
     outputId: number,
+    metric: OutputConditionMetric,
   ): Promise<number>;
   updateAsync(automationId: number, condition: IOutputCondition): Promise<void>;
+  /**
+   * For watts, switching the output on or off also counts as a violation, and so does each minute that ends 5 minutes
+   * or more after the last reading. Shorter gaps are skipped.
+   */
   getMostRecentViolationAsync(
     outputId: number,
+    metric: OutputConditionMetric,
     operator: ConditionOperator,
     comparisonValue: number,
     comparisonLookback: number,

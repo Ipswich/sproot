@@ -1,4 +1,5 @@
 import { OutputBase } from "../base/OutputBase";
+import type { WattsReading } from "../base/PowerReadings";
 import type { IOutputsRepository } from "../../database/repositories/outputs/IOutputsRepository";
 import type { IOutputActionsRepository } from "../../database/repositories/automations/actions/IOutputActionsRepository";
 import type { ISubcontrollersRepository } from "../../database/repositories/subcontrollers/ISubcontrollersRepository";
@@ -485,6 +486,7 @@ describe("OutputGroup.ts tests", function () {
         power: OutputPower | null;
         minuteWatts?: number | null;
         isMeterUnknown?: boolean;
+        latestWatts?: WattsReading | null;
       }[],
     ): Promise<OutputGroup> {
       const group = await OutputGroup.createInstanceAsync(
@@ -497,14 +499,17 @@ describe("OutputGroup.ts tests", function () {
         5,
         logger,
       );
-      children.forEach(({ power, minuteWatts = null, isMeterUnknown = false }, index) => {
-        group.outputs[index + 2] = {
-          id: index + 2,
-          power,
-          isMeterUnknown,
-          minutePower: { watts: minuteWatts, volts: 120, amps: 1 },
-        } as unknown as OutputBase;
-      });
+      children.forEach(
+        ({ power, minuteWatts = null, isMeterUnknown = false, latestWatts = null }, index) => {
+          group.outputs[index + 2] = {
+            id: index + 2,
+            power,
+            isMeterUnknown,
+            latestWatts,
+            minutePower: { watts: minuteWatts, volts: 120, amps: 1 },
+          } as unknown as OutputBase;
+        },
+      );
       return group;
     }
 
@@ -571,6 +576,64 @@ describe("OutputGroup.ts tests", function () {
 
       assert.deepEqual(group.power, NO_READING);
       assert.isNull(group.minutePower.watts);
+    });
+
+    describe("latest watts", () => {
+      const latest = (watts: number, time: string, isSettled = true): WattsReading => ({
+        watts,
+        readAt: new Date(time),
+        isSettled,
+      });
+      const early = "2026-01-01T00:00:00.000Z";
+      const late = "2026-01-01T00:00:10.000Z";
+      const cases: {
+        name: string;
+        children: { power: OutputPower | null; latestWatts: WattsReading | null }[];
+        expected: WattsReading | null;
+      }[] = [
+        {
+          name: "add up, as old as the oldest reading",
+          children: [
+            { power: reading(1), latestWatts: latest(100, late) },
+            { power: NO_READING, latestWatts: latest(20, early) },
+          ],
+          expected: latest(120, early),
+        },
+        {
+          name: "are not settled while a child's are not",
+          children: [
+            { power: reading(1), latestWatts: latest(100, early) },
+            { power: reading(1), latestWatts: latest(20, early, false) },
+          ],
+          expected: latest(120, early, false),
+        },
+        {
+          name: "are missing while a child with a meter has none",
+          children: [
+            { power: reading(1), latestWatts: latest(100, early) },
+            { power: NO_READING, latestWatts: null },
+          ],
+          expected: null,
+        },
+        {
+          name: "leave out a child without a meter",
+          children: [
+            { power: null, latestWatts: null },
+            { power: reading(1), latestWatts: latest(100, early) },
+          ],
+          expected: latest(100, early),
+        },
+        {
+          name: "are missing when no child has a meter",
+          children: [{ power: null, latestWatts: null }],
+          expected: null,
+        },
+      ];
+      for (const { name, children, expected } of cases) {
+        it(name, async () => {
+          assert.deepEqual((await createGroupAsync(children)).latestWatts, expected);
+        });
+      }
     });
 
     it("has no power when no child has a meter", async () => {

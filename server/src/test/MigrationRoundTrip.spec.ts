@@ -214,6 +214,46 @@ describe("Migration round trip", function () {
     await db("outputs").delete();
   });
 
+  it("removes only the output conditions on power when their metric is rolled back", async () => {
+    const db = scratchConnection!;
+    await db.migrate.latest();
+    await db("automations").insert({ id: 1, name: "Power", operator: "or" });
+    await db("outputs").insert({
+      id: 1,
+      model: "TPLINK_SMART_PLUG",
+      address: "192.0.2.1",
+      name: "Pump",
+      color: "#ffffff",
+      pin: "0",
+      isPwm: false,
+      isInvertedPwm: false,
+      automationTimeout: 0,
+    });
+    const condition = {
+      automation_id: 1,
+      output_id: 1,
+      groupType: "allOf",
+      operator: "less",
+      comparisonValue: 5,
+    };
+    await db("output_conditions").insert([
+      { ...condition, id: 1 },
+      { ...condition, id: 2, metric: "watts" },
+    ]);
+    assert.deepEqual(await db("output_conditions").select("id", "metric").orderBy("id"), [
+      { id: 1, metric: "value" },
+      { id: 2, metric: "watts" },
+    ]);
+
+    while (await db.schema.hasColumn("output_conditions", "metric")) {
+      await db.migrate.down();
+    }
+
+    assert.deepEqual(await db("output_conditions").select("id"), [{ id: 1 }]);
+    await db("automations").delete();
+    await db("outputs").delete();
+  });
+
   it("refuses to roll back the irreversible migration and leaves the schema as it was", async () => {
     const db = scratchConnection!;
     await db.migrate.latest();

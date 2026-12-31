@@ -57,4 +57,16 @@ describe("PowerReadings", () => {
 
     assert.equal(readings.minuteAverage.watts, 0);
   });
+
+  it("keeps the latest watts at any age, and past a reading without watts", () => {
+    const readings = new PowerReadings();
+    assert.isNull(readings.latestWatts);
+
+    const readAt = new Date();
+    readings.add({ watts: 10, volts: 120, amps: 0.1 });
+    clock.tick(60_000);
+    readings.add({ watts: null, volts: 120, amps: null });
+
+    assert.deepEqual(readings.latestWatts, { watts: 10, readAt });
+  });
 });
