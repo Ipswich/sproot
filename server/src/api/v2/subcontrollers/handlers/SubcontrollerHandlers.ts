@@ -6,17 +6,22 @@ import { randomBytes } from "crypto";
 import { SDBSubcontroller } from "@sproot/common/database/SDBSubcontroller";
 import {
   ESP32Adoption,
+  ESP32AdoptionRequest,
+  ESP32ProvisionedReport,
   ESP32ProvisionedResult,
   Subcontroller,
   SubcontrollerConnectionStatus,
+  SubcontrollerCreate,
   SubcontrollerHotspotPassword,
   SubcontrollerList,
+  SubcontrollerUpdate,
 } from "@sproot/common/api/v2/Schemas";
 import { DEVICE_KEY_BYTES, PROTOCOL_VERSION } from "@sproot/common/esp32/Protocol";
 import { ESP32ConnectionRegistry } from "../../../../esp32/ESP32ConnectionRegistry";
 import { SensorList } from "../../../../sensors/list/SensorList";
 import { OutputList } from "../../../../outputs/list/OutputList";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
+import { badRequest } from "../../ResponseHelpers";
 import { toSubcontrollerResponse } from "../toSubcontrollerResponse";
 
 export async function getSubcontrollerHandlerAsync(
@@ -62,13 +67,11 @@ export async function getSubcontrollerOnlineAsync(
 ): Promise<SuccessResponse<SubcontrollerConnectionStatus> | ErrorResponse> {
   const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
   const esp32Connections = request.app.get(DI_KEYS.ESP32Connections) as ESP32ConnectionRegistry;
-  const { deviceId } = request.params;
+  const id = Number(request.params["deviceId"]);
 
   let device: SDBSubcontroller | undefined;
   try {
-    device = (await sprootDB.subcontrollers.getAllAsync()).find(
-      (device) => device.id.toString() === deviceId,
-    );
+    device = (await sprootDB.subcontrollers.getAllAsync()).find((device) => device.id === id);
   } catch {
     return {
       statusCode: 503,
@@ -87,7 +90,7 @@ export async function getSubcontrollerOnlineAsync(
       error: {
         name: "Not Found",
         url: request.originalUrl,
-        details: [`Subcontroller with id ${deviceId} not found.`],
+        details: [`Subcontroller with id ${id} not found.`],
       },
       ...response.locals["defaultProperties"],
     };
@@ -117,20 +120,7 @@ export async function getSubcontrollerHotspotPasswordAsync(
   response: Response,
 ): Promise<SuccessResponse<SubcontrollerHotspotPassword> | ErrorResponse> {
   const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
-  const { deviceId } = request.params as { deviceId: string | undefined };
-
-  const id = Number(deviceId);
-  if (!Number.isInteger(id) || id < 1) {
-    return {
-      statusCode: 400,
-      error: {
-        name: "Bad Request",
-        url: request.originalUrl,
-        details: ["Invalid 'id' parameter."],
-      },
-      ...response.locals["defaultProperties"],
-    };
-  }
+  const id = Number(request.params["deviceId"]);
 
   let device: SDBSubcontroller | undefined;
   try {
@@ -172,27 +162,7 @@ export async function postSubcontrollerHandlerAsync(
   response: Response,
 ): Promise<SuccessResponse<Subcontroller> | ErrorResponse> {
   const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
-  const { name, hostName } = request.body;
-
-  const errorStrings: string[] = [];
-  if (!name || typeof name !== "string") {
-    errorStrings.push("Invalid or missing 'name' field.");
-  }
-  if (!hostName || typeof hostName !== "string") {
-    errorStrings.push("Invalid or missing 'address' field.");
-  }
-
-  if (errorStrings.length > 0) {
-    return {
-      statusCode: 400,
-      error: {
-        name: "Bad Request",
-        url: request.originalUrl,
-        details: errorStrings,
-      },
-      ...response.locals["defaultProperties"],
-    };
-  }
+  const { name, hostName }: SubcontrollerCreate = request.body;
 
   try {
     const newDevice = {
@@ -232,40 +202,10 @@ export async function patchSubcontrollerHandlerAsync(
   response: Response,
 ): Promise<SuccessResponse<Subcontroller> | ErrorResponse> {
   const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
-  const { deviceId } = request.params as { deviceId: string | undefined };
-  const { name } = request.body;
-
-  const errorStrings: string[] = [];
-  const id = parseInt(deviceId ?? "", 10);
-  if (isNaN(id)) {
-    return {
-      statusCode: 400,
-      error: {
-        name: "Bad Request",
-        url: request.originalUrl,
-        details: ["Invalid 'id' parameter."],
-      },
-      ...response.locals["defaultProperties"],
-    };
-  }
+  const id = Number(request.params["deviceId"]);
+  const { name }: SubcontrollerUpdate = request.body;
 
   try {
-    if (name && typeof name !== "string") {
-      errorStrings.push("Invalid 'name' field.");
-    }
-
-    if (errorStrings.length > 0) {
-      return {
-        statusCode: 400,
-        error: {
-          name: "Bad Request",
-          url: request.originalUrl,
-          details: errorStrings,
-        },
-        ...response.locals["defaultProperties"],
-      };
-    }
-
     const deviceFromDBs = (await sprootDB.subcontrollers.getAllAsync()).filter(
       (device) => device.id === id,
     );
@@ -310,20 +250,7 @@ export async function deleteSubcontrollerAsync(
   response: Response,
 ): Promise<SuccessResponse<string> | ErrorResponse> {
   const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
-  const { deviceId } = request.params as { deviceId: string | undefined };
-
-  const id = parseInt(deviceId as string, 10);
-  if (isNaN(id)) {
-    return {
-      statusCode: 400,
-      error: {
-        name: "Bad Request",
-        url: request.originalUrl,
-        details: ["Invalid 'id' parameter."],
-      },
-      ...response.locals["defaultProperties"],
-    };
-  }
+  const id = Number(request.params["deviceId"]);
 
   try {
     const rowsDeleted = await sprootDB.subcontrollers.deleteAsync(id);
@@ -373,8 +300,6 @@ export async function deleteSubcontrollerAsync(
   }
 }
 
-const MAX_HOST_NAME_LENGTH = 63;
-const MAX_VERSION_LENGTH = 32;
 const HOTSPOT_PASSWORD_BYTES = 12;
 
 /**
@@ -390,47 +315,14 @@ export async function adoptESP32HandlerAsync(
   response: Response,
 ): Promise<SuccessResponse<ESP32Adoption> | ErrorResponse> {
   const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
-  const { hostName, version, protocol, name } = (request.body ?? {}) as Record<string, unknown>;
-
-  const errorStrings: string[] = [];
-  if (
-    typeof hostName !== "string" ||
-    hostName.length === 0 ||
-    hostName.length > MAX_HOST_NAME_LENGTH
-  ) {
-    errorStrings.push(
-      `Invalid or missing 'hostName' field: expected 1 to ${MAX_HOST_NAME_LENGTH} characters.`,
-    );
-  }
-  if (typeof version !== "string" || version.length === 0 || version.length > MAX_VERSION_LENGTH) {
-    errorStrings.push(
-      `Invalid or missing 'version' field: expected 1 to ${MAX_VERSION_LENGTH} characters.`,
-    );
-  }
-  if (typeof protocol !== "number" || !Number.isInteger(protocol)) {
-    errorStrings.push("Invalid or missing 'protocol' field.");
-  } else if (protocol !== PROTOCOL_VERSION) {
-    errorStrings.push(
+  const { hostName, protocol, name }: ESP32AdoptionRequest = request.body;
+  if (protocol !== PROTOCOL_VERSION) {
+    return badRequest(request, response, [
       `Unsupported protocol ${protocol}: this Sproot speaks protocol ${PROTOCOL_VERSION}.`,
-    );
-  }
-  if (name !== undefined && (typeof name !== "string" || name.length === 0)) {
-    errorStrings.push("Invalid 'name' field.");
+    ]);
   }
 
-  if (errorStrings.length > 0) {
-    return {
-      statusCode: 400,
-      error: {
-        name: "Bad Request",
-        url: request.originalUrl,
-        details: errorStrings,
-      },
-      ...response.locals["defaultProperties"],
-    };
-  }
-
-  const deviceName = (hostName as string).replace(/\.local$/i, "");
+  const deviceName = hostName.replace(/\.local$/i, "");
   const mdnsHostName = `${deviceName}.local`;
   const key = randomBytes(DEVICE_KEY_BYTES).toString("hex");
   const apPassword = randomBytes(HOTSPOT_PASSWORD_BYTES).toString("base64url");
@@ -457,7 +349,7 @@ export async function adoptESP32HandlerAsync(
       await sprootDB.subcontrollers.setPendingDeviceKeyAsync(id, key, apPassword);
     } else {
       id = await sprootDB.subcontrollers.addAsync({
-        name: (name as string | undefined) ?? deviceName,
+        name: name ?? deviceName,
         hostName: mdnsHostName,
         type: "ESP32",
         deviceKey: null,
@@ -497,24 +389,8 @@ export async function confirmESP32ProvisionedHandlerAsync(
   response: Response,
 ): Promise<SuccessResponse<ESP32ProvisionedResult> | ErrorResponse> {
   const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
-  const { deviceId } = request.params as { deviceId: string | undefined };
-  const { apPassword } = (request.body ?? {}) as Record<string, unknown>;
-
-  const errorStrings: string[] = [];
-  const id = Number(deviceId);
-  if (!Number.isInteger(id) || id < 1) {
-    errorStrings.push("Invalid 'deviceId' parameter.");
-  }
-  if (typeof apPassword !== "string" || apPassword.length === 0) {
-    errorStrings.push("Invalid or missing 'apPassword' field.");
-  }
-  if (errorStrings.length > 0) {
-    return {
-      statusCode: 400,
-      error: { name: "Bad Request", url: request.originalUrl, details: errorStrings },
-      ...response.locals["defaultProperties"],
-    };
-  }
+  const id = Number(request.params["deviceId"]);
+  const { apPassword }: ESP32ProvisionedReport = request.body;
 
   let device: SDBSubcontroller | undefined;
   try {
@@ -535,7 +411,7 @@ export async function confirmESP32ProvisionedHandlerAsync(
     }
     const updated = await sprootDB.subcontrollers.confirmPendingHotspotPasswordAsync(
       id,
-      apPassword as string,
+      apPassword,
     );
     if (updated === 0) {
       return {
