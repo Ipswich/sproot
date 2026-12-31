@@ -93,15 +93,13 @@ export function useChartData<TRequest extends OutputDataQueryRequest, TData>({
   const bucketMs = getDownsampleMinutes(downsample) * 60_000;
   const now = useChartClock(bucketMs);
 
-  const { start, end } = useMemo(() => {
-    if (customTimeRange) {
-      return customTimeRange;
-    }
-    const endMs = wholeBuckets
-      ? Math.floor(now.getTime() / bucketMs) * bucketMs
-      : now.getTime();
-    return { start: new Date(endMs - rangeMs), end: new Date(endMs) };
-  }, [bucketMs, customTimeRange, now, rangeMs, wholeBuckets]);
+  const presetEndMs = wholeBuckets
+    ? Math.floor(now.getTime() / bucketMs) * bucketMs
+    : now.getTime();
+  const endMs = customTimeRange ? customTimeRange.end.getTime() : presetEndMs;
+  const startMs = endMs - rangeMs;
+  const start = useMemo(() => new Date(startMs), [startMs]);
+  const end = useMemo(() => new Date(endMs), [endMs]);
   const lastCompleteBucket = getLastCompleteBucketEnd(now, downsample);
   const endsInPast = end < lastCompleteBucket;
   const queryEnd = endsInPast ? end : lastCompleteBucket;

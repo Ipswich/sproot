@@ -33,8 +33,5 @@ export default defineConfig(globalIgnores(["dist", "dist-node"]), {
         ignoreRestSiblings: true,
       },
     ],
-    // The client has code that breaks these React Compiler rules.
-    "react-hooks/set-state-in-effect": "off",
-    "react-hooks/preserve-manual-memoization": "off",
   },
 });

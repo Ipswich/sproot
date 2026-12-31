@@ -1,6 +1,6 @@
 import { Box, Burger, Container, Title } from "@mantine/core";
 import classes from "@sproot/sproot-client/src/shell/header/HeaderContents.module.css";
-import { useEffect, useState, useTransition } from "react";
+import { useTransition } from "react";
 import { useLocation } from "react-router-dom";
 import { Page } from "../Pages";
 import NotificationCenter from "./NotificationCenter";
@@ -16,7 +16,6 @@ export default function HeaderContents({
   navbarOpened,
   navbarItems,
 }: HeaderContentsProps) {
-  const [headerText, setHeaderText] = useState("");
   const [, startTransition] = useTransition();
   const location = useLocation();
   function toggleNavbar() {
@@ -24,24 +23,7 @@ export default function HeaderContents({
       navbarToggle();
     });
   }
-  useEffect(() => {
-    setHeaderText(
-      extractHeaderText(Object.values(navbarItems)).filter(
-        (page) => page.href === location.pathname,
-      )[0]?.headerText ?? "",
-    );
-  }, [location, navbarItems]);
-
-  // If headerText is empty, try resolving dynamic routes (e.g. /journals/:id)
-  useEffect(() => {
-    if (headerText) return;
-
-    const path = location.pathname;
-
-    if (path.startsWith("/journals/")) {
-      setHeaderText("Journals");
-    }
-  }, [location, headerText]);
+  const headerText = getHeaderText(location.pathname, navbarItems);
 
   return (
     <header className={classes["header"]}>
@@ -69,6 +51,16 @@ export default function HeaderContents({
       </Container>
     </header>
   );
+}
+
+function getHeaderText(path: string, navbarItems: Record<string, Page>) {
+  const page = extractHeaderText(Object.values(navbarItems)).find(
+    ({ href }) => href === path,
+  );
+  if (page) {
+    return page.headerText;
+  }
+  return path.startsWith("/journals/") ? "Journals" : "";
 }
 
 function extractHeaderText(
