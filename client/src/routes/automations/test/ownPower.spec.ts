@@ -4,11 +4,12 @@ import { actsOnOwnPower } from "../ownPower";
 const PUMP = 1;
 const GROUP = 2;
 const MEMBER = 3;
-const OUTPUTS = {
-  [PUMP]: { parentOutputId: null },
-  [GROUP]: { parentOutputId: null },
-  [MEMBER]: { parentOutputId: GROUP },
-};
+/** The API sends the outputs as a list, whatever its type says. */
+const OUTPUTS = [
+  { id: PUMP, parentOutputId: null },
+  { id: GROUP, parentOutputId: null },
+  { id: MEMBER, parentOutputId: GROUP },
+] as unknown as Parameters<typeof actsOnOwnPower>[2];
 
 describe("actsOnOwnPower", () => {
   it.each([

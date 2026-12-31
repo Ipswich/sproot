@@ -238,7 +238,12 @@ describe("EditAutomationModal", () => {
   describe("with a power condition and an action on the same output", () => {
     const WARNING = "Power condition and action on the same output";
     const responses = {
-      "GET /outputs": { "3": testOutput({ id: 3, name: "Pump" }) },
+      "GET /outputs": [
+        testOutput({ id: 1, name: "Lamp" }),
+        testOutput({ id: 3, name: "Pump" }),
+        testOutput({ id: 5, name: "Lights" }),
+        testOutput({ id: 4, name: "Light", parentOutputId: 5 }),
+      ],
       "GET /output-actions": [
         {
           id: 1,

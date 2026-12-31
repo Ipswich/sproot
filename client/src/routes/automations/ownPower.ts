@@ -6,10 +6,12 @@ import type { IOutputBase } from "@sproot/common/outputs/IOutputBase";
 export function actsOnOwnPower(
   conditions: Pick<SDBOutputCondition, "metric" | "outputId">[],
   actions: Pick<SDBOutputAction, "outputId">[],
-  outputs: Record<string, Pick<IOutputBase, "parentOutputId">>,
+  outputs: Record<string, Pick<IOutputBase, "id" | "parentOutputId">>,
 ): boolean {
   return conditions.some(({ metric, outputId }) => {
-    const controllingId = outputs[outputId]?.parentOutputId ?? outputId;
+    const controllingId =
+      Object.values(outputs).find(({ id }) => id === outputId)
+        ?.parentOutputId ?? outputId;
     return (
       metric === "watts" &&
       actions.some((action) => action.outputId === controllingId)
