@@ -31,27 +31,7 @@ paths:
                             items:
                               $ref: "#/components/schemas/OutputBase"
         401:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Unauthorized"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 401
-                      error:
-                        properties:
-                          name:
-                            example: "Unauthorized"
-                          url:
-                            example: "/api/v2/outputs"
-                          details:
-                            items:
-                              example: "Not logged in."
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
     post:
@@ -90,79 +70,13 @@ paths:
                           data:
                             $ref: "#/components/schemas/SDBOutput"
         400:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Bad request"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 400
-                      error:
-                        properties:
-                          name:
-                            example: "Bad Request"
-                          url:
-                            example: "/api/v2/outputs"
-                          details:
-                            example:
-                              - "Missing required field: model"
-                              - "Missing required field: address"
-                              - "Missing required field: name"
-                              - "Missing required field: pin"
-                              - "Missing required field: isPwm"
-                              - "Missing required field: isInvertedPwm"
+          $ref: "common.yaml#/components/responses/BadRequest"
         401:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Unauthorized"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 401
-                      error:
-                        properties:
-                          name:
-                            example: "Unauthorized"
-                          url:
-                            example: "/api/v2/outputs"
-                          details:
-                            example: "Not logged in."
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         503:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Service unavailable"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 503
-                      error:
-                        properties:
-                          name:
-                            example: "Service Unavailable"
-                          url:
-                            example: "/api/v2/outputs"
-                          details:
-                            items:
-                              example:
-                                - "Failed to add output to database."
-                                - "Database connection failed."
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
 
   /api/v2/outputs/{outputId}:
     get:
@@ -204,51 +118,11 @@ paths:
                             items:
                               $ref: "#/components/schemas/OutputBase"
         401:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Unauthorized"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 401
-                      error:
-                        properties:
-                          name:
-                            example: "Unauthorized"
-                          url:
-                            example: "/api/v2/outputs/1"
-                          details:
-                            items:
-                              example: "Not logged in."
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Output not found"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 404
-                      error:
-                        properties:
-                          name:
-                            example: "Not Found"
-                          url:
-                            example: "/api/v2/outputs/-1"
-                          details:
-                            items:
-                              example: "Output with ID -1 not found."
+          $ref: "common.yaml#/components/responses/NotFound"
     patch:
       x-minimum-role: admin
       security:
@@ -325,97 +199,15 @@ paths:
                           data:
                             $ref: "#/components/schemas/SDBOutput"
         400:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Bad request"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 400
-                      error:
-                        properties:
-                          name:
-                            example: "Bad Request"
-                          url:
-                            example: "/api/v2/outputs/string"
-                          details:
-                            example:
-                              - Invalid or missing output Id.
+          $ref: "common.yaml#/components/responses/BadRequest"
         401:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Unauthorized"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 401
-                      error:
-                        properties:
-                          name:
-                            example: "Unauthorized"
-                          url:
-                            example: "/api/v2/outputs/1"
-                          details:
-                            items:
-                              example: "Not logged in."
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Not Found"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 404
-                      error:
-                        properties:
-                          name:
-                            example: "Not Found"
-                          url:
-                            example: "/api/v2/outputs/-1"
-                          details:
-                            items:
-                              example: "Output with ID -1 not found."
+          $ref: "common.yaml#/components/responses/NotFound"
         503:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Service unavailable"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 503
-                      error:
-                        properties:
-                          name:
-                            example: "Service Unavailable"
-                          url:
-                            example: "/api/v2/outputs/1"
-                          details:
-                            items:
-                              example:
-                                - "Failed to update output in database."
-                                - "Database connection failed."
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
     delete:
       x-minimum-role: admin
       security:
@@ -453,97 +245,15 @@ paths:
                           data:
                             example: "Output sucessfully deleted."
         400:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Bad request"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 400
-                      error:
-                        properties:
-                          name:
-                            example: "Bad Request"
-                          url:
-                            example: "/api/v2/outputs/string"
-                          details:
-                            example:
-                              - Invalid or missing output Id.
+          $ref: "common.yaml#/components/responses/BadRequest"
         401:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Unauthorized"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 401
-                      error:
-                        properties:
-                          name:
-                            example: "Unauthorized"
-                          url:
-                            example: "/api/v2/outputs/1"
-                          details:
-                            items:
-                              example: "Not logged in."
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Not Found"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 404
-                      error:
-                        properties:
-                          name:
-                            example: "Not Found"
-                          url:
-                            example: "/api/v2/outputs/-1"
-                          details:
-                            items:
-                              example: "Output with ID -1 not found."
+          $ref: "common.yaml#/components/responses/NotFound"
         503:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Service unavailable"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 503
-                      error:
-                        properties:
-                          name:
-                            example: "Service Unavailable"
-                          url:
-                            example: "/api/v2/outputs/1"
-                          details:
-                            items:
-                              example:
-                                - "Failed to delete output from database."
-                                - "Database connection failed."
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
 
   /api/v2/outputs/{id}/data:
     get:
@@ -690,71 +400,11 @@ paths:
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Output not found"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 404
-                      error:
-                        properties:
-                          name:
-                            example: "Not Found"
-                          url:
-                            example: "/api/v2/outputs/1/data"
-                          details:
-                            items:
-                              example: "Output with ID 1 not found."
+          $ref: "common.yaml#/components/responses/NotFound"
         401:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Unauthorized"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 401
-                      error:
-                        properties:
-                          name:
-                            example: "Unauthorized"
-                          url:
-                            example: "/api/v2/outputs/1/data"
-                          details:
-                            items:
-                              example: "Not logged in."
+          $ref: "common.yaml#/components/responses/Unauthorized"
         500:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Internal server error"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 500
-                      error:
-                        properties:
-                          name:
-                            example: "Internal Server Error"
-                          url:
-                            example: "/api/v2/outputs/1/data"
-                          details:
-                            items:
-                              example: "Failed to query output data: database error"
+          $ref: "common.yaml#/components/responses/InternalServerError"
 
   /api/v2/outputs/supported-models:
     get:
@@ -792,27 +442,7 @@ paths:
                                 PCA9685: "PCA9685"
                                 TPLinkSmartPlug: "TPLink Smart Plug"
         401:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Unauthorized"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 401
-                      error:
-                        properties:
-                          name:
-                            example: "Unauthorized"
-                          url:
-                            example: "/api/v2/outputs/supported-models"
-                          details:
-                            items:
-                              example: "Not logged in."
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
 
@@ -878,49 +508,9 @@ paths:
                             allOf:
                               - $ref: "common.yaml#/components/schemas/AvailableDevices"
         400:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Bad request"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 400
-                      error:
-                        properties:
-                          name:
-                            example: "Bad Request"
-                          url:
-                            example: "/api/v2/outputs/available-devices"
-                          details:
-                            example:
-                              - Model s300 not recognized.
+          $ref: "common.yaml#/components/responses/BadRequest"
         401:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Unauthorized"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 401
-                      error:
-                        properties:
-                          name:
-                            example: "Unauthorized"
-                          url:
-                            example: "/api/v2/outputs/available-devices"
-                          details:
-                            items:
-                              example: "Not logged in."
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
 
@@ -974,73 +564,13 @@ paths:
                             example:
                               - "Control mode successfully updated."
         400:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Bad request"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 400
-                      error:
-                        properties:
-                          name:
-                            example: "Bad Request"
-                          url:
-                            example: "/api/v2/outputs/string/control-mode"
-                          details:
-                            example:
-                              - Invalid or missing output Id.
+          $ref: "common.yaml#/components/responses/BadRequest"
         401:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Unauthorized"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 401
-                      error:
-                        properties:
-                          name:
-                            example: "Unauthorized"
-                          url:
-                            example: "/api/v2/outputs/1/control-mode"
-                          details:
-                            items:
-                              example: "Not logged in."
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Not Found"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 404
-                      error:
-                        properties:
-                          name:
-                            example: "Not Found"
-                          url:
-                            example: "/api/v2/outputs/-1/control-mode"
-                          details:
-                            items:
-                              example: "Output with ID -1 not found."
+          $ref: "common.yaml#/components/responses/NotFound"
 
   /api/v2/outputs/{outputId}/manual-state:
     put:
@@ -1091,73 +621,13 @@ paths:
                             example:
                               - "Manual state successfully updated."
         400:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Bad request"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 400
-                      error:
-                        properties:
-                          name:
-                            example: "Bad Request"
-                          url:
-                            example: "/api/v2/outputs/string/manual-state"
-                          details:
-                            example:
-                              - Invalid or missing output Id.
+          $ref: "common.yaml#/components/responses/BadRequest"
         401:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Unauthorized"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 401
-                      error:
-                        properties:
-                          name:
-                            example: "Unauthorized"
-                          url:
-                            example: "/api/v2/outputs/1/manual-state"
-                          details:
-                            items:
-                              example: "Not logged in."
+          $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
-          headers:
-            X-Request-Id:
-              $ref: "common.yaml#/components/headers/XRequestId"
-          description: "Not Found"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "common.yaml#/components/schemas/ErrorResponse"
-                  - properties:
-                      statusCode:
-                        example: 404
-                      error:
-                        properties:
-                          name:
-                            example: "Not Found"
-                          url:
-                            example: "/api/v2/outputs/-1/manual-state"
-                          details:
-                            items:
-                              example: "Output with ID -1 not found."
+          $ref: "common.yaml#/components/responses/NotFound"
 
 components:
   schemas:
