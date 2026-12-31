@@ -52,6 +52,7 @@ import ConfirmDeleteButton from "../../components/ConfirmDeleteButton";
 import RequestErrorAlert from "../../components/RequestErrorAlert";
 import FormButtons from "../../components/FormButtons";
 import BuilderToggleIcon from "./BuilderToggleIcon";
+import OwnPowerAlert from "./OwnPowerAlert";
 
 type AutomationChanges = Partial<
   Pick<IAutomation, "name" | "operator" | "enabled">
@@ -320,6 +321,9 @@ export default function EditAutomationModal({
 
           {shownAutomation != null ? (
             <Fragment>
+              {readOnly ? null : (
+                <OwnPowerAlert automationId={shownAutomation.id} />
+              )}
               <Accordion
                 defaultValue={
                   readOnly ? ["Conditions", "Actions"] : ["Conditions"]

@@ -190,6 +190,7 @@ The `Condition Type` drop down will give you the options for the variety of cond
   - Evaluates to false when the sensor [stops giving readings](#when-a-sensor-stops-giving-readings).
 - Output
   - Evaluates to true when an output meets a certain threshold. Can also be set to be triggered only if that threshold has been met for a number of minutes.
+  - `Level` compares what the output is set to. For an output that measures power, `Power` compares the watts it's drawing. See [Conditions on Power](#conditions-on-power).
 - Weekday
   - Evaluates to true on the provided days of the week.
 - Month
@@ -213,6 +214,29 @@ If a sensor fails or is disconnected, its conditions keep using its last reading
 A BME280 connected to an ESP32 is the exception: its conditions evaluate to false as soon as a reading fails, and the wait only starts over after 5 minutes without readings.
 
 This means a heater that runs while the temperature is below 55°F [turns off](#when-an-output-turns-off) when its thermometer fails, and so does a fan that runs while the temperature is above 80°F. If something has to keep running without its sensor, don't let it depend on that sensor alone: for example, add a Time condition to `Any Of` next to the Sensor condition.
+
+#### Conditions on Power
+
+If an output [measures power](/how-to/outputs#viewing-power-usage), an Output condition can compare the watts it's drawing. `Level` is what Sproot has set the output to, so the two together tell you when something is wrong. To find out that a pump is on but isn't running, add these to `All Of`, with a [notification](/how-to/notifications) as the action:
+
+- An Output condition: the pump's `Level` is greater than 0%
+- An Output condition: the pump's `Power` is less than 5 W, with a hold time of 2 minutes
+
+A few things to know:
+
+- **Leave some room.** Meters can show a small reading for something that's idle, so compare with a few watts instead of 0. A hold time of 2 minutes or more ignores the short peak when a motor starts.
+- **Switching starts over.** After an output turns on or off, the condition evaluates to false until the next reading, and the hold time starts over.
+- **Missing readings** work the same as for [a sensor](#when-a-sensor-stops-giving-readings): the last reading counts for 5 minutes, and then the condition evaluates to false.
+- **Groups** use the combined power of their outputs. Outputs without a meter aren't counted, which the `Partial` badge tells you. If a metered output in the group stops reporting, the whole group counts as missing.
+- **Some things pause by themselves.** A heater with its own thermostat draws nothing in between. Set the hold time longer than its usual pause.
+
+The editor warns you when an automation has a power condition and an action on the same output, because the action changes the reading it depends on. Turning an output off for drawing too much doesn't keep it off: its power drops, the condition evaluates to false, and any other automation can turn it on again. Turning it on because it draws power can keep it on after everything else has let go of it.
+
+:::warning
+
+Don't use a power condition as protection against overload or fire. Readings can be minutes old, and an action can lose a [conflict](#conflicts). Use a fuse or breaker for that, and a notification to tell you about it.
+
+:::
 
 ### Actions
 

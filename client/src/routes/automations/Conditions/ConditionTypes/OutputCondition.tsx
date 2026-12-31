@@ -1,25 +1,53 @@
-import { Select, Slider, Stack, Text } from "@mantine/core";
+import {
+  Box,
+  Group,
+  Input,
+  NumberInput,
+  SegmentedControl,
+  Select,
+  Slider,
+  Stack,
+  Text,
+} from "@mantine/core";
 import { useForm } from "@mantine/form";
-import type { ConditionOperator } from "@sproot/common/automation/ConditionTypes";
+import type {
+  ConditionOperator,
+  OutputConditionMetric,
+} from "@sproot/common/automation/ConditionTypes";
+import type { IOutputBase } from "@sproot/common/outputs/IOutputBase";
 import { addOutputConditionAsync } from "../../../../requests/automations";
+import PartialBadge from "../../../common/PartialBadge";
 import { holdTimeError } from "../conditionOptions";
 import { HoldTimeInput, OperatorSelect } from "./comparisonFields";
 import ConditionForm, { type ConditionFormProps } from "./ConditionForm";
 import { useAddCondition } from "./useAddCondition";
 
+export interface OutputOption {
+  id: number;
+  name: string;
+  power: IOutputBase["power"];
+}
+
 interface OutputConditionValues {
   outputId: string;
+  metric: OutputConditionMetric;
   operator: ConditionOperator;
-  comparisonValue: number;
+  level: number;
+  watts: number;
   comparisonLookback: number;
 }
+
+const METRIC_OPTIONS: { value: OutputConditionMetric; label: string }[] = [
+  { value: "value", label: "Level" },
+  { value: "watts", label: "Power" },
+];
 
 export default function OutputCondition({
   toggleAddNewCondition,
   automationId,
   groupType,
   outputs,
-}: ConditionFormProps & { outputs: { id: number; name: string }[] }) {
+}: ConditionFormProps & { outputs: OutputOption[] }) {
   const mutation = useAddCondition(
     automationId,
     (values: OutputConditionValues) =>
@@ -27,63 +55,105 @@ export default function OutputCondition({
         automationId,
         groupType,
         values.operator,
-        values.comparisonValue,
+        values.metric === "watts" ? values.watts : values.level,
         values.comparisonLookback || null,
         values.outputId,
+        values.metric,
       ),
   );
 
   const form = useForm<OutputConditionValues>({
     initialValues: {
       outputId: String(outputs[0]!.id),
+      metric: "value",
       operator: "less",
-      comparisonValue: 50,
+      level: 50,
+      watts: 5,
       comparisonLookback: 0,
     },
     validate: { comparisonLookback: holdTimeError },
   });
 
+  const power =
+    outputs.find(({ id }) => String(id) === form.values.outputId)?.power ??
+    null;
+  const metric = power === null ? "value" : form.values.metric;
+
   return (
     <ConditionForm
       onSubmit={form.onSubmit((values) =>
-        mutation.mutate(values, {
-          onSuccess: () => {
-            form.reset();
-            toggleAddNewCondition();
+        mutation.mutate(
+          { ...values, metric },
+          {
+            onSuccess: () => {
+              form.reset();
+              toggleAddNewCondition();
+            },
           },
-        }),
+        ),
       )}
       mutation={mutation}
-      description="Watch an output's current level or state and only trigger after it stays there long enough."
+      description="Compare an output's level or power against a threshold, with an optional hold time."
     >
-      <Select
-        required
-        allowDeselect={false}
-        label="Output"
-        data={outputs.map(({ id, name }) => ({
-          label: name,
-          value: String(id),
-        }))}
-        {...form.getInputProps("outputId")}
-      />
+      <Group align="flex-end" gap="xs">
+        <Box flex={1}>
+          <Select
+            required
+            allowDeselect={false}
+            label="Output"
+            data={outputs.map(({ id, name }) => ({
+              label: name,
+              value: String(id),
+            }))}
+            {...form.getInputProps("outputId")}
+          />
+        </Box>
+        {metric === "watts" ? (
+          <Box pb={6}>
+            <PartialBadge power={power} />
+          </Box>
+        ) : null}
+      </Group>
+      {power === null ? null : (
+        <Input.Wrapper label="Measurement" labelElement="div">
+          <SegmentedControl
+            fullWidth
+            aria-label="Measurement"
+            data={METRIC_OPTIONS}
+            {...form.getInputProps("metric")}
+          />
+        </Input.Wrapper>
+      )}
       <OperatorSelect {...form.getInputProps("operator")} />
-      <Stack gap="xs">
-        <Text fw={500} size="sm">
-          Target output level
-        </Text>
-        <Slider
+      {metric === "watts" ? (
+        <NumberInput
+          required
+          label="Target value"
           min={0}
-          max={100}
-          step={1}
-          label={(value) => `${value}%`}
-          marks={[
-            { value: 20, label: "20%" },
-            { value: 50, label: "50%" },
-            { value: 80, label: "80%" },
-          ]}
-          {...form.getInputProps("comparisonValue")}
+          max={99999}
+          decimalScale={3}
+          suffix=" W"
+          {...form.getInputProps("watts")}
         />
-      </Stack>
+      ) : (
+        <Stack gap="xs">
+          <Text fw={500} size="sm">
+            Target output level
+          </Text>
+          <Slider
+            min={0}
+            max={100}
+            step={1}
+            label={(value) => `${value}%`}
+            marks={[
+              { value: 20, label: "20%" },
+              { value: 50, label: "50%" },
+              { value: 80, label: "80%" },
+            ]}
+            {...form.getInputProps("level")}
+          />
+        </Stack>
+      )}
       <HoldTimeInput {...form.getInputProps("comparisonLookback")} />
     </ConditionForm>
   );

@@ -17,7 +17,9 @@ import { ConditionGroupType } from "@sproot/common/automation/ConditionTypes";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import { GROUP_OPTIONS } from "./conditionOptions";
 import SensorCondition from "./ConditionTypes/SensorCondition";
-import OutputCondition from "./ConditionTypes/OutputCondition";
+import OutputCondition, {
+  type OutputOption,
+} from "./ConditionTypes/OutputCondition";
 import TimeCondition from "./ConditionTypes/TimeCondition";
 import WeekdayCondition from "./ConditionTypes/WeekdayCondition";
 import MonthCondition from "./ConditionTypes/MonthCondition";
@@ -106,7 +108,11 @@ export default function NewConditionWidget({
               return { id: sensor.id, units: sensor.units, name: sensor.name };
             }) ?? [],
             Object.values(getOutputsQuery.data ?? {}).map((output) => {
-              return { id: output.id, name: output.name ?? "" };
+              return {
+                id: output.id,
+                name: output.name ?? "",
+                power: output.power,
+              };
             }) ?? [],
           )}
         </Stack>
@@ -125,7 +131,7 @@ function updateDisplayedCondition(
     units: Partial<Record<ReadingType, string>>;
     name: string;
   }[],
-  outputs: { id: number; name: string }[],
+  outputs: OutputOption[],
 ) {
   switch (conditionType) {
     case "Sensor":

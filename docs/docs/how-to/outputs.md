@@ -181,7 +181,7 @@ If you select an output's name, you'll be greeted by a toggleable control for `M
 
 Automations still run in the background, even if an output is in `Manual`. This ensures that Sproot never "loses state" just because you were controlling things.
 
-If the output measures power, the watts it's drawing right now are shown under the ring.
+If the output measures power, the watts it's drawing right now are shown under the ring. You can also use them in [automations](/how-to/automations#conditions-on-power).
 
 ## Viewing Power Usage
 

@@ -125,6 +125,17 @@ describe("ConditionsTable", () => {
     expect(await screen.findByText("68°F")).toBeInTheDocument();
   });
 
+  it("describes a condition on an output's power in watts", async () => {
+    renderTable({
+      output: {
+        allOf: [{ ...OUTPUT, metric: "watts", comparisonValue: 7.5 }],
+      },
+    });
+    await screen.findByText("Lamp power");
+
+    expect(document.body.textContent).toContain("Lamp poweris<=7.5 W");
+  });
+
   it("shows only the groups that have conditions", async () => {
     renderTable({ weekday: { anyOf: [WEEKDAY] } }, true);
 
