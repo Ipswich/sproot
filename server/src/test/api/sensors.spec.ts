@@ -345,6 +345,13 @@ describe("API Tests", function () {
         });
       });
 
+      it("should read an id the way it was validated", async () => {
+        await request(server).delete("/api/v2/sensors/1e9").expect(404);
+        await request(server).patch("/api/v2/sensors/1e9").send({ name: "Renamed" }).expect(404);
+        const response = await request(server).get("/api/v2/sensors/1e0").expect(200);
+        assert.equal(response.body["content"].data[0].id, 1);
+      });
+
       describe("AvailableDevices", async () => {
         it("should return static BME280 options", async () => {
           const response = await request(server)
@@ -362,6 +369,17 @@ describe("API Tests", function () {
               externalId: null,
             },
           ]);
+        });
+
+        it("should include used devices when they are not filtered out", async () => {
+          const response = await request(server)
+            .get("/api/v2/sensors/available-devices/BME280?filterUsed=false")
+            .expect(200);
+
+          assert.deepEqual(
+            response.body["content"].data.map(({ address }: { address: string }) => address),
+            ["0x76", "0x77"],
+          );
         });
       });
     });

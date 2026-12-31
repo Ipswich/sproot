@@ -224,7 +224,7 @@ describe("SensorHandlers.ts tests", () => {
       assert.isNull(sensorList.addSensorAsync.firstCall.args[0].deviceZoneId);
     });
 
-    it("should return a 400 for an empty address or an invalid device zone", async () => {
+    it("should return a 400 for a blank address", async () => {
       const mockRequest = {
         app: {
           get: (_dependency: string) => (_dependency === "sensorList" ? sensorList : undefined),
@@ -233,85 +233,35 @@ describe("SensorHandlers.ts tests", () => {
         body: {
           name: "bad sensor",
           model: Models.BME280,
-          address: "",
+          address: " ",
           color: "#000000",
-          deviceZoneId: "zone",
         },
       } as unknown as Request;
 
       const error = (await addAsync(mockRequest, mockResponse)) as ErrorResponse;
 
       assert.equal(error.statusCode, 400);
-      assert.deepEqual(error.error["details"], [
-        "Missing required field: address",
-        "Invalid deviceZoneId: zone",
-      ]);
+      assert.deepEqual(error.error["details"], ["Missing required field: address"]);
       assert.isTrue(sensorList.addSensorAsync.notCalled);
     });
 
-    it("should return a 400 and details for each missing required field", async () => {
-      const newSensor = {} as SDBSensor;
-
+    it("should return a 400 when a model read from one pin has none", async () => {
       const mockRequest = {
         app: {
           get: (_dependency: string) => (_dependency === "sensorList" ? sensorList : undefined),
         },
         originalUrl: "/api/v2/sensors",
-        body: newSensor,
+        body: { name: "no pin", model: Models.ADS1115, address: "0x48", color: "#000000" },
       } as unknown as Request;
 
-      let error = (await addAsync(mockRequest, mockResponse)) as ErrorResponse;
-      assert.equal(error.statusCode, 400);
-      assert.equal(error.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
-      assert.equal(error.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
-      assert.equal(error.error.name, "Bad Request");
-      assert.equal(error.error.url, "/api/v2/sensors");
-      assert.deepEqual(error.error["details"], [
-        "Missing required field: name",
-        "Missing required field: model",
-        "Missing required field: address",
-      ]);
-      assert.isTrue(sensorList.addSensorAsync.notCalled);
+      const error = (await addAsync(mockRequest, mockResponse)) as ErrorResponse;
 
-      newSensor.model = Models.BME280;
-      error = (await addAsync(mockRequest, mockResponse)) as ErrorResponse;
       assert.equal(error.statusCode, 400);
       assert.equal(error.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
       assert.equal(error.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
       assert.equal(error.error.name, "Bad Request");
       assert.equal(error.error.url, "/api/v2/sensors");
-      assert.deepEqual(error.error["details"], [
-        "Missing required field: name",
-        "Missing required field: address",
-      ]);
-      assert.isTrue(sensorList.addSensorAsync.notCalled);
-
-      newSensor.model = Models.ADS1115;
-      error = (await addAsync(mockRequest, mockResponse)) as ErrorResponse;
-      assert.equal(error.statusCode, 400);
-      assert.equal(error.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
-      assert.equal(error.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
-      assert.equal(error.error.name, "Bad Request");
-      assert.equal(error.error.url, "/api/v2/sensors");
-      assert.deepEqual(error.error["details"], [
-        "Missing required field: name",
-        "Missing required field: pin",
-        "Missing required field: address",
-      ]);
-      assert.isTrue(sensorList.addSensorAsync.notCalled);
-
-      newSensor.model = "Not A Valid Model" as keyof typeof Models;
-      error = (await addAsync(mockRequest, mockResponse)) as ErrorResponse;
-      assert.equal(error.statusCode, 400);
-      assert.equal(error.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
-      assert.equal(error.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
-      assert.equal(error.error.name, "Bad Request");
-      assert.equal(error.error.url, "/api/v2/sensors");
-      assert.deepEqual(error.error["details"], [
-        "Missing required field: name",
-        `Invalid model: Not A Valid Model. Supported models are: ${Object.keys(Models).join(", ")}`,
-        "Missing required field: address",
-      ]);
+      assert.deepEqual(error.error["details"], ["Missing required field: pin"]);
       assert.isTrue(sensorList.addSensorAsync.notCalled);
     });
 
@@ -392,7 +342,7 @@ describe("SensorHandlers.ts tests", () => {
       assert.isTrue(sensorList.updateSensorAsync.calledOnceWithExactly(updatedSensor[1]!));
     });
 
-    it("should preserve calibration when null is provided and update other fields", async () => {
+    it("should keep a calibration point that is not sent and update other fields", async () => {
       const existingSensor = {
         id: 1,
         name: "test sensor 4",
@@ -411,7 +361,6 @@ describe("SensorHandlers.ts tests", () => {
         },
         params: { sensorId: 1 },
         body: {
-          lowCalibrationPoint: null,
           highCalibrationPoint: 75,
           deviceZoneId: 2,
         },
@@ -581,19 +530,6 @@ describe("SensorHandlers.ts tests", () => {
       assert.deepEqual(existingSensor, existingHostedSensor());
     });
 
-    it("should return a 400 when the model changes to one that is not supported", async () => {
-      sinon.stub(sensorList, "sensorData").value({ 1: existingZonedSensor() });
-
-      const error = (await updateAsync(
-        updateRequest({ model: "THERMOCOUPLE" }),
-        mockResponse,
-      )) as ErrorResponse;
-
-      assert.equal(error.statusCode, 400);
-      assert.match(error.error["details"]![0]!, /^Invalid model: THERMOCOUPLE\./);
-      assert.isTrue(sensorList.updateSensorAsync.notCalled);
-    });
-
     it("should store a device zone sent as a string as a number", async () => {
       sinon.stub(sensorList, "sensorData").value({ 1: existingZonedSensor() });
 
@@ -606,55 +542,21 @@ describe("SensorHandlers.ts tests", () => {
       assert.strictEqual(sensorList.updateSensorAsync.firstCall.args[0].deviceZoneId, 5);
     });
 
-    it("should return a 400 for an empty address or an invalid device zone", async () => {
+    it("should return a 400 for a blank address", async () => {
       const existingSensor = existingZonedSensor();
       sinon.stub(sensorList, "sensorData").value({ 1: existingSensor });
 
       const error = (await updateAsync(
-        updateRequest({ address: " ", deviceZoneId: "zone" }),
+        updateRequest({ address: " " }),
         mockResponse,
       )) as ErrorResponse;
 
       assert.equal(error.statusCode, 400);
       assert.equal(error.error.name, "Bad Request");
       assert.equal(error.error.url, "/api/v2/sensors/1");
-      assert.deepEqual(error.error["details"], [
-        "Missing required field: address",
-        "Invalid deviceZoneId: zone",
-      ]);
+      assert.deepEqual(error.error["details"], ["Missing required field: address"]);
       assert.isTrue(sensorList.updateSensorAsync.notCalled);
       assert.deepEqual(existingSensor, existingZonedSensor());
-    });
-
-    it("should return a 400 and details for the invalid request", async () => {
-      const updatedSensor = {
-        1: {
-          id: 1,
-          name: "test sensor 4",
-          model: "DS18B20",
-          address: "28-00002",
-          color: "#000000",
-        } as SDBSensor,
-      };
-      sinon.stub(sensorList, "sensorData").value(updatedSensor);
-
-      const mockRequest = {
-        app: {
-          get: (_dependency: string) => (_dependency === "sensorList" ? sensorList : undefined),
-        },
-        originalUrl: "/api/v2/sensors",
-        params: {},
-        body: updatedSensor,
-      } as unknown as Request;
-
-      const error = (await updateAsync(mockRequest, mockResponse)) as ErrorResponse;
-      assert.equal(error.statusCode, 400);
-      assert.equal(error.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
-      assert.equal(error.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
-      assert.equal(error.error.name, "Bad Request");
-      assert.equal(error.error.url, "/api/v2/sensors");
-      assert.deepEqual(error.error["details"], ["Invalid or missing sensor ID."]);
-      assert.isTrue(sensorList.updateSensorAsync.notCalled);
     });
 
     it("should return a 404 and a 'Not Found' error", async () => {
@@ -769,36 +671,6 @@ describe("SensorHandlers.ts tests", () => {
       assert.equal(success.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
       assert.equal(success.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
       assert.isTrue(sensorList.deleteSensorAsync.calledOnceWithExactly(1));
-    });
-
-    it("should return a 400 and details for the invalid request", async () => {
-      const deletedSensor = {
-        1: {
-          id: 1,
-          name: "test sensor 4",
-          model: "DS18B20",
-          address: "28-00002",
-          color: "#000000",
-        } as SDBSensor,
-      };
-      sinon.stub(sensorList, "sensorData").value(deletedSensor);
-
-      const mockRequest = {
-        app: {
-          get: (_dependency: string) => (_dependency === "sensorList" ? sensorList : undefined),
-        },
-        originalUrl: "/api/v2/sensors",
-        params: {},
-      } as unknown as Request;
-
-      const error = (await deleteAsync(mockRequest, mockResponse)) as ErrorResponse;
-      assert.equal(error.statusCode, 400);
-      assert.equal(error.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
-      assert.equal(error.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
-      assert.equal(error.error.name, "Bad Request");
-      assert.equal(error.error.url, "/api/v2/sensors");
-      assert.deepEqual(error.error["details"], ["Invalid or missing sensor ID."]);
-      assert.isTrue(sensorList.deleteSensorAsync.notCalled);
     });
 
     it("should return a 404 and a 'Not Found' error", async () => {

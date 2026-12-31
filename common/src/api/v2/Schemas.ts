@@ -541,6 +541,9 @@ export type OutputCreate = {
      * @maxLength 64
      */
     color: string;
+    /**
+     * @maximum 2147483647
+     */
     automationTimeout: number;
     /**
      * The value an ESP32_PCA9685 output goes to when its subcontroller hears nothing from Sproot for 60 seconds, from 0 to 100, or null to keep its value. Defaults to 0 (off) when not sent. Other models store it but do not use it.
@@ -578,6 +581,9 @@ export type OutputUpdate = {
      * @maxLength 64
      */
     color?: string;
+    /**
+     * @maximum 2147483647
+     */
     automationTimeout?: number;
     /**
      * The value an ESP32_PCA9685 output goes to when its subcontroller hears nothing from Sproot for 60 seconds, from 0 to 100, or null to keep its value. Other models store it but do not use it.

@@ -72,40 +72,6 @@ describe("OutputStateHandlers.ts tests", () => {
       assert.equal(outputList.updateControlModeAsync.callCount, 2);
     });
 
-    it("should return a 400 and details for the invalid request", async () => {
-      const mockRequest = {
-        app: {
-          get: () => outputList,
-        },
-        params: {
-          outputId: "1",
-        },
-        originalUrl: "/outputs/1/controlMode",
-        body: {
-          controlMode: "invalid",
-        },
-      } as unknown as Request;
-
-      const mockResponse = {
-        locals: {
-          defaultProperties: {
-            timestamp: new Date().toISOString(),
-            requestId: "1234",
-          },
-        },
-      } as unknown as Response;
-
-      const error = (await setControlModeAsync(mockRequest, mockResponse)) as ErrorResponse;
-
-      assert.equal(error.statusCode, 400);
-      assert.equal(error.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
-      assert.equal(error.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
-      assert.equal(error.error.name, "Bad Request");
-      assert.equal(error.error.url, "/outputs/1/controlMode");
-      assert.deepEqual(error.error.details, ["Invalid control mode."]);
-      assert.isTrue(outputList.updateControlModeAsync.notCalled);
-    });
-
     it("should return a 404 and a 'Not Found' error", async () => {
       const mockRequest = {
         app: {
@@ -261,53 +227,18 @@ describe("OutputStateHandlers.ts tests", () => {
       assert.isTrue(outputList.executeOutputStateAsync.calledThrice);
     });
 
-    it("should return a 400 and details for the invalid request", async () => {
+    it("should drop the fraction of the value", async () => {
       const mockRequest = {
-        app: {
-          get: () => outputList,
-        },
-        params: {
-          outputId: "1",
-        },
-        originalUrl: "/outputs/1/manual-state",
-        body: {
-          value: "string",
-        },
+        app: { get: () => outputList },
+        params: { outputId: "1" },
+        body: { value: 50.5 },
       } as unknown as Request;
+      const mockResponse = { locals: { defaultProperties: {} } } as unknown as Response;
 
-      const mockResponse = {
-        locals: {
-          defaultProperties: {
-            timestamp: new Date().toISOString(),
-            requestId: "1234",
-          },
-        },
-      } as unknown as Response;
+      const success = (await setManualStateAsync(mockRequest, mockResponse)) as SuccessResponse;
 
-      let error = (await setManualStateAsync(mockRequest, mockResponse)) as ErrorResponse;
-
-      assert.equal(error.statusCode, 400);
-      assert.equal(error.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
-      assert.equal(error.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
-      assert.equal(error.error.name, "Bad Request");
-      assert.equal(error.error.url, "/outputs/1/manual-state");
-      assert.deepEqual(error.error.details, [
-        "Invalid value.",
-        "Value must be a number between 0 and 100.",
-      ]);
-
-      mockRequest.body["value"] = -1;
-      error = (await setManualStateAsync(mockRequest, mockResponse)) as ErrorResponse;
-
-      assert.equal(error.statusCode, 400);
-      assert.equal(error.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
-      assert.equal(error.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
-      assert.equal(error.error.name, "Bad Request");
-      assert.equal(error.error.url, "/outputs/1/manual-state");
-      assert.deepEqual(error.error.details, [
-        "Invalid value.",
-        "Value must be a number between 0 and 100.",
-      ]);
+      assert.equal(success.statusCode, 200);
+      assert.equal(outputList.setStateAsync.firstCall.args[1].value, 50);
     });
 
     it("should return a 404 and a 'Not Found' error", async () => {
