@@ -260,6 +260,41 @@ describe("Authentication", function () {
       await change("potatoes", CREDENTIALS.password).expect(200);
     });
 
+    it("refuses malformed logins without counting them as attempts", async () => {
+      for (const path of ["authenticate/login", "authenticate/token", "Authenticate/LOGIN/"]) {
+        for (const body of [
+          {},
+          { username: "auth-spec" },
+          { username: {}, password: "tomatoes" },
+          { username: "auth-spec", password: ["tomatoes"] },
+          { username: "auth-spec", password: "" },
+        ]) {
+          const response = await request(authenticatedApp)
+            .post(`/api/v2/${path}`)
+            .send(body)
+            .expect(400);
+          validateMiddlewareValues(response);
+          assert.notProperty(response.headers, "set-cookie");
+        }
+      }
+      await loginAsync(CREDENTIALS);
+    });
+
+    it("refuses invalid users and never stores a hash or id from a request", async () => {
+      const admin = await loginAsync(CREDENTIALS);
+      const patch = (id: string, body: object) =>
+        admin.patch(`/api/v2/users/${id}`).set("X-Sproot-Request", "1").send(body);
+      const before = await knex("users").where("id", userId).first();
+
+      await patch(`${userId}`, { password: "short" }).expect(400);
+      await patch(`${userId}`, { role: "root" }).expect(400);
+      await patch(`${userId}`, { username: " " }).expect(400);
+      await patch(`${userId}e6`, { username: "x" }).expect(404);
+      await patch(`${userId}`, { id: 999999, hash: "x", email: null }).expect(200);
+
+      assert.deepEqual(await knex("users").where("id", userId).first(), before);
+    });
+
     it("rejects wrong credentials, then limits further attempts", async () => {
       const login = () =>
         request(authenticatedApp)

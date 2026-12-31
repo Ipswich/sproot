@@ -81,12 +81,6 @@ describe("AuthenticationRouter", () => {
         await request(app).post(path).send(CREDENTIALS).expect(501);
       });
 
-      it("returns 400 for missing or non-string credentials", async () => {
-        const response = await request(app).post(path).send({ username: {} }).expect(400);
-        assert.deepEqual(response.body.error.details, ["Missing username", "Missing password"]);
-        await request(app).post(path).expect(400);
-      });
-
       it("logs the only user in with just a password", async () => {
         service.getOnlyUsernameAsync.resolves("ada");
         await request(app).post(path).send({ password: "tomato" }).expect(200);
@@ -100,6 +94,7 @@ describe("AuthenticationRouter", () => {
       it("needs a username when there is not exactly one user", async () => {
         const response = await request(app).post(path).send({ password: "tomato" }).expect(400);
         assert.deepEqual(response.body.error.details, ["Missing username"]);
+        sinon.assert.notCalled(service.loginAsync);
         service.getOnlyUsernameAsync.rejects(new Error("boom"));
         await request(app).post(path).send({ password: "tomato" }).expect(503);
       });
@@ -154,7 +149,7 @@ describe("AuthenticationRouter", () => {
       await request(app).post("/login").send(CREDENTIALS).expect(401);
       await request(app).post("/token").send(CREDENTIALS).expect(401);
       await request(app).post("/login").send(CREDENTIALS).expect(429);
-      await request(app).post("/login").send({ username: "ada" }).expect(400);
+      await request(app).post("/login").send({ password: "tomato" }).expect(400);
 
       assert.deepEqual(
         await telemetry.getSumValuesAsync(LOGIN_ATTEMPTS_METRIC, LOGIN_OUTCOME_ATTRIBUTE),
