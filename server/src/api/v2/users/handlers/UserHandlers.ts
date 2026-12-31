@@ -1,4 +1,4 @@
-import { User } from "@sproot/common/api/v2/Schemas";
+import { PasswordChange, User } from "@sproot/common/api/v2/Schemas";
 import { IUser } from "@sproot/common/authentication/IUser";
 import { ErrorResponse, SuccessResponse } from "@sproot/common/api/v2/Responses";
 import { Request, Response } from "express";
@@ -33,10 +33,7 @@ export async function getByIdAsync(
   req: Request,
   res: Response,
 ): Promise<SuccessResponse<User> | ErrorResponse> {
-  const id = parseUserId(req);
-  if (id === null) {
-    return badRequest(req, res, ["Invalid user Id."]);
-  }
+  const id = Number(req.params["userId"]);
   try {
     const user = await userService(req).getByIdAsync(id);
     return user ? success(res, 200, toUserResponse(user)) : userNotFound(req, res, id);
@@ -66,10 +63,7 @@ export async function updateAsync(
   req: Request,
   res: Response,
 ): Promise<SuccessResponse<User> | ErrorResponse> {
-  const id = parseUserId(req);
-  if (id === null) {
-    return badRequest(req, res, ["Invalid user Id."]);
-  }
+  const id = Number(req.params["userId"]);
   const changes = validateUserChanges(req.body);
   if ("errors" in changes) {
     return badRequest(req, res, changes.errors);
@@ -100,10 +94,7 @@ export async function deleteAsync(
   req: Request,
   res: Response,
 ): Promise<SuccessResponse<string> | ErrorResponse> {
-  const id = parseUserId(req);
-  if (id === null) {
-    return badRequest(req, res, ["Invalid user Id."]);
-  }
+  const id = Number(req.params["userId"]);
   try {
     const deleted = await userService(req).deleteAsync(id);
     if (!deleted) {
@@ -121,18 +112,10 @@ export async function changeOwnPasswordAsync(
   req: Request,
   res: Response,
 ): Promise<SuccessResponse<string> | ErrorResponse> {
-  const currentPassword: unknown = req.body?.currentPassword;
-  const newPassword: unknown = req.body?.newPassword;
-  const errors: string[] = [];
-  if (typeof currentPassword !== "string" || !currentPassword) {
-    errors.push("Missing required field: currentPassword");
-  }
+  const { currentPassword, newPassword }: PasswordChange = req.body;
   const newPasswordError = passwordError(newPassword, "newPassword");
   if (newPasswordError) {
-    errors.push(newPasswordError);
-  }
-  if (errors.length > 0) {
-    return badRequest(req, res, errors);
+    return badRequest(req, res, [newPasswordError]);
   }
 
   const { id, username } = res.locals["user"] as IUser;
@@ -145,8 +128,8 @@ export async function changeOwnPasswordAsync(
   try {
     const changed = await userService(req).changeOwnPasswordAsync(
       id,
-      currentPassword as string,
-      newPassword as string,
+      currentPassword,
+      newPassword,
       res.locals["sessionTokenHash"],
     );
     if (!changed) {
@@ -185,11 +168,6 @@ function conflict(req: Request, res: Response, err: unknown): ErrorResponse | nu
 
 function userNotFound(req: Request, res: Response, id: number): ErrorResponse {
   return notFound(req, res, `User with Id ${id} not found.`);
-}
-
-function parseUserId(req: Request): number | null {
-  const id = Number(req.params["userId"]);
-  return Number.isInteger(id) && id > 0 && id <= 2_147_483_647 ? id : null;
 }
 
 function userService(req: Request): UserService {
