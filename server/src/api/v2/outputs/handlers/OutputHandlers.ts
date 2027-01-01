@@ -12,6 +12,7 @@ import { Request, Response } from "express";
 import { Models } from "@sproot/common/outputs/Models";
 import { toDeviceZoneId } from "../../shared/toDeviceZoneId";
 import { toOutputResponse } from "../toOutputResponse";
+import { isInsideOutput } from "../../../../outputs/isInsideOutput";
 
 /**
  * Possible statusCodes: 200, 404
@@ -169,6 +170,12 @@ export async function updateAsync(
   if (model !== Models.OUTPUT_GROUP && address.trim() === "") {
     invalidFields.push("Missing required field: address");
   }
+  if (body.parentOutputId != null && body.parentOutputId !== outputData.parentOutputId) {
+    const problem = findParentProblem(outputId, body.parentOutputId, outputList.outputData);
+    if (problem) {
+      invalidFields.push(problem);
+    }
+  }
   if (invalidFields.length > 0) {
     updateOutputResponse = {
       statusCode: 400,
@@ -221,6 +228,28 @@ export async function updateAsync(
     ...response.locals["defaultProperties"],
   };
   return updateOutputResponse;
+}
+
+/** Describes why an output cannot have this parent, or returns null when it can. */
+function findParentProblem(
+  outputId: number,
+  parentOutputId: number,
+  outputs: OutputList["outputData"],
+): string | null {
+  if (parentOutputId === outputId) {
+    return "Output cannot be its own parent.";
+  }
+  const parent = outputs[parentOutputId];
+  if (!parent) {
+    return `Parent output with ID ${parentOutputId} not found.`;
+  }
+  if (parent.model !== Models.OUTPUT_GROUP) {
+    return `Parent output with ID ${parentOutputId} is not an output group.`;
+  }
+  if (isInsideOutput(parentOutputId, outputId, (id) => outputs[id]?.parentOutputId)) {
+    return `Parent output with ID ${parentOutputId} is inside this output group.`;
+  }
+  return null;
 }
 
 export async function deleteAsync(

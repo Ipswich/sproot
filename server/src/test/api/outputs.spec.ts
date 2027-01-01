@@ -1012,6 +1012,122 @@ describe("API Tests", function () {
       });
     });
 
+    describe("The parent of an output", async () => {
+      const groupIds: number[] = [];
+
+      before(async () => {
+        for (const name of ["Group A", "Group B", "Group C"]) {
+          const created = await request(server)
+            .post("/api/v2/outputs")
+            .send({
+              model: "OUTPUT_GROUP",
+              address: "",
+              name,
+              pin: "0",
+              isPwm: false,
+              isInvertedPwm: false,
+              color: "#82c91e",
+              automationTimeout: 0,
+            })
+            .expect(201);
+          groupIds.push(created.body["content"].data.id);
+        }
+      });
+
+      afterEach(async () => {
+        const connection = app.get(DI_KEYS.KnexConnection) as Knex;
+        await connection("outputs").whereIn("id", groupIds).update({ parentOutputId: null });
+        await connection("outputs").where("id", 1).update({ parentOutputId: null });
+        await (app.get(DI_KEYS.OutputList) as OutputList).regenerateAsync();
+      });
+
+      after(async () => {
+        for (const id of groupIds) {
+          await request(server).delete(`/api/v2/outputs/${id}`).expect(200);
+        }
+      });
+
+      async function setParentAsync(outputId: number, parentOutputId: number) {
+        await request(server)
+          .patch(`/api/v2/outputs/${outputId}`)
+          .send({ parentOutputId })
+          .expect(200);
+      }
+
+      /** Sends a name as well, to show that nothing of a refused request is applied. */
+      async function assertRefusedAsync(outputId: number, parentOutputId: number, detail: string) {
+        const connection = app.get(DI_KEYS.KnexConnection) as Knex;
+        const savedBefore = await connection("outputs").where("id", outputId).first();
+        const before = await request(server).get(`/api/v2/outputs/${outputId}`).expect(200);
+
+        const response = await request(server)
+          .patch(`/api/v2/outputs/${outputId}`)
+          .send({ name: "Refused", parentOutputId })
+          .expect(400);
+
+        validateMiddlewareValues(response);
+        assert.deepEqual(response.body["error"]["details"], [detail]);
+        const after = await request(server).get(`/api/v2/outputs/${outputId}`).expect(200);
+        for (const key of ["name", "parentOutputId", "state"]) {
+          assert.deepEqual(after.body["content"].data[0][key], before.body["content"].data[0][key]);
+        }
+        const saved = await connection("outputs").where("id", outputId).first();
+        assert.equal(saved.name, savedBefore.name);
+        assert.equal(saved.parentOutputId, savedBefore.parentOutputId);
+      }
+
+      it("should return 400 for the output itself", async () => {
+        await assertRefusedAsync(groupIds[0]!, groupIds[0]!, "Output cannot be its own parent.");
+      });
+
+      it("should return 400 for an output that does not exist", async () => {
+        await assertRefusedAsync(1, 2147483647, "Parent output with ID 2147483647 not found.");
+      });
+
+      it("should return 400 for an output that is not a group", async () => {
+        await assertRefusedAsync(1, 5, "Parent output with ID 5 is not an output group.");
+      });
+
+      it("should return 400 for a group inside the output", async () => {
+        const [a, b, c] = groupIds as [number, number, number];
+        await setParentAsync(a, b);
+        await assertRefusedAsync(b, a, `Parent output with ID ${a} is inside this output group.`);
+        await setParentAsync(b, c);
+        await assertRefusedAsync(c, a, `Parent output with ID ${a} is inside this output group.`);
+      });
+
+      it("should keep serving outputs whose groups are saved as each other's parent", async () => {
+        const [a, b] = groupIds as [number, number, number];
+        const connection = app.get(DI_KEYS.KnexConnection) as Knex;
+        const unhandled: unknown[] = [];
+        const onUnhandled = (reason: unknown) => unhandled.push(reason);
+        process.on("unhandledRejection", onUnhandled);
+        try {
+          await setParentAsync(1, a);
+          await connection("outputs").where("id", a).update({ parentOutputId: b });
+          await connection("outputs").where("id", b).update({ parentOutputId: a });
+          await (app.get(DI_KEYS.OutputList) as OutputList).regenerateAsync();
+
+          await request(server).get("/api/v2/outputs").expect(200);
+          await request(server)
+            .patch(`/api/v2/outputs/${b}`)
+            .send({ parentOutputId: null })
+            .expect(200);
+          const rows = await connection("outputs").whereIn("id", [a, b]).orderBy("id");
+          assert.deepEqual(
+            rows.map((row) => row.parentOutputId),
+            [b, null],
+          );
+          const response = await request(server).get(`/api/v2/outputs/${a}`).expect(200);
+          assert.equal(response.body["content"].data[0].parentOutputId, b);
+          await new Promise((resolve) => setImmediate(resolve));
+          assert.isEmpty(unhandled);
+        } finally {
+          process.off("unhandledRejection", onUnhandled);
+        }
+      });
+    });
+
     describe("An output in a group", async () => {
       it("should return 409 for its control mode and manual state", async () => {
         const created = await request(server)

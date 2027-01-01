@@ -14,6 +14,7 @@ import winston from "winston";
 import { Models } from "@sproot/common/outputs/Models";
 import { ESP32ConnectionRegistry } from "../../esp32/ESP32ConnectionRegistry";
 import { OutputGroup } from "../OutputGroup";
+import { isInsideOutput } from "../isInsideOutput";
 import { IEventBus } from "../../eventbus/IEventBus";
 import { Events } from "../../eventbus/events/Events";
 import { OutputModifiedEvent } from "../../eventbus/events/outputs/OutputModifiedEvent";
@@ -219,7 +220,7 @@ class OutputList implements AsyncDisposable {
 
   async #updateOutputsAsync(): Promise<void> {
     const profiler = this.#logger.startTimer();
-    const savedOutputs = await this.#outputsRepository.getAllAsync();
+    const savedOutputs = this.#breakParentLoops(await this.#outputsRepository.getAllAsync());
     const subcontrollers = await this.#subcontrollersRepository.getAllAsync();
 
     // Removals come first, so that turning an old device off cannot undo what a new output has sent to it.
@@ -238,6 +239,28 @@ class OutputList implements AsyncDisposable {
       message: "OutputList regenerate time",
       level: "debug",
     });
+  }
+
+  /**
+   * Leaves out the parent of one group in each loop of parents, since a group that contains itself would pass its
+   * state on forever. The lowest id is chosen, so that it is the same group every time.
+   */
+  #breakParentLoops(savedOutputs: SDBOutput[]): SDBOutput[] {
+    const parentIds = new Map(savedOutputs.map(({ id, parentOutputId }) => [id, parentOutputId]));
+    for (const output of [...savedOutputs].sort((a, b) => a.id - b.id)) {
+      if (isInsideOutput(output.parentOutputId, output.id, (id) => parentIds.get(id))) {
+        this.#logger.error(
+          "Ignoring the parent of an output group that contains itself",
+          outputLogFields(output),
+        );
+        parentIds.set(output.id, null);
+      }
+    }
+    return savedOutputs.map((output) =>
+      parentIds.get(output.id) === output.parentOutputId
+        ? output
+        : { ...output, parentOutputId: null },
+    );
   }
 
   /** Requests another update while a replaced output still has no new instance. */
@@ -437,8 +460,8 @@ class OutputList implements AsyncDisposable {
     if (output.parentOutputId != saved.parentOutputId) {
       changeList.push("Parent Output");
       await this.#findGroup(output.parentOutputId)?.removeOutputAsync(output.id);
+      // It joins its new group in #joinGroupsAsync, once every output has left its old one.
       output.updateParentOutputId(saved.parentOutputId);
-      await this.#findGroup(saved.parentOutputId)?.setOutputAsync(output);
     }
 
     if (changeList.length > 0) {

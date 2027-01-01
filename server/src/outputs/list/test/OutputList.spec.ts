@@ -1279,6 +1279,84 @@ describe("OutputList.ts tests", function () {
       ]);
     });
 
+    describe("with groups saved as each other's parent", function () {
+      const child = { ...output, parentOutputId: group.id };
+      const groupIn = (id: number, parentOutputId: number | null): SDBOutput => ({
+        ...group,
+        id,
+        parentOutputId,
+      });
+      const parentsOf = (outputList: OutputList) =>
+        Object.fromEntries(
+          Object.values(outputList.outputData).map(({ id, parentOutputId }) => [
+            id,
+            parentOutputId,
+          ]),
+        );
+
+      beforeEach(() => {
+        stubSetDutyCycle();
+      });
+
+      for (const { name, groups, parents } of [
+        {
+          name: "two groups",
+          groups: [groupIn(4, 3), groupIn(3, 4)],
+          parents: { 1: 3, 3: null, 4: 3 },
+        },
+        {
+          name: "three groups",
+          groups: [groupIn(5, 3), groupIn(4, 5), groupIn(3, 4)],
+          parents: { 1: 3, 3: null, 4: 5, 5: 3 },
+        },
+      ]) {
+        it(`starts and controls the outputs of ${name}`, async function () {
+          const { outputList, logger } = await createListAsync([child, ...groups]);
+          await using _outputList = outputList;
+
+          assert.deepEqual(parentsOf(outputList), parents);
+          assert.equal(
+            logger.error.withArgs("Ignoring the parent of an output group that contains itself")
+              .callCount,
+            1,
+          );
+          await outputList.updateDataStoresAsync();
+          await outputList.updateControlModeAsync("3", ControlMode.manual);
+          await outputList.setAndExecuteStateAsync("3", {
+            controlMode: ControlMode.manual,
+            value: 100,
+            logTime: new Date().toISOString(),
+          });
+          assert.equal(outputList.outputs["1"]!.value, 100);
+        });
+      }
+
+      it("keeps running when they are saved while it runs, and when either is cleared", async function () {
+        const { outputList, getAllAsyncStub, logger } = await createListAsync([
+          child,
+          groupIn(3, null),
+          groupIn(4, 3),
+        ]);
+        await using _outputList = outputList;
+
+        getAllAsyncStub.resolves([child, groupIn(3, 4), groupIn(4, 3)]);
+        await outputList.regenerateAsync();
+        assert.deepEqual(parentsOf(outputList), { 1: 3, 3: null, 4: 3 });
+
+        getAllAsyncStub.resolves([child, groupIn(3, 4), groupIn(4, null)]);
+        await outputList.regenerateAsync();
+        assert.deepEqual(parentsOf(outputList), { 1: 3, 3: 4, 4: null });
+        assert.deepEqual((outputList.outputs["3"] as OutputGroup).getChildren(), [
+          outputList.outputs["1"]!,
+        ]);
+        assert.deepEqual((outputList.outputs["4"] as OutputGroup).getChildren(), [
+          outputList.outputs["3"]!,
+        ]);
+        assert.isFalse(logger.error.calledWith("Could not update output"));
+        assert.isFalse(logger.error.calledWith("Could not add output to its group"));
+      });
+    });
+
     it("updates the other outputs when one cannot be updated", async function () {
       const { outputList, getAllAsyncStub, logger } = await createListAsync([output, otherOutput]);
       await using _outputList = outputList;
