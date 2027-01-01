@@ -130,6 +130,8 @@ function describe(error: ValidationError): string {
     case "pattern":
     case "format":
       return `${field} is not in the expected format`;
+    case "empty":
+      return error.message;
     default:
       return `${field || "Request body"} ${error.message}`;
   }

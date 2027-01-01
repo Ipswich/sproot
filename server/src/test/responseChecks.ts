@@ -3,6 +3,9 @@ import * as OpenApiValidator from "express-openapi-validator";
 
 const API_SPEC = "../api_spec/dist/openapi_v2.yaml";
 
+/** Where the validator keeps the operation that it checks a response against. */
+const ROUTE_MATCH = Symbol.for("express-openapi-validator.routeMatch");
+
 /**
  * Wraps the app so that every JSON response a test receives is compared with the OpenAPI spec.
  * Responses reach the test unchanged, and each distinct difference is added to `mismatches`.
@@ -31,13 +34,15 @@ export function checkResponses(app: Express): { checkedApp: Express; mismatches:
   return { checkedApp, mismatches };
 }
 
-/** The app's own request validator replaces the operation that the response check stored on the request. */
+/** The app's own request validator replaces what the response check stored on the request. */
 function keepResponseSchema(request: Request, response: Response, next: NextFunction): void {
-  const validated = request as Request & { openapi?: unknown };
+  const validated = request as Request & { openapi?: unknown; [ROUTE_MATCH]?: unknown };
   const operation = validated.openapi;
+  const routeMatch = validated[ROUTE_MATCH];
   const checkedJson = response.json.bind(response);
   response.json = (body: unknown) => {
     validated.openapi = operation;
+    validated[ROUTE_MATCH] = routeMatch;
     return checkedJson(body);
   };
   next();
