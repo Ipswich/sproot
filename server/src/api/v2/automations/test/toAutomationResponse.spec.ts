@@ -6,10 +6,15 @@ describe("toAutomationResponse", () => {
   const automation: SDBAutomation = { id: 1, name: "Cooling", operator: "and", enabled: false };
 
   it("sends whether a running automation is triggered", () => {
-    assert.deepEqual(toAutomationResponse({ ...automation, isTriggered: true }), {
-      ...automation,
+    const enabled = { ...automation, enabled: true };
+    assert.deepEqual(toAutomationResponse({ ...enabled, isTriggered: true }), {
+      ...enabled,
       triggered: true,
     });
+  });
+
+  it("sends a disabled automation as not triggered", () => {
+    assert.isFalse(toAutomationResponse({ ...automation, isTriggered: true }).triggered);
   });
 
   it("sends an automation from the database as not triggered", () => {

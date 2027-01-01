@@ -768,7 +768,7 @@ export async function updateAsync(
           body.readingType ?? sdbSensorCondition.readingType,
           body.operator ?? sdbSensorCondition.operator,
           body.comparisonValue ?? sdbSensorCondition.comparisonValue,
-          body.comparisonLookback ?? sdbSensorCondition.comparisonLookback,
+          getDefinedOrFallback(body.comparisonLookback, sdbSensorCondition.comparisonLookback),
         );
         const sensor = sensorList.sensors[condition.sensorId];
         if (sensor == null) {
@@ -792,7 +792,7 @@ export async function updateAsync(
           body.outputId ?? sdbOutputCondition.outputId,
           body.operator ?? sdbOutputCondition.operator,
           body.comparisonValue ?? sdbOutputCondition.comparisonValue,
-          body.comparisonLookback ?? sdbOutputCondition.comparisonLookback,
+          getDefinedOrFallback(body.comparisonLookback, sdbOutputCondition.comparisonLookback),
           body.metric ?? sdbOutputCondition.metric,
         );
         const output = outputList.outputs[condition.outputId];

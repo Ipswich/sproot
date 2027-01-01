@@ -247,6 +247,19 @@ describe("OutputHandlers.ts tests", () => {
       }
     });
 
+    it("should return a 400 for an ESP32 model without a subcontroller", async () => {
+      const mockRequest = {
+        app: { get: () => outputList },
+        body: { ...validOutputBody, model: Models.ESP32_PCA9685, subcontrollerId: null },
+      } as unknown as Request;
+
+      const error = (await addAsync(mockRequest, mockResponse)) as ErrorResponse;
+
+      assert.equal(error.statusCode, 400);
+      assert.deepEqual(error.error["details"], ["Missing required field: subcontrollerId"]);
+      assert.isTrue(outputList.addOutputAsync.notCalled);
+    });
+
     it("should return a 400 for a blank address", async () => {
       const mockRequest = {
         app: {

@@ -4,5 +4,6 @@ export interface IDeviceZonesRepository {
   getAllAsync(): Promise<SDBDeviceZone[]>;
   addAsync(name: string): Promise<number>;
   updateAsync(deviceZone: SDBDeviceZone): Promise<void>;
-  deleteAsync(id: number): Promise<void>;
+  /** Returns how many device zones were deleted. */
+  deleteAsync(id: number): Promise<number>;
 }

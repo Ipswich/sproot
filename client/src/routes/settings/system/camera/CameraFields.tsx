@@ -44,6 +44,7 @@ export default function CameraFields({
       onChange({ [field]: event.currentTarget.value }),
   });
   const numberProps = (field: NumberField): NumberInputProps => ({
+    allowDecimal: false,
     value: values[field],
     onChange: (value) =>
       onChange({ [field]: typeof value === "number" ? value : "" }),

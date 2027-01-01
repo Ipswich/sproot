@@ -1255,7 +1255,6 @@ components:
         description:
           type: string
           nullable: true
-          maxLength: 65535
           example: "Tracks care for my fern."
         icon:
           type: string

@@ -100,6 +100,21 @@ describe("camera settings", () => {
     ]);
   });
 
+  it("takes whole numbers only", async () => {
+    const user = renderPage();
+    const item = await openCamera(user, "Greenhouse");
+    for (const label of [
+      "Image Capture Interval (seconds)",
+      "Timelapse Interval (minutes)",
+      "Image Retention Days",
+      "Image Retention Size (MB)",
+    ]) {
+      await user.clear(field(item, label));
+      await user.type(field(item, label), "1.5");
+      expect(field(item, label)).toHaveValue("15");
+    }
+  });
+
   it("updates the navigation after a change", async () => {
     Object.assign(responses, {
       "GET /authenticate/session": AUTHENTICATION_OFF,

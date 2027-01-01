@@ -159,6 +159,16 @@ describe("OutputSettings", () => {
       ]);
     });
 
+    it("takes a whole number of seconds as the timeout", async () => {
+      const { user } = renderPage();
+      await openNew(user);
+      await chooseOption(user, "Model", "PCA9685");
+      await user.type(screen.getByLabelText(/^Automation Timeout/), "1.5");
+      expect(screen.getByLabelText(/^Automation Timeout/)).toHaveValue(
+        "15 seconds",
+      );
+    });
+
     it("moves to the first pin of another address", async () => {
       const { user } = renderPage();
       await openNew(user);
