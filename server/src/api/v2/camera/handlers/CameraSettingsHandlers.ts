@@ -89,14 +89,19 @@ function findTimelapseProblems(settings: CameraSettingsUpdate): string[] {
   return problems;
 }
 
+/**
+ * `settings` is the camera as it would be saved, and `sentSettings` the part of it in the request. Only
+ * times in the request need a location, so that a camera can still be changed after the location is cleared.
+ */
 async function findProblemsAsync(
   settingsService: SettingsService,
   settings: CameraSettingsUpdate,
+  sentSettings: CameraSettingsUpdate,
 ): Promise<string[]> {
   return [
     ...findUrlProblems(settings),
     ...findTimelapseProblems(settings),
-    ...(await findMissingLocationAsync(settingsService, settings)),
+    ...(await findMissingLocationAsync(settingsService, sentSettings)),
   ];
 }
 
@@ -150,7 +155,7 @@ export async function createCameraSettingsAsync(
 ): Promise<SuccessResponse<CameraSettings> | ErrorResponse> {
   const newSettings: CameraSettingsCreate = request.body;
   const settingsService = request.app.get(DI_KEYS.SettingsService) as SettingsService;
-  const problems = await findProblemsAsync(settingsService, newSettings);
+  const problems = await findProblemsAsync(settingsService, newSettings, newSettings);
   if (problems.length > 0) {
     return {
       statusCode: 400,
@@ -213,7 +218,11 @@ export async function updateCameraSettingsAsync(
     if (!savedSettings) {
       return notFound();
     }
-    const problems = await findProblemsAsync(settingsService, { ...savedSettings, ...newSettings });
+    const problems = await findProblemsAsync(
+      settingsService,
+      { ...savedSettings, ...newSettings },
+      newSettings,
+    );
     if (problems.length > 0) {
       return {
         statusCode: 400,

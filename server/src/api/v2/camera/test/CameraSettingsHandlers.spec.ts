@@ -309,6 +309,34 @@ describe("CameraSettingsHandlers.ts", () => {
     ]);
   });
 
+  it("accepts an update that leaves out saved solar/lunar times without a location", async () => {
+    (mockSettingsService.getManyAsync as SinonStub).resolves({});
+    const saved = { ...cameraSettings, timelapseStartTime: "sunrise", timelapseEndTime: "sunset" };
+    (mockCameraManager.getCameraSettingsAsync as SinonStub).resolves(saved);
+    const { timelapseStartTime: _start, timelapseEndTime: _end, ...body } = saved;
+
+    const result = await updateCameraSettingsAsync(
+      createRequest({ body: { ...body, enabled: false } }),
+      mockResponse,
+    );
+
+    assert.equal(result.statusCode, 200);
+    assert.isTrue((mockCameraManager.updateCameraSettingsAsync as SinonStub).calledOnce);
+  });
+
+  it("refuses an update that sends one solar/lunar time without a location", async () => {
+    (mockSettingsService.getManyAsync as SinonStub).resolves({});
+    const { timelapseStartTime: _start, ...body } = cameraSettings;
+
+    const result = await updateCameraSettingsAsync(
+      createRequest({ body: { ...body, timelapseEndTime: "sunset" } }),
+      mockResponse,
+    );
+
+    assert.equal(result.statusCode, 400);
+    assert.isTrue((mockCameraManager.updateCameraSettingsAsync as SinonStub).notCalled);
+  });
+
   it("allows a stream-only camera", async () => {
     const request = createRequest({
       originalUrl: "/api/v2/camera",
