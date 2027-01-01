@@ -52,6 +52,7 @@ describe("Database tracing", () => {
     context.disable();
   });
 
+  /** Includes queries that the running server makes in the background, such as saving output states. */
   async function getQuerySpansAsync(): Promise<ReadableSpan[]> {
     await provider.forceFlush();
     return exporter
@@ -62,12 +63,14 @@ describe("Database tracing", () => {
   it("records the queries of an API request as children of its request span", async () => {
     await request(server).get("/api/v2/journals").expect(200);
 
-    const querySpans = await getQuerySpansAsync();
+    const allQuerySpans = await getQuerySpansAsync();
     const serverSpan = exporter.getFinishedSpans().find((span) => span.kind === SpanKind.SERVER);
     assert.exists(serverSpan);
+    const querySpans = allQuerySpans.filter(
+      (span) => span.spanContext().traceId === serverSpan!.spanContext().traceId,
+    );
     assert.isNotEmpty(querySpans);
     for (const span of querySpans) {
-      assert.equal(span.spanContext().traceId, serverSpan!.spanContext().traceId);
       assert.equal(span.kind, SpanKind.CLIENT);
       assert.equal(span.attributes["db.system.name"], "postgresql");
       assert.equal(span.attributes["db.namespace"], databaseName);
@@ -76,12 +79,15 @@ describe("Database tracing", () => {
 
   it("records the query text with placeholders, but not the parameter values", async () => {
     const secret = "database-tracing-secret-value";
-    await provider.getTracer("test").startActiveSpan("parent", async (parent) => {
+    const traceId = await provider.getTracer("test").startActiveSpan("parent", async (parent) => {
       await knex("sensors").where({ name: secret }).select("id");
       parent.end();
+      return parent.spanContext().traceId;
     });
 
-    const querySpans = await getQuerySpansAsync();
+    const querySpans = (await getQuerySpansAsync()).filter(
+      (span) => span.spanContext().traceId === traceId,
+    );
     assert.lengthOf(querySpans, 1);
     const [span] = querySpans;
     assert.equal(span!.name, `pg.query:SELECT ${databaseName}`);
@@ -92,8 +98,10 @@ describe("Database tracing", () => {
   });
 
   it("does not record queries made outside of a traced request", async () => {
-    await knex.raw("select 1");
+    const query = "select 1 as untraced";
+    await knex.raw(query);
 
-    assert.isEmpty(await getQuerySpansAsync());
+    const querySpans = await getQuerySpansAsync();
+    assert.isEmpty(querySpans.filter((span) => span.attributes["db.query.text"] === query));
   });
 });
