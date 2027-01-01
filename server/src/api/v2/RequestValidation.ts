@@ -1,4 +1,7 @@
+import { readFileSync } from "node:fs";
+import { NextFunction, Request, RequestHandler, Response } from "express";
 import * as OpenApiValidator from "express-openapi-validator";
+import { load as loadYaml } from "js-yaml";
 
 const API_SPEC = "../api_spec/dist/openapi_v2.yaml";
 
@@ -12,16 +15,11 @@ const TYPE_DESCRIPTIONS: Record<string, string> = {
   null: "null",
 };
 
+type ApiSpec = Exclude<Parameters<typeof OpenApiValidator.middleware>[0]["apiSpec"], string>;
 type ValidationError = { path: string; message: string; errorCode: string };
 
-/**
- * Rejects requests that differ from the OpenAPI spec, and fills in the defaults of a body. Routes, methods,
- * query parameters and body fields that the spec does not have are let through, except query parameters of an
- * operation with `x-eov-allow-unknown-query-parameters: false`. Use it after the role check, so that a user who may
- * not use a route is told that first.
- */
-export const validateRequest = OpenApiValidator.middleware({
-  apiSpec: API_SPEC,
+const validateAgainstSpec = OpenApiValidator.middleware({
+  apiSpec: readSpecWithHead(),
   validateRequests: { allErrors: true, allowUnknownQueryParameters: true, discriminator: true },
   validateResponses: false,
   // authenticateMiddleware checks sessions, and lets every request through while authentication is off.
@@ -29,6 +27,36 @@ export const validateRequest = OpenApiValidator.middleware({
   fileUploader: false,
   ignoreUndocumented: true,
 });
+
+/**
+ * Rejects requests that differ from the OpenAPI spec, and fills in the defaults of a body. Routes and methods that
+ * the spec does not have get a 404, except OPTIONS, which is not validated. Query parameters and body fields that it
+ * does not have are let through, except query parameters of an operation with
+ * `x-eov-allow-unknown-query-parameters: false`. Use it after the role check, so that a user who may not use a route
+ * is told that first.
+ */
+export const validateRequest: RequestHandler[] = [...validateAgainstSpec, rejectUnmatched];
+
+/** The spec with a HEAD operation for every GET, since Express answers HEAD requests with the GET handler. */
+function readSpecWithHead(): ApiSpec {
+  const spec = loadYaml(readFileSync(API_SPEC, "utf8")) as ApiSpec;
+  for (const path of Object.values(spec.paths ?? {})) {
+    if (path?.get) {
+      Object.assign(path, { head: structuredClone(path.get) });
+    }
+  }
+  return spec;
+}
+
+/** Express matches some paths that the validator does not, such as one that ends in two slashes. */
+function rejectUnmatched(request: Request, _response: Response, next: NextFunction): void {
+  const isMatched = (request as Request & { openapi?: unknown }).openapi !== undefined;
+  if (isMatched || request.method === "OPTIONS") {
+    next();
+    return;
+  }
+  next({ status: 404, name: "Not Found" });
+}
 
 /** Formats the validator's error objects as strings, the type of every other error's details. */
 export function formatErrorDetails(errors: unknown[] | undefined): unknown[] {

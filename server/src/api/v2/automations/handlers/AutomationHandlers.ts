@@ -167,10 +167,13 @@ export async function updateAsync(
       automation.operator,
       automation.enabled,
     );
+    const isTriggered = automationService
+      .getAutomations()
+      .some(({ id, isTriggered }) => id === automation.id && isTriggered);
     updateAutomationResponse = {
       statusCode: 200,
       content: {
-        data: toAutomationResponse(automation),
+        data: toAutomationResponse({ ...automation, isTriggered }),
       },
       ...response.locals["defaultProperties"],
     };

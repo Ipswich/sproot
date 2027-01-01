@@ -1,3 +1,4 @@
+import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
 import { ISprootDB } from "../../../../database/ISprootDB";
 import { Request, Response } from "express";
 import { ErrorResponse, SuccessResponse } from "@sproot/common/api/v2/Responses";
@@ -16,7 +17,7 @@ describe("DeviceZoneHandlers.ts", function () {
         ]),
         addAsync: sinon.stub().resolves(0),
         updateAsync: sinon.stub().resolves(),
-        deleteAsync: sinon.stub().resolves(),
+        deleteAsync: sinon.stub().resolves(1),
       };
       const mockSprootDb = { deviceZones } as unknown as ISprootDB;
       const mockRequest = {
@@ -51,7 +52,7 @@ describe("DeviceZoneHandlers.ts", function () {
         getAllAsync: sinon.stub().rejects(new Error("Database error")),
         addAsync: sinon.stub().resolves(0),
         updateAsync: sinon.stub().resolves(),
-        deleteAsync: sinon.stub().resolves(),
+        deleteAsync: sinon.stub().resolves(1),
       };
       const mockSprootDb = { deviceZones } as unknown as ISprootDB;
       const mockRequest = {
@@ -84,7 +85,7 @@ describe("DeviceZoneHandlers.ts", function () {
         getAllAsync: sinon.stub().resolves([]),
         addAsync: sinon.stub().resolves(1),
         updateAsync: sinon.stub().resolves(),
-        deleteAsync: sinon.stub().resolves(),
+        deleteAsync: sinon.stub().resolves(1),
       };
       const mockSprootDb = { deviceZones } as unknown as ISprootDB;
       const mockRequest = {
@@ -118,7 +119,7 @@ describe("DeviceZoneHandlers.ts", function () {
         getAllAsync: sinon.stub().resolves([]),
         addAsync: sinon.stub().rejects(new Error("Database error")),
         updateAsync: sinon.stub().resolves(),
-        deleteAsync: sinon.stub().resolves(),
+        deleteAsync: sinon.stub().resolves(1),
       };
       const mockSprootDb = { deviceZones } as unknown as ISprootDB;
       const mockRequest = {
@@ -154,7 +155,7 @@ describe("DeviceZoneHandlers.ts", function () {
         getAllAsync: sinon.stub().resolves([{ id: 1, name: "Old Zone" } as SDBDeviceZone]),
         addAsync: sinon.stub().resolves(0),
         updateAsync: sinon.stub().resolves(),
-        deleteAsync: sinon.stub().resolves(),
+        deleteAsync: sinon.stub().resolves(1),
       };
       const mockSprootDb = { deviceZones } as unknown as ISprootDB;
       const mockRequest = {
@@ -194,7 +195,7 @@ describe("DeviceZoneHandlers.ts", function () {
         getAllAsync: sinon.stub().resolves([]),
         addAsync: sinon.stub().resolves(0),
         updateAsync: sinon.stub().resolves(),
-        deleteAsync: sinon.stub().resolves(),
+        deleteAsync: sinon.stub().resolves(1),
       };
       const mockSprootDb = { deviceZones } as unknown as ISprootDB;
       const mockRequest = {
@@ -231,7 +232,7 @@ describe("DeviceZoneHandlers.ts", function () {
         getAllAsync: sinon.stub().resolves([{ id: 1, name: "Old Zone" } as SDBDeviceZone]),
         addAsync: sinon.stub().resolves(0),
         updateAsync: sinon.stub().rejects(new Error("Database error")),
-        deleteAsync: sinon.stub().resolves(),
+        deleteAsync: sinon.stub().resolves(1),
       };
       const mockSprootDb = { deviceZones } as unknown as ISprootDB;
       const mockRequest = {
@@ -265,36 +266,59 @@ describe("DeviceZoneHandlers.ts", function () {
   });
 
   describe("deleteAsync", function () {
-    it("should return a 200 and a success message", async function () {
-      const deviceZones = {
-        getAllAsync: sinon.stub().resolves([]),
-        addAsync: sinon.stub().resolves(0),
-        updateAsync: sinon.stub().resolves(),
-        deleteAsync: sinon.stub().resolves(),
+    const deleteZoneAsync = (refreshSensorsAsync: sinon.SinonStub) => {
+      const logger = { error: sinon.stub() };
+      const refreshOutputsAsync = sinon.stub().resolves();
+      const dependencies: Record<string, unknown> = {
+        [DI_KEYS.SprootDB]: { deviceZones: { deleteAsync: sinon.stub().resolves(1) } },
+        [DI_KEYS.SensorList]: { regenerateAsync: refreshSensorsAsync },
+        [DI_KEYS.OutputList]: { regenerateAsync: refreshOutputsAsync },
+        [DI_KEYS.Logger]: logger,
       };
-      const mockSprootDb = { deviceZones } as unknown as ISprootDB;
-      const mockRequest = {
-        app: {
-          get: () => mockSprootDb,
-        },
-        params: {
-          deviceZoneId: "1",
-        },
+      const request = {
+        app: { get: (key: string) => dependencies[key] },
+        params: { deviceZoneId: "1" },
         originalUrl: "/api/v2/device-zones/1",
       } as unknown as Request;
-      const mockResponse = {
-        locals: {
-          defaultProperties: {
-            timestamp: new Date().toISOString(),
-            requestId: "1234",
-          },
-        },
-      } as unknown as Response;
+      const response = { locals: { defaultProperties: {} } } as unknown as Response;
+      return { result: deleteAsync(request, response), refreshOutputsAsync, logger };
+    };
 
-      const success = (await deleteAsync(mockRequest, mockResponse)) as SuccessResponse;
+    it("should return a 200 and refresh the sensors and outputs", async function () {
+      const refreshSensorsAsync = sinon.stub().resolves();
+      const { result, refreshOutputsAsync, logger } = deleteZoneAsync(refreshSensorsAsync);
+      const success = (await result) as SuccessResponse;
 
       assert.equal(success.statusCode, 200);
       assert.equal(success.content!.data, "Device zone with ID 1 successfully deleted.");
+      sinon.assert.calledOnce(refreshSensorsAsync);
+      sinon.assert.calledOnce(refreshOutputsAsync);
+      sinon.assert.notCalled(logger.error);
+    });
+
+    it("should return a 200 and log the error when a refresh fails", async function () {
+      const { result, refreshOutputsAsync, logger } = deleteZoneAsync(
+        sinon.stub().rejects(new Error("Database error")),
+      );
+
+      assert.equal((await result).statusCode, 200);
+      sinon.assert.calledOnce(refreshOutputsAsync);
+      sinon.assert.calledOnce(logger.error);
+    });
+
+    it("should return a 404 when nothing was deleted", async function () {
+      const mockSprootDb = { deviceZones: { deleteAsync: sinon.stub().resolves(0) } };
+      const mockRequest = {
+        app: { get: () => mockSprootDb },
+        params: { deviceZoneId: "9" },
+        originalUrl: "/api/v2/device-zones/9",
+      } as unknown as Request;
+      const mockResponse = { locals: { defaultProperties: {} } } as unknown as Response;
+
+      const error = (await deleteAsync(mockRequest, mockResponse)) as ErrorResponse;
+
+      assert.equal(error.statusCode, 404);
+      assert.deepEqual(error.error.details, ["Device zone with ID 9 not found."]);
     });
 
     it("should return a 503 and an error message", async function () {

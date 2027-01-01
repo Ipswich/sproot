@@ -96,16 +96,19 @@ export async function addAsync(
   const newSensor: Omit<SensorConfiguration, "id"> = {
     name: body.name,
     model: body.model,
-    subcontrollerId: body.subcontrollerId ?? null,
+    subcontrollerId: isHostedModel(body.model) ? (body.subcontrollerId ?? null) : null,
     address: body.address,
     color: body.color,
-    pin: body.pin ?? null,
+    pin: isPinnedModel(body.model) ? (body.pin ?? null) : null,
     deviceZoneId: toDeviceZoneId(body.deviceZoneId),
     lowCalibrationPoint: null,
     highCalibrationPoint: null,
   };
 
   const missingFields: Array<string> = [];
+  if (isHostedModel(newSensor.model) && newSensor.subcontrollerId == null) {
+    missingFields.push("Missing required field: subcontrollerId");
+  }
   if (isPinnedModel(newSensor.model) && newSensor.pin == null) {
     missingFields.push("Missing required field: pin");
   }

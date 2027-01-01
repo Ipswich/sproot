@@ -1011,5 +1011,39 @@ describe("API Tests", function () {
         });
       });
     });
+
+    describe("An output in a group", async () => {
+      it("should return 409 for its control mode and manual state", async () => {
+        const created = await request(server)
+          .post("/api/v2/outputs")
+          .send({
+            model: "OUTPUT_GROUP",
+            address: "",
+            name: "Group",
+            pin: "0",
+            isPwm: false,
+            isInvertedPwm: false,
+            color: "#82c91e",
+            automationTimeout: 0,
+          })
+          .expect(201);
+        const parentOutputId = created.body["content"].data.id;
+        await request(server).patch("/api/v2/outputs/1").send({ parentOutputId }).expect(200);
+
+        try {
+          await request(server)
+            .put("/api/v2/outputs/1/control-mode")
+            .send({ controlMode: "manual" })
+            .expect(409);
+          await request(server)
+            .put("/api/v2/outputs/1/manual-state")
+            .send({ value: 100 })
+            .expect(409);
+        } finally {
+          await request(server).patch("/api/v2/outputs/1").send({ parentOutputId: null });
+          await request(server).delete(`/api/v2/outputs/${parentOutputId}`);
+        }
+      });
+    });
   });
 });

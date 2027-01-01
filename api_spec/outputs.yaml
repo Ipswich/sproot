@@ -554,6 +554,15 @@ paths:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
           $ref: "common.yaml#/components/responses/NotFound"
+        409:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Conflict"
+          content:
+            application/json:
+              schema:
+                $ref: "common.yaml#/components/schemas/ErrorResponse"
 
   /api/v2/outputs/{outputId}/manual-state:
     put:
@@ -612,6 +621,15 @@ paths:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
           $ref: "common.yaml#/components/responses/NotFound"
+        409:
+          headers:
+            X-Request-Id:
+              $ref: "common.yaml#/components/headers/XRequestId"
+          description: "Conflict"
+          content:
+            application/json:
+              schema:
+                $ref: "common.yaml#/components/schemas/ErrorResponse"
 
 components:
   schemas:

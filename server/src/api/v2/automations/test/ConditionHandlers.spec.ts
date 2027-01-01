@@ -2181,6 +2181,49 @@ describe("ConditionHandlers.ts", () => {
       });
     });
 
+    it("should clear the hold time when null is sent, and keep it when it is left out", async () => {
+      for (const type of ["sensor", "output"] as const) {
+        for (const [body, expected] of [
+          [{ comparisonLookback: null }, null],
+          [{}, 10],
+        ] as const) {
+          const sprootDB = createStubSprootDB();
+          sprootDB.automations.getByIdAsync.resolves([{ id: 1 } as SDBAutomation]);
+          const saved = {
+            id: 1,
+            groupType: "allOf",
+            operator: "less",
+            comparisonValue: 5,
+            comparisonLookback: 10,
+          };
+          sprootDB.automations.conditions.sensor.getAsync.resolves([
+            { ...saved, sensorId: 1, readingType: "temperature" } as SDBSensorCondition,
+          ]);
+          sprootDB.automations.conditions.output.getAsync.resolves([
+            { ...saved, outputId: 1, metric: "value" } as SDBOutputCondition,
+          ]);
+          const updateConditionAsync = sinon.stub().resolves();
+          const dependencies: Record<string, unknown> = {
+            sprootDB,
+            automationService: { updateConditionAsync },
+            sensorList: { sensors: { 1: { id: 1, name: "Sensor" } } },
+            outputList: { outputs: { 1: { id: 1, name: "Output" } } },
+          };
+          const mockRequest = {
+            app: { get: (key: string) => dependencies[key] },
+            params: { automationId: "1", conditionId: "1" },
+            body,
+          } as unknown as Request;
+          const mockResponse = { locals: { defaultProperties: {} } } as unknown as Response;
+
+          const success = await updateAsync(mockRequest, mockResponse, type);
+
+          assert.equal(success.statusCode, 200);
+          assert.strictEqual(updateConditionAsync.firstCall.args[1].comparisonLookback, expected);
+        }
+      }
+    });
+
     it("should return a 200 and the time condition updated for the automation", async () => {
       const mockResponse = {
         locals: {

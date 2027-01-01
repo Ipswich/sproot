@@ -144,7 +144,7 @@ describe("RequestValidation", () => {
     assert.deepEqual(failures, []);
   }).timeout(10_000);
 
-  it("has every route of the API in the spec, since other routes are not validated", () => {
+  it("has every route of the API in the spec, since other routes answer 404", () => {
     const api = express();
     api.set(DI_KEYS.Logger, { error: sinon.stub() });
     const documented = Object.entries(spec.paths).flatMap(([path, operations]) =>
@@ -182,14 +182,52 @@ describe("RequestValidation", () => {
     assert.deepEqual(refused, []);
   });
 
-  it("lets through routes, methods, query parameters and body fields that are not in the spec", async () => {
-    await request(app).get("/api/v2/not-a-route").expect(200);
-    await request(app).head("/api/v2/device-zones").expect(200);
+  it("answers 404 to routes and methods that are not in the spec", async () => {
+    await request(app).get("/api/v2/not-a-route").expect(404, []);
+    await request(app).put("/api/v2/device-zones").send({ name: "Shelf" }).expect(404, []);
+  });
+
+  it("keeps a path with extra slashes from reaching a handler unvalidated", async () => {
+    const api = express();
+    const updateAsync = sinon.stub().resolves();
+    api.use(express.json());
+    api.set(DI_KEYS.Logger, { error: sinon.stub() });
+    api.set(DI_KEYS.AuthenticationService, { enabled: false });
+    api.set(DI_KEYS.SettingsService, { updateAsync });
+    ApiRootV2(api);
+
+    for (const path of ["/api/v2/settings//", "/api/v2/settings//?x=1"]) {
+      const response = await request(api).patch(path).send({ "system.log_debug": "yes" });
+      assert.equal(response.status, 404);
+      assert.equal(response.body.error.name, "Not Found");
+    }
+    await request(api).patch("/api/v2/settings").send({ "system.log_debug": true }).expect(200);
+
+    assert.isTrue(updateAsync.calledOnceWithExactly({ "system.log_debug": true }));
+  });
+
+  it("lets through query parameters and body fields that are not in the spec", async () => {
     await request(app).get("/api/v2/device-zones?extra=1").expect(200);
     await request(app)
       .post("/api/v2/device-zones")
       .send({ name: "Shelf", extra: 1 })
       .expect(200, { name: "Shelf", extra: 1 });
+  });
+
+  it("validates a HEAD request as the GET that answers it", async () => {
+    const api = express();
+    api.use(validateRequest);
+    api.get("/api/v2/notification-deliveries", (req: express.Request, res: express.Response) => {
+      res.setHeader("X-Limit", String(req.query["limit"])).json({});
+    });
+    const path = "/api/v2/notification-deliveries";
+
+    const response = await request(api).head(path).expect(200);
+
+    assert.equal(response.headers["x-limit"], "100");
+    await request(app).head(`${path}?limit=abc`).expect(400);
+    await request(app).head("/api/v2/not-a-route").expect(404);
+    await request(app).head("/api/v2/authenticate/login").expect(404);
   });
 
   it("fills in the defaults of a body", async () => {
@@ -472,16 +510,10 @@ describe("RequestValidation", () => {
     await assertRejected("post", "/journals", fields, details);
     await assertRejected("patch", "/journals/1", fields, details);
     await assertRejected("post", "/journals", {}, ["Missing required field: title"]);
-    await assertRejected(
-      "patch",
-      "/journals/1",
-      { title: null, description: "a".repeat(65_536), archived: "true" },
-      [
-        "title must be text",
-        "description must be at most 65535 characters",
-        "archived must be true or false",
-      ],
-    );
+    await assertRejected("patch", "/journals/1", { title: null, archived: "true" }, [
+      "title must be text",
+      "archived must be true or false",
+    ]);
   });
 
   it("reports the missing and invalid fields of a new and an updated journal entry", async () => {

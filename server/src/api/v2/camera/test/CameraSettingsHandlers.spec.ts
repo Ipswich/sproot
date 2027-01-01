@@ -228,6 +228,74 @@ describe("CameraSettingsHandlers.ts", () => {
     });
   }
 
+  it("refuses an update that leaves the saved timelapse window with one end", async () => {
+    (mockCameraManager.getCameraSettingsAsync as SinonStub).resolves({
+      ...cameraSettings,
+      timelapseStartTime: null,
+      timelapseEndTime: null,
+    });
+    const { timelapseEndTime: _timelapseEndTime, ...body } = cameraSettings;
+
+    const result = await updateCameraSettingsAsync(createRequest({ body }), mockResponse);
+
+    assert.equal(result.statusCode, 400);
+    assert.deepEqual("error" in result ? result.error.details : null, [
+      "Both timelapseStartTime and timelapseEndTime must be provided or both must be null",
+    ]);
+    assert.isTrue((mockCameraManager.updateCameraSettingsAsync as SinonStub).notCalled);
+  });
+
+  it("refuses a new camera with only one end of the timelapse window", async () => {
+    const { timelapseEndTime: _timelapseEndTime, ...body } = cameraSettings;
+
+    const result = await createCameraSettingsAsync(createRequest({ body }), mockResponse);
+
+    assert.equal(result.statusCode, 400);
+    assert.isTrue((mockCameraManager.addCameraSettingsAsync as SinonStub).notCalled);
+  });
+
+  it("accepts an update that leaves out settings the camera already has", async () => {
+    const { captureUrl: _captureUrl, streamUrl: _streamUrl, ...body } = cameraSettings;
+
+    const result = await updateCameraSettingsAsync(createRequest({ body }), mockResponse);
+
+    assert.equal(result.statusCode, 200);
+  });
+
+  it("returns a 404 for an update of a camera that does not exist", async () => {
+    (mockCameraManager.getCameraSettingsAsync as SinonStub).resolves(null);
+    (mockCameraManager.updateCameraSettingsAsync as SinonStub).resolves(null);
+
+    for (const body of [cameraSettings, { ...cameraSettings, captureUrl: "", streamUrl: "" }]) {
+      const result = await updateCameraSettingsAsync(createRequest({ body }), mockResponse);
+
+      assert.equal(result.statusCode, 404);
+    }
+  });
+
+  it("returns a 404 for a camera that is deleted during its update", async () => {
+    (mockCameraManager.updateCameraSettingsAsync as SinonStub).resolves(null);
+
+    const result = await updateCameraSettingsAsync(
+      createRequest({ body: cameraSettings }),
+      mockResponse,
+    );
+
+    assert.equal(result.statusCode, 404);
+  });
+
+  it("returns a 503 when the saved camera cannot be read", async () => {
+    (mockCameraManager.getCameraSettingsAsync as SinonStub).rejects(new Error("DB Error"));
+
+    const result = await updateCameraSettingsAsync(
+      createRequest({ body: cameraSettings }),
+      mockResponse,
+    );
+
+    assert.equal(result.statusCode, 503);
+    assert.isTrue((mockCameraManager.updateCameraSettingsAsync as SinonStub).notCalled);
+  });
+
   it("refuses solar/lunar times without a location", async () => {
     (mockSettingsService.getManyAsync as SinonStub).resolves({});
     const body = { ...cameraSettings, timelapseEndTime: "sunset" };

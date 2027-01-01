@@ -23,7 +23,7 @@ describe("API Tests", function () {
         const before = await app.get("sprootDB").deviceZones.getAllAsync();
 
         await request(server).patch("/api/v2/device-zones/1e6").send({ name: "x" }).expect(404);
-        await request(server).delete("/api/v2/device-zones/1e6").expect(200);
+        await request(server).delete("/api/v2/device-zones/1e6").expect(404);
 
         assert.deepEqual(await app.get("sprootDB").deviceZones.getAllAsync(), before);
       });
@@ -79,6 +79,32 @@ describe("API Tests", function () {
             assert.lengthOf(await app.get("sprootDB").deviceZones.getAllAsync(), 2);
           });
         });
+      });
+    });
+
+    describe("Deleting a zone with devices", async () => {
+      it("should remove the zone from its sensors and outputs", async () => {
+        const created = await request(server)
+          .post("/api/v2/device-zones")
+          .send({ name: "Temporary" })
+          .expect(201);
+        const deviceZoneId = created.body["content"].data.id;
+        const devices = ["/api/v2/sensors/1", "/api/v2/outputs/1"];
+        const before = [];
+        for (const device of devices) {
+          before.push((await request(server).get(device).expect(200)).body["content"].data[0]);
+          await request(server).patch(device).send({ deviceZoneId }).expect(200);
+        }
+
+        await request(server).delete(`/api/v2/device-zones/${deviceZoneId}`).expect(200);
+
+        for (const [index, device] of devices.entries()) {
+          const response = await request(server).get(device).expect(200);
+          assert.isNull(response.body["content"].data[0].deviceZoneId);
+          const { name, deviceZoneId: savedZoneId } = before[index];
+          await request(server).patch(device).send({ name }).expect(200);
+          await request(server).patch(device).send({ deviceZoneId: savedZoneId }).expect(200);
+        }
       });
     });
   });

@@ -120,6 +120,7 @@ export default function OutputForm({ output, onDone }: OutputFormProps) {
         <NumberInput
           min={0}
           max={999999999}
+          allowDecimal={false}
           step={1}
           label="Automation Timeout"
           suffix=" seconds"

@@ -224,8 +224,8 @@ describe("AutomationHandlers", () => {
       } as unknown as Response;
       const sprootDB = createStubSprootDB();
       sprootDB.automations.getAllAsync.resolves([
-        { id: 1, name: "automation1", operator: "or" } as SDBAutomation,
-        { id: 2, name: "automation2", operator: "and" } as SDBAutomation,
+        { id: 1, name: "automation1", operator: "or", enabled: true } as SDBAutomation,
+        { id: 2, name: "automation2", operator: "and", enabled: true } as SDBAutomation,
       ]);
       const automationService = await createAutomationServiceAsync(sprootDB);
 
@@ -306,10 +306,10 @@ describe("AutomationHandlers", () => {
       } as unknown as Response;
       const sprootDB = createStubSprootDB();
       sprootDB.automations.getAllAsync.resolves([
-        { id: 1, name: "automation1", operator: "or" } as SDBAutomation,
+        { id: 1, name: "automation1", operator: "or", enabled: true } as SDBAutomation,
       ]);
       sprootDB.automations.getByIdAsync.resolves([
-        { id: 1, name: "automation1", operator: "or" } as SDBAutomation,
+        { id: 1, name: "automation1", operator: "or", enabled: true } as SDBAutomation,
       ]);
 
       const mockRequest = {
@@ -546,6 +546,38 @@ describe("AutomationHandlers", () => {
       assert.equal(success.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
       assert.equal(success.content?.data.name, "automation2");
       assert.equal(success.content?.data.operator, "and");
+    });
+
+    it("should tell whether the running automation is triggered", async () => {
+      for (const isTriggered of [true, false]) {
+        const sprootDB = createStubSprootDB();
+        sprootDB.automations.getByIdAsync.resolves([
+          { id: 1, name: "automation1", operator: "or", enabled: true } as SDBAutomation,
+        ]);
+        const automationService = {
+          updateAutomationAsync: sinon.stub().resolves(),
+          getAutomations: () => [
+            { id: 1, isTriggered },
+            { id: 2, isTriggered: !isTriggered },
+          ],
+        };
+        const mockRequest = {
+          app: { get: (key: string) => (key === "sprootDB" ? sprootDB : automationService) },
+          params: { automationId: "1" },
+          body: { name: "automation2" },
+        } as unknown as Request;
+        const mockResponse = { locals: { defaultProperties: {} } } as unknown as Response;
+
+        const success = (await updateAsync(mockRequest, mockResponse)) as SuccessResponse;
+
+        assert.deepEqual(success.content?.data, {
+          id: 1,
+          name: "automation2",
+          operator: "or",
+          enabled: true,
+          triggered: isTriggered,
+        });
+      }
     });
 
     it("should return a 404 and an error message", async () => {

@@ -245,6 +245,40 @@ describe("SensorHandlers.ts tests", () => {
       assert.isTrue(sensorList.addSensorAsync.notCalled);
     });
 
+    it("should return a 400 for an ESP32 model without a subcontroller", async () => {
+      const mockRequest = {
+        app: { get: () => sensorList },
+        body: { name: "no host", model: Models.ESP32_BME280, address: "0x76", color: "#000000" },
+      } as unknown as Request;
+
+      const error = (await addAsync(mockRequest, mockResponse)) as ErrorResponse;
+
+      assert.equal(error.statusCode, 400);
+      assert.deepEqual(error.error["details"], ["Missing required field: subcontrollerId"]);
+      assert.isTrue(sensorList.addSensorAsync.notCalled);
+    });
+
+    it("should drop a host and pin that the model does not use", async () => {
+      const mockRequest = {
+        app: { get: () => sensorList },
+        body: {
+          name: "wired",
+          model: Models.BME280,
+          address: "0x76",
+          color: "#000000",
+          subcontrollerId: 3,
+          pin: "1",
+        },
+      } as unknown as Request;
+
+      const success = await addAsync(mockRequest, mockResponse);
+
+      assert.equal(success.statusCode, 201);
+      const added = sensorList.addSensorAsync.firstCall.args[0];
+      assert.isNull(added.subcontrollerId);
+      assert.isNull(added.pin);
+    });
+
     it("should return a 400 when a model read from one pin has none", async () => {
       const mockRequest = {
         app: {

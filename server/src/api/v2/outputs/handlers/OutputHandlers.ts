@@ -85,6 +85,9 @@ export async function addAsync(
   };
 
   const missingFields: Array<string> = [];
+  if (newOutput.model === Models.ESP32_PCA9685 && newOutput.subcontrollerId == null) {
+    missingFields.push("Missing required field: subcontrollerId");
+  }
   if (newOutput.model !== Models.OUTPUT_GROUP && newOutput.address.trim() === "") {
     missingFields.push("Missing required field: address");
   }

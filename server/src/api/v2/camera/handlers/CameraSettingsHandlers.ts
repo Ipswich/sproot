@@ -70,7 +70,7 @@ function findTimelapseProblems(settings: CameraSettingsUpdate): string[] {
   if (settings.timelapseEnabled && !isConfigured(settings.captureUrl)) {
     problems.push("captureUrl is required when timelapseEnabled is true");
   }
-  if ((settings.timelapseStartTime === null) !== (settings.timelapseEndTime === null)) {
+  if ((settings.timelapseStartTime == null) !== (settings.timelapseEndTime == null)) {
     problems.push(
       "Both timelapseStartTime and timelapseEndTime must be provided or both must be null",
     );
@@ -197,35 +197,41 @@ export async function updateCameraSettingsAsync(
 
   const newSettings: CameraSettingsUpdate = request.body;
   const settingsService = request.app.get(DI_KEYS.SettingsService) as SettingsService;
-  const problems = await findProblemsAsync(settingsService, newSettings);
-  if (problems.length > 0) {
-    return {
-      statusCode: 400,
-      error: {
-        name: "Bad Request",
-        url: request.originalUrl,
-        details: problems,
-      },
-      ...response.locals["defaultProperties"],
-    };
-  }
+  const cameraManager = request.app.get(DI_KEYS.CameraManager) as CameraManager;
+  const notFound = (): ErrorResponse => ({
+    statusCode: 404,
+    error: {
+      name: "Not Found",
+      url: request.originalUrl,
+      details: [`Camera ${cameraId} was not found`],
+    },
+    ...response.locals["defaultProperties"],
+  });
 
   try {
-    const cameraManager = request.app.get(DI_KEYS.CameraManager) as CameraManager;
+    const savedSettings = await cameraManager.getCameraSettingsAsync(cameraId);
+    if (!savedSettings) {
+      return notFound();
+    }
+    const problems = await findProblemsAsync(settingsService, { ...savedSettings, ...newSettings });
+    if (problems.length > 0) {
+      return {
+        statusCode: 400,
+        error: {
+          name: "Bad Request",
+          url: request.originalUrl,
+          details: problems,
+        },
+        ...response.locals["defaultProperties"],
+      };
+    }
+
     const updatedSettings = await cameraManager.updateCameraSettingsAsync({
       ...newSettings,
       id: cameraId,
     });
     if (!updatedSettings) {
-      return {
-        statusCode: 404,
-        error: {
-          name: "Not Found",
-          url: request.originalUrl,
-          details: [`Camera ${cameraId} was not found`],
-        },
-        ...response.locals["defaultProperties"],
-      };
+      return notFound();
     }
 
     return {

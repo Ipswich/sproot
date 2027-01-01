@@ -22,7 +22,7 @@ export class DeviceZonesRepository extends BaseKnexRepository implements IDevice
       .update({ name: deviceZone.name });
   }
 
-  async deleteAsync(id: number): Promise<void> {
+  async deleteAsync(id: number): Promise<number> {
     return this.connection("device_zones").where("id", id).delete();
   }
 }

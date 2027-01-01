@@ -1,3 +1,6 @@
+import winston from "winston";
+import { OutputList } from "../../../../outputs/list/OutputList";
+import { SensorList } from "../../../../sensors/list/SensorList";
 import { DeviceZone, DeviceZoneCreate, DeviceZoneUpdate } from "@sproot/common/api/v2/Schemas";
 import { Request, Response } from "express";
 import { ISprootDB } from "../../../../database/ISprootDB";
@@ -121,7 +124,20 @@ export async function deleteAsync(
   let response: SuccessResponse<string> | ErrorResponse;
   try {
     const id = Number(req.params["deviceZoneId"]);
-    await sprootDB.deviceZones.deleteAsync(id);
+    const rowsDeleted = await sprootDB.deviceZones.deleteAsync(id);
+    if (rowsDeleted === 0) {
+      response = {
+        statusCode: 404,
+        error: {
+          name: "Not Found",
+          url: req.originalUrl,
+          details: [`Device zone with ID ${id} not found.`],
+        },
+        ...res.locals["defaultProperties"],
+      };
+      return response;
+    }
+    await refreshDevicesAsync(req);
     response = {
       statusCode: 200,
       content: {
@@ -141,4 +157,22 @@ export async function deleteAsync(
     };
   }
   return response;
+}
+
+/** Makes the running sensors and outputs drop a deleted zone. The zone stays deleted when this fails. */
+async function refreshDevicesAsync(req: Request): Promise<void> {
+  const logger: winston.Logger = req.app.get(DI_KEYS.Logger);
+  const sensorList: SensorList = req.app.get(DI_KEYS.SensorList);
+  const outputList: OutputList = req.app.get(DI_KEYS.OutputList);
+  const results = await Promise.allSettled([
+    sensorList.regenerateAsync(),
+    outputList.regenerateAsync(),
+  ]);
+  for (const result of results) {
+    if (result.status === "rejected") {
+      logger.error("Could not refresh devices after deleting a device zone", {
+        err: result.reason,
+      });
+    }
+  }
 }
