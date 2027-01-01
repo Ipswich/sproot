@@ -469,6 +469,36 @@ describe("API Tests", function () {
       it("should return 404 for a subcontroller that does not exist", async () => {
         await request(server).delete("/api/v2/subcontrollers/999999").expect(404);
       });
+
+      it("should close the connection when the devices cannot be refreshed", async () => {
+        const created = await request(server)
+          .post("/api/v2/subcontrollers")
+          .send({ name: "Removed", hostName: "sproot-removed.local" })
+          .expect(201);
+        const { id } = created.body["content"].data;
+        const connections = app.get(DI_KEYS.ESP32Connections) as ESP32ConnectionRegistry;
+        assert.isDefined(connections.get(id));
+        const sandbox = sinon.createSandbox();
+        const refreshes = [
+          sandbox.stub(app.get(DI_KEYS.SensorList) as SensorList, "regenerateAsync"),
+          sandbox.stub(app.get(DI_KEYS.OutputList) as OutputList, "regenerateAsync"),
+        ];
+        refreshes.forEach((refresh) => refresh.rejects(new Error("database down")));
+        // Outside mocha, an unhandled rejection ends the server.
+        const unhandledRejection = sinon.stub();
+        process.on("unhandledRejection", unhandledRejection);
+
+        try {
+          await request(server).delete(`/api/v2/subcontrollers/${id}`).expect(200);
+
+          assert.isUndefined(connections.get(id));
+          refreshes.forEach((refresh) => assert.isTrue(refresh.calledOnce));
+          assert.isTrue(unhandledRejection.notCalled);
+        } finally {
+          process.off("unhandledRejection", unhandledRejection);
+          sandbox.restore();
+        }
+      });
     });
 
     describe("firmware/esp32/ota-update", async () => {

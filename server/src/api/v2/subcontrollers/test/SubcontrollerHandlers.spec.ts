@@ -49,6 +49,7 @@ function setup(rows: SDBSubcontroller[] = [esp32Row()]) {
     confirmPendingHotspotPasswordAsync: sinon.stub<[number, string], Promise<number>>().resolves(1),
   };
   const esp32Connections = sinon.createStubInstance(ESP32ConnectionRegistry);
+  esp32Connections.removeAsync.resolves();
   const mdnsService = sinon.createStubInstance(MdnsService);
   sinon.stub(mdnsService, "devices").get(() => [
     { name: "a", hostName: "sproot-a1b2c3.local", address: "10.0.0.2" },
@@ -56,7 +57,9 @@ function setup(rows: SDBSubcontroller[] = [esp32Row()]) {
   ]);
   const sensorList = { regenerateAsync: sinon.stub().resolves() };
   const outputList = { regenerateAsync: sinon.stub().resolves() };
+  const logError = sinon.stub<[string, { err: Error }], void>();
   const services: Record<string, unknown> = {
+    [DI_KEYS.Logger]: { error: logError },
     [DI_KEYS.SprootDB]: { subcontrollers },
     [DI_KEYS.ESP32Connections]: esp32Connections,
     [DI_KEYS.MdnsService]: mdnsService,
@@ -73,7 +76,7 @@ function setup(rows: SDBSubcontroller[] = [esp32Row()]) {
   const response = {
     locals: { defaultProperties: { timestamp: "now", requestId: "r" } },
   } as unknown as Response;
-  return { subcontrollers, esp32Connections, sensorList, outputList, request, response };
+  return { subcontrollers, esp32Connections, sensorList, outputList, logError, request, response };
 }
 
 function assertInternalServerError(result: SuccessResponse | ErrorResponse, message: string) {
@@ -369,6 +372,36 @@ describe("SubcontrollerHandlers.ts tests", function () {
       assert.equal(result.statusCode, 200);
       assert.deepEqual(calls, ["remove", "outputs"]);
     });
+
+    for (const state of ["connected", "unreachable"] as const) {
+      it(`stays deleted and logs each failure when a device that is ${state} cannot be removed`, async function () {
+        const { request, response, esp32Connections, sensorList, outputList, logError } = setup();
+        esp32Connections.statusOf.returns({ state, since: "2026-12-16T00:00:00Z" });
+        const failures = ["outputs", "connection", "sensors"].map((name) => new Error(name));
+        outputList.regenerateAsync.rejects(failures[0]);
+        esp32Connections.removeAsync.rejects(failures[1]);
+        sensorList.regenerateAsync.rejects(failures[2]);
+        const unhandledRejection = sinon.stub();
+        process.on("unhandledRejection", unhandledRejection);
+
+        try {
+          const result = await deleteSubcontrollerAsync(request({ deviceId: "1" }), response);
+          await new Promise((resolve) => setImmediate(resolve));
+
+          assert.equal(result.statusCode, 200);
+          assert.isTrue(unhandledRejection.notCalled);
+        } finally {
+          process.off("unhandledRejection", unhandledRejection);
+        }
+        assert.isTrue(esp32Connections.removeAsync.calledOnceWith(1));
+        assert.isTrue(sensorList.regenerateAsync.calledOnce);
+        assert.isTrue(outputList.regenerateAsync.calledOnce);
+        assert.sameMembers(
+          logError.args.map(([, { err }]) => err),
+          failures,
+        );
+      });
+    }
 
     it("returns 404 when nothing was deleted", async function () {
       const { request, response, subcontrollers, esp32Connections } = setup();
