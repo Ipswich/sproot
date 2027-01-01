@@ -754,12 +754,16 @@ components:
         deviceZoneId:
           $ref: "device-zones.yaml#/components/schemas/DeviceZoneIdInput"
         lowCalibrationPoint:
+          description: "The lowest raw reading, used to scale the others. Null clears it."
           type: number
+          nullable: true
           minimum: -99999.9999999
           maximum: 99999.9999999
           example: 12000
         highCalibrationPoint:
+          description: "The highest raw reading, used to scale the others. Null clears it."
           type: number
+          nullable: true
           minimum: -99999.9999999
           maximum: 99999.9999999
           example: 23000

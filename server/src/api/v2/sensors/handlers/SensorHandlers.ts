@@ -179,7 +179,12 @@ export async function updateAsync(
 
   const body: SensorUpdate = request.body;
   const model = body.model ?? sensorData.model;
-  const { subcontrollerId = sensorData.subcontrollerId, pin = sensorData.pin } = body;
+  const {
+    subcontrollerId = sensorData.subcontrollerId,
+    pin = sensorData.pin,
+    lowCalibrationPoint = sensorData.lowCalibrationPoint,
+    highCalibrationPoint = sensorData.highCalibrationPoint,
+  } = body;
   const address = body.address ?? sensorData.address;
 
   const invalidFields: Array<string> = [];
@@ -211,8 +216,8 @@ export async function updateAsync(
   sensorData.address = address;
   sensorData.color = body.color ?? sensorData.color;
   sensorData.pin = isPinnedModel(model) ? pin : null;
-  sensorData.lowCalibrationPoint = body.lowCalibrationPoint ?? sensorData.lowCalibrationPoint;
-  sensorData.highCalibrationPoint = body.highCalibrationPoint ?? sensorData.highCalibrationPoint;
+  sensorData.lowCalibrationPoint = lowCalibrationPoint;
+  sensorData.highCalibrationPoint = highCalibrationPoint;
   sensorData.deviceZoneId =
     body.deviceZoneId === undefined ? sensorData.deviceZoneId : toDeviceZoneId(body.deviceZoneId);
 

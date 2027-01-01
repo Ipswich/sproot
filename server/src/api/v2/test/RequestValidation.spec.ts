@@ -14,9 +14,83 @@ const API_SPEC = "../api_spec/dist/openapi_v2.yaml";
 const METHODS = ["get", "post", "put", "patch", "delete"] as const;
 type Method = (typeof METHODS)[number];
 
-const spec = loadYaml(readFileSync(API_SPEC, "utf8")) as {
-  paths: Record<string, Partial<Record<Method, { responses: Record<string, unknown> }>>>;
+type Schema = {
+  $ref?: string;
+  nullable?: boolean;
+  enum?: unknown[];
+  properties?: Record<string, Schema>;
+  items?: Schema;
+  allOf?: Schema[];
+  oneOf?: Schema[];
+  anyOf?: Schema[];
 };
+type Operation = { requestBody?: unknown; responses: Record<string, unknown> };
+
+const spec = loadYaml(readFileSync(API_SPEC, "utf8")) as {
+  paths: Record<string, Partial<Record<Method, Operation>>>;
+};
+
+function resolve<T extends object>(value: T): T {
+  const { $ref: ref } = value as { $ref?: string };
+  if (ref === undefined) {
+    return value;
+  }
+  const target = ref
+    .slice(2)
+    .split("/")
+    .reduce<unknown>((node, key) => (node as Record<string, unknown>)[key], spec);
+  return resolve(target as T);
+}
+
+function jsonSchemaOf(bodyOrResponse: unknown): Schema {
+  const { content } = resolve(bodyOrResponse as { content: Record<string, { schema: Schema }> });
+  return content["application/json"]!.schema;
+}
+
+function propertiesOf(schema: Schema): Record<string, Schema> {
+  const { properties, allOf = [] } = resolve(schema);
+  return Object.assign({}, properties, ...allOf.map(propertiesOf));
+}
+
+function isNullable(schema: Schema | undefined): boolean {
+  if (schema === undefined) {
+    return false;
+  }
+  const { nullable, enum: values, oneOf = [], anyOf = [] } = resolve(schema);
+  return (
+    nullable === true || values?.includes(null) === true || [...oneOf, ...anyOf].some(isNullable)
+  );
+}
+
+/** The properties of the first object inside the schema that has at least two of the fields, or the only one. */
+function findObjectLike(
+  schema: Schema,
+  fields: string[],
+  visited = new Set<Schema>(),
+): Record<string, Schema> | undefined {
+  const resolved = resolve(schema);
+  if (visited.has(resolved)) {
+    return undefined;
+  }
+  visited.add(resolved);
+  const properties = propertiesOf(resolved);
+  if (fields.filter((field) => field in properties).length >= Math.min(2, fields.length)) {
+    return properties;
+  }
+  const { items, oneOf = [], anyOf = [] } = resolved;
+  for (const child of [
+    ...Object.values(properties),
+    ...(items ? [items] : []),
+    ...oneOf,
+    ...anyOf,
+  ]) {
+    const found = findObjectLike(child, fields, visited);
+    if (found) {
+      return found;
+    }
+  }
+  return undefined;
+}
 
 /** Answers 200 with the validated body, or with the details that the API would send. */
 function createValidatedApp() {
@@ -85,6 +159,22 @@ describe("RequestValidation", () => {
     );
   });
 
+  it("accepts null in an update for every field that is returned as null", () => {
+    const refused = Object.entries(spec.paths).flatMap(([path, { patch }]) => {
+      if (!patch) {
+        return [];
+      }
+      const sent = propertiesOf(jsonSchemaOf(patch.requestBody));
+      const returned = findObjectLike(jsonSchemaOf(patch.responses["200"]), Object.keys(sent));
+      assert.isDefined(returned, `${path} returns no object like the one it updates`);
+      return Object.keys(sent)
+        .filter((field) => isNullable(returned?.[field]) && !isNullable(sent[field]))
+        .map((field) => `${path} ${field}`);
+    });
+
+    assert.deepEqual(refused, []);
+  });
+
   it("lets through routes, methods, query parameters and body fields that are not in the spec", async () => {
     await request(app).get("/api/v2/not-a-route").expect(200);
     await request(app).head("/api/v2/device-zones").expect(200);
@@ -151,7 +241,7 @@ describe("RequestValidation", () => {
       ...details,
     ]);
     await assertRejected("patch", "/sensors/1", fields, details);
-    await assertRejected("patch", "/sensors/1", { lowCalibrationPoint: null }, [
+    await assertRejected("patch", "/sensors/1", { lowCalibrationPoint: "low" }, [
       "lowCalibrationPoint must be a number",
     ]);
   });
