@@ -57,6 +57,23 @@ describe("SensorCondition", () => {
     });
   });
 
+  it("saves numbers typed with extra zeros as numbers", async () => {
+    const form = renderForm();
+    setNumber("Target value", "21.50");
+    setNumber("Hold time", "05");
+
+    await form.expectSaved(
+      {
+        sensorId: 1,
+        readingType: "temperature",
+        operator: "less",
+        comparisonValue: 21.5,
+        comparisonLookback: 5,
+      },
+      () => form.saveWithEnter("Hold time"),
+    );
+  });
+
   it("only takes whole minutes as the hold time", async () => {
     const { user } = renderForm();
     const holdTime = screen.getByLabelText(/^Hold time/);
