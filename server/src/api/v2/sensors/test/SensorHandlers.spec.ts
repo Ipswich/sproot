@@ -377,6 +377,22 @@ describe("SensorHandlers.ts tests", () => {
       });
     });
 
+    it("should clear a calibration point when null is sent", async () => {
+      sinon.stub(sensorList, "sensorData").value({
+        1: { ...existingZonedSensor(), lowCalibrationPoint: 10, highCalibrationPoint: 90 },
+      });
+
+      const response = await updateAsync(
+        updateRequest({ lowCalibrationPoint: null }),
+        mockResponse,
+      );
+
+      assert.equal(response.statusCode, 200);
+      const saved = sensorList.updateSensorAsync.firstCall.args[0];
+      assert.isNull(saved.lowCalibrationPoint);
+      assert.equal(saved.highCalibrationPoint, 90);
+    });
+
     const existingZonedSensor = (): ISensorBase => ({
       ...NO_READINGS,
       id: 1,
