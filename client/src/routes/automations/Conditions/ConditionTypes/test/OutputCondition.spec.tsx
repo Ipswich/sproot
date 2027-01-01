@@ -66,6 +66,25 @@ describe("OutputCondition", () => {
     });
   });
 
+  it("saves numbers typed with extra zeros as numbers", async () => {
+    const form = renderForm();
+    await chooseOption(form.user, "Output", "Pump");
+    await form.user.click(screen.getByRole("radio", { name: "Power" }));
+    setNumber("Target value", "7.50");
+    setNumber("Hold time", "05");
+
+    await form.expectSaved(
+      {
+        outputId: 4,
+        operator: "less",
+        comparisonValue: 7.5,
+        comparisonLookback: 5,
+        metric: "watts",
+      },
+      () => form.saveWithEnter("Hold time"),
+    );
+  });
+
   it("compares the level again for an output without a meter", async () => {
     const form = renderForm();
     expect(screen.queryByRole("radio", { name: "Power" })).toBeNull();

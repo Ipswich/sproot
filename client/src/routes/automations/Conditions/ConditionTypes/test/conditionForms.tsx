@@ -43,10 +43,13 @@ export function renderConditionForm(
     user,
     closeForm,
     save,
+    /** Saves without leaving the field first, so a number keeps the extra zeros that were typed. */
+    saveWithEnter: (label: string) =>
+      user.type(screen.getByRole("textbox", { name: label }), "{Enter}"),
     changes: api.changes,
     /** Saves the form and checks that it sent this condition, then closed. */
-    async expectSaved(condition: Record<string, unknown>) {
-      await save();
+    async expectSaved(condition: Record<string, unknown>, submit = save) {
+      await submit();
       await waitFor(() => expect(closeForm).toHaveBeenCalledTimes(1));
       expect(api.changes()).toEqual([
         { method: "POST", path, body: { groupType: "allOf", ...condition } },

@@ -33,8 +33,9 @@ interface OutputConditionValues {
   metric: OutputConditionMetric;
   operator: ConditionOperator;
   level: number;
-  watts: number;
-  comparisonLookback: number;
+  /** A string while the typed number has extra zeros, such as "05" or "21.50". */
+  watts: number | string;
+  comparisonLookback: number | string;
 }
 
 const METRIC_OPTIONS: { value: OutputConditionMetric; label: string }[] = [
@@ -55,8 +56,8 @@ export default function OutputCondition({
         automationId,
         groupType,
         values.operator,
-        values.metric === "watts" ? values.watts : values.level,
-        values.comparisonLookback || null,
+        values.metric === "watts" ? Number(values.watts) : values.level,
+        Number(values.comparisonLookback) || null,
         Number(values.outputId),
         values.metric,
       ),
@@ -71,7 +72,9 @@ export default function OutputCondition({
       watts: 5,
       comparisonLookback: 0,
     },
-    validate: { comparisonLookback: holdTimeError },
+    validate: {
+      comparisonLookback: (minutes) => holdTimeError(Number(minutes)),
+    },
   });
 
   const power =

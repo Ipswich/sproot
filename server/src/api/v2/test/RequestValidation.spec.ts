@@ -16,15 +16,22 @@ type Method = (typeof METHODS)[number];
 
 type Schema = {
   $ref?: string;
+  type?: string;
   nullable?: boolean;
   enum?: unknown[];
+  pattern?: string;
   properties?: Record<string, Schema>;
   items?: Schema;
   allOf?: Schema[];
   oneOf?: Schema[];
   anyOf?: Schema[];
 };
-type Operation = { requestBody?: unknown; responses: Record<string, unknown> };
+type Parameter = { name: string; in: string; allowReserved?: boolean; schema: Schema };
+type Operation = {
+  parameters?: Parameter[];
+  requestBody?: unknown;
+  responses: Record<string, unknown>;
+};
 
 const spec = loadYaml(readFileSync(API_SPEC, "utf8")) as {
   paths: Record<string, Partial<Record<Method, Operation>>>;
@@ -731,6 +738,32 @@ describe("RequestValidation", () => {
       const response = await request(app).get(`/api/v2${path}`);
       assert.equal(response.status, 200, `${path}: ${JSON.stringify(response.body)}`);
     }
+  });
+
+  it("accepts a space sent as a plus sign, as browsers encode it", async () => {
+    const timeRange =
+      "timeRange.start=2026-12-29T23%3A00%3A00.000Z&timeRange.end=2026-12-30T23%3A00%3A00.000Z";
+    for (const path of ["/sensors/1/data", "/outputs/1/data"]) {
+      await request(app).get(`/api/v2${path}?${timeRange}&downsample=30+minutes`).expect(200);
+    }
+  });
+
+  it("lets every free text query parameter hold reserved characters", () => {
+    const freeText = Object.entries(spec.paths).flatMap(([path, operations]) =>
+      METHODS.flatMap((method) => operations[method]?.parameters ?? [])
+        .map(resolve)
+        .filter(({ in: location, schema }) => {
+          const { type, enum: values, pattern } = resolve(schema);
+          return location === "query" && type === "string" && !values && !pattern;
+        })
+        .map(({ name, allowReserved }) => ({ parameter: `${path} ${name}`, allowReserved })),
+    );
+
+    assert.isNotEmpty(freeText);
+    assert.deepEqual(
+      freeText.filter(({ allowReserved }) => !allowReserved),
+      [],
+    );
   });
 
   it("reports a body that is not an object", () =>

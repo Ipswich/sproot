@@ -20,8 +20,9 @@ interface SensorConditionValues {
   sensorId: string;
   readingType: ReadingType;
   operator: ConditionOperator;
-  comparisonValue: number;
-  comparisonLookback: number;
+  /** A string while the typed number has extra zeros, such as "05" or "21.50". */
+  comparisonValue: number | string;
+  comparisonLookback: number | string;
 }
 
 const readingTypesOf = (sensor: SensorOption) =>
@@ -44,9 +45,9 @@ export default function SensorCondition({
         groupType,
         values.operator,
         isFahrenheitReading(values.readingType)
-          ? (convertFahrenheitToCelsius(values.comparisonValue) ?? 0)
-          : values.comparisonValue,
-        values.comparisonLookback || null,
+          ? (convertFahrenheitToCelsius(Number(values.comparisonValue)) ?? 0)
+          : Number(values.comparisonValue),
+        Number(values.comparisonLookback) || null,
         Number(values.sensorId),
         values.readingType,
       ),
@@ -60,7 +61,9 @@ export default function SensorCondition({
       comparisonValue: 0,
       comparisonLookback: 0,
     },
-    validate: { comparisonLookback: holdTimeError },
+    validate: {
+      comparisonLookback: (minutes) => holdTimeError(Number(minutes)),
+    },
   });
 
   const findSensor = (id: string) =>
