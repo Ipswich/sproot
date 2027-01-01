@@ -825,7 +825,9 @@ components:
       type: object
       properties:
         name:
+          description: "Null keeps the saved name."
           type: string
+          nullable: true
           maxLength: 64
           example: "Grow Light"
         model:

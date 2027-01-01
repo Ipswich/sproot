@@ -553,9 +553,9 @@ export type OutputCreate = {
 
 export type OutputUpdate = {
     /**
-     * @maxLength 64
+     * Null keeps the saved name.
      */
-    name?: string;
+    name?: string | null;
     model?: OutputModel;
     /**
      * The host's id. An ESP32 model requires one, and it is cleared for any other model.
@@ -2211,15 +2211,13 @@ export type SensorUpdate = {
     color?: string;
     deviceZoneId?: DeviceZoneIdInput;
     /**
-     * @minimum -99999.9999999
-     * @maximum 99999.9999999
+     * The lowest raw reading, used to scale the others. Null clears it.
      */
-    lowCalibrationPoint?: number;
+    lowCalibrationPoint?: number | null;
     /**
-     * @minimum -99999.9999999
-     * @maximum 99999.9999999
+     * The highest raw reading, used to scale the others. Null clears it.
      */
-    highCalibrationPoint?: number;
+    highCalibrationPoint?: number | null;
 };
 
 export type SensorDataQueryResponse = {

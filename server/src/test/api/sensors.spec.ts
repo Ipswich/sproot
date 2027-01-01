@@ -180,6 +180,20 @@ describe("API Tests", function () {
             assert.equal(sensor.highCalibrationPoint, 23000);
           });
 
+          it("should clear calibration points, and accept the sensor as it is returned", async () => {
+            const sensorPath = `/api/v2/sensors/${createdSensorId}`;
+            await request(server)
+              .patch(sensorPath)
+              .send({ lowCalibrationPoint: null, highCalibrationPoint: null })
+              .expect(200);
+
+            const response = await request(server).get(sensorPath).expect(200);
+            const [sensor] = response.body["content"].data;
+            assert.isNull(sensor.lowCalibrationPoint);
+            assert.isNull(sensor.highCalibrationPoint);
+            await request(server).patch(sensorPath).send(sensor).expect(200);
+          });
+
           describe("host and pin", () => {
             let subcontrollerId: number;
             let sensorId: number;

@@ -399,6 +399,15 @@ describe("OutputHandlers.ts tests", () => {
       assert.strictEqual(outputList.updateOutputAsync.firstCall.args[0].deviceZoneId, 3);
     });
 
+    it("should keep the name when null is sent", async () => {
+      sinon.stub(outputList, "outputData").value({ 1: existingOutput() });
+
+      const response = await updateAsync(updateRequest({ name: null }), mockResponse);
+
+      assert.equal(response.statusCode, 200);
+      assert.equal(outputList.updateOutputAsync.firstCall.args[0].name, existingOutput().name);
+    });
+
     const existingHostedOutput = () =>
       existingOutput({ model: Models.ESP32_PCA9685, subcontrollerId: 7, pin: "2" });
 
