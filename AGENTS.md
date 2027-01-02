@@ -48,6 +48,8 @@ Run these from the repository root.
 
 Integration tests need `postgresql-client` on the host and a running Postgres: `sudo docker compose -f docker-compose.yaml.development up -d postgres`. No sensors or other hardware are needed to run the server or any test.
 
+Pull requests do not build the server and camera images or start the containers together. The "Build Test" workflow does, after a merge to `main`. For a change to a Dockerfile, the production compose file or production dependencies, run it on the pushed branch first: `gh workflow run "Build Test" --ref <branch>`.
+
 Don't use `any`, in tests either. Prefix intentionally unused names with `_`.
 
 ## Branches and pull requests
