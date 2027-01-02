@@ -10,12 +10,9 @@ import {
 import { ISprootDB } from "../../../../database/ISprootDB";
 import { Subcontroller } from "../../../../subcontrollers/Subcontroller";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
-import {
-  isNewerFirmwareVersion,
-  parseFirmwareManifest,
-  parseFirmwareVersion,
-} from "@sproot/common/esp32/FirmwareUpdate";
-import { ConnectionStatus } from "@sproot/common/esp32/ConnectionStatus";
+import { isNewerFirmwareVersion, parseFirmwareVersion } from "@sproot/common/esp32/FirmwareUpdate";
+import { parseFirmwareManifest } from "../../../../esp32/FirmwareUpdate";
+import { ConnectionStatus } from "../../../../esp32/ConnectionStatus";
 import { ESP32ConnectionRegistry } from "../../../../esp32/ESP32ConnectionRegistry";
 import { ESP32RequestError } from "../../../../esp32/ESP32Connection";
 import { success } from "../../ResponseHelpers";

@@ -4,7 +4,7 @@ import type { IOutputsRepository } from "../../../database/repositories/outputs/
 import type { IOutputActionsRepository } from "../../../database/repositories/automations/actions/IOutputActionsRepository";
 import type { ISubcontrollersRepository } from "../../../database/repositories/subcontrollers/ISubcontrollersRepository";
 import { Subcontroller } from "../../../subcontrollers/Subcontroller";
-import { DeviceDataQueryRow } from "@sproot/common/api/v2/QueryTypes";
+import { DeviceDataQueryRow } from "../../../history/QueryTypes";
 import { EventEmitter } from "events";
 import { Pca9685Driver } from "pca9685";
 import { Client } from "tplink-smarthome-api";
@@ -22,7 +22,7 @@ import { TPLinkSmartPlugs } from "../../TPLinkSmartPlugs";
 import { IEventBus } from "../../../eventbus/IEventBus";
 import { MemoryEventBus } from "../../../eventbus/MemoryEventBus";
 import { OutputCondition } from "../../../automation/conditions/OutputCondition";
-import { IAutomationEventPayload } from "@sproot/common/automation/IAutomationEventPayload";
+import { IAutomationEventPayload } from "../../../automation/IAutomationEventPayload";
 import { AutomationsEvaluatedEvent } from "../../../eventbus/events/automations/AutomationsEvaluatedEvent";
 
 const createMockOutputsRepo = (): IOutputsRepository => ({

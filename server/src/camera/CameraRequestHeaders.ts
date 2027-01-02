@@ -1,4 +1,4 @@
-import { generateInterserviceAuthenticationToken } from "@sproot/common/utility/InterserviceAuthentication";
+import { generateInterserviceAuthenticationToken } from "./InterserviceAuthentication";
 
 /**
  * Headers for every request to a camera. Sproot's camera service checks the token only when told to, and other

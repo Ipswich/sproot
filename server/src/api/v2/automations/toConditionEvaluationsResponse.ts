@@ -6,8 +6,8 @@ import {
 import {
   IConditionEvaluation,
   IConditionEvaluations,
-} from "@sproot/common/automation/IAutomationEventPayload";
-import { IConditionProperties } from "@sproot/common/automation/IConditionProperties";
+} from "../../../automation/IAutomationEventPayload";
+import { IConditionProperties } from "../../../automation/conditions/IConditionProperties";
 
 function toEvaluatedConditionResponse(condition: IConditionProperties): EvaluatedCondition {
   switch (condition.kind) {

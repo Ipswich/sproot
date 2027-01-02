@@ -1,6 +1,6 @@
 import fs from "fs";
 import winston from "winston";
-import { createDateStamp, createTimeStampSuffix } from "@sproot/common/utility/Files";
+import { createDateStamp, createTimeStampSuffix } from "../utils/Files";
 import { CameraConfiguration } from "./CameraConfiguration";
 import {
   evaluateTimeWindow,

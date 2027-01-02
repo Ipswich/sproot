@@ -7,7 +7,7 @@ import {
   Text,
 } from "@mantine/core";
 import type { GetInputPropsReturnType } from "@mantine/form";
-import { DefaultColors } from "@sproot/common/utility/Constants";
+import { DefaultColors } from "../../../utils/defaultColors";
 import type { UseMutationResult } from "@tanstack/react-query";
 import type { FormEventHandler, ReactNode } from "react";
 import ConfirmDeleteButton from "../../../components/ConfirmDeleteButton";

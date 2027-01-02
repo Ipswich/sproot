@@ -3,8 +3,8 @@ import {
   ConditionGroupType,
   ConditionOperator,
   OutputConditionMetric,
-} from "@sproot/common/automation/ConditionTypes";
-import { IOutputCondition } from "@sproot/common/automation/IOutputCondition";
+} from "../../../../automation/conditions/ConditionTypes";
+import { IOutputCondition } from "../../../../automation/conditions/IOutputCondition";
 import { IBaseConditionsRepository } from "./IBaseConditionsRepository";
 
 export interface IOutputConditionsRepository extends IBaseConditionsRepository<OutputConditionConfiguration> {

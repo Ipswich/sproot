@@ -1,9 +1,6 @@
-import { AutomationOperator } from "@sproot/common/automation/IAutomation";
-import { IConditionProperties } from "@sproot/common/automation/IConditionProperties";
-import {
-  IConditionEvaluation,
-  IConditionEvaluations,
-} from "@sproot/common/automation/IAutomationEventPayload";
+import { AutomationOperator } from "../IAutomation";
+import { IConditionProperties } from "./IConditionProperties";
+import { IConditionEvaluation, IConditionEvaluations } from "../IAutomationEventPayload";
 import { IConditionsRepository } from "../../database/repositories/automations/conditions/IConditionsRepository";
 import { OutputList } from "../../outputs/list/OutputList";
 import { SensorList } from "../../sensors/list/SensorList";

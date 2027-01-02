@@ -1,11 +1,11 @@
 import { assert } from "chai";
 import sinon from "sinon";
 import winston from "winston";
-import { IAutomationEventPayload } from "@sproot/common/automation/IAutomationEventPayload";
+import { IAutomationEventPayload } from "../../IAutomationEventPayload";
 import { NotificationAction } from "../NotificationAction";
 import { NotificationEpisode } from "../../../notifications/NotificationEpisode";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
-import { NOTIFICATION_STARTUP_GRACE_MS } from "@sproot/common/utility/Constants";
+import { NOTIFICATION_STARTUP_GRACE_MS } from "../../../utils/Constants";
 import type { ISprootDB, ISprootTransaction } from "../../../database/ISprootDB";
 import { MemoryEventBus } from "../../../eventbus/MemoryEventBus";
 import { AutomationsEvaluatedEvent } from "../../../eventbus/events/automations/AutomationsEvaluatedEvent";

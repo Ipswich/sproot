@@ -4,7 +4,7 @@ import os from "os";
 import path from "path";
 import { buffer } from "stream/consumers";
 import winston from "winston";
-import * as Constants from "@sproot/common/utility/Constants";
+import * as Constants from "../../utils/Constants";
 import { getCameraTimelapseDayDirectory, getCameraVideoDirectory } from "../CameraPaths";
 import TimelapseStorage from "../TimelapseStorage";
 import TimelapseVideos from "../TimelapseVideos";

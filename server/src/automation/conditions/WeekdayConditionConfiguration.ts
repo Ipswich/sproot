@@ -1,4 +1,4 @@
-import { ConditionGroupType } from "@sproot/common/automation/ConditionTypes";
+import { ConditionGroupType } from "./ConditionTypes";
 
 export type WeekdayConditionConfiguration = {
   id: number;

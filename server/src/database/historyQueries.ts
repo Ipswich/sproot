@@ -5,7 +5,7 @@ import {
   MAX_LIMIT,
   OutputDataQueryResponse,
   SensorDataQueryResponse,
-} from "@sproot/common/api/v2/QueryTypes";
+} from "../history/QueryTypes";
 import type { Knex } from "knex";
 
 /** Names of the columns that differ between the history queries of sensors and outputs. */

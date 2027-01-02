@@ -1,7 +1,7 @@
 import makeMdns from "multicast-dns";
 import winston from "winston";
 
-import { MDNS_SERVICE_TYPE } from "@sproot/common/utility/Constants";
+import { MDNS_SERVICE_TYPE } from "../utils/Constants";
 import { MdnsDevice, MdnsDeviceEntry, MdnsDeviceTable } from "./MdnsDeviceTable";
 
 export const MDNS_REFRESH_INTERVAL_MS = 60000;

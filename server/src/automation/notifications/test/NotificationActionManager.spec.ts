@@ -1,4 +1,4 @@
-import { IAutomationEventPayload } from "@sproot/common/automation/IAutomationEventPayload";
+import { IAutomationEventPayload } from "../../IAutomationEventPayload";
 import { NotificationActionManager } from "../NotificationActionManager";
 import { assert } from "chai";
 import sinon from "sinon";

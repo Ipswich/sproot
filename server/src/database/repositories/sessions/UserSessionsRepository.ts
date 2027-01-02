@@ -1,4 +1,4 @@
-import { IUser } from "@sproot/common/authentication/IUser";
+import { IUser } from "../../../authentication/IUser";
 import { UserSession } from "../../../authentication/UserSession";
 import { Knex } from "knex";
 import { BaseKnexRepository } from "../utils/BaseKnexRepository";

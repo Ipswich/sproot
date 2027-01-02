@@ -2,9 +2,9 @@ import {
   ConditionGroupType,
   ConditionOperator,
   OutputConditionMetric,
-} from "@sproot/common/automation/ConditionTypes";
+} from "../../../../automation/conditions/ConditionTypes";
 import { MISSING_READING_MILLISECONDS } from "@sproot/common/sensors/MissingReading";
-import { IOutputCondition } from "@sproot/common/automation/IOutputCondition";
+import { IOutputCondition } from "../../../../automation/conditions/IOutputCondition";
 import type { IOutputConditionsRepository } from "./IOutputConditionsRepository";
 import { OutputConditionConfiguration } from "../../../../automation/conditions/OutputConditionConfiguration";
 import { Knex } from "knex";

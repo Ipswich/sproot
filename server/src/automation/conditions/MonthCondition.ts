@@ -1,6 +1,6 @@
-import { IMonthCondition } from "@sproot/common/automation/IMonthCondition";
+import { IMonthCondition } from "./IMonthCondition";
 import { evaluateMonth } from "./ConditionUtils";
-import { ConditionGroupType } from "@sproot/common/automation/ConditionTypes";
+import { ConditionGroupType } from "./ConditionTypes";
 
 export class MonthCondition implements IMonthCondition {
   id: number;

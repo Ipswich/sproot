@@ -3,7 +3,7 @@ import {
   IAutomationEventPayload,
   IConditionEvaluation,
   IConditionEvaluations,
-} from "@sproot/common/automation/IAutomationEventPayload";
+} from "../../IAutomationEventPayload";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import {
   classifyEvaluation,

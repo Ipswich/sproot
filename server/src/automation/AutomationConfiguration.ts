@@ -1,4 +1,4 @@
-import { AutomationOperator } from "@sproot/common/automation/IAutomation";
+import { AutomationOperator } from "./IAutomation";
 
 export type AutomationConfiguration = {
   id: number;

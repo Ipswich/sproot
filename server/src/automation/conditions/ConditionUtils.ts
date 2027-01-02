@@ -1,9 +1,6 @@
-import { ConditionOperator } from "@sproot/common/automation/ConditionTypes";
-import {
-  ITimeCondition,
-  TimeConditionPhaseAnchorType,
-} from "@sproot/common/automation/ITimeCondition";
-import { isBetweenMonthDate } from "@sproot/common/utility/TimeMethods";
+import { ConditionOperator } from "./ConditionTypes";
+import { ITimeCondition, TimeConditionPhaseAnchorType } from "./ITimeCondition";
+import { isBetweenMonthDate } from "./isBetweenMonthDate";
 import { TimeExpressionResolver } from "./TimeExpressionResolver";
 
 const MINUTE_IN_MS = 60 * 1000;

@@ -1,5 +1,5 @@
 import { AutomationOperator } from "./IAutomation";
-import { IConditionProperties } from "./IConditionProperties";
+import { IConditionProperties } from "./conditions/IConditionProperties";
 
 /** One condition's result in an automation evaluation. */
 export interface IConditionEvaluation {

@@ -1,4 +1,4 @@
-import { meetsMinimumSeverity } from "@sproot/common/notifications/NotificationSeverity";
+import { meetsMinimumSeverity } from "./NotificationSeverity";
 import { NotificationDestination } from "./NotificationDestination";
 import type { ISprootTransaction } from "../database/ISprootDB";
 import {

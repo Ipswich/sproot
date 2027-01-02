@@ -5,7 +5,7 @@ import * as sinon from "sinon";
 import { OutputCache } from "../OutputCache";
 import { IOutputsRepository } from "../../../database/repositories/outputs/IOutputsRepository";
 import winston from "winston";
-import { DeviceDataQueryRow } from "@sproot/common/api/v2/QueryTypes";
+import { DeviceDataQueryRow } from "../../../history/QueryTypes";
 
 const mockOutputsRepo: IOutputsRepository = {
   getAllAsync: async () => [],

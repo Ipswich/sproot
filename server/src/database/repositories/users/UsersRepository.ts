@@ -4,7 +4,7 @@ import {
   type NewUser,
   type UserChanges,
 } from "./IUsersRepository";
-import { IUser } from "@sproot/common/authentication/IUser";
+import { IUser } from "../../../authentication/IUser";
 import { UserWithHash } from "../../../authentication/UserWithHash";
 import { Knex } from "knex";
 import { BaseKnexRepository } from "../utils/BaseKnexRepository";

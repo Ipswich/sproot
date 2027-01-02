@@ -9,7 +9,7 @@ import { CameraConfiguration } from "./CameraConfiguration";
 import { TimeExpressionResolver } from "../automation/conditions/TimeExpressionResolver";
 import TimelapseStorage from "./TimelapseStorage";
 import TimelapseVideos, { TimelapseVideoResult } from "./TimelapseVideos";
-import { TimelapseDay } from "@sproot/common/camera/TimelapseDay";
+import { TimelapseDay } from "./TimelapseDay";
 import { getCameraImageDirectory, getCameraLatestImagePath } from "./CameraPaths";
 import { recordCameraImageCapture } from "../telemetry/Metrics";
 

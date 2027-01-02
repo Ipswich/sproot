@@ -2,7 +2,7 @@ import type { SensorCurve } from "@sproot/common/automation/OutputCurve";
 import type { Sensor } from "@sproot/common/api/v2/Schemas";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { convertFahrenheitToCelsius } from "@sproot/common/utility/DisplayFormats";
+import { convertFahrenheitToCelsius } from "../../../../utils/displayFormats";
 import * as conditionOptions from "../../Conditions/conditionOptions";
 import {
   defaultLevel,

@@ -1,4 +1,4 @@
-import { ReadingType } from "../sensors/ReadingType";
+import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import { ConditionOperator, OutputConditionMetric } from "./ConditionTypes";
 import { TimeConditionPhaseAnchorType } from "./ITimeCondition";
 

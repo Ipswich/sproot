@@ -1,7 +1,7 @@
 import type { IOutputsRepository } from "../../database/repositories/outputs/IOutputsRepository";
 import type { IOutputActionsRepository } from "../../database/repositories/automations/actions/IOutputActionsRepository";
 import type { ISubcontrollersRepository } from "../../database/repositories/subcontrollers/ISubcontrollersRepository";
-import { DeviceDataQueryRow } from "@sproot/common/api/v2/QueryTypes";
+import { DeviceDataQueryRow } from "../../history/QueryTypes";
 import { ESP32_PCA9685, ESP32_PCA9685Output } from "../ESP32_PCA9685";
 import { OutputConfiguration } from "../OutputConfiguration";
 import { OutputBase } from "../base/OutputBase";

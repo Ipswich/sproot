@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { IUser } from "@sproot/common/authentication/IUser";
+import { IUser } from "./IUser";
 import winston from "winston";
 import type {
   ActiveSession,

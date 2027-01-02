@@ -10,8 +10,8 @@ import {
   updateESP32FirmwareOTAAsync,
 } from "../handlers/ESP32Handlers";
 import { Subcontroller } from "../../../../subcontrollers/Subcontroller";
-import { ConnectionStatus } from "@sproot/common/esp32/ConnectionStatus";
-import { FirmwareUpdateStatus } from "@sproot/common/esp32/FirmwareUpdate";
+import { ConnectionStatus } from "../../../../esp32/ConnectionStatus";
+import { FirmwareUpdateStatus } from "../../../../esp32/FirmwareUpdate";
 import { ESP32ConnectionRegistry } from "../../../../esp32/ESP32ConnectionRegistry";
 import { ESP32RequestError } from "../../../../esp32/ESP32Connection";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";

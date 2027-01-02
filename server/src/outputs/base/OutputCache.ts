@@ -1,6 +1,6 @@
 import type { IOutputsRepository } from "../../database/repositories/outputs/IOutputsRepository";
 import { OutputModeState } from "../OutputModeState";
-import { QueueCache } from "@sproot/common/utility/QueueCache";
+import { QueueCache } from "../../utils/QueueCache";
 import winston from "winston";
 
 export class OutputCache {

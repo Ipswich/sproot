@@ -7,8 +7,10 @@ import { AutomationService } from "../../../../automation/AutomationService";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
 import { toOutputActionResponse } from "../toOutputActionResponse";
 import { curveEvents, parseOutputCurve } from "@sproot/common/automation/OutputCurve";
-import { OutputRange, parseOutputRange } from "@sproot/common/automation/OutputRange";
-import { OutputVariation, parseOutputVariation } from "@sproot/common/automation/OutputVariation";
+import { OutputRange } from "@sproot/common/automation/OutputRange";
+import { parseOutputRange } from "../../../../automation/outputs/parseOutputRange";
+import { OutputVariation } from "@sproot/common/automation/OutputVariation";
+import { parseOutputVariation } from "../../../../automation/outputs/parseOutputVariation";
 import {
   OutputAction,
   OutputActionCreate,

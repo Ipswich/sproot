@@ -1,7 +1,5 @@
-import {
-  convertCelsiusToFahrenheit,
-  formatDateForDisplay,
-} from "@sproot/common/utility/DisplayFormats";
+import { convertCelsiusToFahrenheit } from "@sproot/common/utility/DisplayFormats";
+import { formatDateForDisplay } from "../utils/displayFormats";
 import { Units } from "@sproot/common/sensors/ReadingType";
 import { getDownsampleMinutes } from "./queryTypes";
 

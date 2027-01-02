@@ -1,4 +1,4 @@
-import { IUser } from "@sproot/common/authentication/IUser";
+import { IUser } from "./IUser";
 import type { UserRole } from "@sproot/common/authentication/UserRole";
 import { UserWithHash } from "./UserWithHash";
 import type { ISprootDB, ISprootTransaction } from "../database/ISprootDB";

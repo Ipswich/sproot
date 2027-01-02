@@ -1,4 +1,4 @@
-import { SensorDataQueryRequest, SensorDataQueryResponse } from "@sproot/common/api/v2/QueryTypes";
+import { SensorDataQueryRequest, SensorDataQueryResponse } from "../../../../history/QueryTypes";
 import { createDataQueryHandler } from "../../shared/DataQueryHandler";
 
 export const sensorDataQueryHandlerAsync = createDataQueryHandler<
