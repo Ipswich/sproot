@@ -85,13 +85,13 @@ describe("SystemRepository", () => {
       assert.equal(raw.callCount, AGGREGATE_TABLES.length * 2);
       assert.deepEqual(raw.firstCall.args[1], [
         "sensor_data_5m",
-        new Date(2026, 11, 1, 0, 0, 0),
+        new Date("2026-12-01T00:00:00Z"),
         new Date(2026, 11, 12, 12, 0, 0),
       ]);
       assert.deepEqual(raw.secondCall.args[1], [
         "sensor_data_5m",
         new Date(2026, 10, 20, 8, 0, 0),
-        new Date(2026, 11, 1, 0, 0, 0),
+        new Date("2026-12-01T00:00:00Z"),
       ]);
       assert.deepEqual(
         raw.getCalls().map((call) => call.args[1][0]),
@@ -103,6 +103,37 @@ describe("SystemRepository", () => {
         ),
       );
       assert.isTrue(logger.error.notCalled);
+    });
+
+    it("splits its windows at midnight UTC, whatever the server's time zone", async () => {
+      const originalTimeZone = process.env["TZ"];
+      process.env["TZ"] = "America/Los_Angeles";
+      try {
+        const oldest = new Date("2026-10-20T08:00:00Z");
+        const raw = sinon.stub().resolves();
+        const repository = new SystemRepository(createConnection(oldest, raw));
+
+        await repository.refreshAllAggregateTablesAsync(
+          createLogger() as unknown as winston.Logger,
+        );
+
+        const windows = raw
+          .getCalls()
+          .map((call) => call.args[1])
+          .filter(([table]) => table === "sensor_data_1d")
+          .map(([, windowStart, windowEnd]) => [windowStart, windowEnd]);
+        assert.deepEqual(windows, [
+          [new Date("2026-12-01T00:00:00Z"), new Date()],
+          [new Date("2026-11-01T00:00:00Z"), new Date("2026-12-01T00:00:00Z")],
+          [oldest, new Date("2026-11-01T00:00:00Z")],
+        ]);
+      } finally {
+        if (originalTimeZone === undefined) {
+          delete process.env["TZ"];
+        } else {
+          process.env["TZ"] = originalTimeZone;
+        }
+      }
     });
 
     it("retries a window while a concurrent refresh holds the lock", async () => {
