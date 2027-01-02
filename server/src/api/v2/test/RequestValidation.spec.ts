@@ -323,12 +323,37 @@ describe("RequestValidation", () => {
 
   it("accepts a device zone as a number, as text or as none, and refuses other ids", async () => {
     for (const path of ["sensors", "outputs"]) {
-      for (const deviceZoneId of [2, "2", null, ""]) {
+      for (const deviceZoneId of [2, "2", "007", null, ""]) {
         await request(app).patch(`/api/v2/${path}/1`).send({ deviceZoneId }).expect(200);
       }
       for (const deviceZoneId of [0, "0", -1, 1.5, 2147483648, "zone"]) {
         await request(app).patch(`/api/v2/${path}/1`).send({ deviceZoneId }).expect(400);
       }
+    }
+  });
+
+  it("limits a device zone to the largest id the database can store, as a number and as text", async () => {
+    for (const path of ["sensors", "outputs"]) {
+      for (const id of [
+        1, 999999999, 1000000000, 1999999999, 2000000000, 2099999999, 2139999999, 2146999999,
+        2147399999, 2147479999, 2147482999, 2147483599, 2147483639, 2147483640, 2147483647,
+      ]) {
+        for (const deviceZoneId of [id, `${id}`, `000${id}`]) {
+          await request(app).patch(`/api/v2/${path}/1`).send({ deviceZoneId }).expect(200);
+        }
+      }
+      for (const id of [
+        2147483648, 2147483650, 2147483700, 2147484000, 2147490000, 2147500000, 2148000000,
+        2150000000, 2200000000, 3000000000, 9999999999, 10000000000, 99999999999,
+      ]) {
+        for (const deviceZoneId of [id, `${id}`, `000${id}`]) {
+          await request(app).patch(`/api/v2/${path}/1`).send({ deviceZoneId }).expect(400);
+        }
+      }
+      await assertRejected("patch", `/${path}/1`, { deviceZoneId: "2147483648" }, [
+        "deviceZoneId must be a whole number",
+        "deviceZoneId is not in the expected format",
+      ]);
     }
   });
 
