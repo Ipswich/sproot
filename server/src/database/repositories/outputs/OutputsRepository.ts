@@ -10,6 +10,8 @@ import {
   OutputPowerMetric,
 } from "@sproot/common/api/v2/QueryTypes";
 import type { IOutputsRepository } from "./IOutputsRepository";
+import { toDeviceZoneNotFoundError } from "../device-zones/toDeviceZoneNotFoundError";
+import { toSubcontrollerNotFoundError } from "../subcontrollers/toSubcontrollerNotFoundError";
 import { SDBOutput } from "@sproot/common/database/SDBOutput";
 import { SDBOutputState } from "@sproot/common/database/SDBOutputState";
 import { ControlMode, IOutputBase, OutputPowerValues } from "@sproot/common/outputs/IOutputBase";
@@ -42,29 +44,8 @@ export class OutputsRepository extends HistoryRepository implements IOutputsRepo
   }
 
   async addAsync(output: Omit<SDBOutput, "id">): Promise<number> {
-    return this.insertAndGetIdAsync("outputs", {
-      name: output.name,
-      model: output.model,
-      subcontroller_id: output.subcontrollerId ?? null,
-      address: output.address,
-      color: output.color,
-      pin: output.pin,
-      deviceZoneId: output.deviceZoneId ?? null,
-      isPwm: output.isPwm,
-      isInvertedPwm: output.isInvertedPwm,
-      automationTimeout: output.automationTimeout,
-      failsafeValue: output.failsafeValue,
-    });
-  }
-
-  async updateAsync(output: SDBOutput): Promise<void> {
-    if (output.parentOutputId === output.id) {
-      throw new Error("Output cannot be its own parent");
-    }
-
-    return this.connection("outputs")
-      .where("id", output.id)
-      .update({
+    try {
+      return await this.insertAndGetIdAsync("outputs", {
         name: output.name,
         model: output.model,
         subcontroller_id: output.subcontrollerId ?? null,
@@ -72,12 +53,47 @@ export class OutputsRepository extends HistoryRepository implements IOutputsRepo
         color: output.color,
         pin: output.pin,
         deviceZoneId: output.deviceZoneId ?? null,
-        parentOutputId: output.parentOutputId ?? null,
         isPwm: output.isPwm,
         isInvertedPwm: output.isInvertedPwm,
         automationTimeout: output.automationTimeout,
         failsafeValue: output.failsafeValue,
       });
+    } catch (error) {
+      throw toSubcontrollerNotFoundError(
+        toDeviceZoneNotFoundError(error, output.deviceZoneId),
+        output.subcontrollerId,
+      );
+    }
+  }
+
+  async updateAsync(output: SDBOutput): Promise<void> {
+    if (output.parentOutputId === output.id) {
+      throw new Error("Output cannot be its own parent");
+    }
+
+    try {
+      await this.connection("outputs")
+        .where("id", output.id)
+        .update({
+          name: output.name,
+          model: output.model,
+          subcontroller_id: output.subcontrollerId ?? null,
+          address: output.address,
+          color: output.color,
+          pin: output.pin,
+          deviceZoneId: output.deviceZoneId ?? null,
+          parentOutputId: output.parentOutputId ?? null,
+          isPwm: output.isPwm,
+          isInvertedPwm: output.isInvertedPwm,
+          automationTimeout: output.automationTimeout,
+          failsafeValue: output.failsafeValue,
+        });
+    } catch (error) {
+      throw toSubcontrollerNotFoundError(
+        toDeviceZoneNotFoundError(error, output.deviceZoneId),
+        output.subcontrollerId,
+      );
+    }
   }
 
   async deleteAsync(id: number): Promise<void> {

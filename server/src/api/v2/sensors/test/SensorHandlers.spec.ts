@@ -7,6 +7,8 @@ import { ISensorBase } from "@sproot/common/sensors/ISensorBase";
 import sinon from "sinon";
 import { SuccessResponse, ErrorResponse } from "@sproot/common/api/v2/Responses";
 import { Models } from "@sproot/common/sensors/Models";
+import { DeviceZoneNotFoundError } from "../../../../database/repositories/device-zones/IDeviceZonesRepository";
+import { SubcontrollerNotFoundError } from "../../../../database/repositories/subcontrollers/ISubcontrollersRepository";
 
 const DEFAULT_SETTINGS = {
   color: "#000000",
@@ -297,6 +299,52 @@ describe("SensorHandlers.ts tests", () => {
       assert.equal(error.error.url, "/api/v2/sensors");
       assert.deepEqual(error.error["details"], ["Missing required field: pin"]);
       assert.isTrue(sensorList.addSensorAsync.notCalled);
+    });
+
+    it("should return a 400 for a device zone that does not exist", async () => {
+      const mockRequest = {
+        app: { get: () => sensorList },
+        originalUrl: "/api/v2/sensors",
+        body: {
+          name: "test sensor",
+          model: Models.BME280,
+          address: "0x76",
+          color: "#000000",
+          deviceZoneId: 9,
+        },
+      } as unknown as Request;
+      sensorList.addSensorAsync.rejects(new DeviceZoneNotFoundError(9));
+
+      const error = (await addAsync(mockRequest, mockResponse)) as ErrorResponse;
+
+      assert.equal(error.statusCode, 400);
+      assert.equal(error.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
+      assert.equal(error.error.name, "Bad Request");
+      assert.equal(error.error.url, "/api/v2/sensors");
+      assert.deepEqual(error.error["details"], ["Device zone with ID 9 not found."]);
+    });
+
+    it("should return a 400 for a subcontroller that does not exist", async () => {
+      const mockRequest = {
+        app: { get: () => sensorList },
+        originalUrl: "/api/v2/sensors",
+        body: {
+          name: "test sensor",
+          model: Models.ESP32_BME280,
+          address: "0x76",
+          color: "#000000",
+          subcontrollerId: 9,
+        },
+      } as unknown as Request;
+      sensorList.addSensorAsync.rejects(new SubcontrollerNotFoundError(9));
+
+      const error = (await addAsync(mockRequest, mockResponse)) as ErrorResponse;
+
+      assert.equal(error.statusCode, 400);
+      assert.equal(error.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
+      assert.equal(error.error.name, "Bad Request");
+      assert.equal(error.error.url, "/api/v2/sensors");
+      assert.deepEqual(error.error["details"], ["Subcontroller with ID 9 not found."]);
     });
 
     it("should return a 503 if the database is unreachable", async () => {
@@ -638,6 +686,38 @@ describe("SensorHandlers.ts tests", () => {
       assert.equal(error.error.url, "/api/v2/sensors/-1");
       assert.deepEqual(error.error["details"], ["Sensor with ID -1 not found."]);
       assert.isTrue(sensorList.updateSensorAsync.notCalled);
+    });
+
+    it("should return a 400 for a device zone that does not exist", async () => {
+      sinon.stub(sensorList, "sensorData").value({ 1: existingZonedSensor() });
+      sensorList.updateSensorAsync.rejects(new DeviceZoneNotFoundError(9));
+
+      const error = (await updateAsync(
+        updateRequest({ deviceZoneId: 9 }),
+        mockResponse,
+      )) as ErrorResponse;
+
+      assert.equal(error.statusCode, 400);
+      assert.equal(error.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
+      assert.equal(error.error.name, "Bad Request");
+      assert.equal(error.error.url, "/api/v2/sensors/1");
+      assert.deepEqual(error.error["details"], ["Device zone with ID 9 not found."]);
+    });
+
+    it("should return a 400 for a subcontroller that does not exist", async () => {
+      sinon.stub(sensorList, "sensorData").value({ 1: existingZonedSensor() });
+      sensorList.updateSensorAsync.rejects(new SubcontrollerNotFoundError(9));
+
+      const error = (await updateAsync(
+        updateRequest({ model: Models.ESP32_BME280, subcontrollerId: 9 }),
+        mockResponse,
+      )) as ErrorResponse;
+
+      assert.equal(error.statusCode, 400);
+      assert.equal(error.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
+      assert.equal(error.error.name, "Bad Request");
+      assert.equal(error.error.url, "/api/v2/sensors/1");
+      assert.deepEqual(error.error["details"], ["Subcontroller with ID 9 not found."]);
     });
 
     it("should return a 503 if the database is unreachable", async () => {

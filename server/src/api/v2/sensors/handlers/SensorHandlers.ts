@@ -10,6 +10,9 @@ import { Request, Response } from "express";
 import { Models } from "@sproot/common/sensors/Models";
 import { SensorList } from "../../../../sensors/list/SensorList";
 import { toDeviceZoneId } from "../../shared/toDeviceZoneId";
+import { badRequest } from "../../ResponseHelpers";
+import { DeviceZoneNotFoundError } from "../../../../database/repositories/device-zones/IDeviceZonesRepository";
+import { SubcontrollerNotFoundError } from "../../../../database/repositories/subcontrollers/ISubcontrollersRepository";
 import { toSensorResponse } from "../toSensorResponse";
 
 const HOSTED_MODELS: string[] = [
@@ -140,6 +143,9 @@ export async function addAsync(
       ...response.locals["defaultProperties"],
     };
   } catch (error) {
+    if (error instanceof DeviceZoneNotFoundError || error instanceof SubcontrollerNotFoundError) {
+      return badRequest(request, response, [error.message]);
+    }
     addSensorResponse = {
       statusCode: 503,
       error: {
@@ -227,6 +233,9 @@ export async function updateAsync(
   try {
     await sensorList.updateSensorAsync(sensorData);
   } catch (error) {
+    if (error instanceof DeviceZoneNotFoundError || error instanceof SubcontrollerNotFoundError) {
+      return badRequest(request, response, [error.message]);
+    }
     updateSensorResponse = {
       statusCode: 503,
       error: {

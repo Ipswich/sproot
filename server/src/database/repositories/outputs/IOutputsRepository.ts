@@ -6,7 +6,15 @@ import { OutputDataQueryRequest, OutputDataQueryResponse } from "@sproot/common/
 export interface IOutputsRepository {
   getAllAsync(): Promise<SDBOutput[]>;
   getByIdAsync(id: number): Promise<SDBOutput[]>;
+  /**
+   * Throws `DeviceZoneNotFoundError` when the device zone does not exist, and `SubcontrollerNotFoundError` when the
+   * subcontroller does not.
+   */
   addAsync(output: Omit<SDBOutput, "id">): Promise<number>;
+  /**
+   * Throws `DeviceZoneNotFoundError` when the device zone does not exist, and `SubcontrollerNotFoundError` when the
+   * subcontroller does not.
+   */
   updateAsync(output: SDBOutput): Promise<void>;
   deleteAsync(id: number): Promise<void>;
   updateLastOutputStateAsync(output: {
