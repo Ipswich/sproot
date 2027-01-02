@@ -1,4 +1,17 @@
-import { OutputDataQueryRequest, SensorDataQueryRequest } from "../../../history/QueryTypes";
+import {
+  AggregateTables,
+  OutputDataQueryRequest,
+  SensorDataQueryRequest,
+} from "../../../history/QueryTypes";
+import {
+  DayBuckets,
+  getBucketsAround,
+  getEndedDays,
+  keepDaysUntil,
+  parseDayCount,
+  startOnTheHour,
+} from "../../../history/dayBuckets";
+import { dayBucket, timeBucket } from "../../historyQueries";
 import { Knex } from "knex";
 import { BaseKnexRepository } from "./BaseKnexRepository";
 
@@ -11,6 +24,16 @@ const FEATURE_NOT_SUPPORTED = "0A000";
 function isUnusableValueError(error: unknown): boolean {
   const code = String((error as { code?: unknown }).code);
   return code.startsWith(DATA_EXCEPTION_CLASS) || code === FEATURE_NOT_SUPPORTED;
+}
+
+const MINUTE_MS = 60_000;
+
+/** Where the recorded data of a device and its summaries are, with filters that leave out other devices. */
+interface DailySource {
+  history: "sensor_data" | "output_data";
+  filterHistory: Knex.QueryCallback;
+  summaries: AggregateTables;
+  filterSummaries: Knex.QueryCallback;
 }
 
 /** What the history queries of sensors and outputs share. */
@@ -63,6 +86,90 @@ export abstract class HistoryRepository extends BaseKnexRepository {
         query.whereIn("metric", readingTypes);
       }
     };
+  }
+
+  /**
+   * The days that start in the request's time range, or null when there are none. Each is counted in
+   * full, even when it ends after the range. A cursor ends the range before the day it names. Days
+   * whose summaries are not finished are left out.
+   */
+  protected async getRequestedDaysAsync(
+    request: SensorDataQueryRequest | OutputDataQueryRequest,
+    source: DailySource,
+  ): Promise<DayBuckets | null> {
+    const cursor = this.parseCursor(request.cursor);
+    const days = getEndedDays(
+      new Date(request.timeRange.start),
+      cursor ? new Date(cursor.getTime() - 1) : new Date(request.timeRange.end),
+    );
+    const unsummarized = days && (await this.#getFirstUnsummarizedTimeAsync(days, source));
+    return unsummarized ? keepDaysUntil(days, unsummarized) : days;
+  }
+
+  /**
+   * When the first data was recorded that the summaries of these days have yet to include, or null when they have it
+   * all. Data missing before the newest summary does not count, as the refresh jobs may never go back for it.
+   */
+  async #getFirstUnsummarizedTimeAsync(
+    days: DayBuckets,
+    { history, filterHistory, summaries, filterSummaries }: DailySource,
+  ): Promise<Date | null> {
+    const interval = startOnTheHour(days) ? "1h" : "5m";
+    const newest = await this.connection(summaries[interval])
+      .where(filterSummaries)
+      .where("bucket", ">=", days.starts[0]!)
+      .orderBy("bucket", "desc")
+      .first<{ bucket: Date } | undefined>("bucket");
+    const summarizedUntil = newest
+      ? new Date(newest.bucket.getTime() + (interval === "1h" ? 60 : 5) * MINUTE_MS)
+      : days.starts[0]!;
+    if (summarizedUntil >= days.end) {
+      return null;
+    }
+
+    const unsummarized = await this.connection(history)
+      .where(filterHistory)
+      .where("logTime", ">=", summarizedUntil)
+      .where("logTime", "<", days.end)
+      .orderBy("logTime", "asc")
+      .first<{ logTime: Date } | undefined>("logTime");
+    return unsummarized?.logTime ?? null;
+  }
+
+  /** Limits a query of summaries to a device and days, and to the reading types if any. */
+  protected buildDaysFilter(
+    request: SensorDataQueryRequest | OutputDataQueryRequest,
+    idColumn: "sensor_id" | "output_id",
+    { starts, end }: DayBuckets,
+    readingTypes: string[] = [],
+  ): Knex.QueryCallback {
+    return (query) => {
+      query.where(idColumn, request.id).where("bucket", ">=", starts[0]!).where("bucket", "<", end);
+      if (readingTypes.length > 0) {
+        query.whereIn("metric", readingTypes);
+      }
+    };
+  }
+
+  /** Groups recorded data by the interval: by days in the server's time zone, or by another length of time. */
+  protected getRawBucket(
+    request: SensorDataQueryRequest | OutputDataQueryRequest,
+    interval: string,
+  ): Knex.Raw {
+    const dayCount = parseDayCount(interval);
+    if (dayCount === null) {
+      return timeBucket(this.connection, interval);
+    }
+    const { start, end } = request.timeRange;
+    return dayBucket(
+      this.connection,
+      "logTime",
+      getBucketsAround(
+        new Date(start),
+        this.parseCursor(request.cursor) ?? new Date(end),
+        dayCount,
+      ),
+    );
   }
 
   /**

@@ -3,6 +3,11 @@ import { isPrecomputedInterval } from "@sproot/common/history/PrecomputedInterva
 import { hashKey, useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import {
+  getBucketEnd,
+  getBucketStart,
+  getLastCompleteBucket,
+} from "../../requests/chartBuckets";
+import {
   type ChartDataFetchFn,
   type ChartDataPaginationResult,
   fetchFanOutPaginatedChartData,
@@ -10,11 +15,10 @@ import {
 } from "../../requests/chartDataPagination";
 import {
   getChartIntervalMs,
-  getLastCompleteBucketEnd,
   scalePercentile,
 } from "../../requests/chartDataTypes";
+import { useServerTimeZone } from "../../session/useServerTimeZone";
 import {
-  getDownsampleMinutes,
   getQueryPointLimit,
   resolveSelectedDownsample,
 } from "../../requests/queryTypes";
@@ -33,9 +37,9 @@ function isAwaitingNewestBucket(
   data: MergedChartData | null | undefined,
   queryEnd: Date,
   downsample: string,
+  timeZone: string,
 ): boolean {
-  const bucketEnd =
-    queryEnd.getTime() + getDownsampleMinutes(downsample) * 60_000;
+  const bucketEnd = getBucketEnd(queryEnd, downsample, timeZone).getTime();
   if (
     !isPrecomputedInterval(downsample) ||
     Date.now() > bucketEnd + NEWEST_BUCKET_WAIT_MS
@@ -56,6 +60,8 @@ interface ChartDataOptions<TRequest, TData> {
   chartInterval: string;
   customTimeRange?: { start: Date; end: Date } | null | undefined;
   downsampleSelection: string;
+  /** Looks for new data once in each bucket of this length, when that is less often than the data has buckets. */
+  refreshEvery?: string;
   /** Ends a preset interval at the last full bucket instead of now, so that it holds only whole buckets. */
   wholeBuckets?: boolean;
   aggregate: Aggregate;
@@ -70,6 +76,19 @@ interface ChartDataOptions<TRequest, TData> {
   fetchFn: ChartDataFetchFn<TRequest & ChartQuery, TData>;
 }
 
+/** The length of a chart's time range. */
+export function getRangeMs({
+  chartInterval,
+  customTimeRange,
+}: Pick<
+  ChartDataOptions<unknown, unknown>,
+  "chartInterval" | "customTimeRange"
+>): number {
+  return customTimeRange
+    ? customTimeRange.end.getTime() - customTimeRange.start.getTime()
+    : getChartIntervalMs(chartInterval);
+}
+
 /**
  * Loads a chart's data, and loads it again as new data becomes available. The previous data stays while that happens,
  * but not after a change of settings. What was shown before keeps being loaded, so it can be shown again at once.
@@ -79,6 +98,7 @@ export function useChartData<TRequest extends ChartQuery, TData>({
   chartInterval,
   customTimeRange,
   downsampleSelection,
+  refreshEvery,
   wholeBuckets = false,
   aggregate,
   percentile,
@@ -88,21 +108,19 @@ export function useChartData<TRequest extends ChartQuery, TData>({
   enabled,
   fetchFn,
 }: ChartDataOptions<TRequest, TData>) {
-  const rangeMs = customTimeRange
-    ? customTimeRange.end.getTime() - customTimeRange.start.getTime()
-    : getChartIntervalMs(chartInterval);
+  const timeZone = useServerTimeZone();
+  const rangeMs = getRangeMs({ chartInterval, customTimeRange });
   const downsample = resolveSelectedDownsample(downsampleSelection, rangeMs);
-  const bucketMs = getDownsampleMinutes(downsample) * 60_000;
-  const now = useChartClock(bucketMs);
+  const now = useChartClock(refreshEvery ?? downsample, timeZone);
 
   const presetEndMs = wholeBuckets
-    ? Math.floor(now.getTime() / bucketMs) * bucketMs
+    ? getBucketStart(now, downsample, timeZone).getTime()
     : now.getTime();
   const endMs = customTimeRange ? customTimeRange.end.getTime() : presetEndMs;
   const startMs = endMs - rangeMs;
   const start = useMemo(() => new Date(startMs), [startMs]);
   const end = useMemo(() => new Date(endMs), [endMs]);
-  const lastCompleteBucket = getLastCompleteBucketEnd(now, downsample);
+  const lastCompleteBucket = getLastCompleteBucket(now, downsample, timeZone);
   const endsInPast = end < lastCompleteBucket;
   const queryEnd = endsInPast ? end : lastCompleteBucket;
 
@@ -164,7 +182,7 @@ export function useChartData<TRequest extends ChartQuery, TData>({
       }
       return state.data &&
         !endsInPast &&
-        isAwaitingNewestBucket(state.data.data, queryEnd, downsample)
+        isAwaitingNewestBucket(state.data.data, queryEnd, downsample, timeZone)
         ? NEWEST_BUCKET_RETRY_MS
         : false;
     },
@@ -194,6 +212,7 @@ export function useChartData<TRequest extends ChartQuery, TData>({
     start,
     end,
     downsample,
+    timeZone,
     data: hasData ? data : null,
     isLoading:
       query.isFetching &&

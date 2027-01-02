@@ -276,7 +276,7 @@ paths:
           allowReserved: true
           schema:
             type: string
-          description: "Downsample interval (e.g. '5m', '1h', '1d', '15 minutes')"
+          description: "Downsample interval (e.g. '5m', '1h', '1d', '15 minutes'). Days follow the server's time zone."
         - name: cursor
           in: query
           allowReserved: true

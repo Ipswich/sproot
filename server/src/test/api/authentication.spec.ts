@@ -1,3 +1,4 @@
+import { getServerTimeZone } from "../../utils/serverTimeZone";
 import { assert } from "chai";
 import express, { Express } from "express";
 import { Knex } from "knex";
@@ -119,6 +120,7 @@ describe("Authentication", function () {
         authenticationEnabled: false,
         user: null,
         passwordOnly: false,
+        timeZone: getServerTimeZone(),
       });
     });
   });
@@ -129,7 +131,11 @@ describe("Authentication", function () {
       const session = await request(authenticatedApp)
         .get("/api/v2/authenticate/session")
         .expect(200);
-      assert.deepInclude(session.body.content.data, { authenticationEnabled: true, user: null });
+      assert.deepInclude(session.body.content.data, {
+        authenticationEnabled: true,
+        user: null,
+        timeZone: null,
+      });
       const response = await request(authenticatedApp).get(ZONES).expect(401);
       validateMiddlewareValues(response);
     });
@@ -146,6 +152,7 @@ describe("Authentication", function () {
         authenticationEnabled: true,
         user,
         passwordOnly: false,
+        timeZone: getServerTimeZone(),
       });
       await agent.get(ZONES).expect(200);
 

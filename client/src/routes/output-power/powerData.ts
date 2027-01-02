@@ -2,7 +2,11 @@ import type {
   Aggregate,
   OutputDataQueryResponse,
 } from "@sproot/common/api/v2/Schemas";
-import { formatDateForDisplay } from "../../utils/displayFormats";
+import {
+  formatMonthAndDay,
+  getBucketEnd,
+  getBucketStart,
+} from "../../requests/chartBuckets";
 import type { MergedChartData } from "../../requests/chartDataPagination";
 import { buildChartTimeline } from "../../requests/chartDataTypes";
 import type { PowerLine } from "./powerLines";
@@ -58,66 +62,85 @@ function indexValues(data: PowerData | null, aggregate: Aggregate) {
   );
 }
 
+export interface PowerRange {
+  start: Date;
+  end: Date;
+  /** The interval between the recorded values. */
+  downsample: string;
+  /** The time zone that days follow. */
+  timeZone: string;
+}
+
 export function buildPowerPoints(
   data: PowerData | null,
   lines: PowerLine[],
   aggregate: Aggregate,
-  range: { start: Date; end: Date; downsample: string; bucketMs: number },
+  range: PowerRange,
 ): PowerPoint[] {
   const values = indexValues(data, aggregate);
-  return buildChartTimeline(range.start, range.end, range.downsample).map(
-    ({ name, rawTimestamp }) => {
-      const start = new Date(rawTimestamp!).getTime();
-      const point: PowerPoint = { name, start, end: start + range.bucketMs };
-      for (const { id } of lines) {
-        const value = values.get(id)?.get(start);
-        if (value != null) {
-          point[lineKey(id)] = value;
-        }
+  return buildChartTimeline(
+    range.start,
+    range.end,
+    range.downsample,
+    range.timeZone,
+  ).map(({ name, rawTimestamp, endTimestamp }) => {
+    const start = new Date(rawTimestamp!).getTime();
+    const point: PowerPoint = {
+      name,
+      start,
+      end: new Date(endTimestamp!).getTime(),
+    };
+    for (const { id } of lines) {
+      const value = values.get(id)?.get(start);
+      if (value != null) {
+        point[lineKey(id)] = value;
       }
-      return point;
-    },
-  );
+    }
+    return point;
+  });
 }
 
-function startOfDay(time: number): number {
-  return new Date(time).setHours(0, 0, 0, 0);
-}
-
-/** Bars of energy by hour, or by day in the browser's time zone, from hourly values. */
+/** Bars of energy for each value, or added up by day. */
 export function buildEnergyPoints(
   data: PowerData | null,
   lines: PowerLine[],
-  range: { start: Date; end: Date },
+  range: PowerRange,
   isDaily: boolean,
 ): PowerPoint[] {
-  const hours = buildPowerPoints(data, lines, "sum", {
-    ...range,
-    downsample: "1h",
-    bucketMs: HOUR_MS,
-  }).filter(({ start }) => start < range.end.getTime());
+  const points = buildPowerPoints(data, lines, "sum", range).filter(
+    ({ start }) => start < range.end.getTime(),
+  );
   if (!isDaily) {
-    return hours;
+    return points;
   }
 
-  const days = new Map<number, PowerPoint>();
-  for (const hour of hours) {
-    const dayStart = startOfDay(hour.start);
-    const day = days.get(dayStart) ?? {
-      name: formatDateForDisplay(new Date(dayStart)).split(" ")[0]!,
-      start: hour.start,
-      end: hour.end,
-    };
-    day.end = hour.end;
+  const days: PowerPoint[] = [];
+  let nextDayStart = -Infinity;
+  for (const point of points) {
+    // Working out a day is slow, so this is done once for each day and not for each value.
+    if (point.start >= nextDayStart) {
+      const dayStart = getBucketStart(
+        new Date(point.start),
+        "1d",
+        range.timeZone,
+      );
+      nextDayStart = getBucketEnd(dayStart, "1d", range.timeZone).getTime();
+      days.push({
+        name: formatMonthAndDay(dayStart, range.timeZone),
+        start: point.start,
+        end: point.end,
+      });
+    }
+    const day = days.at(-1)!;
+    day.end = point.end;
     for (const { id } of lines) {
       const key = lineKey(id);
-      if (hour[key] !== undefined) {
-        day[key] = Number(day[key] ?? 0) + Number(hour[key]);
+      if (point[key] !== undefined) {
+        day[key] = Number(day[key] ?? 0) + Number(point[key]);
       }
     }
-    days.set(dayStart, day);
   }
-  return [...days.values()];
+  return days;
 }
 
 /** The energy of each line of the list, without the lines that have none recorded. */

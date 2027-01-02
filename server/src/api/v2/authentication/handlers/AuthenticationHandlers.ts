@@ -14,6 +14,7 @@ import type {
 } from "../../../../authentication/AuthenticationService";
 import type { LoginRateLimiter } from "../../../../authentication/LoginRateLimiter";
 import { recordLoginAttempt } from "../../../../telemetry/Metrics";
+import { getServerTimeZone } from "../../../../utils/serverTimeZone";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
 import { badRequest, error, success, tooManyRequests } from "../../ResponseHelpers";
 import { toUserResponse } from "../../users/toUserResponse";
@@ -64,7 +65,7 @@ export async function logoutAsync(
   return success(response, 200, { loggedOut: true });
 }
 
-/** Whether authentication is on and who is logged in. Answers 200 to anyone. */
+/** Whether authentication is on and who is logged in. Answers 200 to anyone, but tells the time zone only to users. */
 export async function getSessionAsync(
   request: Request,
   response: Response,
@@ -76,6 +77,7 @@ export async function getSessionAsync(
       authenticationEnabled: false,
       user: null,
       passwordOnly: false,
+      timeZone: getServerTimeZone(),
     });
   }
   try {
@@ -84,6 +86,7 @@ export async function getSessionAsync(
       authenticationEnabled: true,
       user: session ? toUserResponse(session.user) : null,
       passwordOnly: !session && (await service.getOnlyUsernameAsync()) !== null,
+      timeZone: session ? getServerTimeZone() : null,
     });
   } catch (err) {
     return databaseUnavailable(request, response, err);

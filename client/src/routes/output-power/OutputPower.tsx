@@ -11,13 +11,12 @@ import type {
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 import { fetchOutputDataAsync, outputsQuery } from "../../requests/outputs";
-import {
-  CHART_AGGREGATE_OPTIONS,
-  getDownsampleMinutes,
-} from "../../requests/queryTypes";
+import { startsDaysOnTheHour } from "../../requests/chartBuckets";
+import { CHART_AGGREGATE_OPTIONS } from "../../requests/queryTypes";
+import { useServerTimeZone } from "../../session/useServerTimeZone";
 import ChartQueryControls from "../common/ChartQueryControls";
 import ChartWithLineList from "../common/ChartWithLineList";
-import { useChartData } from "../common/useChartData";
+import { getRangeMs, useChartData } from "../common/useChartData";
 import { useChartQuerySettings } from "../common/useChartQuerySettings";
 import { useStoredNames, useStoredValue } from "../common/useStoredValue";
 import {
@@ -65,6 +64,14 @@ export default function OutputPower() {
     useChartQuerySettings("outputPowerChart");
   const isEnergy = metric === "energy";
   const aggregate = isEnergy ? "sum" : settings.aggregate;
+  const timeZone = useServerTimeZone();
+  const isDaily = isEnergyDaily(
+    energyDownsample,
+    getRangeMs({ chartInterval, customTimeRange }),
+  );
+  // The server adds up its days from values this short too.
+  const energyValues =
+    isDaily && !startsDaysOnTheHour(timeZone, new Date()) ? "5m" : "1h";
 
   const loadedLines = useQuery({
     ...outputsQuery,
@@ -82,7 +89,10 @@ export default function OutputPower() {
         kind: "outputPower",
         chartInterval,
         customTimeRange,
-        downsampleSelection: isEnergy ? "1h" : settings.downsampleSelection,
+        downsampleSelection: isEnergy
+          ? energyValues
+          : settings.downsampleSelection,
+        ...(isEnergy && { refreshEvery: "1h" }),
         wholeBuckets: isEnergy,
         aggregate,
         extraRequest: { metric },
@@ -93,22 +103,22 @@ export default function OutputPower() {
       },
     );
 
-  const isDaily = isEnergyDaily(
-    energyDownsample,
-    end.getTime() - start.getTime(),
-  );
-  const points = useMemo(
-    () =>
-      isEnergy
-        ? buildEnergyPoints(data, lines, { start, end }, isDaily)
-        : buildPowerPoints(data, lines, aggregate, {
-            start,
-            end,
-            downsample,
-            bucketMs: getDownsampleMinutes(downsample) * 60_000,
-          }),
-    [aggregate, data, downsample, end, isDaily, isEnergy, lines, start],
-  );
+  const points = useMemo(() => {
+    const range = { start, end, downsample, timeZone };
+    return isEnergy
+      ? buildEnergyPoints(data, lines, range, isDaily)
+      : buildPowerPoints(data, lines, aggregate, range);
+  }, [
+    aggregate,
+    data,
+    downsample,
+    end,
+    isDaily,
+    isEnergy,
+    lines,
+    start,
+    timeZone,
+  ]);
   const energyTotals = useMemo(
     () => (isEnergy ? sumEnergy(points, lines) : undefined),
     [isEnergy, points, lines],

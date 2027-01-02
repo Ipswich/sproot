@@ -44,7 +44,7 @@ export function getDownsampleMinutes(downsample: string): number {
   const match = downsample
     .trim()
     .toLowerCase()
-    .match(/^(\d+)\s*(m|h|d|minute(?:s)?|hour(?:s)?|day(?:s)?)$/);
+    .match(/^(0*[1-9]\d*)\s*(m|h|d|minute(?:s)?|hour(?:s)?|day(?:s)?)$/);
 
   if (!match) {
     return DOWNSAMPLE_TO_BUCKET_MINUTES["5m"]!;
@@ -62,6 +62,12 @@ export function getDownsampleMinutes(downsample: string): number {
   }
 
   return amount * 1440;
+}
+
+/** The length of a downsample given in days, or null for any other. */
+export function getDownsampleDays(downsample: string): number | null {
+  const [, days] = /^(\d+)\s*d(?:ays?)?$/i.exec(downsample.trim()) ?? [];
+  return Number(days) > 0 ? Number(days) : null;
 }
 
 function resolveAutoDownsample(durationMs: number): string {

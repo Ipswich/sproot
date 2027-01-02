@@ -66,20 +66,28 @@ function ReadingsChartContainer({
     [visibleSensors],
   );
 
-  const { start, end, downsample, data, isLoading, error, isPartial } =
-    useChartData({
-      kind: "sensorData",
-      chartInterval,
-      customTimeRange,
-      downsampleSelection,
-      aggregate,
-      percentile,
-      extraRequest: { readingTypes: [readingType] },
-      allIds,
-      ids,
-      enabled: sensorsQuery.isSuccess,
-      fetchFn: fetchSensorDataAsync,
-    });
+  const {
+    start,
+    end,
+    downsample,
+    timeZone,
+    data,
+    isLoading,
+    error,
+    isPartial,
+  } = useChartData({
+    kind: "sensorData",
+    chartInterval,
+    customTimeRange,
+    downsampleSelection,
+    aggregate,
+    percentile,
+    extraRequest: { readingTypes: [readingType] },
+    allIds,
+    ids,
+    enabled: sensorsQuery.isSuccess,
+    fetchFn: fetchSensorDataAsync,
+  });
 
   const transformed = useMemo(
     () =>
@@ -95,7 +103,7 @@ function ReadingsChartContainer({
     }
 
     const mergedDataSeries = mergeDataIntoTimeline(
-      buildChartTimeline(start, end, downsample),
+      buildChartTimeline(start, end, downsample, timeZone),
       transformed.dataSeries,
     );
 
@@ -113,6 +121,7 @@ function ReadingsChartContainer({
     end,
     readingType,
     start,
+    timeZone,
     transformed,
     useAlternateUnits,
   ]);

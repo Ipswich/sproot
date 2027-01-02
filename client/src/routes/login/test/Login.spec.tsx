@@ -18,6 +18,7 @@ async function renderLogin(passwordOnly = false) {
     authenticationEnabled: true,
     user: null,
     passwordOnly,
+    timeZone: null,
   };
   const responses: Record<string, unknown> = {
     "GET /authenticate/session": session,

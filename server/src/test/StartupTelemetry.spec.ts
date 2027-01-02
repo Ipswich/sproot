@@ -6,16 +6,17 @@ import { InMemoryTelemetry } from "../telemetry/test/InMemoryTelemetry";
 
 describe("Startup telemetry", function () {
   this.timeout(10000);
-  const originalEnvironment = { ...process.env };
+  const originalEnvironment = process.env;
   let telemetry: InMemoryTelemetry;
 
   beforeEach(() => {
+    process.env = { ...originalEnvironment };
     telemetry = new InMemoryTelemetry();
     telemetry.register();
   });
 
   afterEach(async () => {
-    process.env = { ...originalEnvironment };
+    process.env = originalEnvironment;
     await telemetry.unregisterAsync();
   });
 

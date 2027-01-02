@@ -9,6 +9,7 @@ import {
 import type { PowerLine } from "../powerLines";
 
 const HOUR_MS = 60 * 60_000;
+const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const LINES: PowerLine[] = [
   { id: 1, name: "Left", color: "red" },
   { id: 2, name: "Right", color: "blue" },
@@ -45,7 +46,7 @@ describe("buildPowerPoints", () => {
         start,
         end: new Date(start.getTime() + 2 * HOUR_MS),
         downsample: "1h",
-        bucketMs: HOUR_MS,
+        timeZone: TIME_ZONE,
       },
     );
     expect(points.map((point) => point[lineKey(1)])).toEqual([5, undefined, 0]);
@@ -59,7 +60,7 @@ describe("buildEnergyPoints", () => {
     const points = buildEnergyPoints(
       hourly(start, { 3: [1, 1, 1] }),
       LINES,
-      { start, end },
+      { start, end, downsample: "1h", timeZone: TIME_ZONE },
       false,
     );
     expect(points).toHaveLength(2);
@@ -71,7 +72,12 @@ describe("buildEnergyPoints", () => {
     const points = buildEnergyPoints(
       hourly(start, { 1: [1, 2, 4, null, 8], 3: [null, null, 1, 1, 1] }),
       LINES,
-      { start, end: new Date(start.getTime() + 5 * HOUR_MS) },
+      {
+        start,
+        end: new Date(start.getTime() + 5 * HOUR_MS),
+        downsample: "1h",
+        timeZone: TIME_ZONE,
+      },
       true,
     );
     const midnight = new Date(2026, 5, 11).getTime();
@@ -92,12 +98,55 @@ describe("buildEnergyPoints", () => {
     ]);
   });
 
+  it.each([
+    ["America/Los_Angeles", "1h", "2026-03-20T06:00:00Z", ["3/19", "3/20"]],
+    ["Asia/Kolkata", "5m", "2026-03-20T18:25:00Z", ["3/20", "3/21"]],
+  ])(
+    "splits %s days at the server's midnight, and names them by its dates",
+    (timeZone, downsample, first, names) => {
+      const start = new Date(first);
+      const stepMs = downsample === "1h" ? HOUR_MS : 5 * 60_000;
+      const time = (step: number) => new Date(start.getTime() + step * stepMs);
+      const points = buildEnergyPoints(
+        {
+          ...hourly(start, { 1: [1, 2, 4] }),
+          xAxis: {
+            field: "time",
+            values: [0, 1, 2].map((step) => time(step).toISOString()),
+          },
+        },
+        LINES,
+        { start, end: time(3), downsample, timeZone },
+        true,
+      );
+      expect(points).toEqual([
+        {
+          name: names[0],
+          start: start.getTime(),
+          end: time(1).getTime(),
+          [lineKey(1)]: 1,
+        },
+        {
+          name: names[1],
+          start: time(1).getTime(),
+          end: time(3).getTime(),
+          [lineKey(1)]: 6,
+        },
+      ]);
+    },
+  );
+
   it("gives empty bars while there is no data", () => {
     const start = new Date(2026, 5, 10);
     const points = buildEnergyPoints(
       null,
       LINES,
-      { start, end: new Date(start.getTime() + HOUR_MS) },
+      {
+        start,
+        end: new Date(start.getTime() + HOUR_MS),
+        downsample: "1h",
+        timeZone: TIME_ZONE,
+      },
       false,
     );
     expect(sumEnergy(points, LINES).size).toBe(0);

@@ -159,3 +159,11 @@ describe("Database values", () => {
     });
   });
 });
+
+describe("Database connection", () => {
+  it("does not compile queries", async () => {
+    const knex = app.get(DI_KEYS.KnexConnection) as Knex;
+    const { rows } = await knex.raw("SHOW jit");
+    assert.equal(rows[0].jit, "off");
+  });
+});

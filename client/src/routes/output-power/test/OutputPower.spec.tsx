@@ -4,6 +4,8 @@ import { screen, waitFor } from "@testing-library/react";
 import type { ReactElement } from "react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { AUTHENTICATION_OFF } from "../../../test/sessions";
+import { advance } from "../../../test/chartData";
 import { testOutput } from "../../../test/outputs";
 import { renderWithProviders } from "../../../test/render";
 import OutputPower from "../OutputPower";
@@ -194,4 +196,61 @@ describe("OutputPower", () => {
     expect(statistic).toHaveValue("Sum");
     expect(statistic).toBeDisabled();
   });
+});
+
+it("loads the days of a zone off the hour again once an hour", async () => {
+  vi.useFakeTimers({
+    now: new Date("2026-03-20T10:02:00Z"),
+    shouldAdvanceTime: true,
+  });
+  try {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    barChart.mockReturnValue(null);
+    lineChart.mockReturnValue(null);
+    const requests = stubHistory(OUTPUTS);
+    renderWithProviders(<OutputPower />, {
+      ...AUTHENTICATION_OFF,
+      timeZone: "Asia/Kolkata",
+    });
+    await user.click(await screen.findByRole("radio", { name: "Energy" }));
+    await user.click(screen.getByRole("combobox", { name: "Resolution" }));
+    await user.click(await screen.findByRole("option", { name: "1 day" }));
+    await waitFor(() =>
+      expect(requests.at(-1)!.searchParams.get("downsample")).toBe("5m"),
+    );
+    const ends = () =>
+      new Set(
+        requests
+          .filter(({ searchParams }) => searchParams.get("downsample") === "5m")
+          .map(({ searchParams }) => searchParams.get("timeRange.end")),
+      );
+
+    await advance(50 * 60_000);
+    expect(ends().size).toBe(1);
+    await advance(15 * 60_000);
+    expect(ends().size).toBe(2);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it.each([
+  ["America/Los_Angeles", "1h"],
+  ["Asia/Kolkata", "5m"],
+])("adds up the days of %s from values of %s", async (timeZone, expected) => {
+  const user = userEvent.setup();
+  barChart.mockReturnValue(null);
+  lineChart.mockReturnValue(null);
+  const requests = stubHistory(OUTPUTS);
+  renderWithProviders(<OutputPower />, { ...AUTHENTICATION_OFF, timeZone });
+  await user.click(await screen.findByRole("radio", { name: "Energy" }));
+  await user.click(screen.getByRole("combobox", { name: "Resolution" }));
+  await user.click(await screen.findByRole("option", { name: "1 day" }));
+
+  await waitFor(() =>
+    expect(requests.at(-1)!.searchParams.get("downsample")).toBe(expected),
+  );
+  await waitFor(() =>
+    expect(barChart.mock.lastCall![0].data.length).toBeLessThanOrEqual(2),
+  );
 });

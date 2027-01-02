@@ -4,6 +4,8 @@ import type { Output } from "@sproot/common/api/v2/Schemas";
 import { render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { advance, CHART_NOW, stubChartApi } from "../../../../test/chartData";
+import { TestRouter } from "../../../../test/TestRouter";
+import { AUTHENTICATION_OFF } from "../../../../test/sessions";
 import { testOutput } from "../../../../test/outputs";
 import type { StatesChartProps } from "../StatesChart";
 import StatesChartContainer from "../StatesChartContainer";
@@ -31,6 +33,7 @@ function renderChart(
   outputs: Output[],
   hiddenOutputs: string[] = [],
   downsample = "auto",
+  session = AUTHENTICATION_OFF,
 ) {
   const api = stubChartApi({ responses: { "/outputs": outputs }, units: "%" });
   const queryClient = new QueryClient({
@@ -40,12 +43,14 @@ function renderChart(
   const element = (chartInterval: string, hidden = hiddenOutputs) => (
     <MantineProvider env="test">
       <QueryClientProvider client={queryClient}>
-        <StatesChartContainer
-          chartInterval={chartInterval}
-          hiddenOutputs={hidden}
-          aggregate="avg"
-          downsampleSelection={downsample}
-        />
+        <TestRouter session={session}>
+          <StatesChartContainer
+            chartInterval={chartInterval}
+            hiddenOutputs={hidden}
+            aggregate="avg"
+            downsampleSelection={downsample}
+          />
+        </TestRouter>
       </QueryClientProvider>
     </MantineProvider>
   );
@@ -120,6 +125,23 @@ describe("StatesChartContainer", () => {
     const { length } = api.requests;
     await advance(20 * 60_000);
     expect(api.requests).toHaveLength(length);
+  });
+
+  it("asks for and shows whole days of the server's time zone", async () => {
+    const { api, showHours } = renderChart([PUMP], [], "1d", {
+      ...AUTHENTICATION_OFF,
+      timeZone: "Asia/Kolkata",
+    });
+    showHours("72");
+    await waitFor(() =>
+      expect(lastValueTime()).toBe("2026-03-18T18:30:00.000Z"),
+    );
+    expect(api.requests.at(-1)!.end).toBe("2026-03-18T18:30:00.000Z");
+    expect(shown().dataSeries.map(({ rawTimestamp }) => rawTimestamp)).toEqual([
+      "2026-03-17T18:30:00.000Z",
+      "2026-03-18T18:30:00.000Z",
+      "2026-03-19T18:30:00.000Z",
+    ]);
   });
 
   it("does not check for resolutions without averages", async () => {

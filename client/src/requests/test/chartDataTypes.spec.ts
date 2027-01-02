@@ -4,7 +4,6 @@ import {
   buildChartTimeline,
   convertTemperatureSeries,
   getChartIntervalMs,
-  getLastCompleteBucketEnd,
   mergeDataIntoTimeline,
   scalePercentile,
 } from "../chartDataTypes";
@@ -23,21 +22,13 @@ describe("chartDataTypes.ts", () => {
     expect(scalePercentile(percentile)).toBe(scaled);
   });
 
-  it.each([
-    ["2026-01-01T12:07:30Z", "2026-01-01T12:00:00.000Z"],
-    ["2026-01-01T12:05:00Z", "2026-01-01T12:00:00.000Z"],
-  ])("finds the bucket before the current one at %s", (now, expected) => {
-    expect(getLastCompleteBucketEnd(new Date(now), "5m").toISOString()).toBe(
-      expected,
-    );
-  });
-
   describe("buildChartTimeline", () => {
     it("includes every aligned bucket inside the range", () => {
       const timeline = buildChartTimeline(
         new Date("2026-01-01T12:02:00Z"),
         new Date("2026-01-01T12:15:00Z"),
         "5m",
+        "UTC",
       );
 
       expect(timeline.map((point) => point.rawTimestamp)).toEqual([
@@ -47,12 +38,29 @@ describe("chartDataTypes.ts", () => {
       ]);
     });
 
+    it("starts each day at the server's midnight, and ends it at the next", () => {
+      const timeline = buildChartTimeline(
+        new Date("2026-03-07T09:00:00Z"),
+        new Date("2026-03-09T07:00:00Z"),
+        "1d",
+        "America/Los_Angeles",
+      );
+
+      expect(
+        timeline.map((point) => [point.rawTimestamp, point.endTimestamp]),
+      ).toEqual([
+        ["2026-03-08T08:00:00.000Z", "2026-03-09T07:00:00.000Z"],
+        ["2026-03-09T07:00:00.000Z", "2026-03-10T07:00:00.000Z"],
+      ]);
+    });
+
     it("is empty when no bucket falls inside the range", () => {
       expect(
         buildChartTimeline(
           new Date("2026-01-01T12:01:00Z"),
           new Date("2026-01-01T12:04:00Z"),
           "5m",
+          "UTC",
         ),
       ).toEqual([]);
     });

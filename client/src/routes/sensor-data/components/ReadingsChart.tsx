@@ -11,7 +11,11 @@ import {
   formatTickValue,
 } from "../../../utils/displayFormats";
 import { useMemo } from "react";
-import { ChartSeries, DataSeries } from "../../../requests/chartDataTypes";
+import {
+  ChartSeries,
+  DataPoint,
+  DataSeries,
+} from "../../../requests/chartDataTypes";
 import {
   getDownsampleMinutes,
   isUnitlessAggregate,
@@ -97,7 +101,8 @@ export default function ReadingsChart({
             tooltipProps={{
               position: {},
               content: (props) => {
-                const rawTimestamp = props.payload?.[0]?.payload?.rawTimestamp;
+                const { rawTimestamp, endTimestamp } = (props.payload?.[0]
+                  ?.payload ?? {}) as Partial<DataPoint>;
                 return (
                   <ChartTooltip
                     label={String(props.label ?? "")}
@@ -112,6 +117,7 @@ export default function ReadingsChart({
                     aggregate={aggregate}
                     downsample={downsample ?? undefined}
                     rawTimestamp={rawTimestamp}
+                    endTimestamp={endTimestamp}
                   />
                 );
               },
@@ -187,6 +193,7 @@ interface ChartTooltipProps {
   aggregate?: Aggregate | undefined;
   downsample: string | undefined;
   rawTimestamp: string | undefined;
+  endTimestamp: string | undefined;
 }
 
 function ChartTooltip({
@@ -196,17 +203,20 @@ function ChartTooltip({
   aggregate,
   downsample,
   rawTimestamp,
+  endTimestamp,
 }: ChartTooltipProps) {
   if (!payload) {
     return null;
   }
 
   let headerText = label;
-  if (downsample && getDownsampleMinutes(downsample) > 1 && rawTimestamp) {
-    const bucketStart = new Date(rawTimestamp);
-    const intervalMs = getDownsampleMinutes(downsample) * 60 * 1000;
-    const bucketEnd = new Date(bucketStart.getTime() + intervalMs);
-    headerText = `${formatDateForDisplay(bucketStart)} - ${formatDateForDisplay(bucketEnd)}`;
+  if (
+    downsample &&
+    getDownsampleMinutes(downsample) > 1 &&
+    rawTimestamp &&
+    endTimestamp
+  ) {
+    headerText = `${formatDateForDisplay(rawTimestamp)} - ${formatDateForDisplay(endTimestamp)}`;
   }
 
   return (
