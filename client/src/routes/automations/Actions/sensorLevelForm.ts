@@ -8,17 +8,13 @@ import {
   applyOutputRange,
   type OutputRange,
 } from "@sproot/common/automation/OutputRange";
-import {
-  outputVariationBounds,
-  type OutputVariation,
-} from "@sproot/common/automation/OutputVariation";
+import { outputVariationBounds } from "./outputVariationBounds";
+import { type OutputVariation } from "@sproot/common/automation/OutputVariation";
 import type { Sensor } from "@sproot/common/api/v2/Schemas";
 import { MISSING_READING_MILLISECONDS } from "@sproot/common/sensors/MissingReading";
 import { ReadingType, Units } from "@sproot/common/sensors/ReadingType";
-import {
-  convertCelsiusToFahrenheit,
-  convertFahrenheitToCelsius,
-} from "@sproot/common/utility/DisplayFormats";
+import { convertCelsiusToFahrenheit } from "@sproot/common/utility/DisplayFormats";
+import { convertFahrenheitToCelsius } from "../../../utils/displayFormats";
 import { usesFahrenheit } from "../Conditions/conditionOptions";
 
 export interface SensorPointValues {

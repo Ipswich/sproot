@@ -2,7 +2,7 @@ import { useHasRole } from "@sproot/sproot-client/src/session/useSession";
 import { Alert, Stack, Text } from "@mantine/core";
 import { useQuery } from "@tanstack/react-query";
 import { getNotificationStatusAsync } from "../../../requests/notifications";
-import { formatDateForDisplay } from "@sproot/common/utility/DisplayFormats";
+import { formatDateForDisplay } from "../../../utils/displayFormats";
 import DestinationsPanel from "./DestinationsPanel";
 import DeliveryHistoryPanel from "./DeliveryHistoryPanel";
 import NotificationPreferencesPanel from "./NotificationPreferencesPanel";

@@ -1,7 +1,7 @@
 import winston from "winston";
 import { NotificationAction } from "./NotificationAction";
 import { NotificationEpisode } from "../../notifications/NotificationEpisode";
-import { NOTIFICATION_STARTUP_GRACE_MS } from "@sproot/common/utility/Constants";
+import { NOTIFICATION_STARTUP_GRACE_MS } from "../../utils/Constants";
 import type { ISprootDB } from "../../database/ISprootDB";
 import { SETTINGS } from "../../database/settings/SettingsSchema";
 import { IEventBus } from "../../eventbus/IEventBus";

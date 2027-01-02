@@ -1,9 +1,6 @@
 import type { IOutputActionsRepository } from "../../database/repositories/automations/actions/IOutputActionsRepository";
-import { IAutomationEventPayload } from "@sproot/common/automation/IAutomationEventPayload";
-import {
-  OUTPUT_ACTION_PRECEDENCE_PRIORITY,
-  OutputActionPrecedence,
-} from "@sproot/common/automation/OutputActionPrecedence";
+import { IAutomationEventPayload } from "../IAutomationEventPayload";
+import { OutputActionPrecedence } from "@sproot/common/automation/OutputActionPrecedence";
 import { OutputAction } from "./OutputAction";
 import winston from "winston";
 import { context } from "@opentelemetry/api";
@@ -27,6 +24,12 @@ import {
   recordOutputAction,
 } from "../../telemetry/Metrics";
 import { AUTOMATION_OUTPUT_ACTION_SPAN, withSpanAsync } from "../../telemetry/Spans";
+
+const OUTPUT_ACTION_PRECEDENCE_PRIORITY: Record<OutputActionPrecedence, number> = {
+  Normal: 200,
+  High: 500,
+  Emergency: 800,
+};
 
 /** Sends a value to the output; resolves to whether the output acted on it. */
 export type OutputActionFunction = (result: number | undefined) => Promise<boolean>;

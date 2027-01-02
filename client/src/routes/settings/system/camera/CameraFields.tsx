@@ -11,11 +11,11 @@ import {
 import {
   CAMERA_LATEST_IMAGE_REFRESH_INTERVAL_SECONDS_MAX,
   CAMERA_LATEST_IMAGE_REFRESH_INTERVAL_SECONDS_MIN,
-} from "@sproot/common/utility/Constants";
+  type CameraValues,
+} from "./cameraForm";
 import type { ReactNode } from "react";
 import TimeExpressionField from "../../../common/TimeExpressionField";
 import { useSolarLunarTimes } from "../../../common/useSolarLunarTimes";
-import type { CameraValues } from "./cameraForm";
 
 type NumberField = {
   [Field in keyof CameraValues]: CameraValues[Field] extends number | ""

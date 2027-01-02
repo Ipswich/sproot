@@ -9,7 +9,7 @@ import {
   TextInput,
 } from "@mantine/core";
 import { useForm } from "@mantine/form";
-import { DefaultColors } from "@sproot/common/utility/Constants";
+import { DefaultColors } from "../../utils/defaultColors";
 import { IconArchive, IconInbox } from "@tabler/icons-react";
 import { useState } from "react";
 import { deleteJournalAsync, saveJournalAsync } from "../../requests/journals";

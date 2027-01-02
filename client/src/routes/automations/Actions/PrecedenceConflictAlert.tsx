@@ -1,8 +1,6 @@
 import { Alert, Badge, Group, Stack, Text } from "@mantine/core";
-import {
-  getOutputActionPrecedenceColor,
-  type OutputActionPrecedence,
-} from "@sproot/common/automation/OutputActionPrecedence";
+import { getOutputActionPrecedenceColor } from "./precedenceColor";
+import { type OutputActionPrecedence } from "@sproot/common/automation/OutputActionPrecedence";
 import type { Output } from "@sproot/common/api/v2/Schemas";
 
 interface PrecedenceConflictAlertProps {

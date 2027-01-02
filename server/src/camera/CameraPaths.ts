@@ -1,5 +1,5 @@
 import path from "path";
-import { IMAGE_DIRECTORY } from "@sproot/common/utility/Constants";
+import { IMAGE_DIRECTORY } from "../utils/Constants";
 
 export function getCameraImageDirectory(cameraId: number): string {
   return path.join(IMAGE_DIRECTORY, String(cameraId));

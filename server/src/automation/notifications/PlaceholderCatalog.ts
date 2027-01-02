@@ -1,6 +1,6 @@
+import { NotificationPlaceholderGroup } from "@sproot/common/notifications/NotificationPlaceholder";
 import { OutputConditionConfiguration } from "../conditions/OutputConditionConfiguration";
 import { SensorConditionConfiguration } from "../conditions/SensorConditionConfiguration";
-import { INotificationPlaceholder } from "@sproot/common/notifications/NotificationPlaceholder";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import type { TemperatureUnit } from "../../database/settings/SettingsSchema";
 import {
@@ -9,6 +9,14 @@ import {
   formatWatts,
   OPERATOR_TEXT,
 } from "./TemplateRenderer";
+
+/** One placeholder a notification template can use, with a label for pickers. */
+export interface INotificationPlaceholder {
+  placeholder: string;
+  label: string;
+  group: NotificationPlaceholderGroup;
+  description: string;
+}
 
 export interface PlaceholderCatalogInput {
   sensors: { id: number; name: string; readingTypes: ReadingType[] }[];

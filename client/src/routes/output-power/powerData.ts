@@ -1,4 +1,4 @@
-import { formatDateForDisplay } from "@sproot/common/utility/DisplayFormats";
+import { formatDateForDisplay } from "../../utils/displayFormats";
 import type { MergedChartData } from "../../requests/chartDataPagination";
 import { buildChartTimeline } from "../../requests/chartDataTypes";
 import type {

@@ -5,6 +5,6 @@
     "outDir": "dist",
     "types": ["node", "mocha"]
   },
-  "include": ["./src/**/*", "src/database/ISprootDB.ts"],
+  "include": ["./src/**/*"],
   "exclude": ["./dist/**/*"]
 }

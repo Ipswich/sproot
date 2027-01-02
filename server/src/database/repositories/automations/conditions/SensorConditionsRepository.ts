@@ -1,5 +1,8 @@
-import { ConditionGroupType, ConditionOperator } from "@sproot/common/automation/ConditionTypes";
-import { ISensorCondition } from "@sproot/common/automation/ISensorCondition";
+import {
+  ConditionGroupType,
+  ConditionOperator,
+} from "../../../../automation/conditions/ConditionTypes";
+import { ISensorCondition } from "../../../../automation/conditions/ISensorCondition";
 import type { ISensorConditionsRepository } from "./ISensorConditionsRepository";
 import { SensorConditionConfiguration } from "../../../../automation/conditions/SensorConditionConfiguration";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";

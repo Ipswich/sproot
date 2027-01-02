@@ -15,7 +15,7 @@ import { Models } from "@sproot/common/outputs/Models";
 import { OutputModeState } from "../OutputModeState";
 import { ControlMode, OutputPower } from "../base/IOutputBase";
 import { MemoryEventBus } from "../../eventbus/MemoryEventBus";
-import { DeviceDataQueryRow } from "@sproot/common/api/v2/QueryTypes";
+import { DeviceDataQueryRow } from "../../history/QueryTypes";
 
 const createMockOutputsRepo = (): IOutputsRepository => ({
   getAllAsync: async () => [],

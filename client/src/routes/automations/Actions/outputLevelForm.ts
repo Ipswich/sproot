@@ -29,7 +29,7 @@ import {
   type DynamicTimePoint,
   type EventTimes,
 } from "@sproot/common/automation/TimeConditionTimePoints";
-import { formatMilitaryTime } from "@sproot/common/utility/TimeMethods";
+import { formatMilitaryTime } from "../../../utils/timeFormats";
 import type { OutputLevel } from "../../../requests/automations";
 import { MONTHS } from "../Conditions/conditionOptions";
 import {

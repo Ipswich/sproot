@@ -1,5 +1,5 @@
 import type { ISettingsRepository } from "./ISettingsRepository";
-import { decrypt, encrypt } from "@sproot/common/utility/Crypto";
+import { decrypt, encrypt } from "../../utils/Crypto";
 import type { SettingsKey, SettingsSchema } from "./SettingsSchema";
 import { SECRET_SETTINGS, SETTINGS } from "./SettingsSchema";
 import { DEFAULTS } from "./SettingsDefaults";

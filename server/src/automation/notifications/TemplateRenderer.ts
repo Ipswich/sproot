@@ -1,8 +1,5 @@
-import {
-  IConditionEvaluation,
-  IConditionEvaluations,
-} from "@sproot/common/automation/IAutomationEventPayload";
-import { ConditionOperator } from "@sproot/common/automation/ConditionTypes";
+import { IConditionEvaluation, IConditionEvaluations } from "../IAutomationEventPayload";
+import { ConditionOperator } from "../conditions/ConditionTypes";
 import { ReadingType, Units } from "@sproot/common/sensors/ReadingType";
 import {
   convertCelsiusToFahrenheit,

@@ -1,4 +1,4 @@
-import { NotificationSeverity } from "@sproot/common/notifications/NotificationSeverity";
+import { NotificationSeverity } from "../../notifications/NotificationSeverity";
 import type { SensorList } from "../../sensors/list/SensorList";
 import type { WattsReading } from "../../outputs/base/PowerReadings";
 import type { OutputList } from "../../outputs/list/OutputList";

@@ -7,7 +7,7 @@ import {
   NotificationTestResult,
 } from "@sproot/common/api/v2/Schemas";
 import { NotificationDestination } from "../../../../notifications/NotificationDestination";
-import { validateAppriseUrl } from "@sproot/common/notifications/AppriseUrl";
+import { validateAppriseUrl } from "../../../../notifications/AppriseUrl";
 import { ISprootDB } from "../../../../database/ISprootDB";
 import type { NotificationDestinationChanges } from "../../../../database/repositories/notifications/INotificationDestinationsRepository";
 import { AppriseClient } from "../../../../notifications/AppriseClient";

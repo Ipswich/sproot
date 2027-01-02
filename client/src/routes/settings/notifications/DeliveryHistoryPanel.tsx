@@ -21,7 +21,7 @@ import {
   getNotificationDeliveriesAsync,
   getNotificationDestinationsAsync,
 } from "../../../requests/notifications";
-import { formatDateForDisplay } from "@sproot/common/utility/DisplayFormats";
+import { formatDateForDisplay } from "../../../utils/displayFormats";
 
 const STATUS_COLORS: Record<NotificationDeliveryStatus, string> = {
   pending: "blue",

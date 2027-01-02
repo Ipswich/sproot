@@ -4,7 +4,7 @@ import os from "os";
 import path from "path";
 import sinon from "sinon";
 import winston from "winston";
-import * as Constants from "@sproot/common/utility/Constants";
+import * as Constants from "../../utils/Constants";
 import CameraFileCleanup from "../CameraFileCleanup";
 
 describe("CameraFileCleanup.ts tests", function () {

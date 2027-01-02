@@ -1,5 +1,5 @@
 import { assert } from "chai";
-import { IActiveNotification } from "@sproot/common/automation/IActiveNotification";
+import { IActiveNotification } from "../../../../automation/notifications/IActiveNotification";
 import { toActiveNotificationsResponse } from "../toActiveNotificationsResponse";
 
 describe("toActiveNotificationsResponse", () => {

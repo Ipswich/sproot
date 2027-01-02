@@ -2,7 +2,7 @@ import { NotificationMessageRenderer } from "../automation/notifications/Notific
 import sinon, { SinonStub } from "sinon";
 import { ISprootDB } from "../database/ISprootDB";
 import type { IConditionsRepository } from "../database/repositories/automations/conditions/IConditionsRepository";
-import { IAutomationEventPayload } from "@sproot/common/automation/IAutomationEventPayload";
+import { IAutomationEventPayload } from "../automation/IAutomationEventPayload";
 import { NotificationAction } from "../automation/notifications/NotificationAction";
 import type { AutomationsEvaluatedPayload } from "../eventbus/events/automations/AutomationsEvaluatedEvent";
 

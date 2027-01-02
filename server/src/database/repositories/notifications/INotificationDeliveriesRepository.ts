@@ -1,8 +1,8 @@
-import { NotificationDelivery } from "../../../notifications/NotificationDelivery";
 import {
+  NotificationDelivery,
   NotificationDeliveryKind,
-  NotificationDeliveryStatus,
-} from "@sproot/common/notifications/NotificationDelivery";
+} from "../../../notifications/NotificationDelivery";
+import { NotificationDeliveryStatus } from "@sproot/common/notifications/NotificationDelivery";
 
 export type NewNotificationDelivery = Omit<
   NotificationDelivery,

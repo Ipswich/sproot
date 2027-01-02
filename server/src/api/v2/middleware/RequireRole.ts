@@ -1,5 +1,5 @@
 import { NextFunction, Request, Response } from "express";
-import { IUser } from "@sproot/common/authentication/IUser";
+import { IUser } from "../../../authentication/IUser";
 import { hasRole, UserRole } from "@sproot/common/authentication/UserRole";
 import type { AuthenticationService } from "../../../authentication/AuthenticationService";
 import { DI_KEYS } from "../../../utils/DependencyInjectionConstants";

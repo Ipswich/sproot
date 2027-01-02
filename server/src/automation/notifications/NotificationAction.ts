@@ -1,4 +1,4 @@
-import { NotificationSeverity } from "@sproot/common/notifications/NotificationSeverity";
+import { NotificationSeverity } from "../../notifications/NotificationSeverity";
 
 export type NotificationAction = {
   id: number;

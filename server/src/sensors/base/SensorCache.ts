@@ -1,7 +1,7 @@
 import { ISensorsRepository } from "../../database/repositories/sensors/ISensorsRepository";
 import { Reading } from "../Reading";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
-import { QueueCache } from "@sproot/common/utility/QueueCache";
+import { QueueCache } from "../../utils/QueueCache";
 import winston from "winston";
 
 export class SensorCache {

@@ -5,8 +5,8 @@ import { createHash } from "node:crypto";
 import { createServer } from "node:net";
 import { AddressInfo } from "node:net";
 
-import { ConnectionStatus } from "@sproot/common/esp32/ConnectionStatus";
-import { FirmwareUpdateStatus } from "@sproot/common/esp32/FirmwareUpdate";
+import { ConnectionStatus } from "../ConnectionStatus";
+import { FirmwareUpdateStatus } from "../FirmwareUpdate";
 import {
   ConnectionTiming,
   ESP32Connection,

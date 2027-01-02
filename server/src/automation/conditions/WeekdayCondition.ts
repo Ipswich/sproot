@@ -1,6 +1,6 @@
-import { IWeekdayCondition } from "@sproot/common/automation/IWeekdayCondition";
+import { IWeekdayCondition } from "./IWeekdayCondition";
 import { evaluateWeekday } from "./ConditionUtils";
-import { ConditionGroupType } from "@sproot/common/automation/ConditionTypes";
+import { ConditionGroupType } from "./ConditionTypes";
 
 export class WeekdayCondition implements IWeekdayCondition {
   id: number;

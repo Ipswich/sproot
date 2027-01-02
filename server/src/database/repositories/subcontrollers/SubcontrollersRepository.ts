@@ -1,6 +1,6 @@
 import type { ISubcontrollersRepository } from "./ISubcontrollersRepository";
 import { Subcontroller } from "../../../subcontrollers/Subcontroller";
-import { encrypt, decrypt } from "@sproot/common/utility/Crypto";
+import { encrypt, decrypt } from "../../../utils/Crypto";
 import { Knex } from "knex";
 import type { SubcontrollerRow } from "../../Rows";
 import { getEncryptionKey } from "../../../utils/encryptionKey";

@@ -1,8 +1,8 @@
-import { ConditionGroupType } from "@sproot/common/automation/ConditionTypes";
+import { ConditionGroupType } from "../../../../automation/conditions/ConditionTypes";
 import {
   ITimeCondition,
   TimeConditionPhaseAnchorType,
-} from "@sproot/common/automation/ITimeCondition";
+} from "../../../../automation/conditions/ITimeCondition";
 import type { ITimeConditionsRepository } from "./ITimeConditionsRepository";
 import { TimeConditionConfiguration } from "../../../../automation/conditions/TimeConditionConfiguration";
 import { Knex } from "knex";

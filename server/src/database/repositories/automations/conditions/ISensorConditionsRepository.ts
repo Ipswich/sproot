@@ -1,6 +1,9 @@
 import { SensorConditionConfiguration } from "../../../../automation/conditions/SensorConditionConfiguration";
-import { ConditionGroupType, ConditionOperator } from "@sproot/common/automation/ConditionTypes";
-import { ISensorCondition } from "@sproot/common/automation/ISensorCondition";
+import {
+  ConditionGroupType,
+  ConditionOperator,
+} from "../../../../automation/conditions/ConditionTypes";
+import { ISensorCondition } from "../../../../automation/conditions/ISensorCondition";
 import { IBaseConditionsRepository } from "./IBaseConditionsRepository";
 
 export interface ISensorConditionsRepository extends IBaseConditionsRepository<SensorConditionConfiguration> {

@@ -1,12 +1,12 @@
-import { IAutomationEventPayload } from "@sproot/common/automation/IAutomationEventPayload";
+import { IAutomationEventPayload } from "./IAutomationEventPayload";
 import { Automation } from "./Automation";
 import { OutputList } from "../outputs/list/OutputList";
-import { AutomationOperator } from "@sproot/common/automation/IAutomation";
+import { AutomationOperator } from "./IAutomation";
 import {
   ConditionGroupType,
   ConditionOperator,
   OutputConditionMetric,
-} from "@sproot/common/automation/ConditionTypes";
+} from "./conditions/ConditionTypes";
 import { TimeCondition } from "./conditions/TimeCondition";
 import { SensorCondition } from "./conditions/SensorCondition";
 import { OutputCondition } from "./conditions/OutputCondition";
@@ -37,7 +37,7 @@ import { OutputActionPrecedence } from "@sproot/common/automation/OutputActionPr
 import { OutputCurve } from "@sproot/common/automation/OutputCurve";
 import { OutputRange } from "@sproot/common/automation/OutputRange";
 import { OutputVariation } from "@sproot/common/automation/OutputVariation";
-import { TimeConditionPhaseAnchorType } from "@sproot/common/automation/ITimeCondition";
+import { TimeConditionPhaseAnchorType } from "./conditions/ITimeCondition";
 import { TimeExpressionResolver } from "./conditions/TimeExpressionResolver";
 import { recordAutomationEvaluation, startDurationTimer } from "../telemetry/Metrics";
 import { AutomationStateChange, withAutomationStateChangesAsync } from "./AutomationTelemetry";

@@ -1,8 +1,5 @@
 import { NotificationAction } from "./NotificationAction";
-import {
-  IAutomationEventPayload,
-  IConditionEvaluations,
-} from "@sproot/common/automation/IAutomationEventPayload";
+import { IAutomationEventPayload, IConditionEvaluations } from "../IAutomationEventPayload";
 import type { ISprootTransaction } from "../../database/ISprootDB";
 import { NotificationMessageKind } from "./NotificationStateMachine";
 

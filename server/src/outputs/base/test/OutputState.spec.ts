@@ -5,7 +5,7 @@ import { ControlMode } from "../IOutputBase";
 
 import { assert } from "chai";
 import sinon from "sinon";
-import { DeviceDataQueryRow } from "@sproot/common/api/v2/QueryTypes";
+import { DeviceDataQueryRow } from "../../../history/QueryTypes";
 
 const createMockOutputsRepo = (): IOutputsRepository => ({
   getAllAsync: async () => [],
