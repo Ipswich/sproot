@@ -1,7 +1,7 @@
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import { ADS1115, Ads1115Device } from "./ADS1115";
 import { ISensorsRepository } from "../database/repositories/sensors/ISensorsRepository";
-import { SDBSensor } from "@sproot/common/database/SDBSensor";
+import { SensorConfiguration } from "./SensorConfiguration";
 import winston from "winston";
 import { SensorBase } from "./base/SensorBase";
 
@@ -14,7 +14,7 @@ export class CapacitiveMoistureSensor extends SensorBase {
   static readonly DEFAULT_HIGH_CALIBRATION_VOLTAGE = 21000;
 
   static async createInstanceAsync(
-    sdbSensor: SDBSensor,
+    configuration: SensorConfiguration,
     sensorsRepository: ISensorsRepository,
     maxCacheSize: number,
     initialCacheLookback: number,
@@ -22,7 +22,7 @@ export class CapacitiveMoistureSensor extends SensorBase {
     logger: winston.Logger,
   ): Promise<CapacitiveMoistureSensor | null> {
     const sensor = new CapacitiveMoistureSensor(
-      sdbSensor,
+      configuration,
       sensorsRepository,
       maxCacheSize,
       initialCacheLookback,
@@ -33,7 +33,7 @@ export class CapacitiveMoistureSensor extends SensorBase {
   }
 
   private constructor(
-    sdbSensor: SDBSensor,
+    configuration: SensorConfiguration,
     sensorsRepository: ISensorsRepository,
     maxCacheSize: number,
     initialCacheLookback: number,
@@ -41,7 +41,7 @@ export class CapacitiveMoistureSensor extends SensorBase {
     logger: winston.Logger,
   ) {
     super(
-      sdbSensor,
+      configuration,
       sensorsRepository,
       maxCacheSize,
       initialCacheLookback,

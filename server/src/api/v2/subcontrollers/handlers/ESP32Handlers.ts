@@ -8,14 +8,11 @@ import {
   FirmwareUpdateStatus,
 } from "@sproot/common/api/v2/Schemas";
 import { ISprootDB } from "../../../../database/ISprootDB";
-import { SDBSubcontroller } from "@sproot/common/database/SDBSubcontroller";
+import { Subcontroller } from "../../../../subcontrollers/Subcontroller";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
-import {
-  isNewerFirmwareVersion,
-  parseFirmwareManifest,
-  parseFirmwareVersion,
-} from "@sproot/common/esp32/FirmwareUpdate";
-import { ConnectionStatus } from "@sproot/common/esp32/ConnectionStatus";
+import { isNewerFirmwareVersion, parseFirmwareVersion } from "@sproot/common/esp32/FirmwareUpdate";
+import { parseFirmwareManifest } from "../../../../esp32/FirmwareUpdate";
+import { ConnectionStatus } from "../../../../esp32/ConnectionStatus";
 import { ESP32ConnectionRegistry } from "../../../../esp32/ESP32ConnectionRegistry";
 import { ESP32RequestError } from "../../../../esp32/ESP32Connection";
 import { success } from "../../ResponseHelpers";
@@ -252,11 +249,11 @@ function malformedManifestResponse(
 async function findESP32Async(
   request: Request,
   response: Response,
-): Promise<SDBSubcontroller | ErrorResponse> {
+): Promise<Subcontroller | ErrorResponse> {
   const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
   const id = Number(request.params["deviceId"]);
 
-  let device: SDBSubcontroller | undefined;
+  let device: Subcontroller | undefined;
   try {
     device = (await sprootDB.subcontrollers.getAllAsync()).find((d) => d.id === id);
   } catch {
@@ -293,7 +290,7 @@ async function findESP32Async(
 function notConnectedResponse(
   request: Request,
   response: Response,
-  device: SDBSubcontroller,
+  device: Subcontroller,
   status: ConnectionStatus | undefined,
 ): ErrorResponse {
   const detail = status?.detail ? `: ${status.detail}` : "";
@@ -474,7 +471,7 @@ export async function getESP32FirmwareUpdateStatusAsync(
 
 function updateStatusOf(
   registry: ESP32ConnectionRegistry,
-  device: SDBSubcontroller,
+  device: Subcontroller,
 ): FirmwareUpdateStatus {
   return registry.updateStatusOf(device.id) ?? { state: "idle", since: new Date().toISOString() };
 }

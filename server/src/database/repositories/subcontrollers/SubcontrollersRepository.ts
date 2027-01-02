@@ -1,16 +1,10 @@
 import type { ISubcontrollersRepository } from "./ISubcontrollersRepository";
-import { SDBSubcontroller } from "@sproot/common/database/SDBSubcontroller";
-import { encrypt, decrypt } from "@sproot/common/utility/Crypto";
+import { Subcontroller } from "../../../subcontrollers/Subcontroller";
+import { encrypt, decrypt } from "../../../utils/Crypto";
 import { Knex } from "knex";
+import type { SubcontrollerRow } from "../../Rows";
 import { getEncryptionKey } from "../../../utils/encryptionKey";
 import { BaseKnexRepository } from "../utils/BaseKnexRepository";
-
-const SECRET_COLUMNS = [
-  "deviceKey",
-  "pendingDeviceKey",
-  "hotspotPassword",
-  "pendingHotspotPassword",
-] as const;
 
 function encryptOrNull(value: string | null | undefined): string | null {
   return value == null ? null : encrypt(value, getEncryptionKey());
@@ -28,6 +22,19 @@ function decryptOrNull(value: string | null | undefined): string | null {
   }
 }
 
+function toSubcontroller(row: SubcontrollerRow): Subcontroller {
+  return {
+    id: row.id,
+    name: row.name,
+    type: row.type,
+    hostName: row.hostName,
+    deviceKey: decryptOrNull(row.deviceKey),
+    pendingDeviceKey: decryptOrNull(row.pendingDeviceKey),
+    hotspotPassword: decryptOrNull(row.hotspotPassword),
+    pendingHotspotPassword: decryptOrNull(row.pendingHotspotPassword),
+  };
+}
+
 export class SubcontrollersRepository
   extends BaseKnexRepository
   implements ISubcontrollersRepository
@@ -36,19 +43,12 @@ export class SubcontrollersRepository
     super(connection);
   }
 
-  async getAllAsync(): Promise<SDBSubcontroller[]> {
-    const result: SDBSubcontroller[] = await this.connection("subcontrollers")
-      .select("*")
-      .orderBy("id");
-    for (const device of result) {
-      for (const column of SECRET_COLUMNS) {
-        device[column] = decryptOrNull(device[column]);
-      }
-    }
-    return result;
+  async getAllAsync(): Promise<Subcontroller[]> {
+    const rows = await this.table("subcontrollers").select("*").orderBy("id");
+    return rows.map(toSubcontroller);
   }
 
-  async addAsync(subcontroller: SDBSubcontroller): Promise<number> {
+  async addAsync(subcontroller: Subcontroller): Promise<number> {
     return this.insertAndGetIdAsync("subcontrollers", {
       name: subcontroller.name,
       type: subcontroller.type,
@@ -60,8 +60,8 @@ export class SubcontrollersRepository
     });
   }
 
-  async updateAsync(subcontroller: SDBSubcontroller): Promise<number> {
-    return this.connection("subcontrollers").where("id", subcontroller.id).update({
+  async updateAsync(subcontroller: Subcontroller): Promise<number> {
+    return this.table("subcontrollers").where("id", subcontroller.id).update({
       name: subcontroller.name,
       type: subcontroller.type,
       hostName: subcontroller.hostName,
@@ -69,7 +69,7 @@ export class SubcontrollersRepository
   }
 
   async deleteAsync(id: number): Promise<number> {
-    return this.connection("subcontrollers").where("id", id).delete();
+    return this.table("subcontrollers").where("id", id).delete();
   }
 
   async setPendingDeviceKeyAsync(
@@ -77,7 +77,7 @@ export class SubcontrollersRepository
     pendingDeviceKey: string,
     pendingHotspotPassword: string,
   ): Promise<number> {
-    return this.connection("subcontrollers")
+    return this.table("subcontrollers")
       .where("id", id)
       .update({
         pendingDeviceKey: encryptOrNull(pendingDeviceKey),
@@ -86,13 +86,13 @@ export class SubcontrollersRepository
   }
 
   async promotePendingDeviceKeyAsync(id: number, pendingDeviceKey: string): Promise<number> {
-    const [row] = await this.connection("subcontrollers")
+    const [row] = await this.table("subcontrollers")
       .where("id", id)
       .select("pendingDeviceKey", "pendingHotspotPassword");
     if (row?.pendingDeviceKey == null || decryptOrNull(row.pendingDeviceKey) !== pendingDeviceKey) {
       return 0;
     }
-    return this.connection("subcontrollers")
+    return this.table("subcontrollers")
       .where({ id, pendingDeviceKey: row.pendingDeviceKey })
       .update({
         deviceKey: row.pendingDeviceKey,
@@ -107,7 +107,7 @@ export class SubcontrollersRepository
     id: number,
     pendingHotspotPassword: string,
   ): Promise<number> {
-    const [row] = await this.connection("subcontrollers")
+    const [row] = await this.table("subcontrollers")
       .where("id", id)
       .select("pendingHotspotPassword");
     if (
@@ -116,7 +116,7 @@ export class SubcontrollersRepository
     ) {
       return 0;
     }
-    return this.connection("subcontrollers")
+    return this.table("subcontrollers")
       .where({ id, pendingHotspotPassword: row.pendingHotspotPassword })
       .update({ hotspotPassword: row.pendingHotspotPassword, pendingHotspotPassword: null });
   }

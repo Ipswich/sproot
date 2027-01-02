@@ -2,15 +2,34 @@ import {
   ConditionGroupType,
   ConditionOperator,
   OutputConditionMetric,
-} from "@sproot/common/automation/ConditionTypes";
+} from "../../../../automation/conditions/ConditionTypes";
 import { MISSING_READING_MILLISECONDS } from "@sproot/common/sensors/MissingReading";
-import { IOutputCondition } from "@sproot/common/automation/IOutputCondition";
+import { IOutputCondition } from "../../../../automation/conditions/IOutputCondition";
 import type { IOutputConditionsRepository } from "./IOutputConditionsRepository";
-import { SDBOutputCondition } from "@sproot/common/database/SDBOutputCondition";
+import { OutputConditionConfiguration } from "../../../../automation/conditions/OutputConditionConfiguration";
 import { Knex } from "knex";
 import { BaseKnexRepository } from "../../utils/BaseKnexRepository";
 import { getLookbackDate } from "../../../historyQueries";
 import { buildViolationPredicate } from "./ViolationPredicate";
+import type { OutputConditionRow } from "../../../Rows";
+
+type NamedOutputConditionRow = OutputConditionRow & { outputName: string };
+
+function toOutputConditionConfiguration(
+  row: NamedOutputConditionRow,
+): OutputConditionConfiguration {
+  return {
+    id: row.id,
+    automationId: row.automation_id,
+    groupType: row.groupType,
+    operator: row.operator,
+    comparisonValue: row.comparisonValue,
+    comparisonLookback: row.comparisonLookback,
+    outputId: row.output_id,
+    outputName: row.outputName,
+    metric: row.metric,
+  };
+}
 
 export class OutputConditionsRepository
   extends BaseKnexRepository
@@ -20,22 +39,13 @@ export class OutputConditionsRepository
     super(connection);
   }
 
-  async getAsync(automationId: number): Promise<SDBOutputCondition[]> {
-    return this.connection("output_conditions as oc")
-      .select([
-        "oc.id",
-        "oc.automation_id as automationId",
-        "oc.groupType",
-        "oc.operator",
-        "oc.comparisonValue",
-        "oc.comparisonLookback",
-        "oc.output_id as outputId",
-        "oc.metric",
-        "o.name as outputName",
-      ])
+  async getAsync(automationId: number): Promise<OutputConditionConfiguration[]> {
+    const rows: NamedOutputConditionRow[] = await this.connection("output_conditions as oc")
+      .select("oc.*", "o.name as outputName")
       .innerJoin("outputs as o", "oc.output_id", "o.id")
       .where("automation_id", automationId)
       .orderBy("oc.id", "asc");
+    return rows.map(toOutputConditionConfiguration);
   }
 
   async addAsync(
@@ -59,7 +69,7 @@ export class OutputConditionsRepository
   }
 
   async updateAsync(automationId: number, condition: IOutputCondition): Promise<void> {
-    return this.connection("output_conditions")
+    return this.table("output_conditions")
       .where("automation_id", automationId)
       .and.where("id", condition.id)
       .update({
@@ -81,7 +91,7 @@ export class OutputConditionsRepository
     now: Date = new Date(),
   ): Promise<Date | null> {
     const lookbackDate = getLookbackDate(now, comparisonLookback);
-    const history = this.connection("output_data").where("output_id", outputId);
+    const history = this.table("output_data").where("output_id", outputId);
     const violation = this.connection.queryBuilder().select("d.logTime");
     if (metric === "watts") {
       violation
@@ -120,6 +130,6 @@ export class OutputConditionsRepository
   }
 
   async deleteAsync(conditionId: number): Promise<void> {
-    return this.connection("output_conditions").where("id", conditionId).delete();
+    return this.table("output_conditions").where("id", conditionId).delete();
   }
 }

@@ -1,6 +1,6 @@
 import { assert } from "chai";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
-import { ISensorBase } from "@sproot/common/sensors/ISensorBase";
+import { ISensorBase } from "../sensors/base/ISensorBase";
 import { Knex } from "knex";
 import { app } from "./setup";
 import { DI_KEYS } from "../utils/DependencyInjectionConstants";

@@ -1,4 +1,4 @@
-import { DefaultColors } from "@sproot/common/utility/Constants";
+import { DefaultColors } from "./defaultColors";
 
 export function randomDefaultColor(): string {
   return (

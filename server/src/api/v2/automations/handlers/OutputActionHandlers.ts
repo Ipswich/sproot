@@ -7,14 +7,16 @@ import { AutomationService } from "../../../../automation/AutomationService";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
 import { toOutputActionResponse } from "../toOutputActionResponse";
 import { curveEvents, parseOutputCurve } from "@sproot/common/automation/OutputCurve";
-import { OutputRange, parseOutputRange } from "@sproot/common/automation/OutputRange";
-import { OutputVariation, parseOutputVariation } from "@sproot/common/automation/OutputVariation";
+import { OutputRange } from "@sproot/common/automation/OutputRange";
+import { parseOutputRange } from "../../../../automation/outputs/parseOutputRange";
+import { OutputVariation } from "@sproot/common/automation/OutputVariation";
+import { parseOutputVariation } from "../../../../automation/outputs/parseOutputVariation";
 import {
   OutputAction,
   OutputActionCreate,
   OutputActionUpdate,
 } from "@sproot/common/api/v2/Schemas";
-import { SDBOutputAction } from "@sproot/common/database/SDBOutputAction";
+import { OutputActionConfiguration } from "../../../../automation/outputs/OutputActionConfiguration";
 
 /**
  * Possible statusCodes: 200, 401, 503
@@ -258,7 +260,7 @@ export async function updateAsync(
     const output = outputList.outputs[existing.outputId];
     const { level, errors } = parseLevel(body, output != null && !output.isPwm ? "onOff" : "pwm");
     errors.push(...checkLocation(level, automationService), ...checkSensor(level, sensorList));
-    const changes: Partial<SDBOutputAction> = { ...level };
+    const changes: Partial<OutputActionConfiguration> = { ...level };
 
     const { range, errors: rangeErrors } = parseRange(body);
     errors.push(...rangeErrors);
@@ -347,7 +349,7 @@ export async function deleteAsync(
   return automationResponse;
 }
 
-type Level = Required<Pick<SDBOutputAction, "value" | "curve">>;
+type Level = Required<Pick<OutputActionConfiguration, "value" | "curve">>;
 
 /** Reads the fixed value or the curve of a request. Null counts as absent, and `level` is null when both are. */
 function parseLevel(

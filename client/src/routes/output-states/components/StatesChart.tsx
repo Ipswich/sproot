@@ -1,11 +1,11 @@
 import { LineChart } from "@mantine/charts";
 import { Box, LoadingOverlay, Paper, Text } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
+import { formatNumberForDisplay } from "@sproot/common/utility/DisplayFormats";
 import {
-  formatNumberForDisplay,
   formatDateForDisplay,
   formatTickValue,
-} from "@sproot/common/utility/DisplayFormats";
+} from "../../../utils/displayFormats";
 import { useMemo } from "react";
 import {
   ChartSeries,

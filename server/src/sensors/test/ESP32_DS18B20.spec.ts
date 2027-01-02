@@ -1,21 +1,20 @@
 import { ESP32_DS18B20 } from "../ESP32_DS18B20";
 import { ISensorsRepository } from "../../database/repositories/sensors/ISensorsRepository";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
-import { SDBReading } from "@sproot/common/database/SDBReading";
-import { SDBSensor } from "@sproot/common/database/SDBSensor";
+import { Reading } from "../Reading";
+import { SensorConfiguration } from "../SensorConfiguration";
 
 import { assert } from "chai";
 import * as sinon from "sinon";
 import winston from "winston";
 import { ESP32ConnectionRegistry } from "../../esp32/ESP32ConnectionRegistry";
 import { ESP32RequestError } from "../../esp32/ESP32Connection";
-import { SDBSubcontroller } from "@sproot/common/database/SDBSubcontroller";
-import { DeviceDataQueryRow } from "@sproot/common/api/v2/QueryTypes";
+import { Subcontroller } from "../../subcontrollers/Subcontroller";
+import { DeviceDataQueryRow } from "../../history/QueryTypes";
 
 const mockSensorsRepo: ISensorsRepository = {
   getAllAsync: async () => [],
   getByIdAsync: async () => [],
-  getDS18B20AddressesAsync: async () => [],
   addAsync: async () => 1,
   updateAsync: async () => {},
   updateSensorCalibrationAsync: async () => {},
@@ -40,14 +39,14 @@ describe("ESP32_DS18B20.ts tests", function () {
       id: 1,
       name: "sproot-device-7ab3",
       hostName: "sproot-device-7ab3.local",
-    } as SDBSubcontroller;
+    } as Subcontroller;
     const mockDS18B20Data = {
       id: 1,
       name: "test sensor 1",
       model: "DS18B20",
       address: "28ff641e8016043c",
       subcontrollerId: 1,
-    } as SDBSensor;
+    } as SensorConfiguration;
     sinon.stub(winston, "createLogger").callsFake(
       () =>
         ({
@@ -83,14 +82,14 @@ describe("ESP32_DS18B20.ts tests", function () {
       id: 1,
       name: "sproot-device-7ab3",
       hostName: "sproot-device-7ab3.local",
-    } as SDBSubcontroller;
+    } as Subcontroller;
     const mockDS18B20Data = {
       id: 1,
       name: "test sensor 1",
       model: "DS18B20",
       address: "28ff641e8016043c",
       subcontrollerId: 1,
-    } as SDBSensor;
+    } as SensorConfiguration;
     const loggerSpy = sinon.spy();
     sinon.stub(winston, "createLogger").callsFake(
       () =>
@@ -184,14 +183,14 @@ describe("ESP32_DS18B20.ts tests", function () {
       id: 1,
       name: "sproot-device-7ab3",
       hostName: "sproot-device-7ab3.local",
-    } as SDBSubcontroller;
+    } as Subcontroller;
     const mockDS18B20Data = {
       id: 1,
       name: "test sensor 1",
       model: "DS18B20",
       address: "28ff641e8016043c",
       subcontrollerId: 1,
-    } as SDBSensor;
+    } as SensorConfiguration;
     const recordsToLoad = 2;
     sinon.stub(mockSensorsRepo, "getBucketedSensorReadingsAsync").resolves([
       {
@@ -199,13 +198,13 @@ describe("ESP32_DS18B20.ts tests", function () {
         metric: ReadingType.temperature,
         units: "°C",
         logTime: new Date(),
-      } as SDBReading,
+      } as Reading,
       {
         data: 2,
         metric: ReadingType.temperature,
         units: "°C",
         logTime: new Date(new Date().getTime() - 60000),
-      } as SDBReading,
+      } as Reading,
     ]);
 
     sinon.stub(winston, "createLogger").callsFake(

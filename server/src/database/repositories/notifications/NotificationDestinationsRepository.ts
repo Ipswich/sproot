@@ -1,7 +1,6 @@
 import { Knex } from "knex";
-import { decrypt, encrypt } from "@sproot/common/utility/Crypto";
-import { SDBNotificationDestination } from "@sproot/common/database/SDBNotificationDestination";
-import { NotificationSeverity } from "@sproot/common/notifications/NotificationSeverity";
+import { decrypt, encrypt } from "../../../utils/Crypto";
+import { NotificationDestination } from "../../../notifications/NotificationDestination";
 import { getEncryptionKey } from "../../../utils/encryptionKey";
 import { BaseKnexRepository } from "../utils/BaseKnexRepository";
 import type {
@@ -9,19 +8,9 @@ import type {
   NewNotificationDestination,
   NotificationDestinationChanges,
 } from "./INotificationDestinationsRepository";
+import type { NotificationDestinationRow, WrittenRow } from "../../Rows";
 
 const TABLE = "notification_destinations";
-
-type NotificationDestinationRow = {
-  id: number;
-  name: string;
-  apprise_url: string;
-  scheme: string;
-  min_severity: NotificationSeverity;
-  max_per_hour: number;
-  max_body_length: number | null;
-  enabled: boolean;
-};
 
 function decryptOrNull(value: string): string | null {
   try {
@@ -31,7 +20,7 @@ function decryptOrNull(value: string): string | null {
   }
 }
 
-function toDestination(row: NotificationDestinationRow): SDBNotificationDestination {
+function toDestination(row: NotificationDestinationRow): NotificationDestination {
   return {
     id: row.id,
     name: row.name,
@@ -52,17 +41,13 @@ export class NotificationDestinationsRepository
     super(connection);
   }
 
-  async getAllAsync(): Promise<SDBNotificationDestination[]> {
-    const rows: NotificationDestinationRow[] = await this.connection(TABLE)
-      .select("*")
-      .orderBy("id");
+  async getAllAsync(): Promise<NotificationDestination[]> {
+    const rows = await this.table(TABLE).select("*").orderBy("id");
     return rows.map(toDestination);
   }
 
-  async getByIdAsync(id: number): Promise<SDBNotificationDestination | undefined> {
-    const row: NotificationDestinationRow | undefined = await this.connection(TABLE)
-      .where("id", id)
-      .first();
+  async getByIdAsync(id: number): Promise<NotificationDestination | undefined> {
+    const row = await this.table(TABLE).where("id", id).first();
     return row == null ? undefined : toDestination(row);
   }
 
@@ -79,7 +64,7 @@ export class NotificationDestinationsRepository
   }
 
   async updateAsync(id: number, changes: NotificationDestinationChanges): Promise<number> {
-    const values: Partial<NotificationDestinationRow> = {};
+    const values: WrittenRow<NotificationDestinationRow> = {};
     if (changes.name !== undefined) values.name = changes.name;
     if (changes.appriseUrl !== undefined) {
       values.apprise_url = encrypt(changes.appriseUrl, getEncryptionKey());
@@ -93,10 +78,10 @@ export class NotificationDestinationsRepository
     if (Object.keys(values).length === 0) {
       return (await this.getByIdAsync(id)) == null ? 0 : 1;
     }
-    return this.connection(TABLE).where("id", id).update(values);
+    return this.table(TABLE).where("id", id).update(values);
   }
 
   async deleteAsync(id: number): Promise<number> {
-    return this.connection(TABLE).where("id", id).delete();
+    return this.table(TABLE).where("id", id).delete();
   }
 }

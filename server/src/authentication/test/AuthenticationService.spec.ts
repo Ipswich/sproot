@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { assert } from "chai";
 import * as sinon from "sinon";
 import winston from "winston";
-import { SDBUser } from "@sproot/common/database/SDBUser";
+import { UserWithHash } from "../UserWithHash";
 import type { IUserSessionsRepository } from "../../database/repositories/sessions/IUserSessionsRepository";
 import type { IUsersRepository } from "../../database/repositories/users/IUsersRepository";
 import type { DeepStubbed } from "../../test/stubs";
@@ -19,7 +19,7 @@ describe("AuthenticationService", function () {
   let sessions: DeepStubbed<IUserSessionsRepository>;
   let logger: { info: sinon.SinonStub; warn: sinon.SinonStub };
   let service: AuthenticationService;
-  let user: SDBUser;
+  let user: UserWithHash;
 
   before(async () => {
     user = {

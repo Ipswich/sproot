@@ -1,13 +1,13 @@
 import { assert } from "chai";
 import * as sinon from "sinon";
-import { SDBUser } from "@sproot/common/database/SDBUser";
+import { UserWithHash } from "../UserWithHash";
 import type { ISprootDB, ISprootTransaction } from "../../database/ISprootDB";
 import { hashPasswordAsync, verifyPasswordAsync } from "../Passwords";
 import { LastAdminError, UserService } from "../UserService";
 
 describe("UserService", function () {
   this.timeout(10_000);
-  let user: SDBUser;
+  let user: UserWithHash;
   let users: Record<string, sinon.SinonStub>;
   let deleteForUserAsync: sinon.SinonStub;
   let service: UserService;

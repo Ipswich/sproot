@@ -2,11 +2,11 @@ import { assert } from "chai";
 import sinon from "sinon";
 import { Request, Response } from "express";
 import { ErrorResponse, SuccessResponse } from "@sproot/common/api/v2/Responses";
-import { SDBNotificationDelivery } from "@sproot/common/database/SDBNotificationDelivery";
+import { NotificationDelivery } from "../../../../notifications/NotificationDelivery";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
 import { getAsync } from "../handlers/NotificationDeliveryHandlers";
 
-const delivery: SDBNotificationDelivery = {
+const delivery: NotificationDelivery = {
   id: 40,
   notificationDestinationId: 1,
   notificationActionId: 2,

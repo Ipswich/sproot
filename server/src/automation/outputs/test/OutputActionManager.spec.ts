@@ -8,7 +8,7 @@ import sinon from "sinon";
 import winston from "winston";
 import { MemoryEventBus } from "../../../eventbus/MemoryEventBus";
 import { AutomationsEvaluatedEvent } from "../../../eventbus/events/automations/AutomationsEvaluatedEvent";
-import { IAutomationEventPayload } from "@sproot/common/automation/IAutomationEventPayload";
+import { IAutomationEventPayload } from "../../IAutomationEventPayload";
 import { OutputActionAddedEvent } from "../../../eventbus/events/actions/OutputActionEvents";
 import { SpanStatusCode, trace } from "@opentelemetry/api";
 import { InMemoryTelemetry } from "../../../telemetry/test/InMemoryTelemetry";
@@ -16,7 +16,7 @@ import { AUTOMATION_OUTPUT_ACTION_SPAN } from "../../../telemetry/Spans";
 import { AUTOMATION_OUTPUT_ACTIONS_METRIC } from "../../../telemetry/Metrics";
 import { OutputCurve } from "@sproot/common/automation/OutputCurve";
 import type { EventTimes } from "@sproot/common/automation/TimeConditionTimePoints";
-import { SDBOutputAction } from "@sproot/common/database/SDBOutputAction";
+import { OutputActionConfiguration } from "../OutputActionConfiguration";
 import { IOutputActionsRepository } from "../../../database/repositories/automations/actions/IOutputActionsRepository";
 
 const mockOutputActionsRepo: IOutputActionsRepository = {
@@ -854,7 +854,7 @@ describe("OutputActionManager.ts tests", () => {
       new Date(2026, 4, 10, hours, minutes, seconds);
 
     const createHarnessAsync = async (
-      actions: Partial<SDBOutputAction>[],
+      actions: Partial<OutputActionConfiguration>[],
       {
         timeout = 0,
         isPwm = true,
@@ -871,7 +871,8 @@ describe("OutputActionManager.ts tests", () => {
       const eventBus = new MemoryEventBus(mockLogger);
       sprootDB.automations.actions.output.getActionsByOutputIdAsync.resolves(
         actions.map(
-          (action) => ({ outputId: 1, precedence: "Normal", ...action }) as SDBOutputAction,
+          (action) =>
+            ({ outputId: 1, precedence: "Normal", ...action }) as OutputActionConfiguration,
         ),
       );
       const manager = await OutputActionManager.createInstanceAsync(

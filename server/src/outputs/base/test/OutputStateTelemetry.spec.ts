@@ -1,8 +1,8 @@
 import { assert } from "chai";
 import * as sinon from "sinon";
 import winston from "winston";
-import { SDBOutput } from "@sproot/common/database/SDBOutput";
-import { ControlMode, IOutputBase } from "@sproot/common/outputs/IOutputBase";
+import { OutputConfiguration } from "../../OutputConfiguration";
+import { ControlMode, IOutputBase } from "../IOutputBase";
 import { SpanStatusCode, trace } from "@opentelemetry/api";
 import type { IOutputsRepository } from "../../../database/repositories/outputs/IOutputsRepository";
 import type { IOutputActionsRepository } from "../../../database/repositories/automations/actions/IOutputActionsRepository";
@@ -31,7 +31,7 @@ class TestOutput extends OutputBase {
     outputActionsRepository = {} as IOutputActionsRepository,
   ) {
     super(
-      { id: 3, model: "PCA9685", address: "0x40", pin: "1", isPwm: true } as SDBOutput,
+      { id: 3, model: "PCA9685", address: "0x40", pin: "1", isPwm: true } as OutputConfiguration,
       new MemoryEventBus(logger),
       outputsRepository,
       outputActionsRepository,

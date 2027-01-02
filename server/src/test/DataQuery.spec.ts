@@ -1,6 +1,6 @@
 import { assert } from "chai";
 import request from "supertest";
-import { MAX_LIMIT } from "@sproot/common/api/v2/QueryTypes";
+import { MAX_LIMIT } from "../history/QueryTypes";
 import { server } from "./setup";
 
 const THREE_DAYS_AGO = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000);

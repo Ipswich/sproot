@@ -1,5 +1,5 @@
 import { assert } from "chai";
-import { ControlMode, IOutputBase } from "@sproot/common/outputs/IOutputBase";
+import { ControlMode, IOutputBase } from "../../../../outputs/base/IOutputBase";
 import { toOutputResponse } from "../toOutputResponse";
 
 describe("toOutputResponse", () => {

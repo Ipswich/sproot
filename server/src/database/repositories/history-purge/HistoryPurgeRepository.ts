@@ -29,7 +29,7 @@ export class HistoryPurgeRepository extends BaseKnexRepository implements IHisto
   }
 
   async getQueueAsync(): Promise<HistoryPurgeEntry[]> {
-    return this.connection(QUEUE_TABLE)
+    return this.table(QUEUE_TABLE)
       .select("historyTable", "deviceId", "queuedAt", "purgedBefore")
       .orderBy("queuedAt", "asc");
   }
@@ -75,7 +75,7 @@ export class HistoryPurgeRepository extends BaseKnexRepository implements IHisto
     const historyRemains = (query: Knex.QueryBuilder) =>
       query.select(1).from(entry.historyTable).where(deviceColumn, entry.deviceId);
 
-    const removed = await this.connection(QUEUE_TABLE)
+    const removed = await this.table(QUEUE_TABLE)
       .where({ historyTable: entry.historyTable, deviceId: entry.deviceId })
       .andWhereRaw(`"queuedAt" <= NOW() - make_interval(secs => ?)`, [graceSeconds])
       .whereNotExists(historyRemains)
@@ -84,7 +84,7 @@ export class HistoryPurgeRepository extends BaseKnexRepository implements IHisto
       return true;
     }
 
-    await this.connection(QUEUE_TABLE)
+    await this.table(QUEUE_TABLE)
       .where({ historyTable: entry.historyTable, deviceId: entry.deviceId })
       .whereExists(historyRemains)
       .update({ purgedBefore: null });
@@ -95,7 +95,7 @@ export class HistoryPurgeRepository extends BaseKnexRepository implements IHisto
     entry: HistoryPurgeEntry,
     purgedBefore: Date,
   ): Promise<HistoryPurgeEntry> {
-    await this.connection(QUEUE_TABLE)
+    await this.table(QUEUE_TABLE)
       .where({ historyTable: entry.historyTable, deviceId: entry.deviceId })
       .update({ purgedBefore });
     return { ...entry, purgedBefore };

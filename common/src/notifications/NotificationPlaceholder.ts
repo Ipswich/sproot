@@ -14,11 +14,3 @@ export const NOTIFICATION_PLACEHOLDER_GROUPS = [
  * outputs: current values.
  */
 export type NotificationPlaceholderGroup = (typeof NOTIFICATION_PLACEHOLDER_GROUPS)[number];
-
-/** One placeholder a notification template can use, with a label for pickers. */
-export interface INotificationPlaceholder {
-  placeholder: string;
-  label: string;
-  group: NotificationPlaceholderGroup;
-  description: string;
-}

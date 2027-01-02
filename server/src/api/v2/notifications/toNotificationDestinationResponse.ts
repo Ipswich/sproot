@@ -1,11 +1,11 @@
-import { NotificationDestination } from "@sproot/common/api/v2/Schemas";
-import { SDBNotificationDestination } from "@sproot/common/database/SDBNotificationDestination";
-import { maskAppriseUrl } from "@sproot/common/notifications/AppriseUrl";
+import { NotificationDestination as NotificationDestinationResponse } from "@sproot/common/api/v2/Schemas";
+import { NotificationDestination } from "../../../notifications/NotificationDestination";
+import { maskAppriseUrl } from "../../../notifications/AppriseUrl";
 
 /** Leaves out the Apprise URL, which carries credentials. */
 export function toNotificationDestinationResponse(
-  destination: SDBNotificationDestination,
-): NotificationDestination {
+  destination: NotificationDestination,
+): NotificationDestinationResponse {
   return {
     id: destination.id,
     name: destination.name,

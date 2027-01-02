@@ -1,33 +1,34 @@
 import type { IEntryTagsRepository } from "./IEntryTagsRepository";
-import { SDBJournalEntryTag } from "@sproot/common/database/SDBJournalEntryTag";
-import { SDBJournalEntryTagLookup } from "@sproot/common/database/SDBJournalEntryTagLookup";
+import { JournalEntryTag } from "../../../../journals/JournalEntryTag";
+import { JournalEntryTagLink } from "../../../../journals/JournalEntryTagLink";
 import { BaseKnexRepository } from "../../utils/BaseKnexRepository";
 
 export class EntryTagsRepository extends BaseKnexRepository implements IEntryTagsRepository {
-  async getTagsAsync(): Promise<SDBJournalEntryTag[]> {
-    return this.connection("journal_entry_tags").select("*");
+  async getTagsAsync(): Promise<JournalEntryTag[]> {
+    return this.table("journal_entry_tags").select("*");
   }
 
   async addTagAsync(name: string, color: string | null): Promise<number> {
     return this.insertAndGetIdAsync("journal_entry_tags", { name, color });
   }
 
-  async updateTagAsync(tag: SDBJournalEntryTag): Promise<void> {
-    return this.connection("journal_entry_tags")
+  async updateTagAsync(tag: JournalEntryTag): Promise<void> {
+    return this.table("journal_entry_tags")
       .where("id", tag.id)
       .update({ name: tag.name, color: tag.color });
   }
 
   async deleteTagAsync(id: number): Promise<void> {
-    return this.connection("journal_entry_tags").where("id", id).delete();
+    return this.table("journal_entry_tags").where("id", id).delete();
   }
 
-  async getLookupsAsync(): Promise<SDBJournalEntryTagLookup[]> {
-    return this.connection("journal_entry_tag_lookup").select(
-      "id",
-      "journal_entry_id as journalEntryId",
-      "tag_id as tagId",
-    );
+  async getLookupsAsync(): Promise<JournalEntryTagLink[]> {
+    const rows = await this.table("journal_entry_tag_lookup").select("*");
+    return rows.map((row) => ({
+      id: row.id,
+      journalEntryId: row.journal_entry_id,
+      tagId: row.tag_id,
+    }));
   }
 
   async addLookupAsync(journalEntryId: number, tagId: number): Promise<number> {
@@ -38,7 +39,7 @@ export class EntryTagsRepository extends BaseKnexRepository implements IEntryTag
   }
 
   async deleteLookupAsync(journalEntryId: number, tagId: number): Promise<void> {
-    return this.connection("journal_entry_tag_lookup")
+    return this.table("journal_entry_tag_lookup")
       .where({ journal_entry_id: journalEntryId, tag_id: tagId })
       .delete();
   }

@@ -1,13 +1,13 @@
 import type { IOutputsRepository } from "../../database/repositories/outputs/IOutputsRepository";
 import type { IOutputActionsRepository } from "../../database/repositories/automations/actions/IOutputActionsRepository";
 import type { ISubcontrollersRepository } from "../../database/repositories/subcontrollers/ISubcontrollersRepository";
-import { DeviceDataQueryRow } from "@sproot/common/api/v2/QueryTypes";
+import { DeviceDataQueryRow } from "../../history/QueryTypes";
 import { ESP32_PCA9685, ESP32_PCA9685Output } from "../ESP32_PCA9685";
-import { SDBOutput } from "@sproot/common/database/SDBOutput";
+import { OutputConfiguration } from "../OutputConfiguration";
 import { OutputBase } from "../base/OutputBase";
 import { Models } from "@sproot/common/outputs/Models";
-import { ControlMode } from "@sproot/common/outputs/IOutputBase";
-import { SDBOutputState } from "@sproot/common/database/SDBOutputState";
+import { ControlMode } from "../base/IOutputBase";
+import { OutputModeState } from "../OutputModeState";
 
 import { assert } from "chai";
 import * as sinon from "sinon";
@@ -111,7 +111,7 @@ describe("ESP32_PCA9685.ts tests", function () {
       pin: "0",
       isPwm: true,
       isInvertedPwm: false,
-    } as SDBOutput);
+    } as OutputConfiguration);
     const output2 = await pca9685.createOutputAsync({
       id: 2,
       model: Models.ESP32_PCA9685,
@@ -121,7 +121,7 @@ describe("ESP32_PCA9685.ts tests", function () {
       pin: "1",
       isPwm: false,
       isInvertedPwm: false,
-    } as SDBOutput);
+    } as OutputConfiguration);
     const output3 = await pca9685.createOutputAsync({
       id: 3,
       model: Models.ESP32_PCA9685,
@@ -131,7 +131,7 @@ describe("ESP32_PCA9685.ts tests", function () {
       pin: "2",
       isPwm: true,
       isInvertedPwm: true,
-    } as SDBOutput);
+    } as OutputConfiguration);
     const output4 = await pca9685.createOutputAsync({
       id: 4,
       model: Models.ESP32_PCA9685,
@@ -141,7 +141,7 @@ describe("ESP32_PCA9685.ts tests", function () {
       pin: "3",
       isPwm: false,
       isInvertedPwm: true,
-    } as SDBOutput);
+    } as OutputConfiguration);
     assert.equal(Object.keys(pca9685.outputs).length, 3);
     assert.exists(pca9685.outputs["4"]);
     assert.equal((pca9685.usedPins["1"] as Record<string, string[]>)["0x40"]!.length, 3);
@@ -219,7 +219,7 @@ describe("ESP32_PCA9685.ts tests", function () {
       pin: "0",
       isPwm: true,
       isInvertedPwm: false,
-    } as SDBOutput);
+    } as OutputConfiguration);
     const outputData = pca9685.outputData;
 
     assert.equal(outputData["1"]!["name"], "test output 1");
@@ -270,14 +270,14 @@ describe("ESP32_PCA9685.ts tests", function () {
       pin: "0",
       isPwm: true,
       isInvertedPwm: false,
-    } as SDBOutput);
+    } as OutputConfiguration);
 
     //Automatic High
     await pca9685.setAndExecuteStateAsync("1", {
       value: 100,
       controlMode: ControlMode.automatic,
       logTime: new Date(),
-    } as SDBOutputState);
+    } as OutputModeState);
     assert.equal(pca9685.outputs["1"]?.state.automatic.value, 100);
     assert.equal(callCount(), 1);
     assert.equal(sentValue(), 100);
@@ -287,7 +287,7 @@ describe("ESP32_PCA9685.ts tests", function () {
       value: 0,
       controlMode: ControlMode.automatic,
       logTime: new Date(),
-    } as SDBOutputState);
+    } as OutputModeState);
     assert.equal(pca9685.outputs["1"]?.state.automatic.value, 0);
     assert.equal(callCount(), 2);
     assert.equal(sentValue(), 0);
@@ -301,7 +301,7 @@ describe("ESP32_PCA9685.ts tests", function () {
       value: 100,
       controlMode: ControlMode.manual,
       logTime: new Date(),
-    } as SDBOutputState);
+    } as OutputModeState);
     assert.equal(pca9685.outputs["1"]?.state.manual.value, 100);
     assert.equal(callCount(), 3);
     assert.equal(sentValue(), 100);
@@ -325,12 +325,12 @@ describe("ESP32_PCA9685.ts tests", function () {
       pin: "0",
       isPwm: true,
       isInvertedPwm: true,
-    } as SDBOutput);
+    } as OutputConfiguration);
 
     await pca9685.setAndExecuteStateAsync("1", {
       value: 100,
       controlMode: ControlMode.automatic,
-    } as SDBOutputState);
+    } as OutputModeState);
     assert.equal(pca9685.outputs["1"]?.state.automatic.value, 100);
     assert.equal(callCount(), 5);
     assert.equal(sentValue(), 0);
@@ -339,14 +339,14 @@ describe("ESP32_PCA9685.ts tests", function () {
     await pca9685.setAndExecuteStateAsync("1", {
       value: -1,
       controlMode: ControlMode.automatic,
-    } as SDBOutputState);
+    } as OutputModeState);
     assert.equal(pca9685.outputs["1"]?.state.automatic.value, 0);
     assert.equal(callCount(), 6);
 
     await pca9685.setAndExecuteStateAsync("1", {
       value: 101,
       controlMode: ControlMode.automatic,
-    } as SDBOutputState);
+    } as OutputModeState);
     assert.equal(pca9685.outputs["1"]?.state.automatic.value, 100);
     assert.equal(callCount(), 7);
 
@@ -359,13 +359,13 @@ describe("ESP32_PCA9685.ts tests", function () {
       pin: "0",
       isPwm: false,
       isInvertedPwm: false,
-    } as SDBOutput);
+    } as OutputConfiguration);
 
     //Execute non-pwm output (not 0 or 100)
     await pca9685.setAndExecuteStateAsync("2", {
       value: 75,
       controlMode: ControlMode.automatic,
-    } as SDBOutputState);
+    } as OutputModeState);
     assert.equal(callCount(), 7);
   });
 
@@ -412,12 +412,12 @@ describe("ESP32_PCA9685.ts tests", function () {
       pin: "4",
       isPwm: true,
       isInvertedPwm: false,
-    } as SDBOutput);
+    } as OutputConfiguration);
     await pca9685.setAndExecuteStateAsync("1", {
       value: 100,
       controlMode: ControlMode.automatic,
       logTime: new Date(),
-    } as SDBOutputState);
+    } as OutputModeState);
     requestStub.resetHistory();
 
     esp32Connections.emit("established", 2);
@@ -483,7 +483,7 @@ describe("ESP32_PCA9685.ts tests", function () {
       pin: "0",
       isPwm: true,
       isInvertedPwm: false,
-    } as SDBOutput);
+    } as OutputConfiguration);
 
     await pca9685.disposeOutputAsync(output!);
     assert.isTrue(warnSpy.calledOnce);
@@ -527,12 +527,12 @@ describe("ESP32_PCA9685.ts tests", function () {
       pin: "16",
       isPwm: true,
       isInvertedPwm: false,
-    } as SDBOutput);
+    } as OutputConfiguration);
     await pca9685.setAndExecuteStateAsync("1", {
       value: 100,
       controlMode: ControlMode.automatic,
       logTime: new Date(),
-    } as SDBOutputState);
+    } as OutputModeState);
 
     assert.isTrue(esp32Connections.requestAsync.notCalled);
   });
@@ -542,7 +542,7 @@ describe("ESP32_PCA9685.ts tests", function () {
     const unreachable = { state: "unreachable", since: new Date().toISOString() } as const;
     const flush = () => new Promise((resolve) => setImmediate(resolve));
 
-    async function setupAsync(output: Partial<SDBOutput> = {}) {
+    async function setupAsync(output: Partial<OutputConfiguration> = {}) {
       const logger = {
         info: sinon.spy(),
         error: sinon.spy(),
@@ -580,12 +580,12 @@ describe("ESP32_PCA9685.ts tests", function () {
         isInvertedPwm: false,
         failsafeValue: 0,
         ...output,
-      } as SDBOutput)) as ESP32_PCA9685Output;
+      } as OutputConfiguration)) as ESP32_PCA9685Output;
       await created.setStateAsync({
         value: 60,
         controlMode: ControlMode.automatic,
         logTime: new Date(),
-      } as SDBOutputState);
+      } as OutputModeState);
       statusStub.returns(connected);
       return { esp32Connections, requestStub, statusStub, pca9685, output: created, logger };
     }
@@ -764,7 +764,7 @@ describe("ESP32_PCA9685.ts tests", function () {
         isPwm: true,
         isInvertedPwm: false,
         failsafeValue: null,
-      } as SDBOutput);
+      } as OutputConfiguration);
       await flush();
 
       assert.deepEqual(requestStub.args, [
@@ -774,7 +774,7 @@ describe("ESP32_PCA9685.ts tests", function () {
     });
 
     it("sends the failsafe value as the device writes it", async function () {
-      const cases: Array<[Partial<SDBOutput>, number | null]> = [
+      const cases: Array<[Partial<OutputConfiguration>, number | null]> = [
         [{ failsafeValue: 30 }, 30],
         [{ failsafeValue: 30, isInvertedPwm: true }, 70],
         [{ failsafeValue: 0, isInvertedPwm: true }, 100],
@@ -909,7 +909,7 @@ describe("ESP32_PCA9685.ts tests", function () {
     describe("clearing failsafe values after a handshake", function () {
       async function addOutputAsync(
         pca9685: ESP32_PCA9685,
-        output: Partial<SDBOutput>,
+        output: Partial<OutputConfiguration>,
       ): Promise<void> {
         await pca9685.createOutputAsync({
           model: Models.ESP32_PCA9685,
@@ -919,7 +919,7 @@ describe("ESP32_PCA9685.ts tests", function () {
           isInvertedPwm: false,
           failsafeValue: 0,
           ...output,
-        } as SDBOutput);
+        } as OutputConfiguration);
       }
 
       it("waits for the clear before any output sends its failsafe value", async function () {

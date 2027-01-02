@@ -1,17 +1,17 @@
-import { SDBNotificationDestination } from "@sproot/common/database/SDBNotificationDestination";
+import { NotificationDestination } from "../../../notifications/NotificationDestination";
 
-export type NewNotificationDestination = Omit<SDBNotificationDestination, "id" | "appriseUrl"> & {
+export type NewNotificationDestination = Omit<NotificationDestination, "id" | "appriseUrl"> & {
   appriseUrl: string;
 };
 
 /** Fields to change. `appriseUrl` and `scheme` change together. */
 export type NotificationDestinationChanges = Partial<
-  Omit<SDBNotificationDestination, "id" | "appriseUrl" | "scheme">
+  Omit<NotificationDestination, "id" | "appriseUrl" | "scheme">
 > & { appriseUrl?: string; scheme?: string };
 
 export interface INotificationDestinationsRepository {
-  getAllAsync(): Promise<SDBNotificationDestination[]>;
-  getByIdAsync(id: number): Promise<SDBNotificationDestination | undefined>;
+  getAllAsync(): Promise<NotificationDestination[]>;
+  getByIdAsync(id: number): Promise<NotificationDestination | undefined>;
   addAsync(destination: NewNotificationDestination): Promise<number>;
   /** Returns the number of rows changed. */
   updateAsync(id: number, changes: NotificationDestinationChanges): Promise<number>;

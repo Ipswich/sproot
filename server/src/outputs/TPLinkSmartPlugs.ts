@@ -1,6 +1,6 @@
 import { Client, Plug } from "tplink-smarthome-api";
 import { OutputBase, outputLogFields } from "./base/OutputBase";
-import { SDBOutput } from "@sproot/common/database/SDBOutput";
+import { OutputConfiguration } from "./OutputConfiguration";
 import type { IOutputsRepository } from "../database/repositories/outputs/IOutputsRepository";
 import type { IOutputActionsRepository } from "../database/repositories/automations/actions/IOutputActionsRepository";
 import type { ISubcontrollersRepository } from "../database/repositories/subcontrollers/ISubcontrollersRepository";
@@ -8,7 +8,7 @@ import winston from "winston";
 import { MultiOutputBase } from "./base/MultiOutputBase";
 import { PowerReadings, WattsReading } from "./base/PowerReadings";
 import { AvailableDevice } from "@sproot/common/outputs/AvailableDevice";
-import { ControlMode, OutputPower, OutputPowerValues } from "@sproot/common/outputs/IOutputBase";
+import { ControlMode, OutputPower, OutputPowerValues } from "./base/IOutputBase";
 import { EventEmitter } from "events";
 import { IEventBus } from "../eventbus/IEventBus";
 import { settleAllAsync } from "../utils/settleAll";
@@ -109,7 +109,7 @@ class TPLinkSmartPlugs extends MultiOutputBase<string[]> {
     }));
   }
 
-  async createOutputAsync(output: SDBOutput): Promise<OutputBase | undefined> {
+  async createOutputAsync(output: OutputConfiguration): Promise<OutputBase | undefined> {
     if (this.initializingPlugs[output.address]?.includes(output.pin)) {
       this.logger.warn(
         "TPLink Smart Plug is already being initialized. Skipping creation.",
@@ -219,7 +219,7 @@ class TPLinkPlug extends OutputBase implements MeteredPlug {
   static async createInstanceAsync(
     plugRegistry: PlugRegistry,
     connections: TPLinkConnections,
-    output: SDBOutput,
+    output: OutputConfiguration,
     eventBus: IEventBus,
     outputsRepository: IOutputsRepository,
     outputActionsRepository: IOutputActionsRepository,
@@ -253,7 +253,7 @@ class TPLinkPlug extends OutputBase implements MeteredPlug {
   private constructor(
     plugRegistry: PlugRegistry,
     connections: TPLinkConnections,
-    output: SDBOutput,
+    output: OutputConfiguration,
     eventBus: IEventBus,
     outputsRepository: IOutputsRepository,
     outputActionsRepository: IOutputActionsRepository,
@@ -391,7 +391,7 @@ class TPLinkPlug extends OutputBase implements MeteredPlug {
   }
 
   /** An outlet keeps its id when its device gets another address. */
-  override isSameDevice(saved: Pick<SDBOutput, "model" | "pin">): boolean {
+  override isSameDevice(saved: Pick<OutputConfiguration, "model" | "pin">): boolean {
     return this.model === saved.model && this.pin === saved.pin;
   }
 

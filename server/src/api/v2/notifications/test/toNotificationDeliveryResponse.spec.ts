@@ -1,9 +1,9 @@
 import { assert } from "chai";
-import { SDBNotificationDelivery } from "@sproot/common/database/SDBNotificationDelivery";
+import { NotificationDelivery } from "../../../../notifications/NotificationDelivery";
 import { toNotificationDeliveryResponse } from "../toNotificationDeliveryResponse";
 
 describe("toNotificationDeliveryResponse", () => {
-  const delivery: SDBNotificationDelivery = {
+  const delivery: NotificationDelivery = {
     id: 40,
     notificationDestinationId: 1,
     notificationActionId: null,

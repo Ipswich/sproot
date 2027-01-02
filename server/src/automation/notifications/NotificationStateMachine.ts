@@ -2,8 +2,8 @@ import {
   IAutomationEventPayload,
   IConditionEvaluation,
   IConditionEvaluations,
-} from "@sproot/common/automation/IAutomationEventPayload";
-import { NotificationEpisodeEndReason } from "@sproot/common/notifications/NotificationEpisode";
+} from "../IAutomationEventPayload";
+import { NotificationEpisodeEndReason } from "../../notifications/NotificationEpisode";
 import { NotificationEpisodeChanges } from "../../database/repositories/notifications/INotificationEpisodesRepository";
 
 /** What one evaluation says about a notification action's automation. */

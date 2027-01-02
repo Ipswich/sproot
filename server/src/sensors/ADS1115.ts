@@ -1,5 +1,5 @@
 import { openPromisified, PromisifiedBus } from "i2c-bus";
-import { SDBSensor } from "@sproot/common/database/SDBSensor";
+import { SensorConfiguration } from "./SensorConfiguration";
 import { ISensorsRepository } from "../database/repositories/sensors/ISensorsRepository";
 import { SensorBase } from "./base/SensorBase";
 import winston from "winston";
@@ -10,7 +10,7 @@ export class ADS1115 extends SensorBase {
   readonly gain: "2/3" | "1" | "2" | "4" | "8" | "16";
 
   static createInstanceAsync(
-    sdbSensor: SDBSensor,
+    configuration: SensorConfiguration,
     readingType: ReadingType,
     gain: "2/3" | "1" | "2" | "4" | "8" | "16",
     sensorsRepository: ISensorsRepository,
@@ -20,7 +20,7 @@ export class ADS1115 extends SensorBase {
     logger: winston.Logger,
   ): Promise<ADS1115 | null> {
     const sensor = new ADS1115(
-      sdbSensor,
+      configuration,
       readingType,
       gain,
       sensorsRepository,
@@ -33,7 +33,7 @@ export class ADS1115 extends SensorBase {
   }
 
   private constructor(
-    sdbSensor: SDBSensor,
+    configuration: SensorConfiguration,
     readingType: ReadingType,
     gain: "2/3" | "1" | "2" | "4" | "8" | "16",
     sensorsRepository: ISensorsRepository,
@@ -43,7 +43,7 @@ export class ADS1115 extends SensorBase {
     logger: winston.Logger,
   ) {
     super(
-      sdbSensor,
+      configuration,
       sensorsRepository,
       maxCacheSize,
       initialCacheLookback,

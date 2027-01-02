@@ -1,9 +1,9 @@
 import { assert } from "chai";
-import { SDBNamedOutputAction } from "@sproot/common/database/SDBOutputAction";
+import { NamedOutputActionConfiguration } from "../../../../automation/outputs/OutputActionConfiguration";
 import { toOutputActionResponse } from "../toOutputActionResponse";
 
 describe("toOutputActionResponse", () => {
-  const action: SDBNamedOutputAction = {
+  const action: NamedOutputActionConfiguration = {
     id: 1,
     outputId: 2,
     automationId: 3,

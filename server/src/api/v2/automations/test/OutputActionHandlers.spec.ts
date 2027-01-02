@@ -11,7 +11,10 @@ import {
 import { OutputCurve } from "@sproot/common/automation/OutputCurve";
 import { OutputRange } from "@sproot/common/automation/OutputRange";
 import { OutputVariation } from "@sproot/common/automation/OutputVariation";
-import { SDBNamedOutputAction, SDBOutputAction } from "@sproot/common/database/SDBOutputAction";
+import {
+  NamedOutputActionConfiguration,
+  OutputActionConfiguration,
+} from "../../../../automation/outputs/OutputActionConfiguration";
 
 import { assert } from "chai";
 import sinon from "sinon";
@@ -19,7 +22,7 @@ import { AutomationService } from "../../../../automation/AutomationService";
 import { OutputList } from "../../../../outputs/list/OutputList";
 import { SensorList } from "../../../../sensors/list/SensorList";
 import { TimeExpressionResolver } from "../../../../automation/conditions/TimeExpressionResolver";
-import { SDBAutomation } from "@sproot/common/database/SDBAutomation";
+import { AutomationConfiguration } from "../../../../automation/AutomationConfiguration";
 import winston from "winston";
 import { MemoryEventBus } from "../../../../eventbus/MemoryEventBus";
 
@@ -147,7 +150,7 @@ describe("OutputActionHandlers.ts tests", () => {
           curve: null,
           range: null,
           variation: null,
-        } as SDBNamedOutputAction,
+        } as NamedOutputActionConfiguration,
       ]);
 
       const mockRequest = {
@@ -203,7 +206,7 @@ describe("OutputActionHandlers.ts tests", () => {
           curve: null,
           range: null,
           variation: null,
-        } as SDBNamedOutputAction,
+        } as NamedOutputActionConfiguration,
       ]);
 
       const mockRequest = {
@@ -296,7 +299,7 @@ describe("OutputActionHandlers.ts tests", () => {
           curve: null,
           range: null,
           variation: null,
-        } as SDBNamedOutputAction,
+        } as NamedOutputActionConfiguration,
       ]);
 
       const mockRequest = {
@@ -414,7 +417,7 @@ describe("OutputActionHandlers.ts tests", () => {
       } as unknown as Response;
       const sprootDB = createStubSprootDB();
       sprootDB.automations.getByIdAsync.resolves([
-        { id: 1, name: "Automation 1", operator: "or" } as SDBAutomation,
+        { id: 1, name: "Automation 1", operator: "or" } as AutomationConfiguration,
       ]);
       const outputList = sinon.createStubInstance(OutputList);
       sinon.stub(outputList, "outputs").value({
@@ -434,7 +437,7 @@ describe("OutputActionHandlers.ts tests", () => {
           curve: null,
           range: null,
           variation: null,
-        } as SDBNamedOutputAction,
+        } as NamedOutputActionConfiguration,
       ]);
       const automationService = await createAutomationServiceAsync(sprootDB);
 
@@ -568,13 +571,13 @@ describe("OutputActionHandlers.ts tests", () => {
       automationName: "Automation 1",
       range: null,
       variation: null,
-    } as SDBNamedOutputAction;
+    } as NamedOutputActionConfiguration;
 
     const createHarnessAsync = async (body: object) => {
       const sprootDB = createStubSprootDB();
       sprootDB.automations.getAllAsync.resolves([]);
       sprootDB.automations.getByIdAsync.resolves([
-        { id: 1, name: "Automation 1" } as SDBAutomation,
+        { id: 1, name: "Automation 1" } as AutomationConfiguration,
       ]);
       sprootDB.automations.actions.output.addAsync.resolves(7);
       sprootDB.automations.actions.output.getOutputActionAsync.resolves([EXISTING]);
@@ -750,7 +753,11 @@ describe("OutputActionHandlers.ts tests", () => {
         const updated = { ...EXISTING, ...expected };
         assert.equal(result.statusCode, 200);
         assert.deepEqual(result.content?.data, updated);
-        sinon.assert.calledOnceWithExactly(actions.updateAsync, 1, updated as SDBOutputAction);
+        sinon.assert.calledOnceWithExactly(
+          actions.updateAsync,
+          1,
+          updated as OutputActionConfiguration,
+        );
       });
     }
 
@@ -760,7 +767,7 @@ describe("OutputActionHandlers.ts tests", () => {
 
       const result = (await updateAsync(request, response)) as SuccessResponse;
 
-      assert.equal((result.content?.data as SDBOutputAction).value, 100);
+      assert.equal((result.content?.data as OutputActionConfiguration).value, 100);
     });
 
     it("returns a 404 for an output that does not exist", async () => {
@@ -778,7 +785,7 @@ describe("OutputActionHandlers.ts tests", () => {
     it("drops the fraction of a value", async () => {
       const { request, response } = await createHarnessAsync({ value: 30.9 });
       const result = (await updateAsync(request, response)) as SuccessResponse;
-      assert.equal((result.content?.data as SDBOutputAction).value, 30);
+      assert.equal((result.content?.data as OutputActionConfiguration).value, 30);
     });
 
     it("keeps the value as sent when the output is not loaded", async () => {
@@ -787,7 +794,7 @@ describe("OutputActionHandlers.ts tests", () => {
 
       const result = (await updateAsync(request, response)) as SuccessResponse;
 
-      assert.equal((result.content?.data as SDBOutputAction).value, 30);
+      assert.equal((result.content?.data as OutputActionConfiguration).value, 30);
     });
 
     it("refuses an update that is empty or invalid", async () => {
@@ -841,7 +848,7 @@ describe("OutputActionHandlers.ts tests", () => {
       const sprootDB = createStubSprootDB();
       const outputList = sinon.createStubInstance(OutputList);
       sprootDB.automations.actions.output.getOutputActionAsync.resolves([
-        { id: 1, automationId: 1, outputId: 1, value: 100 } as SDBNamedOutputAction,
+        { id: 1, automationId: 1, outputId: 1, value: 100 } as NamedOutputActionConfiguration,
         {
           id: 1,
           automationId: 1,
@@ -852,7 +859,7 @@ describe("OutputActionHandlers.ts tests", () => {
           curve: null,
           range: null,
           variation: null,
-        } as SDBNamedOutputAction,
+        } as NamedOutputActionConfiguration,
       ]);
       sprootDB.automations.getAllAsync.resolves([]);
       sprootDB.automations.actions.output.deleteAsync.resolves();
@@ -965,7 +972,6 @@ const createMockSprootDB = (): MockSprootDB => {
     sensors: {
       getAllAsync: stub(),
       getByIdAsync: stub(),
-      getDS18B20AddressesAsync: stub(),
       addAsync: stub(),
       updateAsync: stub(),
       updateSensorCalibrationAsync: stub(),

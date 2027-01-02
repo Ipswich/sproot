@@ -1,5 +1,5 @@
 import { assert } from "chai";
-import { SDBTimeCondition } from "@sproot/common/database/SDBTimeCondition";
+import { TimeConditionConfiguration } from "../../../../automation/conditions/TimeConditionConfiguration";
 import {
   groupConditions,
   toDateRangeConditionResponse,
@@ -13,7 +13,7 @@ import {
 describe("toConditionResponse", () => {
   const common = { id: 1, automationId: 2, groupType: "allOf" } as const;
   const comparison = { operator: "greater", comparisonValue: 21.5, comparisonLookback: 5 } as const;
-  const time: SDBTimeCondition = {
+  const time: TimeConditionConfiguration = {
     ...common,
     startTime: "sunrise",
     startOffsetSeconds: 600,

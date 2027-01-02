@@ -1,6 +1,6 @@
 import { assert } from "chai";
 import request from "supertest";
-import { IOutputBase } from "@sproot/common/outputs/IOutputBase";
+import { IOutputBase } from "../outputs/base/IOutputBase";
 import { OutputList } from "../outputs/list/OutputList";
 import { server } from "./setup";
 

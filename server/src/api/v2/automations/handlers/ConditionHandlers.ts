@@ -6,18 +6,18 @@ import { TimeCondition } from "../../../../automation/conditions/TimeCondition";
 import { WeekdayCondition } from "../../../../automation/conditions/WeekdayCondition";
 import { AutomationService } from "../../../../automation/AutomationService";
 import { ISprootDB } from "../../../../database/ISprootDB";
-import { SDBOutputCondition } from "@sproot/common/database/SDBOutputCondition";
-import { SDBSensorCondition } from "@sproot/common/database/SDBSensorCondition";
-import { SDBTimeCondition } from "@sproot/common/database/SDBTimeCondition";
-import { SDBWeekdayCondition } from "@sproot/common/database/SDBWeekdayCondition";
+import { OutputConditionConfiguration } from "../../../../automation/conditions/OutputConditionConfiguration";
+import { SensorConditionConfiguration } from "../../../../automation/conditions/SensorConditionConfiguration";
+import { TimeConditionConfiguration } from "../../../../automation/conditions/TimeConditionConfiguration";
+import { WeekdayConditionConfiguration } from "../../../../automation/conditions/WeekdayConditionConfiguration";
 import { OutputList } from "../../../../outputs/list/OutputList";
 import { SensorList } from "../../../../sensors/list/SensorList";
 import { MonthCondition } from "../../../../automation/conditions/MonthCondition";
-import { SDBMonthCondition } from "@sproot/common/database/SDBMonthCondition";
+import { MonthConditionConfiguration } from "../../../../automation/conditions/MonthConditionConfiguration";
 import { DateRangeCondition } from "../../../../automation/conditions/DateRangeCondition";
-import { SDBDateRangeCondition } from "@sproot/common/database/SDBDateRangeCondition";
+import { DateRangeConditionConfiguration } from "../../../../automation/conditions/DateRangeConditionConfiguration";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
-import { TimeConditionPhaseAnchorType } from "@sproot/common/automation/ITimeCondition";
+import { TimeConditionPhaseAnchorType } from "../../../../automation/conditions/ITimeCondition";
 import {
   AutomationConditions,
   DateRangeCondition as ApiDateRangeCondition,
@@ -710,12 +710,12 @@ export async function updateAsync(
     }
 
     let conditions:
-      | SDBSensorCondition[]
-      | SDBOutputCondition[]
-      | SDBTimeCondition[]
-      | SDBWeekdayCondition[]
-      | SDBMonthCondition[]
-      | SDBDateRangeCondition[] = [];
+      | SensorConditionConfiguration[]
+      | OutputConditionConfiguration[]
+      | TimeConditionConfiguration[]
+      | WeekdayConditionConfiguration[]
+      | MonthConditionConfiguration[]
+      | DateRangeConditionConfiguration[] = [];
     switch (conditionType) {
       case "sensor":
         conditions = await sprootDB.automations.conditions.sensor.getAsync(automationId);
@@ -737,8 +737,8 @@ export async function updateAsync(
         break;
     }
 
-    const sdbcondition = conditions.find((c) => c.id == conditionId);
-    if (!sdbcondition) {
+    const savedCondition = conditions.find((c) => c.id == conditionId);
+    if (!savedCondition) {
       updateConditionResponse = {
         statusCode: 404,
         error: {
@@ -756,19 +756,19 @@ export async function updateAsync(
 
     const invalidDetails: string[] = [];
     let updateResult: Condition | undefined = undefined;
-    sdbcondition.groupType = request.body.groupType ?? sdbcondition.groupType;
+    savedCondition.groupType = request.body.groupType ?? savedCondition.groupType;
     switch (conditionType) {
       case "sensor": {
         const body: SensorConditionUpdate = request.body;
-        const sdbSensorCondition = sdbcondition as SDBSensorCondition;
+        const savedSensorCondition = savedCondition as SensorConditionConfiguration;
         const condition = new SensorCondition(
-          sdbSensorCondition.id,
-          sdbSensorCondition.groupType,
-          body.sensorId ?? sdbSensorCondition.sensorId,
-          body.readingType ?? sdbSensorCondition.readingType,
-          body.operator ?? sdbSensorCondition.operator,
-          body.comparisonValue ?? sdbSensorCondition.comparisonValue,
-          getDefinedOrFallback(body.comparisonLookback, sdbSensorCondition.comparisonLookback),
+          savedSensorCondition.id,
+          savedSensorCondition.groupType,
+          body.sensorId ?? savedSensorCondition.sensorId,
+          body.readingType ?? savedSensorCondition.readingType,
+          body.operator ?? savedSensorCondition.operator,
+          body.comparisonValue ?? savedSensorCondition.comparisonValue,
+          getDefinedOrFallback(body.comparisonLookback, savedSensorCondition.comparisonLookback),
         );
         const sensor = sensorList.sensors[condition.sensorId];
         if (sensor == null) {
@@ -785,15 +785,15 @@ export async function updateAsync(
       }
       case "output": {
         const body: OutputConditionUpdate = request.body;
-        const sdbOutputCondition = sdbcondition as SDBOutputCondition;
+        const savedOutputCondition = savedCondition as OutputConditionConfiguration;
         const condition = new OutputCondition(
-          sdbOutputCondition.id,
-          sdbOutputCondition.groupType,
-          body.outputId ?? sdbOutputCondition.outputId,
-          body.operator ?? sdbOutputCondition.operator,
-          body.comparisonValue ?? sdbOutputCondition.comparisonValue,
-          getDefinedOrFallback(body.comparisonLookback, sdbOutputCondition.comparisonLookback),
-          body.metric ?? sdbOutputCondition.metric,
+          savedOutputCondition.id,
+          savedOutputCondition.groupType,
+          body.outputId ?? savedOutputCondition.outputId,
+          body.operator ?? savedOutputCondition.operator,
+          body.comparisonValue ?? savedOutputCondition.comparisonValue,
+          getDefinedOrFallback(body.comparisonLookback, savedOutputCondition.comparisonLookback),
+          body.metric ?? savedOutputCondition.metric,
         );
         const output = outputList.outputs[condition.outputId];
         if (output == null) {
@@ -814,39 +814,39 @@ export async function updateAsync(
       }
       case "time": {
         const body: TimeConditionUpdate = request.body;
-        const sdbTimeCondition = sdbcondition as SDBTimeCondition;
+        const savedTimeCondition = savedCondition as TimeConditionConfiguration;
         const config = normalizeTimeConditionConfig({
-          startTime: getDefinedOrFallback(body.startTime, sdbTimeCondition.startTime),
+          startTime: getDefinedOrFallback(body.startTime, savedTimeCondition.startTime),
           startOffsetSeconds: getDefinedOrFallback(
             body.startOffsetSeconds,
-            sdbTimeCondition.startOffsetSeconds,
+            savedTimeCondition.startOffsetSeconds,
           ),
-          endTime: getDefinedOrFallback(body.endTime, sdbTimeCondition.endTime),
+          endTime: getDefinedOrFallback(body.endTime, savedTimeCondition.endTime),
           endOffsetSeconds: getDefinedOrFallback(
             body.endOffsetSeconds,
-            sdbTimeCondition.endOffsetSeconds,
+            savedTimeCondition.endOffsetSeconds,
           ),
           repeatInterval: getDefinedOrFallback(
             body.repeatInterval,
-            sdbTimeCondition.repeatInterval,
+            savedTimeCondition.repeatInterval,
           ),
           repeatDuration: getDefinedOrFallback(
             body.repeatDuration,
-            sdbTimeCondition.repeatDuration,
+            savedTimeCondition.repeatDuration,
           ),
           phaseAnchorType: getDefinedOrFallback(
             body.phaseAnchorType,
-            sdbTimeCondition.phaseAnchorType,
+            savedTimeCondition.phaseAnchorType,
           ),
           phaseAnchorValue: getDefinedOrFallback(
             body.phaseAnchorValue,
-            sdbTimeCondition.phaseAnchorValue,
+            savedTimeCondition.phaseAnchorValue,
           ),
         });
 
         const condition = new TimeCondition(
-          sdbTimeCondition.id,
-          sdbTimeCondition.groupType,
+          savedTimeCondition.id,
+          savedTimeCondition.groupType,
           config.startTime,
           config.endTime,
           config.repeatInterval,
@@ -873,11 +873,11 @@ export async function updateAsync(
       }
       case "weekday": {
         const body: WeekdayConditionUpdate = request.body;
-        const sdbWeekdayCondition = sdbcondition as SDBWeekdayCondition;
+        const savedWeekdayCondition = savedCondition as WeekdayConditionConfiguration;
         const condition = new WeekdayCondition(
-          sdbWeekdayCondition.id,
-          sdbWeekdayCondition.groupType,
-          body.weekdays ?? sdbWeekdayCondition.weekdays,
+          savedWeekdayCondition.id,
+          savedWeekdayCondition.groupType,
+          body.weekdays ?? savedWeekdayCondition.weekdays,
         );
         await automationService.updateConditionAsync(automationId, condition);
         updateResult = toWeekdayConditionResponse({ ...condition, automationId });
@@ -885,11 +885,11 @@ export async function updateAsync(
       }
       case "month": {
         const body: MonthConditionUpdate = request.body;
-        const sdbMonthCondition = sdbcondition as SDBMonthCondition;
+        const savedMonthCondition = savedCondition as MonthConditionConfiguration;
         const condition = new MonthCondition(
-          sdbMonthCondition.id,
-          sdbMonthCondition.groupType,
-          body.months ?? sdbMonthCondition.months,
+          savedMonthCondition.id,
+          savedMonthCondition.groupType,
+          body.months ?? savedMonthCondition.months,
         );
         await automationService.updateConditionAsync(automationId, condition);
         updateResult = toMonthConditionResponse({ ...condition, automationId });
@@ -897,14 +897,14 @@ export async function updateAsync(
       }
       case "date-range": {
         const body: DateRangeConditionUpdate = request.body;
-        const sdbDateRangeCondition = sdbcondition as SDBDateRangeCondition;
+        const savedDateRangeCondition = savedCondition as DateRangeConditionConfiguration;
         const condition = new DateRangeCondition(
-          sdbDateRangeCondition.id,
-          sdbDateRangeCondition.groupType,
-          body.startMonth ?? sdbDateRangeCondition.startMonth,
-          body.startDate ?? sdbDateRangeCondition.startDate,
-          body.endMonth ?? sdbDateRangeCondition.endMonth,
-          body.endDate ?? sdbDateRangeCondition.endDate,
+          savedDateRangeCondition.id,
+          savedDateRangeCondition.groupType,
+          body.startMonth ?? savedDateRangeCondition.startMonth,
+          body.startDate ?? savedDateRangeCondition.startDate,
+          body.endMonth ?? savedDateRangeCondition.endMonth,
+          body.endDate ?? savedDateRangeCondition.endDate,
         );
         validateDateRangeDays(condition, invalidDetails);
         if (invalidDetails.length > 0) {
@@ -981,12 +981,12 @@ export async function deleteAsync(
     }
 
     let conditions:
-      | SDBSensorCondition[]
-      | SDBOutputCondition[]
-      | SDBTimeCondition[]
-      | SDBWeekdayCondition[]
-      | SDBMonthCondition[]
-      | SDBDateRangeCondition[] = [];
+      | SensorConditionConfiguration[]
+      | OutputConditionConfiguration[]
+      | TimeConditionConfiguration[]
+      | WeekdayConditionConfiguration[]
+      | MonthConditionConfiguration[]
+      | DateRangeConditionConfiguration[] = [];
     switch (conditionType) {
       case "sensor":
         conditions = await sprootDB.automations.conditions.sensor.getAsync(automationId);
@@ -1008,8 +1008,8 @@ export async function deleteAsync(
         break;
     }
 
-    const sdbcondition = conditions.find((c) => c.id == conditionId);
-    if (!sdbcondition) {
+    const savedCondition = conditions.find((c) => c.id == conditionId);
+    if (!savedCondition) {
       deleteConditionResponse = {
         statusCode: 404,
         error: {

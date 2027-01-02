@@ -1,4 +1,4 @@
-import type { OutputPower, OutputPowerValues } from "@sproot/common/outputs/IOutputBase";
+import type { OutputPower, OutputPowerValues } from "./IOutputBase";
 
 export const POWER_READING_HOLD_MS = 30_000;
 

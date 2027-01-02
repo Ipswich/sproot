@@ -1,14 +1,11 @@
-import { SDBNotificationAction } from "@sproot/common/database/SDBNotificationAction";
-import {
-  IAutomationEventPayload,
-  IConditionEvaluations,
-} from "@sproot/common/automation/IAutomationEventPayload";
+import { NotificationAction } from "./NotificationAction";
+import { IAutomationEventPayload, IConditionEvaluations } from "../IAutomationEventPayload";
 import type { ISprootTransaction } from "../../database/ISprootDB";
 import { NotificationMessageKind } from "./NotificationStateMachine";
 
 export interface NotificationMessage {
   kind: NotificationMessageKind;
-  action: SDBNotificationAction;
+  action: NotificationAction;
   episodeId: number | null;
   /** The episode the message belongs to, with its resolve time and conditions once it has ended. */
   episode: {

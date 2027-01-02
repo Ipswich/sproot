@@ -1,4 +1,4 @@
-import { SDBSubcontroller } from "@sproot/common/database/SDBSubcontroller";
+import { Subcontroller } from "../../../subcontrollers/Subcontroller";
 
 /** Thrown when a sensor or output is saved with a subcontroller that does not exist. */
 export class SubcontrollerNotFoundError extends Error {
@@ -8,10 +8,10 @@ export class SubcontrollerNotFoundError extends Error {
 }
 
 export interface ISubcontrollersRepository {
-  getAllAsync(): Promise<SDBSubcontroller[]>;
-  addAsync(subcontroller: SDBSubcontroller): Promise<number>;
+  getAllAsync(): Promise<Subcontroller[]>;
+  addAsync(subcontroller: Subcontroller): Promise<number>;
   /** Updates the name, type and host name. Keys and the hotspot password have their own methods. */
-  updateAsync(subcontroller: SDBSubcontroller): Promise<number>;
+  updateAsync(subcontroller: Subcontroller): Promise<number>;
   deleteAsync(id: number): Promise<number>;
   /**
    * Sets the key awaiting its first handshake and the hotspot password sent with it, leaving the current ones in

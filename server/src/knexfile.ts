@@ -1,6 +1,6 @@
 import type { Knex } from "knex";
 import { TypeOverrides, types } from "pg";
-import * as Constants from "@sproot/common/utility/Constants";
+import * as Constants from "./utils/Constants";
 
 const DATABASE_DEFAULT_PORT = 5432;
 

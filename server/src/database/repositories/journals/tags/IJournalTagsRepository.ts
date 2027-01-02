@@ -1,12 +1,12 @@
-import { SDBJournalTag } from "@sproot/common/database/SDBJournalTag";
-import { SDBJournalTagLookup } from "@sproot/common/database/SDBJournalTagLookup";
+import { JournalTag } from "../../../../journals/JournalTag";
+import { JournalTagLink } from "../../../../journals/JournalTagLink";
 
 export interface IJournalTagsRepository {
-  getTagsAsync(): Promise<SDBJournalTag[]>;
+  getTagsAsync(): Promise<JournalTag[]>;
   addTagAsync(name: string, color: string | null): Promise<number>;
-  updateTagAsync(tag: SDBJournalTag): Promise<void>;
+  updateTagAsync(tag: JournalTag): Promise<void>;
   deleteTagAsync(id: number): Promise<void>;
-  getLookupsAsync(): Promise<SDBJournalTagLookup[]>;
+  getLookupsAsync(): Promise<JournalTagLink[]>;
   addLookupAsync(journalId: number, tagId: number): Promise<number>;
   deleteLookupAsync(journalId: number, tagId: number): Promise<void>;
 }

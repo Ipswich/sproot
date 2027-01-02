@@ -6,7 +6,7 @@ import {
   Stack,
   Text,
 } from "@mantine/core";
-import { getOutputActionPrecedenceColor } from "@sproot/common/automation/OutputActionPrecedence";
+import { getOutputActionPrecedenceColor } from "../../automations/Actions/precedenceColor";
 import {
   ControlMode,
   type Output,

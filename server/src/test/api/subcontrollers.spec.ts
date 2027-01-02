@@ -5,7 +5,7 @@ import { app, server } from "../setup";
 import sinon from "sinon";
 import { createHash } from "node:crypto";
 import { Knex } from "knex";
-import { encrypt } from "@sproot/common/utility/Crypto";
+import { encrypt } from "../../utils/Crypto";
 import { FakeDevice } from "../../esp32/test/FakeDevice";
 import { ESP32ConnectionRegistry } from "../../esp32/ESP32ConnectionRegistry";
 import { SensorList } from "../../sensors/list/SensorList";

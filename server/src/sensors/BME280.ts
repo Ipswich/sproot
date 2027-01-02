@@ -1,5 +1,5 @@
 import bme280 from "bme280";
-import { SDBSensor } from "@sproot/common/database/SDBSensor";
+import { SensorConfiguration } from "./SensorConfiguration";
 import { ISensorsRepository } from "../database/repositories/sensors/ISensorsRepository";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import { SensorBase } from "./base/SensorBase";
@@ -9,7 +9,7 @@ class BME280 extends SensorBase {
   static readonly MAX_SENSOR_READ_TIME = 3500;
 
   static createInstanceAsync(
-    sdbsensor: SDBSensor,
+    configuration: SensorConfiguration,
     sensorsRepository: ISensorsRepository,
     maxCacheSize: number,
     initialCacheLookback: number,
@@ -17,7 +17,7 @@ class BME280 extends SensorBase {
     logger: winston.Logger,
   ): Promise<BME280 | null> {
     const sensor = new BME280(
-      sdbsensor,
+      configuration,
       sensorsRepository,
       maxCacheSize,
       initialCacheLookback,
@@ -28,7 +28,7 @@ class BME280 extends SensorBase {
   }
 
   private constructor(
-    sdbsensor: SDBSensor,
+    configuration: SensorConfiguration,
     sensorsRepository: ISensorsRepository,
     maxCacheSize: number,
     initialCacheLookback: number,
@@ -36,7 +36,7 @@ class BME280 extends SensorBase {
     logger: winston.Logger,
   ) {
     super(
-      sdbsensor,
+      configuration,
       sensorsRepository,
       maxCacheSize,
       initialCacheLookback,

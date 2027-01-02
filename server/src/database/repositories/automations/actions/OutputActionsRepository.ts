@@ -1,10 +1,32 @@
 import type { IOutputActionsRepository } from "./IOutputActionsRepository";
-import { SDBNamedOutputAction, SDBOutputAction } from "@sproot/common/database/SDBOutputAction";
+import {
+  NamedOutputActionConfiguration,
+  OutputActionConfiguration,
+} from "../../../../automation/outputs/OutputActionConfiguration";
 import { OutputCurve } from "@sproot/common/automation/OutputCurve";
 import { OutputRange } from "@sproot/common/automation/OutputRange";
 import { OutputVariation } from "@sproot/common/automation/OutputVariation";
 import { Knex } from "knex";
 import { BaseKnexRepository } from "../../utils/BaseKnexRepository";
+import type { OutputActionRow } from "../../../Rows";
+
+type NamedOutputActionRow = OutputActionRow & { automationName: string };
+
+function toNamedOutputActionConfiguration(
+  row: NamedOutputActionRow,
+): NamedOutputActionConfiguration {
+  return {
+    id: row.id,
+    automationId: row.automation_id,
+    outputId: row.output_id,
+    value: row.value,
+    curve: row.curve,
+    range: row.range,
+    variation: row.variation,
+    precedence: row.precedence,
+    automationName: row.automationName,
+  };
+}
 
 export class OutputActionsRepository
   extends BaseKnexRepository
@@ -14,45 +36,28 @@ export class OutputActionsRepository
     super(connection);
   }
 
-  async getAsync(automationId: number): Promise<SDBNamedOutputAction[]> {
+  #selectNamed() {
     return this.connection("output_actions as oa")
       .innerJoin("automations as a", "oa.automation_id", "a.id")
-      .where("oa.automation_id", automationId)
-      .select([
-        "oa.id as id",
-        "oa.automation_id as automationId",
-        "oa.output_id as outputId",
-        "oa.value as value",
-        "oa.curve as curve",
-        "oa.range as range",
-        "oa.variation as variation",
-        "oa.precedence as precedence",
-        "a.name as automationName",
-      ])
-      .orderBy("oa.id", "asc");
+      .select<NamedOutputActionRow[]>("oa.*", "a.name as automationName");
   }
 
-  async getAllAsync(): Promise<SDBNamedOutputAction[]> {
-    return this.connection("output_actions as oa")
-      .innerJoin("automations as a", "oa.automation_id", "a.id")
-      .select([
-        "oa.id as id",
-        "oa.automation_id as automationId",
-        "oa.output_id as outputId",
-        "oa.value as value",
-        "oa.curve as curve",
-        "oa.range as range",
-        "oa.variation as variation",
-        "oa.precedence as precedence",
-        "a.name as automationName",
-      ]);
+  async getAsync(automationId: number): Promise<NamedOutputActionConfiguration[]> {
+    const rows = await this.#selectNamed()
+      .where("oa.automation_id", automationId)
+      .orderBy("oa.id", "asc");
+    return rows.map(toNamedOutputActionConfiguration);
+  }
+
+  async getAllAsync(): Promise<NamedOutputActionConfiguration[]> {
+    return (await this.#selectNamed()).map(toNamedOutputActionConfiguration);
   }
 
   async addAsync(
     automationId: number,
     outputId: number,
     value: number | null,
-    precedence: SDBOutputAction["precedence"],
+    precedence: OutputActionConfiguration["precedence"],
     curve: OutputCurve | null = null,
     range: OutputRange | null = null,
     variation: OutputVariation | null = null,
@@ -68,42 +73,18 @@ export class OutputActionsRepository
     });
   }
 
-  async getOutputActionAsync(actionId: number): Promise<SDBNamedOutputAction[]> {
-    return this.connection("output_actions as oa")
-      .innerJoin("automations as a", "oa.automation_id", "a.id")
-      .where("oa.id", actionId)
-      .select([
-        "oa.id as id",
-        "oa.automation_id as automationId",
-        "oa.output_id as outputId",
-        "oa.value as value",
-        "oa.curve as curve",
-        "oa.range as range",
-        "oa.variation as variation",
-        "oa.precedence as precedence",
-        "a.name as automationName",
-      ]);
+  async getOutputActionAsync(actionId: number): Promise<NamedOutputActionConfiguration[]> {
+    const rows = await this.#selectNamed().where("oa.id", actionId);
+    return rows.map(toNamedOutputActionConfiguration);
   }
 
-  async getActionsByOutputIdAsync(outputId: number): Promise<SDBOutputAction[]> {
-    return this.connection("output_actions as oa")
-      .innerJoin("automations as a", "oa.automation_id", "a.id")
-      .where("oa.output_id", outputId)
-      .select([
-        "oa.id as id",
-        "oa.automation_id as automationId",
-        "oa.output_id as outputId",
-        "oa.value as value",
-        "oa.curve as curve",
-        "oa.range as range",
-        "oa.variation as variation",
-        "oa.precedence as precedence",
-        "a.name as automationName",
-      ]);
+  async getActionsByOutputIdAsync(outputId: number): Promise<OutputActionConfiguration[]> {
+    const rows = await this.#selectNamed().where("oa.output_id", outputId);
+    return rows.map(toNamedOutputActionConfiguration);
   }
 
-  async updateAsync(automationId: number, action: SDBOutputAction): Promise<void> {
-    return this.connection("output_actions")
+  async updateAsync(automationId: number, action: OutputActionConfiguration): Promise<void> {
+    return this.table("output_actions")
       .where("automation_id", automationId)
       .and.where("id", action.id)
       .update({
@@ -117,7 +98,7 @@ export class OutputActionsRepository
   }
 
   async deleteAsync(actionId: number): Promise<void> {
-    return this.connection("output_actions").where("id", actionId).delete();
+    return this.table("output_actions").where("id", actionId).delete();
   }
 }
 

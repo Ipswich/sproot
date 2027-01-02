@@ -1,7 +1,7 @@
 import { assert } from "chai";
 import sinon from "sinon";
 import { Knex } from "knex";
-import { encrypt } from "@sproot/common/utility/Crypto";
+import { encrypt } from "../../../../utils/Crypto";
 import { SubcontrollersRepository } from "../SubcontrollersRepository";
 
 const SECRET = "current secret";
@@ -41,6 +41,8 @@ describe("SubcontrollersRepository.ts tests", () => {
         {
           id: 1,
           name: "Shed",
+          type: "esp32",
+          hostName: "shed.local",
           deviceKey: encrypt(KEY, "another secret"),
           pendingDeviceKey: encrypt(KEY, "another secret"),
           hotspotPassword: encrypt("hotspot-pass", "another secret"),
@@ -49,6 +51,8 @@ describe("SubcontrollersRepository.ts tests", () => {
         {
           id: 2,
           name: "Greenhouse",
+          type: "esp32",
+          hostName: "greenhouse.local",
           deviceKey: encrypt(KEY, SECRET),
           pendingDeviceKey: null,
           hotspotPassword: encrypt("hotspot-pass", SECRET),
@@ -60,6 +64,8 @@ describe("SubcontrollersRepository.ts tests", () => {
         {
           id: 1,
           name: "Shed",
+          type: "esp32",
+          hostName: "shed.local",
           deviceKey: null,
           pendingDeviceKey: null,
           hotspotPassword: null,
@@ -68,12 +74,14 @@ describe("SubcontrollersRepository.ts tests", () => {
         {
           id: 2,
           name: "Greenhouse",
+          type: "esp32",
+          hostName: "greenhouse.local",
           deviceKey: KEY,
           pendingDeviceKey: null,
           hotspotPassword: "hotspot-pass",
           pendingHotspotPassword: null,
         },
-      ] as unknown as Awaited<ReturnType<typeof repository.getAllAsync>>);
+      ]);
     });
   });
 

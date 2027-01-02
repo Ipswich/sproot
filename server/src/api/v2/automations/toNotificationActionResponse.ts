@@ -1,7 +1,9 @@
-import { NotificationAction } from "@sproot/common/api/v2/Schemas";
-import { SDBNotificationAction } from "@sproot/common/database/SDBNotificationAction";
+import { NotificationAction as NotificationActionResponse } from "@sproot/common/api/v2/Schemas";
+import { NotificationAction } from "../../../automation/notifications/NotificationAction";
 
-export function toNotificationActionResponse(action: SDBNotificationAction): NotificationAction {
+export function toNotificationActionResponse(
+  action: NotificationAction,
+): NotificationActionResponse {
   return {
     id: action.id,
     automationId: action.automationId,

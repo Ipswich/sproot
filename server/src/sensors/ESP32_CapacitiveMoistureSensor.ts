@@ -3,8 +3,8 @@ import { Ads1115Gain } from "@sproot/common/esp32/Protocol";
 import { ESP32_ADS1115, ESP32_Ads1115Device } from "./ESP32_ADS1115";
 import { ISensorsRepository } from "../database/repositories/sensors/ISensorsRepository";
 import { ESP32ConnectionRegistry } from "../esp32/ESP32ConnectionRegistry";
-import { SDBSensor } from "@sproot/common/database/SDBSensor";
-import { SDBSubcontroller } from "@sproot/common/database/SDBSubcontroller";
+import { SensorConfiguration } from "./SensorConfiguration";
+import { Subcontroller } from "../subcontrollers/Subcontroller";
 import winston from "winston";
 import { SensorBase } from "./base/SensorBase";
 
@@ -17,11 +17,11 @@ export class ESP32_CapacitiveMoistureSensor extends SensorBase {
   static readonly DEFAULT_HIGH_CALIBRATION_VOLTAGE = 21000;
 
   #esp32Connections: ESP32ConnectionRegistry;
-  subcontroller: SDBSubcontroller;
+  subcontroller: Subcontroller;
 
   static createInstanceAsync(
-    sdbSensor: SDBSensor,
-    subcontroller: SDBSubcontroller,
+    configuration: SensorConfiguration,
+    subcontroller: Subcontroller,
     sensorsRepository: ISensorsRepository,
     esp32Connections: ESP32ConnectionRegistry,
     maxCacheSize: number,
@@ -30,7 +30,7 @@ export class ESP32_CapacitiveMoistureSensor extends SensorBase {
     logger: winston.Logger,
   ): Promise<ESP32_CapacitiveMoistureSensor | null> {
     const sensor = new ESP32_CapacitiveMoistureSensor(
-      sdbSensor,
+      configuration,
       subcontroller,
       sensorsRepository,
       esp32Connections,
@@ -43,8 +43,8 @@ export class ESP32_CapacitiveMoistureSensor extends SensorBase {
   }
 
   private constructor(
-    sdbSensor: SDBSensor,
-    subcontroller: SDBSubcontroller,
+    configuration: SensorConfiguration,
+    subcontroller: Subcontroller,
     sensorsRepository: ISensorsRepository,
     esp32Connections: ESP32ConnectionRegistry,
     maxCacheSize: number,
@@ -53,7 +53,7 @@ export class ESP32_CapacitiveMoistureSensor extends SensorBase {
     logger: winston.Logger,
   ) {
     super(
-      sdbSensor,
+      configuration,
       sensorsRepository,
       maxCacheSize,
       initialCacheLookback,

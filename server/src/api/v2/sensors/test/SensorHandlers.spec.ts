@@ -2,8 +2,8 @@ import { Request, Response } from "express";
 import { assert } from "chai";
 import { SensorList } from "../../../../sensors/list/SensorList";
 import { addAsync, deleteAsync, get, updateAsync } from "../handlers/SensorHandlers";
-import { SDBSensor } from "@sproot/common/database/SDBSensor";
-import { ISensorBase } from "@sproot/common/sensors/ISensorBase";
+import { SensorConfiguration } from "../../../../sensors/SensorConfiguration";
+import { ISensorBase } from "../../../../sensors/base/ISensorBase";
 import sinon from "sinon";
 import { SuccessResponse, ErrorResponse } from "@sproot/common/api/v2/Responses";
 import { Models } from "@sproot/common/sensors/Models";
@@ -73,7 +73,7 @@ describe("SensorHandlers.ts tests", () => {
       assert.equal(success.statusCode, 200);
       assert.equal(success.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
       assert.equal(success.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
-      assert.equal((success.content?.data as Array<SDBSensor>).length, 1);
+      assert.equal((success.content?.data as Array<SensorConfiguration>).length, 1);
       assert.deepEqual(success.content?.data, [sensorData[1]]);
     });
 
@@ -90,7 +90,7 @@ describe("SensorHandlers.ts tests", () => {
       assert.equal(success.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
       assert.equal(success.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
       assert.equal(
-        (success.content?.data as Array<SDBSensor>).length,
+        (success.content?.data as Array<SensorConfiguration>).length,
         Object.keys(sensorData).length,
       );
       assert.deepEqual(success.content?.data, Object.values(sensorData));
@@ -141,7 +141,7 @@ describe("SensorHandlers.ts tests", () => {
         address: "28-00002",
         color: "#000000",
         subcontrollerId: null,
-      } as SDBSensor;
+      } as SensorConfiguration;
 
       const mockRequest = {
         app: {
@@ -367,7 +367,7 @@ describe("SensorHandlers.ts tests", () => {
         model: "DS18B20",
         address: "28-00002",
         color: "#000000",
-      } as SDBSensor;
+      } as SensorConfiguration;
 
       const mockRequest = {
         app: {
@@ -448,7 +448,7 @@ describe("SensorHandlers.ts tests", () => {
         lowCalibrationPoint: 10,
         highCalibrationPoint: 90,
         deviceZoneId: 4,
-      } as SDBSensor;
+      } as SensorConfiguration;
       sinon.stub(sensorList, "sensorData").value({ 1: existingSensor });
 
       const mockRequest = {
@@ -694,7 +694,7 @@ describe("SensorHandlers.ts tests", () => {
           model: "DS18B20",
           address: "28-00002",
           color: "#000000",
-        } as SDBSensor,
+        } as SensorConfiguration,
       };
       sinon.stub(sensorList, "sensorData").value(updatedSensor);
 
@@ -757,7 +757,7 @@ describe("SensorHandlers.ts tests", () => {
           model: "DS18B20",
           address: "28-00002",
           color: "#000000",
-        } as SDBSensor,
+        } as SensorConfiguration,
       };
       sinon.stub(sensorList, "sensorData").value(updatedSensor);
 
@@ -813,7 +813,7 @@ describe("SensorHandlers.ts tests", () => {
           model: "DS18B20",
           address: "28-00002",
           color: "#000000",
-        } as SDBSensor,
+        } as SensorConfiguration,
       };
       sinon.stub(sensorList, "sensorData").value(deletedSensor);
 
@@ -840,7 +840,7 @@ describe("SensorHandlers.ts tests", () => {
           model: "DS18B20",
           address: "28-00002",
           color: "#000000",
-        } as SDBSensor,
+        } as SensorConfiguration,
       };
       sinon.stub(sensorList, "sensorData").value(deletedSensor);
 
@@ -870,7 +870,7 @@ describe("SensorHandlers.ts tests", () => {
           model: "DS18B20",
           address: "28-00002",
           color: "#000000",
-        } as SDBSensor,
+        } as SensorConfiguration,
       };
       sinon.stub(sensorList, "sensorData").value(deletedSensor);
 

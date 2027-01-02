@@ -2,8 +2,8 @@ import { assert } from "chai";
 import sinon from "sinon";
 import { Request, Response } from "express";
 import { ErrorResponse, SuccessResponse } from "@sproot/common/api/v2/Responses";
-import { SDBNotificationDestination } from "@sproot/common/database/SDBNotificationDestination";
-import { NotificationDestination } from "@sproot/common/api/v2/Schemas";
+import { NotificationDestination } from "../../../../notifications/NotificationDestination";
+import { NotificationDestination as NotificationDestinationResponse } from "@sproot/common/api/v2/Schemas";
 import { ISprootDB } from "../../../../database/ISprootDB";
 import type { INotificationDestinationsRepository } from "../../../../database/repositories/notifications/INotificationDestinationsRepository";
 import { DeepStubbed } from "../../../../test/stubs";
@@ -19,7 +19,7 @@ import {
   updateAsync,
 } from "../handlers/NotificationDestinationHandlers";
 
-const destination: SDBNotificationDestination = {
+const destination: NotificationDestination = {
   id: 1,
   name: "Phone",
   appriseUrl: "pover://user@token",
@@ -102,7 +102,7 @@ describe("NotificationDestinationHandlers.ts", function () {
       const response = await getAllAsync(req, res);
 
       assert.equal(response.statusCode, 200);
-      const data = dataOf<NotificationDestination[]>(response);
+      const data = dataOf<NotificationDestinationResponse[]>(response);
       assert.lengthOf(data, 1);
       assert.equal(data[0]!.maskedUrl, "pover://•••");
       assert.notInclude(JSON.stringify(response), "token");
@@ -132,7 +132,7 @@ describe("NotificationDestinationHandlers.ts", function () {
       const response = await getByIdAsync(req, res);
 
       assert.equal(response.statusCode, 200);
-      assert.equal(dataOf<NotificationDestination>(response).id, 1);
+      assert.equal(dataOf<NotificationDestinationResponse>(response).id, 1);
       assert.isTrue(repository.getByIdAsync.calledOnceWith(1));
     });
 
@@ -182,7 +182,7 @@ describe("NotificationDestinationHandlers.ts", function () {
         maxBodyLength: null,
         enabled: true,
       });
-      const data = dataOf<NotificationDestination>(response);
+      const data = dataOf<NotificationDestinationResponse>(response);
       assert.equal(data.id, 7);
       assert.equal(data.maskedUrl, "pover://•••");
       assert.notInclude(JSON.stringify(response), "token");
@@ -278,7 +278,7 @@ describe("NotificationDestinationHandlers.ts", function () {
         1,
         { name: "Renamed", maxBodyLength: null, enabled: false },
       ]);
-      const data = dataOf<NotificationDestination>(response);
+      const data = dataOf<NotificationDestinationResponse>(response);
       assert.equal(data.id, 1);
       assert.equal(data.name, "Renamed");
       assert.isFalse(data.enabled);
@@ -304,7 +304,7 @@ describe("NotificationDestinationHandlers.ts", function () {
         minSeverity: "warning",
         maxPerHour: 3,
       });
-      const data = dataOf<NotificationDestination>(response);
+      const data = dataOf<NotificationDestinationResponse>(response);
       assert.equal(data.maskedUrl, "ntfys://•••");
       assert.equal(data.status, "ok");
     });

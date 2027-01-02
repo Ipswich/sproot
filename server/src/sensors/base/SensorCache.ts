@@ -1,22 +1,22 @@
 import { ISensorsRepository } from "../../database/repositories/sensors/ISensorsRepository";
-import { SDBReading } from "@sproot/common/database/SDBReading";
+import { Reading } from "../Reading";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
-import { QueueCache } from "@sproot/common/utility/QueueCache";
+import { QueueCache } from "../../utils/QueueCache";
 import winston from "winston";
 
 export class SensorCache {
-  queueCache: Record<ReadingType, QueueCache<SDBReading>>;
+  queueCache: Record<ReadingType, QueueCache<Reading>>;
   sensorsRepository: ISensorsRepository;
   logger: winston.Logger;
   readonly maxSize: number;
   constructor(maxSize: number, sensorsRepository: ISensorsRepository, logger: winston.Logger) {
     this.maxSize = maxSize;
-    this.queueCache = {} as Record<ReadingType, QueueCache<SDBReading>>;
+    this.queueCache = {} as Record<ReadingType, QueueCache<Reading>>;
     this.sensorsRepository = sensorsRepository;
     this.logger = logger;
   }
 
-  get(key: ReadingType, offset?: number, limit?: number): SDBReading[] {
+  get(key: ReadingType, offset?: number, limit?: number): Reading[] {
     if (!this.queueCache[key]) {
       return [];
     }
@@ -35,11 +35,11 @@ export class SensorCache {
       minutes,
       bucketMinutes,
     );
-    const sdbReadings =
+    const savedReadings =
       readings ??
       (await this.sensorsRepository.getSensorReadingsAsync({ id: sensorId }, new Date(), minutes));
-    for (const reading of sdbReadings) {
-      const newReading: SDBReading = {
+    for (const reading of savedReadings) {
+      const newReading: Reading = {
         data: reading.data,
         metric: reading.metric,
         units: reading.units,
@@ -47,15 +47,15 @@ export class SensorCache {
       };
 
       if (!this.queueCache[reading.metric]) {
-        this.queueCache[reading.metric] = new QueueCache<SDBReading>(this.maxSize);
+        this.queueCache[reading.metric] = new QueueCache<Reading>(this.maxSize);
       }
       this.queueCache[reading.metric].addData(newReading);
     }
   }
 
-  addData(reading: Omit<SDBReading, "logTime">, now = new Date()): void {
+  addData(reading: Omit<Reading, "logTime">, now = new Date()): void {
     if (!this.queueCache[reading.metric]) {
-      this.queueCache[reading.metric] = new QueueCache<SDBReading>(this.maxSize);
+      this.queueCache[reading.metric] = new QueueCache<Reading>(this.maxSize);
     }
     this.queueCache[reading.metric].addData({
       data: reading.data,

@@ -1,8 +1,8 @@
 import winston from "winston";
-import { SDBNotificationAction } from "@sproot/common/database/SDBNotificationAction";
-import { IActiveNotificationsResponse } from "@sproot/common/automation/IActiveNotificationResponse";
-import { IActiveNotification } from "@sproot/common/automation/IActiveNotification";
-import { IAutomationEventPayload } from "@sproot/common/automation/IAutomationEventPayload";
+import { NotificationAction } from "./NotificationAction";
+import { IActiveNotificationsResponse } from "./IActiveNotificationResponse";
+import { IActiveNotification } from "./IActiveNotification";
+import { IAutomationEventPayload } from "../IAutomationEventPayload";
 import { IEventBus } from "../../eventbus/IEventBus";
 import { Events } from "../../eventbus/events/Events";
 import { AutomationsEvaluatedEvent } from "../../eventbus/events/automations/AutomationsEvaluatedEvent";
@@ -26,7 +26,7 @@ export class NotificationActionManager implements Disposable {
   #eventBus: IEventBus;
   #logger: winston.Logger;
   #lastRunAt: number | null = null;
-  #actions: SDBNotificationAction[] = [];
+  #actions: NotificationAction[] = [];
   #latestEvaluations: ReadonlyMap<number, IAutomationEventPayload> = new Map();
   #triggeredAutomationIds: ReadonlySet<number> = new Set();
   #openEpisodeFor: (actionId: number) => OpenEpisodeState | null;
@@ -136,7 +136,7 @@ export class NotificationActionManager implements Disposable {
   }
 
   async #renderAsync(
-    action: SDBNotificationAction,
+    action: NotificationAction,
     episode: OpenEpisodeState,
     evaluation: IAutomationEventPayload,
     now: Date,
@@ -175,7 +175,7 @@ export class NotificationActionManager implements Disposable {
     }
   }
 
-  #upsertAction(nextAction: SDBNotificationAction): void {
+  #upsertAction(nextAction: NotificationAction): void {
     const nextActions = this.#actions.filter((action) => action.id !== nextAction.id);
     nextActions.push(nextAction);
     this.#actions = nextActions.sort((left, right) => left.id - right.id);

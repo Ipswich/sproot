@@ -1,15 +1,15 @@
 import { OutputList } from "../OutputList";
-import { SDBOutput } from "@sproot/common/database/SDBOutput";
+import { OutputConfiguration } from "../../OutputConfiguration";
 import type { IOutputsRepository } from "../../../database/repositories/outputs/IOutputsRepository";
 import type { IOutputActionsRepository } from "../../../database/repositories/automations/actions/IOutputActionsRepository";
 import type { ISubcontrollersRepository } from "../../../database/repositories/subcontrollers/ISubcontrollersRepository";
-import { SDBSubcontroller } from "@sproot/common/database/SDBSubcontroller";
-import { DeviceDataQueryRow } from "@sproot/common/api/v2/QueryTypes";
+import { Subcontroller } from "../../../subcontrollers/Subcontroller";
+import { DeviceDataQueryRow } from "../../../history/QueryTypes";
 import { EventEmitter } from "events";
 import { Pca9685Driver } from "pca9685";
 import { Client } from "tplink-smarthome-api";
-import { ControlMode } from "@sproot/common/outputs/IOutputBase";
-import { SDBOutputState } from "@sproot/common/database/SDBOutputState";
+import { ControlMode } from "../../base/IOutputBase";
+import { OutputModeState } from "../../OutputModeState";
 
 import { assert } from "chai";
 import * as sinon from "sinon";
@@ -22,7 +22,7 @@ import { TPLinkSmartPlugs } from "../../TPLinkSmartPlugs";
 import { IEventBus } from "../../../eventbus/IEventBus";
 import { MemoryEventBus } from "../../../eventbus/MemoryEventBus";
 import { OutputCondition } from "../../../automation/conditions/OutputCondition";
-import { IAutomationEventPayload } from "@sproot/common/automation/IAutomationEventPayload";
+import { IAutomationEventPayload } from "../../../automation/IAutomationEventPayload";
 import { AutomationsEvaluatedEvent } from "../../../eventbus/events/automations/AutomationsEvaluatedEvent";
 
 const createMockOutputsRepo = (): IOutputsRepository => ({
@@ -92,7 +92,7 @@ describe("OutputList.ts tests", function () {
           isPwm: true,
           isInvertedPwm: false,
           color: "blue",
-        } as SDBOutput,
+        } as OutputConfiguration,
         {
           id: 2,
           model: Models.PCA9685,
@@ -102,7 +102,7 @@ describe("OutputList.ts tests", function () {
           pin: "1",
           isPwm: false,
           isInvertedPwm: false,
-        } as SDBOutput,
+        } as OutputConfiguration,
         {
           id: 3,
           model: Models.PCA9685,
@@ -112,7 +112,7 @@ describe("OutputList.ts tests", function () {
           pin: "2",
           isPwm: true,
           isInvertedPwm: true,
-        } as SDBOutput,
+        } as OutputConfiguration,
         {
           id: 4,
           model: Models.PCA9685,
@@ -121,7 +121,7 @@ describe("OutputList.ts tests", function () {
           pin: "3",
           isPwm: false,
           isInvertedPwm: true,
-        } as SDBOutput,
+        } as OutputConfiguration,
         {
           id: 5,
           model: Models.PCA9685,
@@ -131,7 +131,7 @@ describe("OutputList.ts tests", function () {
           parentOutputId: 6,
           isPwm: true,
           isInvertedPwm: true,
-        } as SDBOutput,
+        } as OutputConfiguration,
         {
           id: 6,
           model: Models.OUTPUT_GROUP,
@@ -144,7 +144,7 @@ describe("OutputList.ts tests", function () {
           isInvertedPwm: false,
           deviceZoneId: null,
           subcontrollerId: null,
-        } as SDBOutput,
+        } as OutputConfiguration,
         {
           id: 7,
           model: Models.PCA9685,
@@ -154,7 +154,7 @@ describe("OutputList.ts tests", function () {
           parentOutputId: 6,
           isPwm: false,
           isInvertedPwm: true,
-        } as SDBOutput,
+        } as OutputConfiguration,
       ]);
       sinon.stub(winston, "createLogger").callsFake(
         () =>
@@ -198,7 +198,7 @@ describe("OutputList.ts tests", function () {
           isPwm: false,
           isInvertedPwm: true,
           color: "pink",
-        } as SDBOutput,
+        } as OutputConfiguration,
         {
           id: 5,
           model: Models.PCA9685,
@@ -207,7 +207,7 @@ describe("OutputList.ts tests", function () {
           pin: "4",
           isPwm: true,
           isInvertedPwm: true,
-        } as SDBOutput,
+        } as OutputConfiguration,
         {
           id: 6,
           model: Models.OUTPUT_GROUP,
@@ -220,7 +220,7 @@ describe("OutputList.ts tests", function () {
           isInvertedPwm: false,
           deviceZoneId: null,
           subcontrollerId: null,
-        } as SDBOutput,
+        } as OutputConfiguration,
         {
           id: 7,
           model: Models.PCA9685,
@@ -230,7 +230,7 @@ describe("OutputList.ts tests", function () {
           parentOutputId: 6,
           isPwm: false,
           isInvertedPwm: true,
-        } as SDBOutput,
+        } as OutputConfiguration,
       ]);
       await outputList.regenerateAsync();
 
@@ -244,7 +244,7 @@ describe("OutputList.ts tests", function () {
   });
 
   describe("model change", function () {
-    const hosted: SDBOutput = {
+    const hosted: OutputConfiguration = {
       id: 1,
       model: Models.ESP32_PCA9685,
       subcontrollerId: 7,
@@ -259,7 +259,7 @@ describe("OutputList.ts tests", function () {
       automationTimeout: 30,
       failsafeValue: 0,
     };
-    const group: SDBOutput = {
+    const group: OutputConfiguration = {
       ...hosted,
       id: 2,
       model: Models.OUTPUT_GROUP,
@@ -269,7 +269,7 @@ describe("OutputList.ts tests", function () {
       pin: "",
       parentOutputId: null,
     };
-    const local: SDBOutput = { ...hosted, model: Models.PCA9685, subcontrollerId: null };
+    const local: OutputConfiguration = { ...hosted, model: Models.PCA9685, subcontrollerId: null };
 
     async function createListAsync() {
       const getAllAsyncStub = sinon
@@ -277,7 +277,7 @@ describe("OutputList.ts tests", function () {
         .resolves([{ ...hosted }, { ...group }]);
       sinon
         .stub(mockSubcontrollersRepo, "getAllAsync")
-        .resolves([{ id: 7, name: "shed", hostName: "shed.local" } as SDBSubcontroller]);
+        .resolves([{ id: 7, name: "shed", hostName: "shed.local" } as Subcontroller]);
       const logger = {
         info: () => {},
         warn: () => {},
@@ -338,7 +338,7 @@ describe("OutputList.ts tests", function () {
   });
 
   describe("hardware change", function () {
-    const output: SDBOutput = {
+    const output: OutputConfiguration = {
       id: 1,
       model: Models.PCA9685,
       subcontrollerId: null,
@@ -353,15 +353,19 @@ describe("OutputList.ts tests", function () {
       automationTimeout: 30,
       failsafeValue: 20,
     };
-    const hosted: SDBOutput = { ...output, model: Models.ESP32_PCA9685, subcontrollerId: 7 };
-    const plugOutput: SDBOutput = {
+    const hosted: OutputConfiguration = {
+      ...output,
+      model: Models.ESP32_PCA9685,
+      subcontrollerId: 7,
+    };
+    const plugOutput: OutputConfiguration = {
       ...output,
       model: Models.TPLINK_SMART_PLUG,
       address: "192.0.2.1",
       pin: "outlet-1",
       isPwm: false,
     };
-    const group: SDBOutput = {
+    const group: OutputConfiguration = {
       ...output,
       id: 2,
       model: Models.OUTPUT_GROUP,
@@ -371,17 +375,17 @@ describe("OutputList.ts tests", function () {
       isPwm: false,
     };
     const manual = (value: number) =>
-      ({ value, controlMode: ControlMode.manual, logTime: new Date() }) as SDBOutputState;
+      ({ value, controlMode: ControlMode.manual, logTime: new Date() }) as OutputModeState;
 
-    async function createListAsync(rows: SDBOutput[]) {
+    async function createListAsync(rows: OutputConfiguration[]) {
       const discovery = sinon.stub(Client.prototype, "startDiscovery").returnsThis();
       const setDutyCycle = stubSetDutyCycle();
       const getAllAsyncStub = sinon.stub(mockOutputsRepo, "getAllAsync").resolves(rows);
       sinon
         .stub(mockSubcontrollersRepo, "getAllAsync")
         .resolves([
-          { id: 7, name: "shed", hostName: "shed.local" } as SDBSubcontroller,
-          { id: 8, name: "barn", hostName: "barn.local" } as SDBSubcontroller,
+          { id: 7, name: "shed", hostName: "shed.local" } as Subcontroller,
+          { id: 8, name: "barn", hostName: "barn.local" } as Subcontroller,
         ]);
       const esp32Connections = sinon.createStubInstance(ESP32ConnectionRegistry);
       esp32Connections.statusOf.returns({ state: "connected" } as ReturnType<
@@ -1174,7 +1178,7 @@ describe("OutputList.ts tests", function () {
   });
 
   describe("regenerateAsync", function () {
-    const output: SDBOutput = {
+    const output: OutputConfiguration = {
       id: 1,
       model: Models.PCA9685,
       subcontrollerId: null,
@@ -1189,8 +1193,8 @@ describe("OutputList.ts tests", function () {
       automationTimeout: 30,
       failsafeValue: 0,
     };
-    const otherOutput: SDBOutput = { ...output, id: 2, name: "fan", pin: "1" };
-    const group: SDBOutput = {
+    const otherOutput: OutputConfiguration = { ...output, id: 2, name: "fan", pin: "1" };
+    const group: OutputConfiguration = {
       ...output,
       id: 3,
       model: Models.OUTPUT_GROUP,
@@ -1200,7 +1204,7 @@ describe("OutputList.ts tests", function () {
       isPwm: false,
     };
 
-    async function createListAsync(rows: SDBOutput[]) {
+    async function createListAsync(rows: OutputConfiguration[]) {
       const getAllAsyncStub = sinon.stub(mockOutputsRepo, "getAllAsync").resolves(rows);
       const logger = {
         info: sinon.spy(),
@@ -1238,7 +1242,7 @@ describe("OutputList.ts tests", function () {
     it("applies a change saved while an update is running", async function () {
       const { outputList, getAllAsyncStub } = await createListAsync([output]);
       await using _outputList = outputList;
-      let finishRead!: (rows: SDBOutput[]) => void;
+      let finishRead!: (rows: OutputConfiguration[]) => void;
       getAllAsyncStub.onSecondCall().returns(
         new Promise((resolve) => {
           finishRead = resolve;
@@ -1281,7 +1285,7 @@ describe("OutputList.ts tests", function () {
 
     describe("with groups saved as each other's parent", function () {
       const child = { ...output, parentOutputId: group.id };
-      const groupIn = (id: number, parentOutputId: number | null): SDBOutput => ({
+      const groupIn = (id: number, parentOutputId: number | null): OutputConfiguration => ({
         ...group,
         id,
         parentOutputId,
@@ -1402,7 +1406,7 @@ describe("OutputList.ts tests", function () {
         .callsFake((_channel, _dutyCycle, _onStep, callback) =>
           callback?.(new Error("I2C write failed")),
         );
-      const manualOn = { value: 100, controlMode: ControlMode.manual } as SDBOutputState;
+      const manualOn = { value: 100, controlMode: ControlMode.manual } as OutputModeState;
       await outputList.outputs["3"]!.setStateAsync(manualOn);
       await outputList.outputs["3"]!.updateControlModeAsync(ControlMode.manual);
 
@@ -1463,7 +1467,7 @@ describe("OutputList.ts tests", function () {
     it("updates the failsafe value when it, isPwm or isInvertedPwm changes", async function () {
       const esp32Connections = sinon.createStubInstance(ESP32ConnectionRegistry);
       sinon.createStubInstance(Pca9685Driver);
-      const output: SDBOutput = {
+      const output: OutputConfiguration = {
         id: 1,
         model: Models.PCA9685,
         subcontrollerId: null,
@@ -1532,7 +1536,7 @@ describe("OutputList.ts tests", function () {
           pin: "0",
           isPwm: true,
           isInvertedPwm: false,
-        } as SDBOutput,
+        } as OutputConfiguration,
       ]);
       sinon.stub(winston, "createLogger").callsFake(
         () =>
@@ -1585,7 +1589,7 @@ describe("OutputList.ts tests", function () {
           isPwm: true,
           isInvertedPwm: false,
           color: "pink",
-        } as SDBOutput,
+        } as OutputConfiguration,
         {
           id: 2,
           model: Models.PCA9685,
@@ -1594,7 +1598,7 @@ describe("OutputList.ts tests", function () {
           pin: "1",
           isPwm: false,
           isInvertedPwm: false,
-        } as SDBOutput,
+        } as OutputConfiguration,
         {
           id: 3,
           model: Models.PCA9685,
@@ -1604,7 +1608,7 @@ describe("OutputList.ts tests", function () {
           isPwm: true,
           isInvertedPwm: true,
           color: "red",
-        } as SDBOutput,
+        } as OutputConfiguration,
         {
           id: 4,
           model: Models.PCA9685,
@@ -1613,7 +1617,7 @@ describe("OutputList.ts tests", function () {
           pin: "3",
           isPwm: false,
           isInvertedPwm: true,
-        } as SDBOutput,
+        } as OutputConfiguration,
       ]);
       sinon.stub(winston, "createLogger").callsFake(
         () =>
@@ -1648,12 +1652,22 @@ describe("OutputList.ts tests", function () {
     it("resolves once every output has written its state", async function () {
       const esp32Connections = sinon.createStubInstance(ESP32ConnectionRegistry);
       sinon.createStubInstance(Pca9685Driver);
-      sinon
-        .stub(mockOutputsRepo, "getAllAsync")
-        .resolves([
-          { id: 1, model: Models.PCA9685, address: "0x40", name: "one", pin: "0" } as SDBOutput,
-          { id: 2, model: Models.PCA9685, address: "0x40", name: "two", pin: "1" } as SDBOutput,
-        ]);
+      sinon.stub(mockOutputsRepo, "getAllAsync").resolves([
+        {
+          id: 1,
+          model: Models.PCA9685,
+          address: "0x40",
+          name: "one",
+          pin: "0",
+        } as OutputConfiguration,
+        {
+          id: 2,
+          model: Models.PCA9685,
+          address: "0x40",
+          name: "two",
+          pin: "1",
+        } as OutputConfiguration,
+      ]);
       const logger = {
         info: () => {},
         error: () => {},
@@ -1700,12 +1714,22 @@ describe("OutputList.ts tests", function () {
     it("saves every output and then throws when one of them fails", async function () {
       const esp32Connections = sinon.createStubInstance(ESP32ConnectionRegistry);
       sinon.createStubInstance(Pca9685Driver);
-      sinon
-        .stub(mockOutputsRepo, "getAllAsync")
-        .resolves([
-          { id: 1, model: Models.PCA9685, address: "0x40", name: "one", pin: "0" } as SDBOutput,
-          { id: 2, model: Models.PCA9685, address: "0x40", name: "two", pin: "1" } as SDBOutput,
-        ]);
+      sinon.stub(mockOutputsRepo, "getAllAsync").resolves([
+        {
+          id: 1,
+          model: Models.PCA9685,
+          address: "0x40",
+          name: "one",
+          pin: "0",
+        } as OutputConfiguration,
+        {
+          id: 2,
+          model: Models.PCA9685,
+          address: "0x40",
+          name: "two",
+          pin: "1",
+        } as OutputConfiguration,
+      ]);
       const logger = {
         info: () => {},
         error: () => {},
@@ -1744,12 +1768,22 @@ describe("OutputList.ts tests", function () {
   });
 
   it("ends every output's power minute before it stores any of them", async function () {
-    sinon
-      .stub(mockOutputsRepo, "getAllAsync")
-      .resolves([
-        { id: 1, model: Models.PCA9685, address: "0x40", name: "one", pin: "0" } as SDBOutput,
-        { id: 2, model: Models.PCA9685, address: "0x40", name: "two", pin: "1" } as SDBOutput,
-      ]);
+    sinon.stub(mockOutputsRepo, "getAllAsync").resolves([
+      {
+        id: 1,
+        model: Models.PCA9685,
+        address: "0x40",
+        name: "one",
+        pin: "0",
+      } as OutputConfiguration,
+      {
+        id: 2,
+        model: Models.PCA9685,
+        address: "0x40",
+        name: "two",
+        pin: "1",
+      } as OutputConfiguration,
+    ]);
     const logger = winston.createLogger({ silent: true });
     await using outputList = await OutputList.createInstanceAsync(
       new MemoryEventBus(logger),

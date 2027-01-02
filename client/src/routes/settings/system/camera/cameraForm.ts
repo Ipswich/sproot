@@ -1,8 +1,4 @@
-import {
-  CAMERA_LATEST_IMAGE_REFRESH_INTERVAL_SECONDS_DEFAULT,
-  CAMERA_LATEST_IMAGE_REFRESH_INTERVAL_SECONDS_MAX,
-  CAMERA_LATEST_IMAGE_REFRESH_INTERVAL_SECONDS_MIN,
-} from "@sproot/common/utility/Constants";
+import { CAMERA_LATEST_IMAGE_REFRESH_INTERVAL_SECONDS_DEFAULT } from "@sproot/common/utility/Constants";
 import type { CameraSettings } from "@sproot/common/api/v2/Schemas";
 import {
   EMPTY_TIME,
@@ -11,6 +7,9 @@ import {
   type TimeExpression,
   toTimeExpression,
 } from "../../../common/timeExpression";
+
+export const CAMERA_LATEST_IMAGE_REFRESH_INTERVAL_SECONDS_MIN = 1;
+export const CAMERA_LATEST_IMAGE_REFRESH_INTERVAL_SECONDS_MAX = 60;
 
 /** The number fields are empty while nothing is filled in. */
 export interface CameraValues {

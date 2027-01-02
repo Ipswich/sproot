@@ -1,7 +1,7 @@
-import { IUser } from "@sproot/common/authentication/IUser";
-import { SDBUser } from "@sproot/common/database/SDBUser";
+import { IUser } from "../../../authentication/IUser";
+import { UserWithHash } from "../../../authentication/UserWithHash";
 
-export type NewUser = Omit<SDBUser, "id">;
+export type NewUser = Omit<UserWithHash, "id">;
 export type UserChanges = Partial<NewUser>;
 
 /** Thrown when a username is already in use, ignoring case. */
@@ -14,9 +14,9 @@ export class UsernameTakenError extends Error {
 export interface IUsersRepository {
   /** All users, without their password hashes, in order of username. */
   getAllAsync(): Promise<IUser[]>;
-  getByIdAsync(id: number): Promise<SDBUser | null>;
+  getByIdAsync(id: number): Promise<UserWithHash | null>;
   /** Finds a user by username, ignoring case. */
-  getByUsernameAsync(username: string): Promise<SDBUser | null>;
+  getByUsernameAsync(username: string): Promise<UserWithHash | null>;
   countAsync(): Promise<number>;
   /** Returns the id of the new user, or throws `UsernameTakenError`. */
   addAsync(user: NewUser): Promise<number>;

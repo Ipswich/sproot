@@ -1,9 +1,9 @@
 import { assert } from "chai";
-import { SDBJournalEntry } from "@sproot/common/database/SDBJournalEntry";
+import { JournalEntry } from "../../../../journals/JournalEntry";
 import { toJournalEntryResponse, toJournalEntryWithTagsResponse } from "../toJournalEntryResponse";
 
 describe("toJournalEntryResponse", () => {
-  const entry: SDBJournalEntry = {
+  const entry: JournalEntry = {
     id: 1,
     journalId: 2,
     title: null,
@@ -31,7 +31,7 @@ describe("toJournalEntryResponse", () => {
     const tag = { id: 3, name: "Watering", color: null };
     assert.deepEqual<object>(
       toJournalEntryWithTagsResponse({
-        entry: { ...entry, internal: true } as SDBJournalEntry,
+        entry: { ...entry, internal: true } as JournalEntry,
         tags: [{ ...tag, internal: true } as typeof tag],
       }),
       { entry: response, tags: [tag] },

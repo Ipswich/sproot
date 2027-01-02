@@ -1,9 +1,11 @@
-import { IConditionEvaluations } from "@sproot/common/automation/IAutomationEventPayload";
-import { SDBNotificationEpisode } from "@sproot/common/database/SDBNotificationEpisode";
-import { NotificationEpisodeEndReason } from "@sproot/common/notifications/NotificationEpisode";
+import { IConditionEvaluations } from "../../../automation/IAutomationEventPayload";
+import {
+  NotificationEpisode,
+  NotificationEpisodeEndReason,
+} from "../../../notifications/NotificationEpisode";
 
 export type NotificationEpisodeChanges = Partial<
-  Pick<SDBNotificationEpisode, "notifiedAt" | "lastNotifiedAt" | "unknownSince">
+  Pick<NotificationEpisode, "notifiedAt" | "lastNotifiedAt" | "unknownSince">
 >;
 
 export type NotificationEpisodeQuery = {
@@ -15,8 +17,8 @@ export type NotificationEpisodeQuery = {
 
 export interface INotificationEpisodesRepository {
   /** Newest first. */
-  getAsync(query: NotificationEpisodeQuery): Promise<SDBNotificationEpisode[]>;
-  getOpenAsync(): Promise<SDBNotificationEpisode[]>;
+  getAsync(query: NotificationEpisodeQuery): Promise<NotificationEpisode[]>;
+  getOpenAsync(): Promise<NotificationEpisode[]>;
   /** When each action last sent a trigger message, across all its episodes. */
   getLastNotifiedAtAsync(): Promise<Map<number, Date>>;
   openAsync(

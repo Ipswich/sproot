@@ -1,9 +1,14 @@
 import { assert } from "chai";
-import { SDBAutomation } from "@sproot/common/database/SDBAutomation";
+import { AutomationConfiguration } from "../../../../automation/AutomationConfiguration";
 import { toAutomationResponse } from "../toAutomationResponse";
 
 describe("toAutomationResponse", () => {
-  const automation: SDBAutomation = { id: 1, name: "Cooling", operator: "and", enabled: false };
+  const automation: AutomationConfiguration = {
+    id: 1,
+    name: "Cooling",
+    operator: "and",
+    enabled: false,
+  };
 
   it("sends whether a running automation is triggered", () => {
     const enabled = { ...automation, enabled: true };

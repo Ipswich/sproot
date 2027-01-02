@@ -3,7 +3,7 @@ import sinon from "sinon";
 import { Request, Response } from "express";
 
 import { ErrorResponse, SuccessResponse } from "@sproot/common/api/v2/Responses";
-import { SDBSubcontroller } from "@sproot/common/database/SDBSubcontroller";
+import { Subcontroller } from "../../../../subcontrollers/Subcontroller";
 import { PROTOCOL_VERSION } from "@sproot/common/esp32/Protocol";
 import {
   adoptESP32HandlerAsync,
@@ -24,7 +24,7 @@ import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
 
 const KEY_HEX = "a".repeat(64);
 
-function esp32Row(overrides: Partial<SDBSubcontroller> = {}): SDBSubcontroller {
+function esp32Row(overrides: Partial<Subcontroller> = {}): Subcontroller {
   return {
     id: 1,
     name: "Greenhouse",
@@ -38,11 +38,11 @@ function esp32Row(overrides: Partial<SDBSubcontroller> = {}): SDBSubcontroller {
   };
 }
 
-function setup(rows: SDBSubcontroller[] = [esp32Row()]) {
+function setup(rows: Subcontroller[] = [esp32Row()]) {
   const subcontrollers: sinon.SinonStubbedInstance<ISubcontrollersRepository> = {
-    getAllAsync: sinon.stub<[], Promise<SDBSubcontroller[]>>().resolves(rows),
-    addAsync: sinon.stub<[SDBSubcontroller], Promise<number>>().resolves(7),
-    updateAsync: sinon.stub<[SDBSubcontroller], Promise<number>>().resolves(1),
+    getAllAsync: sinon.stub<[], Promise<Subcontroller[]>>().resolves(rows),
+    addAsync: sinon.stub<[Subcontroller], Promise<number>>().resolves(7),
+    updateAsync: sinon.stub<[Subcontroller], Promise<number>>().resolves(1),
     deleteAsync: sinon.stub<[number], Promise<number>>().resolves(1),
     setPendingDeviceKeyAsync: sinon.stub<[number, string, string], Promise<number>>().resolves(1),
     promotePendingDeviceKeyAsync: sinon.stub<[number, string], Promise<number>>().resolves(1),
@@ -535,7 +535,7 @@ describe("SubcontrollerHandlers.ts tests", function () {
         pendingDeviceKey: data.key,
         hotspotPassword: null,
         pendingHotspotPassword: data.apPassword,
-      } as SDBSubcontroller);
+      } as Subcontroller);
       assert.isTrue(esp32Connections.rebuildAsync.calledOnceWith(7));
     });
 

@@ -1,6 +1,6 @@
-import { SDBOutputCondition } from "@sproot/common/database/SDBOutputCondition";
-import { SDBSensorCondition } from "@sproot/common/database/SDBSensorCondition";
-import { INotificationPlaceholder } from "@sproot/common/notifications/NotificationPlaceholder";
+import { NotificationPlaceholderGroup } from "@sproot/common/notifications/NotificationPlaceholder";
+import { OutputConditionConfiguration } from "../conditions/OutputConditionConfiguration";
+import { SensorConditionConfiguration } from "../conditions/SensorConditionConfiguration";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import type { TemperatureUnit } from "../../database/settings/SettingsSchema";
 import {
@@ -10,11 +10,19 @@ import {
   OPERATOR_TEXT,
 } from "./TemplateRenderer";
 
+/** One placeholder a notification template can use, with a label for pickers. */
+export interface INotificationPlaceholder {
+  placeholder: string;
+  label: string;
+  group: NotificationPlaceholderGroup;
+  description: string;
+}
+
 export interface PlaceholderCatalogInput {
   sensors: { id: number; name: string; readingTypes: ReadingType[] }[];
   outputs: { id: number; name: string; isPwm: boolean; hasMeter: boolean }[];
-  sensorConditions: SDBSensorCondition[];
-  outputConditions: SDBOutputCondition[];
+  sensorConditions: SensorConditionConfiguration[];
+  outputConditions: OutputConditionConfiguration[];
   temperatureUnit: TemperatureUnit;
 }
 
@@ -160,7 +168,7 @@ export function buildPlaceholderCatalog(
 }
 
 function describeOutputCondition(
-  { metric, operator, comparisonValue }: SDBOutputCondition,
+  { metric, operator, comparisonValue }: OutputConditionConfiguration,
   isOnOff: boolean,
 ): string {
   if (metric === "watts") {

@@ -1,6 +1,6 @@
 import type { IAutomationsRepository } from "./IAutomationsRepository";
-import { AutomationOperator } from "@sproot/common/automation/IAutomation";
-import { SDBAutomation } from "@sproot/common/database/SDBAutomation";
+import { AutomationOperator } from "../../../automation/IAutomation";
+import { AutomationConfiguration } from "../../../automation/AutomationConfiguration";
 import { Knex } from "knex";
 import { BaseKnexRepository } from "../utils/BaseKnexRepository";
 import { OutputActionsRepository } from "./actions/OutputActionsRepository";
@@ -42,12 +42,12 @@ export class AutomationsRepository extends BaseKnexRepository implements IAutoma
     };
   }
 
-  async getAllAsync(): Promise<SDBAutomation[]> {
-    return this.connection("automations").select("*");
+  async getAllAsync(): Promise<AutomationConfiguration[]> {
+    return this.table("automations").select("*");
   }
 
-  async getByIdAsync(automationId: number): Promise<SDBAutomation[]> {
-    return this.connection("automations").where("id", automationId).select("*");
+  async getByIdAsync(automationId: number): Promise<AutomationConfiguration[]> {
+    return this.table("automations").where("id", automationId).select("*");
   }
 
   async addAsync(name: string, operator: AutomationOperator): Promise<number> {
@@ -60,18 +60,18 @@ export class AutomationsRepository extends BaseKnexRepository implements IAutoma
     id: number,
     enabled: boolean,
   ): Promise<void> {
-    return this.connection("automations").where("id", id).update({ name, operator, enabled });
+    return this.table("automations").where("id", id).update({ name, operator, enabled });
   }
 
   async deleteAsync(automationId: number): Promise<void> {
-    return this.connection("automations").where("id", automationId).delete();
+    return this.table("automations").where("id", automationId).delete();
   }
 
   async deleteSensorAutomationConditionsExceptAsync(
     automationId: number,
     exceptConditionIds: number[],
   ): Promise<void> {
-    return this.connection("sensor_conditions")
+    return this.table("sensor_conditions")
       .where("automation_id", automationId)
       .andWhere("id", "not in", exceptConditionIds)
       .delete();
@@ -81,7 +81,7 @@ export class AutomationsRepository extends BaseKnexRepository implements IAutoma
     automationId: number,
     exceptConditionIds: number[],
   ): Promise<void> {
-    return this.connection("output_conditions")
+    return this.table("output_conditions")
       .where("automation_id", automationId)
       .andWhere("id", "not in", exceptConditionIds)
       .delete();

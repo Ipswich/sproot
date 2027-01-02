@@ -1,4 +1,16 @@
 import { Knex } from "knex";
+import type { TableRows, WrittenRow } from "../../Rows";
+
+type TableWithId = {
+  [Name in keyof TableRows]: TableRows[Name] extends { id: number } ? Name : never;
+}[keyof TableRows];
+
+type Table<Row> = Knex.CompositeTableType<Row, WrittenRow<Row>, WrittenRow<Row>>;
+
+/** Starts a query on a table, with its columns checked against the table's row type. */
+export function queryTable<Name extends keyof TableRows>(connection: Knex, name: Name) {
+  return connection<Table<TableRows[Name]>>(name);
+}
 
 export abstract class BaseKnexRepository {
   protected readonly connection: Knex;
@@ -7,9 +19,14 @@ export abstract class BaseKnexRepository {
     this.connection = connection;
   }
 
-  protected async insertAndGetIdAsync(
-    tableName: string,
-    values: Record<string, unknown>,
+  /** Starts a query on a table, with its columns checked against the table's row type. */
+  protected table<Name extends keyof TableRows>(name: Name) {
+    return queryTable(this.connection, name);
+  }
+
+  protected async insertAndGetIdAsync<Name extends TableWithId>(
+    tableName: Name,
+    values: WrittenRow<TableRows[Name]>,
   ): Promise<number> {
     const result = await this.connection(tableName)
       .insert(values)

@@ -1,9 +1,6 @@
-import { ConditionOperator } from "@sproot/common/automation/ConditionTypes";
+import { ConditionOperator } from "../../conditions/ConditionTypes";
 import { assert } from "chai";
-import {
-  IConditionEvaluation,
-  IConditionEvaluations,
-} from "@sproot/common/automation/IAutomationEventPayload";
+import { IConditionEvaluation, IConditionEvaluations } from "../../IAutomationEventPayload";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import {
   findMissingReferences,

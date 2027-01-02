@@ -1,20 +1,20 @@
 import winston from "winston";
 
-import { SDBSensor } from "@sproot/common/database/SDBSensor";
+import { SensorConfiguration } from "./SensorConfiguration";
 import { ISensorsRepository } from "../database/repositories/sensors/ISensorsRepository";
 import { ESP32ConnectionRegistry } from "../esp32/ESP32ConnectionRegistry";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import { SensorBase } from "./base/SensorBase";
-import { SDBSubcontroller } from "@sproot/common/database/SDBSubcontroller";
+import { Subcontroller } from "../subcontrollers/Subcontroller";
 
 class ESP32_DS18B20 extends SensorBase {
   static readonly MAX_SENSOR_READ_TIME = 3500;
   #esp32Connections: ESP32ConnectionRegistry;
-  subcontroller: SDBSubcontroller;
+  subcontroller: Subcontroller;
 
   static createInstanceAsync(
-    sdbSensor: SDBSensor,
-    subcontroller: SDBSubcontroller,
+    configuration: SensorConfiguration,
+    subcontroller: Subcontroller,
     sensorsRepository: ISensorsRepository,
     esp32Connections: ESP32ConnectionRegistry,
     maxCacheSize: number,
@@ -23,7 +23,7 @@ class ESP32_DS18B20 extends SensorBase {
     logger: winston.Logger,
   ): Promise<ESP32_DS18B20 | null> {
     const sensor = new ESP32_DS18B20(
-      sdbSensor,
+      configuration,
       subcontroller,
       sensorsRepository,
       esp32Connections,
@@ -36,8 +36,8 @@ class ESP32_DS18B20 extends SensorBase {
   }
 
   private constructor(
-    sdbSensor: SDBSensor,
-    subcontroller: SDBSubcontroller,
+    configuration: SensorConfiguration,
+    subcontroller: Subcontroller,
     sensorsRepository: ISensorsRepository,
     esp32Connections: ESP32ConnectionRegistry,
     maxCacheSize: number,
@@ -46,7 +46,7 @@ class ESP32_DS18B20 extends SensorBase {
     logger: winston.Logger,
   ) {
     super(
-      sdbSensor,
+      configuration,
       sensorsRepository,
       maxCacheSize,
       initialCacheLookback,

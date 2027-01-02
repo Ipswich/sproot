@@ -1,8 +1,6 @@
-import { SDBCameraSettings } from "@sproot/common/database/SDBCameraSettings";
-import {
-  CAMERA_LATEST_IMAGE_REFRESH_INTERVAL_SECONDS_DEFAULT,
-  CRON,
-} from "@sproot/common/utility/Constants";
+import { CameraConfiguration } from "./CameraConfiguration";
+import { CAMERA_LATEST_IMAGE_REFRESH_INTERVAL_SECONDS_DEFAULT } from "@sproot/common/utility/Constants";
+import { CRON } from "../utils/Constants";
 import { ICameraRepository } from "../database/repositories/camera/ICameraRepository";
 import { CronJob } from "cron";
 import { detachFromTrace } from "../telemetry/Spans";
@@ -17,14 +15,14 @@ import { TimelapseArchiveResult, TimelapseDateRange } from "./TimelapseArchive";
 import { TimelapseVideoResult } from "./TimelapseVideos";
 import { isFfmpegInstalledAsync } from "./Ffmpeg";
 import CameraFileCleanup from "./CameraFileCleanup";
-import { TimelapseDay } from "@sproot/common/camera/TimelapseDay";
+import { TimelapseDay } from "./TimelapseDay";
 import { TimeExpressionResolver } from "../automation/conditions/TimeExpressionResolver";
 
 /** Second 45 of every minute, away from the hourly maintenance at second 0. */
 const CLOSED_WINDOW_SCHEDULE = "45 * * * * *";
 
 type ManagedCamera = {
-  settings: SDBCameraSettings;
+  settings: CameraConfiguration;
   imageCapture: ImageCapture;
   lastLatestImageRefreshAt: number | null;
   openTimelapseDay: string | null;
@@ -234,8 +232,8 @@ class CameraManager {
   }
 
   async addCameraSettingsAsync(
-    cameraSettings: Omit<SDBCameraSettings, "id">,
-  ): Promise<SDBCameraSettings> {
+    cameraSettings: Omit<CameraConfiguration, "id">,
+  ): Promise<CameraConfiguration> {
     const id = await this.#cameraRepository.addAsync(cameraSettings);
     try {
       await this.#fileCleanup.setAsideAsync(id);
@@ -254,8 +252,8 @@ class CameraManager {
 
   /** Settings that are left out keep their values. Resolves to null when the camera does not exist. */
   async updateCameraSettingsAsync(
-    changes: Partial<SDBCameraSettings> & Pick<SDBCameraSettings, "id">,
-  ): Promise<SDBCameraSettings | null> {
+    changes: Partial<CameraConfiguration> & Pick<CameraConfiguration, "id">,
+  ): Promise<CameraConfiguration | null> {
     const existingSettings = await this.#cameraRepository.getByIdAsync(changes.id);
     if (!existingSettings) {
       return null;
@@ -403,7 +401,7 @@ class CameraManager {
     }
   }
 
-  private shouldRefreshLatestImage(settings: SDBCameraSettings, now: number): boolean {
+  private shouldRefreshLatestImage(settings: CameraConfiguration, now: number): boolean {
     const lastRefresh = this.#managedCameras.get(settings.id)?.lastLatestImageRefreshAt;
     if (lastRefresh == null) {
       return true;

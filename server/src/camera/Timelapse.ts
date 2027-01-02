@@ -1,7 +1,7 @@
 import fs from "fs";
 import winston from "winston";
-import { createDateStamp, createTimeStampSuffix } from "@sproot/common/utility/Files";
-import { SDBCameraSettings } from "@sproot/common/database/SDBCameraSettings";
+import { createDateStamp, createTimeStampSuffix } from "../utils/Files";
+import { CameraConfiguration } from "./CameraConfiguration";
 import {
   evaluateTimeWindow,
   resolveTimeWindowStart,
@@ -47,7 +47,7 @@ class Timelapse implements Disposable {
     this.#timeExpressionResolver = timeExpressionResolver;
   }
 
-  updateSettings(settings: SDBCameraSettings): void {
+  updateSettings(settings: CameraConfiguration): void {
     this.#cameraName = settings.name;
     this.#startTime = settings.timelapseStartTime;
     this.#startOffsetSeconds = settings.timelapseStartOffsetSeconds ?? null;

@@ -3,18 +3,17 @@ import { promises } from "fs";
 import { DS18B20 } from "../DS18B20";
 import { ISensorsRepository } from "../../database/repositories/sensors/ISensorsRepository";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
-import { SDBReading } from "@sproot/common/database/SDBReading";
-import { SDBSensor } from "@sproot/common/database/SDBSensor";
+import { Reading } from "../Reading";
+import { SensorConfiguration } from "../SensorConfiguration";
 
 import { assert } from "chai";
 import * as sinon from "sinon";
 import winston from "winston";
-import { DeviceDataQueryRow } from "@sproot/common/api/v2/QueryTypes";
+import { DeviceDataQueryRow } from "../../history/QueryTypes";
 
 const mockSensorsRepo: ISensorsRepository = {
   getAllAsync: async () => [],
   getByIdAsync: async () => [],
-  getDS18B20AddressesAsync: async () => [],
   addAsync: async () => 1,
   updateAsync: async () => {},
   updateSensorCalibrationAsync: async () => {},
@@ -39,7 +38,7 @@ describe("DS18B20.ts tests", function () {
       name: "test sensor 1",
       model: "DS18B20",
       address: "28-00000",
-    } as SDBSensor;
+    } as SensorConfiguration;
     sinon.stub(winston, "createLogger").callsFake(
       () =>
         ({
@@ -73,7 +72,7 @@ describe("DS18B20.ts tests", function () {
       name: "test sensor 1",
       model: "DS18B20",
       address: "28-00000",
-    } as SDBSensor;
+    } as SensorConfiguration;
     const loggerSpy = sinon.spy();
     sinon.stub(winston, "createLogger").callsFake(
       () =>
@@ -168,7 +167,7 @@ describe("DS18B20.ts tests", function () {
       name: "test sensor 1",
       model: "DS18B20",
       address: "28-00000",
-    } as SDBSensor;
+    } as SensorConfiguration;
     const recordsToLoad = 2;
     sinon.stub(mockSensorsRepo, "getBucketedSensorReadingsAsync").resolves([
       {
@@ -176,13 +175,13 @@ describe("DS18B20.ts tests", function () {
         metric: ReadingType.temperature,
         units: "°C",
         logTime: new Date(),
-      } as SDBReading,
+      } as Reading,
       {
         data: 2,
         metric: ReadingType.temperature,
         units: "°C",
         logTime: new Date(new Date().getTime() - 60000),
-      } as SDBReading,
+      } as Reading,
     ]);
 
     sinon.stub(winston, "createLogger").callsFake(

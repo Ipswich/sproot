@@ -1,12 +1,12 @@
 import type { IOutputsRepository } from "../../database/repositories/outputs/IOutputsRepository";
-import { SDBOutputState } from "@sproot/common/database/SDBOutputState";
-import { IOutputState, ControlMode, OutputPowerValues } from "@sproot/common/outputs/IOutputBase";
+import { OutputModeState } from "../OutputModeState";
+import { IOutputState, ControlMode, OutputPowerValues } from "./IOutputBase";
 
 export class OutputState implements IOutputState {
   /** The value last sent to or reported by the device, or null when it is unknown. */
   lastValue: number | null;
-  manual: SDBOutputState;
-  automatic: SDBOutputState;
+  manual: OutputModeState;
+  automatic: OutputModeState;
   controlMode: ControlMode;
   #outputId: number;
   #outputsRepository: IOutputsRepository;
@@ -16,12 +16,12 @@ export class OutputState implements IOutputState {
       controlMode: ControlMode.manual,
       value: 0,
       logTime: new Date(),
-    } as SDBOutputState;
+    } as OutputModeState;
     this.automatic = {
       controlMode: ControlMode.automatic,
       value: 0,
       logTime: new Date(),
-    } as SDBOutputState;
+    } as OutputModeState;
     this.controlMode = ControlMode.automatic;
     this.lastValue = 0;
     this.#outputsRepository = outputsRepository;
@@ -36,7 +36,7 @@ export class OutputState implements IOutputState {
     }
   }
 
-  get(): SDBOutputState {
+  get(): OutputModeState {
     switch (this.controlMode) {
       case ControlMode.manual:
         return this.manual;
@@ -79,7 +79,7 @@ export class OutputState implements IOutputState {
    * Sets the state of `newState`'s control mode, limiting its value to 0 to 100, and saves the
    * current state to the database. The device only changes once the state is executed.
    */
-  async setNewStateAsync(newState: SDBOutputState) {
+  async setNewStateAsync(newState: OutputModeState) {
     newState.value = Math.min(100, Math.max(0, newState.value));
     switch (newState.controlMode) {
       case ControlMode.manual:

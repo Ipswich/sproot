@@ -1,12 +1,29 @@
-import { ConditionGroupType } from "@sproot/common/automation/ConditionTypes";
+import { ConditionGroupType } from "../../../../automation/conditions/ConditionTypes";
 import {
   ITimeCondition,
   TimeConditionPhaseAnchorType,
-} from "@sproot/common/automation/ITimeCondition";
+} from "../../../../automation/conditions/ITimeCondition";
 import type { ITimeConditionsRepository } from "./ITimeConditionsRepository";
-import { SDBTimeCondition } from "@sproot/common/database/SDBTimeCondition";
+import { TimeConditionConfiguration } from "../../../../automation/conditions/TimeConditionConfiguration";
 import { Knex } from "knex";
 import { BaseKnexRepository } from "../../utils/BaseKnexRepository";
+import type { TimeConditionRow } from "../../../Rows";
+
+function toTimeConditionConfiguration(row: TimeConditionRow): TimeConditionConfiguration {
+  return {
+    id: row.id,
+    automationId: row.automation_id,
+    groupType: row.groupType,
+    startTime: row.startTime,
+    startOffsetSeconds: row.startOffsetSeconds,
+    endTime: row.endTime,
+    endOffsetSeconds: row.endOffsetSeconds,
+    repeatInterval: row.repeatInterval,
+    repeatDuration: row.repeatDuration,
+    phaseAnchorType: row.phaseAnchorType,
+    phaseAnchorValue: row.phaseAnchorValue,
+  };
+}
 
 export class TimeConditionsRepository
   extends BaseKnexRepository
@@ -16,23 +33,12 @@ export class TimeConditionsRepository
     super(connection);
   }
 
-  async getAsync(automationId: number): Promise<SDBTimeCondition[]> {
-    return this.connection("time_conditions")
+  async getAsync(automationId: number): Promise<TimeConditionConfiguration[]> {
+    const rows = await this.table("time_conditions")
       .where("automation_id", automationId)
-      .select([
-        "id",
-        "automation_id as automationId",
-        "groupType",
-        "startTime",
-        "startOffsetSeconds",
-        "endTime",
-        "endOffsetSeconds",
-        "repeatInterval",
-        "repeatDuration",
-        "phaseAnchorType",
-        "phaseAnchorValue",
-      ])
+      .select("*")
       .orderBy("id", "asc");
+    return rows.map(toTimeConditionConfiguration);
   }
 
   async addAsync(
@@ -62,7 +68,7 @@ export class TimeConditionsRepository
   }
 
   async updateAsync(automationId: number, condition: ITimeCondition): Promise<void> {
-    return this.connection("time_conditions")
+    return this.table("time_conditions")
       .where("automation_id", automationId)
       .and.where("id", condition.id)
       .update({
@@ -79,6 +85,6 @@ export class TimeConditionsRepository
   }
 
   async deleteAsync(conditionId: number): Promise<void> {
-    return this.connection("time_conditions").where("id", conditionId).delete();
+    return this.table("time_conditions").where("id", conditionId).delete();
   }
 }

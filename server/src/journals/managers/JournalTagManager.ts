@@ -1,4 +1,4 @@
-import { SDBJournalTag } from "@sproot/common/database/SDBJournalTag";
+import { JournalTag } from "../JournalTag";
 import { IJournalTagsRepository } from "../../database/repositories/journals/tags/IJournalTagsRepository";
 
 export default class JournalTagManager {
@@ -7,7 +7,7 @@ export default class JournalTagManager {
     this.#journalsRepository = journalsRepository;
   }
 
-  getTagsAsync(): Promise<SDBJournalTag[]> {
+  getTagsAsync(): Promise<JournalTag[]> {
     return this.#journalsRepository.getTagsAsync();
   }
 
@@ -15,7 +15,7 @@ export default class JournalTagManager {
     return this.#journalsRepository.addTagAsync(name, color);
   }
 
-  updateTagAsync(tag: SDBJournalTag): Promise<void> {
+  updateTagAsync(tag: JournalTag): Promise<void> {
     return this.#journalsRepository.updateTagAsync(tag);
   }
 

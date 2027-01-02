@@ -1,6 +1,6 @@
 import { OutputBase, outputLogFields } from "./base/OutputBase";
-import { SDBOutput } from "@sproot/common/database/SDBOutput";
-import { SDBSubcontroller } from "@sproot/common/database/SDBSubcontroller";
+import { OutputConfiguration } from "./OutputConfiguration";
+import { Subcontroller } from "../subcontrollers/Subcontroller";
 import type { IOutputsRepository } from "../database/repositories/outputs/IOutputsRepository";
 import type { IOutputActionsRepository } from "../database/repositories/automations/actions/IOutputActionsRepository";
 import type { ISubcontrollersRepository } from "../database/repositories/subcontrollers/ISubcontrollersRepository";
@@ -52,7 +52,7 @@ class ESP32_PCA9685 extends MultiOutputBase {
     esp32Connections.on("established", this.#onEstablished);
   }
 
-  async createOutputAsync(output: SDBOutput): Promise<OutputBase | undefined> {
+  async createOutputAsync(output: OutputConfiguration): Promise<OutputBase | undefined> {
     if (output.subcontrollerId == undefined) {
       this.logger.error("ESP32_PCA9685 output is missing subcontrollerId", outputLogFields(output));
       return undefined;
@@ -171,7 +171,7 @@ const RESYNC_INITIAL_DELAY_MS = 1000;
 const RESYNC_MAX_DELAY_MS = 30000;
 
 class ESP32_PCA9685Output extends OutputBase {
-  subcontroller: SDBSubcontroller;
+  subcontroller: Subcontroller;
   #esp32Connections: ESP32ConnectionRegistry;
   #resyncGeneration = 0;
   #endResyncWait: (() => void) | null = null;
@@ -191,8 +191,8 @@ class ESP32_PCA9685Output extends OutputBase {
   };
 
   static async createInstanceAsync(
-    output: SDBOutput,
-    subcontroller: SDBSubcontroller,
+    output: OutputConfiguration,
+    subcontroller: Subcontroller,
     eventBus: IEventBus,
     outputsRepository: IOutputsRepository,
     outputActionsRepository: IOutputActionsRepository,
@@ -229,8 +229,8 @@ class ESP32_PCA9685Output extends OutputBase {
   }
 
   private constructor(
-    output: SDBOutput,
-    subcontroller: SDBSubcontroller,
+    output: OutputConfiguration,
+    subcontroller: Subcontroller,
     eventBus: IEventBus,
     outputsRepository: IOutputsRepository,
     outputActionsRepository: IOutputActionsRepository,

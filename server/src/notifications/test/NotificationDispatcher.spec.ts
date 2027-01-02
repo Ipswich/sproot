@@ -1,6 +1,6 @@
 import { assert } from "chai";
-import { SDBNotificationDelivery } from "@sproot/common/database/SDBNotificationDelivery";
-import { SDBNotificationDestination } from "@sproot/common/database/SDBNotificationDestination";
+import { NotificationDelivery } from "../NotificationDelivery";
+import { NotificationDestination } from "../NotificationDestination";
 import type { ISprootTransaction } from "../../database/ISprootDB";
 import type { NewNotificationDelivery } from "../../database/repositories/notifications/INotificationDeliveriesRepository";
 import { NotificationMessage } from "../../automation/notifications/NotificationSink";
@@ -9,7 +9,7 @@ import { NotificationDispatcher } from "../NotificationDispatcher";
 
 const NOW = new Date("2026-12-19T23:32:00Z");
 
-function destination(fields: Partial<SDBNotificationDestination> & { id: number }) {
+function destination(fields: Partial<NotificationDestination> & { id: number }) {
   return {
     name: `Destination ${fields.id}`,
     appriseUrl: "json://localhost",
@@ -19,12 +19,12 @@ function destination(fields: Partial<SDBNotificationDestination> & { id: number 
     maxBodyLength: null,
     enabled: true,
     ...fields,
-  } as SDBNotificationDestination;
+  } as NotificationDestination;
 }
 
 /** An outbox kept in memory, implementing the queries the dispatcher uses. */
 class FakeOutbox {
-  rows: SDBNotificationDelivery[] = [];
+  rows: NotificationDelivery[] = [];
 
   async addAsync(delivery: NewNotificationDelivery): Promise<number> {
     const id = this.rows.length + 1;
@@ -91,7 +91,7 @@ class FakeOutbox {
   }
 }
 
-function setup(destinations: SDBNotificationDestination[], enabled = true) {
+function setup(destinations: NotificationDestination[], enabled = true) {
   const outbox = new FakeOutbox();
   const transaction = {
     notificationDestinations: { getAllAsync: async () => destinations },

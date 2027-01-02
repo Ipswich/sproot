@@ -3,8 +3,12 @@ import { ErrorResponse, SuccessResponse } from "@sproot/common/api/v2/Responses"
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
 import { JournalService } from "../../../../journals/JournalService";
 import { toJournalTagResponse } from "../toJournalTagResponse";
-import { JournalTag, JournalTagCreate, JournalTagUpdate } from "@sproot/common/api/v2/Schemas";
-import { SDBJournalTag } from "@sproot/common/database/SDBJournalTag";
+import {
+  JournalTag as JournalTagResponse,
+  JournalTagCreate,
+  JournalTagUpdate,
+} from "@sproot/common/api/v2/Schemas";
+import { JournalTag } from "../../../../journals/JournalTag";
 
 /**
  * Possible statusCodes: 200, 503
@@ -12,9 +16,9 @@ import { SDBJournalTag } from "@sproot/common/database/SDBJournalTag";
 export async function getAsync(
   req: Request,
   res: Response,
-): Promise<SuccessResponse<JournalTag[]> | ErrorResponse> {
+): Promise<SuccessResponse<JournalTagResponse[]> | ErrorResponse> {
   const journalService = req.app.get(DI_KEYS.JournalService) as JournalService;
-  let response: SuccessResponse<JournalTag[]> | ErrorResponse;
+  let response: SuccessResponse<JournalTagResponse[]> | ErrorResponse;
   try {
     const results = await journalService.journalTagManager.getTagsAsync();
     response = {
@@ -42,9 +46,9 @@ export async function getAsync(
 export async function addAsync(
   req: Request,
   res: Response,
-): Promise<SuccessResponse<JournalTag> | ErrorResponse> {
+): Promise<SuccessResponse<JournalTagResponse> | ErrorResponse> {
   const journalService = req.app.get(DI_KEYS.JournalService) as JournalService;
-  let response: SuccessResponse<JournalTag> | ErrorResponse;
+  let response: SuccessResponse<JournalTagResponse> | ErrorResponse;
   try {
     const { name, color }: JournalTagCreate = req.body;
     const newId = await journalService.journalTagManager.createTagAsync(name, color ?? null);
@@ -73,9 +77,9 @@ export async function addAsync(
 export async function updateAsync(
   req: Request,
   res: Response,
-): Promise<SuccessResponse<JournalTag> | ErrorResponse> {
+): Promise<SuccessResponse<JournalTagResponse> | ErrorResponse> {
   const journalService = req.app.get(DI_KEYS.JournalService) as JournalService;
-  let response: SuccessResponse<JournalTag> | ErrorResponse;
+  let response: SuccessResponse<JournalTagResponse> | ErrorResponse;
   try {
     const tagId = Number(req.params["tagId"]);
     const tag: JournalTagUpdate = req.body;
@@ -95,7 +99,7 @@ export async function updateAsync(
       return response;
     }
 
-    const updated: SDBJournalTag = {
+    const updated: JournalTag = {
       id: tagId,
       name: tag.name ?? existing.name,
       color: tag.color === undefined ? existing.color : tag.color,

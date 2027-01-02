@@ -1,19 +1,19 @@
-import { SDBNotificationAction } from "@sproot/common/database/SDBNotificationAction";
+import { NotificationAction } from "../../../../automation/notifications/NotificationAction";
 
 /** The fields of a notification action that can be set when it is created or changed. */
-export type NotificationActionSettings = Omit<SDBNotificationAction, "id" | "automationId">;
+export type NotificationActionConfiguration = Omit<NotificationAction, "id" | "automationId">;
 
 export interface INotificationActionsRepository {
-  getAllAsync(): Promise<SDBNotificationAction[]>;
-  getAsync(automationId: number): Promise<SDBNotificationAction[]>;
+  getAllAsync(): Promise<NotificationAction[]>;
+  getAsync(automationId: number): Promise<NotificationAction[]>;
   addAsync(
     automationId: number,
-    action: Pick<NotificationActionSettings, "subject" | "content"> &
-      Partial<NotificationActionSettings>,
+    action: Pick<NotificationActionConfiguration, "subject" | "content"> &
+      Partial<NotificationActionConfiguration>,
   ): Promise<number>;
-  getNotificationActionByIdAsync(actionId: number): Promise<SDBNotificationAction[]>;
+  getNotificationActionByIdAsync(actionId: number): Promise<NotificationAction[]>;
   /** Returns the number of rows changed: 0 when the action does not exist. */
-  updateAsync(actionId: number, changes: Partial<NotificationActionSettings>): Promise<number>;
+  updateAsync(actionId: number, changes: Partial<NotificationActionConfiguration>): Promise<number>;
   deleteAsync(actionId: number): Promise<void>;
   /** When each action last sent a "data unavailable" message that has not been followed by "data restored". */
   getDataUnavailableNotifiedAtAsync(): Promise<Map<number, Date>>;

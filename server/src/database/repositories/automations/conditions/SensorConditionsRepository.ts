@@ -1,12 +1,34 @@
-import { ConditionGroupType, ConditionOperator } from "@sproot/common/automation/ConditionTypes";
-import { ISensorCondition } from "@sproot/common/automation/ISensorCondition";
+import {
+  ConditionGroupType,
+  ConditionOperator,
+} from "../../../../automation/conditions/ConditionTypes";
+import { ISensorCondition } from "../../../../automation/conditions/ISensorCondition";
 import type { ISensorConditionsRepository } from "./ISensorConditionsRepository";
-import { SDBSensorCondition } from "@sproot/common/database/SDBSensorCondition";
+import { SensorConditionConfiguration } from "../../../../automation/conditions/SensorConditionConfiguration";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import { Knex } from "knex";
 import { BaseKnexRepository } from "../../utils/BaseKnexRepository";
 import { getLookbackDate } from "../../../historyQueries";
 import { buildViolationPredicate } from "./ViolationPredicate";
+import type { SensorConditionRow } from "../../../Rows";
+
+type NamedSensorConditionRow = SensorConditionRow & { sensorName: string };
+
+function toSensorConditionConfiguration(
+  row: NamedSensorConditionRow,
+): SensorConditionConfiguration {
+  return {
+    id: row.id,
+    automationId: row.automation_id,
+    groupType: row.groupType,
+    operator: row.operator,
+    comparisonValue: row.comparisonValue,
+    comparisonLookback: row.comparisonLookback,
+    sensorId: row.sensor_id,
+    sensorName: row.sensorName,
+    readingType: row.readingType,
+  };
+}
 
 export class SensorConditionsRepository
   extends BaseKnexRepository
@@ -16,22 +38,13 @@ export class SensorConditionsRepository
     super(connection);
   }
 
-  async getAsync(automationId: number): Promise<SDBSensorCondition[]> {
-    return this.connection("sensor_conditions as sc")
-      .select([
-        "sc.id",
-        "sc.automation_id as automationId",
-        "sc.groupType",
-        "sc.operator",
-        "sc.comparisonValue",
-        "sc.comparisonLookback",
-        "sc.sensor_id as sensorId",
-        "s.name as sensorName",
-        "sc.readingType as readingType",
-      ])
+  async getAsync(automationId: number): Promise<SensorConditionConfiguration[]> {
+    const rows: NamedSensorConditionRow[] = await this.connection("sensor_conditions as sc")
+      .select("sc.*", "s.name as sensorName")
       .innerJoin("sensors as s", "sc.sensor_id", "s.id")
       .where("automation_id", automationId)
       .orderBy("sc.id", "asc");
+    return rows.map(toSensorConditionConfiguration);
   }
 
   async addAsync(
@@ -55,7 +68,7 @@ export class SensorConditionsRepository
   }
 
   async updateAsync(automationId: number, condition: ISensorCondition): Promise<void> {
-    return this.connection("sensor_conditions")
+    return this.table("sensor_conditions")
       .where("automation_id", automationId)
       .and.where("id", condition.id)
       .update({
@@ -93,6 +106,6 @@ export class SensorConditionsRepository
   }
 
   async deleteAsync(conditionId: number): Promise<void> {
-    return this.connection("sensor_conditions").where("id", conditionId).delete();
+    return this.table("sensor_conditions").where("id", conditionId).delete();
   }
 }

@@ -7,12 +7,12 @@ import {
   TimeCondition,
   WeekdayCondition,
 } from "@sproot/common/api/v2/Schemas";
-import { SDBSensorCondition } from "@sproot/common/database/SDBSensorCondition";
-import { SDBOutputCondition } from "@sproot/common/database/SDBOutputCondition";
-import { SDBTimeCondition } from "@sproot/common/database/SDBTimeCondition";
-import { SDBWeekdayCondition } from "@sproot/common/database/SDBWeekdayCondition";
-import { SDBMonthCondition } from "@sproot/common/database/SDBMonthCondition";
-import { SDBDateRangeCondition } from "@sproot/common/database/SDBDateRangeCondition";
+import { SensorConditionConfiguration } from "../../../automation/conditions/SensorConditionConfiguration";
+import { OutputConditionConfiguration } from "../../../automation/conditions/OutputConditionConfiguration";
+import { TimeConditionConfiguration } from "../../../automation/conditions/TimeConditionConfiguration";
+import { WeekdayConditionConfiguration } from "../../../automation/conditions/WeekdayConditionConfiguration";
+import { MonthConditionConfiguration } from "../../../automation/conditions/MonthConditionConfiguration";
+import { DateRangeConditionConfiguration } from "../../../automation/conditions/DateRangeConditionConfiguration";
 
 /** The conditions of one type, by how each group combines them. */
 export interface ConditionGroups<T> {
@@ -29,7 +29,9 @@ export function groupConditions<T extends { groupType: ConditionGroupType }>(
   return { allOf: inGroup("allOf"), anyOf: inGroup("anyOf"), oneOf: inGroup("oneOf") };
 }
 
-export function toSensorConditionResponse(condition: SDBSensorCondition): SensorCondition {
+export function toSensorConditionResponse(
+  condition: SensorConditionConfiguration,
+): SensorCondition {
   return {
     id: condition.id,
     automationId: condition.automationId,
@@ -43,7 +45,9 @@ export function toSensorConditionResponse(condition: SDBSensorCondition): Sensor
   };
 }
 
-export function toOutputConditionResponse(condition: SDBOutputCondition): OutputCondition {
+export function toOutputConditionResponse(
+  condition: OutputConditionConfiguration,
+): OutputCondition {
   return {
     id: condition.id,
     automationId: condition.automationId,
@@ -57,7 +61,7 @@ export function toOutputConditionResponse(condition: SDBOutputCondition): Output
   };
 }
 
-export function toTimeConditionResponse(condition: SDBTimeCondition): TimeCondition {
+export function toTimeConditionResponse(condition: TimeConditionConfiguration): TimeCondition {
   return {
     id: condition.id,
     automationId: condition.automationId,
@@ -73,7 +77,9 @@ export function toTimeConditionResponse(condition: SDBTimeCondition): TimeCondit
   };
 }
 
-export function toWeekdayConditionResponse(condition: SDBWeekdayCondition): WeekdayCondition {
+export function toWeekdayConditionResponse(
+  condition: WeekdayConditionConfiguration,
+): WeekdayCondition {
   return {
     id: condition.id,
     automationId: condition.automationId,
@@ -82,7 +88,7 @@ export function toWeekdayConditionResponse(condition: SDBWeekdayCondition): Week
   };
 }
 
-export function toMonthConditionResponse(condition: SDBMonthCondition): MonthCondition {
+export function toMonthConditionResponse(condition: MonthConditionConfiguration): MonthCondition {
   return {
     id: condition.id,
     automationId: condition.automationId,
@@ -91,7 +97,9 @@ export function toMonthConditionResponse(condition: SDBMonthCondition): MonthCon
   };
 }
 
-export function toDateRangeConditionResponse(condition: SDBDateRangeCondition): DateRangeCondition {
+export function toDateRangeConditionResponse(
+  condition: DateRangeConditionConfiguration,
+): DateRangeCondition {
   return {
     id: condition.id,
     automationId: condition.automationId,

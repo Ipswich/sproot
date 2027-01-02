@@ -1,5 +1,5 @@
 import type { ICameraRepository } from "./ICameraRepository";
-import { SDBCameraSettings } from "@sproot/common/database/SDBCameraSettings";
+import { CameraConfiguration } from "../../../camera/CameraConfiguration";
 import { Knex } from "knex";
 import { BaseKnexRepository } from "../utils/BaseKnexRepository";
 
@@ -8,55 +8,55 @@ export class CameraRepository extends BaseKnexRepository implements ICameraRepos
     super(connection);
   }
 
-  async getAllAsync(): Promise<SDBCameraSettings[]> {
-    return this.connection("camera_settings").select("*").orderBy("id", "asc");
+  async getAllAsync(): Promise<CameraConfiguration[]> {
+    return this.table("camera_settings").select("*").orderBy("id", "asc");
   }
 
-  async getByIdAsync(id: number): Promise<SDBCameraSettings | null> {
-    const camera = await this.connection("camera_settings").where("id", id).first();
+  async getByIdAsync(id: number): Promise<CameraConfiguration | null> {
+    const camera = await this.table("camera_settings").where("id", id).first();
     return camera ?? null;
   }
 
-  async addAsync(cameraSettings: Omit<SDBCameraSettings, "id">): Promise<number> {
+  async addAsync(camera: Omit<CameraConfiguration, "id">): Promise<number> {
     return this.insertAndGetIdAsync("camera_settings", {
-      enabled: cameraSettings.enabled,
-      name: cameraSettings.name,
-      captureUrl: cameraSettings.captureUrl,
-      streamUrl: cameraSettings.streamUrl,
-      healthUrl: cameraSettings.healthUrl,
-      latestImageRefreshIntervalSeconds: cameraSettings.latestImageRefreshIntervalSeconds,
-      timelapseEnabled: cameraSettings.timelapseEnabled,
-      imageRetentionDays: cameraSettings.imageRetentionDays,
-      imageRetentionSize: cameraSettings.imageRetentionSize,
-      timelapseInterval: cameraSettings.timelapseInterval,
-      timelapseStartTime: cameraSettings.timelapseStartTime,
-      timelapseStartOffsetSeconds: cameraSettings.timelapseStartOffsetSeconds,
-      timelapseEndTime: cameraSettings.timelapseEndTime,
-      timelapseEndOffsetSeconds: cameraSettings.timelapseEndOffsetSeconds,
+      enabled: camera.enabled,
+      name: camera.name,
+      captureUrl: camera.captureUrl,
+      streamUrl: camera.streamUrl,
+      healthUrl: camera.healthUrl,
+      latestImageRefreshIntervalSeconds: camera.latestImageRefreshIntervalSeconds,
+      timelapseEnabled: camera.timelapseEnabled,
+      imageRetentionDays: camera.imageRetentionDays,
+      imageRetentionSize: camera.imageRetentionSize,
+      timelapseInterval: camera.timelapseInterval,
+      timelapseStartTime: camera.timelapseStartTime,
+      timelapseStartOffsetSeconds: camera.timelapseStartOffsetSeconds,
+      timelapseEndTime: camera.timelapseEndTime,
+      timelapseEndOffsetSeconds: camera.timelapseEndOffsetSeconds,
     });
   }
 
-  async updateAsync(cameraSettings: SDBCameraSettings): Promise<void> {
-    return this.connection("camera_settings").where("id", cameraSettings.id).update({
-      id: cameraSettings.id,
-      enabled: cameraSettings.enabled,
-      name: cameraSettings.name,
-      captureUrl: cameraSettings.captureUrl,
-      streamUrl: cameraSettings.streamUrl,
-      healthUrl: cameraSettings.healthUrl,
-      latestImageRefreshIntervalSeconds: cameraSettings.latestImageRefreshIntervalSeconds,
-      timelapseEnabled: cameraSettings.timelapseEnabled,
-      imageRetentionDays: cameraSettings.imageRetentionDays,
-      imageRetentionSize: cameraSettings.imageRetentionSize,
-      timelapseInterval: cameraSettings.timelapseInterval,
-      timelapseStartTime: cameraSettings.timelapseStartTime,
-      timelapseStartOffsetSeconds: cameraSettings.timelapseStartOffsetSeconds,
-      timelapseEndTime: cameraSettings.timelapseEndTime,
-      timelapseEndOffsetSeconds: cameraSettings.timelapseEndOffsetSeconds,
+  async updateAsync(camera: CameraConfiguration): Promise<void> {
+    return this.table("camera_settings").where("id", camera.id).update({
+      id: camera.id,
+      enabled: camera.enabled,
+      name: camera.name,
+      captureUrl: camera.captureUrl,
+      streamUrl: camera.streamUrl,
+      healthUrl: camera.healthUrl,
+      latestImageRefreshIntervalSeconds: camera.latestImageRefreshIntervalSeconds,
+      timelapseEnabled: camera.timelapseEnabled,
+      imageRetentionDays: camera.imageRetentionDays,
+      imageRetentionSize: camera.imageRetentionSize,
+      timelapseInterval: camera.timelapseInterval,
+      timelapseStartTime: camera.timelapseStartTime,
+      timelapseStartOffsetSeconds: camera.timelapseStartOffsetSeconds,
+      timelapseEndTime: camera.timelapseEndTime,
+      timelapseEndOffsetSeconds: camera.timelapseEndOffsetSeconds,
     });
   }
 
   async deleteAsync(cameraId: number): Promise<void> {
-    await this.connection("camera_settings").where("id", cameraId).delete();
+    await this.table("camera_settings").where("id", cameraId).delete();
   }
 }

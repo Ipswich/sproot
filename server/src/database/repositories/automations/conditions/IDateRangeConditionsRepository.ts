@@ -1,9 +1,9 @@
-import { SDBDateRangeCondition } from "@sproot/common/database/SDBDateRangeCondition";
-import { ConditionGroupType } from "@sproot/common/automation/ConditionTypes";
-import { IDateRangeCondition } from "@sproot/common/automation/IDateRangeCondition";
+import { DateRangeConditionConfiguration } from "../../../../automation/conditions/DateRangeConditionConfiguration";
+import { ConditionGroupType } from "../../../../automation/conditions/ConditionTypes";
+import { IDateRangeCondition } from "../../../../automation/conditions/IDateRangeCondition";
 import { IBaseConditionsRepository } from "./IBaseConditionsRepository";
 
-export interface IDateRangeConditionsRepository extends IBaseConditionsRepository<SDBDateRangeCondition> {
+export interface IDateRangeConditionsRepository extends IBaseConditionsRepository<DateRangeConditionConfiguration> {
   addAsync(
     automationId: number,
     groupType: ConditionGroupType,

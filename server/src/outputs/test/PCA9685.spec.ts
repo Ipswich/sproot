@@ -1,11 +1,11 @@
-import { ControlMode } from "@sproot/common/outputs/IOutputBase";
+import { ControlMode } from "../base/IOutputBase";
 import type { IOutputsRepository } from "../../database/repositories/outputs/IOutputsRepository";
 import type { IOutputActionsRepository } from "../../database/repositories/automations/actions/IOutputActionsRepository";
 import type { ISubcontrollersRepository } from "../../database/repositories/subcontrollers/ISubcontrollersRepository";
-import { DeviceDataQueryRow } from "@sproot/common/api/v2/QueryTypes";
+import { DeviceDataQueryRow } from "../../history/QueryTypes";
 import { PCA9685, PCA9685Output } from "../PCA9685";
-import { SDBOutput } from "@sproot/common/database/SDBOutput";
-import { SDBOutputState } from "@sproot/common/database/SDBOutputState";
+import { OutputConfiguration } from "../OutputConfiguration";
+import { OutputModeState } from "../OutputModeState";
 import { Pca9685Driver } from "pca9685";
 import i2cBus, { I2CBus } from "i2c-bus";
 
@@ -184,7 +184,7 @@ describe("PCA9685.ts tests", function () {
         isPwm,
         isInvertedPwm: false,
         automationTimeout: 600,
-      } as SDBOutput);
+      } as OutputConfiguration);
       dutyCycle.resetHistory();
 
       const evaluateAsync = async (minutes: number, isTriggered: boolean) => {
@@ -252,7 +252,7 @@ describe("PCA9685.ts tests", function () {
         const dutyCycle = stubPca9685DutyCycle();
         const outputsRepo = createMockOutputsRepo();
         outputsRepo.getLastOutputStateAsync = async () => [
-          { controlMode: ControlMode.manual, value, logTime: new Date() } as SDBOutputState,
+          { controlMode: ControlMode.manual, value, logTime: new Date() } as OutputModeState,
         ];
         await using pca9685 = new PCA9685(
           new MemoryEventBus(logger),
@@ -274,7 +274,7 @@ describe("PCA9685.ts tests", function () {
           pin: "3",
           isPwm,
           isInvertedPwm,
-        } as SDBOutput);
+        } as OutputConfiguration);
 
         assert.equal(output!.value, value);
         assert.deepEqual(
@@ -307,7 +307,7 @@ describe("PCA9685.ts tests", function () {
       );
     });
 
-    const createOutputAsync = async (output: Partial<SDBOutput> = {}) =>
+    const createOutputAsync = async (output: Partial<OutputConfiguration> = {}) =>
       (await pca9685.createOutputAsync({
         id: 1,
         model: Models.PCA9685,
@@ -317,10 +317,10 @@ describe("PCA9685.ts tests", function () {
         isPwm: true,
         isInvertedPwm: false,
         ...output,
-      } as SDBOutput))!;
+      } as OutputConfiguration))!;
 
     const automatic = (value: number) =>
-      ({ value, controlMode: ControlMode.automatic, logTime: new Date() }) as SDBOutputState;
+      ({ value, controlMode: ControlMode.automatic, logTime: new Date() }) as OutputModeState;
 
     const waitForBusAsync = () => new Promise((resolve) => setTimeout(resolve, 50));
 
@@ -375,7 +375,7 @@ describe("PCA9685.ts tests", function () {
     it("creates an output with a saved manual value while the board is missing", async function () {
       bus.isMissing = true;
       outputsRepo.getLastOutputStateAsync = async () => [
-        { controlMode: ControlMode.manual, value: 100, logTime: new Date() } as SDBOutputState,
+        { controlMode: ControlMode.manual, value: 100, logTime: new Date() } as OutputModeState,
       ];
       const output = await createOutputAsync();
       assert.equal(output.value, 100);
@@ -391,10 +391,10 @@ describe("PCA9685.ts tests", function () {
       bus.isMissing = true;
       const outputsRepo = createMockOutputsRepo();
       outputsRepo.getLastOutputStateAsync = async () => [
-        { controlMode: ControlMode.manual, value: 40, logTime: new Date() } as SDBOutputState,
+        { controlMode: ControlMode.manual, value: 40, logTime: new Date() } as OutputModeState,
       ];
       await using group = await OutputGroup.createInstanceAsync(
-        { id: 9, model: Models.OUTPUT_GROUP, name: "group" } as SDBOutput,
+        { id: 9, model: Models.OUTPUT_GROUP, name: "group" } as OutputConfiguration,
         new MemoryEventBus(logger),
         outputsRepo,
         mockOutputActionsRepo,
@@ -478,7 +478,7 @@ describe("PCA9685.ts tests", function () {
       pin: "0",
       isPwm: true,
       isInvertedPwm: false,
-    } as SDBOutput);
+    } as OutputConfiguration);
     const output2 = await pca9685.createOutputAsync({
       id: 2,
       model: Models.PCA9685,
@@ -487,7 +487,7 @@ describe("PCA9685.ts tests", function () {
       pin: "1",
       isPwm: false,
       isInvertedPwm: false,
-    } as SDBOutput);
+    } as OutputConfiguration);
     const output3 = await pca9685.createOutputAsync({
       id: 3,
       model: Models.PCA9685,
@@ -496,7 +496,7 @@ describe("PCA9685.ts tests", function () {
       pin: "2",
       isPwm: true,
       isInvertedPwm: true,
-    } as SDBOutput);
+    } as OutputConfiguration);
     const output4 = await pca9685.createOutputAsync({
       id: 4,
       model: Models.PCA9685,
@@ -505,7 +505,7 @@ describe("PCA9685.ts tests", function () {
       pin: "3",
       isPwm: false,
       isInvertedPwm: true,
-    } as SDBOutput);
+    } as OutputConfiguration);
     assert.equal(Object.keys(pca9685.outputs).length, 4);
     assert.exists(pca9685.outputs["4"]);
     assert.equal(pca9685.usedPins["0x40"]!.length, 4);
@@ -578,7 +578,7 @@ describe("PCA9685.ts tests", function () {
       pin: "0",
       isPwm: true,
       isInvertedPwm: false,
-    } as SDBOutput);
+    } as OutputConfiguration);
     const outputData = pca9685.outputData;
 
     assert.equal(outputData["1"]!["name"], "test output 1");
@@ -622,7 +622,7 @@ describe("PCA9685.ts tests", function () {
       pin: "0",
       isPwm: true,
       isInvertedPwm: false,
-    } as SDBOutput);
+    } as OutputConfiguration);
 
     setDutyCycleStub.resetHistory();
 
@@ -631,7 +631,7 @@ describe("PCA9685.ts tests", function () {
       value: 100,
       controlMode: ControlMode.automatic,
       logTime: new Date(),
-    } as SDBOutputState);
+    } as OutputModeState);
     assert.equal(pca9685.outputs["1"]?.state.automatic.value, 100);
     assert.equal(setDutyCycleStub.callCount, 1);
     assert.equal(setDutyCycleStub.getCall(0).args[0], 0);
@@ -642,7 +642,7 @@ describe("PCA9685.ts tests", function () {
       value: 0,
       controlMode: ControlMode.automatic,
       logTime: new Date(),
-    } as SDBOutputState);
+    } as OutputModeState);
     assert.equal(pca9685.outputs["1"]?.state.automatic.value, 0);
     assert.equal(setDutyCycleStub.callCount, 2);
     assert.equal(setDutyCycleStub.getCall(1).args[0], 0);
@@ -657,7 +657,7 @@ describe("PCA9685.ts tests", function () {
       value: 100,
       controlMode: ControlMode.manual,
       logTime: new Date(),
-    } as SDBOutputState);
+    } as OutputModeState);
     assert.equal(pca9685.outputs["1"]?.state.manual.value, 100);
     assert.equal(setDutyCycleStub.callCount, 3);
     assert.equal(setDutyCycleStub.getCall(2).args[0], 0);
@@ -682,13 +682,13 @@ describe("PCA9685.ts tests", function () {
       pin: "0",
       isPwm: true,
       isInvertedPwm: true,
-    } as SDBOutput);
+    } as OutputConfiguration);
 
     setDutyCycleStub.resetHistory();
     await pca9685.setAndExecuteStateAsync("1", {
       value: 100,
       controlMode: ControlMode.automatic,
-    } as SDBOutputState);
+    } as OutputModeState);
     assert.equal(pca9685.outputs["1"]?.state.automatic.value, 100);
     assert.equal(setDutyCycleStub.callCount, 1);
     assert.equal(setDutyCycleStub.getCall(0).args[0], 0);
@@ -698,14 +698,14 @@ describe("PCA9685.ts tests", function () {
     await pca9685.setAndExecuteStateAsync("1", {
       value: -1,
       controlMode: ControlMode.automatic,
-    } as SDBOutputState);
+    } as OutputModeState);
     assert.equal(pca9685.outputs["1"]?.state.automatic.value, 0);
     assert.equal(setDutyCycleStub.callCount, 2);
 
     await pca9685.setAndExecuteStateAsync("1", {
       value: 101,
       controlMode: ControlMode.automatic,
-    } as SDBOutputState);
+    } as OutputModeState);
     assert.equal(pca9685.outputs["1"]?.state.automatic.value, 100);
     assert.equal(setDutyCycleStub.callCount, 3);
 
@@ -718,7 +718,7 @@ describe("PCA9685.ts tests", function () {
       pin: "0",
       isPwm: false,
       isInvertedPwm: false,
-    } as SDBOutput);
+    } as OutputConfiguration);
 
     setDutyCycleStub.resetHistory();
 
@@ -726,7 +726,7 @@ describe("PCA9685.ts tests", function () {
     await pca9685.setAndExecuteStateAsync("2", {
       value: 75,
       controlMode: ControlMode.automatic,
-    } as SDBOutputState);
+    } as OutputModeState);
     assert.equal(setDutyCycleStub.callCount, 1);
   });
 });

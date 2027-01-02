@@ -1,5 +1,5 @@
-import { SDBJournalEntry } from "@sproot/common/database/SDBJournalEntry";
-import { SDBJournalEntryTag } from "@sproot/common/database/SDBJournalEntryTag";
+import { JournalEntry } from "../JournalEntry";
+import { JournalEntryTag } from "../JournalEntryTag";
 import { IEntriesRepository } from "../../database/repositories/journals/entries/IEntriesRepository";
 
 export default class EntryManager {
@@ -12,8 +12,8 @@ export default class EntryManager {
     journalId?: number,
     entryId?: number,
     withContent?: boolean,
-  ): Promise<Array<{ entry: SDBJournalEntry; tags: SDBJournalEntryTag[] }>> {
-    let entries: SDBJournalEntry[];
+  ): Promise<Array<{ entry: JournalEntry; tags: JournalEntryTag[] }>> {
+    let entries: JournalEntry[];
     if (journalId != null) {
       entries = await this.#entriesRepository.getEntriesAsync(journalId, withContent ?? true);
     } else if (entryId != null) {
@@ -29,8 +29,8 @@ export default class EntryManager {
     const entryTagLookups = await this.#entriesRepository.tags.getLookupsAsync();
     const allEntryTags = await this.#entriesRepository.tags.getTagsAsync();
 
-    const tagById = new Map<number, SDBJournalEntryTag>(
-      (allEntryTags as SDBJournalEntryTag[]).map((t) => [t.id, t]),
+    const tagById = new Map<number, JournalEntryTag>(
+      (allEntryTags as JournalEntryTag[]).map((t) => [t.id, t]),
     );
     const lookupsByEntryId = new Map<number, { journalEntryId: number; tagId: number }[]>();
     for (const l of entryTagLookups as { journalEntryId: number; tagId: number }[]) {
@@ -39,11 +39,11 @@ export default class EntryManager {
       lookupsByEntryId.set(l.journalEntryId, arr);
     }
 
-    const results: Array<{ entry: SDBJournalEntry; tags: SDBJournalEntryTag[] }> = [];
+    const results: Array<{ entry: JournalEntry; tags: JournalEntryTag[] }> = [];
     for (const e of entries) {
-      const tags: SDBJournalEntryTag[] = (lookupsByEntryId.get(e.id) ?? [])
+      const tags: JournalEntryTag[] = (lookupsByEntryId.get(e.id) ?? [])
         .map((l) => tagById.get(l.tagId))
-        .filter(Boolean) as SDBJournalEntryTag[];
+        .filter(Boolean) as JournalEntryTag[];
       results.push({ entry: e, tags });
     }
 
@@ -59,7 +59,7 @@ export default class EntryManager {
     return this.#entriesRepository.addEntryAsync(journalId, name ?? null, text, createdAt);
   }
 
-  updateAsync(entry: SDBJournalEntry): Promise<void> {
+  updateAsync(entry: JournalEntry): Promise<void> {
     return this.#entriesRepository.updateEntryAsync(entry);
   }
 

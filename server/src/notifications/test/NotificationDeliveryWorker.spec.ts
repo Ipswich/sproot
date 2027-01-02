@@ -1,8 +1,8 @@
 import { assert } from "chai";
 import sinon from "sinon";
 import winston from "winston";
-import { SDBNotificationDelivery } from "@sproot/common/database/SDBNotificationDelivery";
-import { SDBNotificationDestination } from "@sproot/common/database/SDBNotificationDestination";
+import { NotificationDelivery } from "../NotificationDelivery";
+import { NotificationDestination } from "../NotificationDestination";
 import type { ISprootDB } from "../../database/ISprootDB";
 import { AppriseClient } from "../AppriseClient";
 import { NotificationDeliveryWorker, retryDelayMs } from "../NotificationDeliveryWorker";
@@ -10,7 +10,7 @@ import { FakeAppriseServer } from "./FakeAppriseServer";
 
 const NOW = new Date("2026-12-19T23:32:00Z");
 
-function delivery(fields: Partial<SDBNotificationDelivery> = {}): SDBNotificationDelivery {
+function delivery(fields: Partial<NotificationDelivery> = {}): NotificationDelivery {
   return {
     id: 1,
     notificationDestinationId: 1,
@@ -30,7 +30,7 @@ function delivery(fields: Partial<SDBNotificationDelivery> = {}): SDBNotificatio
   };
 }
 
-const DESTINATION: SDBNotificationDestination = {
+const DESTINATION: NotificationDestination = {
   id: 1,
   name: "Phone",
   appriseUrl: "json://localhost/secret",
@@ -60,8 +60,8 @@ describe("NotificationDeliveryWorker.ts", function () {
   });
 
   function setup(
-    due: SDBNotificationDelivery[],
-    destinations: SDBNotificationDestination[] = [DESTINATION],
+    due: NotificationDelivery[],
+    destinations: NotificationDestination[] = [DESTINATION],
     maxDeliveryAge: string | null = "1 hour",
   ) {
     const deliveries = {

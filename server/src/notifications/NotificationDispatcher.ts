@@ -1,5 +1,5 @@
-import { meetsMinimumSeverity } from "@sproot/common/notifications/NotificationSeverity";
-import { SDBNotificationDestination } from "@sproot/common/database/SDBNotificationDestination";
+import { meetsMinimumSeverity } from "./NotificationSeverity";
+import { NotificationDestination } from "./NotificationDestination";
 import type { ISprootTransaction } from "../database/ISprootDB";
 import {
   INotificationSink,
@@ -151,7 +151,7 @@ export class NotificationDispatcher implements INotificationSink {
 
   async #enqueueRateLimitNoticeAsync(
     transaction: ISprootTransaction,
-    destination: SDBNotificationDestination,
+    destination: NotificationDestination,
     now: Date,
   ): Promise<void> {
     await transaction.notificationDeliveries.addAsync({

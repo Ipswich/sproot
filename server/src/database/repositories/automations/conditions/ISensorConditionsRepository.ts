@@ -1,9 +1,12 @@
-import { SDBSensorCondition } from "@sproot/common/database/SDBSensorCondition";
-import { ConditionGroupType, ConditionOperator } from "@sproot/common/automation/ConditionTypes";
-import { ISensorCondition } from "@sproot/common/automation/ISensorCondition";
+import { SensorConditionConfiguration } from "../../../../automation/conditions/SensorConditionConfiguration";
+import {
+  ConditionGroupType,
+  ConditionOperator,
+} from "../../../../automation/conditions/ConditionTypes";
+import { ISensorCondition } from "../../../../automation/conditions/ISensorCondition";
 import { IBaseConditionsRepository } from "./IBaseConditionsRepository";
 
-export interface ISensorConditionsRepository extends IBaseConditionsRepository<SDBSensorCondition> {
+export interface ISensorConditionsRepository extends IBaseConditionsRepository<SensorConditionConfiguration> {
   addAsync(
     automationId: number,
     type: ConditionGroupType,

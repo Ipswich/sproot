@@ -1,12 +1,12 @@
-import { ControlMode } from "@sproot/common/outputs/IOutputBase";
+import { ControlMode } from "../base/IOutputBase";
 import type { IOutputsRepository } from "../../database/repositories/outputs/IOutputsRepository";
 import type { IOutputActionsRepository } from "../../database/repositories/automations/actions/IOutputActionsRepository";
 import type { ISubcontrollersRepository } from "../../database/repositories/subcontrollers/ISubcontrollersRepository";
-import { DeviceDataQueryRow } from "@sproot/common/api/v2/QueryTypes";
+import { DeviceDataQueryRow } from "../../history/QueryTypes";
 import { TPLinkSmartPlugs, TPLinkPlug } from "../TPLinkSmartPlugs";
-import { SDBOutput } from "@sproot/common/database/SDBOutput";
-import { SDBOutputState } from "@sproot/common/database/SDBOutputState";
-import { SDBOutputAction } from "@sproot/common/database/SDBOutputAction";
+import { OutputConfiguration } from "../OutputConfiguration";
+import { OutputModeState } from "../OutputModeState";
+import { OutputActionConfiguration } from "../../automation/outputs/OutputActionConfiguration";
 import { Device as SimulatedDevice, UdpServer } from "tplink-smarthome-simulator";
 import { Client, Plug } from "tplink-smarthome-api";
 
@@ -110,7 +110,7 @@ describe("tplinkPlug.ts tests", async function () {
       pin: simulatedHS300.children[0]?.sysinfo.id,
       isPwm: false,
       isInvertedPwm: false,
-    } as SDBOutput);
+    } as OutputConfiguration);
     const output2 = await tplinkSmartPlugs.createOutputAsync({
       id: 2,
       model: "TPLINK_SMART_PLUG",
@@ -119,7 +119,7 @@ describe("tplinkPlug.ts tests", async function () {
       pin: simulatedHS300.children[1]?.sysinfo.id,
       isPwm: false,
       isInvertedPwm: false,
-    } as SDBOutput);
+    } as OutputConfiguration);
     const output3 = await tplinkSmartPlugs.createOutputAsync({
       id: 3,
       model: "TPLINK_SMART_PLUG",
@@ -128,7 +128,7 @@ describe("tplinkPlug.ts tests", async function () {
       pin: simulatedHS300.children[2]?.sysinfo.id,
       isPwm: false,
       isInvertedPwm: false,
-    } as SDBOutput);
+    } as OutputConfiguration);
     const output4 = await tplinkSmartPlugs.createOutputAsync({
       id: 4,
       model: "TPLINK_SMART_PLUG",
@@ -137,7 +137,7 @@ describe("tplinkPlug.ts tests", async function () {
       pin: simulatedHS300.children[3]?.sysinfo.id,
       isPwm: false,
       isInvertedPwm: false,
-    } as SDBOutput);
+    } as OutputConfiguration);
 
     assert.equal(Object.keys(tplinkSmartPlugs.outputs).length, 4);
     assert.exists(tplinkSmartPlugs.outputs["4"]);
@@ -150,7 +150,7 @@ describe("tplinkPlug.ts tests", async function () {
       value: 0,
       controlMode: ControlMode.manual,
       logTime: new Date(),
-    } as SDBOutputState);
+    } as OutputModeState);
 
     // Dispose 1 output
     await tplinkSmartPlugs.disposeOutputAsync(output4!);
@@ -201,7 +201,7 @@ describe("tplinkPlug.ts tests", async function () {
       pin: simulatedHS300.children[0]?.sysinfo.id,
       isPwm: false,
       isInvertedPwm: false,
-    } as SDBOutput);
+    } as OutputConfiguration);
 
     assert.equal((await tplinkSmartPlugs.getAvailableDevices()).length, 5);
     assert.equal((await tplinkSmartPlugs.getAvailableDevices(undefined, false)).length, 6);
@@ -241,7 +241,7 @@ describe("tplinkPlug.ts tests", async function () {
       pin: simulatedHS300.children[0]?.sysinfo.id,
       isPwm: false,
       isInvertedPwm: false,
-    } as SDBOutput);
+    } as OutputConfiguration);
     await Promise.allSettled([
       tplinkSmartPlugs.createOutputAsync({
         id: 1,
@@ -251,7 +251,7 @@ describe("tplinkPlug.ts tests", async function () {
         pin: simulatedHS300.children[0]?.sysinfo.id,
         isPwm: false,
         isInvertedPwm: false,
-      } as SDBOutput),
+      } as OutputConfiguration),
       tplinkSmartPlugs.createOutputAsync({
         id: 1,
         model: "TPLINK_SMART_PLUG",
@@ -260,7 +260,7 @@ describe("tplinkPlug.ts tests", async function () {
         pin: simulatedHS300.children[0]?.sysinfo.id,
         isPwm: false,
         isInvertedPwm: false,
-      } as SDBOutput),
+      } as OutputConfiguration),
       tplinkSmartPlugs.createOutputAsync({
         id: 1,
         model: "TPLINK_SMART_PLUG",
@@ -269,7 +269,7 @@ describe("tplinkPlug.ts tests", async function () {
         pin: simulatedHS300.children[0]?.sysinfo.id,
         isPwm: false,
         isInvertedPwm: false,
-      } as SDBOutput),
+      } as OutputConfiguration),
     ]);
 
     assert.equal(warnStub.callCount, 2);
@@ -281,7 +281,7 @@ describe("tplinkPlug.ts tests", async function () {
       pin: simulatedHS300.children[0]?.sysinfo.id,
       isPwm: false,
       isInvertedPwm: false,
-    } as SDBOutput);
+    } as OutputConfiguration);
 
     assert.equal(warnStub.callCount, 2); // No warnings - output should be successfully created as a single call (no interfering runs).
   });
@@ -311,7 +311,7 @@ describe("tplinkPlug.ts tests", async function () {
       pin: simulatedHS300.children[0]?.sysinfo.id,
       isPwm: false,
       isInvertedPwm: false,
-    } as SDBOutput);
+    } as OutputConfiguration);
     const outputData = tplinkSmartPlugs.outputData;
 
     assert.equal(outputData["1"]!["name"], "test output 1");
@@ -364,7 +364,7 @@ describe("tplinkPlug.ts tests", async function () {
       pin: simulatedHS300.children[0]?.sysinfo.id,
       isPwm: false,
       isInvertedPwm: false,
-    } as SDBOutput);
+    } as OutputConfiguration);
 
     // The client takes a moment to find the plug. The output then picks it up from the registry's
     // events.
@@ -375,7 +375,7 @@ describe("tplinkPlug.ts tests", async function () {
       value: 100,
       controlMode: ControlMode.automatic,
       logTime: new Date(),
-    } as SDBOutputState);
+    } as OutputModeState);
     await waitForCallCountAsync(1);
     assert.equal(tplinkSmartPlugs.outputs["1"]?.state.automatic.value, 100);
     assert.equal(setStatePowerStub.getCall(0).args[0], true);
@@ -386,7 +386,7 @@ describe("tplinkPlug.ts tests", async function () {
       value: 0,
       controlMode: ControlMode.automatic,
       logTime: new Date(),
-    } as SDBOutputState);
+    } as OutputModeState);
     await waitForCallCountAsync(2);
     assert.equal(tplinkSmartPlugs.outputs["1"]?.state.automatic.value, 0);
     assert.equal(setStatePowerStub.getCall(1).args[0], false);
@@ -402,7 +402,7 @@ describe("tplinkPlug.ts tests", async function () {
       value: 100,
       controlMode: ControlMode.manual,
       logTime: new Date(),
-    } as SDBOutputState);
+    } as OutputModeState);
     await waitForCallCountAsync(3);
     assert.equal(tplinkSmartPlugs.outputs["1"]?.state.manual.value, 100);
     assert.equal(setStatePowerStub.callCount, 3);
@@ -414,7 +414,7 @@ describe("tplinkPlug.ts tests", async function () {
       value: 0,
       controlMode: ControlMode.automatic,
       logTime: new Date(),
-    } as SDBOutputState);
+    } as OutputModeState);
     await waitForCallCountAsync(4);
     assert.equal(setStatePowerStub.callCount, 4);
     assert.equal(setStatePowerStub.getCall(3).args[0], false);
@@ -431,12 +431,12 @@ describe("tplinkPlug.ts tests", async function () {
       pin: simulatedHS300.children[0]?.sysinfo.id,
       isPwm: true,
       isInvertedPwm: true,
-    } as SDBOutput);
+    } as OutputConfiguration);
 
     await tplinkSmartPlugs.setAndExecuteStateAsync("1", {
       value: 100,
       controlMode: ControlMode.automatic,
-    } as SDBOutputState);
+    } as OutputModeState);
     assert.equal(tplinkSmartPlugs.outputs["1"]?.state.automatic.value, 100);
     assert.equal(setStatePowerStub.callCount, 5);
     assert.equal(setStatePowerStub.getCall(4).args[0], false);
@@ -445,14 +445,14 @@ describe("tplinkPlug.ts tests", async function () {
     await tplinkSmartPlugs.setAndExecuteStateAsync("1", {
       value: -1,
       controlMode: ControlMode.automatic,
-    } as SDBOutputState);
+    } as OutputModeState);
     assert.equal(tplinkSmartPlugs.outputs["1"]?.state.automatic.value, 0);
     assert.equal(setStatePowerStub.callCount, 6);
 
     await tplinkSmartPlugs.setAndExecuteStateAsync("1", {
       value: 101,
       controlMode: ControlMode.automatic,
-    } as SDBOutputState);
+    } as OutputModeState);
     assert.equal(tplinkSmartPlugs.outputs["1"]?.state.automatic.value, 100);
     assert.equal(setStatePowerStub.callCount, 7);
 
@@ -464,13 +464,13 @@ describe("tplinkPlug.ts tests", async function () {
       pin: simulatedHS300.children[0]?.sysinfo.id,
       isPwm: false,
       isInvertedPwm: false,
-    } as SDBOutput);
+    } as OutputConfiguration);
 
     //Execute non-pwm output (not 0 or 100, but should get normalized to "100" since its not 0)
     await tplinkSmartPlugs.setAndExecuteStateAsync("2", {
       value: 75,
       controlMode: ControlMode.automatic,
-    } as SDBOutputState);
+    } as OutputModeState);
     assert.equal(setStatePowerStub.callCount, 8);
   });
 
@@ -508,7 +508,7 @@ describe("tplinkPlug.ts tests", async function () {
       pin: simulatedHS300.children[0]?.sysinfo.id,
       isPwm: false,
       isInvertedPwm: false,
-    } as SDBOutput);
+    } as OutputConfiguration);
 
     // The client takes a moment to find the plug.
     await new Promise((resolve) => setTimeout(resolve, 200));
@@ -538,7 +538,7 @@ describe("tplinkPlug.ts tests", async function () {
     await plug!.setAndExecuteStateAsync({
       controlMode: ControlMode.automatic,
       value: 100,
-    } as SDBOutputState);
+    } as OutputModeState);
     assert.equal(plug!.controlMode, ControlMode.automatic);
     assert.equal(plug!.value, 100);
     assert.isAtLeast(setStatePowerStub.callCount, 1);
@@ -566,13 +566,13 @@ describe("tplinkPlug.ts tests", async function () {
     await plug!.setAndExecuteStateAsync({
       controlMode: ControlMode.automatic,
       value: 0,
-    } as SDBOutputState);
+    } as OutputModeState);
 
     const callCountBeforeRedundantOff = setStatePowerStub.callCount;
     await plug!.setAndExecuteStateAsync({
       controlMode: ControlMode.automatic,
       value: 0,
-    } as SDBOutputState);
+    } as OutputModeState);
 
     assert.isAtLeast(setStatePowerStub.callCount, callCountBeforeRedundantOff);
     assert.equal(plug!.controlMode, ControlMode.automatic);
@@ -615,7 +615,7 @@ describe("tplinkPlug.ts tests", async function () {
         value: 100,
         precedence: "Normal",
       },
-    ] as SDBOutputAction[]);
+    ] as OutputActionConfiguration[]);
     const eventBus = new MemoryEventBus(logger);
 
     await using tplinkSmartPlugs = new TPLinkSmartPlugs(
@@ -639,7 +639,7 @@ describe("tplinkPlug.ts tests", async function () {
       pin: simulatedHS300.children[0]?.sysinfo.id,
       isPwm: false,
       isInvertedPwm: false,
-    } as SDBOutput);
+    } as OutputConfiguration);
 
     await new Promise((resolve) => setTimeout(resolve, 200));
     assert.exists(tplinkSmartPlugs.outputs["1"]);
@@ -710,7 +710,7 @@ describe("tplinkPlug.ts tests", async function () {
           isPwm: false,
           isInvertedPwm: false,
           parentOutputId: null,
-        } as SDBOutput)) as TPLinkPlug;
+        } as OutputConfiguration)) as TPLinkPlug;
         await output.updateControlModeAsync(controlMode);
         output.state.updateLastState(output.tplinkPlug!.relayState ? 100 : 0);
         outputs.push(output);
@@ -1052,7 +1052,7 @@ describe("tplinkPlug.ts tests", async function () {
         isPwm: false,
         isInvertedPwm: false,
         parentOutputId: null,
-      } as SDBOutput)) as TPLinkPlug;
+      } as OutputConfiguration)) as TPLinkPlug;
 
     const isRelayOnAsync = async (output: TPLinkPlug) => {
       const { relay_state } = (await output.tplinkPlug!.getSysInfo()) as { relay_state?: number };
@@ -1144,7 +1144,7 @@ describe("tplinkPlug.ts tests", async function () {
 
   describe("sending a manual value after a power change", function () {
     const logger = winston.createLogger({ silent: true });
-    const manualState = (value: number): SDBOutputState => ({
+    const manualState = (value: number): OutputModeState => ({
       controlMode: ControlMode.manual,
       value,
       logTime: new Date(),
@@ -1161,7 +1161,7 @@ describe("tplinkPlug.ts tests", async function () {
         pin: simulatedHS300.children[0]?.sysinfo.id,
         isPwm: false,
         isInvertedPwm: false,
-      } as SDBOutput)) as TPLinkPlug;
+      } as OutputConfiguration)) as TPLinkPlug;
       for (let attempt = 0; !output.tplinkPlug && attempt < 100; attempt++) {
         await new Promise((resolve) => setTimeout(resolve, 20));
       }
@@ -1282,7 +1282,7 @@ describe("tplinkPlug.ts tests", async function () {
     const createSmartPlugs = (controlMode: ControlMode, value: number) => {
       const outputsRepo = createMockOutputsRepo();
       outputsRepo.getLastOutputStateAsync = async () => [
-        { controlMode, value, logTime: new Date() } as SDBOutputState,
+        { controlMode, value, logTime: new Date() } as OutputModeState,
       ];
       return new TPLinkSmartPlugs(
         new MemoryEventBus(logger),
@@ -1311,7 +1311,7 @@ describe("tplinkPlug.ts tests", async function () {
         isPwm: false,
         isInvertedPwm: false,
         parentOutputId,
-      } as SDBOutput)) as TPLinkPlug;
+      } as OutputConfiguration)) as TPLinkPlug;
 
     const waitForDiscoveryAsync = async (tplinkSmartPlugs: TPLinkSmartPlugs): Promise<Plug> => {
       const childId = simulatedHS300.children[0]!.sysinfo.id;
@@ -1417,7 +1417,7 @@ describe("tplinkPlug.ts tests", async function () {
         pin: simulatedHS300.children[0]?.sysinfo.id,
         isPwm: false,
         isInvertedPwm: false,
-      } as SDBOutput)) as TPLinkPlug;
+      } as OutputConfiguration)) as TPLinkPlug;
       for (let attempt = 0; !output.tplinkPlug && attempt < 100; attempt++) {
         await new Promise((resolve) => setTimeout(resolve, 20));
       }
@@ -1654,7 +1654,7 @@ describe("tplinkPlug.ts tests", async function () {
         pin: "missing",
         isPwm: false,
         isInvertedPwm: false,
-      } as SDBOutput)) as TPLinkPlug;
+      } as OutputConfiguration)) as TPLinkPlug;
 
     it("does not know whether a plug without power history has a meter until it is found", async function () {
       await using tplinkSmartPlugs = createSmartPlugs();

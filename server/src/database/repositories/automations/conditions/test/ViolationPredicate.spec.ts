@@ -1,5 +1,5 @@
 import { assert } from "chai";
-import { ConditionOperator } from "@sproot/common/automation/ConditionTypes";
+import { ConditionOperator } from "../../../../../automation/conditions/ConditionTypes";
 import { evaluateNumber } from "../../../../../automation/conditions/ConditionUtils";
 import { buildViolationPredicate, NEGATED_SQL_OPERATORS } from "../ViolationPredicate";
 

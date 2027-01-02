@@ -1,10 +1,10 @@
 import type { IOutputsRepository } from "../../database/repositories/outputs/IOutputsRepository";
-import { SDBOutputState } from "@sproot/common/database/SDBOutputState";
-import { QueueCache } from "@sproot/common/utility/QueueCache";
+import { OutputModeState } from "../OutputModeState";
+import { QueueCache } from "../../utils/QueueCache";
 import winston from "winston";
 
 export class OutputCache {
-  queueCache: QueueCache<SDBOutputState>;
+  queueCache: QueueCache<OutputModeState>;
   #outputsRepository: IOutputsRepository;
   logger: winston.Logger;
   constructor(maxSize: number, outputsRepository: IOutputsRepository, logger: winston.Logger) {
@@ -13,7 +13,7 @@ export class OutputCache {
     this.logger = logger;
   }
 
-  get(offset?: number, limit?: number): SDBOutputState[] {
+  get(offset?: number, limit?: number): OutputModeState[] {
     return this.queueCache.get(offset, limit);
   }
 
@@ -29,20 +29,20 @@ export class OutputCache {
       minutes,
       bucketMinutes,
     );
-    const sdbStates =
+    const savedStates =
       states ??
       (await this.#outputsRepository.getOutputStatesAsync({ id: outputId }, new Date(), minutes));
-    for (const sdbState of sdbStates) {
+    for (const savedState of savedStates) {
       const newState = {
-        controlMode: sdbState.controlMode,
-        value: sdbState.value,
-        logTime: sdbState.logTime,
-      } as SDBOutputState;
+        controlMode: savedState.controlMode,
+        value: savedState.value,
+        logTime: savedState.logTime,
+      } as OutputModeState;
       this.queueCache.addData(newState);
     }
   }
 
-  addData(state: SDBOutputState, now = new Date()): void {
+  addData(state: OutputModeState, now = new Date()): void {
     if (state.value == undefined) {
       return;
     }
@@ -51,7 +51,7 @@ export class OutputCache {
       controlMode: state.controlMode,
       value: state.value,
       logTime: now,
-    } as SDBOutputState);
+    } as OutputModeState);
   }
 
   clear(): void {

@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import winston from "winston";
 
-import { SDBSensor } from "@sproot/common/database/SDBSensor";
+import { SensorConfiguration } from "./SensorConfiguration";
 import { ISensorsRepository } from "../database/repositories/sensors/ISensorsRepository";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import { SensorBase } from "./base/SensorBase";
@@ -10,7 +10,7 @@ class DS18B20 extends SensorBase {
   static readonly MAX_SENSOR_READ_TIME = 3500;
 
   static createInstanceAsync(
-    sdbSensor: SDBSensor,
+    configuration: SensorConfiguration,
     sensorsRepository: ISensorsRepository,
     maxCacheSize: number,
     initialCacheLookback: number,
@@ -18,7 +18,7 @@ class DS18B20 extends SensorBase {
     logger: winston.Logger,
   ): Promise<DS18B20 | null> {
     return new DS18B20(
-      sdbSensor,
+      configuration,
       sensorsRepository,
       maxCacheSize,
       initialCacheLookback,
@@ -28,7 +28,7 @@ class DS18B20 extends SensorBase {
   }
 
   private constructor(
-    sdbSensor: SDBSensor,
+    configuration: SensorConfiguration,
     sensorsRepository: ISensorsRepository,
     maxCacheSize: number,
     initialCacheLookback: number,
@@ -36,7 +36,7 @@ class DS18B20 extends SensorBase {
     logger: winston.Logger,
   ) {
     super(
-      sdbSensor,
+      configuration,
       sensorsRepository,
       maxCacheSize,
       initialCacheLookback,
@@ -49,7 +49,7 @@ class DS18B20 extends SensorBase {
   override async takeReadingAsync(): Promise<void> {
     const profiler = this.logger.startTimer();
     try {
-      const result = await DS18B20.readTemperatureFromDeviceAsync(this.address!);
+      const result = await DS18B20.readTemperatureFromDeviceAsync(this.address);
       if (result === false) {
         throw new Error("Invalid reading from sensor.");
       }

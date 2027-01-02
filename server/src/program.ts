@@ -13,7 +13,7 @@ import express, { Express } from "express";
 import { Knex } from "knex";
 import * as winston from "winston";
 
-import * as Constants from "@sproot/common/utility/Constants";
+import * as Constants from "./utils/Constants";
 import type { IJournalRepository } from "./database/repositories/journals/IJournalRepository";
 import { SprootDB } from "./database/SprootDB";
 import { readAuthenticationConfig } from "./authentication/AuthenticationConfig";

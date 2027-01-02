@@ -1,4 +1,4 @@
-import { ConditionOperator } from "@sproot/common/automation/ConditionTypes";
+import { ConditionOperator } from "../../../../automation/conditions/ConditionTypes";
 
 /** The SQL comparison that is true exactly when a value fails the condition operator. */
 export const NEGATED_SQL_OPERATORS: Readonly<Record<ConditionOperator, string>> = {

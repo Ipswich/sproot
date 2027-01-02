@@ -2,21 +2,20 @@ import { ESP32_ADS1115, ESP32_Ads1115Device } from "../ESP32_ADS1115";
 
 import { ISensorsRepository } from "../../database/repositories/sensors/ISensorsRepository";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
-import { SDBSensor } from "@sproot/common/database/SDBSensor";
-import { SDBReading } from "@sproot/common/database/SDBReading";
+import { SensorConfiguration } from "../SensorConfiguration";
+import { Reading } from "../Reading";
 
 import { assert } from "chai";
 import * as sinon from "sinon";
 import winston from "winston";
 import { ESP32ConnectionRegistry } from "../../esp32/ESP32ConnectionRegistry";
 import { ESP32RequestError } from "../../esp32/ESP32Connection";
-import { SDBSubcontroller } from "@sproot/common/database/SDBSubcontroller";
-import { DeviceDataQueryRow } from "@sproot/common/api/v2/QueryTypes";
+import { Subcontroller } from "../../subcontrollers/Subcontroller";
+import { DeviceDataQueryRow } from "../../history/QueryTypes";
 
 const mockSensorsRepo: ISensorsRepository = {
   getAllAsync: async () => [],
   getByIdAsync: async () => [],
-  getDS18B20AddressesAsync: async () => [],
   addAsync: async () => 1,
   updateAsync: async () => {},
   updateSensorCalibrationAsync: async () => {},
@@ -40,27 +39,27 @@ describe("ESP32_ADS1115.ts tests", function () {
       id: 1,
       name: "sproot-device-7ab3",
       hostName: "sproot-device-7ab3.local",
-    } as SDBSubcontroller;
+    } as Subcontroller;
     const mockADS1115Data = {
       id: 1,
       name: "test sensor 1",
       model: "ESP32_ADS1115",
       address: "0x48",
       pin: "0",
-    } as SDBSensor;
+    } as SensorConfiguration;
     sinon.stub(mockSensorsRepo, "getBucketedSensorReadingsAsync").resolves([
       {
         data: 1.23,
         metric: ReadingType.voltage,
         units: "V",
         logTime: new Date(),
-      } as SDBReading,
+      } as Reading,
       {
         data: 2.34,
         metric: ReadingType.voltage,
         units: "V",
         logTime: new Date(),
-      } as SDBReading,
+      } as Reading,
     ]);
 
     sinon.stub(winston, "createLogger").callsFake(
@@ -102,7 +101,7 @@ describe("ESP32_ADS1115.ts tests", function () {
       id: 1,
       name: "sproot-device-7ab3",
       hostName: "sproot-device-7ab3.local",
-    } as SDBSubcontroller;
+    } as Subcontroller;
     esp32Connections.requestAsync.resolves({ readings: { raw: 1234, voltage: 0.2314 } });
     const mockADS1115Data = {
       id: 1,
@@ -111,7 +110,7 @@ describe("ESP32_ADS1115.ts tests", function () {
       subcontrollerId: 1,
       address: "0x48",
       pin: "0",
-    } as SDBSensor;
+    } as SensorConfiguration;
     const mockReading = 1234;
     const loggerSpy = sinon.spy();
     sinon.stub(winston, "createLogger").callsFake(

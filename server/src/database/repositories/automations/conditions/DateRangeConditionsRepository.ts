@@ -1,9 +1,24 @@
-import { ConditionGroupType } from "@sproot/common/automation/ConditionTypes";
-import { IDateRangeCondition } from "@sproot/common/automation/IDateRangeCondition";
+import { ConditionGroupType } from "../../../../automation/conditions/ConditionTypes";
+import { IDateRangeCondition } from "../../../../automation/conditions/IDateRangeCondition";
 import type { IDateRangeConditionsRepository } from "./IDateRangeConditionsRepository";
-import { SDBDateRangeCondition } from "@sproot/common/database/SDBDateRangeCondition";
+import { DateRangeConditionConfiguration } from "../../../../automation/conditions/DateRangeConditionConfiguration";
 import { Knex } from "knex";
 import { BaseKnexRepository } from "../../utils/BaseKnexRepository";
+import type { DateRangeConditionRow } from "../../../Rows";
+
+function toDateRangeConditionConfiguration(
+  row: DateRangeConditionRow,
+): DateRangeConditionConfiguration {
+  return {
+    id: row.id,
+    automationId: row.automation_id,
+    groupType: row.groupType,
+    startMonth: row.startMonth,
+    startDate: row.startDate,
+    endMonth: row.endMonth,
+    endDate: row.endDate,
+  };
+}
 
 export class DateRangeConditionsRepository
   extends BaseKnexRepository
@@ -13,19 +28,12 @@ export class DateRangeConditionsRepository
     super(connection);
   }
 
-  async getAsync(automationId: number): Promise<SDBDateRangeCondition[]> {
-    return this.connection("date_range_conditions")
+  async getAsync(automationId: number): Promise<DateRangeConditionConfiguration[]> {
+    const rows = await this.table("date_range_conditions")
       .where("automation_id", automationId)
-      .select([
-        "id",
-        "automation_id as automationId",
-        "groupType",
-        "startMonth",
-        "startDate",
-        "endMonth",
-        "endDate",
-      ])
+      .select("*")
       .orderBy("id", "asc");
+    return rows.map(toDateRangeConditionConfiguration);
   }
 
   async addAsync(
@@ -47,7 +55,7 @@ export class DateRangeConditionsRepository
   }
 
   async updateAsync(automationId: number, condition: IDateRangeCondition): Promise<void> {
-    return this.connection("date_range_conditions")
+    return this.table("date_range_conditions")
       .where("automation_id", automationId)
       .and.where("id", condition.id)
       .update({
@@ -60,6 +68,6 @@ export class DateRangeConditionsRepository
   }
 
   async deleteAsync(conditionId: number): Promise<void> {
-    return this.connection("date_range_conditions").where("id", conditionId).delete();
+    return this.table("date_range_conditions").where("id", conditionId).delete();
   }
 }

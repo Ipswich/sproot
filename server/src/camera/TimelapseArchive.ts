@@ -4,7 +4,7 @@ import { ChildProcessByStdio, spawn } from "child_process";
 import { once } from "events";
 import { PassThrough, Readable, Writable } from "stream";
 import winston from "winston";
-import { TIMELAPSE_RESOURCES } from "@sproot/common/utility/Constants";
+import { TIMELAPSE_RESOURCES } from "../utils/Constants";
 import {
   getCameraArchiveDirectory,
   getCameraArchivePath,

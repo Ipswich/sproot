@@ -5,11 +5,11 @@ import { pipeline } from "stream/promises";
 import winston from "winston";
 import Timelapse from "./Timelapse";
 import TimelapseArchive, { TimelapseArchiveResult, TimelapseDateRange } from "./TimelapseArchive";
-import { SDBCameraSettings } from "@sproot/common/database/SDBCameraSettings";
+import { CameraConfiguration } from "./CameraConfiguration";
 import { TimeExpressionResolver } from "../automation/conditions/TimeExpressionResolver";
 import TimelapseStorage from "./TimelapseStorage";
 import TimelapseVideos, { TimelapseVideoResult } from "./TimelapseVideos";
-import { TimelapseDay } from "@sproot/common/camera/TimelapseDay";
+import { TimelapseDay } from "./TimelapseDay";
 import { getCameraImageDirectory, getCameraLatestImagePath } from "./CameraPaths";
 import { recordCameraImageCapture } from "../telemetry/Metrics";
 
@@ -72,7 +72,7 @@ class ImageCapture {
     );
   }
 
-  updateTimelapseSettings(settings: SDBCameraSettings): void {
+  updateTimelapseSettings(settings: CameraConfiguration): void {
     this.#timelapse.updateSettings(settings);
   }
 

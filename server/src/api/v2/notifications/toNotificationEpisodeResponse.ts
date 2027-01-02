@@ -1,10 +1,10 @@
-import { NotificationEpisode } from "@sproot/common/api/v2/Schemas";
-import { SDBNotificationEpisode } from "@sproot/common/database/SDBNotificationEpisode";
+import { NotificationEpisode as NotificationEpisodeResponse } from "@sproot/common/api/v2/Schemas";
+import { NotificationEpisode } from "../../../notifications/NotificationEpisode";
 import { toConditionEvaluationsResponse } from "../automations/toConditionEvaluationsResponse";
 
 export function toNotificationEpisodeResponse(
-  episode: SDBNotificationEpisode,
-): NotificationEpisode {
+  episode: NotificationEpisode,
+): NotificationEpisodeResponse {
   return {
     id: episode.id,
     notificationActionId: episode.notificationActionId,

@@ -1,6 +1,6 @@
-import { SDBTimeCondition } from "@sproot/common/database/SDBTimeCondition";
-import { SDBOutputCondition } from "@sproot/common/database/SDBOutputCondition";
-import { SDBSensorCondition } from "@sproot/common/database/SDBSensorCondition";
+import { TimeConditionConfiguration } from "../TimeConditionConfiguration";
+import { OutputConditionConfiguration } from "../OutputConditionConfiguration";
+import { SensorConditionConfiguration } from "../SensorConditionConfiguration";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import { OutputList } from "../../../outputs/list/OutputList";
 import { OutputBase } from "../../../outputs/base/OutputBase";
@@ -11,9 +11,9 @@ import { Conditions } from "../Conditions";
 
 import { assert } from "chai";
 import sinon from "sinon";
-import { SDBWeekdayCondition } from "@sproot/common/database/SDBWeekdayCondition";
-import { SDBDateRangeCondition } from "@sproot/common/database/SDBDateRangeCondition";
-import { SDBMonthCondition } from "@sproot/common/database/SDBMonthCondition";
+import { WeekdayConditionConfiguration } from "../WeekdayConditionConfiguration";
+import { DateRangeConditionConfiguration } from "../DateRangeConditionConfiguration";
+import { MonthConditionConfiguration } from "../MonthConditionConfiguration";
 
 const stub = () => sinon.stub().resolves();
 const createStubConditionsRepository = () => {
@@ -85,12 +85,12 @@ describe("Conditions.ts tests", () => {
       assert.isFalse(conditions.evaluate("and", sensorList, outputList, now).result);
       assert.isFalse(conditions.evaluate("or", sensorList, outputList, now).result);
 
-      const sensorConditions = [] as SDBSensorCondition[];
-      const outputConditions = [] as SDBOutputCondition[];
-      const timeConditions = [] as SDBTimeCondition[];
-      const weekdayConditions = [] as SDBWeekdayCondition[];
-      const monthConditions = [] as SDBMonthCondition[];
-      const dateRangeConditions = [] as SDBDateRangeCondition[];
+      const sensorConditions = [] as SensorConditionConfiguration[];
+      const outputConditions = [] as OutputConditionConfiguration[];
+      const timeConditions = [] as TimeConditionConfiguration[];
+      const weekdayConditions = [] as WeekdayConditionConfiguration[];
+      const monthConditions = [] as MonthConditionConfiguration[];
+      const dateRangeConditions = [] as DateRangeConditionConfiguration[];
 
       conditionsRepo.sensor.getAsync.resolves(sensorConditions);
       conditionsRepo.output.getAsync.resolves(outputConditions);
@@ -108,7 +108,7 @@ describe("Conditions.ts tests", () => {
         comparisonValue: 50,
         sensorId: 1,
         readingType: ReadingType.temperature,
-      } as SDBSensorCondition);
+      } as SensorConditionConfiguration);
       await conditions.loadAsync();
       assert.isTrue(conditions.evaluate("and", sensorList, outputList, now).result);
       assert.containsAllDeepKeys(
@@ -138,7 +138,7 @@ describe("Conditions.ts tests", () => {
         comparisonValue: 50,
         sensorId: 1,
         readingType: ReadingType.pressure,
-      } as SDBSensorCondition);
+      } as SensorConditionConfiguration);
       await conditions.loadAsync();
       assert.isTrue(conditions.evaluate("and", sensorList, outputList, now).result);
       assert.containsAllDeepKeys(
@@ -182,7 +182,7 @@ describe("Conditions.ts tests", () => {
         comparisonValue: 48,
         sensorId: 1,
         readingType: ReadingType.humidity,
-      } as SDBSensorCondition);
+      } as SensorConditionConfiguration);
       await conditions.loadAsync();
       assert.isFalse(conditions.evaluate("and", sensorList, outputList, now).result);
       assert.containsAllDeepKeys(
@@ -238,7 +238,7 @@ describe("Conditions.ts tests", () => {
         operator: "greaterOrEqual",
         comparisonValue: 50,
         outputId: 1,
-      } as SDBOutputCondition);
+      } as OutputConditionConfiguration);
       await conditions.loadAsync();
       assert.isTrue(conditions.evaluate("and", sensorList, outputList, now).result);
       assert.containsAllDeepKeys(
@@ -267,7 +267,7 @@ describe("Conditions.ts tests", () => {
         operator: "notEqual",
         comparisonValue: 50,
         outputId: 1,
-      } as SDBOutputCondition);
+      } as OutputConditionConfiguration);
       await conditions.loadAsync();
       assert.isTrue(conditions.evaluate("and", sensorList, outputList, now).result);
       assert.containsAllDeepKeys(
@@ -306,7 +306,7 @@ describe("Conditions.ts tests", () => {
         groupType: "oneOf",
         startTime: "12:00",
         endTime: null,
-      } as SDBTimeCondition);
+      } as TimeConditionConfiguration);
       await conditions.loadAsync();
       assert.isTrue(conditions.evaluate("and", sensorList, outputList, now).result);
       assert.containsAllDeepKeys(
@@ -333,7 +333,7 @@ describe("Conditions.ts tests", () => {
         groupType: "oneOf",
         startTime: "13:00",
         endTime: "14:00",
-      } as SDBTimeCondition);
+      } as TimeConditionConfiguration);
       await conditions.loadAsync();
       assert.isTrue(conditions.evaluate("and", sensorList, outputList, now).result);
       assert.containsAllDeepKeys(
@@ -355,7 +355,7 @@ describe("Conditions.ts tests", () => {
         groupType: "oneOf",
         startTime: "16:00",
         endTime: "13:00",
-      } as SDBTimeCondition);
+      } as TimeConditionConfiguration);
       await conditions.loadAsync();
       assert.isFalse(conditions.evaluate("and", sensorList, outputList, now).result);
 
@@ -391,7 +391,7 @@ describe("Conditions.ts tests", () => {
           readingType: ReadingType.temperature,
           operator: "equal",
           comparisonValue: 50,
-        } as SDBSensorCondition,
+        } as SensorConditionConfiguration,
       ]);
       conditionsRepo.output.getAsync.resolves([
         {
@@ -400,23 +400,33 @@ describe("Conditions.ts tests", () => {
           outputId: 1,
           operator: "equal",
           comparisonValue: 50,
-        } as SDBOutputCondition,
+        } as OutputConditionConfiguration,
       ]);
       conditionsRepo.time.getAsync.resolves([
-        { id: 1, groupType: "oneOf", startTime: "00:00", endTime: "01:00" } as SDBTimeCondition,
-        { id: 2, groupType: "anyOf", startTime: "00:00", endTime: "01:00" } as SDBTimeCondition,
+        {
+          id: 1,
+          groupType: "oneOf",
+          startTime: "00:00",
+          endTime: "01:00",
+        } as TimeConditionConfiguration,
+        {
+          id: 2,
+          groupType: "anyOf",
+          startTime: "00:00",
+          endTime: "01:00",
+        } as TimeConditionConfiguration,
       ]);
       conditionsRepo.weekday.getAsync.resolves([
-        { id: 1, groupType: "allOf", weekdays: 5 } as SDBWeekdayCondition,
-        { id: 2, groupType: "anyOf", weekdays: 2 } as SDBWeekdayCondition,
+        { id: 1, groupType: "allOf", weekdays: 5 } as WeekdayConditionConfiguration,
+        { id: 2, groupType: "anyOf", weekdays: 2 } as WeekdayConditionConfiguration,
       ]);
       conditionsRepo.weekday.getAsync.resolves([
-        { id: 1, groupType: "allOf", weekdays: 5 } as SDBWeekdayCondition,
-        { id: 2, groupType: "anyOf", weekdays: 2 } as SDBWeekdayCondition,
+        { id: 1, groupType: "allOf", weekdays: 5 } as WeekdayConditionConfiguration,
+        { id: 2, groupType: "anyOf", weekdays: 2 } as WeekdayConditionConfiguration,
       ]);
       conditionsRepo.month.getAsync.resolves([
-        { id: 1, groupType: "allOf", months: 3 } as SDBMonthCondition,
-        { id: 2, groupType: "anyOf", months: 6 } as SDBMonthCondition,
+        { id: 1, groupType: "allOf", months: 3 } as MonthConditionConfiguration,
+        { id: 2, groupType: "anyOf", months: 6 } as MonthConditionConfiguration,
       ]);
       conditionsRepo.dateRange.getAsync.resolves([
         {
@@ -426,7 +436,7 @@ describe("Conditions.ts tests", () => {
           startDate: 1,
           endMonth: 1,
           endDate: 31,
-        } as SDBDateRangeCondition,
+        } as DateRangeConditionConfiguration,
         {
           id: 2,
           groupType: "anyOf",
@@ -434,7 +444,7 @@ describe("Conditions.ts tests", () => {
           startDate: 1,
           endMonth: 2,
           endDate: 28,
-        } as SDBDateRangeCondition,
+        } as DateRangeConditionConfiguration,
       ]);
 
       const conditions = new Conditions(1, conditionsRepo);
@@ -509,7 +519,7 @@ describe("Conditions.ts tests", () => {
           comparisonValue: 25,
           comparisonLookback: null,
         },
-      ] as SDBSensorCondition[]);
+      ] as SensorConditionConfiguration[]);
       conditionsRepo.output.getAsync.resolves([
         {
           automationId: 1,
@@ -520,10 +530,10 @@ describe("Conditions.ts tests", () => {
           comparisonValue: 100,
           comparisonLookback: null,
         },
-      ] as SDBOutputCondition[]);
+      ] as OutputConditionConfiguration[]);
       conditionsRepo.weekday.getAsync.resolves([
         { automationId: 1, id: 3, groupType: "anyOf", weekdays: 127 },
-      ] as SDBWeekdayCondition[]);
+      ] as WeekdayConditionConfiguration[]);
       const conditions = new Conditions(1, conditionsRepo);
       await conditions.loadAsync();
       return conditions;

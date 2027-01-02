@@ -1,4 +1,4 @@
-import { OutputDataQueryRequest, SensorDataQueryRequest } from "@sproot/common/api/v2/QueryTypes";
+import { OutputDataQueryRequest, SensorDataQueryRequest } from "../../../history/QueryTypes";
 import { Knex } from "knex";
 import { BaseKnexRepository } from "./BaseKnexRepository";
 

@@ -1,5 +1,5 @@
 import { assert } from "chai";
-import { SDBJournalEntry } from "@sproot/common/database/SDBJournalEntry";
+import { JournalEntry } from "../journals/JournalEntry";
 import { Knex } from "knex";
 import { EntriesRepository } from "../database/repositories/journals/entries/EntriesRepository";
 import { DI_KEYS } from "../utils/DependencyInjectionConstants";
@@ -47,7 +47,7 @@ describe("Journal entry writes", () => {
     content: "Changed",
     createdAt: LONG_AGO,
     editedAt: new Date(),
-  } satisfies SDBJournalEntry;
+  } satisfies JournalEntry;
 
   const getTitlesAsync = (): Promise<string[]> =>
     knex("journal_entries").where("journal_id", JOURNAL_ID).orderBy("title").pluck("title");

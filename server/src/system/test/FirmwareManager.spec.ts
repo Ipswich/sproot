@@ -1,6 +1,6 @@
 import { assert } from "chai";
 import { readFileSync } from "fs";
-import { ESP32_FIRMWARE_PATH } from "@sproot/common/utility/Constants";
+import { ESP32_FIRMWARE_PATH } from "../../utils/Constants";
 import { FirmwareManager } from "../FirmwareManager";
 
 describe("FirmwareManager.ts tests", function () {

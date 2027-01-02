@@ -1,10 +1,10 @@
 import { SuccessResponse, ErrorResponse } from "@sproot/common/api/v2/Responses";
 import { OutputControlModeUpdate, OutputManualStateUpdate } from "@sproot/common/api/v2/Schemas";
-import { ControlMode } from "@sproot/common/outputs/IOutputBase";
+import { ControlMode } from "../../../../outputs/base/IOutputBase";
 import { Request, Response } from "express";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
 import { OutputList } from "../../../../outputs/list/OutputList";
-import { SDBOutputState } from "@sproot/common/database/SDBOutputState";
+import { OutputModeState } from "../../../../outputs/OutputModeState";
 
 /**
  * Possible statusCodes: 200, 400, 404, 409
@@ -104,7 +104,7 @@ export async function setManualStateAsync(
     value: Math.trunc(body.value),
     controlMode: ControlMode.manual,
     logTime: new Date(),
-  } as SDBOutputState);
+  } as OutputModeState);
 
   if (output.state.controlMode == ControlMode.manual) {
     await outputList.executeOutputStateAsync(outputId);

@@ -20,7 +20,7 @@ import EditOutputActionForm from "./EditOutputActionForm";
 import { describeLevel, previewCurve } from "./outputLevelForm";
 import { previewSensorCurve } from "./sensorLevelForm";
 import { sensorsQuery } from "../../../requests/sensors";
-import { getOutputActionPrecedenceColor } from "@sproot/common/automation/OutputActionPrecedence";
+import { getOutputActionPrecedenceColor } from "./precedenceColor";
 
 function ActionLabel({
   output,

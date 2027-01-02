@@ -1,28 +1,28 @@
-import { SDBOutput } from "@sproot/common/database/SDBOutput";
-import { SDBOutputState } from "@sproot/common/database/SDBOutputState";
-import { IOutputBase, ControlMode, OutputPowerValues } from "@sproot/common/outputs/IOutputBase";
-import { OutputDataQueryRequest, OutputDataQueryResponse } from "@sproot/common/api/v2/QueryTypes";
+import { OutputConfiguration } from "../../../outputs/OutputConfiguration";
+import { OutputModeState } from "../../../outputs/OutputModeState";
+import { IOutputBase, ControlMode, OutputPowerValues } from "../../../outputs/base/IOutputBase";
+import { OutputDataQueryRequest, OutputDataQueryResponse } from "../../../history/QueryTypes";
 
 export interface IOutputsRepository {
-  getAllAsync(): Promise<SDBOutput[]>;
-  getByIdAsync(id: number): Promise<SDBOutput[]>;
+  getAllAsync(): Promise<OutputConfiguration[]>;
+  getByIdAsync(id: number): Promise<OutputConfiguration[]>;
   /**
    * Throws `DeviceZoneNotFoundError` when the device zone does not exist, and `SubcontrollerNotFoundError` when the
    * subcontroller does not.
    */
-  addAsync(output: Omit<SDBOutput, "id">): Promise<number>;
+  addAsync(output: Omit<OutputConfiguration, "id">): Promise<number>;
   /**
    * Throws `DeviceZoneNotFoundError` when the device zone does not exist, and `SubcontrollerNotFoundError` when the
    * subcontroller does not.
    */
-  updateAsync(output: SDBOutput): Promise<void>;
+  updateAsync(output: OutputConfiguration): Promise<void>;
   deleteAsync(id: number): Promise<void>;
   updateLastOutputStateAsync(output: {
     id: number;
     value: number;
     controlMode: ControlMode;
   }): Promise<void>;
-  getLastOutputStateAsync(outputId: number): Promise<SDBOutputState[]>;
+  getLastOutputStateAsync(outputId: number): Promise<OutputModeState[]>;
   addOutputStateAsync(
     output: {
       id: number;
@@ -34,13 +34,13 @@ export interface IOutputsRepository {
     output: IOutputBase | { id: number },
     since: Date,
     minutes: number,
-  ): Promise<SDBOutputState[]>;
+  ): Promise<OutputModeState[]>;
   getBucketedOutputStatesAsync(
     output: IOutputBase | { id: number },
     since: Date,
     minutes: number,
     bucketMinutes: number,
-  ): Promise<SDBOutputState[]>;
+  ): Promise<OutputModeState[]>;
   hasPowerHistoryAsync(outputId: number): Promise<boolean>;
   getDataAsync(request: OutputDataQueryRequest): Promise<OutputDataQueryResponse>;
 }

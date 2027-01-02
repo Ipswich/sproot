@@ -3,20 +3,19 @@ import {
   DEFAULT_AGGREGATES,
   getDefaultOutputAggregates,
   OUTPUT_AGGREGATE_TABLES,
-  OUTPUT_METRIC_UNITS,
   OUTPUT_POWER_AGGREGATE_TABLES,
   OutputDataQueryRequest,
   OutputDataQueryResponse,
-  OutputPowerMetric,
-} from "@sproot/common/api/v2/QueryTypes";
+} from "../../../history/QueryTypes";
+import { OUTPUT_METRIC_UNITS, OutputPowerMetric } from "@sproot/common/api/v2/QueryTypes";
 import type { IOutputsRepository } from "./IOutputsRepository";
 import { toDeviceZoneNotFoundError } from "../device-zones/toDeviceZoneNotFoundError";
 import { toSubcontrollerNotFoundError } from "../subcontrollers/toSubcontrollerNotFoundError";
-import { SDBOutput } from "@sproot/common/database/SDBOutput";
-import { SDBOutputState } from "@sproot/common/database/SDBOutputState";
-import { ControlMode, IOutputBase, OutputPowerValues } from "@sproot/common/outputs/IOutputBase";
+import { OutputConfiguration } from "../../../outputs/OutputConfiguration";
+import { OutputModeState } from "../../../outputs/OutputModeState";
+import { ControlMode, IOutputBase, OutputPowerValues } from "../../../outputs/base/IOutputBase";
 import { Knex } from "knex";
-import { OUTPUT_HISTORY_INTERVAL_MINUTES } from "@sproot/common/utility/Constants";
+import { OUTPUT_HISTORY_INTERVAL_MINUTES } from "../../../utils/Constants";
 import {
   buildHistoryPage,
   buildOutputRawQuery,
@@ -27,23 +26,41 @@ import {
   OUTPUT_HISTORY_COLUMNS,
 } from "../../historyQueries";
 import { HistoryRepository } from "../utils/HistoryRepository";
+import type { OutputDataRow, OutputRow } from "../../Rows";
+
+function toOutputConfiguration(row: OutputRow): OutputConfiguration {
+  return {
+    id: row.id,
+    model: row.model,
+    subcontrollerId: row.subcontroller_id,
+    address: row.address,
+    name: row.name,
+    pin: row.pin,
+    deviceZoneId: row.deviceZoneId,
+    parentOutputId: row.parentOutputId,
+    isPwm: row.isPwm,
+    isInvertedPwm: row.isInvertedPwm,
+    color: row.color,
+    automationTimeout: row.automationTimeout,
+    failsafeValue: row.failsafeValue,
+  };
+}
 
 export class OutputsRepository extends HistoryRepository implements IOutputsRepository {
   constructor(connection: Knex) {
     super(connection);
   }
 
-  async getAllAsync(): Promise<SDBOutput[]> {
-    return this.connection("outputs").select("*", "subcontroller_id as subcontrollerId");
+  async getAllAsync(): Promise<OutputConfiguration[]> {
+    return (await this.table("outputs").select("*")).map(toOutputConfiguration);
   }
 
-  async getByIdAsync(id: number): Promise<SDBOutput[]> {
-    return this.connection("outputs")
-      .select("*", "subcontroller_id as subcontrollerId")
-      .where("id", id);
+  async getByIdAsync(id: number): Promise<OutputConfiguration[]> {
+    const rows = await this.table("outputs").select("*").where("id", id);
+    return rows.map(toOutputConfiguration);
   }
 
-  async addAsync(output: Omit<SDBOutput, "id">): Promise<number> {
+  async addAsync(output: Omit<OutputConfiguration, "id">): Promise<number> {
     try {
       return await this.insertAndGetIdAsync("outputs", {
         name: output.name,
@@ -66,13 +83,13 @@ export class OutputsRepository extends HistoryRepository implements IOutputsRepo
     }
   }
 
-  async updateAsync(output: SDBOutput): Promise<void> {
+  async updateAsync(output: OutputConfiguration): Promise<void> {
     if (output.parentOutputId === output.id) {
       throw new Error("Output cannot be its own parent");
     }
 
     try {
-      await this.connection("outputs")
+      await this.table("outputs")
         .where("id", output.id)
         .update({
           name: output.name,
@@ -97,7 +114,7 @@ export class OutputsRepository extends HistoryRepository implements IOutputsRepo
   }
 
   async deleteAsync(id: number): Promise<void> {
-    return this.connection("outputs").where("id", id).delete();
+    return this.table("outputs").where("id", id).delete();
   }
 
   async addOutputStateAsync(
@@ -107,7 +124,7 @@ export class OutputsRepository extends HistoryRepository implements IOutputsRepo
       controlMode: ControlMode;
     } & Partial<OutputPowerValues>,
   ): Promise<void> {
-    return this.connection("output_data").insert({
+    return this.table("output_data").insert({
       output_id: output.id,
       value: output.value,
       controlMode: output.controlMode,
@@ -123,27 +140,36 @@ export class OutputsRepository extends HistoryRepository implements IOutputsRepo
     value: number;
     controlMode: ControlMode;
   }): Promise<void> {
-    return this.connection("outputs").where("id", output.id).update({
+    return this.table("outputs").where("id", output.id).update({
       lastValue: output.value,
       lastControlMode: output.controlMode,
       lastStateUpdate: this.getCurrentTimestampValue(),
     });
   }
 
-  async getLastOutputStateAsync(outputId: number): Promise<SDBOutputState[]> {
-    return this.connection("outputs")
+  async getLastOutputStateAsync(outputId: number): Promise<OutputModeState[]> {
+    const rows = await this.table("outputs")
       .where("id", outputId)
-      .select("lastControlMode as controlMode", "lastValue as value", "lastStateUpdate as logTime");
+      .select("lastControlMode", "lastValue", "lastStateUpdate");
+    return rows.map((row) => ({
+      controlMode: row.lastControlMode,
+      value: row.lastValue,
+      logTime: row.lastStateUpdate,
+    }));
   }
 
   async getOutputStatesAsync(
     output: IOutputBase | { id: number },
     since: Date,
     minutes: number,
-  ): Promise<SDBOutputState[]> {
+  ): Promise<OutputModeState[]> {
     return this.connection("outputs as o")
       .join("output_data as d", "o.id", "d.output_id")
-      .select("d.value", "d.controlMode", "d.logTime")
+      .select<Pick<OutputDataRow, "value" | "controlMode" | "logTime">[]>(
+        "d.value",
+        "d.controlMode",
+        "d.logTime",
+      )
       .where("d.logTime", ">", getLookbackDate(since, minutes))
       .andWhere("d.output_id", output.id)
       .orderBy("d.logTime", "asc");
@@ -154,7 +180,7 @@ export class OutputsRepository extends HistoryRepository implements IOutputsRepo
     since: Date,
     minutes: number,
     bucketMinutes: number,
-  ): Promise<SDBOutputState[]> {
+  ): Promise<OutputModeState[]> {
     const bucketInterval = normalizeBucketMinutes(bucketMinutes);
     const aggregateViewName = BUCKET_MINUTES_TO_OUTPUT_TABLE[bucketInterval] ?? null;
     if (!aggregateViewName) {
@@ -198,8 +224,8 @@ export class OutputsRepository extends HistoryRepository implements IOutputsRepo
     ]);
 
     return this.mergeHistory(
-      this.getRawRows<SDBOutputState>(aggregateResult),
-      this.getRawRows<SDBOutputState>(tailResult),
+      this.getRawRows<OutputModeState>(aggregateResult),
+      this.getRawRows<OutputModeState>(tailResult),
     );
   }
 
@@ -305,7 +331,7 @@ export class OutputsRepository extends HistoryRepository implements IOutputsRepo
           )
           .where(this.buildHistoryFilter(request, "output_id", "bucket"))
           .where(`${column}_count`, ">", 0)
-      : this.connection("output_data")
+      : this.table("output_data")
           .select(
             this.connection.raw('time_bucket(?::interval, "logTime") AS bucket', [interval]),
             "output_id",

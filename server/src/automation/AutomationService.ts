@@ -1,12 +1,12 @@
-import { IAutomationEventPayload } from "@sproot/common/automation/IAutomationEventPayload";
+import { IAutomationEventPayload } from "./IAutomationEventPayload";
 import { Automation } from "./Automation";
 import { OutputList } from "../outputs/list/OutputList";
-import { AutomationOperator } from "@sproot/common/automation/IAutomation";
+import { AutomationOperator } from "./IAutomation";
 import {
   ConditionGroupType,
   ConditionOperator,
   OutputConditionMetric,
-} from "@sproot/common/automation/ConditionTypes";
+} from "./conditions/ConditionTypes";
 import { TimeCondition } from "./conditions/TimeCondition";
 import { SensorCondition } from "./conditions/SensorCondition";
 import { OutputCondition } from "./conditions/OutputCondition";
@@ -23,18 +23,21 @@ import {
   NotificationActionAddedEvent,
   NotificationActionUpdatedEvent,
 } from "../eventbus/events/actions/NotificationActionEvents";
-import type { NotificationActionSettings } from "../database/repositories/automations/actions/INotificationActionsRepository";
+import type { NotificationActionConfiguration } from "../database/repositories/automations/actions/INotificationActionsRepository";
 import {
   OutputActionDeletedEvent,
   OutputActionAddedEvent,
 } from "../eventbus/events/actions/OutputActionEvents";
-import { SDBNamedOutputAction, SDBOutputAction } from "@sproot/common/database/SDBOutputAction";
+import {
+  NamedOutputActionConfiguration,
+  OutputActionConfiguration,
+} from "./outputs/OutputActionConfiguration";
 import type { IAutomationsRepository } from "../database/repositories/automations/IAutomationsRepository";
 import { OutputActionPrecedence } from "@sproot/common/automation/OutputActionPrecedence";
 import { OutputCurve } from "@sproot/common/automation/OutputCurve";
 import { OutputRange } from "@sproot/common/automation/OutputRange";
 import { OutputVariation } from "@sproot/common/automation/OutputVariation";
-import { TimeConditionPhaseAnchorType } from "@sproot/common/automation/ITimeCondition";
+import { TimeConditionPhaseAnchorType } from "./conditions/ITimeCondition";
 import { TimeExpressionResolver } from "./conditions/TimeExpressionResolver";
 import { recordAutomationEvaluation, startDurationTimer } from "../telemetry/Metrics";
 import { AutomationStateChange, withAutomationStateChangesAsync } from "./AutomationTelemetry";
@@ -444,12 +447,12 @@ class AutomationService {
 
   async addNotificationActionAsync(
     automationId: number,
-    settings: Pick<NotificationActionSettings, "subject" | "content"> &
-      Partial<NotificationActionSettings>,
+    configuration: Pick<NotificationActionConfiguration, "subject" | "content"> &
+      Partial<NotificationActionConfiguration>,
   ): Promise<number> {
     const result = await this.#automationsRepository.actions.notification.addAsync(
       automationId,
-      settings,
+      configuration,
     );
     const action = (
       await this.#automationsRepository.actions.notification.getNotificationActionByIdAsync(result)
@@ -463,7 +466,7 @@ class AutomationService {
   /** Returns false when the action does not exist. */
   async updateNotificationActionAsync(
     notificationActionId: number,
-    changes: Partial<NotificationActionSettings>,
+    changes: Partial<NotificationActionConfiguration>,
   ): Promise<boolean> {
     const changed = await this.#automationsRepository.actions.notification.updateAsync(
       notificationActionId,
@@ -531,9 +534,9 @@ class AutomationService {
   async updateOutputActionAsync(
     outputActionId: number,
     changes: Partial<
-      Pick<SDBOutputAction, "value" | "curve" | "range" | "variation" | "precedence">
+      Pick<OutputActionConfiguration, "value" | "curve" | "range" | "variation" | "precedence">
     >,
-  ): Promise<SDBNamedOutputAction | null> {
+  ): Promise<NamedOutputActionConfiguration | null> {
     const repository = this.#automationsRepository.actions.output;
     const existing = (await repository.getOutputActionAsync(outputActionId))[0];
     if (existing == null) {
