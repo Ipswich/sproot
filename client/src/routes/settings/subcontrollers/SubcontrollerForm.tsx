@@ -25,6 +25,7 @@ export default function SubcontrollerForm({
   onSetUp,
 }: SubcontrollerFormProps) {
   const [name, setName] = useState(savedName);
+  const [nameError, setNameError] = useState<string | null>(null);
   const rename = useDeviceMutation(
     subcontrollersQuery.queryKey,
     (newName: string) => renameSubcontrollerAsync(id, newName),
@@ -37,6 +38,10 @@ export default function SubcontrollerForm({
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    if (name.trim() === "") {
+      setNameError("Name is required");
+      return;
+    }
     rename.mutate(name, { onSuccess: onDone });
   };
 
@@ -56,9 +61,14 @@ export default function SubcontrollerForm({
           <TextInput
             maxLength={64}
             label="Name"
+            required
+            error={nameError}
             placeholder={savedName}
             value={name}
-            onChange={(event) => setName(event.currentTarget.value)}
+            onChange={(event) => {
+              setName(event.currentTarget.value);
+              setNameError(null);
+            }}
           />
         </Paper>
         <ConnectionStatusPanel id={id} onSetUp={onSetUp} />

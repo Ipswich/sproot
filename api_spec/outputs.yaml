@@ -821,6 +821,7 @@ components:
           example: "#ff0000"
         automationTimeout:
           type: integer
+          minimum: 0
           maximum: 2147483647
           example: 60
         failsafeValue:
@@ -883,6 +884,7 @@ components:
           example: "#ff0000"
         automationTimeout:
           type: integer
+          minimum: 0
           maximum: 2147483647
           example: 60
         failsafeValue:
@@ -910,7 +912,7 @@ components:
         - "value"
       properties:
         value:
-          type: number
+          type: integer
           minimum: 0
           maximum: 100
           example: 50

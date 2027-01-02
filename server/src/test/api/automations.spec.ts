@@ -1100,6 +1100,21 @@ describe("API Tests", function () {
       });
     });
 
+    it("refuses a value with a fraction, and keeps the saved one", async () => {
+      const actionId = await createActionAsync({ value: 40 });
+      const path = `/api/v2/output-actions/${actionId}`;
+      for (const pending of [
+        request(server).patch(path),
+        request(server).post("/api/v2/output-actions"),
+      ]) {
+        const response = await pending.send({ automationId, outputId: 5, value: 30.9 }).expect(400);
+        validateMiddlewareValues(response);
+        assert.deepEqual(response.body.error.details, ["value must be a whole number"]);
+      }
+      const saved = await request(server).get(path).expect(200);
+      assert.equal(saved.body.content.data.value, 40);
+    });
+
     it("stores a value sent with a null curve", async () => {
       const actionId = await createActionAsync({ value: 40, curve: null });
       const response = await request(server)

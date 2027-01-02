@@ -433,6 +433,47 @@ describe("API Tests", function () {
       });
     });
 
+    describe("Names", async () => {
+      it("should refuse an empty or blank name, and keep the saved one", async () => {
+        const created = await request(server)
+          .post("/api/v2/subcontrollers")
+          .send({ name: "Named", hostName: "sproot-named.local" })
+          .expect(201);
+        const path = `/api/v2/subcontrollers/${created.body["content"].data.id}`;
+        try {
+          for (const name of ["", "  "]) {
+            const response = await request(server).patch(path).send({ name }).expect(400);
+            validateMiddlewareValues(response);
+            assert.deepEqual(response.body.error.details, ["name must not be empty"]);
+          }
+          const listed = await request(server).get("/api/v2/subcontrollers").expect(200);
+          assert.deepInclude(listed.body["content"].data.recognized, created.body["content"].data);
+        } finally {
+          await request(server).delete(path).expect(200);
+        }
+      });
+
+      it("should load a subcontroller saved without a name, and allow naming it", async () => {
+        const knex = app.get(DI_KEYS.KnexConnection) as Knex;
+        const [{ id }] = await knex("subcontrollers")
+          .insert({ name: "", hostName: "sproot-unnamed.local", type: "ESP32" })
+          .returning("id");
+        const path = `/api/v2/subcontrollers/${id}`;
+        try {
+          const listed = await request(server).get("/api/v2/subcontrollers").expect(200);
+          const saved = { id, name: "", hostName: "sproot-unnamed.local", type: "ESP32" };
+          assert.deepInclude(listed.body["content"].data.recognized, saved);
+
+          const unchanged = await request(server).patch(path).send({}).expect(200);
+          assert.deepEqual(unchanged.body["content"].data, saved);
+          const named = await request(server).patch(path).send({ name: "Named" }).expect(200);
+          assert.equal(named.body["content"].data.name, "Named");
+        } finally {
+          await request(server).delete(path).expect(200);
+        }
+      });
+    });
+
     describe("Ids in another notation", async () => {
       it("should not rename or delete the subcontroller that the id starts with", async () => {
         const created = await request(server)

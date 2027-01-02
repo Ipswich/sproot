@@ -227,20 +227,6 @@ describe("OutputStateHandlers.ts tests", () => {
       assert.isTrue(outputList.executeOutputStateAsync.calledThrice);
     });
 
-    it("should drop the fraction of the value", async () => {
-      const mockRequest = {
-        app: { get: () => outputList },
-        params: { outputId: "1" },
-        body: { value: 50.5 },
-      } as unknown as Request;
-      const mockResponse = { locals: { defaultProperties: {} } } as unknown as Response;
-
-      const success = (await setManualStateAsync(mockRequest, mockResponse)) as SuccessResponse;
-
-      assert.equal(success.statusCode, 200);
-      assert.equal(outputList.setStateAsync.firstCall.args[1].value, 50);
-    });
-
     it("should return a 404 and a 'Not Found' error", async () => {
       const mockRequest = {
         app: {

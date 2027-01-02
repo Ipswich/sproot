@@ -1342,6 +1342,7 @@ components:
           example: "Watered my fern"
         content:
           type: string
+          minLength: 1
           example: "Gave my fern 500ml of water. The soil was pretty dry."
 
     JournalEntryWithTags:

@@ -326,9 +326,53 @@ describe("RequestValidation", () => {
     await assertRejected("put", "/outputs/1/control-mode", { controlMode: "off" }, [
       "controlMode must be one of manual, automatic",
     ]);
-    await assertRejected("put", "/outputs/1/manual-state", { value: "50" }, [
-      "value must be a number",
-    ]);
+    for (const value of ["50", 50.5]) {
+      await assertRejected("put", "/outputs/1/manual-state", { value }, [
+        "value must be a whole number",
+      ]);
+    }
+  });
+
+  it("reports a negative automation timeout of a new and an updated output", async () => {
+    const output = {
+      name: "Light",
+      model: "PCA9685",
+      address: "0x40",
+      pin: "0",
+      isPwm: true,
+      isInvertedPwm: false,
+      color: "#ffffff",
+    };
+    for (const [method, path] of [
+      ["post", "/outputs"],
+      ["patch", "/outputs/1"],
+    ] as const) {
+      await assertRejected(method, path, { ...output, automationTimeout: -1 }, [
+        "automationTimeout must be at least 0",
+      ]);
+      const agent = request(app);
+      await agent[method](`/api/v2${path}`)
+        .send({ ...output, automationTimeout: 0 })
+        .expect(200);
+    }
+  });
+
+  it("reports a fraction in the value of a new and an updated output action", async () => {
+    const action = { automationId: 1, outputId: 1 };
+    for (const [method, path] of [
+      ["post", "/output-actions"],
+      ["patch", "/output-actions/1"],
+    ] as const) {
+      await assertRejected(method, path, { ...action, value: 30.9 }, [
+        "value must be a whole number",
+      ]);
+      for (const value of [0, 30, null]) {
+        const agent = request(app);
+        await agent[method](`/api/v2${path}`)
+          .send({ ...action, value })
+          .expect(200);
+      }
+    }
   });
 
   it("accepts a device zone as a number, as text or as none, and refuses other ids", async () => {
@@ -557,9 +601,12 @@ describe("RequestValidation", () => {
     await assertRejected("post", "/journals/1/entries", fields, details);
     await assertRejected("patch", "/entries/1", fields, details);
     await assertRejected("post", "/journals/1/entries", {}, ["Missing required field: content"]);
-    await assertRejected("post", "/journals/1/entries", { content: "" }, [
-      "content must not be empty",
-    ]);
+    for (const [method, path] of [
+      ["post", "/journals/1/entries"],
+      ["patch", "/entries/1"],
+    ] as const) {
+      await assertRejected(method, path, { content: "" }, ["content must not be empty"]);
+    }
   });
 
   for (const kind of ["journals", "entries"]) {
@@ -605,6 +652,7 @@ describe("RequestValidation", () => {
       "name must not be empty",
       "hostName must be text",
     ]);
+    await assertRejected("patch", "/subcontrollers/1", { name: "" }, ["name must not be empty"]);
     await assertRejected("patch", "/subcontrollers/1", { name: "a".repeat(256) }, [
       "name must be at most 255 characters",
     ]);

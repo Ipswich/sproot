@@ -513,6 +513,44 @@ describe("API Tests", function () {
             assert.equal(output.name, savedName);
           });
 
+          it("should return 400 for a negative automation timeout, and keep the saved one", async () => {
+            const output = app.get("outputList").outputs[createdOutputId];
+            const savedTimeout = output.automationTimeout;
+            const response = await request(server)
+              .patch(`/api/v2/outputs/${createdOutputId}`)
+              .send({ automationTimeout: -1 })
+              .expect(400);
+            validateMiddlewareValues(response);
+            assert.deepEqual(response.body["error"]["details"], [
+              "automationTimeout must be at least 0",
+            ]);
+            assert.equal(output.automationTimeout, savedTimeout);
+          });
+
+          it("should load an output saved with a negative automation timeout, and allow changing it", async () => {
+            const connection = app.get(DI_KEYS.KnexConnection) as Knex;
+            const path = `/api/v2/outputs/${createdOutputId}`;
+            const output = app.get("outputList").outputs[createdOutputId];
+            const { automationTimeout: savedTimeout, name } = output;
+            await connection("outputs")
+              .where("id", createdOutputId)
+              .update({ automationTimeout: -5 });
+            try {
+              await app.get("outputList").regenerateAsync();
+              const loaded = await request(server).get(path).expect(200);
+              assert.equal(loaded.body["content"].data[0].automationTimeout, -5);
+
+              const renamed = await request(server).patch(path).send({ name }).expect(200);
+              assert.equal(renamed.body["content"].data.automationTimeout, -5);
+            } finally {
+              const changed = await request(server)
+                .patch(path)
+                .send({ automationTimeout: savedTimeout })
+                .expect(200);
+              assert.equal(changed.body["content"].data.automationTimeout, savedTimeout);
+            }
+          });
+
           it("should change and clear the zone", async () => {
             const changeResponse = await request(server)
               .patch(`/api/v2/outputs/${createdOutputId}`)
@@ -1208,6 +1246,16 @@ describe("API Tests", function () {
             })
             .expect(200);
           validateMiddlewareValues(response);
+          assert.equal(app.get("outputList").outputs["1"].state.manual.value, 100);
+        });
+
+        it("should return 400 for a value with a fraction, and keep the state", async () => {
+          const response = await request(server)
+            .put("/api/v2/outputs/1/manual-state")
+            .send({ value: 50.5 })
+            .expect(400);
+          validateMiddlewareValues(response);
+          assert.deepEqual(response.body["error"]["details"], ["value must be a whole number"]);
           assert.equal(app.get("outputList").outputs["1"].state.manual.value, 100);
         });
 

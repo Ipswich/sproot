@@ -331,6 +331,29 @@ describe("SubcontrollerHandlers.ts tests", function () {
     });
   });
 
+  describe("a blank name", function () {
+    for (const { action, handler } of [
+      { action: "adding", handler: postSubcontrollerHandlerAsync },
+      { action: "renaming", handler: patchSubcontrollerHandlerAsync },
+      { action: "adopting", handler: adoptESP32HandlerAsync },
+    ]) {
+      it(`is refused when ${action} a subcontroller`, async function () {
+        const { request, response, subcontrollers } = setup();
+
+        const result = (await handler(
+          request({ deviceId: "1" }, { name: "  ", hostName: "sproot-000001", protocol: 1 }),
+          response,
+        )) as ErrorResponse;
+
+        assert.equal(result.statusCode, 400);
+        assert.deepEqual(result.error.details, ["name must not be empty"]);
+        assert.isTrue(subcontrollers.addAsync.notCalled);
+        assert.isTrue(subcontrollers.updateAsync.notCalled);
+        assert.isTrue(subcontrollers.setPendingDeviceKeyAsync.notCalled);
+      });
+    }
+  });
+
   describe("deleteSubcontrollerAsync", function () {
     it("deletes a subcontroller and closes its connection", async function () {
       const { request, response, esp32Connections, sensorList, outputList } = setup();

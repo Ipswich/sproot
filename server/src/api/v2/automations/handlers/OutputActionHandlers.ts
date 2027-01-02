@@ -369,10 +369,9 @@ function parseLevel(
   if (body.value == null) {
     return { level: null, errors: [] };
   }
-  const value = Math.trunc(body.value);
-  const isOn = value > 0;
+  const isOn = body.value > 0;
   return {
-    level: { value: outputKind === "pwm" ? value : isOn ? 100 : 0, curve: null },
+    level: { value: outputKind === "pwm" ? body.value : isOn ? 100 : 0, curve: null },
     errors: [],
   };
 }

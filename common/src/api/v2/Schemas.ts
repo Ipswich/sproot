@@ -271,6 +271,7 @@ export type ESP32Adoption = {
 
 export type SubcontrollerUpdate = {
     /**
+     * @minLength 1
      * @maxLength 255
      */
     name?: string;
@@ -543,6 +544,7 @@ export type OutputCreate = {
      */
     color: string;
     /**
+     * @minimum 0
      * @maximum 2147483647
      */
     automationTimeout: number;
@@ -584,6 +586,7 @@ export type OutputUpdate = {
      */
     color?: string;
     /**
+     * @minimum 0
      * @maximum 2147483647
      */
     automationTimeout?: number;
@@ -2585,6 +2588,9 @@ export type JournalEntryCreate = {
 
 export type JournalEntryUpdate = {
     title?: string | null;
+    /**
+     * @minLength 1
+     */
     content?: string;
 };
 

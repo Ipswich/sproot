@@ -93,7 +93,7 @@ describe("SubcontrollerSettings", () => {
   it("renames a subcontroller", async () => {
     const { api, user } = renderPage();
     const dialog = await openEdit(user);
-    const name = within(dialog).getByLabelText("Name");
+    const name = within(dialog).getByRole("textbox", { name: "Name" });
     expect(name).toHaveValue("Greenhouse");
     await user.type(name, " 2");
     await user.click(button("Save Changes"));
@@ -106,6 +106,24 @@ describe("SubcontrollerSettings", () => {
         body: { name: "Greenhouse 2" },
       },
     ]);
+  });
+
+  it("refuses a blank name until it is filled in", async () => {
+    const { api, user } = renderPage();
+    const dialog = await openEdit(user);
+    const name = within(dialog).getByRole("textbox", { name: "Name" });
+    await user.clear(name);
+    await user.type(name, "  ");
+    await user.click(button("Save Changes"));
+
+    expect(within(dialog).getByText("Name is required")).toBeVisible();
+    expect(api.changes()).toEqual([]);
+
+    await user.type(name, "Bench");
+    expect(within(dialog).queryByText("Name is required")).toBeNull();
+    await user.click(button("Save Changes"));
+    await expectClosed();
+    expect(api.changes()).toHaveLength(1);
   });
 
   it("deletes a subcontroller", async () => {
