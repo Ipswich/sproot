@@ -607,6 +607,97 @@ describe("OutputHandlers.ts tests", () => {
       assert.isTrue(outputList.updateOutputAsync.calledOnce);
     });
 
+    describe("parent output", () => {
+      const group = (id: number, parentOutputId: number | null = null) =>
+        existingOutput({ id, model: Models.OUTPUT_GROUP, address: "", parentOutputId });
+
+      async function updateParentAsync(parentOutputId: number | null, outputs: IOutputBase[]) {
+        sinon
+          .stub(outputList, "outputData")
+          .value(Object.fromEntries(outputs.map((output) => [output.id, output])));
+        return updateAsync(updateRequest({ parentOutputId }), mockResponse);
+      }
+
+      const refusals = [
+        {
+          name: "the output itself",
+          parentOutputId: 1,
+          outputs: [group(1)],
+          details: "Output cannot be its own parent.",
+        },
+        {
+          name: "an output that does not exist",
+          parentOutputId: 9,
+          outputs: [existingOutput()],
+          details: "Parent output with ID 9 not found.",
+        },
+        {
+          name: "an output that is not a group",
+          parentOutputId: 2,
+          outputs: [existingOutput(), existingOutput({ id: 2 })],
+          details: "Parent output with ID 2 is not an output group.",
+        },
+        {
+          name: "a group directly inside the output",
+          parentOutputId: 2,
+          outputs: [group(1), group(2, 1)],
+          details: "Parent output with ID 2 is inside this output group.",
+        },
+        {
+          name: "a group further inside the output",
+          parentOutputId: 3,
+          outputs: [group(1), group(2, 1), group(3, 2)],
+          details: "Parent output with ID 3 is inside this output group.",
+        },
+      ];
+      for (const { name, parentOutputId, outputs, details } of refusals) {
+        it(`should return a 400 for ${name}`, async () => {
+          const error = (await updateParentAsync(parentOutputId, outputs)) as ErrorResponse;
+
+          assert.equal(error.statusCode, 400);
+          assert.equal(error.error.name, "Bad Request");
+          assert.deepEqual(error.error["details"], [details]);
+          assert.isNull(outputs[0]!.parentOutputId);
+          assert.isTrue(outputList.updateOutputAsync.notCalled);
+        });
+      }
+
+      const accepted = [
+        { name: "a group", parentOutputId: 2, outputs: [existingOutput(), group(2)] },
+        {
+          name: "a group inside another group",
+          parentOutputId: 2,
+          outputs: [existingOutput(), group(2, 3), group(3)],
+        },
+        {
+          name: "a group as the parent of a group",
+          parentOutputId: 2,
+          outputs: [group(1), group(2), group(3, 1)],
+        },
+        {
+          name: "the current parent while its group is unavailable",
+          parentOutputId: 9,
+          outputs: [existingOutput({ parentOutputId: 9 })],
+        },
+        {
+          name: "no parent",
+          parentOutputId: null,
+          outputs: [existingOutput({ parentOutputId: 9 })],
+        },
+      ];
+      for (const { name, parentOutputId, outputs } of accepted) {
+        it(`should accept ${name}`, async () => {
+          const success = (await updateParentAsync(parentOutputId, outputs)) as SuccessResponse;
+
+          assert.equal(success.statusCode, 200);
+          assert.equal(
+            outputList.updateOutputAsync.firstCall.args[0].parentOutputId,
+            parentOutputId,
+          );
+        });
+      }
+    });
+
     it("should return a 404 and a 'Not Found' error", async () => {
       const updatedOutput = {
         1: {
