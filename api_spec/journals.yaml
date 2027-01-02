@@ -494,9 +494,7 @@ paths:
                       content:
                         properties:
                           data:
-                            type: array
-                            items:
-                              $ref: "#/components/schemas/JournalWithTags"
+                            $ref: "#/components/schemas/JournalWithTags"
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
         401:
@@ -875,9 +873,7 @@ paths:
                       content:
                         properties:
                           data:
-                            type: array
-                            items:
-                              $ref: "#/components/schemas/JournalEntryWithTags"
+                            $ref: "#/components/schemas/JournalEntryWithTags"
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
         401:

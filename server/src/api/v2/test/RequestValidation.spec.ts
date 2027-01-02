@@ -190,10 +190,11 @@ describe("RequestValidation", () => {
   it("keeps a path with extra slashes from reaching a handler unvalidated", async () => {
     const api = express();
     const updateAsync = sinon.stub().resolves();
+    const getAllAsync = sinon.stub().resolves({});
     api.use(express.json());
     api.set(DI_KEYS.Logger, { error: sinon.stub() });
     api.set(DI_KEYS.AuthenticationService, { enabled: false });
-    api.set(DI_KEYS.SettingsService, { updateAsync });
+    api.set(DI_KEYS.SettingsService, { updateAsync, getAllAsync });
     ApiRootV2(api);
 
     for (const path of ["/api/v2/settings//", "/api/v2/settings//?x=1"]) {
@@ -440,18 +441,19 @@ describe("RequestValidation", () => {
   });
 
   it("reports the missing and invalid settings of a new and an updated camera", async () => {
+    await assertRejected("post", "/camera", {}, [
+      "Missing required field: enabled",
+      "Missing required field: name",
+      "Missing required field: latestImageRefreshIntervalSeconds",
+      "Missing required field: timelapseEnabled",
+      "Missing required field: imageRetentionDays",
+      "Missing required field: imageRetentionSize",
+    ]);
+    await request(app).patch("/api/v2/camera/1/settings").send({ name: "Bench" }).expect(200);
     for (const [method, path] of [
       ["post", "/camera"],
       ["patch", "/camera/1/settings"],
     ] as const) {
-      await assertRejected(method, path, {}, [
-        "Missing required field: enabled",
-        "Missing required field: name",
-        "Missing required field: latestImageRefreshIntervalSeconds",
-        "Missing required field: timelapseEnabled",
-        "Missing required field: imageRetentionDays",
-        "Missing required field: imageRetentionSize",
-      ]);
       await assertRejected(
         method,
         path,

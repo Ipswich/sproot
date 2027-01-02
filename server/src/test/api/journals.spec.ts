@@ -214,8 +214,7 @@ describe("API Tests", function () {
         const response = await request(server).get(`/api/v2/journals/${journalId}`).expect(200);
         validateMiddlewareValues(response);
         const content = response.body["content"];
-        assert.isArray(content.data);
-        const first = content.data[0];
+        const first = content.data;
         assert.lengthOf(Object.keys(first), 2);
         const journal = first.journal ?? first;
         assert.lengthOf(Object.keys(journal), 9);
@@ -229,7 +228,7 @@ describe("API Tests", function () {
     describe("PATCH", () => {
       it("should return 200 and update the journal", async () => {
         const getResp = await request(server).get(`/api/v2/journals/${journalId}`).expect(200);
-        const existing = getResp.body.content.data[0].journal || getResp.body.content.data[0];
+        const existing = getResp.body.content.data.journal || getResp.body.content.data;
         const response = await request(server)
           .patch(`/api/v2/journals/${journalId}`)
           .send({ title: "API Test Journal Updated", archived: existing.archived })
@@ -245,8 +244,8 @@ describe("API Tests", function () {
 
       it("should respond with the times that it saves", async () => {
         const saved = async () =>
-          (await request(server).get(`/api/v2/journals/${journalId}`).expect(200)).body.content
-            .data[0].journal;
+          (await request(server).get(`/api/v2/journals/${journalId}`).expect(200)).body.content.data
+            .journal;
 
         for (const archived of [true, false]) {
           const response = await request(server)
@@ -271,7 +270,7 @@ describe("API Tests", function () {
         await request(server).delete(`/api/v2/journals/${id}e6`).expect(404);
 
         const saved = await request(server).get(`/api/v2/journals/${id}`).expect(200);
-        assert.equal(saved.body.content.data[0].journal.title, "Kept");
+        assert.equal(saved.body.content.data.journal.title, "Kept");
         await request(server).delete(`/api/v2/journals/${id}`).expect(200);
       });
     });
@@ -337,7 +336,7 @@ describe("API Tests", function () {
 
         const getResp = await request(server).get(`/api/v2/journals/${localJournalId}`).expect(200);
         validateMiddlewareValues(getResp);
-        const journalRow = getResp.body.content.data[0];
+        const journalRow = getResp.body.content.data;
         assert.lengthOf(Object.keys(journalRow), 2);
         assert.lengthOf(Object.keys(journalRow.journal), 9);
         assert.isArray(journalRow.tags);
@@ -363,7 +362,7 @@ describe("API Tests", function () {
 
         const getResp = await request(server).get(`/api/v2/journals/${localJournalId}`).expect(200);
         validateMiddlewareValues(getResp);
-        const journalRow = getResp.body.content.data[0];
+        const journalRow = getResp.body.content.data;
         assert.lengthOf(Object.keys(journalRow), 2);
         assert.lengthOf(Object.keys(journalRow.journal), 9);
         assert.isArray(journalRow.tags);
@@ -414,7 +413,7 @@ describe("API Tests", function () {
             assert.isNull(created.body["content"].data.title);
 
             const saved = await request(server).get(`/api/v2/entries/${id}`).expect(200);
-            assert.isNull(saved.body["content"].data[0].entry.title);
+            assert.isNull(saved.body["content"].data.entry.title);
             await request(server).delete(`/api/v2/entries/${id}`).expect(200);
           });
         }
@@ -507,12 +506,11 @@ describe("API Tests", function () {
         const response = await request(server).get(`/api/v2/entries/${entryId}`).expect(200);
         validateMiddlewareValues(response);
         const content = response.body["content"];
-        assert.isArray(content.data);
-        assert.lengthOf(Object.keys(content.data[0].entry), 6);
-        assert.equal(content.data[0].entry.id, entryId);
-        assert.equal(content.data[0].entry.journalId, journalId);
-        assert.equal(content.data[0].entry.title, "Entry Title");
-        assert.equal(content.data[0].entry.content, "Entry content");
+        assert.lengthOf(Object.keys(content.data.entry), 6);
+        assert.equal(content.data.entry.id, entryId);
+        assert.equal(content.data.entry.journalId, journalId);
+        assert.equal(content.data.entry.title, "Entry Title");
+        assert.equal(content.data.entry.content, "Entry content");
       });
 
       it("should return 200 and a single entry by id (no content property with response)", async () => {
@@ -521,12 +519,11 @@ describe("API Tests", function () {
           .expect(200);
         validateMiddlewareValues(response);
         const content = response.body["content"];
-        assert.isArray(content.data);
-        assert.lengthOf(Object.keys(content.data[0].entry), 5);
-        assert.equal(content.data[0].entry.id, entryId);
-        assert.equal(content.data[0].entry.journalId, journalId);
-        assert.equal(content.data[0].entry.title, "Entry Title");
-        assert.isUndefined(content.data[0].entry.content);
+        assert.lengthOf(Object.keys(content.data.entry), 5);
+        assert.equal(content.data.entry.id, entryId);
+        assert.equal(content.data.entry.journalId, journalId);
+        assert.equal(content.data.entry.title, "Entry Title");
+        assert.isUndefined(content.data.entry.content);
       });
 
       describe("PATCH", () => {
@@ -544,7 +541,7 @@ describe("API Tests", function () {
           assert.equal(content.data.content, "Updated content");
 
           const saved = await request(server).get(`/api/v2/entries/${entryId}`).expect(200);
-          assert.deepEqual(saved.body.content.data[0].entry, content.data);
+          assert.deepEqual(saved.body.content.data.entry, content.data);
         });
       });
 
@@ -609,7 +606,7 @@ describe("API Tests", function () {
 
           const getResp = await request(server).get(`/api/v2/entries/${localEntryId}`).expect(200);
           validateMiddlewareValues(getResp);
-          const row = getResp.body.content.data[0];
+          const row = getResp.body.content.data;
           assert.lengthOf(Object.keys(row.entry), 6);
           assert.isArray(row.tags);
           const found = row.tags.find((t: { id: number }) => t.id === entryTagId);
@@ -634,7 +631,7 @@ describe("API Tests", function () {
 
           const getResp = await request(server).get(`/api/v2/entries/${localEntryId}`).expect(200);
           validateMiddlewareValues(getResp);
-          const row = getResp.body.content.data[0];
+          const row = getResp.body.content.data;
           assert.lengthOf(Object.keys(row.entry), 6);
           assert.isArray(row.tags);
           const found = row.tags.find((t: { id: number }) => t.id === entryTagId);

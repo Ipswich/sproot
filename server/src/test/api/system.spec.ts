@@ -205,6 +205,18 @@ describe("API Tests", function () {
         assert.equal(content.data["sensors.data_retention"], "45 days");
       });
 
+      it("should return every setting, as reading them does", async () => {
+        const updated = await request(server)
+          .patch("/api/v2/settings")
+          .send({ "notifications.stale_after": "20 minutes" })
+          .expect(200);
+        const read = await request(server).get("/api/v2/settings").expect(200);
+
+        assert.lengthOf(Object.keys(updated.body["content"].data), 11);
+        assert.equal(updated.body["content"].data["notifications.stale_after"], "20 minutes");
+        assert.deepEqual(updated.body["content"].data, read.body["content"].data);
+      });
+
       it("should return 200 with multiple updated settings", async () => {
         const response = await request(server)
           .patch("/api/v2/settings")
@@ -215,7 +227,8 @@ describe("API Tests", function () {
           .expect(200);
         const content = response.body["content"];
         validateMiddlewareValues(response);
-        assert.equal(Object.keys(content.data).length, 2);
+        assert.equal(content.data["sensors.data_retention"], "45 days");
+        assert.equal(content.data["outputs.data_retention"], "90 days");
       });
 
       it("should return 400 for unknown key", async () => {
@@ -345,7 +358,8 @@ describe("API Tests", function () {
         const response = await request(server).patch("/api/v2/settings").send({}).expect(200);
         const content = response.body["content"];
         validateMiddlewareValues(response);
-        assert.deepEqual(content.data, {});
+        const read = await request(server).get("/api/v2/settings").expect(200);
+        assert.deepEqual(content.data, read.body["content"].data);
       });
 
       it("should accept valid latitude and longitude settings", async () => {

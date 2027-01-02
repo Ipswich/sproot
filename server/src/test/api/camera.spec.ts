@@ -165,6 +165,25 @@ describe("API Tests", function () {
               ...saved.body["content"].data,
               name: "Renamed Camera",
             });
+
+            const single = await request(server)
+              .patch(`/api/v2/camera/${id}/settings`)
+              .send({ imageRetentionDays: 3 })
+              .expect(200);
+            validateMiddlewareValues(single);
+            const expected = { ...updated.body["content"].data, imageRetentionDays: 3 };
+            assert.deepEqual(single.body["content"].data, expected);
+            const reread = await request(server).get(`/api/v2/camera/${id}/settings`).expect(200);
+            assert.deepEqual(reread.body["content"].data, expected);
+
+            const refused = await request(server)
+              .patch(`/api/v2/camera/${id}/settings`)
+              .send({ timelapseEnabled: true })
+              .expect(400);
+            assert.deepEqual(refused.body["error"]["details"], [
+              "timelapseInterval is required when timelapseEnabled is true",
+              "captureUrl is required when timelapseEnabled is true",
+            ]);
           } finally {
             await request(server).delete(`/api/v2/camera/${id}`).expect(200);
           }

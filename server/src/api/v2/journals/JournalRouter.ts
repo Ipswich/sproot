@@ -10,7 +10,7 @@ router.get("/", async (req: Request, res: Response) => {
 });
 
 router.get("/:journalId", async (req: Request, res: Response) => {
-  const result = await JournalsHandlers.getAsync(req, res);
+  const result = await JournalsHandlers.getByIdAsync(req, res);
   res.status(result.statusCode).json(result);
   return;
 });

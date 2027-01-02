@@ -308,13 +308,13 @@ describe("JournalEntriesHandlers", () => {
       } as unknown as Request;
 
       const res = makeRes();
-      const result = (await getByEntryIdAsync(req, res)) as SuccessResponse<
-        { entry: JournalEntry; tags: JournalEntryTag[] }[]
-      >;
+      const result = (await getByEntryIdAsync(req, res)) as SuccessResponse<{
+        entry: JournalEntry;
+        tags: JournalEntryTag[];
+      }>;
       assert.equal(result.statusCode, 200);
       assert.exists(result.content);
-      assert.isArray(result.content.data);
-      assert.equal(result.content!.data[0]!.entry.id, sampleEntry.id);
+      assert.equal(result.content!.data.entry.id, sampleEntry.id);
     });
 
     it("should return 200 and entry with undefined content when withContent=false", async () => {
@@ -337,13 +337,13 @@ describe("JournalEntriesHandlers", () => {
       } as unknown as Request;
 
       const res = makeRes();
-      const result = (await getByEntryIdAsync(req, res)) as SuccessResponse<
-        { entry: JournalEntry; tags: JournalEntryTag[] }[]
-      >;
+      const result = (await getByEntryIdAsync(req, res)) as SuccessResponse<{
+        entry: JournalEntry;
+        tags: JournalEntryTag[];
+      }>;
       assert.equal(result.statusCode, 200);
       assert.exists(result.content);
-      assert.isArray(result.content.data);
-      assert.isUndefined(result.content!.data[0]!.entry.content);
+      assert.isUndefined(result.content!.data.entry.content);
     });
 
     it("should return 503 when DB throws", async () => {

@@ -68,7 +68,7 @@ describe("MdnsDeviceTable.ts tests", () => {
     assert.isEmpty(result.changed);
     assert.isEmpty(result.removed);
     assert.deepEqual(table.devices, [
-      { name: "greenhouse-1", hostName: "greenhouse-1.local", address: "192.168.1.10" },
+      { name: "greenhouse-1", hostName: "greenhouse-1.local", address: ["192.168.1.10"] },
     ]);
     const [entry] = table.entries;
     assert.equal(entry!.fqdn, `greenhouse-1.${SERVICE}`);
@@ -105,7 +105,7 @@ describe("MdnsDeviceTable.ts tests", () => {
     assert.lengthOf(result.changed, 1);
     assert.equal(table.getIPAddressByHostName("greenhouse-1.local"), "192.168.1.42");
     assert.deepEqual(table.devices, [
-      { name: "greenhouse-1", hostName: "greenhouse-1.local", address: "192.168.1.42" },
+      { name: "greenhouse-1", hostName: "greenhouse-1.local", address: ["192.168.1.42"] },
     ]);
   });
 

@@ -262,6 +262,30 @@ describe("CameraSettingsHandlers.ts", () => {
     assert.equal(result.statusCode, 200);
   });
 
+  it("changes only what is sent", async () => {
+    const body = { name: "Renamed" };
+
+    const result = await updateCameraSettingsAsync(createRequest({ body }), mockResponse);
+
+    assert.equal(result.statusCode, 200);
+    assert.deepEqual((mockCameraManager.updateCameraSettingsAsync as SinonStub).firstCall.args, [
+      { id: 1, name: "Renamed" },
+    ]);
+  });
+
+  it("checks a single setting against the saved ones", async () => {
+    for (const [body, detail] of [
+      [{ captureUrl: "" }, "captureUrl is required when timelapseEnabled is true"],
+      [{ timelapseInterval: null }, "timelapseInterval is required when timelapseEnabled is true"],
+    ] as const) {
+      const result = await updateCameraSettingsAsync(createRequest({ body }), mockResponse);
+
+      assert.equal(result.statusCode, 400);
+      assert.deepEqual("error" in result ? result.error.details : [], [detail]);
+    }
+    assert.isTrue((mockCameraManager.updateCameraSettingsAsync as SinonStub).notCalled);
+  });
+
   it("returns a 404 for an update of a camera that does not exist", async () => {
     (mockCameraManager.getCameraSettingsAsync as SinonStub).resolves(null);
     (mockCameraManager.updateCameraSettingsAsync as SinonStub).resolves(null);

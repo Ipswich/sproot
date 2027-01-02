@@ -14,7 +14,7 @@ export interface MdnsDeviceEntry {
 export interface MdnsDevice {
   name: string;
   hostName: string;
-  address: string | string[];
+  address: string[];
 }
 
 export interface MdnsApplyResult {
@@ -53,7 +53,7 @@ export class MdnsDeviceTable {
       devices.push({
         name: entry.name,
         hostName: entry.host,
-        address: addresses.length === 1 ? addresses[0]! : addresses,
+        address: addresses,
       });
     }
     return devices;

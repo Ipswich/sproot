@@ -998,15 +998,8 @@ components:
           example: null
 
     CameraSettingsUpdate:
-      description: "Optional fields that are left out keep their values."
+      description: "Fields that are left out keep their values."
       type: object
-      required:
-        - "enabled"
-        - "name"
-        - "latestImageRefreshIntervalSeconds"
-        - "timelapseEnabled"
-        - "imageRetentionDays"
-        - "imageRetentionSize"
       properties:
         enabled:
           type: boolean

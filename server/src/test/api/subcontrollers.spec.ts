@@ -29,6 +29,21 @@ describe("API Tests", function () {
         assert.isArray(data.unrecognized);
         assert.isArray(data.recognized);
       });
+
+      it("should list the addresses of an unrecognized subcontroller, even a single one", async () => {
+        const mdnsService = app.get(DI_KEYS.MdnsService) as MdnsService;
+        const devices = [
+          { name: "one", hostName: "sproot-aaaaaa.local", address: ["192.0.2.1"] },
+          { name: "two", hostName: "sproot-bbbbbb.local", address: ["192.0.2.2", "fe80::1"] },
+        ];
+        const stub = sinon.stub(mdnsService, "devices").get(() => devices);
+        try {
+          const response = await request(server).get("/api/v2/subcontrollers").expect(200);
+          assert.deepEqual(response.body["content"].data.unrecognized, devices);
+        } finally {
+          stub.restore();
+        }
+      });
     });
 
     describe("POST", async () => {

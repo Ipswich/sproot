@@ -1163,9 +1163,7 @@ components:
           type: string
           example: "sproot-esp32-1C78.local"
         address:
-          oneOf:
-            - type: string
-              example: "192.168.1.1"
-            - type: array
-              items:
-                type: string
+          type: array
+          items:
+            type: string
+          example: ["192.168.1.1"]
