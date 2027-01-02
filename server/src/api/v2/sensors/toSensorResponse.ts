@@ -1,7 +1,6 @@
 import { LastReading, Sensor } from "@sproot/common/api/v2/Schemas";
 import { ISensorBase } from "../../../sensors/base/ISensorBase";
 
-/** Converts a sensor from the sensor list, which holds none without an address. */
 export function toSensorResponse(sensor: ISensorBase): Sensor {
   return {
     id: sensor.id,
