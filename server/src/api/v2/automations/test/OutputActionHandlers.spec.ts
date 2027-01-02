@@ -782,12 +782,6 @@ describe("OutputActionHandlers.ts tests", () => {
       sinon.assert.notCalled(actions.addAsync);
     });
 
-    it("drops the fraction of a value", async () => {
-      const { request, response } = await createHarnessAsync({ value: 30.9 });
-      const result = (await updateAsync(request, response)) as SuccessResponse;
-      assert.equal((result.content?.data as OutputActionConfiguration).value, 30);
-    });
-
     it("keeps the value as sent when the output is not loaded", async () => {
       const { request, response, outputs } = await createHarnessAsync({ value: 30 });
       delete outputs[1];

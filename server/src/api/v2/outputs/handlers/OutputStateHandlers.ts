@@ -101,7 +101,7 @@ export async function setManualStateAsync(
   }
 
   await outputList.setStateAsync(outputId, {
-    value: Math.trunc(body.value),
+    value: body.value,
     controlMode: ControlMode.manual,
     logTime: new Date(),
   } as OutputModeState);

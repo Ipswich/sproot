@@ -605,7 +605,7 @@ components:
           example: 2
         value:
           description: "Cannot be sent together with a curve."
-          type: number
+          type: integer
           minimum: 0
           maximum: 100
           nullable: true
@@ -632,7 +632,7 @@ components:
       properties:
         value:
           description: "Cannot be sent together with a curve."
-          type: number
+          type: integer
           minimum: 0
           maximum: 100
           nullable: true

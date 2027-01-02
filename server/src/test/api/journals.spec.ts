@@ -1,7 +1,9 @@
 import { assert } from "chai";
 import request from "supertest";
 import { validateMiddlewareValues } from "../utils";
-import { server } from "../setup";
+import { Knex } from "knex";
+import { app, server } from "../setup";
+import { DI_KEYS } from "../../utils/DependencyInjectionConstants";
 
 describe("API Tests", function () {
   this.timeout(5000);
@@ -680,6 +682,36 @@ describe("API Tests", function () {
 
           const saved = await request(server).get(`/api/v2/entries/${entryId}`).expect(200);
           assert.deepEqual(saved.body.content.data.entry, content.data);
+        });
+
+        it("should return 400 for empty content, and keep the saved content", async () => {
+          const path = `/api/v2/entries/${entryId}`;
+          const before = await request(server).get(path).expect(200);
+          const response = await request(server).patch(path).send({ content: "" }).expect(400);
+          validateMiddlewareValues(response);
+          assert.deepEqual(response.body.error.details, ["content must not be empty"]);
+
+          const after = await request(server).get(path).expect(200);
+          assert.deepEqual(after.body.content.data, before.body.content.data);
+        });
+
+        it("should load an entry saved without content, and allow changing it", async () => {
+          const knex = app.get(DI_KEYS.KnexConnection) as Knex;
+          const [{ id }] = await knex("journal_entries")
+            .insert({ journal_id: journalId, title: "Empty", content: "" })
+            .returning("id");
+          const path = `/api/v2/entries/${id}`;
+          try {
+            const loaded = await request(server).get(path).expect(200);
+            assert.equal(loaded.body.content.data[0].entry.content, "");
+
+            const renamed = await request(server).patch(path).send({ title: "Titled" }).expect(200);
+            assert.deepInclude(renamed.body.content.data, { title: "Titled", content: "" });
+            const filled = await request(server).patch(path).send({ content: "Text" }).expect(200);
+            assert.equal(filled.body.content.data.content, "Text");
+          } finally {
+            await request(server).delete(path).expect(200);
+          }
         });
       });
 

@@ -157,6 +157,9 @@ export async function postSubcontrollerHandlerAsync(
 ): Promise<SuccessResponse<SubcontrollerResponse> | ErrorResponse> {
   const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
   const { name, hostName }: SubcontrollerCreate = request.body;
+  if (name.trim() === "") {
+    return badRequest(request, response, ["name must not be empty"]);
+  }
 
   try {
     const newDevice = {
@@ -190,6 +193,9 @@ export async function patchSubcontrollerHandlerAsync(
   const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
   const id = Number(request.params["deviceId"]);
   const { name }: SubcontrollerUpdate = request.body;
+  if (name?.trim() === "") {
+    return badRequest(request, response, ["name must not be empty"]);
+  }
 
   try {
     const deviceFromDBs = (await sprootDB.subcontrollers.getAllAsync()).filter(
@@ -345,6 +351,10 @@ export async function adoptESP32HandlerAsync(
     return badRequest(request, response, [
       `Unsupported protocol ${protocol}: this Sproot speaks protocol ${PROTOCOL_VERSION}.`,
     ]);
+  }
+
+  if (name?.trim() === "") {
+    return badRequest(request, response, ["name must not be empty"]);
   }
 
   const deviceName = hostName.replace(/\.local$/i, "");
