@@ -124,6 +124,19 @@ describe("API Tests", function () {
             assert.containsAllKeys(content.data, ["name", "model", "address", "color"]);
           });
 
+          it("should return 400 for an empty or blank name", async () => {
+            const sensorCount = Object.keys(app.get("sensorList").sensors).length;
+            for (const name of ["", "  "]) {
+              const response = await request(server)
+                .post("/api/v2/sensors")
+                .send({ name, model: "BME280", address: "0x77", color: "#82c91e" })
+                .expect(400);
+              validateMiddlewareValues(response);
+              assert.deepEqual(response.body["error"]["details"], ["name must not be empty"]);
+            }
+            assert.lengthOf(Object.keys(app.get("sensorList").sensors), sensorCount);
+          });
+
           it("should return 400 for a zone id that is too large, sent as text", async () => {
             const sensorCount = Object.keys(app.get("sensorList").sensors).length;
             const response = await request(server)
@@ -199,6 +212,20 @@ describe("API Tests", function () {
             validateMiddlewareValues(response);
             assert.equal(app.get("sensorList").sensors[createdSensorId].name, "Test1 Sensor");
             assert.containsAllKeys(content.data, ["name", "model", "address", "color"]);
+          });
+
+          it("should return 400 for an empty or blank name, and keep the saved one", async () => {
+            const sensor = app.get("sensorList").sensors[createdSensorId];
+            const savedName = sensor.name;
+            for (const name of ["", "  "]) {
+              const response = await request(server)
+                .patch(`/api/v2/sensors/${createdSensorId}`)
+                .send({ name })
+                .expect(400);
+              validateMiddlewareValues(response);
+              assert.deepEqual(response.body["error"]["details"], ["name must not be empty"]);
+            }
+            assert.equal(sensor.name, savedName);
           });
 
           it("should change and clear the zone", async () => {

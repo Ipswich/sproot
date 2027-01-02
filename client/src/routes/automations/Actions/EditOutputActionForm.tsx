@@ -55,7 +55,7 @@ export default function EditOutputActionForm({
     >
       <Stack gap="md">
         <Text fw={500} ta="left">
-          {output.name ?? `Output Id: ${output.id}`}
+          {output.name}
         </Text>
         <Select
           label="Precedence"

@@ -86,6 +86,8 @@ async function openEdit(user: User, name: string) {
   await user.click(await screen.findByRole("button", { name: `Edit ${name}` }));
   return screen.findByRole("dialog");
 }
+const nameDevice = (user: User, name: string) =>
+  user.type(screen.getByRole("textbox", { name: "Name" }), name);
 const submit = async (user: User, name: string) =>
   user.click(within(screen.getByRole("dialog")).getByRole("button", { name }));
 const expectClosed = () =>
@@ -131,7 +133,10 @@ describe("OutputSettings", () => {
     it("adds a PCA9685 output on the first free pin", async () => {
       const { api, user } = renderPage();
       const dialog = await openNew(user);
-      await user.type(within(dialog).getByLabelText("Name"), "Heater");
+      await user.type(
+        within(dialog).getByRole("textbox", { name: "Name" }),
+        "Heater",
+      );
       await chooseOption(user, "Model", "PCA9685");
       await waitFor(() => expect(input("Pin")).toHaveValue("3"));
       setNumber("Automation Timeout", "30");
@@ -181,6 +186,7 @@ describe("OutputSettings", () => {
     it("adds an ESP32 output with its host and failsafe", async () => {
       const { api, user } = renderPage();
       await openNew(user);
+      await nameDevice(user, "Lamp");
       await chooseOption(user, "Model", "ESP32 PCA9685");
       await chooseOption(user, "Host", "Greenhouse ESP32");
       await waitFor(() => expect(input("Pin")).toHaveValue("7"));
@@ -208,6 +214,7 @@ describe("OutputSettings", () => {
     it("leaves out the host when the model was changed to one without", async () => {
       const { api, user } = renderPage();
       await openNew(user);
+      await nameDevice(user, "Lamp");
       await chooseOption(user, "Model", "ESP32 PCA9685");
       await chooseOption(user, "Host", "Greenhouse ESP32");
       await waitFor(() => expect(input("Address")).toHaveValue("0x42"));
@@ -225,6 +232,7 @@ describe("OutputSettings", () => {
     it("adds a smart plug by its name", async () => {
       const { api, user } = renderPage();
       await openNew(user);
+      await nameDevice(user, "Lamp");
       await chooseOption(user, "Model", "TPLink Smart Plug");
       await chooseOption(user, "Plug ID", "Fan plug");
       setNumber("Automation Timeout", "30");
@@ -239,6 +247,7 @@ describe("OutputSettings", () => {
     it("adds a group, then puts the chosen outputs in it", async () => {
       const { api, user } = renderPage();
       await openNew(user);
+      await nameDevice(user, "Lamp");
       await chooseOption(user, "Model", "Output Group");
       await user.click(await screen.findByRole("checkbox", { name: "Pump" }));
       await submit(user, "Add Output");
@@ -261,6 +270,7 @@ describe("OutputSettings", () => {
       const { api, user } = renderPage();
       api.fail("PATCH /outputs/2", { status: 503, details: ["Refused"] });
       await openNew(user);
+      await nameDevice(user, "Lamp");
       await chooseOption(user, "Model", "Output Group");
       await user.click(await screen.findByRole("checkbox", { name: "Pump" }));
       await submit(user, "Add Output");
@@ -281,6 +291,7 @@ describe("OutputSettings", () => {
       const { api, user } = renderPage();
       api.fail("POST /outputs", { status: 400, details: ["Refused"] });
       await openNew(user);
+      await nameDevice(user, "Lamp");
       await chooseOption(user, "Model", "Output Group");
       await submit(user, "Add Output");
 
@@ -293,7 +304,7 @@ describe("OutputSettings", () => {
     it("saves what changed and keeps the rest", async () => {
       const { api, user } = renderPage();
       const dialog = await openEdit(user, "Dimmer");
-      const name = within(dialog).getByLabelText("Name");
+      const name = within(dialog).getByRole("textbox", { name: "Name" });
       expect(name).toHaveValue("Dimmer");
       expect(input("Zone")).toHaveValue("Bench");
       await user.type(name, " 2");
@@ -317,6 +328,20 @@ describe("OutputSettings", () => {
       ]);
     });
 
+    it("does not save an output with a blank name", async () => {
+      const { api, user } = renderPage();
+      await openEdit(user, "Dimmer");
+      const name = screen.getByRole("textbox", { name: "Name" });
+      await user.clear(name);
+      await user.type(name, "  ");
+      await submit(user, "Update Output");
+
+      expect(
+        await screen.findByText("Name must be between 1 and 64 characters"),
+      ).toBeVisible();
+      expect(api.changes()).toEqual([]);
+    });
+
     it("saves an output whose board is not connected", async () => {
       const { api, user } = renderPage([{ ...DIMMER, address: "0x55" }]);
       const dialog = await openEdit(user, "Dimmer");
@@ -325,7 +350,10 @@ describe("OutputSettings", () => {
       await user.keyboard("{Escape}");
       expect(input("Address")).toHaveValue("0x55");
       expect(input("Pin")).toHaveValue("3");
-      await user.type(within(dialog).getByLabelText("Name"), " 2");
+      await user.type(
+        within(dialog).getByRole("textbox", { name: "Name" }),
+        " 2",
+      );
       await submit(user, "Update Output");
 
       await expectClosed();
@@ -388,12 +416,17 @@ describe("OutputSettings", () => {
     it("starts from the saved settings again after closing", async () => {
       const { user } = renderPage();
       const dialog = await openEdit(user, "Dimmer");
-      await user.type(within(dialog).getByLabelText("Name"), " 2");
+      await user.type(
+        within(dialog).getByRole("textbox", { name: "Name" }),
+        " 2",
+      );
       await user.keyboard("{Escape}");
       await expectClosed();
 
       expect(
-        within(await openEdit(user, "Dimmer")).getByLabelText("Name"),
+        within(await openEdit(user, "Dimmer")).getByRole("textbox", {
+          name: "Name",
+        }),
       ).toHaveValue("Dimmer");
     });
 

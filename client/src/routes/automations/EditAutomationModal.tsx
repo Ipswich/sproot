@@ -486,7 +486,7 @@ export default function EditAutomationModal({
                                     parentOutputId: output.parentOutputId,
                                     isPwm: output.isPwm,
                                     automationTimeout: output.automationTimeout,
-                                    name: output.name ?? "",
+                                    name: output.name,
                                     actionWarnings: output.actionWarnings,
                                   }),
                                 )}

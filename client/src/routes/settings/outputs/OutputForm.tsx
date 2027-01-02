@@ -77,7 +77,7 @@ export default function OutputForm({ output, onDone }: OutputFormProps) {
 
   return (
     <DeviceForm
-      title={output ? (output.name ?? "Output details") : "New output"}
+      title={output?.name ?? "New output"}
       description={
         output
           ? "Update hardware mapping, timing behavior, and output grouping for this device."
@@ -97,7 +97,8 @@ export default function OutputForm({ output, onDone }: OutputFormProps) {
       <TextInput
         maxLength={64}
         label="Name"
-        placeholder={output?.name || "Output #1"}
+        required
+        placeholder={output?.name ?? "Output #1"}
         {...form.getInputProps("name")}
       />
       <Select

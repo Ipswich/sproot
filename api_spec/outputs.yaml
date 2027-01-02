@@ -698,7 +698,6 @@ components:
           example: 1
         name:
           type: string
-          nullable: true
           example: "Grow Light"
         model:
           $ref: "#/components/schemas/OutputModel"
@@ -795,6 +794,7 @@ components:
       properties:
         name:
           type: string
+          minLength: 1
           maxLength: 64
           example: "Grow Light"
         model:
@@ -846,9 +846,8 @@ components:
       type: object
       properties:
         name:
-          description: "Null keeps the saved name."
           type: string
-          nullable: true
+          minLength: 1
           maxLength: 64
           example: "Grow Light"
         model:

@@ -59,6 +59,8 @@ async function openEdit(user: User) {
   await user.click(await screen.findByRole("button", { name: "Edit Bench" }));
   return screen.findByRole("dialog");
 }
+const nameDevice = (user: User, name: string) =>
+  user.type(screen.getByRole("textbox", { name: "Name" }), name);
 const submit = async (user: User, name: string) =>
   user.click(within(screen.getByRole("dialog")).getByRole("button", { name }));
 const expectClosed = () =>
@@ -74,7 +76,10 @@ describe("SensorSettings", () => {
   it("adds a sensor without pins", async () => {
     const { api, user } = renderPage();
     const dialog = await openNew(user);
-    await user.type(within(dialog).getByLabelText("Name"), "Air");
+    await user.type(
+      within(dialog).getByRole("textbox", { name: "Name" }),
+      "Air",
+    );
     await chooseOption(user, "Model", "BME280");
     await waitFor(() => expect(input("Address")).toHaveValue("0x76"));
     expect(screen.queryByRole("combobox", { name: "Pin" })).toBeNull();
@@ -101,6 +106,7 @@ describe("SensorSettings", () => {
   it("adds an ESP32 sensor with its host and pin", async () => {
     const { api, user } = renderPage();
     await openNew(user);
+    await nameDevice(user, "Air");
     await chooseOption(user, "Model", "ESP32 ADS1115");
     await chooseOption(user, "Host", "Second ESP32");
     await waitFor(() => expect(input("Pin")).toHaveValue("0"));
@@ -112,16 +118,35 @@ describe("SensorSettings", () => {
     ]);
   });
 
+  it("does not save a sensor with a blank name", async () => {
+    const { api, user } = renderPage();
+    await openEdit(user);
+    const name = screen.getByRole("textbox", { name: "Name" });
+    await user.clear(name);
+    await user.type(name, "  ");
+    await submit(user, "Update Sensor");
+
+    expect(
+      await screen.findByText("Name must be between 1 and 64 characters"),
+    ).toBeVisible();
+    expect(api.changes()).toEqual([]);
+  });
+
   it("starts empty again after a sensor was added", async () => {
     const { user } = renderPage();
-    await user.type(within(await openNew(user)).getByLabelText("Name"), "Air");
+    await user.type(
+      within(await openNew(user)).getByRole("textbox", { name: "Name" }),
+      "Air",
+    );
     await chooseOption(user, "Model", "BME280");
     await waitFor(() => expect(input("Address")).toHaveValue("0x76"));
     await submit(user, "Add Sensor");
     await expectClosed();
 
     const dialog = await openNew(user);
-    expect(within(dialog).getByLabelText("Name")).toHaveValue("");
+    expect(within(dialog).getByRole("textbox", { name: "Name" })).toHaveValue(
+      "",
+    );
     expect(input("Model")).toHaveValue("");
   });
 
@@ -130,7 +155,10 @@ describe("SensorSettings", () => {
     const dialog = await openEdit(user);
     expect(input("Host")).toHaveValue("First ESP32");
     await waitFor(() => expect(input("Pin")).toHaveValue("1"));
-    await user.type(within(dialog).getByLabelText("Name"), " 2");
+    await user.type(
+      within(dialog).getByRole("textbox", { name: "Name" }),
+      " 2",
+    );
     await submit(user, "Update Sensor");
 
     await expectClosed();
@@ -200,6 +228,7 @@ describe("SensorSettings", () => {
     api.fail(route, { status: 503, details: ["Refused"] });
     if (action === "adding") {
       await openNew(user);
+      await nameDevice(user, "Air");
       await chooseOption(user, "Model", "BME280");
       await waitFor(() => expect(input("Address")).toHaveValue("0x76"));
       await submit(user, "Add Sensor");

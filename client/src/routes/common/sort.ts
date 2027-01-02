@@ -25,7 +25,7 @@ export const CREATED_SORT = {
 
 export interface NamedItem {
   id: number;
-  name: string | null;
+  name: string;
 }
 
 export type NamedItemSort = Sort<"name" | "id">;
@@ -41,7 +41,7 @@ export function sortNamedItems<T extends NamedItem>(
       sign *
       (by === "id"
         ? left.id - right.id
-        : (left.name ?? "").localeCompare(right.name ?? "", undefined, {
+        : left.name.localeCompare(right.name, undefined, {
             sensitivity: "base",
           })),
   );

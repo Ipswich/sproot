@@ -54,7 +54,7 @@ function ActionLabel({
   return (
     <Stack gap={4}>
       <Text fw={500} ta="left">
-        {output.name ?? `Output Id: ${output.id}`}
+        {output.name}
       </Text>
       <Text ta="left" size="sm">
         {describeLevel(outputAction, output.isPwm, sensorName)}
@@ -208,7 +208,7 @@ export default function OutputActionsTable({
                           variant="light"
                           size="lg"
                           radius="xl"
-                          aria-label={`Edit ${output.name ?? `output ${output.id}`}`}
+                          aria-label={`Edit ${output.name}`}
                           onClick={() => setEditingId(action.id)}
                         >
                           <IconPencil size={16} />

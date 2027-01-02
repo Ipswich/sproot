@@ -291,6 +291,16 @@ describe("RequestValidation", () => {
     ]);
   });
 
+  it("reports an empty, missing or too long name of a sensor and an output", async () => {
+    for (const path of ["/sensors/1", "/outputs/1"]) {
+      await assertRejected("patch", path, { name: "" }, ["name must not be empty"]);
+      await assertRejected("patch", path, { name: null }, ["name must be text"]);
+      await assertRejected("patch", path, { name: "a".repeat(65) }, [
+        "name must be at most 64 characters",
+      ]);
+    }
+  });
+
   it("reports the missing and invalid fields of an output", async () => {
     await assertRejected("post", "/outputs", {}, [
       "Missing required field: name",

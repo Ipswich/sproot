@@ -136,7 +136,7 @@ export default function AddActionWidget({
                 allowDeselect={false}
                 data={rootOutputs.map((output) => ({
                   value: String(output.id),
-                  label: output.name ?? `Output Id: ${output.id}`,
+                  label: output.name,
                 }))}
                 value={String(output.id)}
                 onChange={(id) => {

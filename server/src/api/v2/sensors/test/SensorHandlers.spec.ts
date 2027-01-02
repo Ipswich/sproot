@@ -226,6 +226,20 @@ describe("SensorHandlers.ts tests", () => {
       assert.isNull(sensorList.addSensorAsync.firstCall.args[0].deviceZoneId);
     });
 
+    it("should return a 400 for a blank name", async () => {
+      const mockRequest = {
+        app: { get: () => sensorList },
+        originalUrl: "/api/v2/sensors",
+        body: { name: " ", model: Models.BME280, address: "0x76", color: "#000000" },
+      } as unknown as Request;
+
+      const error = (await addAsync(mockRequest, mockResponse)) as ErrorResponse;
+
+      assert.equal(error.statusCode, 400);
+      assert.deepEqual(error.error["details"], ["name must not be empty"]);
+      assert.isTrue(sensorList.addSensorAsync.notCalled);
+    });
+
     it("should return a 400 for a blank address", async () => {
       const mockRequest = {
         app: {
@@ -638,6 +652,21 @@ describe("SensorHandlers.ts tests", () => {
 
       assert.equal(success.statusCode, 200);
       assert.strictEqual(sensorList.updateSensorAsync.firstCall.args[0].deviceZoneId, 5);
+    });
+
+    it("should return a 400 for a blank name", async () => {
+      const existingSensor = existingZonedSensor();
+      sinon.stub(sensorList, "sensorData").value({ 1: existingSensor });
+
+      const error = (await updateAsync(
+        updateRequest({ name: " " }),
+        mockResponse,
+      )) as ErrorResponse;
+
+      assert.equal(error.statusCode, 400);
+      assert.deepEqual(error.error["details"], ["name must not be empty"]);
+      assert.isTrue(sensorList.updateSensorAsync.notCalled);
+      assert.deepEqual(existingSensor, existingZonedSensor());
     });
 
     it("should return a 400 for a blank address", async () => {

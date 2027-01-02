@@ -53,7 +53,7 @@ export const OutputDataTransformer = {
 
       chartSeries.push({
         id: output.id,
-        name: output.name || responseEntry.name || "",
+        name: output.name,
         color:
           output.color ??
           DefaultColors[colorIndex % DefaultColors.length] ??

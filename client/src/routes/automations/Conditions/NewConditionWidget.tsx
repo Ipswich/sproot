@@ -110,7 +110,7 @@ export default function NewConditionWidget({
             (getOutputsQuery.data ?? []).map((output) => {
               return {
                 id: output.id,
-                name: output.name ?? "",
+                name: output.name,
                 power: output.power,
               };
             }) ?? [],

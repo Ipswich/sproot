@@ -37,7 +37,7 @@ export default function PrecedenceConflictAlert({
           {otherAutomations.length === 1
             ? "Another automation also controls"
             : "Other automations also control"}{" "}
-          {output.name ?? "this output"} at{" "}
+          {output.name} at{" "}
           <Text
             inherit
             c={getOutputActionPrecedenceColor(precedence)}
