@@ -863,7 +863,9 @@ components:
         deviceZoneId:
           $ref: "device-zones.yaml#/components/schemas/DeviceZoneIdInput"
         parentOutputId:
-          description: "The id of the output group, or null when the output is not in one."
+          description: >
+            The id of the output group, or null when the output is not in one. An output group cannot be in
+            another output group.
           type: integer
           minimum: 1
           maximum: 2147483647
