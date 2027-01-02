@@ -459,9 +459,11 @@ class OutputList implements AsyncDisposable {
 
     if (output.parentOutputId != saved.parentOutputId) {
       changeList.push("Parent Output");
-      await this.#findGroup(output.parentOutputId)?.removeOutputAsync(output.id);
-      // It joins its new group in #joinGroupsAsync, once every output has left its old one.
+      const oldGroup = this.#findGroup(output.parentOutputId);
+      // The parent changes first, since leaving the group can fail and an old parent could then complete a loop. It
+      // joins its new group in #joinGroupsAsync, once every output has left its old one.
       output.updateParentOutputId(saved.parentOutputId);
+      await oldGroup?.removeOutputAsync(output.id);
     }
 
     if (changeList.length > 0) {

@@ -1355,6 +1355,28 @@ describe("OutputList.ts tests", function () {
         assert.isFalse(logger.error.calledWith("Could not update output"));
         assert.isFalse(logger.error.calledWith("Could not add output to its group"));
       });
+
+      it("forms no loop when a group's state cannot be saved while the loop is cleared", async function () {
+        const { outputList, getAllAsyncStub, logger } = await createListAsync([
+          child,
+          groupIn(3, 4),
+          groupIn(4, 3),
+        ]);
+        await using _outputList = outputList;
+        const saveState = sinon
+          .stub(mockOutputsRepo, "updateLastOutputStateAsync")
+          .rejects(new Error("database down"));
+
+        getAllAsyncStub.resolves([child, groupIn(3, 4), groupIn(4, null)]);
+        await outputList.regenerateAsync();
+        saveState.restore();
+
+        assert.isTrue(logger.error.calledWith("Could not update output"));
+        assert.deepEqual(parentsOf(outputList), { 1: 3, 3: 4, 4: null });
+        assert.isEmpty(
+          (outputList.outputs["3"] as OutputGroup).getChildren().filter(({ id }) => id === 4),
+        );
+      });
     });
 
     it("updates the other outputs when one cannot be updated", async function () {
