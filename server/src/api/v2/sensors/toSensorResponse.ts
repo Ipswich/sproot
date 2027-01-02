@@ -9,7 +9,6 @@ function toLastReading(readings: ISensorBase["lastReading"]): LastReading {
   );
 }
 
-/** Converts a sensor from the sensor list, which holds none without an address. */
 export function toSensorResponse(sensor: ISensorBase): Sensor {
   return {
     id: sensor.id,
