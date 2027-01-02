@@ -2,8 +2,9 @@ import { SystemStatus } from "@sproot/common/api/v2/Schemas";
 import { SuccessResponse, ErrorResponse } from "@sproot/common/api/v2/Responses";
 import { Request, Response } from "express";
 import { DI_KEYS } from "../../../utils/DependencyInjectionConstants";
-import { SystemStatusMonitor } from "../../../system/StatusMonitor";
+import { DatabaseStatusError, SystemStatusMonitor } from "../../../system/StatusMonitor";
 import { toSystemStatusResponse } from "./toSystemStatusResponse";
+import { error, serviceUnavailable } from "../ResponseHelpers";
 
 export async function systemStatusMonitorHandlerAsync(
   request: Request,
@@ -20,15 +21,12 @@ export async function systemStatusMonitorHandlerAsync(
       },
       ...response.locals["defaultProperties"],
     };
-  } catch (error) {
-    return {
-      statusCode: 500,
-      error: {
-        name: "Internal Server Error",
-        url: request.originalUrl,
-        details: [`Failed to retrieve system status: ${(error as Error).message}`],
-      },
-      ...response.locals["defaultProperties"],
-    };
+  } catch (err) {
+    const message = "Failed to retrieve system status";
+    return err instanceof DatabaseStatusError
+      ? serviceUnavailable(request, response, message, err)
+      : error(request, response, 500, "Internal Server Error", [
+          `${message}: ${(err as Error).message}`,
+        ]);
   }
 }

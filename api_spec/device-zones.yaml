@@ -46,8 +46,7 @@ paths:
         - "Device Zones"
       summary: Add a new device zone.
       description: >
-        Adds a new device zone to the service. Returns the information
-        used to create the device zone.
+        Adds a new device zone to the service. Returns the saved device zone.
       requestBody:
         required: true
         content:

@@ -10,18 +10,21 @@ import fs from "fs";
 import { tmpdir } from "os";
 import { pipeline } from "stream/promises";
 import { DI_KEYS } from "../../../utils/DependencyInjectionConstants";
+import { error, success } from "../ResponseHelpers";
 
 export async function systemBackupListHandlerAsync(
+  request: Request,
   response: Response,
-): Promise<SuccessResponse<string[]>> {
-  const backupFileNames = await Backups.getCompletedFileNamesAsync();
-  return {
-    statusCode: 200,
-    content: {
-      data: backupFileNames,
-    },
-    ...response.locals["defaultProperties"],
-  };
+): Promise<SuccessResponse<string[]> | ErrorResponse> {
+  try {
+    return success(response, 200, await Backups.getCompletedFileNamesAsync());
+  } catch (err) {
+    const logger = request.app.get(DI_KEYS.Logger) as winston.Logger;
+    logger.error("Failed to list backups", { err });
+    return error(request, response, 500, "Internal Server Error", [
+      `Failed to list backups: ${(err as Error).message}`,
+    ]);
+  }
 }
 
 export async function systemBackupDownloadHandlerAsync(
@@ -129,32 +132,13 @@ export async function systemBackupRestoreHandlerAsync(
 export async function systemBackupCreateHandlerAsync(
   request: Request,
   response: Response,
-): Promise<SuccessResponse<string> | ErrorResponse> {
+): Promise<SuccessResponse<string>> {
   const logger = request.app.get(DI_KEYS.Logger) as winston.Logger;
-  try {
-    // Runs past the response. createAsync logs its own failures.
-    Backups.createAsync(
-      request.app.get(DI_KEYS.SprootDB).system as ISystemRepository,
-      logger,
-    ).catch(() => undefined);
-    return {
-      statusCode: 202,
-      content: {
-        data: "Backup creation queued.",
-      },
-      ...response.locals["defaultProperties"],
-    };
-  } catch (error) {
-    return {
-      statusCode: 500,
-      error: {
-        name: "Internal Server Error",
-        url: request.originalUrl,
-        details: [`Failed to create backup: ${(error as Error).message}`],
-      },
-      ...response.locals["defaultProperties"],
-    };
-  }
+  // Runs past the response. createAsync logs its own failures.
+  Backups.createAsync(request.app.get(DI_KEYS.SprootDB).system as ISystemRepository, logger).catch(
+    () => undefined,
+  );
+  return success(response, 202, "Backup creation queued.");
 }
 
 export async function systemBackupCreateStatusHandlerAsync(

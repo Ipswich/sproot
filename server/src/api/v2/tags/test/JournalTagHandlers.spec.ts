@@ -3,6 +3,7 @@ import { ErrorResponse, SuccessResponse } from "@sproot/common/api/v2/Responses"
 import { assert } from "chai";
 import sinon from "sinon";
 import { IJournalTagsRepository } from "../../../../database/repositories/journals/tags/IJournalTagsRepository";
+import { TagNameTakenError } from "../../../../database/repositories/journals/tags/TagNameTakenError";
 import JournalTagManager from "../../../../journals/managers/JournalTagManager";
 import { getAsync, addAsync, updateAsync, deleteAsync } from "../handlers/JournalTagHandlers";
 
@@ -262,6 +263,49 @@ describe("JournalTagHandlers.ts tests", () => {
       assert.equal(err.name, "Service Unavailable");
       assert.isArray(err.details);
       assert.include(err.details[0], "del fail");
+    });
+  });
+
+  describe("a name that is already taken", () => {
+    const response = {
+      locals: { defaultProperties: { timestamp: "now", requestId: "r" } },
+    } as unknown as Response;
+    const conflict = {
+      statusCode: 409,
+      error: {
+        name: "Conflict",
+        url: "/api/v2/tags",
+        details: ["The tag name Ferns is already in use."],
+      },
+      timestamp: "now",
+      requestId: "r",
+    };
+
+    function setUp() {
+      const repository = createMockJournalTagsRepo();
+      (repository.getTagsAsync as sinon.SinonStub).resolves([{ id: 3, name: "old", color: null }]);
+      const journalTagManager = new JournalTagManager(repository);
+      const request = {
+        app: { get: () => ({ journalTagManager }) },
+        params: { tagId: "3" },
+        body: { name: "Ferns" },
+        originalUrl: "/api/v2/tags",
+      } as unknown as Request;
+      return { repository, request };
+    }
+
+    it("should return 409 when creating a tag", async () => {
+      const { repository, request } = setUp();
+      (repository.addTagAsync as sinon.SinonStub).rejects(new TagNameTakenError("Ferns"));
+
+      assert.deepEqual(await addAsync(request, response), conflict);
+    });
+
+    it("should return 409 when renaming a tag", async () => {
+      const { repository, request } = setUp();
+      (repository.updateTagAsync as sinon.SinonStub).rejects(new TagNameTakenError("Ferns"));
+
+      assert.deepEqual(await updateAsync(request, response), conflict);
     });
   });
 });

@@ -2,6 +2,7 @@ import { describe, it, beforeEach, afterEach } from "mocha";
 import { assert } from "chai";
 import { createSandbox, SinonSandbox, SinonStub } from "sinon";
 import { Request, Response } from "express";
+import { ErrorResponse, SuccessResponse } from "@sproot/common/api/v2/Responses";
 import {
   createCameraSettingsAsync,
   deleteCameraSettingsAsync,
@@ -379,5 +380,56 @@ describe("CameraSettingsHandlers.ts", () => {
     assert.isTrue(
       (mockCameraManager.deleteCameraSettingsAsync as SinonStub).calledOnceWithExactly(1),
     );
+  });
+
+  it("returns a 404 for reading or deleting a camera that does not exist", async () => {
+    (mockCameraManager.getCameraSettingsAsync as SinonStub).resolves(null);
+    (mockCameraManager.deleteCameraSettingsAsync as SinonStub).resolves(false);
+
+    for (const handler of [getCameraSettingsAsync, deleteCameraSettingsAsync]) {
+      const result = await handler(createRequest(), mockResponse);
+
+      assert.equal(result.statusCode, 404);
+      assert.deepEqual((result as ErrorResponse).error.details, ["Camera 1 was not found"]);
+    }
+  });
+
+  describe("when the database fails", () => {
+    function assertServiceUnavailable(result: SuccessResponse | ErrorResponse, detail: string) {
+      assert.equal(result.statusCode, 503);
+      const { name, details } = (result as ErrorResponse).error;
+      assert.equal(name, "Service Unavailable");
+      assert.deepEqual(details, [detail]);
+    }
+
+    it("returns a 503 for reading a camera", async () => {
+      (mockCameraManager.getCameraSettingsAsync as SinonStub).rejects(new Error("DB Error"));
+
+      const result = await getCameraSettingsAsync(createRequest(), mockResponse);
+
+      assertServiceUnavailable(result, "Failed to retrieve camera settings: DB Error");
+    });
+
+    it("returns a 503 for deleting a camera", async () => {
+      (mockCameraManager.deleteCameraSettingsAsync as SinonStub).rejects(new Error("DB Error"));
+
+      const result = await deleteCameraSettingsAsync(createRequest(), mockResponse);
+
+      assertServiceUnavailable(result, "Failed to delete camera: DB Error");
+    });
+
+    it("returns a 503 for a new camera whose location cannot be read", async () => {
+      (mockSettingsService.getManyAsync as SinonStub).rejects(new Error("DB Error"));
+
+      const result = await createCameraSettingsAsync(
+        createRequest({
+          body: { ...cameraSettings, timelapseStartTime: "sunrise", timelapseEndTime: "sunset" },
+        }),
+        mockResponse,
+      );
+
+      assertServiceUnavailable(result, "Failed to create camera settings: DB Error");
+      assert.isTrue((mockCameraManager.addCameraSettingsAsync as SinonStub).notCalled);
+    });
   });
 });

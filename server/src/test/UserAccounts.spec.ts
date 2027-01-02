@@ -44,6 +44,19 @@ describe("User accounts and sessions", () => {
     );
   });
 
+  it("refuses to rename a user to a username in use", async () => {
+    const otherId = await db.users.addAsync({ ...NEW_USER, username: "spec-rename" });
+    try {
+      assert.instanceOf(
+        await rejectionAsync(db.users.updateAsync(otherId, { username: "accounts-spec" })),
+        UsernameTakenError,
+      );
+      assert.equal((await db.users.getByIdAsync(otherId))!.username, "spec-rename");
+    } finally {
+      await db.users.deleteAsync(otherId);
+    }
+  });
+
   it("refuses an unknown role", async () => {
     const error = await rejectionAsync(
       knex("users").insert({ username: "other", hash: "hash", role: "root" }),

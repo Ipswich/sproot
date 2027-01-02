@@ -8,8 +8,9 @@ import { IUser } from "../../../authentication/IUser";
 import { UserWithHash } from "../../../authentication/UserWithHash";
 import { Knex } from "knex";
 import { BaseKnexRepository } from "../utils/BaseKnexRepository";
+import { isUniqueViolation } from "../utils/isUniqueViolation";
 
-const UNIQUE_VIOLATION_ERROR_CODE = "23505";
+const USERNAME_CONSTRAINT = "users_username_unique";
 
 export class UsersRepository extends BaseKnexRepository implements IUsersRepository {
   constructor(connection: Knex) {
@@ -76,6 +77,6 @@ export class UsersRepository extends BaseKnexRepository implements IUsersReposit
 }
 
 function toUsernameTakenError(error: unknown, username: string | undefined): unknown {
-  const isTaken = (error as { code?: string }).code === UNIQUE_VIOLATION_ERROR_CODE;
+  const isTaken = isUniqueViolation(error, [USERNAME_CONSTRAINT]);
   return isTaken && username !== undefined ? new UsernameTakenError(username) : error;
 }

@@ -164,6 +164,27 @@ describe("Backups.ts", () => {
     });
   });
 
+  describe("getCompletedFileNamesAsync failures", () => {
+    it("should throw when the directory cannot be read", async () => {
+      const notADirectory = path.join(tempDir, "file");
+      await fs.promises.writeFile(notADirectory, "");
+
+      const error = await Backups.getCompletedFileNamesAsync(notADirectory).catch((e) => e);
+
+      assert.equal((error as NodeJS.ErrnoException).code, "ENOTDIR");
+    });
+
+    it("should leave out a backup that is deleted while the list is read", async () => {
+      await fs.promises.writeFile(path.join(tempDir, "kept.sproot"), "data");
+      await fs.promises.symlink(
+        path.join(tempDir, "missing"),
+        path.join(tempDir, "deleted.sproot"),
+      );
+
+      assert.deepEqual(await Backups.getCompletedFileNamesAsync(tempDir), ["kept"]);
+    });
+  });
+
   describe("runRetentionPolicyAsync", () => {
     it("should delete files older than the configured retention duration", async () => {
       const oldFile = tempDir + "/old-backup.sproot";

@@ -8,6 +8,8 @@ import { validateMiddlewareValues, validateRequestIdHeader } from "../utils";
 import { app, server, baseUrl } from "../setup";
 import fs from "fs";
 import { PassThrough, Readable } from "stream";
+import { ISprootDB } from "../../database/ISprootDB";
+import { DI_KEYS } from "../../utils/DependencyInjectionConstants";
 import { CameraManager } from "../../camera/CameraManager";
 import { createCameraRequestHeaders } from "../../camera/CameraRequestHeaders";
 
@@ -225,6 +227,25 @@ describe("API Tests", function () {
           await request(server).delete("/api/v2/camera/999999").expect(404);
           await request(server).delete("/api/v2/camera/1e6").expect(404);
         });
+      });
+    });
+
+    describe("Database failures", () => {
+      it("should return 503 for reading or deleting a camera", async () => {
+        const cameraStub = sinon
+          .stub((app.get(DI_KEYS.SprootDB) as ISprootDB).camera, "getByIdAsync")
+          .rejects(new Error("down"));
+        try {
+          const read = await request(server).get("/api/v2/camera/999999/settings").expect(503);
+          const deleted = await request(server).delete("/api/v2/camera/999999").expect(503);
+
+          validateMiddlewareValues(read);
+          validateMiddlewareValues(deleted);
+          assert.deepEqual(read.body.error.details, ["Failed to retrieve camera settings: down"]);
+          assert.deepEqual(deleted.body.error.details, ["Failed to delete camera: down"]);
+        } finally {
+          cameraStub.restore();
+        }
       });
     });
 
