@@ -124,6 +124,26 @@ describe("API Tests", function () {
             assert.containsAllKeys(content.data, ["name", "model", "address", "color"]);
           });
 
+          it("should return 400 for a zone id that is too large, sent as text", async () => {
+            const sensorCount = Object.keys(app.get("sensorList").sensors).length;
+            const response = await request(server)
+              .post("/api/v2/sensors")
+              .send({
+                name: "Oversized Zone Sensor",
+                model: "BME280",
+                address: "0x77",
+                color: "#82c91e",
+                deviceZoneId: "2147483648",
+              })
+              .expect(400);
+            validateMiddlewareValues(response);
+            assert.deepEqual(response.body["error"]["details"], [
+              "deviceZoneId must be a whole number",
+              "deviceZoneId is not in the expected format",
+            ]);
+            assert.lengthOf(Object.keys(app.get("sensorList").sensors), sensorCount);
+          });
+
           it("should return 400 for a zone that does not exist", async () => {
             const sensorCount = Object.keys(app.get("sensorList").sensors).length;
             const response = await request(server)
@@ -195,6 +215,23 @@ describe("API Tests", function () {
               .expect(200);
             validateMiddlewareValues(clearResponse);
             assert.isNull(app.get("sensorList").sensors[createdSensorId].deviceZoneId);
+          });
+
+          it("should return 400 for a zone id that is too large, sent as text", async () => {
+            const { deviceZoneId } = app.get("sensorList").sensors[createdSensorId];
+            const response = await request(server)
+              .patch(`/api/v2/sensors/${createdSensorId}`)
+              .send({ deviceZoneId: "2147483648" })
+              .expect(400);
+            validateMiddlewareValues(response);
+            assert.deepEqual(response.body["error"]["details"], [
+              "deviceZoneId must be a whole number",
+              "deviceZoneId is not in the expected format",
+            ]);
+            assert.strictEqual(
+              app.get("sensorList").sensors[createdSensorId].deviceZoneId,
+              deviceZoneId,
+            );
           });
 
           it("should return 400 for a zone that does not exist, and change nothing", async () => {

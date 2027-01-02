@@ -391,6 +391,30 @@ describe("API Tests", function () {
             assert.lengthOf(Object.keys(app.get("outputList").outputs), 3);
           });
 
+          it("should return 400 for a zone id that is too large, sent as text", async () => {
+            const outputCount = Object.keys(app.get("outputList").outputs).length;
+            const response = await request(server)
+              .post("/api/v2/outputs")
+              .send({
+                model: "PCA9685",
+                address: "0x40",
+                name: "Oversized Zone Output",
+                pin: "1",
+                isPwm: true,
+                isInvertedPwm: false,
+                color: "#82c91e",
+                automationTimeout: 1,
+                deviceZoneId: "2147483648",
+              })
+              .expect(400);
+            validateMiddlewareValues(response);
+            assert.deepEqual(response.body["error"]["details"], [
+              "deviceZoneId must be a whole number",
+              "deviceZoneId is not in the expected format",
+            ]);
+            assert.lengthOf(Object.keys(app.get("outputList").outputs), outputCount);
+          });
+
           it("should return 400 for a zone that does not exist", async () => {
             const outputCount = Object.keys(app.get("outputList").outputs).length;
             const response = await request(server)
@@ -498,6 +522,23 @@ describe("API Tests", function () {
               "failsafeValue must be a whole number",
             ]);
             assert.strictEqual(app.get("outputList").outputs[createdOutputId].failsafeValue, 40);
+          });
+
+          it("should return 400 for a zone id that is too large, sent as text", async () => {
+            const { deviceZoneId } = app.get("outputList").outputs[createdOutputId];
+            const response = await request(server)
+              .patch(`/api/v2/outputs/${createdOutputId}`)
+              .send({ deviceZoneId: "2147483648" })
+              .expect(400);
+            validateMiddlewareValues(response);
+            assert.deepEqual(response.body["error"]["details"], [
+              "deviceZoneId must be a whole number",
+              "deviceZoneId is not in the expected format",
+            ]);
+            assert.strictEqual(
+              app.get("outputList").outputs[createdOutputId].deviceZoneId,
+              deviceZoneId,
+            );
           });
 
           it("should return 400 for a zone that does not exist, and change nothing", async () => {
