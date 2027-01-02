@@ -2,16 +2,18 @@ import { Box, Flex, Paper, SegmentedControl, Text } from "@mantine/core";
 import {
   OUTPUT_METRIC_UNITS,
   type OutputPowerMetric,
-} from "@sproot/common/api/v2/QueryTypes";
-import type { Output } from "@sproot/common/api/v2/Schemas";
+} from "@sproot/common/outputs/OutputMetric";
+import type {
+  OutputDataQuery,
+  OutputDataQueryResponse,
+  Output,
+} from "@sproot/common/api/v2/Schemas";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 import { fetchOutputDataAsync, outputsQuery } from "../../requests/outputs";
 import {
   CHART_AGGREGATE_OPTIONS,
   getDownsampleMinutes,
-  type OutputDataQueryResponse,
-  type OutputMetricQueryRequest,
 } from "../../requests/queryTypes";
 import ChartQueryControls from "../common/ChartQueryControls";
 import ChartWithLineList from "../common/ChartWithLineList";
@@ -75,22 +77,21 @@ export default function OutputPower() {
   const ids = useMemo(() => lines.map(({ id }) => id), [lines]);
 
   const { start, end, downsample, data, isLoading, error, isPartial } =
-    useChartData<
-      OutputMetricQueryRequest,
-      NonNullable<OutputDataQueryResponse["data"]>
-    >({
-      kind: "outputPower",
-      chartInterval,
-      customTimeRange,
-      downsampleSelection: isEnergy ? "1h" : settings.downsampleSelection,
-      wholeBuckets: isEnergy,
-      aggregate,
-      extraRequest: { metric },
-      allIds: ids,
-      ids,
-      enabled: loadedLines.isSuccess,
-      fetchFn: fetchOutputDataAsync,
-    });
+    useChartData<OutputDataQuery, NonNullable<OutputDataQueryResponse["data"]>>(
+      {
+        kind: "outputPower",
+        chartInterval,
+        customTimeRange,
+        downsampleSelection: isEnergy ? "1h" : settings.downsampleSelection,
+        wholeBuckets: isEnergy,
+        aggregate,
+        extraRequest: { metric },
+        allIds: ids,
+        ids,
+        enabled: loadedLines.isSuccess,
+        fetchFn: fetchOutputDataAsync,
+      },
+    );
 
   const isDaily = isEnergyDaily(
     energyDownsample,

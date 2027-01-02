@@ -713,6 +713,7 @@ paths:
   /api/v2/journals/{journalId}/entries:
     get:
       x-minimum-role: viewer
+      x-query-type: JournalEntriesQuery
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -829,6 +830,7 @@ paths:
   /api/v2/entries/{entryId}:
     get:
       x-minimum-role: viewer
+      x-query-type: JournalEntriesQuery
       security:
         - bearerAuth: []
         - cookieAuth: []

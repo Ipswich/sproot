@@ -1,4 +1,4 @@
-import type { OutputPowerMetric } from "@sproot/common/api/v2/QueryTypes";
+import type { OutputPowerMetric } from "@sproot/common/outputs/OutputMetric";
 import type { Output } from "@sproot/common/api/v2/Schemas";
 
 export type PowerLine = Pick<Output, "id" | "name" | "color">;

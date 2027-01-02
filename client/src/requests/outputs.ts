@@ -1,22 +1,20 @@
 import { apiFetch } from "./apiFetch";
 import type {
   AvailableDevices,
+  AvailableDevicesQuery,
   ControlMode,
   Output,
   OutputConfiguration,
   OutputControlModeUpdate,
   OutputCreate,
+  OutputDataQuery,
+  OutputDataQueryResponse,
   OutputManualStateUpdate,
   OutputUpdate,
   SupportedModels,
 } from "@sproot/common/api/v2/Schemas";
 import { queryOptions } from "@tanstack/react-query";
 import { SuccessResponse } from "@sproot/common/api/v2/Responses";
-import type {
-  OutputDataQueryRequest,
-  OutputDataQueryResponse,
-  OutputMetricQueryRequest,
-} from "./queryTypes";
 import { SERVER_URL, queryBuilder, requestAsync } from "./api";
 
 export async function getOutputsAsync(): Promise<Output[]> {
@@ -93,7 +91,10 @@ export async function getAvailableOutputDevicesAsync(
   filterUsed: boolean,
   subcontrollerId?: number,
 ): Promise<AvailableDevices> {
-  const query = queryBuilder({ filterUsed, subcontrollerId });
+  const query = queryBuilder<AvailableDevicesQuery>({
+    filterUsed,
+    subcontrollerId,
+  });
   return requestAsync(
     "GET",
     `/outputs/available-devices/${model}/?${query}`,
@@ -119,26 +120,12 @@ export const availableOutputDevicesQuery = (
     gcTime: 0,
   });
 
-export async function fetchOutputDataAsync(
-  request: OutputDataQueryRequest | OutputMetricQueryRequest,
-): Promise<OutputDataQueryResponse> {
-  const url = new URL(`/api/v2/outputs/${request.id}/data`, SERVER_URL);
-  url.searchParams.set("timeRange.start", request.timeRange.start);
-  url.searchParams.set("timeRange.end", request.timeRange.end);
-  if (request.downsample)
-    url.searchParams.set("downsample", request.downsample);
-  if ("metric" in request) url.searchParams.set("metric", request.metric);
-  if (request.cursor) url.searchParams.set("cursor", request.cursor);
-  if (request.limit) url.searchParams.set("limit", String(request.limit));
-  if (request.aggregates) {
-    for (const agg of request.aggregates) {
-      url.searchParams.append("aggregates", agg);
-    }
-  }
-  if (request.percentile !== undefined) {
-    url.searchParams.set("percentile", String(request.percentile));
-  }
-  const response = await apiFetch(url.toString(), {
+export async function fetchOutputDataAsync({
+  id,
+  ...query
+}: OutputDataQuery & { id?: number }): Promise<OutputDataQueryResponse> {
+  const url = `${SERVER_URL}/api/v2/outputs/${id}/data?${queryBuilder<OutputDataQuery>(query)}`;
+  const response = await apiFetch(url, {
     method: "GET",
     mode: "cors",
   });

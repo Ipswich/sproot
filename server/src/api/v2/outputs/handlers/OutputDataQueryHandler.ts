@@ -1,10 +1,6 @@
-import {
-  Aggregate,
-  OutputDataQueryRequest,
-  OutputDataQueryResponse,
-  VALID_AGGREGATES,
-} from "../../../../history/QueryTypes";
-import { OutputMetric } from "@sproot/common/api/v2/QueryTypes";
+import { OutputDataQuery } from "@sproot/common/api/v2/Schemas";
+import { OutputMetric } from "@sproot/common/outputs/OutputMetric";
+import { Aggregate, VALID_AGGREGATES } from "../../../../history/QueryTypes";
 import { createDataQueryHandler } from "../../shared/DataQueryHandler";
 
 const METRIC_AGGREGATES: Record<OutputMetric, readonly Aggregate[]> = {
@@ -15,10 +11,7 @@ const METRIC_AGGREGATES: Record<OutputMetric, readonly Aggregate[]> = {
   energy: ["sum"],
 };
 
-export const outputDataQueryHandlerAsync = createDataQueryHandler<
-  OutputDataQueryRequest,
-  OutputDataQueryResponse
->({
+export const outputDataQueryHandlerAsync = createDataQueryHandler<OutputDataQuery>({
   label: "Output",
   existsAsync: async (db, id) => (await db.outputs.getByIdAsync(id)).length > 0,
   getDataAsync: (db, query) => db.outputs.getDataAsync(query),

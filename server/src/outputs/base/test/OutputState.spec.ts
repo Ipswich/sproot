@@ -5,7 +5,7 @@ import { ControlMode } from "../IOutputBase";
 
 import { assert } from "chai";
 import sinon from "sinon";
-import { DeviceDataQueryRow } from "../../../history/QueryTypes";
+import { DeviceHistory } from "../../../history/QueryTypes";
 
 const createMockOutputsRepo = (): IOutputsRepository => ({
   getAllAsync: async () => [],
@@ -21,7 +21,7 @@ const createMockOutputsRepo = (): IOutputsRepository => ({
   hasPowerHistoryAsync: async () => false,
   getDataAsync: async () => ({
     xAxis: { field: "time", values: [] },
-    data: {} as DeviceDataQueryRow,
+    data: {} as DeviceHistory,
   }),
 });
 

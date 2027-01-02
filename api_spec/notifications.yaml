@@ -2,6 +2,7 @@ paths:
   /api/v2/notification-actions:
     get:
       x-minimum-role: viewer
+      x-query-type: AutomationActionsQuery
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -95,6 +96,7 @@ paths:
   /api/v2/notification-actions/placeholders:
     get:
       x-minimum-role: viewer
+      x-query-type: NotificationPlaceholdersQuery
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -147,6 +149,7 @@ paths:
   /api/v2/notification-actions/missing-placeholders:
     get:
       x-minimum-role: viewer
+      x-query-type: NotificationPlaceholdersQuery
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -837,6 +840,7 @@ paths:
   /api/v2/notification-episodes:
     get:
       x-minimum-role: viewer
+      x-query-type: NotificationEpisodesQuery
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -902,6 +906,7 @@ paths:
   /api/v2/notification-deliveries:
     get:
       x-minimum-role: viewer
+      x-query-type: NotificationDeliveriesQuery
       security:
         - bearerAuth: []
         - cookieAuth: []

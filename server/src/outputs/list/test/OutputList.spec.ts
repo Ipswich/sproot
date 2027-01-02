@@ -4,7 +4,7 @@ import type { IOutputsRepository } from "../../../database/repositories/outputs/
 import type { IOutputActionsRepository } from "../../../database/repositories/automations/actions/IOutputActionsRepository";
 import type { ISubcontrollersRepository } from "../../../database/repositories/subcontrollers/ISubcontrollersRepository";
 import { Subcontroller } from "../../../subcontrollers/Subcontroller";
-import { DeviceDataQueryRow } from "../../../history/QueryTypes";
+import { DeviceHistory } from "../../../history/QueryTypes";
 import { EventEmitter } from "events";
 import { Pca9685Driver } from "pca9685";
 import { Client } from "tplink-smarthome-api";
@@ -39,7 +39,7 @@ const createMockOutputsRepo = (): IOutputsRepository => ({
   hasPowerHistoryAsync: async () => false,
   getDataAsync: async () => ({
     xAxis: { field: "time", values: [] },
-    data: null as unknown as DeviceDataQueryRow,
+    data: null as unknown as DeviceHistory,
   }),
 });
 

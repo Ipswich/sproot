@@ -1,7 +1,7 @@
 import { SuccessResponse, ErrorResponse } from "@sproot/common/api/v2/Responses";
 import { Request, Response } from "express";
 import { AutomationService } from "../../../../automation/AutomationService";
-import { Automation } from "@sproot/common/api/v2/Schemas";
+import { Automation, AutomationCreate, AutomationUpdate } from "@sproot/common/api/v2/Schemas";
 import { ISprootDB } from "../../../../database/ISprootDB";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
 import { toAutomationResponse } from "../toAutomationResponse";
@@ -98,20 +98,18 @@ export async function addAsync(
   response: Response,
 ): Promise<SuccessResponse<Automation> | ErrorResponse> {
   const automationService = request.app.get(DI_KEYS.AutomationService) as AutomationService;
+  const { name, operator }: AutomationCreate = request.body;
   let addAutomationResponse: SuccessResponse<Automation> | ErrorResponse;
 
   try {
-    const createdAutomationId = await automationService.addAutomationAsync(
-      request.body["name"],
-      request.body["operator"],
-    );
+    const createdAutomationId = await automationService.addAutomationAsync(name, operator);
     addAutomationResponse = {
       statusCode: 201,
       content: {
         data: toAutomationResponse({
           id: createdAutomationId,
-          name: request.body["name"],
-          operator: request.body["operator"],
+          name,
+          operator,
           enabled: true,
         }),
       },
@@ -140,6 +138,7 @@ export async function updateAsync(
 ): Promise<SuccessResponse<Automation> | ErrorResponse> {
   const automationService = request.app.get(DI_KEYS.AutomationService) as AutomationService;
   const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
+  const body: AutomationUpdate = request.body;
   let updateAutomationResponse: SuccessResponse<Automation> | ErrorResponse;
   try {
     const automation = (
@@ -158,9 +157,9 @@ export async function updateAsync(
       return updateAutomationResponse;
     }
 
-    automation.name = request.body["name"] ?? automation.name;
-    automation.operator = request.body["operator"] ?? automation.operator;
-    automation.enabled = request.body["enabled"] ?? automation.enabled;
+    automation.name = body.name ?? automation.name;
+    automation.operator = body.operator ?? automation.operator;
+    automation.enabled = body.enabled ?? automation.enabled;
     await automationService.updateAutomationAsync(
       Number(request.params["automationId"]),
       automation.name,

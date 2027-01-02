@@ -252,6 +252,7 @@ paths:
   /api/v2/camera/{cameraId}/latest-image:
     get:
       x-minimum-role: viewer
+      x-query-type: LatestImageQuery
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -355,6 +356,7 @@ paths:
   /api/v2/camera/{cameraId}/timelapse/archive:
     get:
       x-minimum-role: viewer
+      x-query-type: TimelapseDownloadQuery
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -435,6 +437,7 @@ paths:
   /api/v2/camera/{cameraId}/timelapse/video:
     get:
       x-minimum-role: viewer
+      x-query-type: TimelapseDownloadQuery
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -658,6 +661,7 @@ paths:
   /api/v2/camera/test/latest-image:
     get:
       x-minimum-role: admin
+      x-query-type: CameraCaptureTestQuery
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -697,6 +701,7 @@ paths:
   /api/v2/camera/test/stream:
     get:
       x-minimum-role: admin
+      x-query-type: CameraStreamTestQuery
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -736,6 +741,7 @@ paths:
   /api/v2/camera/test/health:
     get:
       x-minimum-role: admin
+      x-query-type: CameraHealthTestQuery
       security:
         - bearerAuth: []
         - cookieAuth: []

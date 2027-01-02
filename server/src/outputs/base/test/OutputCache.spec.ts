@@ -5,7 +5,7 @@ import * as sinon from "sinon";
 import { OutputCache } from "../OutputCache";
 import { IOutputsRepository } from "../../../database/repositories/outputs/IOutputsRepository";
 import winston from "winston";
-import { DeviceDataQueryRow } from "../../../history/QueryTypes";
+import { DeviceHistory } from "../../../history/QueryTypes";
 
 const mockOutputsRepo: IOutputsRepository = {
   getAllAsync: async () => [],
@@ -21,7 +21,7 @@ const mockOutputsRepo: IOutputsRepository = {
   hasPowerHistoryAsync: async () => false,
   getDataAsync: async () => ({
     xAxis: { field: "time", values: [] },
-    data: {} as DeviceDataQueryRow,
+    data: {} as DeviceHistory,
   }),
 };
 

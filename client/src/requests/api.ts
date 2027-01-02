@@ -76,12 +76,20 @@ export async function readDataAsync<T>(response: Response): Promise<T> {
   return body.content?.data as T;
 }
 
-/** Joins the parameters that have a value into a query string. */
-export function queryBuilder(
-  params: Record<string, string | number | boolean | undefined>,
-): string {
-  return Object.entries(params)
-    .filter(([_, value]) => value !== undefined)
-    .map(([key, value]) => `${key}=${value}`)
-    .join("&");
+/**
+ * Encodes the query parameters of an operation, leaving out the ones without a value. A list becomes one parameter
+ * for each of its items. Name the operation's query type, so that the parameters are checked.
+ */
+export function queryBuilder<T extends object>(query: {
+  [Name in keyof T]: T[Name] | undefined;
+}): string {
+  const parameters = new URLSearchParams();
+  for (const [name, value] of Object.entries(query)) {
+    for (const item of Array.isArray(value) ? value : [value]) {
+      if (item !== undefined) {
+        parameters.append(name, String(item));
+      }
+    }
+  }
+  return parameters.toString();
 }

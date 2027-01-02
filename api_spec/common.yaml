@@ -223,6 +223,19 @@ components:
                     type: string
         - $ref: "#/components/schemas/ApiResponse"
 
+    Aggregate:
+      type: string
+      enum:
+        - "min"
+        - "max"
+        - "avg"
+        - "count"
+        - "sum"
+        - "stddev"
+        - "percentile"
+        - "first"
+        - "last"
+
     DataQueryXAxis:
       type: object
       required:

@@ -4,27 +4,28 @@ import {
   OutputDataQueryRequest,
   DEFAULT_LIMIT,
   MAX_LIMIT,
-  DeviceDataQueryRow,
+  Aggregate,
+  DeviceHistory,
 } from "../../history/QueryTypes";
 import { assert } from "chai";
 import sinon from "sinon";
 import knex, { Knex } from "knex";
 import { SettingsRepository } from "../settings/SettingsRepository";
 
-function statsArr(entry: DeviceDataQueryRow, key: string): (number | null)[] {
+function statsArr(entry: DeviceHistory, key: Aggregate): (number | null)[] {
   return entry["statistics"][key] as (number | null)[];
 }
 
 function assertDataEntry(
-  data: DeviceDataQueryRow,
-  predicate: (d: DeviceDataQueryRow) => boolean,
-): DeviceDataQueryRow {
+  data: DeviceHistory,
+  predicate: (d: DeviceHistory) => boolean,
+): DeviceHistory {
   assert.isDefined(data, "Expected data entry to be defined");
   assert.isTrue(predicate(data), "Expected data entry to match predicate");
   return data;
 }
 
-function assertFirstEntry(data: DeviceDataQueryRow): DeviceDataQueryRow {
+function assertFirstEntry(data: DeviceHistory): DeviceHistory {
   assert.isDefined(data, "Expected data to be defined");
   return data;
 }

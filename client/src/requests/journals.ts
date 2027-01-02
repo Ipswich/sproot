@@ -1,6 +1,7 @@
 import type {
   Journal,
   JournalCreate,
+  JournalEntriesQuery,
   JournalEntry,
   JournalEntryCreate,
   JournalEntryUpdate,
@@ -13,7 +14,7 @@ import type {
   JournalWithTags,
 } from "@sproot/common/api/v2/Schemas";
 import { queryOptions } from "@tanstack/react-query";
-import { requestAsync } from "./api";
+import { queryBuilder, requestAsync } from "./api";
 
 export type JournalValues = Required<JournalUpdate>;
 
@@ -39,7 +40,7 @@ export const journalEntriesQuery = (journalId: number) =>
     queryFn: () =>
       requestAsync<JournalEntryWithTags[]>(
         "GET",
-        `/journals/${journalId}/entries?withContent=false`,
+        `/journals/${journalId}/entries?${queryBuilder<JournalEntriesQuery>({ withContent: false })}`,
         "Error fetching the journal entries",
       ),
   });
@@ -50,7 +51,7 @@ export const journalEntryQuery = (entryId: number) =>
     queryFn: async () => {
       const [entry] = await requestAsync<JournalEntryWithTags[]>(
         "GET",
-        `/entries/${entryId}?withContent=true`,
+        `/entries/${entryId}?${queryBuilder<JournalEntriesQuery>({ withContent: true })}`,
         "Error fetching the journal entry",
       );
       return entry ?? null;

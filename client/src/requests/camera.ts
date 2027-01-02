@@ -1,21 +1,30 @@
 import { apiFetch } from "./apiFetch";
 import { queryOptions } from "@tanstack/react-query";
 import type {
+  CameraCaptureTestQuery,
+  CameraHealthTestQuery,
   CameraHealthTestResult,
   CameraSettings,
   CameraSettingsCreate,
   CameraSettingsUpdate,
+  CameraStreamTestQuery,
+  LatestImageQuery,
   TimelapseDay,
+  TimelapseDownloadQuery,
 } from "@sproot/common/api/v2/Schemas";
 import { ErrorResponse } from "@sproot/common/api/v2/Responses";
-import { SERVER_URL, getErrorMessage, requestAsync } from "./api";
+import { SERVER_URL, getErrorMessage, queryBuilder, requestAsync } from "./api";
+
+type CameraTestQuery = CameraCaptureTestQuery &
+  CameraStreamTestQuery &
+  CameraHealthTestQuery;
 
 function cameraTestPath(
   test: "latest-image" | "stream" | "health",
-  parameter: "captureUrl" | "streamUrl" | "healthUrl",
+  parameter: keyof CameraTestQuery,
   url: string,
 ): string {
-  return `/camera/test/${test}?${new URLSearchParams({ [parameter]: url.trim() })}`;
+  return `/camera/test/${test}?${queryBuilder<Partial<CameraTestQuery>>({ [parameter]: url.trim() })}`;
 }
 
 export async function getLatestImageAsync(
@@ -23,12 +32,9 @@ export async function getLatestImageAsync(
   captureNew: boolean = false,
 ) {
   try {
-    const params = new URLSearchParams();
-    if (captureNew) {
-      params.set("captureNew", "true");
-    }
-
-    const suffix = params.size > 0 ? `?${params.toString()}` : "";
+    const suffix = captureNew
+      ? `?${queryBuilder<LatestImageQuery>({ captureNew })}`
+      : "";
     const response = await apiFetch(
       `${SERVER_URL}/api/v2/camera/${cameraId}/latest-image${suffix}`,
       {
@@ -93,10 +99,10 @@ const DOWNLOAD_FRAME_LIFETIME_MS = 10 * 60 * 1000;
 export function downloadTimelapse(
   cameraId: number,
   kind: "archive" | "video",
-  range: { from?: string; to?: string },
+  range: TimelapseDownloadQuery,
   onError: (message: string) => void,
 ) {
-  const query = new URLSearchParams(range).toString();
+  const query = queryBuilder<TimelapseDownloadQuery>(range);
   const iframe = document.createElement("iframe");
   iframe.style.display = "none";
   iframe.src = `${SERVER_URL}/api/v2/camera/${cameraId}/timelapse/${kind}${query ? `?${query}` : ""}`;

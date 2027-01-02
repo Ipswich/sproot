@@ -1,7 +1,7 @@
 import {
   OUTPUT_METRIC_UNITS,
   type OutputPowerMetric,
-} from "@sproot/common/api/v2/QueryTypes";
+} from "@sproot/common/outputs/OutputMetric";
 
 /** How often the server reads the meters. */
 export const POWER_REFRESH_MS = 10_000;

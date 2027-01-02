@@ -218,7 +218,7 @@ describe("OutputActionHandlers.ts tests", () => {
           },
         },
         query: {
-          automationId: "1",
+          automationId: 1,
         },
       } as unknown as Request;
 

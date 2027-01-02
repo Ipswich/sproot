@@ -3,18 +3,19 @@ import type {
   NotificationAction,
   NotificationActionCreate,
   NotificationActionUpdate,
+  NotificationDeliveriesQuery,
   NotificationDelivery,
-  NotificationDeliveryStatus,
   NotificationDestination,
   NotificationDestinationCreate,
   NotificationDestinationUpdate,
   NotificationMissingPlaceholders,
   NotificationPlaceholder,
+  NotificationPlaceholdersQuery,
   NotificationPreview,
   NotificationPreviewInput,
   NotificationStatus,
 } from "@sproot/common/api/v2/Schemas";
-import { requestAsync } from "./api";
+import { queryBuilder, requestAsync } from "./api";
 
 export async function addNotificationActionAsync(
   automationId: number,
@@ -56,7 +57,7 @@ export async function getNotificationPlaceholdersAsync(
 ): Promise<NotificationPlaceholder[]> {
   return requestAsync(
     "GET",
-    `/notification-actions/placeholders?automationId=${automationId}`,
+    `/notification-actions/placeholders?${queryBuilder<NotificationPlaceholdersQuery>({ automationId })}`,
     "Failed to load placeholders.",
   );
 }
@@ -67,7 +68,7 @@ export async function getMissingNotificationPlaceholdersAsync(
 ): Promise<NotificationMissingPlaceholders[]> {
   return requestAsync(
     "GET",
-    `/notification-actions/missing-placeholders?automationId=${automationId}`,
+    `/notification-actions/missing-placeholders?${queryBuilder<NotificationPlaceholdersQuery>({ automationId })}`,
     "Failed to check placeholders.",
   );
 }
@@ -133,20 +134,12 @@ export async function getNotificationStatusAsync(): Promise<NotificationStatus> 
   );
 }
 
-export async function getNotificationDeliveriesAsync(query: {
-  notificationDestinationId?: number;
-  status?: NotificationDeliveryStatus;
-  limit?: number;
-}): Promise<NotificationDelivery[]> {
-  const parameters = new URLSearchParams();
-  for (const [key, value] of Object.entries(query)) {
-    if (value !== undefined) {
-      parameters.set(key, String(value));
-    }
-  }
+export async function getNotificationDeliveriesAsync(
+  query: NotificationDeliveriesQuery,
+): Promise<NotificationDelivery[]> {
   return requestAsync(
     "GET",
-    `/notification-deliveries?${parameters}`,
+    `/notification-deliveries?${queryBuilder<NotificationDeliveriesQuery>(query)}`,
     "Failed to load the delivery history.",
   );
 }

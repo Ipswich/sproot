@@ -1,9 +1,11 @@
 import { Request, Response } from "express";
 import { ErrorResponse, SuccessResponse } from "@sproot/common/api/v2/Responses";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
+import { readQuery } from "../../shared/readQuery";
 import { JournalService } from "../../../../journals/JournalService";
 import {
   JournalEntry as JournalEntryResponse,
+  JournalEntriesQuery,
   JournalEntryCreate,
   JournalEntryUpdate,
   JournalEntryWithTags,
@@ -12,11 +14,6 @@ import {
 import { JournalEntry } from "../../../../journals/JournalEntry";
 import { JournalEntryTag } from "../../../../journals/JournalEntryTag";
 import { toJournalEntryResponse, toJournalEntryWithTagsResponse } from "../toJournalEntryResponse";
-
-/** Request validation has converted the value to a boolean and filled in the default. */
-function readWithContent(req: Request): boolean {
-  return (req.query as unknown as { withContent: boolean }).withContent;
-}
 
 /**
  * Possible statusCodes: 200, 400, 404, 503
@@ -28,7 +25,7 @@ export async function getByJournalIdAsync(
   let response: SuccessResponse<JournalEntryWithTags[]> | ErrorResponse;
   const journalService = req.app.get(DI_KEYS.JournalService) as JournalService;
   const journalId = Number(req.params["journalId"]);
-  const withContent = readWithContent(req);
+  const { withContent } = readQuery<JournalEntriesQuery, "withContent">(req);
 
   try {
     let results: { entry: JournalEntry; tags: JournalEntryTag[] }[] = [];
@@ -78,7 +75,7 @@ export async function getByEntryIdAsync(
   let response: SuccessResponse<JournalEntryWithTags[]> | ErrorResponse;
   const journalService = req.app.get(DI_KEYS.JournalService) as JournalService;
   const entryId = Number(req.params["entryId"]);
-  const withContent = readWithContent(req);
+  const { withContent } = readQuery<JournalEntriesQuery, "withContent">(req);
 
   try {
     let results: { entry: JournalEntry; tags: JournalEntryTag[] }[] = [];

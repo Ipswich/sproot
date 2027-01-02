@@ -1,5 +1,6 @@
 import type {
   Automation,
+  AutomationActionsQuery,
   AutomationConditions,
   AutomationCreate,
   AutomationOperator,
@@ -23,7 +24,7 @@ import type {
   TimeConditionCreate,
   WeekdayConditionCreate,
 } from "@sproot/common/api/v2/Schemas";
-import { requestAsync } from "./api";
+import { queryBuilder, requestAsync } from "./api";
 
 export async function getAutomationsAsync(): Promise<Automation[]> {
   return requestAsync("GET", "/automations", "Error fetching automations");
@@ -249,7 +250,7 @@ export async function getOutputActionsByAutomationIdAsync(
 ): Promise<OutputAction[]> {
   return requestAsync(
     "GET",
-    `/output-actions?automationId=${automationId}`,
+    `/output-actions?${queryBuilder<AutomationActionsQuery>({ automationId })}`,
     "Error fetching output actions",
   );
 }
@@ -300,7 +301,7 @@ export async function getNotificationActionsByAutomationIdAsync(
 ): Promise<NotificationAction[]> {
   return requestAsync(
     "GET",
-    `/notification-actions?automationId=${automationId}`,
+    `/notification-actions?${queryBuilder<AutomationActionsQuery>({ automationId })}`,
     "Error fetching notification actions",
   );
 }

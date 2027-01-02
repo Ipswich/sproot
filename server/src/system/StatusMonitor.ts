@@ -2,7 +2,6 @@ import os from "os";
 import { statfs } from "fs";
 import { ISystemRepository } from "../database/repositories/system/ISystemRepository";
 import { promisify } from "util";
-import { SystemStatus } from "@sproot/common/api/v2/Schemas";
 import { Backups } from "./Backups";
 import { CameraManager } from "../camera/CameraManager";
 import { Knex } from "knex";
@@ -14,6 +13,32 @@ import { FilesystemUsage, observeSystemStatus } from "../telemetry/SystemMetrics
 const statfsAsync = promisify(statfs);
 const BYTES_PER_MEBIBYTE = 1024 * 1024;
 const DATA_MOUNTPOINT = "/";
+
+/** Sizes and memory are in MiB, and the uptime is in seconds. */
+export type SystemStatus = {
+  system: {
+    totalDiskSize: number;
+    freeDiskSize: number;
+  };
+  process: {
+    uptime: number;
+    memoryUsage: number;
+    heapUsage: number;
+    /** From 0 to 100, as a share of all cores. */
+    cpuUsage: number;
+  };
+  database: {
+    size: number;
+    connectionsUsed: number;
+    connectionsFree: number;
+    pendingAcquires: number;
+    pendingCreates: number;
+  };
+  timelapse: {
+    imageCount: number;
+    directorySize: number;
+  };
+};
 
 async function getFilesystemUsageAsync(mountpoint: string): Promise<FilesystemUsage> {
   const stats = await statfsAsync(mountpoint);

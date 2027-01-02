@@ -8,7 +8,7 @@ import { Reading } from "../Reading";
 import { assert } from "chai";
 import * as sinon from "sinon";
 import winston from "winston";
-import { DeviceDataQueryRow } from "../../history/QueryTypes";
+import { DeviceHistory } from "../../history/QueryTypes";
 
 const mockSensorsRepo: ISensorsRepository = {
   getAllAsync: async () => [],
@@ -22,7 +22,7 @@ const mockSensorsRepo: ISensorsRepository = {
   getBucketedSensorReadingsAsync: async () => [],
   getDataAsync: async () => ({
     xAxis: { field: "time", values: [] },
-    data: {} as DeviceDataQueryRow,
+    data: {} as DeviceHistory,
   }),
 };
 

@@ -1,6 +1,13 @@
 import { Request, Response } from "express";
-import { CameraHealthTestResult } from "@sproot/common/api/v2/Schemas";
+import {
+  CameraCaptureTestQuery,
+  CameraHealthTestQuery,
+  CameraHealthTestResult,
+  CameraStreamTestQuery,
+  LatestImageQuery,
+} from "@sproot/common/api/v2/Schemas";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
+import { readQuery } from "../../shared/readQuery";
 import { CameraManager } from "../../../../camera/CameraManager";
 import { createCameraRequestHeaders } from "../../../../camera/CameraRequestHeaders";
 import { isHttpUrl } from "../isHttpUrl";
@@ -11,16 +18,15 @@ import { Span } from "@opentelemetry/api";
 import { recordSpanFailure } from "../../../../telemetry/Spans";
 import { trackOpenStream, withCameraStreamOpenSpanAsync } from "../../../../telemetry/Streams";
 
-type CameraTestUrlQueryKey = "captureUrl" | "streamUrl" | "healthUrl";
+type CameraTestQuery = CameraCaptureTestQuery & CameraStreamTestQuery & CameraHealthTestQuery;
 
-/** Relies on request validation, which turns the value into a boolean. */
 function isFreshCaptureRequested(request: Request): boolean {
-  return (request.query["captureNew"] as unknown) === true;
+  return readQuery<LatestImageQuery>(request).captureNew === true;
 }
 
 /** Returns null when the URL is not one that a camera can have. */
-function getTestUrl(request: Request, key: CameraTestUrlQueryKey): string | null {
-  const url = request.query[key] as string;
+function getTestUrl(request: Request, key: keyof CameraTestQuery): string | null {
+  const url = readQuery<CameraTestQuery>(request)[key];
   return isHttpUrl(url) ? url : null;
 }
 

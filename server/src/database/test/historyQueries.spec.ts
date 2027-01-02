@@ -1,9 +1,9 @@
-import { SENSOR_AGGREGATE_TABLES } from "@sproot/common/api/v2/QueryTypes";
 import {
   OUTPUT_AGGREGATE_TABLES,
   BUCKET_MINUTES_TO_SENSOR_TABLE,
   BUCKET_MINUTES_TO_OUTPUT_TABLE,
   DOWNSAMPLE_TO_BUCKET_MINUTES,
+  SENSOR_AGGREGATE_TABLES,
 } from "../../history/QueryTypes";
 import {
   buildHistoryPage,

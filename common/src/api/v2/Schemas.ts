@@ -593,6 +593,20 @@ export type OutputUpdate = {
     failsafeValue?: number | null;
 };
 
+export type Aggregate = "min" | "max" | "avg" | "count" | "sum" | "stddev" | "percentile" | "first" | "last";
+
+export const Aggregate = {
+    min: "min",
+    max: "max",
+    avg: "avg",
+    count: "count",
+    sum: "sum",
+    stddev: "stddev",
+    percentile: "percentile",
+    first: "first",
+    last: "last"
+} as const;
+
 export type DataQueryXAxis = {
     /**
      * The field name for the x-axis (always 'time')
@@ -2638,6 +2652,134 @@ export type ApplicationSettingsUpdate = {
      * An http or https URL that Sproot sends a GET to every minute while its automations are running, for an outside watchdog such as healthchecks.io or Uptime Kuma to alert when the pings stop. Null sends no ping. It is stored encrypted, and responses show only its origin followed by a mask, such as "https://hc-ping.com/•••". A value containing the mask is rejected.
      */
     "notifications.heartbeat_url"?: string | null;
+};
+
+export type OutputDataQuery = {
+    "timeRange.start": string;
+    "timeRange.end": string;
+    downsample?: string;
+    cursor?: string;
+    /**
+     * @minimum 1
+     * @maximum 10000
+     */
+    limit?: number;
+    metric?: "value" | "watts" | "volts" | "amps" | "energy";
+    aggregates?: Aggregate[];
+    /**
+     * @minimum 0
+     * @maximum 1
+     */
+    percentile?: number;
+};
+
+export type AvailableDevicesQuery = {
+    address?: string;
+    filterUsed?: boolean;
+    subcontrollerId?: number;
+};
+
+export type AutomationActionsQuery = {
+    /**
+     * @minimum 1
+     * @maximum 2147483647
+     */
+    automationId?: number;
+};
+
+export type NotificationPlaceholdersQuery = {
+    /**
+     * @minimum 1
+     * @maximum 2147483647
+     */
+    automationId: number;
+};
+
+export type NotificationEpisodesQuery = {
+    /**
+     * @minimum 1
+     * @maximum 2147483647
+     */
+    notificationActionId?: number;
+    open?: boolean;
+    /**
+     * @minimum 1
+     * @maximum 500
+     */
+    limit?: number;
+};
+
+export type NotificationDeliveriesQuery = {
+    /**
+     * @minimum 1
+     * @maximum 2147483647
+     */
+    notificationDestinationId?: number;
+    status?: NotificationDeliveryStatus;
+    /**
+     * @minimum 1
+     * @maximum 500
+     */
+    limit?: number;
+};
+
+export type SensorDataQuery = {
+    "timeRange.start": string;
+    "timeRange.end": string;
+    downsample?: string;
+    cursor?: string;
+    /**
+     * @minimum 1
+     * @maximum 10000
+     */
+    limit?: number;
+    readingTypes?: ReadingType[];
+    aggregates?: Aggregate[];
+    /**
+     * @minimum 0
+     * @maximum 1
+     */
+    percentile?: number;
+};
+
+export type LatestImageQuery = {
+    captureNew?: boolean;
+};
+
+export type TimelapseDownloadQuery = {
+    /**
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+    from?: string;
+    /**
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+    to?: string;
+};
+
+export type CameraCaptureTestQuery = {
+    /**
+     * @format uri
+     */
+    captureUrl: string;
+};
+
+export type CameraStreamTestQuery = {
+    /**
+     * @format uri
+     */
+    streamUrl: string;
+};
+
+export type CameraHealthTestQuery = {
+    /**
+     * @format uri
+     */
+    healthUrl: string;
+};
+
+export type JournalEntriesQuery = {
+    withContent?: boolean;
 };
 
 /**

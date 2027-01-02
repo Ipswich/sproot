@@ -5,8 +5,7 @@ import {
   ChartSeries,
 } from "../../../requests/chartDataTypes";
 import { formatDateForDisplay } from "../../../utils/displayFormats";
-import type { Sensor } from "@sproot/common/api/v2/Schemas";
-import type { Aggregate } from "../../../requests/queryTypes";
+import type { Aggregate, Sensor } from "@sproot/common/api/v2/Schemas";
 import type { MergedChartData } from "../../../requests/chartDataPagination";
 
 interface ChartDataEntry {
