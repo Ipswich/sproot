@@ -29,11 +29,11 @@ export class SensorReadings {
   read(sensorId: number, readingType: ReadingType, now: Date): SensorReading {
     const key = `${sensorId}:${readingType}`;
     const sensor = this.#sensorList.sensors[sensorId];
-    const value = parseFloat(sensor?.lastReading[readingType] ?? "");
+    const value = sensor?.lastReading[readingType];
     const readAt = sensor?.lastReadingTime?.getTime();
 
     let known = this.#known.get(key);
-    if (Number.isFinite(value) && readAt != null && (known == null || readAt !== known.at)) {
+    if (value !== undefined && readAt != null && (known == null || readAt !== known.at)) {
       known = { value, at: readAt, isReportedMissing: false };
       this.#known.set(key, known);
     } else if (known == null) {

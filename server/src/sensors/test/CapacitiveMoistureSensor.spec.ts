@@ -133,7 +133,7 @@ describe("CapacitiveMoistureSensor.ts tests", function () {
     assert.isTrue(openStub.calledOnce);
     assert.equal(
       capacitiveMoistureSensor!.lastReading[ReadingType.moisture],
-      String(85.71428571428572), // calibrated value
+      85.71428571428572, // calibrated value
     );
     openStub.resetHistory();
 
@@ -172,7 +172,7 @@ describe("CapacitiveMoistureSensor.ts tests", function () {
     assert.isTrue(openStub.calledOnce);
     assert.equal(
       capacitiveMoistureSensor2!.lastReading[ReadingType.moisture],
-      String(24.28571428571429), // calibrated value
+      24.28571428571429, // calibrated value
     );
 
     openStub.resetHistory();

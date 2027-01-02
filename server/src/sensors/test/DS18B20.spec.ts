@@ -96,7 +96,7 @@ describe("DS18B20.ts tests", function () {
     );
     await ds18b20Sensor!.takeReadingAsync();
 
-    assert.equal(ds18b20Sensor!.lastReading[ReadingType.temperature], String(20.437));
+    assert.equal(ds18b20Sensor!.lastReading[ReadingType.temperature], 20.437);
 
     //Not a number reading
     mockReading = "47 01 55 05 7f a5 a5 66 eb : crc=eb YES\n47 01 55 05 7f a5 a5 66 eb t=test";

@@ -61,11 +61,9 @@ export class ADS1115 extends SensorBase {
         Number(this.address),
         this.gain,
       );
-      this.lastReading[ReadingType.voltage] = Ads1115Device.computeVoltage(
-        rawReading,
-        this.gain,
-      ).toString();
-      this.lastReadingTime = new Date();
+      this.recordReadings({
+        [ReadingType.voltage]: Ads1115Device.computeVoltage(rawReading, this.gain),
+      });
     } catch (error) {
       this.logger.error("Failed to read ADS1115 sensor", {
         ...this.logFields,

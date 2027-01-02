@@ -71,9 +71,7 @@ function context(fields: Partial<TemplateContext> = {}): TemplateContext {
     },
     lookup: {
       sensor: (id) =>
-        id === 12
-          ? { name: "Bench", readings: { temperature: "1.250", humidity: "80.5" } }
-          : undefined,
+        id === 12 ? { name: "Bench", readings: { temperature: 1.25, humidity: 80.5 } } : undefined,
       output: (id) =>
         id === 4
           ? { name: "Heater", isPwm: true, value: 75, watts: null }

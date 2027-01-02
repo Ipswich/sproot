@@ -55,10 +55,11 @@ class BME280 extends SensorBase {
         i2cAddress: Number(this.address),
       });
       const reading = await sensor.read();
-      this.lastReading[ReadingType.temperature] = String(reading.temperature);
-      this.lastReading[ReadingType.humidity] = String(reading.humidity);
-      this.lastReading[ReadingType.pressure] = String(reading.pressure);
-      this.lastReadingTime = new Date();
+      this.recordReadings({
+        [ReadingType.temperature]: reading.temperature,
+        [ReadingType.humidity]: reading.humidity,
+        [ReadingType.pressure]: reading.pressure,
+      });
     } catch (err) {
       this.logger.error("Failed to read BME280 sensor", {
         ...this.logFields,

@@ -158,7 +158,7 @@ describe("ESP32_CapacitiveMoistureSensor.ts tests", function () {
     );
     assert.equal(
       capacitiveMoistureSensor!.lastReading[ReadingType.moisture],
-      String(85.71428571428572), // calibrated value
+      85.71428571428572, // calibrated value
     );
 
     // GetReading with cached values should average the readings
@@ -199,7 +199,7 @@ describe("ESP32_CapacitiveMoistureSensor.ts tests", function () {
     assert.equal(esp32Connections.requestAsync.callCount, 2);
     assert.equal(
       capacitiveMoistureSensor2!.lastReading[ReadingType.moisture],
-      String(24.28571428571429), // calibrated value
+      24.28571428571429, // calibrated value
     );
 
     // GetReading throws an errror

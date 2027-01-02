@@ -534,7 +534,7 @@ describe("AutomationService", () => {
       );
     };
 
-    const createSensorList = (temperature: () => string) => {
+    const createSensorList = (temperature: () => number) => {
       const sensorList = sinon.createStubInstance(SensorList);
       sinon.stub(sensorList, "sensors").get(() => ({
         5: { lastReading: { [ReadingType.temperature]: temperature() } },
@@ -558,11 +558,11 @@ describe("AutomationService", () => {
     });
 
     it("records the conditions of an automation when it becomes met and unmet", async () => {
-      let temperature = "30";
+      let temperature = 30;
       const service = await createServiceAsync(createSensorList(() => temperature));
 
       await service.evaluateAllAutomationsAsync(new Date());
-      temperature = "20";
+      temperature = 20;
       await service.evaluateAllAutomationsAsync(new Date());
 
       const evaluations = await telemetry.getFinishedSpansAsync(AUTOMATION_EVALUATION_SPAN);
@@ -612,7 +612,7 @@ describe("AutomationService", () => {
     });
 
     it("records nothing when no automation changes state", async () => {
-      const service = await createServiceAsync(createSensorList(() => "30"));
+      const service = await createServiceAsync(createSensorList(() => 30));
 
       await service.evaluateAllAutomationsAsync(new Date());
       await service.evaluateAllAutomationsAsync(new Date());
@@ -623,7 +623,7 @@ describe("AutomationService", () => {
     });
 
     it("handles the triggered event inside the evaluation span", async () => {
-      const service = await createServiceAsync(createSensorList(() => "30"));
+      const service = await createServiceAsync(createSensorList(() => 30));
       eventBus.subscribe(Events.AUTOMATIONS_EVALUATED_EVENT, () => {});
 
       await service.evaluateAllAutomationsAsync(new Date());
@@ -636,7 +636,7 @@ describe("AutomationService", () => {
     });
 
     it("marks the evaluation span failed when publishing the event throws", async () => {
-      const service = await createServiceAsync(createSensorList(() => "30"));
+      const service = await createServiceAsync(createSensorList(() => 30));
       sinon.stub(eventBus, "publishAsync").rejects(new Error("bus down"));
 
       let error: unknown;

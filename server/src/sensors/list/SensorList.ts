@@ -10,7 +10,6 @@ import { ISubcontrollersRepository } from "../../database/repositories/subcontro
 import { SensorBase, sensorLogFields } from "../base/SensorBase";
 import { createSensorAsync, SensorDependencies } from "./createSensor";
 import winston from "winston";
-import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import { Models } from "@sproot/common/sensors/Models";
 import { ESP32ConnectionRegistry } from "../../esp32/ESP32ConnectionRegistry";
 import { Subcontroller } from "../../subcontrollers/Subcontroller";
@@ -126,13 +125,6 @@ class SensorList {
         lowCalibrationPoint,
         highCalibrationPoint,
       } = this.#sensors[key] as ISensorBase;
-      const displayReading = { ...lastReading };
-      for (const readingType in displayReading) {
-        const reading = displayReading[readingType as ReadingType];
-        if (reading !== undefined) {
-          displayReading[readingType as ReadingType] = this.#formatReadingForDisplay(reading);
-        }
-      }
       cleanObject[key] = {
         id,
         name,
@@ -140,7 +132,7 @@ class SensorList {
         subcontrollerId: subcontrollerId ?? null,
         address,
         color,
-        lastReading: displayReading,
+        lastReading: { ...lastReading },
         lastReadingTime,
         units,
         pin: pin ?? null,
@@ -540,10 +532,6 @@ class SensorList {
         (sensor) =>
           sensor.address === address && (sensor.subcontrollerId ?? null) === subcontrollerId,
       );
-  }
-
-  #formatReadingForDisplay(data: string): string {
-    return parseFloat(data).toFixed(3);
   }
 }
 

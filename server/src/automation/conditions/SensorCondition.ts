@@ -68,7 +68,7 @@ export class SensorCondition implements ISensorCondition {
       ? lastSensorValue == null && sensor.lastReadingTime === null
       : sensorList.isReplacing(this.sensorId);
     if (!isAwaitingReading) {
-      this.#lastObservedValue = lastSensorValue == null ? null : parseFloat(lastSensorValue);
+      this.#lastObservedValue = lastSensorValue ?? null;
       this.#lastObservedAt =
         this.#lastObservedValue == null ? null : (sensor?.lastReadingTime ?? null);
     }

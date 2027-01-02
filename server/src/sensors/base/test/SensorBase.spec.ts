@@ -27,6 +27,10 @@ class TestSensor extends SensorBase {
   }
 
   override async takeReadingAsync(): Promise<void> {}
+
+  override recordReadings(readings: Partial<Record<ReadingType, number>>): void {
+    super.recordReadings(readings);
+  }
 }
 
 /** Reads on an interval, with each read's behaviour set by the test. */
@@ -107,6 +111,53 @@ describe("SensorBase", () => {
     });
   });
 
+  describe("recordReadings", () => {
+    function createSensor() {
+      const error = sinon.stub();
+      const sensor = new TestSensor({ id: 1, model: "BME280" }, undefined, {
+        error,
+      } as Partial<winston.Logger> as winston.Logger);
+      return { sensor, error };
+    }
+
+    it("keeps the readings and the time they were taken", () => {
+      const { sensor, error } = createSensor();
+
+      sensor.recordReadings({ temperature: 0, humidity: 48.12 });
+
+      assert.deepEqual(sensor.lastReading, { temperature: 0, humidity: 48.12 });
+      assert.instanceOf(sensor.lastReadingTime, Date);
+      sinon.assert.notCalled(error);
+    });
+
+    for (const value of [NaN, Infinity, -Infinity]) {
+      it(`treats ${value} as missing and keeps the sensor's other readings`, () => {
+        const { sensor, error } = createSensor();
+        sensor.recordReadings({ temperature: 20, humidity: 40 });
+
+        sensor.recordReadings({ temperature: 21, humidity: value });
+
+        assert.deepEqual(sensor.lastReading, { temperature: 21, humidity: undefined });
+        sinon.assert.calledOnceWithMatch(error, "Sensor returned an invalid reading", {
+          "sproot.sensor.id": 1,
+          "sproot.sensor.reading_type": "humidity",
+          "sproot.sensor.reading.raw": String(value),
+        });
+      });
+    }
+
+    it("leaves the reading time as it was when no reading is usable", () => {
+      const { sensor } = createSensor();
+      sensor.recordReadings({ temperature: 20 });
+      const time = sensor.lastReadingTime;
+
+      sensor.recordReadings({ temperature: NaN });
+
+      assert.deepEqual(sensor.lastReading, { temperature: undefined });
+      assert.strictEqual(sensor.lastReadingTime, time);
+    });
+  });
+
   describe("updateDataStoresAsync", () => {
     let addSensorReadingAsync: sinon.SinonStub;
     let logger: { info: sinon.SinonStub; error: sinon.SinonStub };
@@ -126,7 +177,7 @@ describe("SensorBase", () => {
       sensor = createSensor();
     });
 
-    function takeReading(value: string, time: Date) {
+    function takeReading(value: number, time: Date) {
       sensor.lastReading[ReadingType.temperature] = value;
       sensor.lastReadingTime = time;
     }
@@ -136,7 +187,7 @@ describe("SensorBase", () => {
     }
 
     it("stores a new reading in the cache and the database", async () => {
-      takeReading("21.5", new Date("2026-12-18T10:00:00Z"));
+      takeReading(21.5, new Date("2026-12-18T10:00:00Z"));
 
       await sensor.updateDataStoresAsync();
 
@@ -152,7 +203,7 @@ describe("SensorBase", () => {
     });
 
     it("does not cache a reading that a failed read has cleared", async () => {
-      takeReading("21.5", new Date("2026-12-18T10:00:00Z"));
+      takeReading(21.5, new Date("2026-12-18T10:00:00Z"));
       sensor.lastReading[ReadingType.temperature] = undefined;
 
       await sensor.updateDataStoresAsync();
@@ -162,7 +213,7 @@ describe("SensorBase", () => {
     });
 
     it("does not store the same reading twice", async () => {
-      takeReading("21.5", new Date("2026-12-18T10:00:00Z"));
+      takeReading(21.5, new Date("2026-12-18T10:00:00Z"));
       await sensor.updateDataStoresAsync();
 
       await sensor.updateDataStoresAsync();
@@ -172,7 +223,7 @@ describe("SensorBase", () => {
     });
 
     it("does not store a reading whose time matches the last stored one", async () => {
-      takeReading("21.5", new Date("2026-12-18T10:00:00Z"));
+      takeReading(21.5, new Date("2026-12-18T10:00:00Z"));
       await sensor.updateDataStoresAsync();
       sensor.lastReadingTime = new Date("2026-12-18T10:00:00Z");
 
@@ -182,11 +233,11 @@ describe("SensorBase", () => {
     });
 
     it("stores the next reading once the sensor reads again", async () => {
-      takeReading("21.5", new Date("2026-12-18T10:00:00Z"));
+      takeReading(21.5, new Date("2026-12-18T10:00:00Z"));
       await sensor.updateDataStoresAsync();
       await sensor.updateDataStoresAsync();
 
-      takeReading("22.0", new Date("2026-12-18T10:02:00Z"));
+      takeReading(22.0, new Date("2026-12-18T10:02:00Z"));
       await sensor.updateDataStoresAsync();
 
       assert.isTrue(addSensorReadingAsync.calledTwice);
@@ -196,7 +247,7 @@ describe("SensorBase", () => {
     it("logs and throws a failed database write, and still caches the reading", async () => {
       const failure = new Error("connection lost");
       addSensorReadingAsync.rejects(failure);
-      takeReading("21.5", new Date("2026-12-18T10:00:00Z"));
+      takeReading(21.5, new Date("2026-12-18T10:00:00Z"));
 
       let thrown: unknown;
       try {

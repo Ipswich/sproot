@@ -148,7 +148,7 @@ describe("ESP32_ADS1115.ts tests", function () {
     );
     assert.equal(
       ads1115Sensor!.lastReading[ReadingType.voltage],
-      String(ESP32_Ads1115Device.computeVoltage(mockReading, "2/3")),
+      ESP32_Ads1115Device.computeVoltage(mockReading, "2/3"),
     );
 
     // GetReading throws an errror

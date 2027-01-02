@@ -128,7 +128,7 @@ describe("ADS1115.ts tests", function () {
     assert.isTrue(openStub.calledOnce);
     assert.equal(
       ads1115Sensor!.lastReading[ReadingType.voltage],
-      Ads1115Device.computeVoltage(mockReading, "2/3").toString(),
+      Ads1115Device.computeVoltage(mockReading, "2/3"),
     );
 
     // GetReading throws an errror

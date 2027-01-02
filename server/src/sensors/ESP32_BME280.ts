@@ -67,10 +67,11 @@ class ESP32_BME280 extends SensorBase {
         "bme280Read",
         { address: this.address },
       );
-      this.lastReading[ReadingType.temperature] = String(readings.temperature);
-      this.lastReading[ReadingType.humidity] = String(readings.humidity);
-      this.lastReading[ReadingType.pressure] = String(readings.pressure);
-      this.lastReadingTime = new Date();
+      this.recordReadings({
+        [ReadingType.temperature]: readings.temperature,
+        [ReadingType.humidity]: readings.humidity,
+        [ReadingType.pressure]: readings.pressure,
+      });
     } catch (err) {
       this.lastReading[ReadingType.temperature] = undefined;
       this.lastReading[ReadingType.humidity] = undefined;

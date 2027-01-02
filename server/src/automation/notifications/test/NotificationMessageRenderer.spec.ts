@@ -60,7 +60,7 @@ function message(
 function renderer(unit: TemperatureUnit = "celsius") {
   return new NotificationMessageRenderer(
     {
-      sensor: (id) => (id === 12 ? { name: "Bench", readings: { temperature: "1.5" } } : undefined),
+      sensor: (id) => (id === 12 ? { name: "Bench", readings: { temperature: 1.5 } } : undefined),
       output: () => undefined,
     },
     async () => unit,
