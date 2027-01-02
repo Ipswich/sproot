@@ -1,4 +1,5 @@
 import type { ISensorsRepository } from "./ISensorsRepository";
+import { toDeviceZoneNotFoundError } from "../device-zones/toDeviceZoneNotFoundError";
 import { SDBReading } from "@sproot/common/database/SDBReading";
 import { SDBSensor } from "@sproot/common/database/SDBSensor";
 import { ISensorBase } from "@sproot/common/sensors/ISensorBase";
@@ -52,23 +53,8 @@ export class SensorsRepository extends HistoryRepository implements ISensorsRepo
   }
 
   async addAsync(sensor: Omit<SDBSensor, "id">): Promise<number> {
-    return this.insertAndGetIdAsync("sensors", {
-      name: sensor.name,
-      model: sensor.model,
-      subcontroller_id: sensor.subcontrollerId ?? null,
-      address: sensor.address,
-      color: sensor.color,
-      pin: sensor.pin,
-      deviceZoneId: sensor.deviceZoneId ?? null,
-      lowCalibrationPoint: sensor.lowCalibrationPoint,
-      highCalibrationPoint: sensor.highCalibrationPoint,
-    });
-  }
-
-  async updateAsync(sensor: SDBSensor): Promise<void> {
-    return this.connection("sensors")
-      .where("id", sensor.id)
-      .update({
+    try {
+      return await this.insertAndGetIdAsync("sensors", {
         name: sensor.name,
         model: sensor.model,
         subcontroller_id: sensor.subcontrollerId ?? null,
@@ -79,6 +65,29 @@ export class SensorsRepository extends HistoryRepository implements ISensorsRepo
         lowCalibrationPoint: sensor.lowCalibrationPoint,
         highCalibrationPoint: sensor.highCalibrationPoint,
       });
+    } catch (error) {
+      throw toDeviceZoneNotFoundError(error, sensor.deviceZoneId);
+    }
+  }
+
+  async updateAsync(sensor: SDBSensor): Promise<void> {
+    try {
+      await this.connection("sensors")
+        .where("id", sensor.id)
+        .update({
+          name: sensor.name,
+          model: sensor.model,
+          subcontroller_id: sensor.subcontrollerId ?? null,
+          address: sensor.address,
+          color: sensor.color,
+          pin: sensor.pin,
+          deviceZoneId: sensor.deviceZoneId ?? null,
+          lowCalibrationPoint: sensor.lowCalibrationPoint,
+          highCalibrationPoint: sensor.highCalibrationPoint,
+        });
+    } catch (error) {
+      throw toDeviceZoneNotFoundError(error, sensor.deviceZoneId);
+    }
   }
 
   async updateSensorCalibrationAsync(

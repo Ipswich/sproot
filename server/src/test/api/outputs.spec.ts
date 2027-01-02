@@ -388,6 +388,29 @@ describe("API Tests", function () {
             ]);
             assert.lengthOf(Object.keys(app.get("outputList").outputs), 3);
           });
+
+          it("should return 400 for a zone that does not exist", async () => {
+            const outputCount = Object.keys(app.get("outputList").outputs).length;
+            const response = await request(server)
+              .post("/api/v2/outputs")
+              .send({
+                model: "PCA9685",
+                address: "0x40",
+                name: "Missing Zone Output",
+                pin: "1",
+                isPwm: true,
+                isInvertedPwm: false,
+                color: "#82c91e",
+                automationTimeout: 1,
+                deviceZoneId: 999999,
+              })
+              .expect(400);
+            validateMiddlewareValues(response);
+            assert.deepEqual(response.body["error"]["details"], [
+              "Device zone with ID 999999 not found.",
+            ]);
+            assert.lengthOf(Object.keys(app.get("outputList").outputs), outputCount);
+          });
         });
 
         describe("PATCH", async () => {
@@ -450,6 +473,28 @@ describe("API Tests", function () {
               "failsafeValue must be a whole number",
             ]);
             assert.strictEqual(app.get("outputList").outputs[createdOutputId].failsafeValue, 40);
+          });
+
+          it("should return 400 for a zone that does not exist, and change nothing", async () => {
+            const outputPath = `/api/v2/outputs/${createdOutputId}`;
+            const before = await request(server).get(outputPath).expect(200);
+            const response = await request(server)
+              .patch(outputPath)
+              .send({ name: "Refused", deviceZoneId: 999999 })
+              .expect(400);
+            validateMiddlewareValues(response);
+            assert.deepEqual(response.body["error"]["details"], [
+              "Device zone with ID 999999 not found.",
+            ]);
+            const after = await request(server).get(outputPath).expect(200);
+            for (const key of ["name", "deviceZoneId"]) {
+              assert.deepEqual(
+                after.body["content"].data[0][key],
+                before.body["content"].data[0][key],
+              );
+            }
+            const [saved] = await app.get(DI_KEYS.SprootDB).outputs.getByIdAsync(createdOutputId);
+            assert.equal(saved.name, before.body["content"].data[0].name);
           });
 
           it("should return 400 for an empty address", async () => {

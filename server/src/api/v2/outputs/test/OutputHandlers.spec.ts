@@ -8,6 +8,7 @@ import { SDBOutput } from "@sproot/common/database/SDBOutput";
 import sinon from "sinon";
 import { SuccessResponse, ErrorResponse } from "@sproot/common/api/v2/Responses";
 import { Models } from "@sproot/common/outputs/Models";
+import { DeviceZoneNotFoundError } from "../../../../database/repositories/device-zones/IDeviceZonesRepository";
 
 const LOG_TIME = "2026-05-10T12:00:00.000Z";
 const LIVE_VALUES = {
@@ -288,6 +289,33 @@ describe("OutputHandlers.ts tests", () => {
 
       assert.equal(success.statusCode, 201);
       assert.isTrue(outputList.addOutputAsync.calledOnce);
+    });
+
+    it("should return a 400 for a device zone that does not exist", async () => {
+      const mockRequest = {
+        app: { get: () => outputList },
+        originalUrl: "/api/v2/outputs",
+        body: {
+          model: Models.PCA9685,
+          address: "0x40",
+          name: "test output",
+          pin: "0",
+          isPwm: true,
+          isInvertedPwm: true,
+          automationTimeout: 60,
+          color: "#FF0000",
+          deviceZoneId: 9,
+        },
+      } as unknown as Request;
+      outputList.addOutputAsync.rejects(new DeviceZoneNotFoundError(9));
+
+      const error = (await addAsync(mockRequest, mockResponse)) as ErrorResponse;
+
+      assert.equal(error.statusCode, 400);
+      assert.equal(error.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
+      assert.equal(error.error.name, "Bad Request");
+      assert.equal(error.error.url, "/api/v2/outputs");
+      assert.deepEqual(error.error["details"], ["Device zone with ID 9 not found."]);
     });
 
     it("should return a 503 if the database is unreachable", async () => {
@@ -583,6 +611,22 @@ describe("OutputHandlers.ts tests", () => {
       assert.equal(error.error.url, "/api/v2/outputs/-1");
       assert.deepEqual(error.error["details"], ["Output with ID -1 not found."]);
       assert.isTrue(outputList.updateOutputAsync.notCalled);
+    });
+
+    it("should return a 400 for a device zone that does not exist", async () => {
+      sinon.stub(outputList, "outputData").value({ 1: existingOutput() });
+      outputList.updateOutputAsync.rejects(new DeviceZoneNotFoundError(9));
+
+      const error = (await updateAsync(
+        updateRequest({ deviceZoneId: 9 }),
+        mockResponse,
+      )) as ErrorResponse;
+
+      assert.equal(error.statusCode, 400);
+      assert.equal(error.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
+      assert.equal(error.error.name, "Bad Request");
+      assert.equal(error.error.url, "/api/v2/outputs/1");
+      assert.deepEqual(error.error["details"], ["Device zone with ID 9 not found."]);
     });
 
     it("should return a 503 if the database is unreachable", async () => {
