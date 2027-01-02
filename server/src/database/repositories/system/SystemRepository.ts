@@ -393,7 +393,7 @@ export class SystemRepository extends BaseKnexRepository implements ISystemRepos
     while (windowStart > oldestTime) {
       await this.refreshAggregateChunkAsync(tableName, windowStart, windowEnd, refreshed, logger);
       windowEnd = windowStart;
-      windowStart = new Date(windowStart.getFullYear(), windowStart.getMonth() - 1, 1, 0, 0, 0, 0);
+      windowStart = new Date(Date.UTC(windowStart.getUTCFullYear(), windowStart.getUTCMonth() - 1));
     }
 
     if (windowStart <= oldestTime) {
@@ -437,8 +437,9 @@ export class SystemRepository extends BaseKnexRepository implements ISystemRepos
     }
   }
 
+  /** The start of the month in UTC, where aggregate buckets start. A bucket split between two refresh windows is skipped. */
   private alignToMonth(date: Date): Date {
-    return new Date(date.getFullYear(), date.getMonth(), 1, 0, 0, 0, 0);
+    return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth()));
   }
 
   private getFirstRawRow(
