@@ -4,9 +4,6 @@ const DAY_MS = 24 * HOUR_MS;
 /** TimescaleDB counts buckets from this Monday, in days since 1970. */
 const ORIGIN_DAY = Date.UTC(2000, 0, 3) / DAY_MS;
 
-/** The summaries of a day's last hour are ready about two minutes after the day ends. */
-const SUMMARY_DELAY_MS = 3 * 60_000;
-
 /** Days in the server's time zone, which are 23 or 25 hours long when the clocks change. */
 export interface DayBuckets {
   /** When each bucket starts, oldest first. */
@@ -49,16 +46,20 @@ export function getBucketsAround(
   return { starts, end: next };
 }
 
-/**
- * The days that start from `start` up to and including `end`, or null when there are none. Leaves out today and a day
- * that has just ended, whose summaries are incomplete.
- */
-export function getCompleteDays(start: Date, end: Date, now = new Date()): DayBuckets | null {
-  const today = startOfDay(new Date(now.getTime() - SUMMARY_DELAY_MS));
+/** The days that start from `start` up to and including `end`, without today. Null when there are none. */
+export function getEndedDays(start: Date, end: Date, now = new Date()): DayBuckets | null {
+  const today = startOfDay(now);
   const around = getBucketsAround(start, end, 1, now);
   const starts = around.starts.filter((day) => day >= start && day <= end && day < today);
   const last = starts.at(-1);
   return last ? { starts, end: startOfDay(last, 1) } : null;
+}
+
+/** The days that end at or before a time, or null when there are none. */
+export function keepDaysUntil({ starts, end }: DayBuckets, time: Date): DayBuckets | null {
+  const ends = [...starts.slice(1), end].filter((dayEnd) => dayEnd <= time);
+  const lastEnd = ends.at(-1);
+  return lastEnd ? { starts: starts.slice(0, ends.length), end: lastEnd } : null;
 }
 
 /** False in zones such as India's, where hourly summaries span two days. */

@@ -92,6 +92,7 @@ export default function OutputPower() {
         downsampleSelection: isEnergy
           ? energyValues
           : settings.downsampleSelection,
+        ...(isEnergy && { refreshEvery: "1h" }),
         wholeBuckets: isEnergy,
         aggregate,
         extraRequest: { metric },

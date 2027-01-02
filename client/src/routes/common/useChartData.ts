@@ -60,6 +60,8 @@ interface ChartDataOptions<TRequest, TData> {
   chartInterval: string;
   customTimeRange?: { start: Date; end: Date } | null | undefined;
   downsampleSelection: string;
+  /** Looks for new data once in each bucket of this length, when that is less often than the data has buckets. */
+  refreshEvery?: string;
   /** Ends a preset interval at the last full bucket instead of now, so that it holds only whole buckets. */
   wholeBuckets?: boolean;
   aggregate: Aggregate;
@@ -96,6 +98,7 @@ export function useChartData<TRequest extends ChartQuery, TData>({
   chartInterval,
   customTimeRange,
   downsampleSelection,
+  refreshEvery,
   wholeBuckets = false,
   aggregate,
   percentile,
@@ -108,7 +111,7 @@ export function useChartData<TRequest extends ChartQuery, TData>({
   const timeZone = useServerTimeZone();
   const rangeMs = getRangeMs({ chartInterval, customTimeRange });
   const downsample = resolveSelectedDownsample(downsampleSelection, rangeMs);
-  const now = useChartClock(downsample, timeZone);
+  const now = useChartClock(refreshEvery ?? downsample, timeZone);
 
   const presetEndMs = wholeBuckets
     ? getBucketStart(now, downsample, timeZone).getTime()

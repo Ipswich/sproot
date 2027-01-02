@@ -229,7 +229,18 @@ export class SensorsRepository extends HistoryRepository implements ISensorsRepo
   async #queryDaysAsync(request: SensorDataQueryRequest): Promise<HistoryPage> {
     const limit = getPageLimit(request);
     const aggregates = request.aggregates ?? DEFAULT_AGGREGATES;
-    const days = this.getRequestedDays(request);
+    const filterDevice: Knex.QueryCallback = (query) => {
+      query.where("sensor_id", request.id);
+      if (request.readingTypes?.length) {
+        query.whereIn("metric", request.readingTypes);
+      }
+    };
+    const days = await this.getRequestedDaysAsync(request, {
+      history: "sensor_data",
+      filterHistory: filterDevice,
+      summaries: SENSOR_AGGREGATE_TABLES,
+      filterSummaries: filterDevice,
+    });
     const rows: Array<Record<string, unknown>> = days
       ? await buildDailyQuery(
           this.connection,

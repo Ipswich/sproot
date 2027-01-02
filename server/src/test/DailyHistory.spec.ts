@@ -13,6 +13,7 @@ import { DI_KEYS } from "../utils/DependencyInjectionConstants";
 import { app, server } from "./setup";
 
 const DEVICE_ID = 1_900_000_002;
+const LATE_DEVICE_ID = 1_900_000_003;
 const MINUTE_MS = 60_000;
 const VIEWS = ["sensor_data", "output_data", "output_power"].flatMap((table) => [
   `${table}_5m`,
@@ -68,17 +69,24 @@ describe("Daily history", function () {
 
   before(async () => {
     knex = app.get(DI_KEYS.KnexConnection);
-    const device = { id: DEVICE_ID, name: "Daily", color: "#82c91e" };
-    await knex("sensors").insert({ ...device, model: "BME280", address: "0x02" });
-    await knex("outputs").insert({
-      ...device,
-      model: "PCA9685",
-      address: "0x7e",
-      pin: "15",
-      isPwm: true,
-      isInvertedPwm: false,
-      automationTimeout: 1,
-    });
+    const devices = [
+      { id: DEVICE_ID, name: "Daily", color: "#82c91e" },
+      { id: LATE_DEVICE_ID, name: "Late", color: "#82c91e" },
+    ];
+    await knex("sensors").insert(
+      devices.map((device, index) => ({ ...device, model: "BME280", address: `0x0${index + 2}` })),
+    );
+    await knex("outputs").insert(
+      devices.map((device, index) => ({
+        ...device,
+        model: "PCA9685",
+        address: "0x7e",
+        pin: String(15 - index),
+        isPwm: true,
+        isInvertedPwm: false,
+        automationTimeout: 1,
+      })),
+    );
     await knex.batchInsert(
       "sensor_data",
       times.map((logTime) => ({
@@ -107,8 +115,8 @@ describe("Daily history", function () {
   after(async () => {
     await knex("sensor_data").where("sensor_id", DEVICE_ID).delete();
     await knex("output_data").where("output_id", DEVICE_ID).delete();
-    await knex("sensors").where("id", DEVICE_ID).delete();
-    await knex("outputs").where("id", DEVICE_ID).delete();
+    await knex("sensors").whereIn("id", [DEVICE_ID, LATE_DEVICE_ID]).delete();
+    await knex("outputs").whereIn("id", [DEVICE_ID, LATE_DEVICE_ID]).delete();
     await refreshAsync();
   });
 
@@ -308,6 +316,108 @@ describe("Daily history", function () {
     ]) {
       assert.deepEqual(page, { xAxis: { field: "time", values: [] }, data: null });
     }
+  });
+
+  describe("a day whose last summary is late", () => {
+    let start: Date;
+    const at = (minutes: number) => new Date(start.getTime() + minutes * MINUTE_MS);
+    const DAY = 24 * 60;
+
+    const refreshLateAsync = async (from: number, to: number) => {
+      for (const view of VIEWS) {
+        await refreshContinuousAggregateAsync(knex, view, {
+          windowStart: at(from),
+          windowEnd: at(to),
+        });
+      }
+    };
+
+    /** Records a value in each day, at its start and in its last minute, and one an hour into the day after. */
+    const recordTwoDaysAsync = async (timeZone: string, firstDay: string) => {
+      process.env["TZ"] = timeZone;
+      start = new Date(firstDay);
+      const logTimes = [0, DAY - 1, DAY, 2 * DAY - 1, 2 * DAY + 61].map(at);
+      await knex("sensor_data").insert(
+        logTimes.map((logTime) => ({
+          sensor_id: LATE_DEVICE_ID,
+          metric: "temperature",
+          units: "°C",
+          data: 20,
+          logTime,
+        })),
+      );
+      await knex("output_data").insert(
+        logTimes.map((logTime) => ({
+          output_id: LATE_DEVICE_ID,
+          value: 20,
+          controlMode: "manual",
+          logTime,
+          watts: 20,
+        })),
+      );
+    };
+
+    /** The days that each kind of history has, oldest first and counted from the first day. */
+    const getDaysAsync = async () => {
+      const query = {
+        id: LATE_DEVICE_ID,
+        timeRange: { start: at(0).toISOString(), end: at(DAY).toISOString() },
+        downsample: "1d",
+      };
+      const sensors = new SensorsRepository(knex);
+      const outputs = new OutputsRepository(knex);
+      const pages = [
+        await sensors.getDataAsync(query),
+        await sensors.getDataAsync({ ...query, readingTypes: ["temperature"] }),
+        await outputs.getDataAsync(query),
+        await outputs.getDataAsync({ ...query, metric: "energy" }),
+      ];
+      return pages.map(({ xAxis }) =>
+        xAxis.values
+          .map((time) => (Date.parse(time) - start.getTime()) / (DAY * MINUTE_MS))
+          .reverse(),
+      );
+    };
+
+    afterEach(async () => {
+      await knex("sensor_data").where("sensor_id", LATE_DEVICE_ID).delete();
+      await knex("output_data").where("output_id", LATE_DEVICE_ID).delete();
+      await refreshLateAsync(-60, 3 * DAY);
+    });
+
+    for (const { timeZone, firstDay, step } of [
+      { timeZone: "America/Los_Angeles", firstDay: "2025-06-10T07:00:00Z", step: 60 },
+      { timeZone: "Asia/Kolkata", firstDay: "2025-07-10T18:30:00Z", step: 5 },
+    ]) {
+      it(`is left out in ${timeZone} until the summary is ready`, async () => {
+        await recordTwoDaysAsync(timeZone, firstDay);
+        assert.deepEqual(await getDaysAsync(), [[], [], [], []]);
+
+        // Windows start on the hour of UTC, which the days of India do not.
+        await refreshLateAsync(-30, 2 * DAY - step);
+        assert.deepEqual(await getDaysAsync(), [[0], [0], [0], [0]]);
+
+        await refreshLateAsync(-30, 2 * DAY);
+        assert.deepEqual(await getDaysAsync(), [
+          [0, 1],
+          [0, 1],
+          [0, 1],
+          [0, 1],
+        ]);
+      });
+    }
+
+    it("is included once there are newer summaries, as the late one may never come", async () => {
+      await recordTwoDaysAsync("America/Los_Angeles", "2025-06-10T07:00:00Z");
+      await refreshLateAsync(0, 2 * DAY - 60);
+      await refreshLateAsync(2 * DAY + 60, 2 * DAY + 120);
+      assert.deepEqual(await getDaysAsync(), [
+        [0, 1],
+        [0, 1],
+        [0, 1],
+        [0, 1],
+      ]);
+    });
   });
 
   it("accepts any range and percentile through the API", async () => {

@@ -60,6 +60,7 @@ function createQueryBuilderStub(rows: unknown[]): Record<string, unknown> {
     builder[method] = sinon.stub().callsFake(() => builder);
   }
 
+  builder["first"] = sinon.stub().resolves(rows[0]);
   builder["toQuery"] = sinon.stub().returns("SELECT * FROM test");
   return builder;
 }

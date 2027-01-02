@@ -2,7 +2,11 @@ import type {
   Aggregate,
   OutputDataQueryResponse,
 } from "@sproot/common/api/v2/Schemas";
-import { formatMonthAndDay, getBucketStart } from "../../requests/chartBuckets";
+import {
+  formatMonthAndDay,
+  getBucketEnd,
+  getBucketStart,
+} from "../../requests/chartBuckets";
 import type { MergedChartData } from "../../requests/chartDataPagination";
 import { buildChartTimeline } from "../../requests/chartDataTypes";
 import type { PowerLine } from "./powerLines";
@@ -110,18 +114,24 @@ export function buildEnergyPoints(
     return points;
   }
 
-  const days = new Map<number, PowerPoint>();
+  const days: PowerPoint[] = [];
+  let nextDayStart = -Infinity;
   for (const point of points) {
-    const dayStart = getBucketStart(
-      new Date(point.start),
-      "1d",
-      range.timeZone,
-    );
-    const day = days.get(dayStart.getTime()) ?? {
-      name: formatMonthAndDay(dayStart, range.timeZone),
-      start: point.start,
-      end: point.end,
-    };
+    // Working out a day is slow, so this is done once for each day and not for each value.
+    if (point.start >= nextDayStart) {
+      const dayStart = getBucketStart(
+        new Date(point.start),
+        "1d",
+        range.timeZone,
+      );
+      nextDayStart = getBucketEnd(dayStart, "1d", range.timeZone).getTime();
+      days.push({
+        name: formatMonthAndDay(dayStart, range.timeZone),
+        start: point.start,
+        end: point.end,
+      });
+    }
+    const day = days.at(-1)!;
     day.end = point.end;
     for (const { id } of lines) {
       const key = lineKey(id);
@@ -129,9 +139,8 @@ export function buildEnergyPoints(
         day[key] = Number(day[key] ?? 0) + Number(point[key]);
       }
     }
-    days.set(dayStart.getTime(), day);
   }
-  return [...days.values()];
+  return days;
 }
 
 /** The energy of each line of the list, without the lines that have none recorded. */

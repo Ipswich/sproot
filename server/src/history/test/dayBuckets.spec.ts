@@ -1,7 +1,8 @@
 import { assert } from "chai";
 import {
   getBucketsAround,
-  getCompleteDays,
+  getEndedDays,
+  keepDaysUntil,
   parseDayCount,
   startOnTheHour,
   type DayBuckets,
@@ -45,10 +46,10 @@ describe("dayBuckets", () => {
     }
   });
 
-  describe("getCompleteDays", () => {
+  describe("getEndedDays", () => {
     const getDays = (timeZone: string, start: string, end: string, now = NOW) => {
       process.env["TZ"] = timeZone;
-      return getCompleteDays(new Date(start), new Date(end), now);
+      return getEndedDays(new Date(start), new Date(end), now);
     };
 
     it("includes the days that start in the range, at its ends too", () => {
@@ -87,8 +88,8 @@ describe("dayBuckets", () => {
     }
 
     for (const [now, newest] of [
-      ["2027-01-02T08:02:59Z", "2026-12-31T08:00"],
-      ["2027-01-02T08:03:00Z", "2027-01-01T08:00"],
+      ["2027-01-02T07:59:59Z", "2026-12-31T08:00"],
+      ["2027-01-02T08:00:00Z", "2027-01-01T08:00"],
     ] as const) {
       it(`has ${newest} as its newest day at ${now}`, () => {
         const days = getDays(
@@ -108,6 +109,27 @@ describe("dayBuckets", () => {
         "1970-01-02T00:00",
         "1970-01-03T00:00",
       ]);
+    });
+  });
+
+  describe("keepDaysUntil", () => {
+    const days = {
+      starts: [new Date("2026-06-01T07:00:00Z"), new Date("2026-06-02T07:00:00Z")],
+      end: new Date("2026-06-03T07:00:00Z"),
+    };
+
+    for (const [time, expected] of [
+      ["2026-06-03T07:00:00Z", ["2026-06-01T07:00", "2026-06-02T07:00", "2026-06-03T07:00"]],
+      ["2026-06-03T06:59:59Z", ["2026-06-01T07:00", "2026-06-02T07:00"]],
+      ["2026-06-02T07:00:00Z", ["2026-06-01T07:00", "2026-06-02T07:00"]],
+    ] as const) {
+      it(`keeps the days that end by ${time}`, () => {
+        assert.deepEqual(describeBuckets(keepDaysUntil(days, new Date(time))!), [...expected]);
+      });
+    }
+
+    it("is null when no day ends by then", () => {
+      assert.isNull(keepDaysUntil(days, new Date("2026-06-02T06:59:59Z")));
     });
   });
 
@@ -146,7 +168,7 @@ describe("dayBuckets", () => {
   ] as const) {
     it(`says whether days start on the hour in ${timeZone}: ${expected}`, () => {
       process.env["TZ"] = timeZone;
-      const days = getCompleteDays(
+      const days = getEndedDays(
         new Date("2026-01-01T00:00:00Z"),
         new Date("2026-12-01T00:00:00Z"),
         NOW,

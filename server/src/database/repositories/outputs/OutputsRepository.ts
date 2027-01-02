@@ -7,7 +7,7 @@ import {
   OutputDataQueryRequest,
   HistoryPage,
 } from "../../../history/QueryTypes";
-import { startOnTheHour } from "../../../history/dayBuckets";
+import { type DayBuckets, startOnTheHour } from "../../../history/dayBuckets";
 import { isPrecomputedInterval } from "@sproot/common/history/PrecomputedInterval";
 import { OUTPUT_METRIC_UNITS, OutputPowerMetric } from "@sproot/common/outputs/OutputMetric";
 import type { IOutputsRepository } from "./IOutputsRepository";
@@ -258,7 +258,13 @@ export class OutputsRepository extends HistoryRepository implements IOutputsRepo
   async #queryDaysAsync(request: OutputDataQueryRequest): Promise<HistoryPage> {
     const limit = getPageLimit(request);
     const aggregates = request.aggregates ?? DEFAULT_AGGREGATES;
-    const days = this.getRequestedDays(request);
+    const filterDevice: Knex.QueryCallback = (query) => query.where("output_id", request.id);
+    const days = await this.getRequestedDaysAsync(request, {
+      history: "output_data",
+      filterHistory: filterDevice,
+      summaries: OUTPUT_AGGREGATE_TABLES,
+      filterSummaries: filterDevice,
+    });
     const rows: Array<Record<string, unknown>> = days
       ? await this.#joinOutputs(
           buildDailyQuery(this.connection, OUTPUT_AGGREGATE_TABLES, days, OUTPUT_HISTORY_COLUMNS, {
@@ -343,17 +349,18 @@ export class OutputsRepository extends HistoryRepository implements IOutputsRepo
       .orderBy("history.bucket", "desc");
   }
 
-  /** Returns null when a request for daily values covers no whole day. */
+  /** `days` are the ones to return for an interval of "1d". Returns null when there are none. */
   #buildPowerQuery(
     request: OutputDataQueryRequest,
     interval: string,
     column: PowerColumn,
+    days: DayBuckets | null,
   ): Knex.QueryBuilder | null {
     if (!isPrecomputedInterval(interval)) {
       return this.#buildRawPowerQuery(request, interval, column);
     }
     return interval === "1d"
-      ? this.#buildDailyPowerQuery(request, column)
+      ? days && this.#buildDailyPowerQuery(request, column, days)
       : this.#buildPowerSummaryQuery(request, OUTPUT_POWER_AGGREGATE_TABLES[interval], column);
   }
 
@@ -376,14 +383,24 @@ export class OutputsRepository extends HistoryRepository implements IOutputsRepo
       .where(`${column}_count`, ">", 0);
   }
 
+  #getPowerDaysAsync(
+    request: OutputDataQueryRequest,
+    column: PowerColumn,
+  ): Promise<DayBuckets | null> {
+    return this.getRequestedDaysAsync(request, {
+      history: "output_data",
+      filterHistory: (query) => query.where("output_id", request.id).whereNotNull(column),
+      summaries: OUTPUT_POWER_AGGREGATE_TABLES,
+      filterSummaries: (query) =>
+        query.where("output_id", request.id).where(`${column}_count`, ">", 0),
+    });
+  }
+
   #buildDailyPowerQuery(
     request: OutputDataQueryRequest,
     column: PowerColumn,
-  ): Knex.QueryBuilder | null {
-    const days = this.getRequestedDays(request);
-    if (!days) {
-      return null;
-    }
+    days: DayBuckets,
+  ): Knex.QueryBuilder {
     const raw = (sql: string) => this.connection.raw(sql);
     return this.connection(OUTPUT_POWER_AGGREGATE_TABLES[startOnTheHour(days) ? "1h" : "5m"])
       .select(
@@ -427,7 +444,8 @@ export class OutputsRepository extends HistoryRepository implements IOutputsRepo
     const limit = getPageLimit(request);
     const interval = request.downsample ?? "5m";
     const column = metric === "energy" ? "watts" : metric;
-    const buckets = this.#buildPowerQuery(request, interval, column);
+    const days = interval === "1d" ? await this.#getPowerDaysAsync(request, column) : null;
+    const buckets = this.#buildPowerQuery(request, interval, column, days);
     const query = buckets && this.#joinOutputs(buckets).limit(limit + 1);
     const rows: Array<Record<string, unknown>> = !query
       ? []
