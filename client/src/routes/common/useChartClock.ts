@@ -1,16 +1,21 @@
 import { useEffect, useState } from "react";
+import { getBucketStart } from "../../requests/chartBuckets";
 
 const CHECK_INTERVAL_MS = 15_000;
 /** The server waits this long after a bucket ends before it averages it. */
 const BUCKET_READY_DELAY_MS = 60_000;
 
-/** The time a chart is drawn for, which moves on once a new bucket of this length can be ready. */
-export function useChartClock(bucketMs: number): Date {
+/** The time a chart is drawn for, which moves on once a new bucket can be ready. */
+export function useChartClock(downsample: string, timeZone: string): Date {
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
     const lastReadyBucket = (time: Date) =>
-      Math.floor((time.getTime() - BUCKET_READY_DELAY_MS) / bucketMs);
+      getBucketStart(
+        new Date(time.getTime() - BUCKET_READY_DELAY_MS),
+        downsample,
+        timeZone,
+      ).getTime();
     const update = () =>
       setNow((shown) => {
         const current = new Date();
@@ -27,7 +32,7 @@ export function useChartClock(bucketMs: number): Date {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", update);
     };
-  }, [bucketMs]);
+  }, [downsample, timeZone]);
 
   return now;
 }

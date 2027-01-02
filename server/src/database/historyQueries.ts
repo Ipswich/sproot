@@ -1,5 +1,7 @@
+import { DayBuckets, startOnTheHour } from "../history/dayBuckets";
 import {
   Aggregate,
+  AggregateTables,
   DEFAULT_LIMIT,
   DeviceHistory,
   MAX_LIMIT,
@@ -193,19 +195,96 @@ export function buildHistoryPage(
   return response;
 }
 
+export function timeBucket(knex: Knex, interval: string): Knex.Raw {
+  return knex.raw('time_bucket(?::interval, "logTime")', [interval]);
+}
+
+/** The start of the day bucket that a row belongs to. The query must leave out rows from before the first one. */
+export function dayBucket(
+  knex: Knex,
+  timeColumn: "bucket" | "logTime",
+  { starts }: DayBuckets,
+): Knex.Raw {
+  return knex.raw("(?::timestamptz[])[width_bucket(??, ?::timestamptz[])]", [
+    starts,
+    timeColumn,
+    starts,
+  ]);
+}
+
+/**
+ * Adds up the hourly summaries of a device by day, or the 5 minute ones when its days do not start on the hour. The
+ * percentile is read only when asked for, since merging its sketches takes longer than everything else.
+ */
+export function buildDailyQuery(
+  knex: Knex,
+  tables: AggregateTables,
+  days: DayBuckets,
+  columns: HistoryColumns,
+  {
+    filter,
+    limit,
+    percentile,
+  }: { filter: Knex.QueryCallback; limit: number; percentile: number | null },
+) {
+  const suffix = columns.aggregateSuffix;
+  const [average, minimum, maximum, deviation, first, last] = [
+    "average",
+    "minimum",
+    "maximum",
+    "stddev",
+    "first",
+    "last",
+  ].map((name) => `${name}${suffix}`);
+  const isSensor = suffix === "_data";
+
+  return (
+    knex(tables[startOnTheHour(days) ? "1h" : "5m"])
+      .select(
+        knex.raw("? AS bucket", [dayBucket(knex, "bucket", days)]),
+        columns.id,
+        ...(isSensor ? ["metric", knex.raw("first(units, bucket) AS units")] : []),
+        knex.raw("SUM(sample_count) AS sample_count"),
+        knex.raw(`SUM(${average} * sample_count) / SUM(sample_count) AS ${average}`),
+        knex.raw(`MIN(${minimum}) AS ${minimum}`),
+        knex.raw(`MAX(${maximum}) AS ${maximum}`),
+        // Adds the variation within the summaries to the variation between their averages.
+        knex.raw(`
+        SQRT(GREATEST(
+          SUM((sample_count - 1) * COALESCE(${deviation}, 0) ^ 2)
+            + SUM(sample_count * ${average} ^ 2)
+            - SUM(sample_count * ${average}) ^ 2 / SUM(sample_count),
+          0
+        ) / NULLIF(SUM(sample_count) - 1, 0)) AS ${deviation}`),
+        knex.raw(`first(${first}, bucket) AS ${first}`),
+        knex.raw(`last(${last}, bucket) AS ${last}`),
+        ...(percentile === null
+          ? []
+          : [
+              knex.raw(`approx_percentile(?, rollup(percentile_sketch)) AS percentile${suffix}`, [
+                percentile,
+              ]),
+            ]),
+      )
+      .where(filter)
+      // By position, since the name "bucket" would mean the summary's own column.
+      .groupByRaw(isSensor ? "1, 2, 3" : "1, 2")
+      .orderByRaw("1 DESC")
+      .limit(limit + 1)
+  );
+}
+
 export function buildSensorRawQuery(
   knex: Knex,
-  interval: string,
+  bucket: Knex.Raw,
   filter: Knex.QueryCallback,
   limit: number,
   percentile = 0.5,
 ) {
-  const bucketExpr = knex.raw('time_bucket(?::interval, "logTime") AS bucket', [interval]);
-
   return knex("sensor_data")
     .join("sensors", "sensor_data.sensor_id", "sensors.id")
     .select(
-      bucketExpr,
+      knex.raw("? AS bucket", [bucket]),
       "sensor_id",
       "sensors.name as sensor_name",
       "metric",
@@ -227,17 +306,15 @@ export function buildSensorRawQuery(
 
 export function buildOutputRawQuery(
   knex: Knex,
-  interval: string,
+  bucket: Knex.Raw,
   filter: Knex.QueryCallback,
   limit: number,
   percentile = 0.5,
 ) {
-  const bucketExpr = knex.raw('time_bucket(?::interval, "logTime") AS bucket', [interval]);
-
   return knex("output_data")
     .join("outputs", "output_data.output_id", "outputs.id")
     .select(
-      bucketExpr,
+      knex.raw("? AS bucket", [bucket]),
       "output_id",
       knex.raw('"outputs"."name" as output_name'),
       knex.raw("'%' as output_units"),

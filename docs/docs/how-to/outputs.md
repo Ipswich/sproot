@@ -155,7 +155,7 @@ Controls the time bucket size for chart data points. Available options:
 | 30 minutes | One data point every 30 minutes                                                                                      |
 | 1 hour     | One data point per hour                                                                                              |
 | 6 hours    | One data point every 6 hours                                                                                         |
-| 1 day      | One data point per day                                                                                               |
+| 1 day      | One data point per day, in the server's time zone                                                                    |
 | Custom...  | Opens a custom resolution editor with a numeric input and unit selector (minutes, hours, or days)                    |
 
 #### Percentile

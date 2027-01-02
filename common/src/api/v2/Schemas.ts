@@ -58,6 +58,10 @@ export type AuthenticationSession = {
      * True when nobody is logged in and there is only one user, who can log in without a username.
      */
     passwordOnly: boolean;
+    /**
+     * The server's time zone, as an IANA name. Null when authentication is on and nobody is logged in.
+     */
+    timeZone: string | null;
 };
 
 /**
@@ -2672,7 +2676,7 @@ export type OutputDataQuery = {
      */
     "timeRange.end": string;
     /**
-     * Downsample interval (e.g. '5m', '1h', '1d', '15 minutes')
+     * Downsample interval (e.g. '5m', '1h', '1d', '15 minutes'). Days follow the server's time zone.
      */
     downsample?: string;
     /**
@@ -2773,7 +2777,7 @@ export type SensorDataQuery = {
      */
     "timeRange.end": string;
     /**
-     * Downsample interval (e.g. '5m', '1h', '1d', '15 minutes')
+     * Downsample interval (e.g. '5m', '1h', '1d', '15 minutes'). Days follow the server's time zone.
      */
     downsample?: string;
     /**

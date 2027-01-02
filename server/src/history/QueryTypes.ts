@@ -17,7 +17,7 @@ export type Aggregate = (typeof VALID_AGGREGATES)[number];
 
 /**
  * Any PostgreSQL interval. 5m, 1h and 1d are read from continuous aggregates, and others are computed
- * from the raw data.
+ * from the raw data. Whole days follow the server's time zone.
  */
 export type Downsample = string;
 
@@ -35,19 +35,22 @@ export function getDefaultOutputAggregates(metric: OutputMetric = "value"): Aggr
   return metric === "energy" ? ["sum"] : [...DEFAULT_AGGREGATES];
 }
 
-export const SENSOR_AGGREGATE_TABLES: Record<PrecomputedInterval, string> = {
+/** The days of the "1d" aggregates are in UTC, so daily values are added up from the others. */
+export type AggregateTables = Record<PrecomputedInterval, string>;
+
+export const SENSOR_AGGREGATE_TABLES: AggregateTables = {
   "5m": "sensor_data_5m",
   "1h": "sensor_data_1h",
   "1d": "sensor_data_1d",
 };
 
-export const OUTPUT_AGGREGATE_TABLES: Record<PrecomputedInterval, string> = {
+export const OUTPUT_AGGREGATE_TABLES: AggregateTables = {
   "5m": "output_data_5m",
   "1h": "output_data_1h",
   "1d": "output_data_1d",
 };
 
-export const OUTPUT_POWER_AGGREGATE_TABLES: Record<PrecomputedInterval, string> = {
+export const OUTPUT_POWER_AGGREGATE_TABLES: AggregateTables = {
   "5m": "output_power_5m",
   "1h": "output_power_1h",
   "1d": "output_power_1d",

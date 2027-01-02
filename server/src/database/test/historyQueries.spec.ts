@@ -17,6 +17,7 @@ import {
   normalizeBucketMinutes,
   OUTPUT_HISTORY_COLUMNS,
   SENSOR_HISTORY_COLUMNS,
+  timeBucket,
 } from "../historyQueries";
 import { assert } from "chai";
 import knex from "knex";
@@ -384,7 +385,12 @@ describe("raw query builders", () => {
     ["buildOutputRawQuery", buildOutputRawQuery],
   ] as const) {
     it(`${name} binds the interval instead of writing it into the SQL`, () => {
-      const { sql, bindings } = buildQuery(connection, interval, noFilter, 10).toSQL();
+      const { sql, bindings } = buildQuery(
+        connection,
+        timeBucket(connection, interval),
+        noFilter,
+        10,
+      ).toSQL();
 
       assert.include(sql, 'time_bucket(?::interval, "logTime") AS bucket');
       assert.notInclude(sql, "SELECT 1");
@@ -392,7 +398,13 @@ describe("raw query builders", () => {
     });
 
     it(`${name} uses the requested percentile`, () => {
-      const query = buildQuery(connection, "15 minutes", noFilter, 10, 0.95);
+      const query = buildQuery(
+        connection,
+        timeBucket(connection, "15 minutes"),
+        noFilter,
+        10,
+        0.95,
+      );
 
       assert.deepEqual(query.toSQL().bindings, ["15 minutes", 0.95, 11]);
     });

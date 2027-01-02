@@ -1,4 +1,11 @@
 import { OutputDataQueryRequest, SensorDataQueryRequest } from "../../../history/QueryTypes";
+import {
+  DayBuckets,
+  getBucketsAround,
+  getCompleteDays,
+  parseDayCount,
+} from "../../../history/dayBuckets";
+import { dayBucket, timeBucket } from "../../historyQueries";
 import { Knex } from "knex";
 import { BaseKnexRepository } from "./BaseKnexRepository";
 
@@ -63,6 +70,56 @@ export abstract class HistoryRepository extends BaseKnexRepository {
         query.whereIn("metric", readingTypes);
       }
     };
+  }
+
+  /**
+   * The days that start in the request's time range, or null when there are none. Each is counted in
+   * full, even when it ends after the range. A cursor ends the range before the day it names.
+   */
+  protected getRequestedDays(
+    request: SensorDataQueryRequest | OutputDataQueryRequest,
+  ): DayBuckets | null {
+    const cursor = this.parseCursor(request.cursor);
+    return getCompleteDays(
+      new Date(request.timeRange.start),
+      cursor ? new Date(cursor.getTime() - 1) : new Date(request.timeRange.end),
+    );
+  }
+
+  /** Limits a query of summaries to a device and days, and to the reading types if any. */
+  protected buildDaysFilter(
+    request: SensorDataQueryRequest | OutputDataQueryRequest,
+    idColumn: "sensor_id" | "output_id",
+    { starts, end }: DayBuckets,
+    readingTypes: string[] = [],
+  ): Knex.QueryCallback {
+    return (query) => {
+      query.where(idColumn, request.id).where("bucket", ">=", starts[0]!).where("bucket", "<", end);
+      if (readingTypes.length > 0) {
+        query.whereIn("metric", readingTypes);
+      }
+    };
+  }
+
+  /** Groups recorded data by the interval: by days in the server's time zone, or by another length of time. */
+  protected getRawBucket(
+    request: SensorDataQueryRequest | OutputDataQueryRequest,
+    interval: string,
+  ): Knex.Raw {
+    const dayCount = parseDayCount(interval);
+    if (dayCount === null) {
+      return timeBucket(this.connection, interval);
+    }
+    const { start, end } = request.timeRange;
+    return dayBucket(
+      this.connection,
+      "logTime",
+      getBucketsAround(
+        new Date(start),
+        this.parseCursor(request.cursor) ?? new Date(end),
+        dayCount,
+      ),
+    );
   }
 
   /**

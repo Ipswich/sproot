@@ -15,6 +15,7 @@ import {
   SENSOR_AGGREGATE_TABLES,
 } from "../../../history/QueryTypes";
 import {
+  buildDailyQuery,
   buildHistoryPage,
   buildSensorRawQuery,
   getLookbackDate,
@@ -217,13 +218,33 @@ export class SensorsRepository extends HistoryRepository implements ISensorsRepo
 
   async getDataAsync(request: SensorDataQueryRequest): Promise<HistoryPage> {
     const downsample = request.downsample ?? "5m";
-    const tableName = isPrecomputedInterval(downsample)
-      ? SENSOR_AGGREGATE_TABLES[downsample]
-      : undefined;
-    if (tableName) {
-      return this.#queryAggregateAsync(request, tableName);
+    if (!isPrecomputedInterval(downsample)) {
+      return this.#queryRawAsync(request, downsample);
     }
-    return this.#queryRawAsync(request, downsample);
+    return downsample === "1d"
+      ? this.#queryDaysAsync(request)
+      : this.#queryAggregateAsync(request, SENSOR_AGGREGATE_TABLES[downsample]);
+  }
+
+  async #queryDaysAsync(request: SensorDataQueryRequest): Promise<HistoryPage> {
+    const limit = getPageLimit(request);
+    const aggregates = request.aggregates ?? DEFAULT_AGGREGATES;
+    const days = this.getRequestedDays(request);
+    const rows: Array<Record<string, unknown>> = days
+      ? await buildDailyQuery(
+          this.connection,
+          SENSOR_AGGREGATE_TABLES,
+          days,
+          SENSOR_HISTORY_COLUMNS,
+          {
+            filter: this.buildDaysFilter(request, "sensor_id", days, request.readingTypes),
+            limit,
+            percentile: aggregates.includes("percentile") ? (request.percentile ?? 0.5) : null,
+          },
+        )
+      : [];
+    assertSingleReadingType(rows);
+    return buildHistoryPage(rows, limit, SENSOR_HISTORY_COLUMNS, aggregates);
   }
 
   async #queryAggregateAsync(
@@ -267,7 +288,13 @@ export class SensorsRepository extends HistoryRepository implements ISensorsRepo
   async #queryRawAsync(request: SensorDataQueryRequest, interval: string): Promise<HistoryPage> {
     const limit = getPageLimit(request);
     const filter = this.buildHistoryFilter(request, "sensor_id", "logTime", request.readingTypes);
-    const query = buildSensorRawQuery(this.connection, interval, filter, limit, request.percentile);
+    const query = buildSensorRawQuery(
+      this.connection,
+      this.getRawBucket(request, interval),
+      filter,
+      limit,
+      request.percentile,
+    );
 
     const rows = await this.runDownsampledQueryAsync(query, interval);
     assertSingleReadingType(rows);

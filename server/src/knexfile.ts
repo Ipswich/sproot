@@ -44,6 +44,8 @@ function getConnectionConfiguration(databaseSuffix: string): Knex.PgConnectionCo
     database: databaseName,
     port: getDatabasePort(),
     types: getTypeParsers(),
+    // Postgres misjudges the cost of adding up years of history, and would compile it for longer than it runs.
+    options: "-c jit=off",
   };
 }
 

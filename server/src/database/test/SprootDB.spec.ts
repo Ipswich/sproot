@@ -51,6 +51,7 @@ function createQueryBuilderStub(rows: unknown[]): Record<string, unknown> {
     "whereNotNull",
     "distinct",
     "orderBy",
+    "orderByRaw",
     "limit",
     "groupByRaw",
     "join",

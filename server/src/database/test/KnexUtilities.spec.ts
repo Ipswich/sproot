@@ -86,10 +86,11 @@ function refreshedDatabases(rawStub: sinon.SinonStub): unknown[] {
 
 describe("KnexUtilities", () => {
   describe("getKnexConnectionAsync", () => {
-    const originalEnvironment = { ...process.env };
+    const originalEnvironment = process.env;
     let destroySpy: sinon.SinonSpy;
 
     beforeEach(() => {
+      process.env = { ...originalEnvironment };
       process.env["NODE_ENV"] = "test";
       process.env["DATABASE_HOST"] = "127.0.0.1";
       // Port 1 refuses connections immediately.
@@ -99,7 +100,7 @@ describe("KnexUtilities", () => {
 
     afterEach(() => {
       sinon.restore();
-      process.env = { ...originalEnvironment };
+      process.env = originalEnvironment;
     });
 
     it("destroys the connection pool when migrations fail", async () => {

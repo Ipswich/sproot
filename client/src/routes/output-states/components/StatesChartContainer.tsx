@@ -63,20 +63,28 @@ function StatesChartContainer({
     [visibleOutputs],
   );
 
-  const { start, end, downsample, data, isLoading, error, isPartial } =
-    useChartData({
-      kind: "outputData",
-      chartInterval,
-      customTimeRange,
-      downsampleSelection,
-      aggregate,
-      percentile,
-      extraRequest: {},
-      allIds,
-      ids,
-      enabled: loadedOutputs.isSuccess,
-      fetchFn: fetchOutputDataAsync,
-    });
+  const {
+    start,
+    end,
+    downsample,
+    timeZone,
+    data,
+    isLoading,
+    error,
+    isPartial,
+  } = useChartData({
+    kind: "outputData",
+    chartInterval,
+    customTimeRange,
+    downsampleSelection,
+    aggregate,
+    percentile,
+    extraRequest: {},
+    allIds,
+    ids,
+    enabled: loadedOutputs.isSuccess,
+    fetchFn: fetchOutputDataAsync,
+  });
 
   const transformed = useMemo(
     () =>
@@ -92,10 +100,10 @@ function StatesChartContainer({
     }
 
     return mergeDataIntoTimeline(
-      buildChartTimeline(start, end, downsample),
+      buildChartTimeline(start, end, downsample, timeZone),
       transformed.dataSeries,
     );
-  }, [downsample, end, start, transformed]);
+  }, [downsample, end, start, timeZone, transformed]);
 
   const hasVisibleValues = displayDataSeries.some((dataPoint) =>
     Object.keys(dataPoint).some(

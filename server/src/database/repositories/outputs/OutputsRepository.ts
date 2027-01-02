@@ -7,6 +7,7 @@ import {
   OutputDataQueryRequest,
   HistoryPage,
 } from "../../../history/QueryTypes";
+import { startOnTheHour } from "../../../history/dayBuckets";
 import { isPrecomputedInterval } from "@sproot/common/history/PrecomputedInterval";
 import { OUTPUT_METRIC_UNITS, OutputPowerMetric } from "@sproot/common/outputs/OutputMetric";
 import type { IOutputsRepository } from "./IOutputsRepository";
@@ -18,8 +19,10 @@ import { ControlMode, IOutputBase, OutputPowerValues } from "../../../outputs/ba
 import { Knex } from "knex";
 import { OUTPUT_HISTORY_INTERVAL_MINUTES } from "../../../utils/Constants";
 import {
+  buildDailyQuery,
   buildHistoryPage,
   buildOutputRawQuery,
+  dayBucket,
   getLookbackDate,
   getPageLimit,
   getRecentTailStart,
@@ -244,13 +247,33 @@ export class OutputsRepository extends HistoryRepository implements IOutputsRepo
       return this.#queryPowerAsync(request, request.metric);
     }
     const downsample = request.downsample ?? "5m";
-    const tableName = isPrecomputedInterval(downsample)
-      ? OUTPUT_AGGREGATE_TABLES[downsample]
-      : undefined;
-    if (tableName) {
-      return this.#queryAggregateAsync(request, tableName);
+    if (!isPrecomputedInterval(downsample)) {
+      return this.#queryRawAsync(request, downsample);
     }
-    return this.#queryRawAsync(request, downsample);
+    return downsample === "1d"
+      ? this.#queryDaysAsync(request)
+      : this.#queryAggregateAsync(request, OUTPUT_AGGREGATE_TABLES[downsample]);
+  }
+
+  async #queryDaysAsync(request: OutputDataQueryRequest): Promise<HistoryPage> {
+    const limit = getPageLimit(request);
+    const aggregates = request.aggregates ?? DEFAULT_AGGREGATES;
+    const days = this.getRequestedDays(request);
+    const rows: Array<Record<string, unknown>> = days
+      ? await this.#joinOutputs(
+          buildDailyQuery(this.connection, OUTPUT_AGGREGATE_TABLES, days, OUTPUT_HISTORY_COLUMNS, {
+            filter: this.buildDaysFilter(request, "output_id", days),
+            limit,
+            percentile: aggregates.includes("percentile") ? (request.percentile ?? 0.5) : null,
+          }),
+        )
+      : [];
+    return buildHistoryPage(
+      rows.map((row) => ({ ...row, output_units: "%" })),
+      limit,
+      OUTPUT_HISTORY_COLUMNS,
+      aggregates,
+    );
   }
 
   async #queryAggregateAsync(
@@ -294,7 +317,13 @@ export class OutputsRepository extends HistoryRepository implements IOutputsRepo
   async #queryRawAsync(request: OutputDataQueryRequest, interval: string): Promise<HistoryPage> {
     const limit = getPageLimit(request);
     const filter = this.buildHistoryFilter(request, "output_id", "logTime");
-    const query = buildOutputRawQuery(this.connection, interval, filter, limit, request.percentile);
+    const query = buildOutputRawQuery(
+      this.connection,
+      this.getRawBucket(request, interval),
+      filter,
+      limit,
+      request.percentile,
+    );
 
     const rows = await this.runDownsampledQueryAsync(query, interval);
     return buildHistoryPage(
@@ -305,51 +334,106 @@ export class OutputsRepository extends HistoryRepository implements IOutputsRepo
     );
   }
 
+  /** Adds the name of each row's output, newest row first. */
+  #joinOutputs(rows: Knex.QueryBuilder): Knex.QueryBuilder {
+    return this.connection
+      .from(rows.as("history"))
+      .join("outputs", "history.output_id", "outputs.id")
+      .select("history.*", "outputs.name as output_name")
+      .orderBy("history.bucket", "desc");
+  }
+
+  /** Returns null when a request for daily values covers no whole day. */
+  #buildPowerQuery(
+    request: OutputDataQueryRequest,
+    interval: string,
+    column: PowerColumn,
+  ): Knex.QueryBuilder | null {
+    if (!isPrecomputedInterval(interval)) {
+      return this.#buildRawPowerQuery(request, interval, column);
+    }
+    return interval === "1d"
+      ? this.#buildDailyPowerQuery(request, column)
+      : this.#buildPowerSummaryQuery(request, OUTPUT_POWER_AGGREGATE_TABLES[interval], column);
+  }
+
+  #buildPowerSummaryQuery(
+    request: OutputDataQueryRequest,
+    viewName: string,
+    column: PowerColumn,
+  ): Knex.QueryBuilder {
+    return this.connection(viewName)
+      .select(
+        "bucket",
+        "output_id",
+        `${column}_count as sample_count`,
+        `${column}_average as average_value`,
+        `${column}_minimum as minimum_value`,
+        `${column}_maximum as maximum_value`,
+        "watts_sum",
+      )
+      .where(this.buildHistoryFilter(request, "output_id", "bucket"))
+      .where(`${column}_count`, ">", 0);
+  }
+
+  #buildDailyPowerQuery(
+    request: OutputDataQueryRequest,
+    column: PowerColumn,
+  ): Knex.QueryBuilder | null {
+    const days = this.getRequestedDays(request);
+    if (!days) {
+      return null;
+    }
+    const raw = (sql: string) => this.connection.raw(sql);
+    return this.connection(OUTPUT_POWER_AGGREGATE_TABLES[startOnTheHour(days) ? "1h" : "5m"])
+      .select(
+        this.connection.raw("? AS bucket", [dayBucket(this.connection, "bucket", days)]),
+        "output_id",
+        raw(`SUM(${column}_count) AS sample_count`),
+        raw(`SUM(${column}_average * ${column}_count) / SUM(${column}_count) AS average_value`),
+        raw(`MIN(${column}_minimum) AS minimum_value`),
+        raw(`MAX(${column}_maximum) AS maximum_value`),
+        raw("SUM(watts_sum) AS watts_sum"),
+      )
+      .where(this.buildDaysFilter(request, "output_id", days))
+      .where(`${column}_count`, ">", 0)
+      .groupByRaw("1, 2");
+  }
+
+  #buildRawPowerQuery(
+    request: OutputDataQueryRequest,
+    interval: string,
+    column: PowerColumn,
+  ): Knex.QueryBuilder {
+    return this.table("output_data")
+      .select(
+        this.connection.raw("? AS bucket", [this.getRawBucket(request, interval)]),
+        "output_id",
+      )
+      .count(`${column} as sample_count`)
+      .avg(`${column} as average_value`)
+      .min(`${column} as minimum_value`)
+      .max(`${column} as maximum_value`)
+      .sum("watts as watts_sum")
+      .where(this.buildHistoryFilter(request, "output_id", "logTime"))
+      .whereNotNull(column)
+      .groupBy("bucket", "output_id");
+  }
+
   async #queryPowerAsync(
     request: OutputDataQueryRequest,
     metric: OutputPowerMetric,
   ): Promise<HistoryPage> {
     const limit = getPageLimit(request);
     const interval = request.downsample ?? "5m";
-    const viewName = isPrecomputedInterval(interval)
-      ? OUTPUT_POWER_AGGREGATE_TABLES[interval]
-      : undefined;
     const column = metric === "energy" ? "watts" : metric;
-
-    const buckets = viewName
-      ? this.connection(viewName)
-          .select(
-            "bucket",
-            "output_id",
-            `${column}_count as sample_count`,
-            `${column}_average as average_value`,
-            `${column}_minimum as minimum_value`,
-            `${column}_maximum as maximum_value`,
-            "watts_sum",
-          )
-          .where(this.buildHistoryFilter(request, "output_id", "bucket"))
-          .where(`${column}_count`, ">", 0)
-      : this.table("output_data")
-          .select(
-            this.connection.raw('time_bucket(?::interval, "logTime") AS bucket', [interval]),
-            "output_id",
-          )
-          .count(`${column} as sample_count`)
-          .avg(`${column} as average_value`)
-          .min(`${column} as minimum_value`)
-          .max(`${column} as maximum_value`)
-          .sum("watts as watts_sum")
-          .where(this.buildHistoryFilter(request, "output_id", "logTime"))
-          .whereNotNull(column)
-          .groupBy("bucket", "output_id");
-
-    const query = this.connection
-      .from(buckets.as("power"))
-      .join("outputs", "power.output_id", "outputs.id")
-      .select("power.*", "outputs.name as output_name")
-      .orderBy("power.bucket", "desc")
-      .limit(limit + 1);
-    const rows = viewName ? await query : await this.runDownsampledQueryAsync(query, interval);
+    const buckets = this.#buildPowerQuery(request, interval, column);
+    const query = buckets && this.#joinOutputs(buckets).limit(limit + 1);
+    const rows: Array<Record<string, unknown>> = !query
+      ? []
+      : isPrecomputedInterval(interval)
+        ? await query
+        : await this.runDownsampledQueryAsync(query, interval);
 
     return buildHistoryPage(
       rows.map((row) => ({
@@ -363,6 +447,8 @@ export class OutputsRepository extends HistoryRepository implements IOutputsRepo
     );
   }
 }
+
+type PowerColumn = Exclude<OutputPowerMetric, "energy">;
 
 function wattsToKilowattHours(sumOfWatts: unknown): number {
   return (Number(sumOfWatts) * OUTPUT_HISTORY_INTERVAL_MINUTES) / 60 / 1000;

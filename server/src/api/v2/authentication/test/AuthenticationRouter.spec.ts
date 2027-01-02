@@ -1,3 +1,4 @@
+import { getServerTimeZone } from "../../../../utils/serverTimeZone";
 import { assert } from "chai";
 import cookieParser from "cookie-parser";
 import express from "express";
@@ -200,11 +201,17 @@ describe("AuthenticationRouter", () => {
         authenticationEnabled: true,
         user: USER,
         passwordOnly: false,
+        timeZone: getServerTimeZone(),
       });
     });
 
     it("returns no user without a cookie or with an expired one", async () => {
-      const loggedOut = { authenticationEnabled: true, user: null, passwordOnly: false };
+      const loggedOut = {
+        authenticationEnabled: true,
+        user: null,
+        passwordOnly: false,
+        timeZone: null,
+      };
       assert.deepEqual(await getData("other=1"), loggedOut);
       service.getSessionAsync.resolves(null);
       assert.deepEqual(await getData(), loggedOut);
@@ -217,6 +224,7 @@ describe("AuthenticationRouter", () => {
         authenticationEnabled: true,
         user: null,
         passwordOnly: true,
+        timeZone: null,
       });
     });
 
@@ -226,6 +234,7 @@ describe("AuthenticationRouter", () => {
         authenticationEnabled: false,
         user: null,
         passwordOnly: false,
+        timeZone: getServerTimeZone(),
       });
     });
 

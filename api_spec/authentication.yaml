@@ -696,6 +696,7 @@ components:
         - "authenticationEnabled"
         - "user"
         - "passwordOnly"
+        - "timeZone"
       properties:
         authenticationEnabled:
           type: boolean
@@ -708,6 +709,11 @@ components:
           type: boolean
           description: "True when nobody is logged in and there is only one user, who can log in without a username."
           example: false
+        timeZone:
+          type: string
+          nullable: true
+          description: "The server's time zone, as an IANA name. Null when authentication is on and nobody is logged in."
+          example: "America/Los_Angeles"
 
     Credentials:
       type: object

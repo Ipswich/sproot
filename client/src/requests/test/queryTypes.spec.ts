@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_LIMIT,
   getChartIntervalHours,
+  getDownsampleDays,
   getDownsampleMinutes,
   getQueryPointLimit,
   isOneMinuteDownsample,
@@ -35,12 +36,22 @@ describe("queryTypes.ts", () => {
     expect(getDownsampleMinutes(downsample)).toBe(minutes);
   });
 
-  it.each(["", "auto", "5 weeks", "-5m"])(
+  it.each(["", "auto", "5 weeks", "-5m", "0 minutes", "0 days"])(
     "falls back to five minutes for the unknown downsample %j",
     (downsample) => {
       expect(getDownsampleMinutes(downsample)).toBe(5);
     },
   );
+
+  it.each([
+    ["1d", 1],
+    ["7 days", 7],
+    ["0 days", null],
+    ["24 hours", null],
+    ["auto", null],
+  ])("reads the downsample %j as %j days", (downsample, days) => {
+    expect(getDownsampleDays(downsample)).toBe(days);
+  });
 
   describe("resolveSelectedDownsample", () => {
     it("keeps an explicit choice", () => {

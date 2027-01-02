@@ -12,10 +12,11 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const renderClock = (bucketMs = 5 * MINUTE) =>
-  renderHook((props) => useChartClock(props.bucketMs), {
-    initialProps: { bucketMs },
-  });
+const renderClock = (downsample = "5m") =>
+  renderHook(
+    (props) => useChartClock(props.downsample, "America/Los_Angeles"),
+    { initialProps: { downsample } },
+  );
 
 it("stays the same until a new bucket can be ready", () => {
   const { result } = renderClock();
@@ -35,10 +36,21 @@ it("catches up when the page is shown again", () => {
 });
 
 it("catches up when the buckets get shorter", () => {
-  const { result, rerender } = renderClock(60 * MINUTE);
+  const { result, rerender } = renderClock("1h");
   act(() => vi.advanceTimersByTime(20 * MINUTE));
   expect(result.current).toEqual(START);
 
-  rerender({ bucketMs: 5 * MINUTE });
+  rerender({ downsample: "5m" });
   expect(result.current).toEqual(new Date("2026-03-20T10:23:00Z"));
+});
+
+it("moves on after the server's midnight for days", () => {
+  vi.setSystemTime(new Date("2026-03-21T06:59:00Z"));
+  const { result } = renderClock("1d");
+  const shown = result.current;
+  act(() => vi.advanceTimersByTime(1.5 * MINUTE));
+  expect(result.current).toEqual(shown);
+
+  act(() => vi.advanceTimersByTime(MINUTE));
+  expect(result.current.getTime()).toBeGreaterThan(shown.getTime());
 });

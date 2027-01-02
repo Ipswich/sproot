@@ -1,11 +1,12 @@
 import { convertCelsiusToFahrenheit } from "@sproot/common/utility/DisplayFormats";
 import { formatDateForDisplay } from "../utils/displayFormats";
 import { Units } from "@sproot/common/sensors/ReadingType";
-import { getDownsampleMinutes } from "./queryTypes";
+import { getBucketEnd, getBucketStart } from "./chartBuckets";
 
 export type DataPoint = {
   name: string;
   rawTimestamp?: string;
+  endTimestamp?: string;
   units?: string;
   [key: string]: number | string | undefined;
 };
@@ -27,39 +28,26 @@ export function scalePercentile(value: number): number {
   return Math.min(1, Math.max(0, value / 100));
 }
 
-export function getLastCompleteBucketEnd(now: Date, downsample: string): Date {
-  const intervalMs = getDownsampleMinutes(downsample) * 60 * 1000;
-  const lastCompleteBucket =
-    Math.floor(now.getTime() / intervalMs) * intervalMs - intervalMs;
-  return new Date(lastCompleteBucket);
-}
-
+/** A point for every bucket that starts in the range, with its end. */
 export function buildChartTimeline(
   start: Date,
   end: Date,
   downsample: string,
+  timeZone: string,
 ): DataSeries {
-  const intervalMs = getDownsampleMinutes(downsample) * 60 * 1000;
-  const firstBucket = Math.ceil(start.getTime() / intervalMs) * intervalMs;
-  const lastBucket = Math.floor(end.getTime() / intervalMs) * intervalMs;
-
-  if (firstBucket > lastBucket) {
-    return [];
-  }
-
   const timeline: DataSeries = [];
-  for (
-    let current = firstBucket;
-    current <= lastBucket;
-    current += intervalMs
-  ) {
-    const date = new Date(current);
-    timeline.push({
-      name: formatDateForDisplay(date),
-      rawTimestamp: date.toISOString(),
-    });
+  let bucket = getBucketStart(start, downsample, timeZone);
+  while (bucket <= end) {
+    const bucketEnd = getBucketEnd(bucket, downsample, timeZone);
+    if (bucket >= start) {
+      timeline.push({
+        name: formatDateForDisplay(bucket),
+        rawTimestamp: bucket.toISOString(),
+        endTimestamp: bucketEnd.toISOString(),
+      });
+    }
+    bucket = bucketEnd;
   }
-
   return timeline;
 }
 
