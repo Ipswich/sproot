@@ -1,6 +1,5 @@
 import { Models } from "@sproot/common/outputs/Models";
 import { Knex } from "knex";
-import { toDbDate } from "../../utils/dateUtils";
 import {
   pauseContinuousAggregatePoliciesAsync,
   refreshContinuousAggregateAsync,
@@ -228,7 +227,7 @@ export async function seed(knex: Knex): Promise<void> {
   });
 
   // Add recent sensor and output readings so journal entry device-data attaches find data
-  const nowSql = toDbDate();
+  const now = new Date();
 
   await knex("sensor_data").insert([
     {
@@ -236,7 +235,7 @@ export async function seed(knex: Knex): Promise<void> {
       metric: "temperature",
       data: 22.5,
       units: "°C",
-      logTime: nowSql,
+      logTime: now,
     },
   ]);
 
@@ -245,25 +244,17 @@ export async function seed(knex: Knex): Promise<void> {
       output_id: 1,
       value: 1,
       controlMode: "manual",
-      logTime: nowSql,
+      logTime: now,
     },
   ]);
 
   // Data-query test rows: sensor and output data in a 3-day window relative to now
-  const dataQueryEnd = toDbDate();
-  const dayStart = toDbDate(new Date(Date.now() - 3 * 24 * 60 * 60 * 1000));
-  const dayStartNoon = toDbDate(
-    new Date(Date.now() - 3 * 24 * 60 * 60 * 1000 + 12 * 60 * 60 * 1000),
-  );
-  const dayStartEvening = toDbDate(
-    new Date(Date.now() - 3 * 24 * 60 * 60 * 1000 + 18 * 60 * 60 * 1000),
-  );
-  const dayStartLate = toDbDate(
-    new Date(Date.now() - 3 * 24 * 60 * 60 * 1000 + 20 * 60 * 60 * 1000),
-  );
-  const dayStartLate2 = toDbDate(
-    new Date(Date.now() - 3 * 24 * 60 * 60 * 1000 + 22 * 60 * 60 * 1000),
-  );
+  const dataQueryEnd = new Date();
+  const dayStart = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000);
+  const dayStartNoon = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000 + 12 * 60 * 60 * 1000);
+  const dayStartEvening = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000 + 18 * 60 * 60 * 1000);
+  const dayStartLate = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000 + 20 * 60 * 60 * 1000);
+  const dayStartLate2 = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000 + 22 * 60 * 60 * 1000);
 
   await knex("sensor_data").insert([
     { sensor_id: 1, metric: "temperature", data: 22.5, units: "°C", logTime: dayStart },
@@ -285,9 +276,9 @@ export async function seed(knex: Knex): Promise<void> {
   ]);
 
   // Data-query test rows: sensor data at 10/8/5 min ago for aggregate path tests
-  const tenMinAgo = toDbDate(new Date(Date.now() - 10 * 60 * 1000));
-  const eightMinAgo = toDbDate(new Date(Date.now() - 8 * 60 * 1000));
-  const fiveMinAgo = toDbDate(new Date(Date.now() - 5 * 60 * 1000));
+  const tenMinAgo = new Date(Date.now() - 10 * 60 * 1000);
+  const eightMinAgo = new Date(Date.now() - 8 * 60 * 1000);
+  const fiveMinAgo = new Date(Date.now() - 5 * 60 * 1000);
 
   await knex("sensor_data").insert([
     { sensor_id: 1, metric: "temperature", data: 23.5, units: "°C", logTime: tenMinAgo },

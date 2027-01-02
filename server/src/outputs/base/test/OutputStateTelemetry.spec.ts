@@ -58,7 +58,7 @@ describe("OutputBase state change telemetry", () => {
     logger = { verbose: sinon.stub(), error: sinon.stub() };
     output = new TestOutput(logger as unknown as winston.Logger);
     output.state.updateControlMode(ControlMode.manual);
-    await output.setStateAsync({ controlMode: ControlMode.manual, value: 60, logTime: "" });
+    await output.setStateAsync({ controlMode: ControlMode.manual, value: 60, logTime: new Date() });
   });
 
   afterEach(async () => {
@@ -133,7 +133,11 @@ describe("OutputBase state change telemetry", () => {
       { automationId: 9, automationName: "Fan" },
     ];
     output.state.updateControlMode(ControlMode.automatic);
-    await output.setStateAsync({ controlMode: ControlMode.automatic, value: 100, logTime: "" });
+    await output.setStateAsync({
+      controlMode: ControlMode.automatic,
+      value: 100,
+      logTime: new Date(),
+    });
 
     await output.executeStateAsync();
 

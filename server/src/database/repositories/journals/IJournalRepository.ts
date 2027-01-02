@@ -10,7 +10,7 @@ export interface IJournalRepository {
     description: string | null,
     icon: string | null,
     color: string | null,
-    startDate?: string | null,
+    startDate?: Date | null,
   ): Promise<number>;
   updateAsync(journal: SDBJournal): Promise<void>;
   deleteAsync(id: number): Promise<void>;

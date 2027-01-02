@@ -24,7 +24,7 @@ describe("PowerReadings", () => {
       volts: 120,
       amps: 0.1,
       isPartial: false,
-      logTime: "2026-01-01T00:00:00.000Z",
+      logTime: new Date("2026-01-01T00:00:00.000Z"),
     });
 
     clock.tick(1);

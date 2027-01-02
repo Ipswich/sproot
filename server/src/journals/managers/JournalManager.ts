@@ -1,7 +1,6 @@
 import { SDBJournal } from "@sproot/common/database/SDBJournal";
 import { SDBJournalTag } from "@sproot/common/database/SDBJournalTag";
 import { IJournalRepository } from "../../database/repositories/journals/IJournalRepository";
-import { toDbDate } from "../../utils/dateUtils";
 
 export default class JournalManager {
   #journalsRepository: IJournalRepository;
@@ -16,7 +15,7 @@ export default class JournalManager {
     color: string | null = null,
     startDate: Date | null = null,
   ): Promise<number> {
-    return this.#journalsRepository.addAsync(name, description, icon, color, toDbDate(startDate));
+    return this.#journalsRepository.addAsync(name, description, icon, color, startDate);
   }
 
   async updateJournalAsync(journal: SDBJournal): Promise<void> {

@@ -34,14 +34,12 @@ export interface IOutputsRepository {
     output: IOutputBase | { id: number },
     since: Date,
     minutes: number,
-    toIsoString: boolean,
   ): Promise<SDBOutputState[]>;
   getBucketedOutputStatesAsync(
     output: IOutputBase | { id: number },
     since: Date,
     minutes: number,
     bucketMinutes: number,
-    toIsoString: boolean,
   ): Promise<SDBOutputState[]>;
   hasPowerHistoryAsync(outputId: number): Promise<boolean>;
   getDataAsync(request: OutputDataQueryRequest): Promise<OutputDataQueryResponse>;

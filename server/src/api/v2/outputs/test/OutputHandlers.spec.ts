@@ -3,6 +3,7 @@ import { assert } from "chai";
 import { OutputList } from "../../../../outputs/list/OutputList";
 import { ControlMode, IOutputBase } from "@sproot/common/outputs/IOutputBase";
 import { addAsync, deleteAsync, get, updateAsync } from "../handlers/OutputHandlers";
+import { toOutputResponse } from "../toOutputResponse";
 
 import { SDBOutput } from "@sproot/common/database/SDBOutput";
 import sinon from "sinon";
@@ -15,8 +16,8 @@ const LOG_TIME = "2026-05-10T12:00:00.000Z";
 const LIVE_VALUES = {
   state: {
     controlMode: ControlMode.manual,
-    manual: { controlMode: ControlMode.manual, value: 100, logTime: LOG_TIME },
-    automatic: { controlMode: ControlMode.automatic, value: 0, logTime: LOG_TIME },
+    manual: { controlMode: ControlMode.manual, value: 100, logTime: new Date(LOG_TIME) },
+    automatic: { controlMode: ControlMode.automatic, value: 0, logTime: new Date(LOG_TIME) },
   } as IOutputBase["state"],
   actionWarnings: [],
   triggeredBy: [],
@@ -78,7 +79,7 @@ describe("OutputHandlers.ts tests", () => {
       assert.equal(success.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
       assert.equal(success.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
       assert.equal((success.content?.data as Array<SDBOutput>).length, 1);
-      assert.deepEqual(success.content?.data, [outputData[1]]);
+      assert.deepEqual(success.content?.data, [toOutputResponse(outputData[1]!)]);
     });
 
     it("should return a 200 and all outputs", () => {
@@ -97,7 +98,7 @@ describe("OutputHandlers.ts tests", () => {
         (success.content?.data as Array<SDBOutput>).length,
         Object.keys(outputData).length,
       );
-      assert.deepEqual(success.content?.data, Object.values(outputData));
+      assert.deepEqual(success.content?.data, Object.values(outputData).map(toOutputResponse));
     });
 
     it("should return a 404 and a 'Not Found' error", () => {
@@ -428,7 +429,7 @@ describe("OutputHandlers.ts tests", () => {
 
       const success = (await updateAsync(mockRequest, mockResponse)) as SuccessResponse;
       assert.equal(success.statusCode, 200);
-      assert.deepEqual(success.content?.data, updatedOutput[1]);
+      assert.deepEqual(success.content?.data, toOutputResponse(updatedOutput[1]));
       assert.equal(success.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
       assert.equal(success.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
       assert.isTrue(outputList.updateOutputAsync.calledOnceWithExactly(updatedOutput[1]));
@@ -539,7 +540,7 @@ describe("OutputHandlers.ts tests", () => {
           model: Models.PCA9685,
           subcontrollerId: null,
         };
-        assert.deepEqual(success.content?.data, expected);
+        assert.deepEqual(success.content?.data, toOutputResponse(expected));
         assert.deepEqual(outputList.updateOutputAsync.firstCall.args[0], expected);
       });
     }

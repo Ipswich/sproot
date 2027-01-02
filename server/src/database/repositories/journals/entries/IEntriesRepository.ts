@@ -8,7 +8,7 @@ export interface IEntriesRepository {
     journalId: number,
     name: string | null,
     text: string,
-    createdAt?: string | null,
+    createdAt?: Date,
   ): Promise<number>;
   updateEntryAsync(entry: SDBJournalEntry): Promise<void>;
   deleteEntryAsync(id: number): Promise<void>;

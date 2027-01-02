@@ -252,7 +252,7 @@ describe("PCA9685.ts tests", function () {
         const dutyCycle = stubPca9685DutyCycle();
         const outputsRepo = createMockOutputsRepo();
         outputsRepo.getLastOutputStateAsync = async () => [
-          { controlMode: ControlMode.manual, value, logTime: "" } as SDBOutputState,
+          { controlMode: ControlMode.manual, value, logTime: new Date() } as SDBOutputState,
         ];
         await using pca9685 = new PCA9685(
           new MemoryEventBus(logger),
@@ -320,7 +320,7 @@ describe("PCA9685.ts tests", function () {
       } as SDBOutput))!;
 
     const automatic = (value: number) =>
-      ({ value, controlMode: ControlMode.automatic, logTime: "" }) as SDBOutputState;
+      ({ value, controlMode: ControlMode.automatic, logTime: new Date() }) as SDBOutputState;
 
     const waitForBusAsync = () => new Promise((resolve) => setTimeout(resolve, 50));
 
@@ -375,7 +375,7 @@ describe("PCA9685.ts tests", function () {
     it("creates an output with a saved manual value while the board is missing", async function () {
       bus.isMissing = true;
       outputsRepo.getLastOutputStateAsync = async () => [
-        { controlMode: ControlMode.manual, value: 100, logTime: "" } as SDBOutputState,
+        { controlMode: ControlMode.manual, value: 100, logTime: new Date() } as SDBOutputState,
       ];
       const output = await createOutputAsync();
       assert.equal(output.value, 100);
@@ -391,7 +391,7 @@ describe("PCA9685.ts tests", function () {
       bus.isMissing = true;
       const outputsRepo = createMockOutputsRepo();
       outputsRepo.getLastOutputStateAsync = async () => [
-        { controlMode: ControlMode.manual, value: 40, logTime: "" } as SDBOutputState,
+        { controlMode: ControlMode.manual, value: 40, logTime: new Date() } as SDBOutputState,
       ];
       await using group = await OutputGroup.createInstanceAsync(
         { id: 9, model: Models.OUTPUT_GROUP, name: "group" } as SDBOutput,
@@ -630,7 +630,7 @@ describe("PCA9685.ts tests", function () {
     await pca9685.setAndExecuteStateAsync("1", {
       value: 100,
       controlMode: ControlMode.automatic,
-      logTime: new Date().toISOString(),
+      logTime: new Date(),
     } as SDBOutputState);
     assert.equal(pca9685.outputs["1"]?.state.automatic.value, 100);
     assert.equal(setDutyCycleStub.callCount, 1);
@@ -641,7 +641,7 @@ describe("PCA9685.ts tests", function () {
     await pca9685.setAndExecuteStateAsync("1", {
       value: 0,
       controlMode: ControlMode.automatic,
-      logTime: new Date().toISOString(),
+      logTime: new Date(),
     } as SDBOutputState);
     assert.equal(pca9685.outputs["1"]?.state.automatic.value, 0);
     assert.equal(setDutyCycleStub.callCount, 2);
@@ -656,7 +656,7 @@ describe("PCA9685.ts tests", function () {
     await pca9685.setAndExecuteStateAsync("1", {
       value: 100,
       controlMode: ControlMode.manual,
-      logTime: new Date().toISOString(),
+      logTime: new Date(),
     } as SDBOutputState);
     assert.equal(pca9685.outputs["1"]?.state.manual.value, 100);
     assert.equal(setDutyCycleStub.callCount, 3);

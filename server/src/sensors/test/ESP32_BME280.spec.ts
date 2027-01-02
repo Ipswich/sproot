@@ -48,40 +48,40 @@ describe("ESP32_BME280.ts tests", function () {
     } as SDBSensor;
     sinon.stub(mockSensorsRepo, "getBucketedSensorReadingsAsync").resolves([
       {
-        data: "1",
+        data: 1,
         metric: ReadingType.temperature,
         units: "°C",
-        logTime: new Date().toISOString(),
+        logTime: new Date(),
       } as SDBReading,
       {
-        data: "2",
+        data: 2,
         metric: ReadingType.temperature,
         units: "°C",
-        logTime: new Date().toISOString(),
+        logTime: new Date(),
       } as SDBReading,
       {
-        data: "1",
+        data: 1,
         metric: ReadingType.humidity,
         units: "%rH",
-        logTime: new Date().toISOString(),
+        logTime: new Date(),
       } as SDBReading,
       {
-        data: "2",
+        data: 2,
         metric: ReadingType.humidity,
         units: "%rH",
-        logTime: new Date().toISOString(),
+        logTime: new Date(),
       } as SDBReading,
       {
-        data: "1",
+        data: 1,
         metric: ReadingType.pressure,
         units: "hPa",
-        logTime: new Date().toISOString(),
+        logTime: new Date(),
       } as SDBReading,
       {
-        data: "2",
+        data: 2,
         metric: ReadingType.pressure,
         units: "hPa",
-        logTime: new Date().toISOString(),
+        logTime: new Date(),
       } as SDBReading,
     ]);
 

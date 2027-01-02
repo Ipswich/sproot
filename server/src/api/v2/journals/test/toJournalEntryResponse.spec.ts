@@ -8,12 +8,18 @@ describe("toJournalEntryResponse", () => {
     journalId: 2,
     title: null,
     content: "Watered",
+    createdAt: new Date("2026-01-01T00:00:00.000Z"),
+    editedAt: new Date("2026-01-02T00:00:00.000Z"),
+  };
+
+  const response = {
+    ...entry,
     createdAt: "2026-01-01T00:00:00.000Z",
     editedAt: "2026-01-02T00:00:00.000Z",
   };
 
-  it("sends every field of the entry", () => {
-    assert.deepEqual<object>(toJournalEntryResponse(entry), entry);
+  it("sends every field of the entry, with its times as UTC text", () => {
+    assert.deepEqual<object>(toJournalEntryResponse(entry), response);
   });
 
   it("keeps empty content, and leaves out content that was not read", () => {
@@ -28,7 +34,7 @@ describe("toJournalEntryResponse", () => {
         entry: { ...entry, internal: true } as SDBJournalEntry,
         tags: [{ ...tag, internal: true } as typeof tag],
       }),
-      { entry, tags: [tag] },
+      { entry: response, tags: [tag] },
     );
   });
 });

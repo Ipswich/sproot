@@ -41,16 +41,16 @@ describe("ADS1115.ts tests", function () {
     } as SDBSensor;
     sinon.stub(mockSensorsRepo, "getBucketedSensorReadingsAsync").resolves([
       {
-        data: "1.23",
+        data: 1.23,
         metric: ReadingType.voltage,
         units: "V",
-        logTime: new Date().toISOString(),
+        logTime: new Date(),
       } as SDBReading,
       {
-        data: "2.34",
+        data: 2.34,
         metric: ReadingType.voltage,
         units: "V",
-        logTime: new Date().toISOString(),
+        logTime: new Date(),
       } as SDBReading,
     ]);
 

@@ -7,7 +7,6 @@ import {
   SensorDataQueryResponse,
 } from "@sproot/common/api/v2/QueryTypes";
 import type { Knex } from "knex";
-import { dbToIso } from "../utils/dateUtils";
 
 /** Names of the columns that differ between the history queries of sensors and outputs. */
 export type HistoryColumns = {
@@ -80,11 +79,10 @@ function safeNumber(val: unknown): number | null {
 
 function getBucketTime(row: Record<string, unknown>): string {
   const bucket = row["bucket"];
-  if (bucket == null) {
+  if (!(bucket instanceof Date)) {
     throw new Error("Row missing required 'bucket' column");
   }
-  const value = bucket instanceof Date ? bucket : String(bucket);
-  return dbToIso(value) ?? String(value);
+  return bucket.toISOString();
 }
 
 export function extractRowAggregates(

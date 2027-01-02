@@ -3,8 +3,8 @@ type SDBJournalEntry = {
   journalId: number;
   title: string | null;
   content: string | undefined;
-  createdAt: string;
-  editedAt: string;
+  createdAt: Date;
+  editedAt: Date;
 };
 
 export type { SDBJournalEntry };

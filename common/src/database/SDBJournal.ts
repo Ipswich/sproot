@@ -5,9 +5,9 @@ type SDBJournal = {
   archived: boolean;
   icon: string | null;
   color: string | null;
-  createdAt: string;
-  editedAt: string;
-  archivedAt: string | null;
+  createdAt: Date;
+  editedAt: Date;
+  archivedAt: Date | null;
 };
 
 export type { SDBJournal };

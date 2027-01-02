@@ -242,6 +242,21 @@ describe("API Tests", function () {
         assert.equal(content.data.description, "desc");
         assert.isFalse(content.data.archived);
       });
+
+      it("should respond with the times that it saves", async () => {
+        const saved = async () =>
+          (await request(server).get(`/api/v2/journals/${journalId}`).expect(200)).body.content
+            .data[0].journal;
+
+        for (const archived of [true, false]) {
+          const response = await request(server)
+            .patch(`/api/v2/journals/${journalId}`)
+            .send({ archived })
+            .expect(200);
+
+          assert.deepEqual(await saved(), response.body.content.data);
+        }
+      });
     });
 
     describe("Ids in another notation", () => {
@@ -527,6 +542,9 @@ describe("API Tests", function () {
           assert.equal(content.data.journalId, journalId);
           assert.equal(content.data.title, "Updated Title");
           assert.equal(content.data.content, "Updated content");
+
+          const saved = await request(server).get(`/api/v2/entries/${entryId}`).expect(200);
+          assert.deepEqual(saved.body.content.data[0].entry, content.data);
         });
       });
 

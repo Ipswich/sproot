@@ -2,9 +2,9 @@ import { ReadingType } from "../sensors/ReadingType";
 
 type SDBReading = {
   metric: ReadingType;
-  data: string;
+  data: number;
   units: string;
-  logTime: string;
+  logTime: Date;
 };
 
 export type { SDBReading };

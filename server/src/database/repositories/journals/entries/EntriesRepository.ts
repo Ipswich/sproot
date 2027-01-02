@@ -1,7 +1,6 @@
 import type { IEntriesRepository } from "./IEntriesRepository";
 import { SDBJournalEntry } from "@sproot/common/database/SDBJournalEntry";
 import { Knex } from "knex";
-import { dbToIso, toDbDate } from "../../../../utils/dateUtils";
 import { BaseKnexRepository } from "../../utils/BaseKnexRepository";
 import type { IEntryTagsRepository } from "../tags/IEntryTagsRepository";
 import { EntryTagsRepository } from "../tags/EntryTagsRepository";
@@ -15,38 +14,32 @@ export class EntriesRepository extends BaseKnexRepository implements IEntriesRep
   }
 
   async getEntriesAsync(journalId: number, withContent?: boolean): Promise<SDBJournalEntry[]> {
-    let results: SDBJournalEntry[];
     if (!withContent) {
-      results = await this.connection("journal_entries")
+      return this.connection("journal_entries")
         .where("journal_id", journalId)
         .select("id", "journal_id as journalId", "title", "createdAt", "editedAt");
-    } else {
-      results = await this.connection("journal_entries")
-        .where("journal_id", journalId)
-        .select("id", "journal_id as journalId", "title", "content", "createdAt", "editedAt");
     }
-    return results.map((entry: SDBJournalEntry) => this.mapJournalEntry(entry));
+    return this.connection("journal_entries")
+      .where("journal_id", journalId)
+      .select("id", "journal_id as journalId", "title", "content", "createdAt", "editedAt");
   }
 
   async getEntryAsync(entryId: number, withContent?: boolean): Promise<SDBJournalEntry[]> {
-    let results: SDBJournalEntry[];
     if (!withContent) {
-      results = await this.connection("journal_entries")
+      return this.connection("journal_entries")
         .where("id", entryId)
         .select("id", "journal_id as journalId", "title", "createdAt", "editedAt");
-    } else {
-      results = await this.connection("journal_entries")
-        .where("id", entryId)
-        .select("id", "journal_id as journalId", "title", "content", "createdAt", "editedAt");
     }
-    return results.map((entry: SDBJournalEntry) => this.mapJournalEntry(entry));
+    return this.connection("journal_entries")
+      .where("id", entryId)
+      .select("id", "journal_id as journalId", "title", "content", "createdAt", "editedAt");
   }
 
   async addEntryAsync(
     journalId: number,
     name: string | null,
     text: string,
-    createdAt?: string | null,
+    createdAt: Date = new Date(),
   ): Promise<number> {
     return this.connection.transaction(async (transaction) => {
       const [entry] = await transaction("journal_entries")
@@ -54,8 +47,8 @@ export class EntriesRepository extends BaseKnexRepository implements IEntriesRep
           journal_id: journalId,
           title: name,
           content: text,
-          createdAt: createdAt ?? toDbDate(),
-          editedAt: createdAt ?? toDbDate(),
+          createdAt,
+          editedAt: createdAt,
         })
         .returning<{ id: number }[]>("id");
       await this.#markJournalEditedAsync(transaction, journalId);
@@ -69,7 +62,7 @@ export class EntriesRepository extends BaseKnexRepository implements IEntriesRep
         journal_id: entry.journalId,
         title: entry.title,
         content: entry.content,
-        editedAt: toDbDate(),
+        editedAt: entry.editedAt,
       });
       await this.#markJournalEditedAsync(transaction, entry.journalId);
     });
@@ -88,14 +81,6 @@ export class EntriesRepository extends BaseKnexRepository implements IEntriesRep
   }
 
   async #markJournalEditedAsync(transaction: Knex.Transaction, journalId: number): Promise<void> {
-    await transaction("journals").where("id", journalId).update({ editedAt: toDbDate() });
-  }
-
-  private mapJournalEntry(entry: SDBJournalEntry): SDBJournalEntry {
-    return {
-      ...entry,
-      createdAt: dbToIso(entry.createdAt)!,
-      editedAt: dbToIso(entry.editedAt)!,
-    };
+    await transaction("journals").where("id", journalId).update({ editedAt: new Date() });
   }
 }

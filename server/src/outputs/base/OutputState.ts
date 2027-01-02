@@ -15,12 +15,12 @@ export class OutputState implements IOutputState {
     this.manual = {
       controlMode: ControlMode.manual,
       value: 0,
-      logTime: new Date().toISOString(),
+      logTime: new Date(),
     } as SDBOutputState;
     this.automatic = {
       controlMode: ControlMode.automatic,
       value: 0,
-      logTime: new Date().toISOString(),
+      logTime: new Date(),
     } as SDBOutputState;
     this.controlMode = ControlMode.automatic;
     this.lastValue = 0;
@@ -54,7 +54,7 @@ export class OutputState implements IOutputState {
     }
   }
 
-  get logTime(): string {
+  get logTime(): Date {
     switch (this.controlMode) {
       case ControlMode.manual:
         return this.manual.logTime;

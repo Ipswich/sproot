@@ -28,16 +28,10 @@ export class OutputCache {
       new Date(),
       minutes,
       bucketMinutes,
-      true,
     );
     const sdbStates =
       states ??
-      (await this.#outputsRepository.getOutputStatesAsync(
-        { id: outputId },
-        new Date(),
-        minutes,
-        true,
-      ));
+      (await this.#outputsRepository.getOutputStatesAsync({ id: outputId }, new Date(), minutes));
     for (const sdbState of sdbStates) {
       const newState = {
         controlMode: sdbState.controlMode,
@@ -56,7 +50,7 @@ export class OutputCache {
     this.queueCache.addData({
       controlMode: state.controlMode,
       value: state.value,
-      logTime: now.toISOString(),
+      logTime: now,
     } as SDBOutputState);
   }
 

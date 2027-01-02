@@ -34,23 +34,17 @@ export class SensorCache {
       new Date(),
       minutes,
       bucketMinutes,
-      true,
     );
     const sdbReadings =
       readings ??
-      (await this.sensorsRepository.getSensorReadingsAsync(
-        { id: sensorId },
-        new Date(),
-        minutes,
-        true,
-      ));
+      (await this.sensorsRepository.getSensorReadingsAsync({ id: sensorId }, new Date(), minutes));
     for (const reading of sdbReadings) {
-      const newReading = {
+      const newReading: SDBReading = {
         data: reading.data,
         metric: reading.metric,
         units: reading.units,
         logTime: reading.logTime,
-      } as SDBReading;
+      };
 
       if (!this.queueCache[reading.metric]) {
         this.queueCache[reading.metric] = new QueueCache<SDBReading>(this.maxSize);
@@ -59,7 +53,7 @@ export class SensorCache {
     }
   }
 
-  addData(reading: SDBReading, now = new Date()): void {
+  addData(reading: Omit<SDBReading, "logTime">, now = new Date()): void {
     if (!this.queueCache[reading.metric]) {
       this.queueCache[reading.metric] = new QueueCache<SDBReading>(this.maxSize);
     }
@@ -67,8 +61,8 @@ export class SensorCache {
       data: reading.data,
       metric: reading.metric,
       units: reading.units,
-      logTime: now.toISOString(),
-    } as SDBReading);
+      logTime: now,
+    });
   }
 
   clear(): void {

@@ -11,9 +11,9 @@ export function toJournalResponse(journal: SDBJournal): Journal {
     icon: journal.icon,
     color: journal.color,
     archived: journal.archived,
-    createdAt: journal.createdAt,
-    editedAt: journal.editedAt,
-    archivedAt: journal.archivedAt,
+    createdAt: journal.createdAt.toISOString(),
+    editedAt: journal.editedAt.toISOString(),
+    archivedAt: journal.archivedAt?.toISOString() ?? null,
   };
 }
 

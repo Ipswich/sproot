@@ -94,11 +94,10 @@ export class CapacitiveMoistureSensor extends SensorBase {
     const now = new Date();
     const relevantReadings =
       (historicalReadings.moisture ?? [])
-        .filter((reading) => {
-          const readingTime = new Date(reading.logTime);
-          return now.getTime() - readingTime.getTime() <= MAX_HISTORICAL_READING_AGE;
-        })
-        .map((reading) => parseFloat(reading.data)) ?? [];
+        .filter(
+          (reading) => now.getTime() - reading.logTime.getTime() <= MAX_HISTORICAL_READING_AGE,
+        )
+        .map((reading) => reading.data) ?? [];
 
     const filteredSum = relevantReadings.reduce((acc, reading) => acc + reading, 0);
     const averageReading = (filteredSum + rawAsPercentMoisture) / (relevantReadings.length + 1);

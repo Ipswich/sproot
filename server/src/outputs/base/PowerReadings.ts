@@ -35,7 +35,7 @@ export class PowerReadings {
     if (!latest || Date.now() - latest.time.getTime() > POWER_READING_HOLD_MS) {
       return { ...NO_POWER_VALUES, isPartial: false, logTime: null };
     }
-    return { ...latest.values, isPartial: false, logTime: latest.time.toISOString() };
+    return { ...latest.values, isPartial: false, logTime: latest.time };
   }
 
   /** The latest reading in watts, whatever its age. */

@@ -1,6 +1,5 @@
 import { OutputDataQueryRequest, SensorDataQueryRequest } from "@sproot/common/api/v2/QueryTypes";
 import { Knex } from "knex";
-import { dbToIso } from "../../../utils/dateUtils";
 import { BaseKnexRepository } from "./BaseKnexRepository";
 
 /** SQLSTATE class 22 covers malformed, out-of-range and non-positive intervals. */
@@ -16,44 +15,21 @@ function isUnusableValueError(error: unknown): boolean {
 
 /** What the history queries of sensors and outputs share. */
 export abstract class HistoryRepository extends BaseKnexRepository {
-  protected normalizeLogTimes<T extends { logTime: string }>(rows: T[], toIsoString: boolean): T[] {
-    return rows.map((row) => ({
-      ...row,
-      logTime: this.normalizeLogTime(row.logTime, toIsoString),
-    }));
-  }
-
-  protected normalizeLogTime(
-    value: string | Date | null | undefined,
-    toIsoString: boolean,
-  ): string {
-    const isoValue = dbToIso(value);
-    if (!isoValue) {
-      return "";
-    }
-
-    if (toIsoString || value instanceof Date) {
-      return isoValue;
-    }
-
-    return typeof value === "string" ? value : isoValue;
-  }
-
   /** Combines the rows by time and metric, where a tail row replaces the base row it matches. */
-  protected mergeHistory<T extends { logTime: string; metric?: string }>(
+  protected mergeHistory<T extends { logTime: Date; metric?: string }>(
     baseRows: T[],
     tailRows: T[],
   ): T[] {
     const mergedRows = new Map(
       [...baseRows, ...tailRows].map((row) => [
-        `${row.metric ?? ""}:${dbToIso(row.logTime) ?? row.logTime}`,
+        `${row.metric ?? ""}:${row.logTime.getTime()}`,
         row,
       ]),
     );
 
     return [...mergedRows.values()].sort(
       (left, right) =>
-        new Date(left.logTime).getTime() - new Date(right.logTime).getTime() ||
+        left.logTime.getTime() - right.logTime.getTime() ||
         (left.metric ?? "").localeCompare(right.metric ?? ""),
     );
   }

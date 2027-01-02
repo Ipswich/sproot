@@ -7,8 +7,8 @@ describe("toOutputResponse", () => {
   const participant = { automationId: 4, automationName: "Cooling" };
   const state = {
     controlMode: ControlMode.automatic,
-    manual: { controlMode: ControlMode.manual, value: 20, logTime: LOG_TIME },
-    automatic: { controlMode: ControlMode.automatic, value: 80, logTime: LOG_TIME },
+    manual: { controlMode: ControlMode.manual, value: 20, logTime: new Date(LOG_TIME) },
+    automatic: { controlMode: ControlMode.automatic, value: 80, logTime: new Date(LOG_TIME) },
   };
   const output: IOutputBase = {
     id: 1,
@@ -28,11 +28,29 @@ describe("toOutputResponse", () => {
     actionWarnings: [{ precedence: "High", actions: [participant] }],
     triggeredBy: [participant],
     activeConflict: { precedence: "High", actions: [{ ...participant, value: 80 }] },
-    power: { watts: 42.5, volts: 120.4, amps: 0.36, isPartial: false, logTime: LOG_TIME },
+    power: { watts: 42.5, volts: 120.4, amps: 0.36, isPartial: false, logTime: new Date(LOG_TIME) },
   };
 
   it("sends every setting and live value of the output", () => {
-    assert.deepEqual(toOutputResponse(output), { ...output, state });
+    assert.deepEqual(toOutputResponse(output), {
+      ...output,
+      state: {
+        controlMode: state.controlMode,
+        manual: { ...state.manual, logTime: LOG_TIME },
+        automatic: { ...state.automatic, logTime: LOG_TIME },
+      },
+      power: { ...output.power!, logTime: LOG_TIME },
+    });
+  });
+
+  it("sends no power time while there is no current reading", () => {
+    const power = { watts: null, volts: null, amps: null, isPartial: false, logTime: null };
+
+    assert.deepEqual(toOutputResponse({ ...output, power }).power, power);
+  });
+
+  it("sends no power for an output without a meter", () => {
+    assert.isNull(toOutputResponse({ ...output, power: null }).power);
   });
 
   it("leaves out properties that are not part of the API", () => {

@@ -12,7 +12,6 @@ import {
 import { SDBJournalEntry } from "@sproot/common/database/SDBJournalEntry";
 import { SDBJournalEntryTag } from "@sproot/common/database/SDBJournalEntryTag";
 import { toJournalEntryResponse, toJournalEntryWithTagsResponse } from "../toJournalEntryResponse";
-import { toDbDate, isoToDb } from "../../../../utils/dateUtils";
 
 /** Request validation has converted the value to a boolean and filled in the default. */
 function readWithContent(req: Request): boolean {
@@ -157,8 +156,8 @@ export async function addAsync(
           journalId,
           title: title ?? null,
           content,
-          createdAt: createdAt.toISOString(),
-          editedAt: createdAt.toISOString(),
+          createdAt,
+          editedAt: createdAt,
         }),
       },
       ...res.locals["defaultProperties"],
@@ -213,9 +212,9 @@ export async function updateAsync(
       journalId: entry.journalId,
       content,
       title,
-      createdAt: isoToDb(entry.createdAt)!,
-      editedAt: toDbDate(editedAt),
-    } as SDBJournalEntry);
+      createdAt: entry.createdAt,
+      editedAt,
+    });
 
     response = {
       statusCode: 200,
@@ -226,7 +225,7 @@ export async function updateAsync(
           content,
           title,
           createdAt: entry.createdAt,
-          editedAt: editedAt.toISOString(),
+          editedAt,
         }),
       },
       ...res.locals["defaultProperties"],

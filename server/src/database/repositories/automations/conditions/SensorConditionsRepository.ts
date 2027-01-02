@@ -17,7 +17,7 @@ export class SensorConditionsRepository
   }
 
   async getAsync(automationId: number): Promise<SDBSensorCondition[]> {
-    const rows: SDBSensorCondition[] = await this.connection("sensor_conditions as sc")
+    return this.connection("sensor_conditions as sc")
       .select([
         "sc.id",
         "sc.automation_id as automationId",
@@ -32,7 +32,6 @@ export class SensorConditionsRepository
       .innerJoin("sensors as s", "sc.sensor_id", "s.id")
       .where("automation_id", automationId)
       .orderBy("sc.id", "asc");
-    return rows.map((row) => ({ ...row, comparisonValue: Number(row.comparisonValue) }));
   }
 
   async addAsync(
@@ -90,7 +89,7 @@ export class SensorConditionsRepository
       .orderBy("d.logTime", "desc")
       .first();
 
-    return row?.logTime != null ? new Date(row.logTime) : null;
+    return row?.logTime ?? null;
   }
 
   async deleteAsync(conditionId: number): Promise<void> {

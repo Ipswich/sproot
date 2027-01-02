@@ -131,29 +131,22 @@ export class OutputsRepository extends HistoryRepository implements IOutputsRepo
   }
 
   async getLastOutputStateAsync(outputId: number): Promise<SDBOutputState[]> {
-    const rows = await this.connection("outputs")
+    return this.connection("outputs")
       .where("id", outputId)
       .select("lastControlMode as controlMode", "lastValue as value", "lastStateUpdate as logTime");
-    return rows.map((row: SDBOutputState) => ({
-      ...row,
-      logTime: this.normalizeLogTime(row.logTime, true),
-    }));
   }
 
   async getOutputStatesAsync(
     output: IOutputBase | { id: number },
     since: Date,
     minutes: number,
-    toIsoString: boolean = false,
   ): Promise<SDBOutputState[]> {
-    const states = await this.connection("outputs as o")
+    return this.connection("outputs as o")
       .join("output_data as d", "o.id", "d.output_id")
       .select("d.value", "d.controlMode", "d.logTime")
       .where("d.logTime", ">", getLookbackDate(since, minutes))
       .andWhere("d.output_id", output.id)
       .orderBy("d.logTime", "asc");
-
-    return this.normalizeLogTimes(states, toIsoString);
   }
 
   async getBucketedOutputStatesAsync(
@@ -161,12 +154,11 @@ export class OutputsRepository extends HistoryRepository implements IOutputsRepo
     since: Date,
     minutes: number,
     bucketMinutes: number,
-    toIsoString: boolean = false,
   ): Promise<SDBOutputState[]> {
     const bucketInterval = normalizeBucketMinutes(bucketMinutes);
     const aggregateViewName = BUCKET_MINUTES_TO_OUTPUT_TABLE[bucketInterval] ?? null;
     if (!aggregateViewName) {
-      return this.getOutputStatesAsync(output, since, minutes, toIsoString);
+      return this.getOutputStatesAsync(output, since, minutes);
     }
 
     const lookbackDate = getLookbackDate(since, minutes);
@@ -205,12 +197,9 @@ export class OutputsRepository extends HistoryRepository implements IOutputsRepo
       ),
     ]);
 
-    return this.normalizeLogTimes(
-      this.mergeHistory(
-        this.getRawRows<SDBOutputState>(aggregateResult),
-        this.getRawRows<SDBOutputState>(tailResult),
-      ),
-      toIsoString,
+    return this.mergeHistory(
+      this.getRawRows<SDBOutputState>(aggregateResult),
+      this.getRawRows<SDBOutputState>(tailResult),
     );
   }
 

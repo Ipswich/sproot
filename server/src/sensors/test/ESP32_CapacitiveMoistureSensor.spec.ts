@@ -54,16 +54,16 @@ describe("ESP32_CapacitiveMoistureSensor.ts tests", function () {
 
     sinon.stub(mockSensorsRepo, "getBucketedSensorReadingsAsync").resolves([
       {
-        data: "1",
+        data: 1,
         metric: ReadingType.moisture,
         units: "%",
-        logTime: new Date().toISOString(),
+        logTime: new Date(),
       } as SDBReading,
       {
-        data: "99",
+        data: 99,
         metric: ReadingType.moisture,
         units: "%",
-        logTime: new Date().toISOString(),
+        logTime: new Date(),
       } as SDBReading,
     ]);
 
@@ -169,18 +169,18 @@ describe("ESP32_CapacitiveMoistureSensor.ts tests", function () {
     // 10 of these get loaded in, and of those, 5 are old and should not count
     for (i; i < 10; i++) {
       mockedReadings.push({
-        data: `${i}`,
+        data: i,
         metric: ReadingType.moisture,
         units: "%",
-        logTime: new Date(now).toISOString(),
+        logTime: new Date(now),
       } as SDBReading);
     }
     for (i; i < 15; i++) {
       mockedReadings.push({
-        data: `${i}`,
+        data: i,
         metric: ReadingType.moisture,
         units: "%",
-        logTime: new Date(now + i * 60000).toISOString(),
+        logTime: new Date(now + i * 60000),
       } as SDBReading);
     }
 

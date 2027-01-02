@@ -86,8 +86,8 @@ export async function addAsync(
           color: color ?? null,
           archived: false,
           archivedAt: null,
-          createdAt: startDate.toISOString(),
-          editedAt: startDate.toISOString(),
+          createdAt: startDate,
+          editedAt: startDate,
         }),
       },
       ...res.locals["defaultProperties"],
@@ -153,12 +153,10 @@ export async function updateAsync(
     const icon = body.icon === undefined ? journal.icon : body.icon || null;
     const color = body.color === undefined ? journal.color : body.color || null;
 
-    // existingJournal contains ISO formatted timestamps for responses
-    const createdAtIso = journal.createdAt;
-    const editedAtIso = new Date().toISOString();
+    const editedAt = new Date();
     const archivedAt =
       archived === true && !journal.archived
-        ? editedAtIso
+        ? editedAt
         : archived === false && journal.archived
           ? null
           : journal.archivedAt;
@@ -170,9 +168,9 @@ export async function updateAsync(
       icon,
       color,
       archived,
-      createdAt: createdAtIso,
-      editedAt: editedAtIso,
-      archivedAt: archivedAt,
+      createdAt: journal.createdAt,
+      editedAt,
+      archivedAt,
     });
 
     response = {
@@ -185,8 +183,8 @@ export async function updateAsync(
           icon,
           color,
           archived,
-          createdAt: createdAtIso,
-          editedAt: editedAtIso,
+          createdAt: journal.createdAt,
+          editedAt,
           archivedAt,
         }),
       },

@@ -39,7 +39,7 @@ type OutputPowerValues = {
 type OutputPower = OutputPowerValues & {
   /** True when a group's watts leave out children that have no meter, or are not known to have one. */
   isPartial: boolean;
-  logTime: string | null;
+  logTime: Date | null;
 };
 
 type IOutputState = {

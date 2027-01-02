@@ -48,28 +48,28 @@ describe("SensorCache.ts tests", function () {
     it("should load the cache from the database", async function () {
       sinon.stub(mockSensorsRepo, "getBucketedSensorReadingsAsync").resolves([
         {
-          data: "100",
+          data: 100,
           units: "°C",
           metric: ReadingType.temperature,
-          logTime: "2024-03-03T03:29:01Z",
+          logTime: new Date("2024-03-03T03:29:01Z"),
         } as SDBReading,
         {
-          data: "100",
+          data: 100,
           units: "%rH",
           metric: ReadingType.humidity,
-          logTime: "2024-03-03T03:29:01Z",
+          logTime: new Date("2024-03-03T03:29:01Z"),
         } as SDBReading,
         {
-          data: "101",
+          data: 101,
           units: "°C",
           metric: ReadingType.temperature,
-          logTime: "2024-03-03T03:29:01Z",
+          logTime: new Date("2024-03-03T03:29:01Z"),
         } as SDBReading,
         {
-          data: "101",
+          data: 101,
           units: "%rH",
           metric: ReadingType.humidity,
-          logTime: "2024-03-03T03:29:01Z",
+          logTime: new Date("2024-03-03T03:29:01Z"),
         } as SDBReading,
       ]);
       const sensorCache = new SensorCache(2, mockSensorsRepo, logger);
@@ -79,15 +79,15 @@ describe("SensorCache.ts tests", function () {
       assert.equal(sensorCache.get(ReadingType.humidity).length, 2);
 
       assert.equal(sensorCache.get(ReadingType.temperature)[0]!.units, "°C");
-      assert.equal(sensorCache.get(ReadingType.temperature)[0]!.data, "100");
-      assert.isTrue(
-        sensorCache.get(ReadingType.temperature)[0]!.logTime.includes("Z") &&
-          sensorCache.get(ReadingType.temperature)[0]!.logTime.includes("T"),
+      assert.equal(sensorCache.get(ReadingType.temperature)[0]!.data, 100);
+      assert.deepEqual(
+        sensorCache.get(ReadingType.temperature)[0]!.logTime,
+        new Date("2024-03-03T03:29:01Z"),
       );
-      assert.equal(sensorCache.get(ReadingType.temperature)[1]!.data, "101");
-      assert.isTrue(
-        sensorCache.get(ReadingType.temperature)[1]!.logTime.includes("Z") &&
-          sensorCache.get(ReadingType.temperature)[1]!.logTime.includes("T"),
+      assert.equal(sensorCache.get(ReadingType.temperature)[1]!.data, 101);
+      assert.deepEqual(
+        sensorCache.get(ReadingType.temperature)[1]!.logTime,
+        new Date("2024-03-03T03:29:01Z"),
       );
     });
   });
@@ -96,37 +96,35 @@ describe("SensorCache.ts tests", function () {
     it("should add data to the cache", function () {
       const sensorCache = new SensorCache(2, mockSensorsRepo, logger);
       const data = {
-        data: "100",
+        data: 100,
         units: "°C",
         metric: ReadingType.temperature,
-        logTime: "2024-03-03T03:29:01Z",
+        logTime: new Date("2024-03-03T03:29:01Z"),
       } as SDBReading;
 
       assert.isEmpty(sensorCache.get(ReadingType.temperature));
-      sensorCache.addData(data);
+      const now = new Date("2024-03-03T03:31:01Z");
+      sensorCache.addData(data, now);
 
       assert.equal(sensorCache.get(ReadingType.temperature).length, 1);
       assert.equal(sensorCache.get(ReadingType.temperature)[0]!.units, "°C");
-      assert.equal(sensorCache.get(ReadingType.temperature)[0]!.data, "100");
-      assert.isTrue(
-        sensorCache.get(ReadingType.temperature)[0]!.logTime.includes("Z") &&
-          sensorCache.get(ReadingType.temperature)[0]!.logTime.includes("T"),
-      );
+      assert.equal(sensorCache.get(ReadingType.temperature)[0]!.data, 100);
+      assert.equal(sensorCache.get(ReadingType.temperature)[0]!.logTime, now);
     });
 
     it("should remove the oldest data if the cache is full", function () {
       const outputCache = new SensorCache(2, mockSensorsRepo, logger);
       const temperatureData = {
-        data: "100",
+        data: 100,
         units: "°C",
         metric: ReadingType.temperature,
-        logTime: "2024-03-03T03:29:01Z",
+        logTime: new Date("2024-03-03T03:29:01Z"),
       } as SDBReading;
       const humidityData = {
-        data: "50",
+        data: 50,
         units: "%rH",
         metric: ReadingType.humidity,
-        logTime: "2024-03-03T03:29:01Z",
+        logTime: new Date("2024-03-03T03:29:01Z"),
       } as SDBReading;
       outputCache.addData(temperatureData);
       outputCache.addData(temperatureData);
@@ -145,16 +143,16 @@ describe("SensorCache.ts tests", function () {
     it("should clear the cache", function () {
       const outputCache = new SensorCache(2, mockSensorsRepo, logger);
       const temperatureData = {
-        data: "100",
+        data: 100,
         units: "°C",
         metric: ReadingType.temperature,
-        logTime: "2024-03-03T03:29:01Z",
+        logTime: new Date("2024-03-03T03:29:01Z"),
       } as SDBReading;
       const humidityData = {
-        data: "50",
+        data: 50,
         units: "%rH",
         metric: ReadingType.humidity,
-        logTime: "2024-03-03T03:29:01Z",
+        logTime: new Date("2024-03-03T03:29:01Z"),
       } as SDBReading;
 
       outputCache.addData(temperatureData);
