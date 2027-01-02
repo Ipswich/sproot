@@ -63,16 +63,21 @@ export async function addAsync(
 ): Promise<SuccessResponse<Journal> | ErrorResponse> {
   let response: SuccessResponse<Journal> | ErrorResponse;
   const journalService = req.app.get(DI_KEYS.JournalService) as JournalService;
-  const { title, description, icon, color }: JournalCreate = req.body;
+  const body: JournalCreate = req.body;
+  const { title, archived = false } = body;
+  const description = body.description || null;
+  const icon = body.icon || null;
+  const color = body.color || null;
 
   const startDate = new Date();
   try {
     const newId = await journalService.journalManager.createJournalAsync(
       title,
-      description ?? null,
-      icon ?? null,
-      color ?? null,
+      description,
+      icon,
+      color,
       startDate,
+      archived,
     );
 
     response = {
@@ -81,11 +86,11 @@ export async function addAsync(
         data: toJournalResponse({
           id: newId,
           title,
-          description: description ?? null,
-          icon: icon ?? null,
-          color: color ?? null,
-          archived: false,
-          archivedAt: null,
+          description,
+          icon,
+          color,
+          archived,
+          archivedAt: archived ? startDate : null,
           createdAt: startDate,
           editedAt: startDate,
         }),

@@ -50,7 +50,8 @@ export class OutputActionsRepository
   }
 
   async getAllAsync(): Promise<NamedOutputActionConfiguration[]> {
-    return (await this.#selectNamed()).map(toNamedOutputActionConfiguration);
+    const rows = await this.#selectNamed().orderBy("oa.id", "asc");
+    return rows.map(toNamedOutputActionConfiguration);
   }
 
   async addAsync(

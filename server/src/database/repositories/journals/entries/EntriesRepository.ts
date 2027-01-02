@@ -29,7 +29,9 @@ export class EntriesRepository extends BaseKnexRepository implements IEntriesRep
   }
 
   async getEntriesAsync(journalId: number, withContent?: boolean): Promise<JournalEntry[]> {
-    const rows = await this.#select(withContent).where("journal_id", journalId);
+    const rows = await this.#select(withContent)
+      .where("journal_id", journalId)
+      .orderBy("id", "asc");
     return rows.map(toJournalEntry);
   }
 

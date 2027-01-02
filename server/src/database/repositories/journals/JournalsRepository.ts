@@ -18,7 +18,7 @@ export class JournalsRepository extends BaseKnexRepository implements IJournalRe
   }
 
   async getAllAsync(): Promise<Journal[]> {
-    return this.table("journals").select("*");
+    return this.table("journals").select("*").orderBy("id", "asc");
   }
 
   async getByIdAsync(id: number): Promise<Journal[]> {
@@ -31,17 +31,18 @@ export class JournalsRepository extends BaseKnexRepository implements IJournalRe
     icon: string | null,
     color: string | null,
     startDate?: Date | null,
+    archived = false,
   ): Promise<number> {
     const createdAt = startDate ?? new Date();
     return this.insertAndGetIdAsync("journals", {
       title,
       description,
-      archived: false,
+      archived,
       icon,
       color,
       createdAt,
       editedAt: createdAt,
-      archivedAt: null,
+      archivedAt: archived ? createdAt : null,
     });
   }
 

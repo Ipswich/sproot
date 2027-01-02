@@ -303,6 +303,97 @@ describe("API Tests", function () {
       });
     });
 
+    describe("A created journal", () => {
+      const readAsync = async (id: number) =>
+        (await request(server).get(`/api/v2/journals/${id}`).expect(200)).body.content.data[0]
+          .journal;
+
+      for (const archived of [true, false, undefined]) {
+        it(`should be saved as in the response when archived is ${archived}`, async () => {
+          const created = await request(server)
+            .post("/api/v2/journals")
+            .send({ title: "Created", archived })
+            .expect(201);
+          validateMiddlewareValues(created);
+          const journal = created.body.content.data;
+          try {
+            assert.equal(journal.archived, archived ?? false);
+            assert.equal(journal.archivedAt, archived ? journal.createdAt : null);
+            assert.deepEqual(await readAsync(journal.id), journal);
+          } finally {
+            await request(server).delete(`/api/v2/journals/${journal.id}`).expect(200);
+          }
+        });
+      }
+
+      it("should store an empty description, icon and color like an update does", async () => {
+        const empty = { description: "", icon: "", color: "" };
+        const stored = { description: null, icon: null, color: null };
+        const created = await request(server)
+          .post("/api/v2/journals")
+          .send({ title: "Empty", ...empty })
+          .expect(201);
+        const { id } = created.body.content.data;
+        try {
+          assert.deepInclude(created.body.content.data, stored);
+          assert.deepInclude(await readAsync(id), stored);
+
+          const updated = await request(server)
+            .patch(`/api/v2/journals/${id}`)
+            .send(empty)
+            .expect(200);
+          assert.deepInclude(updated.body.content.data, stored);
+          assert.deepInclude(await readAsync(id), stored);
+        } finally {
+          await request(server).delete(`/api/v2/journals/${id}`).expect(200);
+        }
+      });
+    });
+
+    describe("The order of journals and entries", () => {
+      it("should not change after an edit", async () => {
+        const createAsync = async (path: string, body: object): Promise<number> =>
+          (await request(server).post(path).send(body).expect(201)).body.content.data.id;
+        const journalIds: number[] = [];
+        try {
+          for (const title of ["First", "Second", "Third"]) {
+            journalIds.push(await createAsync("/api/v2/journals", { title }));
+          }
+          const entriesPath = `/api/v2/journals/${journalIds[2]}/entries`;
+          const entryIds: number[] = [];
+          for (const content of ["First", "Second", "Third"]) {
+            entryIds.push(await createAsync(entriesPath, { content }));
+          }
+
+          await request(server)
+            .patch(`/api/v2/journals/${journalIds[0]}`)
+            .send({ title: "Edited" })
+            .expect(200);
+          await request(server)
+            .patch(`/api/v2/entries/${entryIds[0]}`)
+            .send({ content: "Edited" })
+            .expect(200);
+
+          const journals = await request(server).get("/api/v2/journals").expect(200);
+          assert.deepEqual(
+            journals.body.content.data
+              .map(({ journal }: { journal: { id: number } }) => journal.id)
+              .filter((id: number) => journalIds.includes(id)),
+            journalIds,
+          );
+          const entries = await request(server).get(entriesPath).expect(200);
+          assert.deepEqual(
+            entries.body.content.data.map(({ entry }: { entry: { id: number } }) => entry.id),
+            entryIds,
+          );
+        } finally {
+          for (const id of journalIds) {
+            await request(server).delete(`/api/v2/journals/${id}`).expect(200);
+          }
+        }
+      });
+    });
+
     describe("Ids in another notation", () => {
       it("should not change or delete the journal that the id starts with", async () => {
         const created = await request(server)
@@ -513,6 +604,9 @@ describe("API Tests", function () {
         assert.match(content.data.createdAt, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
         assert.match(content.data.editedAt, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
         entryId = content.data.id;
+
+        const saved = await request(server).get(`/api/v2/entries/${entryId}`).expect(200);
+        assert.deepEqual(saved.body.content.data[0].entry, content.data);
       });
     });
 

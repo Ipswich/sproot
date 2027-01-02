@@ -1274,6 +1274,10 @@ components:
           nullable: true
           maxLength: 32
           example: "#00ff00"
+        archived:
+          type: boolean
+          default: false
+          example: false
 
     JournalUpdate:
       type: object
