@@ -2,8 +2,8 @@ import bme280, { Bme280 } from "bme280";
 import { BME280 } from "../BME280";
 import { ISensorsRepository } from "../../database/repositories/sensors/ISensorsRepository";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
-import { SDBSensor } from "@sproot/common/database/SDBSensor";
-import { SDBReading } from "@sproot/common/database/SDBReading";
+import { SensorConfiguration } from "../SensorConfiguration";
+import { Reading } from "../Reading";
 
 import { assert } from "chai";
 import * as sinon from "sinon";
@@ -13,7 +13,6 @@ import { DeviceDataQueryRow } from "@sproot/common/api/v2/QueryTypes";
 const mockSensorsRepo: ISensorsRepository = {
   getAllAsync: async () => [],
   getByIdAsync: async () => [],
-  getDS18B20AddressesAsync: async () => [],
   addAsync: async () => 1,
   updateAsync: async () => {},
   updateSensorCalibrationAsync: async () => {},
@@ -37,44 +36,44 @@ describe("BME280.ts tests", function () {
       name: "test sensor 1",
       model: "BME280",
       address: "0x76",
-    } as SDBSensor;
+    } as SensorConfiguration;
     sinon.stub(mockSensorsRepo, "getBucketedSensorReadingsAsync").resolves([
       {
         data: 1,
         metric: ReadingType.temperature,
         units: "°C",
         logTime: new Date(),
-      } as SDBReading,
+      } as Reading,
       {
         data: 2,
         metric: ReadingType.temperature,
         units: "°C",
         logTime: new Date(),
-      } as SDBReading,
+      } as Reading,
       {
         data: 1,
         metric: ReadingType.humidity,
         units: "%rH",
         logTime: new Date(),
-      } as SDBReading,
+      } as Reading,
       {
         data: 2,
         metric: ReadingType.humidity,
         units: "%rH",
         logTime: new Date(),
-      } as SDBReading,
+      } as Reading,
       {
         data: 1,
         metric: ReadingType.pressure,
         units: "hPa",
         logTime: new Date(),
-      } as SDBReading,
+      } as Reading,
       {
         data: 2,
         metric: ReadingType.pressure,
         units: "hPa",
         logTime: new Date(),
-      } as SDBReading,
+      } as Reading,
     ]);
     sinon.stub(bme280, "open").resolves({ close: async function () {} } as Bme280); // Don't create a real sensor - needs I2C bus
 
@@ -114,7 +113,7 @@ describe("BME280.ts tests", function () {
       name: "test sensor 1",
       model: "BME280",
       address: "0x76",
-    } as SDBSensor;
+    } as SensorConfiguration;
     const mockReading = {
       temperature: 21.2,
       humidity: 45.6,

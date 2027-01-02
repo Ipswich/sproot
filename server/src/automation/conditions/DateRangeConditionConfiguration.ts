@@ -1,6 +1,6 @@
-import { ConditionGroupType } from "../automation/ConditionTypes";
+import { ConditionGroupType } from "@sproot/common/automation/ConditionTypes";
 
-type SDBDateRangeCondition = {
+export type DateRangeConditionConfiguration = {
   id: number;
   automationId: number;
   groupType: ConditionGroupType;
@@ -9,5 +9,3 @@ type SDBDateRangeCondition = {
   endMonth: number;
   endDate: number;
 };
-
-export type { SDBDateRangeCondition };

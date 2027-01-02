@@ -2,8 +2,8 @@ import { ESP32_CapacitiveMoistureSensor } from "../ESP32_CapacitiveMoistureSenso
 
 import { ISensorsRepository } from "../../database/repositories/sensors/ISensorsRepository";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
-import { SDBSensor } from "@sproot/common/database/SDBSensor";
-import { SDBReading } from "@sproot/common/database/SDBReading";
+import { SensorConfiguration } from "../SensorConfiguration";
+import { Reading } from "../Reading";
 import { ESP32_Ads1115Device } from "../ESP32_ADS1115";
 
 import { assert } from "chai";
@@ -11,13 +11,12 @@ import * as sinon from "sinon";
 import winston from "winston";
 import { ESP32ConnectionRegistry } from "../../esp32/ESP32ConnectionRegistry";
 import { ESP32RequestError } from "../../esp32/ESP32Connection";
-import { SDBSubcontroller } from "@sproot/common/database/SDBSubcontroller";
+import { Subcontroller } from "../../subcontrollers/Subcontroller";
 import { DeviceDataQueryRow } from "@sproot/common/api/v2/QueryTypes";
 
 const mockSensorsRepo: ISensorsRepository = {
   getAllAsync: async () => [],
   getByIdAsync: async () => [],
-  getDS18B20AddressesAsync: async () => [],
   addAsync: async () => 1,
   updateAsync: async () => {},
   updateSensorCalibrationAsync: async () => {},
@@ -42,7 +41,7 @@ describe("ESP32_CapacitiveMoistureSensor.ts tests", function () {
       id: 1,
       name: "sproot-device-7ab3",
       hostName: "sproot-device-7ab3.local",
-    } as SDBSubcontroller;
+    } as Subcontroller;
     const mockSensorData = {
       id: 1,
       name: "test sensor 1",
@@ -50,7 +49,7 @@ describe("ESP32_CapacitiveMoistureSensor.ts tests", function () {
       subcontrollerId: 1,
       address: "0x48",
       pin: "0",
-    } as SDBSensor;
+    } as SensorConfiguration;
 
     sinon.stub(mockSensorsRepo, "getBucketedSensorReadingsAsync").resolves([
       {
@@ -58,13 +57,13 @@ describe("ESP32_CapacitiveMoistureSensor.ts tests", function () {
         metric: ReadingType.moisture,
         units: "%",
         logTime: new Date(),
-      } as SDBReading,
+      } as Reading,
       {
         data: 99,
         metric: ReadingType.moisture,
         units: "%",
         logTime: new Date(),
-      } as SDBReading,
+      } as Reading,
     ]);
 
     sinon.stub(winston, "createLogger").callsFake(
@@ -103,7 +102,7 @@ describe("ESP32_CapacitiveMoistureSensor.ts tests", function () {
       id: 1,
       name: "sproot-device-7ab3",
       hostName: "sproot-device-7ab3.local",
-    } as SDBSubcontroller;
+    } as Subcontroller;
     const stubbedMockSensorsRepo: ISensorsRepository = {
       ...mockSensorsRepo,
       getSensorReadingsAsync: sinon.stub().resolves([]),
@@ -125,7 +124,7 @@ describe("ESP32_CapacitiveMoistureSensor.ts tests", function () {
       model: "ADS1115",
       address: "0x48",
       pin: "0",
-    } as SDBSensor;
+    } as SensorConfiguration;
     const loggerSpy = sinon.spy();
     sinon.stub(winston, "createLogger").callsFake(
       () =>
@@ -173,7 +172,7 @@ describe("ESP32_CapacitiveMoistureSensor.ts tests", function () {
         metric: ReadingType.moisture,
         units: "%",
         logTime: new Date(now),
-      } as SDBReading);
+      } as Reading);
     }
     for (i; i < 15; i++) {
       mockedReadings.push({
@@ -181,7 +180,7 @@ describe("ESP32_CapacitiveMoistureSensor.ts tests", function () {
         metric: ReadingType.moisture,
         units: "%",
         logTime: new Date(now + i * 60000),
-      } as SDBReading);
+      } as Reading);
     }
 
     (stubbedMockSensorsRepo.getSensorReadingsAsync as sinon.SinonStub).resolves(mockedReadings);

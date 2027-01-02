@@ -1,12 +1,12 @@
 import { Request, Response } from "express";
 import { ErrorResponse, SuccessResponse } from "@sproot/common/api/v2/Responses";
 import {
-  NotificationDestination,
+  NotificationDestination as NotificationDestinationResponse,
   NotificationDestinationCreate,
   NotificationDestinationUpdate,
   NotificationTestResult,
 } from "@sproot/common/api/v2/Schemas";
-import { SDBNotificationDestination } from "@sproot/common/database/SDBNotificationDestination";
+import { NotificationDestination } from "../../../../notifications/NotificationDestination";
 import { validateAppriseUrl } from "@sproot/common/notifications/AppriseUrl";
 import { ISprootDB } from "../../../../database/ISprootDB";
 import type { NotificationDestinationChanges } from "../../../../database/repositories/notifications/INotificationDestinationsRepository";
@@ -29,7 +29,7 @@ const SETTING_KEYS = [
 export async function getAllAsync(
   req: Request,
   res: Response,
-): Promise<SuccessResponse<NotificationDestination[]> | ErrorResponse> {
+): Promise<SuccessResponse<NotificationDestinationResponse[]> | ErrorResponse> {
   const sprootDB: ISprootDB = req.app.get(DI_KEYS.SprootDB);
   try {
     const destinations = await sprootDB.notificationDestinations.getAllAsync();
@@ -42,7 +42,7 @@ export async function getAllAsync(
 export async function getByIdAsync(
   req: Request,
   res: Response,
-): Promise<SuccessResponse<NotificationDestination> | ErrorResponse> {
+): Promise<SuccessResponse<NotificationDestinationResponse> | ErrorResponse> {
   const sprootDB: ISprootDB = req.app.get(DI_KEYS.SprootDB);
   const id = Number(req.params["notificationDestinationId"]);
   try {
@@ -59,7 +59,7 @@ export async function getByIdAsync(
 export async function addAsync(
   req: Request,
   res: Response,
-): Promise<SuccessResponse<NotificationDestination> | ErrorResponse> {
+): Promise<SuccessResponse<NotificationDestinationResponse> | ErrorResponse> {
   const sprootDB: ISprootDB = req.app.get(DI_KEYS.SprootDB);
   // Request validation has filled in the defaults.
   const body: Required<NotificationDestinationCreate> = req.body;
@@ -93,7 +93,7 @@ export async function addAsync(
 export async function updateAsync(
   req: Request,
   res: Response,
-): Promise<SuccessResponse<NotificationDestination> | ErrorResponse> {
+): Promise<SuccessResponse<NotificationDestinationResponse> | ErrorResponse> {
   const sprootDB: ISprootDB = req.app.get(DI_KEYS.SprootDB);
   const id = Number(req.params["notificationDestinationId"]);
 
@@ -176,7 +176,7 @@ export async function testAsync(
     ]);
   }
 
-  let destination: SDBNotificationDestination | undefined;
+  let destination: NotificationDestination | undefined;
   try {
     destination = await sprootDB.notificationDestinations.getByIdAsync(id);
   } catch (err) {

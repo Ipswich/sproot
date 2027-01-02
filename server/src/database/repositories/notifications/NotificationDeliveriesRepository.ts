@@ -1,10 +1,9 @@
 import { Knex } from "knex";
-import { SDBNotificationDelivery } from "@sproot/common/database/SDBNotificationDelivery";
+import { NotificationDelivery } from "../../../notifications/NotificationDelivery";
 import {
   NotificationDeliveryKind,
   NotificationDeliveryStatus,
 } from "@sproot/common/notifications/NotificationDelivery";
-import { NotificationSeverity } from "@sproot/common/notifications/NotificationSeverity";
 import { BaseKnexRepository } from "../utils/BaseKnexRepository";
 import type {
   INotificationDeliveriesRepository,
@@ -12,30 +11,14 @@ import type {
   NotificationDeliveryFailureSummary,
   NotificationDeliveryQuery,
 } from "./INotificationDeliveriesRepository";
+import type { NotificationDeliveryRow } from "../../Rows";
 
 const TABLE = "notification_deliveries";
 
 /** Statuses of messages that were, or will be, handed to Apprise. */
 const CAP_STATUSES: NotificationDeliveryStatus[] = ["pending", "sending", "sent", "failed"];
 
-type NotificationDeliveryRow = {
-  id: number;
-  notification_destination_id: number;
-  notification_action_id: number | null;
-  notification_episode_id: number | null;
-  kind: NotificationDeliveryKind;
-  title: string;
-  body: string;
-  severity: NotificationSeverity;
-  status: NotificationDeliveryStatus;
-  attempts: number;
-  next_attempt_at: Date;
-  last_error: string | null;
-  created_at: Date;
-  sent_at: Date | null;
-};
-
-function toDelivery(row: NotificationDeliveryRow): SDBNotificationDelivery {
+function toDelivery(row: NotificationDeliveryRow): NotificationDelivery {
   return {
     id: row.id,
     notificationDestinationId: row.notification_destination_id,
@@ -62,8 +45,8 @@ export class NotificationDeliveriesRepository
     super(connection);
   }
 
-  async getAsync(query: NotificationDeliveryQuery): Promise<SDBNotificationDelivery[]> {
-    const builder = this.connection<NotificationDeliveryRow>(TABLE).select("*");
+  async getAsync(query: NotificationDeliveryQuery): Promise<NotificationDelivery[]> {
+    const builder = this.table(TABLE).select("*");
     if (query.notificationDestinationId != null) {
       builder.where("notification_destination_id", query.notificationDestinationId);
     }
@@ -74,7 +57,7 @@ export class NotificationDeliveriesRepository
       .orderBy("created_at", "desc")
       .orderBy("id", "desc")
       .limit(query.limit);
-    return (rows as NotificationDeliveryRow[]).map(toDelivery);
+    return rows.map(toDelivery);
   }
 
   async addAsync(delivery: NewNotificationDelivery): Promise<number> {
@@ -97,8 +80,8 @@ export class NotificationDeliveriesRepository
     notificationDestinationId: number,
     kinds: NotificationDeliveryKind[],
     notificationEpisodeId?: number | null,
-  ): Promise<SDBNotificationDelivery[]> {
-    const builder = this.connection(TABLE)
+  ): Promise<NotificationDelivery[]> {
+    const builder = this.table(TABLE)
       .where({
         notification_action_id: notificationActionId,
         notification_destination_id: notificationDestinationId,
@@ -111,7 +94,7 @@ export class NotificationDeliveriesRepository
       builder.where("notification_episode_id", notificationEpisodeId);
     }
     const rows = await builder.update({ status: "superseded" }).returning("*");
-    return (rows as NotificationDeliveryRow[]).map(toDelivery);
+    return rows.map(toDelivery);
   }
 
   async hasDeliveryAsync(
@@ -121,7 +104,7 @@ export class NotificationDeliveriesRepository
     notificationEpisodeId: number | null,
     statuses: NotificationDeliveryStatus[],
   ): Promise<boolean> {
-    const builder = this.connection(TABLE)
+    const builder = this.table(TABLE)
       .where({
         notification_action_id: notificationActionId,
         notification_destination_id: notificationDestinationId,
@@ -137,7 +120,7 @@ export class NotificationDeliveriesRepository
   }
 
   async countTowardCapAsync(notificationDestinationId: number, since: Date): Promise<number> {
-    const [row] = await this.connection(TABLE)
+    const [row] = await this.table(TABLE)
       .where("notification_destination_id", notificationDestinationId)
       .whereIn("status", CAP_STATUSES)
       .whereNot("kind", "rate_limited")
@@ -150,15 +133,15 @@ export class NotificationDeliveriesRepository
     notificationDestinationId: number,
     since: Date,
   ): Promise<boolean> {
-    const row = await this.connection(TABLE)
+    const row = await this.table(TABLE)
       .where({ notification_destination_id: notificationDestinationId, kind: "rate_limited" })
       .where("created_at", ">=", since)
       .first("id");
     return row != null;
   }
 
-  async claimDueAsync(now: Date, limit: number): Promise<SDBNotificationDelivery[]> {
-    const due = this.connection(TABLE)
+  async claimDueAsync(now: Date, limit: number): Promise<NotificationDelivery[]> {
+    const due = this.table(TABLE)
       .select("id")
       .where("status", "pending")
       .where("next_attempt_at", "<=", now)
@@ -167,21 +150,21 @@ export class NotificationDeliveriesRepository
       .limit(limit)
       .forUpdate()
       .skipLocked();
-    const rows = (await this.connection(TABLE)
+    const rows = await this.table(TABLE)
       .whereIn("id", due)
       .update({ status: "sending" })
-      .returning("*")) as NotificationDeliveryRow[];
+      .returning("*");
     return rows
       .map(toDelivery)
       .sort((a, b) => a.nextAttemptAt.getTime() - b.nextAttemptAt.getTime() || a.id - b.id);
   }
 
   async requeueSendingAsync(): Promise<number> {
-    return this.connection(TABLE).where("status", "sending").update({ status: "pending" });
+    return this.table(TABLE).where("status", "sending").update({ status: "pending" });
   }
 
   async markSentAsync(id: number, sentAt: Date, attempts: number): Promise<void> {
-    await this.connection(TABLE)
+    await this.table(TABLE)
       .where({ id, status: "sending" })
       .update({ status: "sent", sent_at: sentAt, attempts, last_error: null });
   }
@@ -192,7 +175,7 @@ export class NotificationDeliveriesRepository
     nextAttemptAt: Date,
     error: string,
   ): Promise<void> {
-    await this.connection(TABLE).where({ id, status: "sending" }).update({
+    await this.table(TABLE).where({ id, status: "sending" }).update({
       status: "pending",
       attempts,
       next_attempt_at: nextAttemptAt,
@@ -201,28 +184,28 @@ export class NotificationDeliveriesRepository
   }
 
   async markFailedAsync(id: number, attempts: number, error: string): Promise<void> {
-    await this.connection(TABLE)
+    await this.table(TABLE)
       .where({ id, status: "sending" })
       .update({ status: "failed", attempts, last_error: error });
   }
 
   async markCancelledAsync(id: number, reason: string): Promise<void> {
-    await this.connection(TABLE)
+    await this.table(TABLE)
       .where({ id, status: "sending" })
       .update({ status: "cancelled", last_error: reason });
   }
 
-  async expirePendingAsync(createdBefore: Date): Promise<SDBNotificationDelivery[]> {
-    const rows = await this.connection(TABLE)
+  async expirePendingAsync(createdBefore: Date): Promise<NotificationDelivery[]> {
+    const rows = await this.table(TABLE)
       .where("status", "pending")
       .where("created_at", "<", createdBefore)
       .update({ status: "expired" })
       .returning("*");
-    return (rows as NotificationDeliveryRow[]).map(toDelivery);
+    return rows.map(toDelivery);
   }
 
   async getFailureSummaryAsync(since: Date): Promise<NotificationDeliveryFailureSummary[]> {
-    const rows = (await this.connection(TABLE)
+    const rows = (await this.table(TABLE)
       .whereIn("status", ["failed", "expired"])
       .where("created_at", ">=", since)
       .groupBy("notification_destination_id")
@@ -242,15 +225,14 @@ export class NotificationDeliveriesRepository
   }
 
   async purgeAsync(retention: string): Promise<number> {
-    return this.connection(TABLE)
+    return this.table(TABLE)
       .whereNotIn("status", ["pending", "sending"])
       .andWhereRaw("created_at < now() - ?::interval", [retention])
-      .whereNotExists((openEpisode) =>
-        openEpisode
-          .select(1)
-          .from("notification_episodes")
+      .whereNotExists(
+        this.table("notification_episodes")
+          .select(this.connection.raw("1"))
           .whereRaw("notification_episodes.id = notification_deliveries.notification_episode_id")
-          .whereNull("notification_episodes.resolved_at"),
+          .whereNull("resolved_at"),
       )
       .delete();
   }

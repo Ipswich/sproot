@@ -14,7 +14,7 @@ import { DI_KEYS } from "../../utils/DependencyInjectionConstants";
 import { AutomationService } from "../../automation/AutomationService";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import { SensorList } from "../../sensors/list/SensorList";
-import { OutputPower } from "@sproot/common/outputs/IOutputBase";
+import { OutputPower } from "../../outputs/base/IOutputBase";
 import { OutputList } from "../../outputs/list/OutputList";
 
 describe("API Tests", function () {

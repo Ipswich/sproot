@@ -9,7 +9,7 @@ import {
   getESP32ManifestAsync,
   updateESP32FirmwareOTAAsync,
 } from "../handlers/ESP32Handlers";
-import { SDBSubcontroller } from "@sproot/common/database/SDBSubcontroller";
+import { Subcontroller } from "../../../../subcontrollers/Subcontroller";
 import { ConnectionStatus } from "@sproot/common/esp32/ConnectionStatus";
 import { FirmwareUpdateStatus } from "@sproot/common/esp32/FirmwareUpdate";
 import { ESP32ConnectionRegistry } from "../../../../esp32/ESP32ConnectionRegistry";
@@ -194,7 +194,7 @@ describe("ESP32Handlers.ts tests", function () {
       size: IMAGE.length,
       sha256: SHA256,
     };
-    const ESP32: SDBSubcontroller = {
+    const ESP32: Subcontroller = {
       id: 1,
       name: "Greenhouse",
       type: "ESP32",
@@ -217,7 +217,7 @@ describe("ESP32Handlers.ts tests", function () {
       since: "2026-12-14T00:00:01.000Z",
     };
 
-    let getAllAsync: sinon.SinonStub<[], Promise<SDBSubcontroller[]>>;
+    let getAllAsync: sinon.SinonStub<[], Promise<Subcontroller[]>>;
     let registry: {
       statusOf: sinon.SinonStub<[number], ConnectionStatus | undefined>;
       updateStatusOf: sinon.SinonStub<[number], FirmwareUpdateStatus | undefined>;
@@ -231,7 +231,7 @@ describe("ESP32Handlers.ts tests", function () {
 
     beforeEach(function () {
       getAllAsync = sinon
-        .stub<[], Promise<SDBSubcontroller[]>>()
+        .stub<[], Promise<Subcontroller[]>>()
         .resolves([ESP32, { ...ESP32, id: 2, type: "OTHER", hostName: "other.local" }]);
       registry = {
         statusOf: sinon.stub<[number], ConnectionStatus | undefined>().returns(CONNECTED),

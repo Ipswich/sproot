@@ -5,7 +5,7 @@ import winston from "winston";
 import { createServer, Server } from "node:http";
 import { AddressInfo } from "node:net";
 
-import { SDBSubcontroller } from "@sproot/common/database/SDBSubcontroller";
+import { Subcontroller } from "../../subcontrollers/Subcontroller";
 import { ISubcontrollersRepository } from "../../database/repositories/subcontrollers/ISubcontrollersRepository";
 import { ESP32ConnectionRegistry, probeOldFirmwareAsync } from "../ESP32ConnectionRegistry";
 import { ConnectionTiming, ESP32Connection, ESP32RequestError } from "../ESP32Connection";
@@ -38,7 +38,7 @@ async function waitForAsync(condition: () => boolean, timeoutMs = 2000): Promise
   }
 }
 
-function row(overrides: Partial<SDBSubcontroller>): SDBSubcontroller {
+function row(overrides: Partial<Subcontroller>): Subcontroller {
   return {
     id: 1,
     name: "ESP32",
@@ -65,11 +65,11 @@ describe("ESP32ConnectionRegistry.ts tests", function () {
   });
 
   async function setupAsync(
-    rows: SDBSubcontroller[],
+    rows: Subcontroller[],
     addresses: Record<string, string> | ((hostName: string) => string | null),
   ) {
     const repository: sinon.SinonStubbedInstance<ISubcontrollersRepository> = {
-      getAllAsync: sinon.stub<[], Promise<SDBSubcontroller[]>>().resolves(rows),
+      getAllAsync: sinon.stub<[], Promise<Subcontroller[]>>().resolves(rows),
       addAsync: sinon.stub(),
       updateAsync: sinon.stub(),
       deleteAsync: sinon.stub(),
@@ -447,8 +447,8 @@ describe("ESP32ConnectionRegistry.ts tests", function () {
     it("leaves one connection after concurrent rebuilds whose reads finish out of order", async function () {
       const connections = countConnections();
       const { registry, repository } = await setupAsync([row({})], {});
-      const first = deferred<SDBSubcontroller[]>();
-      const second = deferred<SDBSubcontroller[]>();
+      const first = deferred<Subcontroller[]>();
+      const second = deferred<Subcontroller[]>();
       repository.getAllAsync.onSecondCall().returns(first.promise);
       repository.getAllAsync.onThirdCall().returns(second.promise);
 
@@ -468,7 +468,7 @@ describe("ESP32ConnectionRegistry.ts tests", function () {
     it("does not bring back a connection removed while a rebuild reads its row", async function () {
       const connections = countConnections();
       const { registry, repository } = await setupAsync([row({})], {});
-      const read = deferred<SDBSubcontroller[]>();
+      const read = deferred<Subcontroller[]>();
       repository.getAllAsync.onSecondCall().returns(read.promise);
 
       const rebuild = registry.rebuildAsync(1);
@@ -496,7 +496,7 @@ describe("ESP32ConnectionRegistry.ts tests", function () {
 
     it("does not serialize rebuilds of different subcontrollers", async function () {
       const { registry, repository } = await setupAsync([row({}), row({ id: 2 })], {});
-      const read = deferred<SDBSubcontroller[]>();
+      const read = deferred<Subcontroller[]>();
       repository.getAllAsync.onSecondCall().returns(read.promise);
 
       const slow = registry.rebuildAsync(1);
@@ -512,7 +512,7 @@ describe("ESP32ConnectionRegistry.ts tests", function () {
       const connections = countConnections();
       const { registry: current, repository } = await setupAsync([row({})], {});
       registry = null;
-      const read = deferred<SDBSubcontroller[]>();
+      const read = deferred<Subcontroller[]>();
       repository.getAllAsync.onSecondCall().returns(read.promise);
 
       const rebuild = current.rebuildAsync(1);

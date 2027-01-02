@@ -1,5 +1,5 @@
-import { SDBSensor } from "@sproot/common/database/SDBSensor";
-import { SDBSubcontroller } from "@sproot/common/database/SDBSubcontroller";
+import { SensorConfiguration } from "../SensorConfiguration";
+import { Subcontroller } from "../../subcontrollers/Subcontroller";
 import { ModelList, Models } from "@sproot/common/sensors/Models";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import winston from "winston";
@@ -31,13 +31,16 @@ export type SensorDependencies = {
 type SensorDefinition = { usesPin: boolean } & (
   | {
       isHosted: false;
-      createAsync: (sensor: SDBSensor, deps: SensorDependencies) => Promise<SensorBase | null>;
+      createAsync: (
+        sensor: SensorConfiguration,
+        deps: SensorDependencies,
+      ) => Promise<SensorBase | null>;
     }
   | {
       isHosted: true;
       createAsync: (
-        sensor: SDBSensor,
-        subcontroller: SDBSubcontroller,
+        sensor: SensorConfiguration,
+        subcontroller: Subcontroller,
         deps: SensorDependencies,
       ) => Promise<SensorBase | null>;
     }
@@ -128,8 +131,8 @@ const SENSOR_DEFINITIONS: Record<Model, SensorDefinition> = {
 
 /** Throws when the model is unknown, or when the sensor lacks something that its model needs. */
 export async function createSensorAsync(
-  sensor: SDBSensor,
-  subcontrollers: SDBSubcontroller[],
+  sensor: SensorConfiguration,
+  subcontrollers: Subcontroller[],
   deps: SensorDependencies,
 ): Promise<SensorBase | null> {
   const model = sensor.model.toUpperCase();

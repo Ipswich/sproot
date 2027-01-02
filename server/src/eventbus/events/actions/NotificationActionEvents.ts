@@ -1,4 +1,4 @@
-import { SDBNotificationAction } from "@sproot/common/database/SDBNotificationAction";
+import { NotificationAction } from "../../../automation/notifications/NotificationAction";
 import { SprootEvent } from "../../IEventBus";
 import { Events } from "../Events";
 
@@ -39,11 +39,11 @@ export class NotificationActionUpdatedEvent implements SprootEvent<
 }
 
 export type NotificationActionUpdatedPayload = {
-  action: SDBNotificationAction;
+  action: NotificationAction;
 };
 
 export type NotificationActionAddedPayload = {
-  action: SDBNotificationAction;
+  action: NotificationAction;
 };
 
 export type NotificationActionDeletedPayload = {

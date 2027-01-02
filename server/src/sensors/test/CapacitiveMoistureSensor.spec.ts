@@ -3,8 +3,8 @@ import { Ads1115Device } from "../ADS1115";
 
 import { ISensorsRepository } from "../../database/repositories/sensors/ISensorsRepository";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
-import { SDBSensor } from "@sproot/common/database/SDBSensor";
-import { SDBReading } from "@sproot/common/database/SDBReading";
+import { SensorConfiguration } from "../SensorConfiguration";
+import { Reading } from "../Reading";
 
 import { assert } from "chai";
 import * as sinon from "sinon";
@@ -14,7 +14,6 @@ import { DeviceDataQueryRow } from "@sproot/common/api/v2/QueryTypes";
 const mockSensorsRepo: ISensorsRepository = {
   getAllAsync: async () => [],
   getByIdAsync: async () => [],
-  getDS18B20AddressesAsync: async () => [],
   addAsync: async () => 1,
   updateAsync: async () => {},
   updateSensorCalibrationAsync: async () => {},
@@ -40,7 +39,7 @@ describe("CapacitiveMoistureSensor.ts tests", function () {
       model: "CAPACITIVE_MOISTURE_SENSOR",
       address: "0x48",
       pin: "0",
-    } as SDBSensor;
+    } as SensorConfiguration;
 
     sinon.stub(mockSensorsRepo, "getBucketedSensorReadingsAsync").resolves([
       {
@@ -48,13 +47,13 @@ describe("CapacitiveMoistureSensor.ts tests", function () {
         metric: ReadingType.moisture,
         units: "%",
         logTime: new Date(),
-      } as SDBReading,
+      } as Reading,
       {
         data: 99,
         metric: ReadingType.moisture,
         units: "%",
         logTime: new Date(),
-      } as SDBReading,
+      } as Reading,
     ]);
 
     sinon.stub(winston, "createLogger").callsFake(
@@ -104,7 +103,7 @@ describe("CapacitiveMoistureSensor.ts tests", function () {
       model: "ADS1115",
       address: "0x48",
       pin: "0",
-    } as SDBSensor;
+    } as SensorConfiguration;
     const loggerSpy = sinon.spy();
     sinon.stub(winston, "createLogger").callsFake(
       () =>
@@ -149,7 +148,7 @@ describe("CapacitiveMoistureSensor.ts tests", function () {
         metric: ReadingType.moisture,
         units: "%",
         logTime: new Date(now),
-      } as SDBReading);
+      } as Reading);
     }
     for (i; i < 15; i++) {
       mockedReadings.push({
@@ -157,7 +156,7 @@ describe("CapacitiveMoistureSensor.ts tests", function () {
         metric: ReadingType.moisture,
         units: "%",
         logTime: new Date(now + i * 60000),
-      } as SDBReading);
+      } as Reading);
     }
 
     (stubbedMockSensorsRepo.getSensorReadingsAsync as sinon.SinonStub).resolves(mockedReadings);
@@ -214,7 +213,13 @@ describe("CapacitiveMoistureSensor.ts tests", function () {
       [Symbol.asyncDispose]: async () => {},
     } as Ads1115Device);
     await using sensor = await CapacitiveMoistureSensor.createInstanceAsync(
-      { id: 4, name: "moisture", model: "ADS1115", address: "0x48", pin: "0" } as SDBSensor,
+      {
+        id: 4,
+        name: "moisture",
+        model: "ADS1115",
+        address: "0x48",
+        pin: "0",
+      } as SensorConfiguration,
       { ...mockSensorsRepo, updateSensorCalibrationAsync: sinon.stub().resolves() },
       5,
       5,

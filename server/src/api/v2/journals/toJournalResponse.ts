@@ -1,9 +1,9 @@
-import { Journal, JournalWithTags } from "@sproot/common/api/v2/Schemas";
-import { SDBJournal } from "@sproot/common/database/SDBJournal";
-import { SDBJournalTag } from "@sproot/common/database/SDBJournalTag";
+import { Journal as JournalResponse, JournalWithTags } from "@sproot/common/api/v2/Schemas";
+import { Journal } from "../../../journals/Journal";
+import { JournalTag } from "../../../journals/JournalTag";
 import { toJournalTagResponse } from "../tags/toJournalTagResponse";
 
-export function toJournalResponse(journal: SDBJournal): Journal {
+export function toJournalResponse(journal: Journal): JournalResponse {
   return {
     id: journal.id,
     title: journal.title,
@@ -21,8 +21,8 @@ export function toJournalWithTagsResponse({
   journal,
   tags,
 }: {
-  journal: SDBJournal;
-  tags: SDBJournalTag[];
+  journal: Journal;
+  tags: JournalTag[];
 }): JournalWithTags {
   return { journal: toJournalResponse(journal), tags: tags.map(toJournalTagResponse) };
 }

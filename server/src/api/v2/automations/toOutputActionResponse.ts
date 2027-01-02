@@ -1,7 +1,7 @@
 import { OutputAction } from "@sproot/common/api/v2/Schemas";
-import { SDBNamedOutputAction } from "@sproot/common/database/SDBOutputAction";
+import { NamedOutputActionConfiguration } from "../../../automation/outputs/OutputActionConfiguration";
 
-export function toOutputActionResponse(action: SDBNamedOutputAction): OutputAction {
+export function toOutputActionResponse(action: NamedOutputActionConfiguration): OutputAction {
   return {
     id: action.id,
     outputId: action.outputId,

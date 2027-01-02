@@ -1,7 +1,7 @@
 import { assert } from "chai";
 import * as sinon from "sinon";
 import winston from "winston";
-import { SDBOutput } from "@sproot/common/database/SDBOutput";
+import { OutputConfiguration } from "../../OutputConfiguration";
 import type { IOutputActionsRepository } from "../../../database/repositories/automations/actions/IOutputActionsRepository";
 import type { IOutputsRepository } from "../../../database/repositories/outputs/IOutputsRepository";
 import { MemoryEventBus } from "../../../eventbus/MemoryEventBus";
@@ -21,7 +21,7 @@ describe("OutputBase updateDataStoresAsync", () => {
     logger = { info: sinon.stub(), error: sinon.stub() };
     const outputLogger = logger as unknown as winston.Logger;
     output = new TestOutput(
-      { id: 3, model: "PCA9685", address: "0x40", pin: "1", isPwm: true } as SDBOutput,
+      { id: 3, model: "PCA9685", address: "0x40", pin: "1", isPwm: true } as OutputConfiguration,
       new MemoryEventBus(outputLogger),
       { addOutputStateAsync } as Partial<IOutputsRepository> as IOutputsRepository,
       {} as IOutputActionsRepository,

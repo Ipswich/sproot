@@ -2,8 +2,8 @@ import { assert } from "chai";
 import sinon from "sinon";
 import winston from "winston";
 import { IAutomationEventPayload } from "@sproot/common/automation/IAutomationEventPayload";
-import { SDBNotificationAction } from "@sproot/common/database/SDBNotificationAction";
-import { SDBNotificationEpisode } from "@sproot/common/database/SDBNotificationEpisode";
+import { NotificationAction } from "../NotificationAction";
+import { NotificationEpisode } from "../../../notifications/NotificationEpisode";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import { NOTIFICATION_STARTUP_GRACE_MS } from "@sproot/common/utility/Constants";
 import type { ISprootDB, ISprootTransaction } from "../../../database/ISprootDB";
@@ -71,10 +71,7 @@ function evaluation(occurredAt: Date, automations: Record<number, boolean | "mis
   return new AutomationsEvaluatedEvent({ triggered, evaluated }, occurredAt);
 }
 
-function createFakeDb(
-  actions: SDBNotificationAction[],
-  openEpisodes: SDBNotificationEpisode[] = [],
-) {
+function createFakeDb(actions: NotificationAction[], openEpisodes: NotificationEpisode[] = []) {
   const episodes = {
     getOpenAsync: sinon.stub().resolves(openEpisodes),
     getLastNotifiedAtAsync: sinon.stub().resolves(new Map()),

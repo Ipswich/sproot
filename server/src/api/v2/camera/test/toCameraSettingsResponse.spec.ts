@@ -1,9 +1,9 @@
 import { assert } from "chai";
-import { SDBCameraSettings } from "@sproot/common/database/SDBCameraSettings";
+import { CameraConfiguration } from "../../../../camera/CameraConfiguration";
 import { toCameraSettingsResponse } from "../toCameraSettingsResponse";
 
 describe("toCameraSettingsResponse", () => {
-  const camera: SDBCameraSettings = {
+  const camera: CameraConfiguration = {
     id: 1,
     enabled: true,
     name: "Greenhouse",

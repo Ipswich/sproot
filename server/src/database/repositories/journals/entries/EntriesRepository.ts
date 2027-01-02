@@ -1,9 +1,24 @@
 import type { IEntriesRepository } from "./IEntriesRepository";
-import { SDBJournalEntry } from "@sproot/common/database/SDBJournalEntry";
+import { JournalEntry } from "../../../../journals/JournalEntry";
 import { Knex } from "knex";
-import { BaseKnexRepository } from "../../utils/BaseKnexRepository";
+import type { JournalEntryRow } from "../../../Rows";
+import { BaseKnexRepository, queryTable } from "../../utils/BaseKnexRepository";
 import type { IEntryTagsRepository } from "../tags/IEntryTagsRepository";
 import { EntryTagsRepository } from "../tags/EntryTagsRepository";
+
+type SelectedEntryRow = Omit<JournalEntryRow, "content"> &
+  Partial<Pick<JournalEntryRow, "content">>;
+
+function toJournalEntry(row: SelectedEntryRow): JournalEntry {
+  return {
+    id: row.id,
+    journalId: row.journal_id,
+    title: row.title,
+    content: row.content,
+    createdAt: row.createdAt,
+    editedAt: row.editedAt,
+  };
+}
 
 export class EntriesRepository extends BaseKnexRepository implements IEntriesRepository {
   tags: IEntryTagsRepository;
@@ -13,26 +28,25 @@ export class EntriesRepository extends BaseKnexRepository implements IEntriesRep
     this.tags = new EntryTagsRepository(connection);
   }
 
-  async getEntriesAsync(journalId: number, withContent?: boolean): Promise<SDBJournalEntry[]> {
-    if (!withContent) {
-      return this.connection("journal_entries")
-        .where("journal_id", journalId)
-        .select("id", "journal_id as journalId", "title", "createdAt", "editedAt");
-    }
-    return this.connection("journal_entries")
-      .where("journal_id", journalId)
-      .select("id", "journal_id as journalId", "title", "content", "createdAt", "editedAt");
+  async getEntriesAsync(journalId: number, withContent?: boolean): Promise<JournalEntry[]> {
+    const rows = await this.#select(withContent).where("journal_id", journalId);
+    return rows.map(toJournalEntry);
   }
 
-  async getEntryAsync(entryId: number, withContent?: boolean): Promise<SDBJournalEntry[]> {
-    if (!withContent) {
-      return this.connection("journal_entries")
-        .where("id", entryId)
-        .select("id", "journal_id as journalId", "title", "createdAt", "editedAt");
-    }
-    return this.connection("journal_entries")
-      .where("id", entryId)
-      .select("id", "journal_id as journalId", "title", "content", "createdAt", "editedAt");
+  async getEntryAsync(entryId: number, withContent?: boolean): Promise<JournalEntry[]> {
+    const rows = await this.#select(withContent).where("id", entryId);
+    return rows.map(toJournalEntry);
+  }
+
+  #select(withContent = false) {
+    return this.table("journal_entries").select<SelectedEntryRow[]>(
+      "id",
+      "journal_id",
+      "title",
+      "createdAt",
+      "editedAt",
+      ...(withContent ? (["content"] as const) : []),
+    );
   }
 
   async addEntryAsync(
@@ -42,7 +56,7 @@ export class EntriesRepository extends BaseKnexRepository implements IEntriesRep
     createdAt: Date = new Date(),
   ): Promise<number> {
     return this.connection.transaction(async (transaction) => {
-      const [entry] = await transaction("journal_entries")
+      const [entry] = await queryTable(transaction, "journal_entries")
         .insert({
           journal_id: journalId,
           title: name,
@@ -56,9 +70,9 @@ export class EntriesRepository extends BaseKnexRepository implements IEntriesRep
     });
   }
 
-  async updateEntryAsync(entry: SDBJournalEntry): Promise<void> {
+  async updateEntryAsync(entry: JournalEntry): Promise<void> {
     await this.connection.transaction(async (transaction) => {
-      await transaction("journal_entries").where("id", entry.id).update({
+      await queryTable(transaction, "journal_entries").where("id", entry.id).update({
         journal_id: entry.journalId,
         title: entry.title,
         content: entry.content,
@@ -70,7 +84,7 @@ export class EntriesRepository extends BaseKnexRepository implements IEntriesRep
 
   async deleteEntryAsync(id: number): Promise<void> {
     await this.connection.transaction(async (transaction) => {
-      const [deleted] = await transaction("journal_entries")
+      const [deleted] = await queryTable(transaction, "journal_entries")
         .where("id", id)
         .delete()
         .returning<{ journal_id: number }[]>("journal_id");
@@ -81,6 +95,8 @@ export class EntriesRepository extends BaseKnexRepository implements IEntriesRep
   }
 
   async #markJournalEditedAsync(transaction: Knex.Transaction, journalId: number): Promise<void> {
-    await transaction("journals").where("id", journalId).update({ editedAt: new Date() });
+    await queryTable(transaction, "journals")
+      .where("id", journalId)
+      .update({ editedAt: new Date() });
   }
 }

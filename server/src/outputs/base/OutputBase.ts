@@ -1,13 +1,8 @@
 import type { IOutputsRepository } from "../../database/repositories/outputs/IOutputsRepository";
 import type { IOutputActionsRepository } from "../../database/repositories/automations/actions/IOutputActionsRepository";
-import { SDBOutput } from "@sproot/common/database/SDBOutput";
-import { SDBOutputState } from "@sproot/common/database/SDBOutputState";
-import {
-  IOutputBase,
-  ControlMode,
-  OutputPower,
-  OutputPowerValues,
-} from "@sproot/common/outputs/IOutputBase";
+import { OutputConfiguration } from "../OutputConfiguration";
+import { OutputModeState } from "../OutputModeState";
+import { IOutputBase, ControlMode, OutputPower, OutputPowerValues } from "./IOutputBase";
 import { OutputCache } from "./OutputCache";
 import { NO_POWER_VALUES, WattsReading } from "./PowerReadings";
 import winston from "winston";
@@ -21,7 +16,7 @@ import { OUTPUT_STATE_CHANGE_SPAN, recordSpanFailure, withSpanAsync } from "../.
 
 /** Fields that identify an output in structured logs. */
 export function outputLogFields(
-  output: Pick<SDBOutput, "id" | "model" | "address" | "pin" | "subcontrollerId">,
+  output: Pick<OutputConfiguration, "id" | "model" | "address" | "pin" | "subcontrollerId">,
 ): Record<string, string | number> {
   return {
     "sproot.output.id": output.id,
@@ -69,7 +64,7 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
   #switchedAt: Date | null = null;
 
   constructor(
-    sdbOutput: SDBOutput,
+    configuration: OutputConfiguration,
     eventBus: IEventBus,
     outputsRepository: IOutputsRepository,
     outputActionsRepository: IOutputActionsRepository,
@@ -78,20 +73,21 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
     cacheBucketMinutes: number,
     logger: winston.Logger,
   ) {
-    this.id = sdbOutput.id;
-    this.model = sdbOutput.model;
-    this.subcontrollerId = sdbOutput.subcontrollerId;
-    this.address = sdbOutput.address;
-    this.pin = sdbOutput.pin;
-    this.deviceZoneId = sdbOutput.deviceZoneId;
-    this.parentOutputId = sdbOutput.parentOutputId;
-    this.name = sdbOutput.name;
-    this.isPwm = sdbOutput.isPwm ? true : false;
-    this.isInvertedPwm = sdbOutput.isPwm && sdbOutput.isInvertedPwm ? true : false;
-    this.state = new OutputState(sdbOutput.id, outputsRepository);
-    this.color = sdbOutput.color;
-    this.automationTimeout = sdbOutput.automationTimeout;
-    this.failsafeValue = sdbOutput.failsafeValue === undefined ? 0 : sdbOutput.failsafeValue;
+    this.id = configuration.id;
+    this.model = configuration.model;
+    this.subcontrollerId = configuration.subcontrollerId;
+    this.address = configuration.address;
+    this.pin = configuration.pin;
+    this.deviceZoneId = configuration.deviceZoneId;
+    this.parentOutputId = configuration.parentOutputId;
+    this.name = configuration.name;
+    this.isPwm = configuration.isPwm ? true : false;
+    this.isInvertedPwm = configuration.isPwm && configuration.isInvertedPwm ? true : false;
+    this.state = new OutputState(configuration.id, outputsRepository);
+    this.color = configuration.color;
+    this.automationTimeout = configuration.automationTimeout;
+    this.failsafeValue =
+      configuration.failsafeValue === undefined ? 0 : configuration.failsafeValue;
     this.eventBus = eventBus;
     this.outputsRepository = outputsRepository;
     this.outputActionsRepository = outputActionsRepository;
@@ -253,7 +249,9 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
   }
 
   /** Whether this instance drives the device that `saved` describes. */
-  isSameDevice(saved: Pick<SDBOutput, "model" | "subcontrollerId" | "address" | "pin">): boolean {
+  isSameDevice(
+    saved: Pick<OutputConfiguration, "model" | "subcontrollerId" | "address" | "pin">,
+  ): boolean {
     return (
       this.model === saved.model &&
       this.address === saved.address &&
@@ -322,12 +320,12 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
   /**
    * Sets the state of `newState`'s control mode and executes it, so the device matches the state.
    */
-  async setAndExecuteStateAsync(newState: SDBOutputState): Promise<void> {
+  async setAndExecuteStateAsync(newState: OutputModeState): Promise<void> {
     await this.setStateAsync(newState);
     await this.executeStateAsync();
   }
 
-  async setStateAsync(newState: SDBOutputState): Promise<void> {
+  async setStateAsync(newState: OutputModeState): Promise<void> {
     const tempState = { ...newState };
     // Normalize non-PWM outputs to only allow 0 or 100
     if (!this.isPwm) {
@@ -338,7 +336,7 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
     await this.state.setNewStateAsync(tempState);
   }
 
-  getCachedReadings(offset?: number, limit?: number): SDBOutputState[] {
+  getCachedReadings(offset?: number, limit?: number): OutputModeState[] {
     return this.#cache.get(offset, limit);
   }
 
@@ -488,7 +486,7 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
       value: actionValue ?? 0,
       controlMode: ControlMode.automatic,
       logTime: new Date(),
-    } as SDBOutputState);
+    } as OutputModeState);
 
     if (this.controlMode !== ControlMode.automatic) {
       return false;

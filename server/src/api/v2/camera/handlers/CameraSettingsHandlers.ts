@@ -7,7 +7,7 @@ import {
   CameraSettingsCreate,
   CameraSettingsUpdate,
 } from "@sproot/common/api/v2/Schemas";
-import { SDBCameraSettings } from "@sproot/common/database/SDBCameraSettings";
+import { CameraConfiguration } from "../../../../camera/CameraConfiguration";
 import { isDynamicTimePoint } from "@sproot/common/automation/TimeConditionTimePoints";
 import { SettingsService } from "../../../../settings/SettingsService";
 import { SETTINGS } from "../../../../database/settings/SettingsSchema";
@@ -23,7 +23,7 @@ const OPTIONAL_SETTINGS = {
   timelapseStartOffsetSeconds: null,
   timelapseEndTime: null,
   timelapseEndOffsetSeconds: null,
-} satisfies Partial<SDBCameraSettings>;
+} satisfies Partial<CameraConfiguration>;
 
 function isConfigured(url: string | undefined): url is string {
   return url !== undefined && url.trim() !== "";

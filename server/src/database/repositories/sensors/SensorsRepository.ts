@@ -1,9 +1,9 @@
 import type { ISensorsRepository } from "./ISensorsRepository";
 import { toDeviceZoneNotFoundError } from "../device-zones/toDeviceZoneNotFoundError";
 import { toSubcontrollerNotFoundError } from "../subcontrollers/toSubcontrollerNotFoundError";
-import { SDBReading } from "@sproot/common/database/SDBReading";
-import { SDBSensor } from "@sproot/common/database/SDBSensor";
-import { ISensorBase } from "@sproot/common/sensors/ISensorBase";
+import { Reading } from "../../../sensors/Reading";
+import { SensorConfiguration } from "../../../sensors/SensorConfiguration";
+import { ISensorBase } from "../../../sensors/base/ISensorBase";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import { Knex } from "knex";
 import {
@@ -24,30 +24,38 @@ import {
 } from "../../historyQueries";
 import { HistoryRepository, MultipleReadingTypesError } from "../utils/HistoryRepository";
 import { settleAllAsync } from "../../../utils/settleAll";
+import type { SensorDataRow, SensorRow } from "../../Rows";
+
+function toSensorConfiguration(row: SensorRow): SensorConfiguration {
+  return {
+    id: row.id,
+    name: row.name,
+    model: row.model,
+    subcontrollerId: row.subcontroller_id,
+    address: row.address,
+    color: row.color,
+    pin: row.pin,
+    deviceZoneId: row.deviceZoneId,
+    lowCalibrationPoint: row.lowCalibrationPoint,
+    highCalibrationPoint: row.highCalibrationPoint,
+  };
+}
 
 export class SensorsRepository extends HistoryRepository implements ISensorsRepository {
   constructor(connection: Knex) {
     super(connection);
   }
 
-  async getAllAsync(): Promise<SDBSensor[]> {
-    return this.connection("sensors").select("*", "subcontroller_id as subcontrollerId");
+  async getAllAsync(): Promise<SensorConfiguration[]> {
+    return (await this.table("sensors").select("*")).map(toSensorConfiguration);
   }
 
-  async getByIdAsync(id: number): Promise<SDBSensor[]> {
-    return this.connection("sensors")
-      .select("*", "subcontroller_id as subcontrollerId")
-      .where("id", id);
+  async getByIdAsync(id: number): Promise<SensorConfiguration[]> {
+    const rows = await this.table("sensors").select("*").where("id", id);
+    return rows.map(toSensorConfiguration);
   }
 
-  async getDS18B20AddressesAsync(): Promise<SDBSensor[]> {
-    return this.connection("sensors as s")
-      .leftJoin("subcontrollers as ed", "s.subcontroller_id", "ed.id")
-      .select("s.*", "subcontroller_id as subcontrollerId", "ed.hostName")
-      .whereIn("s.model", ["DS18B20", "ESP32_DS18B20"]);
-  }
-
-  async addAsync(sensor: Omit<SDBSensor, "id">): Promise<number> {
+  async addAsync(sensor: Omit<SensorConfiguration, "id">): Promise<number> {
     try {
       return await this.insertAndGetIdAsync("sensors", {
         name: sensor.name,
@@ -68,9 +76,9 @@ export class SensorsRepository extends HistoryRepository implements ISensorsRepo
     }
   }
 
-  async updateAsync(sensor: SDBSensor): Promise<void> {
+  async updateAsync(sensor: SensorConfiguration): Promise<void> {
     try {
-      await this.connection("sensors")
+      await this.table("sensors")
         .where("id", sensor.id)
         .update({
           name: sensor.name,
@@ -96,30 +104,31 @@ export class SensorsRepository extends HistoryRepository implements ISensorsRepo
     lowCalibrationPoint: number | null,
     highCalibrationPoint: number | null,
   ): Promise<void> {
-    return this.connection("sensors").where("id", sensorId).update({
+    return this.table("sensors").where("id", sensorId).update({
       lowCalibrationPoint,
       highCalibrationPoint,
     });
   }
 
   async deleteAsync(id: number): Promise<void> {
-    return this.connection("sensors").where("id", id).delete();
+    return this.table("sensors").where("id", id).delete();
   }
 
   /** Saves the sensor's last readings, except those a failed read has cleared. */
   async addSensorReadingAsync(sensor: ISensorBase): Promise<void> {
     const promises = [];
-    for (const readingType in sensor.lastReading) {
-      const data = sensor.lastReading[readingType as ReadingType];
+    for (const readingType of Object.keys(sensor.lastReading) as ReadingType[]) {
+      const data = sensor.lastReading[readingType];
       if (data === undefined) {
         continue;
       }
       promises.push(
-        this.connection("sensor_data").insert({
+        this.table("sensor_data").insert({
           sensor_id: sensor.id,
           metric: readingType,
-          data,
-          units: sensor.units[readingType as ReadingType],
+          // Sent as text because Postgres refuses text that is not a number, but stores NaN.
+          data: data as unknown as number,
+          units: sensor.units[readingType],
           logTime: this.getCurrentTimestampValue(),
         }),
       );
@@ -131,10 +140,15 @@ export class SensorsRepository extends HistoryRepository implements ISensorsRepo
     sensor: ISensorBase | { id: number },
     since: Date,
     minutes: number,
-  ): Promise<SDBReading[]> {
+  ): Promise<Reading[]> {
     return this.connection("sensors as s")
       .join("sensor_data as d", "s.id", "d.sensor_id")
-      .select("metric", "data", "units", "logTime")
+      .select<Pick<SensorDataRow, "metric" | "data" | "units" | "logTime">[]>(
+        "metric",
+        "data",
+        "units",
+        "logTime",
+      )
       .where("d.logTime", ">", getLookbackDate(since, minutes))
       .andWhere("d.sensor_id", sensor.id)
       .orderBy("d.logTime", "asc");
@@ -145,7 +159,7 @@ export class SensorsRepository extends HistoryRepository implements ISensorsRepo
     since: Date,
     minutes: number,
     bucketMinutes: number,
-  ): Promise<SDBReading[]> {
+  ): Promise<Reading[]> {
     const bucketInterval = normalizeBucketMinutes(bucketMinutes);
     const aggregateViewName = BUCKET_MINUTES_TO_SENSOR_TABLE[bucketInterval] ?? null;
     if (!aggregateViewName) {
@@ -196,8 +210,8 @@ export class SensorsRepository extends HistoryRepository implements ISensorsRepo
     ]);
 
     return this.mergeHistory(
-      this.getRawRows<SDBReading>(aggregateResult),
-      this.getRawRows<SDBReading>(tailResult),
+      this.getRawRows<Reading>(aggregateResult),
+      this.getRawRows<Reading>(tailResult),
     );
   }
 

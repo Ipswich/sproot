@@ -1,7 +1,7 @@
-import { ConditionGroupType, ConditionOperator } from "../automation/ConditionTypes";
-import { ReadingType } from "../sensors/ReadingType";
+import { ConditionGroupType, ConditionOperator } from "@sproot/common/automation/ConditionTypes";
+import { ReadingType } from "@sproot/common/sensors/ReadingType";
 
-type SDBSensorCondition = {
+export type SensorConditionConfiguration = {
   id: number;
   automationId: number;
   groupType: ConditionGroupType;
@@ -12,5 +12,3 @@ type SDBSensorCondition = {
   sensorName: string;
   readingType: ReadingType;
 };
-
-export type { SDBSensorCondition };

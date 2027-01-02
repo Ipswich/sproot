@@ -1,11 +1,11 @@
 import { Request, Response } from "express";
 import { assert } from "chai";
 import { OutputList } from "../../../../outputs/list/OutputList";
-import { ControlMode, IOutputBase } from "@sproot/common/outputs/IOutputBase";
+import { ControlMode, IOutputBase } from "../../../../outputs/base/IOutputBase";
 import { addAsync, deleteAsync, get, updateAsync } from "../handlers/OutputHandlers";
 import { toOutputResponse } from "../toOutputResponse";
 
-import { SDBOutput } from "@sproot/common/database/SDBOutput";
+import { OutputConfiguration } from "../../../../outputs/OutputConfiguration";
 import sinon from "sinon";
 import { SuccessResponse, ErrorResponse } from "@sproot/common/api/v2/Responses";
 import { Models } from "@sproot/common/outputs/Models";
@@ -24,7 +24,9 @@ const LIVE_VALUES = {
   activeConflict: null,
   power: null,
 };
-const existingOutput = (values: Partial<SDBOutput> = {}): IOutputBase & SDBOutput => ({
+const existingOutput = (
+  values: Partial<OutputConfiguration> = {},
+): IOutputBase & OutputConfiguration => ({
   ...LIVE_VALUES,
   id: 1,
   model: Models.PCA9685,
@@ -78,7 +80,7 @@ describe("OutputHandlers.ts tests", () => {
       assert.equal(success.statusCode, 200);
       assert.equal(success.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
       assert.equal(success.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
-      assert.equal((success.content?.data as Array<SDBOutput>).length, 1);
+      assert.equal((success.content?.data as Array<OutputConfiguration>).length, 1);
       assert.deepEqual(success.content?.data, [toOutputResponse(outputData[1]!)]);
     });
 
@@ -95,7 +97,7 @@ describe("OutputHandlers.ts tests", () => {
       assert.equal(success.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
       assert.equal(success.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
       assert.equal(
-        (success.content?.data as Array<SDBOutput>).length,
+        (success.content?.data as Array<OutputConfiguration>).length,
         Object.keys(outputData).length,
       );
       assert.deepEqual(success.content?.data, Object.values(outputData).map(toOutputResponse));
@@ -154,7 +156,7 @@ describe("OutputHandlers.ts tests", () => {
         automationTimeout: 60,
         failsafeValue: 0,
         subcontrollerId: null,
-      } as SDBOutput;
+      } as OutputConfiguration;
 
       const mockRequest = {
         app: {
@@ -371,7 +373,7 @@ describe("OutputHandlers.ts tests", () => {
         isInvertedPwm: true,
         automationTimeout: 60,
         color: "#FF0000",
-      } as SDBOutput;
+      } as OutputConfiguration;
 
       const mockRequest = {
         app: {
@@ -730,7 +732,7 @@ describe("OutputHandlers.ts tests", () => {
           isPwm: true,
           isInvertedPwm: true,
           color: "#FF0000",
-        } as SDBOutput,
+        } as OutputConfiguration,
       };
       sinon.stub(outputList, "outputData").value(updatedOutput);
 
@@ -797,7 +799,7 @@ describe("OutputHandlers.ts tests", () => {
           isInvertedPwm: true,
           color: "#FF0000",
           failsafeValue: 0,
-        } as SDBOutput,
+        } as OutputConfiguration,
       };
       sinon.stub(outputList, "outputData").value(updatedOutput);
 
@@ -857,7 +859,7 @@ describe("OutputHandlers.ts tests", () => {
           isPwm: true,
           isInvertedPwm: true,
           color: "#FF0000",
-        } as SDBOutput,
+        } as OutputConfiguration,
       };
       sinon.stub(outputList, "outputData").value(deletedOutput);
 
@@ -887,7 +889,7 @@ describe("OutputHandlers.ts tests", () => {
           isPwm: true,
           isInvertedPwm: true,
           color: "#FF0000",
-        } as SDBOutput,
+        } as OutputConfiguration,
       };
       sinon.stub(outputList, "outputData").value(deletedOutput);
 
@@ -920,7 +922,7 @@ describe("OutputHandlers.ts tests", () => {
           isPwm: true,
           isInvertedPwm: true,
           color: "#FF0000",
-        } as SDBOutput,
+        } as OutputConfiguration,
       };
       sinon.stub(outputList, "outputData").value(deletedOutput);
 

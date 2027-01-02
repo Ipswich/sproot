@@ -1,10 +1,10 @@
 import { IUser } from "@sproot/common/authentication/IUser";
-import { SDBUserSession } from "@sproot/common/database/SDBUserSession";
+import { UserSession } from "../../../authentication/UserSession";
 
 export type ActiveSession = { user: IUser; expiresAt: Date };
 
 export interface IUserSessionsRepository {
-  addAsync(session: SDBUserSession): Promise<void>;
+  addAsync(session: UserSession): Promise<void>;
   /** The session's user and expiry, or null when the session does not exist or expired by `now`. */
   getActiveAsync(tokenHash: string, now: Date): Promise<ActiveSession | null>;
   extendAsync(tokenHash: string, expiresAt: Date): Promise<void>;

@@ -4,7 +4,7 @@ import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
 import { JournalService } from "../../../../journals/JournalService";
 import { toJournalTagResponse } from "../toJournalTagResponse";
 import { JournalTag, JournalTagCreate, JournalTagUpdate } from "@sproot/common/api/v2/Schemas";
-import { SDBJournalEntryTag } from "@sproot/common/database/SDBJournalEntryTag";
+import { JournalEntryTag } from "../../../../journals/JournalEntryTag";
 
 /**
  * Possible statusCodes: 200, 503
@@ -95,7 +95,7 @@ export async function updateAsync(
       return response;
     }
 
-    const updated: SDBJournalEntryTag = {
+    const updated: JournalEntryTag = {
       id: tagId,
       name: tag.name ?? existing.name,
       color: tag.color === undefined ? existing.color : tag.color,

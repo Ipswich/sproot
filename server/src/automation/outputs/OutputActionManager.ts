@@ -18,7 +18,7 @@ import {
   OutputActionConflict,
   OutputActionParticipant,
   OutputActionWarning,
-} from "@sproot/common/outputs/IOutputBase";
+} from "../../outputs/base/IOutputBase";
 import {
   BLOCK_REASON_ATTRIBUTE,
   OUTCOME_ATTRIBUTE,

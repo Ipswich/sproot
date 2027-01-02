@@ -1,5 +1,5 @@
-import { SDBOutputState } from "@sproot/common/database/SDBOutputState";
-import { ControlMode } from "@sproot/common/outputs/IOutputBase";
+import { OutputModeState } from "../../OutputModeState";
+import { ControlMode } from "../IOutputBase";
 import { assert } from "chai";
 import * as sinon from "sinon";
 import { OutputCache } from "../OutputCache";
@@ -51,12 +51,12 @@ describe("OutputCache.ts", function () {
           controlMode: ControlMode.automatic,
           value: 100,
           logTime: new Date("2024-03-03T03:29:01Z"),
-        } as SDBOutputState,
+        } as OutputModeState,
         {
           controlMode: ControlMode.manual,
           value: 200,
           logTime: new Date("2024-03-03T03:30:01Z"),
-        } as SDBOutputState,
+        } as OutputModeState,
       ]);
       const outputCache = new OutputCache(2, mockOutputsRepo, logger);
       await outputCache.loadFromDatabaseAsync(1, 9000);
@@ -75,12 +75,12 @@ describe("OutputCache.ts", function () {
     it("should add data to the cache", function () {
       const outputCache = new OutputCache(2, mockOutputsRepo, logger);
       //This one should get skipped
-      const badData = { controlMode: ControlMode.automatic } as SDBOutputState;
+      const badData = { controlMode: ControlMode.automatic } as OutputModeState;
       outputCache.addData(badData);
       assert.isEmpty(outputCache.get());
 
       //This one should be added
-      const data = { controlMode: ControlMode.automatic, value: 100 } as SDBOutputState;
+      const data = { controlMode: ControlMode.automatic, value: 100 } as OutputModeState;
       const now = new Date("2024-03-03T03:31:01Z");
       outputCache.addData(data, now);
 
@@ -92,7 +92,7 @@ describe("OutputCache.ts", function () {
 
     it("should remove the oldest data if the cache is full", function () {
       const outputCache = new OutputCache(2, mockOutputsRepo, logger);
-      const data = { value: 100 } as SDBOutputState;
+      const data = { value: 100 } as OutputModeState;
       outputCache.addData(data);
       outputCache.addData(data);
       outputCache.addData(data);
@@ -104,7 +104,7 @@ describe("OutputCache.ts", function () {
   describe("clear", function () {
     it("should clear the cache", function () {
       const outputCache = new OutputCache(2, mockOutputsRepo, logger);
-      const data = { value: 100 } as SDBOutputState;
+      const data = { value: 100 } as OutputModeState;
 
       outputCache.addData(data);
       assert.equal(outputCache.get().length, 1);

@@ -1,7 +1,7 @@
 import { Pca9685Driver } from "pca9685";
 import { openSync } from "i2c-bus";
 import { OutputBase } from "./base/OutputBase";
-import { SDBOutput } from "@sproot/common/database/SDBOutput";
+import { OutputConfiguration } from "./OutputConfiguration";
 import type { IOutputsRepository } from "../database/repositories/outputs/IOutputsRepository";
 import type { IOutputActionsRepository } from "../database/repositories/automations/actions/IOutputActionsRepository";
 import type { ISubcontrollersRepository } from "../database/repositories/subcontrollers/ISubcontrollersRepository";
@@ -9,7 +9,7 @@ import { AvailableDevice } from "@sproot/common/outputs/AvailableDevice";
 import winston from "winston";
 import { MultiOutputBase } from "./base/MultiOutputBase";
 import { IEventBus } from "../eventbus/IEventBus";
-import { ControlMode } from "@sproot/common/outputs/IOutputBase";
+import { ControlMode } from "./base/IOutputBase";
 
 const PCA9685_ADDRESSES = Array.from(
   { length: 64 },
@@ -93,7 +93,7 @@ class PCA9685 extends MultiOutputBase<PCA9685Board> {
     );
   }
 
-  async createOutputAsync(output: SDBOutput): Promise<OutputBase | undefined> {
+  async createOutputAsync(output: OutputConfiguration): Promise<OutputBase | undefined> {
     if (!this.boardRecord[output.address]) {
       this.boardRecord[output.address] = new PCA9685Board(
         output.address,
@@ -159,7 +159,7 @@ class PCA9685Output extends OutputBase {
 
   static async createInstanceAsync(
     pca9685: PCA9685Board,
-    output: SDBOutput,
+    output: OutputConfiguration,
     eventBus: IEventBus,
     outputsRepository: IOutputsRepository,
     outputActionsRepository: IOutputActionsRepository,
@@ -185,7 +185,7 @@ class PCA9685Output extends OutputBase {
 
   private constructor(
     pca9685: PCA9685Board,
-    output: SDBOutput,
+    output: OutputConfiguration,
     eventBus: IEventBus,
     outputsRepository: IOutputsRepository,
     outputActionsRepository: IOutputActionsRepository,

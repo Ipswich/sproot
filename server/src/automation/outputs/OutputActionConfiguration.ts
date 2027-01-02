@@ -1,9 +1,9 @@
-import { OutputActionPrecedence } from "../automation/OutputActionPrecedence";
-import { OutputCurve } from "../automation/OutputCurve";
-import { OutputRange } from "../automation/OutputRange";
-import { OutputVariation } from "../automation/OutputVariation";
+import { OutputActionPrecedence } from "@sproot/common/automation/OutputActionPrecedence";
+import { OutputCurve } from "@sproot/common/automation/OutputCurve";
+import { OutputRange } from "@sproot/common/automation/OutputRange";
+import { OutputVariation } from "@sproot/common/automation/OutputVariation";
 
-type SDBOutputAction = {
+export type OutputActionConfiguration = {
   id: number;
   outputId: number;
   automationId: number;
@@ -19,6 +19,4 @@ type SDBOutputAction = {
 };
 
 /** An output action as it is read from the database, together with the name of its automation. */
-type SDBNamedOutputAction = SDBOutputAction & { automationName: string };
-
-export type { SDBNamedOutputAction, SDBOutputAction };
+export type NamedOutputActionConfiguration = OutputActionConfiguration & { automationName: string };

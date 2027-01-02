@@ -5,7 +5,7 @@ import winston from "winston";
 import { DeviceEvent, Op, OpParams, OpResult } from "@sproot/common/esp32/Protocol";
 import { ConnectionStatus } from "@sproot/common/esp32/ConnectionStatus";
 import { FirmwareUpdateStatus } from "@sproot/common/esp32/FirmwareUpdate";
-import { SDBSubcontroller } from "@sproot/common/database/SDBSubcontroller";
+import { Subcontroller } from "../subcontrollers/Subcontroller";
 import { ISubcontrollersRepository } from "../database/repositories/subcontrollers/ISubcontrollersRepository";
 import { ConnectionTiming, ESP32Connection, ESP32RequestError } from "./ESP32Connection";
 import {
@@ -201,7 +201,7 @@ export class ESP32ConnectionRegistry extends EventEmitter implements AsyncDispos
     return connection;
   }
 
-  #create(subcontroller: SDBSubcontroller): void {
+  #create(subcontroller: Subcontroller): void {
     if (subcontroller.type !== "ESP32") {
       return;
     }

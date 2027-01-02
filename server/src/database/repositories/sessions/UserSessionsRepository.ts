@@ -1,5 +1,5 @@
 import { IUser } from "@sproot/common/authentication/IUser";
-import { SDBUserSession } from "@sproot/common/database/SDBUserSession";
+import { UserSession } from "../../../authentication/UserSession";
 import { Knex } from "knex";
 import { BaseKnexRepository } from "../utils/BaseKnexRepository";
 import type { ActiveSession, IUserSessionsRepository } from "./IUserSessionsRepository";
@@ -11,8 +11,8 @@ export class UserSessionsRepository extends BaseKnexRepository implements IUserS
     super(connection);
   }
 
-  async addAsync({ tokenHash, userId, expiresAt }: SDBUserSession): Promise<void> {
-    await this.connection(TABLE).insert({
+  async addAsync({ tokenHash, userId, expiresAt }: UserSession): Promise<void> {
+    await this.table(TABLE).insert({
       token_hash: tokenHash,
       user_id: userId,
       expires_at: expiresAt,
@@ -20,7 +20,7 @@ export class UserSessionsRepository extends BaseKnexRepository implements IUserS
   }
 
   async getActiveAsync(tokenHash: string, now: Date): Promise<ActiveSession | null> {
-    const row = await this.connection(TABLE)
+    const row = await this.table(TABLE)
       .join("users", "users.id", `${TABLE}.user_id`)
       .where("token_hash", tokenHash)
       .where("expires_at", ">", now)
@@ -39,15 +39,15 @@ export class UserSessionsRepository extends BaseKnexRepository implements IUserS
   }
 
   async extendAsync(tokenHash: string, expiresAt: Date): Promise<void> {
-    await this.connection(TABLE).where("token_hash", tokenHash).update({ expires_at: expiresAt });
+    await this.table(TABLE).where("token_hash", tokenHash).update({ expires_at: expiresAt });
   }
 
   async deleteAsync(tokenHash: string): Promise<void> {
-    await this.connection(TABLE).where("token_hash", tokenHash).delete();
+    await this.table(TABLE).where("token_hash", tokenHash).delete();
   }
 
   async deleteForUserAsync(userId: number, exceptTokenHash?: string): Promise<void> {
-    const query = this.connection(TABLE).where("user_id", userId);
+    const query = this.table(TABLE).where("user_id", userId);
     if (exceptTokenHash !== undefined) {
       query.whereNot("token_hash", exceptTokenHash);
     }
@@ -55,6 +55,6 @@ export class UserSessionsRepository extends BaseKnexRepository implements IUserS
   }
 
   async deleteExpiredAsync(now: Date): Promise<void> {
-    await this.connection(TABLE).where("expires_at", "<=", now).delete();
+    await this.table(TABLE).where("expires_at", "<=", now).delete();
   }
 }

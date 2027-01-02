@@ -1,9 +1,19 @@
 import { ConditionGroupType } from "@sproot/common/automation/ConditionTypes";
 import { IMonthCondition } from "@sproot/common/automation/IMonthCondition";
 import type { IMonthConditionsRepository } from "./IMonthConditionsRepository";
-import { SDBMonthCondition } from "@sproot/common/database/SDBMonthCondition";
+import { MonthConditionConfiguration } from "../../../../automation/conditions/MonthConditionConfiguration";
 import { Knex } from "knex";
 import { BaseKnexRepository } from "../../utils/BaseKnexRepository";
+import type { MonthConditionRow } from "../../../Rows";
+
+function toMonthConditionConfiguration(row: MonthConditionRow): MonthConditionConfiguration {
+  return {
+    id: row.id,
+    automationId: row.automation_id,
+    groupType: row.groupType,
+    months: row.months,
+  };
+}
 
 export class MonthConditionsRepository
   extends BaseKnexRepository
@@ -13,11 +23,12 @@ export class MonthConditionsRepository
     super(connection);
   }
 
-  async getAsync(automationId: number): Promise<SDBMonthCondition[]> {
-    return this.connection("month_conditions")
+  async getAsync(automationId: number): Promise<MonthConditionConfiguration[]> {
+    const rows = await this.table("month_conditions")
       .where("automation_id", automationId)
-      .select(["id", "automation_id as automationId", "groupType", "months"])
+      .select("*")
       .orderBy("id", "asc");
+    return rows.map(toMonthConditionConfiguration);
   }
 
   async addAsync(
@@ -33,13 +44,13 @@ export class MonthConditionsRepository
   }
 
   async updateAsync(automationId: number, condition: IMonthCondition): Promise<void> {
-    return this.connection("month_conditions")
+    return this.table("month_conditions")
       .where("automation_id", automationId)
       .and.where("id", condition.id)
       .update({ groupType: condition.groupType, months: condition.months });
   }
 
   async deleteAsync(conditionId: number): Promise<void> {
-    return this.connection("month_conditions").where("id", conditionId).delete();
+    return this.table("month_conditions").where("id", conditionId).delete();
   }
 }

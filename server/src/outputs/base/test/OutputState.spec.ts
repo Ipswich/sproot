@@ -1,7 +1,7 @@
 import { OutputState } from "../OutputState";
 import { IOutputsRepository } from "../../../database/repositories/outputs/IOutputsRepository";
-import { SDBOutputState } from "@sproot/common/database/SDBOutputState";
-import { ControlMode } from "@sproot/common/outputs/IOutputBase";
+import { OutputModeState } from "../../OutputModeState";
+import { ControlMode } from "../IOutputBase";
 
 import { assert } from "chai";
 import sinon from "sinon";
@@ -43,7 +43,7 @@ describe("OutputState.ts tests", () => {
     it("should set current state based on the last output state in the database", async () => {
       const mockOutputsRepo = createMockOutputsRepo();
       (mockOutputsRepo.getLastOutputStateAsync as sinon.SinonStub).resolves([
-        { controlMode: ControlMode.manual, value: 100 } as SDBOutputState,
+        { controlMode: ControlMode.manual, value: 100 } as OutputModeState,
       ]);
       let outputState = new OutputState(1, mockOutputsRepo);
 
@@ -54,7 +54,7 @@ describe("OutputState.ts tests", () => {
 
       outputState = new OutputState(1, mockOutputsRepo);
       (mockOutputsRepo.getLastOutputStateAsync as sinon.SinonStub).resolves([
-        { controlMode: ControlMode.automatic, value: 0 } as SDBOutputState,
+        { controlMode: ControlMode.automatic, value: 0 } as OutputModeState,
       ]);
       await outputState.loadAsync();
       assert.equal(outputState.controlMode, ControlMode.automatic);
@@ -70,12 +70,12 @@ describe("OutputState.ts tests", () => {
         controlMode: ControlMode.automatic,
         value: 50,
         logTime: new Date("2022-01-01"),
-      } as SDBOutputState;
+      } as OutputModeState;
       const manualState = {
         controlMode: ControlMode.manual,
         value: 25,
         logTime: new Date("2022-01-01"),
-      } as SDBOutputState;
+      } as OutputModeState;
       await outputState.setNewStateAsync(automaticState);
       await outputState.setNewStateAsync(manualState);
       assert.equal(outputState.lastValue, 0);
@@ -102,12 +102,12 @@ describe("OutputState.ts tests", () => {
         controlMode: ControlMode.automatic,
         value: 50,
         logTime: new Date("2022-01-01"),
-      } as SDBOutputState;
+      } as OutputModeState;
       const manualState = {
         controlMode: ControlMode.manual,
         value: 25,
         logTime: new Date("2022-01-01"),
-      } as SDBOutputState;
+      } as OutputModeState;
       await outputState.setNewStateAsync(automaticState);
       await outputState.setNewStateAsync(manualState);
 
@@ -125,12 +125,12 @@ describe("OutputState.ts tests", () => {
         controlMode: ControlMode.automatic,
         value: 50,
         logTime: new Date("2022-01-01"),
-      } as SDBOutputState;
+      } as OutputModeState;
       const manualState = {
         controlMode: ControlMode.manual,
         value: 25,
         logTime: new Date("2022-01-01"),
-      } as SDBOutputState;
+      } as OutputModeState;
       await outputState.setNewStateAsync(automaticState);
       await outputState.setNewStateAsync(manualState);
 
@@ -148,12 +148,12 @@ describe("OutputState.ts tests", () => {
         controlMode: ControlMode.automatic,
         value: 50,
         logTime: new Date("2022-01-01"),
-      } as SDBOutputState;
+      } as OutputModeState;
       const manualState = {
         controlMode: ControlMode.manual,
         value: 25,
         logTime: new Date("2022-01-02"),
-      } as SDBOutputState;
+      } as OutputModeState;
       await outputState.setNewStateAsync(automaticState);
       await outputState.setNewStateAsync(manualState);
 
@@ -176,7 +176,7 @@ describe("OutputState.ts tests", () => {
         controlMode: ControlMode.automatic,
         value: 50,
         logTime: new Date("2022-01-01"),
-      } as SDBOutputState;
+      } as OutputModeState;
       localOutputState.setNewStateAsync(automaticState);
 
       await localOutputState.addCurrentStateToDatabaseAsync();

@@ -1,6 +1,6 @@
 import winston from "winston";
-import { SDBNotificationAction } from "@sproot/common/database/SDBNotificationAction";
-import { SDBNotificationEpisode } from "@sproot/common/database/SDBNotificationEpisode";
+import { NotificationAction } from "./NotificationAction";
+import { NotificationEpisode } from "../../notifications/NotificationEpisode";
 import { NOTIFICATION_STARTUP_GRACE_MS } from "@sproot/common/utility/Constants";
 import type { ISprootDB } from "../../database/ISprootDB";
 import { SETTINGS } from "../../database/settings/SettingsSchema";
@@ -25,7 +25,7 @@ type TrackerDB = Pick<
   "automations" | "notificationEpisodes" | "settings" | "runInTransactionAsync"
 >;
 
-function toOpenEpisodeState(episode: SDBNotificationEpisode): OpenEpisodeState {
+function toOpenEpisodeState(episode: NotificationEpisode): OpenEpisodeState {
   return {
     id: episode.id,
     triggeredAt: episode.triggeredAt,
@@ -36,7 +36,7 @@ function toOpenEpisodeState(episode: SDBNotificationEpisode): OpenEpisodeState {
   };
 }
 
-function toTiming(action: SDBNotificationAction): NotificationTiming {
+function toTiming(action: NotificationAction): NotificationTiming {
   return {
     triggerDelayMs: action.triggerDelaySeconds * 1000,
     resolveDelayMs: action.resolveDelaySeconds * 1000,
@@ -65,7 +65,7 @@ export class NotificationEpisodeTracker implements Disposable {
   readonly #startedAt: Date;
   readonly #unsubscribe: () => void;
   #staleAfterMs: number | null = null;
-  #actions = new Map<number, SDBNotificationAction>();
+  #actions = new Map<number, NotificationAction>();
   #states = new Map<number, NotificationTrackerState>();
   #queue: Promise<void> = Promise.resolve();
   #pendingEvaluation: AutomationsEvaluatedEvent | null = null;
@@ -181,7 +181,7 @@ export class NotificationEpisodeTracker implements Disposable {
     });
   }
 
-  #setAction(action: SDBNotificationAction): void {
+  #setAction(action: NotificationAction): void {
     this.#actions.set(action.id, action);
     if (!this.#states.has(action.id)) {
       this.#states.set(action.id, INITIAL_TRACKER_STATE);
@@ -262,7 +262,7 @@ export class NotificationEpisodeTracker implements Disposable {
 
   /** Persists a step's effects and queues its messages in one transaction. */
   async #applyAsync(
-    action: SDBNotificationAction,
+    action: NotificationAction,
     previous: NotificationTrackerState,
     step: NotificationStep,
     event: AutomationsEvaluatedEvent,

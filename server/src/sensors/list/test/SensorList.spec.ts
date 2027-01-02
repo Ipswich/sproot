@@ -1,8 +1,8 @@
 import { DS18B20 } from "../../DS18B20";
 import type { ISensorsRepository } from "../../../database/repositories/sensors/ISensorsRepository";
 import type { ISubcontrollersRepository } from "../../../database/repositories/subcontrollers/ISubcontrollersRepository";
-import { SDBSensor } from "@sproot/common/database/SDBSensor";
-import { SDBSubcontroller } from "@sproot/common/database/SDBSubcontroller";
+import { SensorConfiguration } from "../../SensorConfiguration";
+import { Subcontroller } from "../../../subcontrollers/Subcontroller";
 import { SensorList } from "../SensorList";
 
 import { assert } from "chai";
@@ -22,7 +22,6 @@ import { SensorCondition } from "../../../automation/conditions/SensorCondition"
 const createMockSensorsRepo = (): ISensorsRepository => ({
   getAllAsync: async () => [],
   getByIdAsync: async () => [],
-  getDS18B20AddressesAsync: async () => [],
   addAsync: async () => 1,
   updateAsync: async () => {},
   updateSensorCalibrationAsync: async () => {},
@@ -59,19 +58,19 @@ describe("SensorList.ts tests", function () {
         name: "test sensor 1",
         model: "BME280",
         address: "0x76",
-      } as SDBSensor,
+      } as SensorConfiguration,
       {
         id: 2,
         name: "test sensor 2",
         model: "DS18B20",
         address: "28-00000",
-      } as SDBSensor,
+      } as SensorConfiguration,
       {
         id: 3,
         name: "test sensor 3",
         model: "DS18B20",
         address: "28-00001",
-      } as SDBSensor,
+      } as SensorConfiguration,
     ]);
     sinon.stub(winston, "createLogger").callsFake(
       () =>
@@ -105,13 +104,13 @@ describe("SensorList.ts tests", function () {
         name: "2 rosnes tset",
         model: "DS18B20",
         address: "28-00000",
-      } as SDBSensor,
+      } as SensorConfiguration,
       {
         id: 3,
         name: "test sensor 3",
         model: "DS18B20",
         address: "28-00001",
-      } as SDBSensor,
+      } as SensorConfiguration,
     ]);
     await sensorList.regenerateAsync();
     assert.equal(Object.keys(sensorList.sensors).length, 2);
@@ -119,7 +118,7 @@ describe("SensorList.ts tests", function () {
   });
 
   it("should replace a sensor whose model changed", async function () {
-    const hosted: SDBSensor = {
+    const hosted: SensorConfiguration = {
       id: 1,
       name: "probe",
       model: Models.ESP32_ADS1115,
@@ -134,7 +133,7 @@ describe("SensorList.ts tests", function () {
     const getAllAsyncStub = sinon.stub(mockSensorsRepo, "getAllAsync").resolves([hosted]);
     sinon
       .stub(mockSubcontrollersRepo, "getAllAsync")
-      .resolves([{ id: 7, name: "shed", hostName: "shed.local" } as SDBSubcontroller]);
+      .resolves([{ id: 7, name: "shed", hostName: "shed.local" } as Subcontroller]);
     const logger = {
       info: () => {},
       error: () => {},
@@ -174,7 +173,7 @@ describe("SensorList.ts tests", function () {
   });
 
   describe("regenerateAsync", function () {
-    const sensor: SDBSensor = {
+    const sensor: SensorConfiguration = {
       id: 1,
       name: "probe",
       model: Models.CAPACITIVE_MOISTURE_SENSOR,
@@ -186,9 +185,9 @@ describe("SensorList.ts tests", function () {
       lowCalibrationPoint: 14000,
       highCalibrationPoint: 21000,
     };
-    const otherSensor: SDBSensor = { ...sensor, id: 2, name: "other probe", pin: "1" };
+    const otherSensor: SensorConfiguration = { ...sensor, id: 2, name: "other probe", pin: "1" };
 
-    async function createListAsync(rows: SDBSensor[]) {
+    async function createListAsync(rows: SensorConfiguration[]) {
       const getAllAsyncStub = sinon.stub(mockSensorsRepo, "getAllAsync").resolves(rows);
       const logger = {
         info: () => {},
@@ -212,7 +211,7 @@ describe("SensorList.ts tests", function () {
     it("applies a change saved while an update is running", async function () {
       const { sensorList, getAllAsyncStub } = await createListAsync([sensor]);
       await using _sensorList = sensorList;
-      let finishRead!: (rows: SDBSensor[]) => void;
+      let finishRead!: (rows: SensorConfiguration[]) => void;
       getAllAsyncStub.onSecondCall().returns(
         new Promise((resolve) => {
           finishRead = resolve;
@@ -287,7 +286,7 @@ describe("SensorList.ts tests", function () {
     it("loads the subcontrollers once for several new ESP32 sensors", async function () {
       const getSubcontrollers = sinon
         .stub(mockSubcontrollersRepo, "getAllAsync")
-        .resolves([{ id: 7, name: "shed", hostName: "shed.local" } as SDBSubcontroller]);
+        .resolves([{ id: 7, name: "shed", hostName: "shed.local" } as Subcontroller]);
       const hosted = { ...sensor, model: Models.ESP32_ADS1115, subcontrollerId: 7 };
 
       const { sensorList } = await createListAsync([hosted, { ...hosted, id: 2, pin: "1" }]);
@@ -301,8 +300,8 @@ describe("SensorList.ts tests", function () {
       sinon
         .stub(mockSubcontrollersRepo, "getAllAsync")
         .resolves([
-          { id: 7, name: "shed", hostName: "shed.local" } as SDBSubcontroller,
-          { id: 8, name: "barn", hostName: "barn.local" } as SDBSubcontroller,
+          { id: 7, name: "shed", hostName: "shed.local" } as Subcontroller,
+          { id: 8, name: "barn", hostName: "barn.local" } as Subcontroller,
         ]);
       const hosted = { ...sensor, model: Models.ESP32_ADS1115, subcontrollerId: 7 };
       const { sensorList, getAllAsyncStub, esp32Connections } = await createListAsync([hosted]);
@@ -362,7 +361,7 @@ describe("SensorList.ts tests", function () {
       it(`saves no calibration from a reading that ends after the ${model} was replaced`, async function () {
         sinon
           .stub(mockSubcontrollersRepo, "getAllAsync")
-          .resolves([{ id: 7, name: "shed", hostName: "shed.local" } as SDBSubcontroller]);
+          .resolves([{ id: 7, name: "shed", hostName: "shed.local" } as Subcontroller]);
         const probe = { ...sensor, model, subcontrollerId: 7 };
         const { sensorList, getAllAsyncStub } = await createListAsync([probe]);
         await using _sensorList = sensorList;
@@ -464,7 +463,7 @@ describe("SensorList.ts tests", function () {
       name: "test sensor 1",
       model: "BME280",
       address: "0x76",
-    } as SDBSensor;
+    } as SensorConfiguration;
     sinon.stub(mockSensorsRepo, "getAllAsync").resolves([
       mockBME280Data,
       {
@@ -472,7 +471,7 @@ describe("SensorList.ts tests", function () {
         name: "test sensor 2",
         model: "DS18B20",
         address: "28-00000",
-      } as SDBSensor,
+      } as SensorConfiguration,
     ]);
     sinon.stub(winston, "createLogger").callsFake(
       () =>
@@ -530,7 +529,7 @@ describe("SensorList.ts tests", function () {
       5,
       logger,
     );
-    const newSensor: Omit<SDBSensor, "id"> = {
+    const newSensor: Omit<SensorConfiguration, "id"> = {
       name: "new sensor",
       model: Models.BME280,
       subcontrollerId: null,
@@ -554,20 +553,20 @@ describe("SensorList.ts tests", function () {
       id: 1,
       name: "test sensor 1",
       model: "BME280",
-      address: null,
-    } as SDBSensor;
+      address: "",
+    } as SensorConfiguration;
     const mockDS18B20Data = {
       id: 2,
       name: "test sensor 2",
       model: "DS18B20",
-      address: null,
-    } as SDBSensor;
+      address: "",
+    } as SensorConfiguration;
     const mockSensorData = {
       id: 3,
       name: "test sensor 3",
       model: "not a recognized model" as string,
-      address: null,
-    } as SDBSensor;
+      address: "",
+    } as SensorConfiguration;
     const loggerSpy = sinon.spy();
     sinon.stub(winston, "createLogger").callsFake(
       () =>
@@ -617,34 +616,34 @@ describe("SensorList.ts tests", function () {
       name: "test sensor 1",
       model: "BME280",
       address: "0x76",
-    } as SDBSensor;
+    } as SensorConfiguration;
     const mockSensorData2 = {
       id: 2,
       name: "test sensor 2",
       model: "ADS1115",
       address: "0x48",
       pin: "0",
-    } as SDBSensor;
+    } as SensorConfiguration;
     const mockSensorData3 = {
       id: 3,
       name: "test sensor 3",
       model: "CAPACITIVE_MOISTURE_SENSOR",
       address: "0x48",
       pin: "2",
-    } as SDBSensor;
+    } as SensorConfiguration;
     const mockSensorData4 = {
       id: 4,
       name: "test sensor 4",
       model: "DS18B20",
       address: "28-00000",
-    } as SDBSensor;
+    } as SensorConfiguration;
     const mockSensorData5 = {
       id: 5,
       name: "test sensor 5",
       model: "ESP32_DS18B20",
       address: "28ff641e80160001",
       subcontrollerId: 1,
-    } as SDBSensor;
+    } as SensorConfiguration;
     const mockSensorData6 = {
       id: 6,
       name: "test sensor 6",
@@ -652,7 +651,7 @@ describe("SensorList.ts tests", function () {
       address: "0x49",
       pin: "1",
       subcontrollerId: 1,
-    } as SDBSensor;
+    } as SensorConfiguration;
     sinon.stub(winston, "createLogger").callsFake(
       () =>
         ({
@@ -672,7 +671,7 @@ describe("SensorList.ts tests", function () {
         deviceKey: null,
         pendingDeviceKey: null,
         hotspotPassword: null,
-      } as SDBSubcontroller,
+      } as Subcontroller,
     ]);
     sinon
       .stub(mockSensorsRepo, "getAllAsync")
@@ -770,8 +769,8 @@ describe("SensorList.ts tests", function () {
       sinon
         .stub(mockSensorsRepo, "getAllAsync")
         .resolves([
-          { id: 1, name: "one", model: "BME280", address: "0x76" } as SDBSensor,
-          { id: 2, name: "two", model: "BME280", address: "0x77" } as SDBSensor,
+          { id: 1, name: "one", model: "BME280", address: "0x76" } as SensorConfiguration,
+          { id: 2, name: "two", model: "BME280", address: "0x77" } as SensorConfiguration,
         ]);
       const logger = {
         info: () => {},
@@ -820,8 +819,8 @@ describe("SensorList.ts tests", function () {
       sinon
         .stub(mockSensorsRepo, "getAllAsync")
         .resolves([
-          { id: 1, name: "one", model: "BME280", address: "0x76" } as SDBSensor,
-          { id: 2, name: "two", model: "BME280", address: "0x77" } as SDBSensor,
+          { id: 1, name: "one", model: "BME280", address: "0x76" } as SensorConfiguration,
+          { id: 2, name: "two", model: "BME280", address: "0x77" } as SensorConfiguration,
         ]);
       const logger = {
         info: () => {},

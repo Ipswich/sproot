@@ -1,4 +1,4 @@
-import { SDBNotificationAction } from "@sproot/common/database/SDBNotificationAction";
+import { NotificationAction } from "./NotificationAction";
 import {
   IAutomationEventPayload,
   IConditionEvaluations,
@@ -8,7 +8,7 @@ import { NotificationMessageKind } from "./NotificationStateMachine";
 
 export interface NotificationMessage {
   kind: NotificationMessageKind;
-  action: SDBNotificationAction;
+  action: NotificationAction;
   episodeId: number | null;
   /** The episode the message belongs to, with its resolve time and conditions once it has ended. */
   episode: {

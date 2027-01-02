@@ -1,5 +1,5 @@
 import type { IJournalRepository } from "./IJournalRepository";
-import { SDBJournal } from "@sproot/common/database/SDBJournal";
+import { Journal } from "../../../journals/Journal";
 import { Knex } from "knex";
 import { BaseKnexRepository } from "../utils/BaseKnexRepository";
 import type { IEntriesRepository } from "./entries/IEntriesRepository";
@@ -17,12 +17,12 @@ export class JournalsRepository extends BaseKnexRepository implements IJournalRe
     this.tags = new JournalTagsRepository(connection);
   }
 
-  async getAllAsync(): Promise<SDBJournal[]> {
-    return this.connection("journals").select("*");
+  async getAllAsync(): Promise<Journal[]> {
+    return this.table("journals").select("*");
   }
 
-  async getByIdAsync(id: number): Promise<SDBJournal[]> {
-    return this.connection("journals").where("id", id).select("*");
+  async getByIdAsync(id: number): Promise<Journal[]> {
+    return this.table("journals").where("id", id).select("*");
   }
 
   async addAsync(
@@ -45,9 +45,9 @@ export class JournalsRepository extends BaseKnexRepository implements IJournalRe
     });
   }
 
-  async updateAsync(journal: SDBJournal): Promise<void> {
+  async updateAsync(journal: Journal): Promise<void> {
     const archivedAt = journal.archived ? (journal.archivedAt ?? new Date()) : null;
-    return this.connection("journals").where("id", journal.id).update({
+    return this.table("journals").where("id", journal.id).update({
       title: journal.title,
       description: journal.description,
       archived: journal.archived,
@@ -59,6 +59,6 @@ export class JournalsRepository extends BaseKnexRepository implements IJournalRe
   }
 
   async deleteAsync(id: number): Promise<void> {
-    return this.connection("journals").where("id", id).delete();
+    return this.table("journals").where("id", id).delete();
   }
 }

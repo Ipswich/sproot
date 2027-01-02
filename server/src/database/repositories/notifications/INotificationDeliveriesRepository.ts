@@ -1,11 +1,11 @@
-import { SDBNotificationDelivery } from "@sproot/common/database/SDBNotificationDelivery";
+import { NotificationDelivery } from "../../../notifications/NotificationDelivery";
 import {
   NotificationDeliveryKind,
   NotificationDeliveryStatus,
 } from "@sproot/common/notifications/NotificationDelivery";
 
 export type NewNotificationDelivery = Omit<
-  SDBNotificationDelivery,
+  NotificationDelivery,
   "id" | "attempts" | "lastError" | "sentAt"
 >;
 
@@ -23,7 +23,7 @@ export type NotificationDeliveryFailureSummary = {
 
 export interface INotificationDeliveriesRepository {
   /** Newest first. */
-  getAsync(query: NotificationDeliveryQuery): Promise<SDBNotificationDelivery[]>;
+  getAsync(query: NotificationDeliveryQuery): Promise<NotificationDelivery[]>;
   addAsync(delivery: NewNotificationDelivery): Promise<number>;
   /**
    * Marks the pending messages of `kinds` for one action and destination superseded, and returns
@@ -34,7 +34,7 @@ export interface INotificationDeliveriesRepository {
     notificationDestinationId: number,
     kinds: NotificationDeliveryKind[],
     notificationEpisodeId?: number | null,
-  ): Promise<SDBNotificationDelivery[]>;
+  ): Promise<NotificationDelivery[]>;
   /** Whether a message of `kind` for one action, destination and episode has one of `statuses`. */
   hasDeliveryAsync(
     notificationActionId: number,
@@ -50,7 +50,7 @@ export interface INotificationDeliveriesRepository {
    * Marks pending messages due at `now` as sending and returns them, oldest first. Rows another
    * caller is claiming are skipped.
    */
-  claimDueAsync(now: Date, limit: number): Promise<SDBNotificationDelivery[]>;
+  claimDueAsync(now: Date, limit: number): Promise<NotificationDelivery[]>;
   /** Returns messages left sending, as by a restart mid-send, to pending. Returns how many. */
   requeueSendingAsync(): Promise<number>;
   /** The mark methods change only a message that is sending. */
@@ -60,7 +60,7 @@ export interface INotificationDeliveriesRepository {
   markFailedAsync(id: number, attempts: number, error: string): Promise<void>;
   markCancelledAsync(id: number, reason: string): Promise<void>;
   /** Marks pending messages created before `createdBefore` expired. Returns the expired rows. */
-  expirePendingAsync(createdBefore: Date): Promise<SDBNotificationDelivery[]>;
+  expirePendingAsync(createdBefore: Date): Promise<NotificationDelivery[]>;
   /** Failed and expired messages since `since`, by destination. */
   getFailureSummaryAsync(since: Date): Promise<NotificationDeliveryFailureSummary[]>;
   /**

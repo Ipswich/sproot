@@ -7,11 +7,6 @@ import { BaseKnexRepository } from "../repositories/utils/BaseKnexRepository";
 import { Knex } from "knex";
 import { getEncryptionKey } from "../../utils/encryptionKey";
 
-interface SettingsRow {
-  key: string;
-  value: unknown;
-}
-
 export class SettingsRepository extends BaseKnexRepository implements ISettingsRepository {
   constructor(connection: Knex) {
     super(connection);
@@ -41,10 +36,7 @@ export class SettingsRepository extends BaseKnexRepository implements ISettingsR
   }
 
   async getAsync<K extends SettingsKey>(key: K): Promise<SettingsSchema[K] | undefined> {
-    const result = await this.connection<SettingsRow[]>("settings")
-      .select("key", "value")
-      .where("key", key)
-      .first();
+    const result = await this.table("settings").select("key", "value").where("key", key).first();
 
     if (!result) {
       return undefined;
@@ -56,9 +48,7 @@ export class SettingsRepository extends BaseKnexRepository implements ISettingsR
   async getManyAsync(
     keys: SettingsKey[],
   ): Promise<Record<SettingsKey, SettingsSchema[SettingsKey] | undefined>> {
-    const result = await this.connection<SettingsRow[]>("settings")
-      .select("key", "value")
-      .whereIn("key", keys);
+    const result = await this.table("settings").select("key", "value").whereIn("key", keys);
 
     const map = this.emptySettingsMap();
     for (const row of result) {
@@ -72,7 +62,7 @@ export class SettingsRepository extends BaseKnexRepository implements ISettingsR
   }
 
   async getAllAsync(): Promise<Record<SettingsKey, SettingsSchema[SettingsKey] | undefined>> {
-    const result = await this.connection<SettingsRow[]>("settings").select("key", "value");
+    const result = await this.table("settings").select("key", "value");
 
     const map = this.emptySettingsMap();
     for (const row of result) {
@@ -86,22 +76,22 @@ export class SettingsRepository extends BaseKnexRepository implements ISettingsR
   }
 
   async setAsync<K extends SettingsKey>(key: K, value: SettingsSchema[K]): Promise<void> {
-    await this.connection("settings")
+    await this.table("settings")
       .insert({ key, value: this.encodeValue(value, key) })
       .onConflict("key")
       .merge();
   }
 
   async existsAsync(key: string): Promise<boolean> {
-    const result = await this.connection("settings").where("key", key).count("* as count").first();
-
-    const count = result?.["count"];
-    if (typeof count === "number") return count > 0;
-    return Number(count ?? 0) > 0;
+    const result = await this.table("settings")
+      .where("key", key)
+      .count<{ count: string | number }[]>("* as count")
+      .first();
+    return Number(result?.count ?? 0) > 0;
   }
 
   async deleteAsync(key: string): Promise<void> {
-    await this.connection("settings").where("key", key).del();
+    await this.table("settings").where("key", key).del();
   }
 
   async syncDefaultsAsync(): Promise<void> {
@@ -123,7 +113,7 @@ export class SettingsRepository extends BaseKnexRepository implements ISettingsR
       value: this.encodeValue(def.value, def.key),
     }));
 
-    await this.connection("settings").insert(rows).onConflict("key").merge();
+    await this.table("settings").insert(rows).onConflict("key").merge();
   }
 
   private emptySettingsMap(): Record<SettingsKey, SettingsSchema[SettingsKey] | undefined> {

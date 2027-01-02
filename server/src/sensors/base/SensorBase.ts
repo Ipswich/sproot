@@ -1,7 +1,7 @@
 import { ISensorsRepository } from "../../database/repositories/sensors/ISensorsRepository";
-import { SDBReading } from "@sproot/common/database/SDBReading";
-import { SDBSensor } from "@sproot/common/database/SDBSensor";
-import { ISensorBase } from "@sproot/common/sensors/ISensorBase";
+import { Reading } from "../Reading";
+import { SensorConfiguration } from "../SensorConfiguration";
+import { ISensorBase } from "./ISensorBase";
 import { ReadingType, Units } from "@sproot/common/sensors/ReadingType";
 import winston from "winston";
 import { SensorCache } from "./SensorCache";
@@ -16,12 +16,12 @@ import { detachFromTrace } from "../../telemetry/Spans";
 
 /** Fields that identify a sensor in structured logs. */
 export function sensorLogFields(
-  sensor: Pick<SDBSensor, "id" | "model" | "address" | "subcontrollerId">,
+  sensor: Pick<SensorConfiguration, "id" | "model" | "address" | "subcontrollerId">,
 ): Record<string, string | number> {
   return {
     "sproot.sensor.id": sensor.id,
     "sproot.sensor.model": sensor.model,
-    ...(sensor.address != null ? { "sproot.sensor.address": sensor.address } : {}),
+    "sproot.sensor.address": sensor.address,
     ...(sensor.subcontrollerId != null
       ? { "sproot.subcontroller.id": sensor.subcontrollerId }
       : {}),
@@ -32,7 +32,7 @@ export abstract class SensorBase implements ISensorBase, AsyncDisposable {
   readonly id: number;
   readonly model: keyof typeof Models;
   readonly subcontrollerId: number | null = null;
-  readonly address: string | null;
+  readonly address: string;
   name: string;
   lastReading: Record<ReadingType, string | undefined>;
   lastReadingTime: Date | null;
@@ -53,7 +53,7 @@ export abstract class SensorBase implements ISensorBase, AsyncDisposable {
   #lastStoredReadingTime: Date | null = null;
 
   constructor(
-    sdbSensor: SDBSensor,
+    configuration: SensorConfiguration,
     sensorsRepository: ISensorsRepository,
     maxCacheSize: number,
     initialCacheLookback: number,
@@ -61,16 +61,16 @@ export abstract class SensorBase implements ISensorBase, AsyncDisposable {
     readingTypes: ReadingType[],
     logger: winston.Logger,
   ) {
-    this.id = sdbSensor.id;
-    this.name = sdbSensor.name;
-    this.subcontrollerId = sdbSensor.subcontrollerId;
-    this.model = sdbSensor.model;
-    this.address = sdbSensor.address;
-    this.color = sdbSensor.color;
-    this.pin = sdbSensor.pin;
-    this.deviceZoneId = sdbSensor.deviceZoneId;
-    this.lowCalibrationPoint = sdbSensor.lowCalibrationPoint;
-    this.highCalibrationPoint = sdbSensor.highCalibrationPoint;
+    this.id = configuration.id;
+    this.name = configuration.name;
+    this.subcontrollerId = configuration.subcontrollerId;
+    this.model = configuration.model;
+    this.address = configuration.address;
+    this.color = configuration.color;
+    this.pin = configuration.pin;
+    this.deviceZoneId = configuration.deviceZoneId;
+    this.lowCalibrationPoint = configuration.lowCalibrationPoint;
+    this.highCalibrationPoint = configuration.highCalibrationPoint;
     this.lastReading = {} as Record<ReadingType, string>;
     this.lastReadingTime = null;
     this.sensorsRepository = sensorsRepository;
@@ -147,8 +147,8 @@ export abstract class SensorBase implements ISensorBase, AsyncDisposable {
     this.color = color;
   }
 
-  getCachedReadings(offset?: number, limit?: number): Partial<Record<ReadingType, SDBReading[]>> {
-    const result: Partial<Record<ReadingType, SDBReading[]>> = {};
+  getCachedReadings(offset?: number, limit?: number): Partial<Record<ReadingType, Reading[]>> {
+    const result: Partial<Record<ReadingType, Reading[]>> = {};
     for (const key in this.units) {
       result[key as ReadingType] = this.#cache.get(key as ReadingType, offset, limit);
     }

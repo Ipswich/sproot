@@ -7,7 +7,7 @@ import * as Constants from "@sproot/common/utility/Constants";
 import winston from "winston";
 import os from "os";
 import { buffer } from "stream/consumers";
-import { SDBCameraSettings } from "@sproot/common/database/SDBCameraSettings";
+import { CameraConfiguration } from "../CameraConfiguration";
 import {
   getCameraImageDirectory,
   getCameraLatestImagePath,
@@ -241,7 +241,7 @@ describe("ImageCapture.ts tests", () => {
           timelapseInterval: 1,
           timelapseStartTime: null,
           timelapseEndTime: null,
-        } as SDBCameraSettings);
+        } as CameraConfiguration);
         await waitForCaptureAsync();
         assert.strictEqual(capture.getTimelapseImageCount(), 1);
         assert.strictEqual(capture.getTimelapseImageBytes(), 4);

@@ -1,7 +1,7 @@
 import { CameraSettings } from "@sproot/common/api/v2/Schemas";
-import { SDBCameraSettings } from "@sproot/common/database/SDBCameraSettings";
+import { CameraConfiguration } from "../../../camera/CameraConfiguration";
 
-export function toCameraSettingsResponse(camera: SDBCameraSettings): CameraSettings {
+export function toCameraSettingsResponse(camera: CameraConfiguration): CameraSettings {
   return {
     id: camera.id,
     enabled: camera.enabled,

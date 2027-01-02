@@ -2,7 +2,7 @@ import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
 import { ISprootDB } from "../../../../database/ISprootDB";
 import { Request, Response } from "express";
 import { ErrorResponse, SuccessResponse } from "@sproot/common/api/v2/Responses";
-import { SDBDeviceZone } from "@sproot/common/database/SDBDeviceZone";
+import { DeviceZone } from "../../../../device-zones/DeviceZone";
 import { getAsync, addAsync, updateAsync, deleteAsync } from "../handlers/DeviceZoneHandlers";
 import { assert } from "chai";
 import sinon from "sinon";
@@ -36,15 +36,13 @@ describe("DeviceZoneHandlers.ts", function () {
         },
       } as unknown as Response;
 
-      const success = (await getAsync(mockRequest, mockResponse)) as SuccessResponse<
-        SDBDeviceZone[]
-      >;
+      const success = (await getAsync(mockRequest, mockResponse)) as SuccessResponse<DeviceZone[]>;
 
       assert.equal(success.statusCode, 200);
       assert.isArray(success.content!.data);
       assert.lengthOf(success.content!.data, 2);
-      assert.equal((success.content!.data as SDBDeviceZone[])[0]!.name, "Zone 1");
-      assert.equal((success.content!.data as SDBDeviceZone[])[1]!.name, "Zone 2");
+      assert.equal((success.content!.data as DeviceZone[])[0]!.name, "Zone 1");
+      assert.equal((success.content!.data as DeviceZone[])[1]!.name, "Zone 2");
     });
 
     it("should return a 503 and an error message", async function () {
@@ -107,7 +105,7 @@ describe("DeviceZoneHandlers.ts", function () {
         },
       } as unknown as Response;
 
-      const success = (await addAsync(mockRequest, mockResponse)) as SuccessResponse<SDBDeviceZone>;
+      const success = (await addAsync(mockRequest, mockResponse)) as SuccessResponse<DeviceZone>;
 
       assert.equal(success.statusCode, 201);
       assert.equal(success.content!.data.id, 1);
@@ -152,7 +150,7 @@ describe("DeviceZoneHandlers.ts", function () {
   describe("updateAsync", function () {
     it("should return a 200 and the updated device zone", async function () {
       const deviceZones = {
-        getAllAsync: sinon.stub().resolves([{ id: 1, name: "Old Zone" } as SDBDeviceZone]),
+        getAllAsync: sinon.stub().resolves([{ id: 1, name: "Old Zone" } as DeviceZone]),
         addAsync: sinon.stub().resolves(0),
         updateAsync: sinon.stub().resolves(),
         deleteAsync: sinon.stub().resolves(1),
@@ -180,10 +178,7 @@ describe("DeviceZoneHandlers.ts", function () {
         },
       } as unknown as Response;
 
-      const success = (await updateAsync(
-        mockRequest,
-        mockResponse,
-      )) as SuccessResponse<SDBDeviceZone>;
+      const success = (await updateAsync(mockRequest, mockResponse)) as SuccessResponse<DeviceZone>;
 
       assert.equal(success.statusCode, 200);
       assert.equal(success.content!.data.id, 1);
@@ -229,7 +224,7 @@ describe("DeviceZoneHandlers.ts", function () {
 
     it("should return a 503 and an error message", async function () {
       const deviceZones = {
-        getAllAsync: sinon.stub().resolves([{ id: 1, name: "Old Zone" } as SDBDeviceZone]),
+        getAllAsync: sinon.stub().resolves([{ id: 1, name: "Old Zone" } as DeviceZone]),
         addAsync: sinon.stub().resolves(0),
         updateAsync: sinon.stub().rejects(new Error("Database error")),
         deleteAsync: sinon.stub().resolves(1),

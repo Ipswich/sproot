@@ -1,12 +1,12 @@
 import { ReadingType } from "../sensors/ReadingType";
-import { ConditionGroupType } from "./ConditionTypes";
+import { ConditionGroupType, ConditionOperator } from "./ConditionTypes";
 
 interface ISensorCondition {
   id: number;
   groupType: ConditionGroupType;
   sensorId: number;
   readingType: ReadingType;
-  operator: string;
+  operator: ConditionOperator;
   comparisonValue: number;
   comparisonLookback: number | null;
 }

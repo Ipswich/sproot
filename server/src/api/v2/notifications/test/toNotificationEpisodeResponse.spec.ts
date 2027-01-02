@@ -1,9 +1,9 @@
 import { assert } from "chai";
-import { SDBNotificationEpisode } from "@sproot/common/database/SDBNotificationEpisode";
+import { NotificationEpisode } from "../../../../notifications/NotificationEpisode";
 import { toNotificationEpisodeResponse } from "../toNotificationEpisodeResponse";
 
 describe("toNotificationEpisodeResponse", () => {
-  const open: SDBNotificationEpisode = {
+  const open: NotificationEpisode = {
     id: 3,
     notificationActionId: 2,
     triggeredAt: new Date("2026-12-19T23:32:00Z"),

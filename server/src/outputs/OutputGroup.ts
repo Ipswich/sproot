@@ -1,10 +1,10 @@
-import { SDBOutput } from "@sproot/common/database/SDBOutput";
+import { OutputConfiguration } from "./OutputConfiguration";
 import type { IOutputsRepository } from "../database/repositories/outputs/IOutputsRepository";
 import type { IOutputActionsRepository } from "../database/repositories/automations/actions/IOutputActionsRepository";
 import { OutputBase } from "./base/OutputBase";
 import { NO_POWER_VALUES, WattsReading } from "./base/PowerReadings";
-import { SDBOutputState } from "@sproot/common/database/SDBOutputState";
-import { ControlMode, OutputPower, OutputPowerValues } from "@sproot/common/outputs/IOutputBase";
+import { OutputModeState } from "./OutputModeState";
+import { ControlMode, OutputPower, OutputPowerValues } from "./base/IOutputBase";
 import winston from "winston";
 import { IEventBus } from "../eventbus/IEventBus";
 
@@ -12,7 +12,7 @@ export class OutputGroup extends OutputBase {
   readonly outputs: { [outputId: number]: OutputBase } = {};
 
   static async createInstanceAsync(
-    output: SDBOutput,
+    output: OutputConfiguration,
     eventBus: IEventBus,
     outputsRepository: IOutputsRepository,
     outputActionsRepository: IOutputActionsRepository,
@@ -38,7 +38,7 @@ export class OutputGroup extends OutputBase {
   }
 
   private constructor(
-    output: SDBOutput,
+    output: OutputConfiguration,
     eventBus: IEventBus,
     outputsRepository: IOutputsRepository,
     outputActionsRepository: IOutputActionsRepository,
@@ -150,7 +150,7 @@ export class OutputGroup extends OutputBase {
     };
   }
 
-  override setStateAsync(newState: SDBOutputState): Promise<void> {
+  override setStateAsync(newState: OutputModeState): Promise<void> {
     return this.#runFunctionOnAllOutputsAsync(
       (output) => {
         // Child outputs control their own automatic state

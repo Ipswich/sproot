@@ -1,9 +1,9 @@
-import { NotificationDelivery } from "@sproot/common/api/v2/Schemas";
-import { SDBNotificationDelivery } from "@sproot/common/database/SDBNotificationDelivery";
+import { NotificationDelivery as NotificationDeliveryResponse } from "@sproot/common/api/v2/Schemas";
+import { NotificationDelivery } from "../../../notifications/NotificationDelivery";
 
 export function toNotificationDeliveryResponse(
-  delivery: SDBNotificationDelivery,
-): NotificationDelivery {
+  delivery: NotificationDelivery,
+): NotificationDeliveryResponse {
   return {
     id: delivery.id,
     notificationDestinationId: delivery.notificationDestinationId,

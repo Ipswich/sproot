@@ -1,9 +1,9 @@
-import { SDBCameraSettings } from "@sproot/common/database/SDBCameraSettings";
+import { CameraConfiguration } from "../../../camera/CameraConfiguration";
 
 export interface ICameraRepository {
-  getAllAsync(): Promise<SDBCameraSettings[]>;
-  getByIdAsync(id: number): Promise<SDBCameraSettings | null>;
-  addAsync(cameraSettings: Omit<SDBCameraSettings, "id">): Promise<number>;
-  updateAsync(SDBCameraSettings: SDBCameraSettings): Promise<void>;
+  getAllAsync(): Promise<CameraConfiguration[]>;
+  getByIdAsync(id: number): Promise<CameraConfiguration | null>;
+  addAsync(camera: Omit<CameraConfiguration, "id">): Promise<number>;
+  updateAsync(camera: CameraConfiguration): Promise<void>;
   deleteAsync(cameraId: number): Promise<void>;
 }

@@ -1,7 +1,7 @@
-import { ConditionGroupType } from "../automation/ConditionTypes";
-import { TimeConditionPhaseAnchorType } from "../automation/ITimeCondition";
+import { ConditionGroupType } from "@sproot/common/automation/ConditionTypes";
+import { TimeConditionPhaseAnchorType } from "@sproot/common/automation/ITimeCondition";
 
-type SDBTimeCondition = {
+export type TimeConditionConfiguration = {
   id: number;
   automationId: number;
   groupType: ConditionGroupType;
@@ -14,5 +14,3 @@ type SDBTimeCondition = {
   phaseAnchorType: TimeConditionPhaseAnchorType | null;
   phaseAnchorValue: string | null;
 };
-
-export type { SDBTimeCondition };

@@ -1,9 +1,9 @@
 import { assert } from "chai";
-import { SDBNotificationAction } from "@sproot/common/database/SDBNotificationAction";
+import { NotificationAction } from "../../../../automation/notifications/NotificationAction";
 import { toNotificationActionResponse } from "../toNotificationActionResponse";
 
 describe("toNotificationActionResponse", () => {
-  const action: SDBNotificationAction = {
+  const action: NotificationAction = {
     id: 1,
     automationId: 2,
     subject: "Frost",

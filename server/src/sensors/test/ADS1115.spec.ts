@@ -2,8 +2,8 @@ import { ADS1115, Ads1115Device } from "../ADS1115";
 
 import { ISensorsRepository } from "../../database/repositories/sensors/ISensorsRepository";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
-import { SDBSensor } from "@sproot/common/database/SDBSensor";
-import { SDBReading } from "@sproot/common/database/SDBReading";
+import { SensorConfiguration } from "../SensorConfiguration";
+import { Reading } from "../Reading";
 
 import { assert } from "chai";
 import * as sinon from "sinon";
@@ -13,7 +13,6 @@ import { DeviceDataQueryRow } from "@sproot/common/api/v2/QueryTypes";
 const mockSensorsRepo: ISensorsRepository = {
   getAllAsync: async () => [],
   getByIdAsync: async () => [],
-  getDS18B20AddressesAsync: async () => [],
   addAsync: async () => 1,
   updateAsync: async () => {},
   updateSensorCalibrationAsync: async () => {},
@@ -38,20 +37,20 @@ describe("ADS1115.ts tests", function () {
       model: "ADS1115",
       address: "0x48",
       pin: "0",
-    } as SDBSensor;
+    } as SensorConfiguration;
     sinon.stub(mockSensorsRepo, "getBucketedSensorReadingsAsync").resolves([
       {
         data: 1.23,
         metric: ReadingType.voltage,
         units: "V",
         logTime: new Date(),
-      } as SDBReading,
+      } as Reading,
       {
         data: 2.34,
         metric: ReadingType.voltage,
         units: "V",
         logTime: new Date(),
-      } as SDBReading,
+      } as Reading,
     ]);
 
     sinon.stub(winston, "createLogger").callsFake(
@@ -96,7 +95,7 @@ describe("ADS1115.ts tests", function () {
       model: "ADS1115",
       address: "0x48",
       pin: "0",
-    } as SDBSensor;
+    } as SensorConfiguration;
     const mockReading = 1234;
     const loggerSpy = sinon.spy();
     sinon.stub(winston, "createLogger").callsFake(
@@ -158,21 +157,21 @@ describe("ADS1115.ts tests", function () {
       model: "ADS1115",
       address: "0x48",
       pin: "0",
-    } as SDBSensor;
+    } as SensorConfiguration;
     const mockADS1115Data2 = {
       id: 2,
       name: "test sensor 2",
       model: "ADS1115",
       address: "0x48",
       pin: "1",
-    } as SDBSensor;
+    } as SensorConfiguration;
     const mockADS1115Data3 = {
       id: 3,
       name: "test sensor 3",
       model: "ADS1115",
       address: "0x49",
       pin: "1",
-    } as SDBSensor;
+    } as SensorConfiguration;
     const loggerSpy = sinon.spy();
     sinon.stub(winston, "createLogger").callsFake(
       () =>

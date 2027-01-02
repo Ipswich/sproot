@@ -1,10 +1,10 @@
-import { SDBJournal } from "@sproot/common/database/SDBJournal";
+import { Journal } from "../../../journals/Journal";
 import { IEntriesRepository } from "./entries/IEntriesRepository";
 import { IJournalTagsRepository } from "./tags/IJournalTagsRepository";
 
 export interface IJournalRepository {
-  getAllAsync(): Promise<SDBJournal[]>;
-  getByIdAsync(id: number): Promise<SDBJournal[]>;
+  getAllAsync(): Promise<Journal[]>;
+  getByIdAsync(id: number): Promise<Journal[]>;
   addAsync(
     title: string,
     description: string | null,
@@ -12,7 +12,7 @@ export interface IJournalRepository {
     color: string | null,
     startDate?: Date | null,
   ): Promise<number>;
-  updateAsync(journal: SDBJournal): Promise<void>;
+  updateAsync(journal: Journal): Promise<void>;
   deleteAsync(id: number): Promise<void>;
 
   entries: IEntriesRepository;

@@ -1,5 +1,5 @@
 import { assert } from "chai";
-import { ISensorBase } from "@sproot/common/sensors/ISensorBase";
+import { ISensorBase } from "../../../../sensors/base/ISensorBase";
 import { toSensorResponse } from "../toSensorResponse";
 
 describe("toSensorResponse", () => {

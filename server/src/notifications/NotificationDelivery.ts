@@ -1,10 +1,10 @@
 import {
   NotificationDeliveryKind,
   NotificationDeliveryStatus,
-} from "../notifications/NotificationDelivery";
-import { NotificationSeverity } from "../notifications/NotificationSeverity";
+} from "@sproot/common/notifications/NotificationDelivery";
+import { NotificationSeverity } from "@sproot/common/notifications/NotificationSeverity";
 
-type SDBNotificationDelivery = {
+export type NotificationDelivery = {
   id: number;
   notificationDestinationId: number;
   notificationActionId: number | null;
@@ -20,5 +20,3 @@ type SDBNotificationDelivery = {
   createdAt: Date;
   sentAt: Date | null;
 };
-
-export type { SDBNotificationDelivery };

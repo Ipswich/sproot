@@ -13,9 +13,9 @@ import {
   updateAsync,
 } from "../handlers/NotificationActionHandlers";
 import { NotificationMessageRenderer } from "../../../../automation/notifications/NotificationMessageRenderer";
-import { SDBNotificationAction } from "@sproot/common/database/SDBNotificationAction";
-import { SDBAutomation } from "@sproot/common/database/SDBAutomation";
-import { SDBOutputCondition } from "@sproot/common/database/SDBOutputCondition";
+import { NotificationAction } from "../../../../automation/notifications/NotificationAction";
+import { AutomationConfiguration } from "../../../../automation/AutomationConfiguration";
+import { OutputConditionConfiguration } from "../../../../automation/conditions/OutputConditionConfiguration";
 
 import { assert } from "chai";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
@@ -393,7 +393,7 @@ describe("NotificationActionHandlers.ts tests", () => {
       } as unknown as Response;
       const sprootDB = createStubSprootDB();
       sprootDB.automations.getByIdAsync.resolves([
-        { id: 1, name: "test", operator: "or" } as SDBAutomation,
+        { id: 1, name: "test", operator: "or" } as AutomationConfiguration,
       ]);
       const automationService = await createAutomationServiceAsync(sprootDB);
       sprootDB.automations.getAllAsync.resolves([]);
@@ -579,7 +579,7 @@ describe("NotificationActionHandlers.ts tests", () => {
 
       const sprootDB = createStubSprootDB();
       sprootDB.automations.actions.notification.getNotificationActionByIdAsync.resolves([
-        { id: 1, automationId: 1, subject: "Test", content: "Test" } as SDBNotificationAction,
+        { id: 1, automationId: 1, subject: "Test", content: "Test" } as NotificationAction,
       ]);
       const automationService = await createAutomationServiceAsync(sprootDB);
 
@@ -836,7 +836,7 @@ describe("NotificationActionHandlers.ts tests", () => {
       const mockResponse = { locals: { defaultProperties: {} } } as unknown as Response;
       const sprootDB = createStubSprootDB();
       sprootDB.automations.getByIdAsync.resolves([
-        { id: 1, name: "test", operator: "or" } as SDBAutomation,
+        { id: 1, name: "test", operator: "or" } as AutomationConfiguration,
       ]);
       sprootDB.automations.getAllAsync.resolves([]);
       const automationService = await createAutomationServiceAsync(sprootDB);
@@ -989,7 +989,7 @@ describe("NotificationActionHandlers.ts tests", () => {
       const sprootDB = createStubSprootDB();
       withDestinations(sprootDB, [1, 2]);
       sprootDB.automations.getByIdAsync.resolves([
-        { id: 1, name: "test", operator: "or" } as SDBAutomation,
+        { id: 1, name: "test", operator: "or" } as AutomationConfiguration,
       ]);
       sprootDB.automations.getAllAsync.resolves([]);
       const automationService = await createAutomationServiceAsync(sprootDB);
@@ -1021,7 +1021,7 @@ describe("NotificationActionHandlers.ts tests", () => {
       const sprootDB = createStubSprootDB();
       withDestinations(sprootDB, [1]);
       sprootDB.automations.getByIdAsync.resolves([
-        { id: 1, name: "test", operator: "or" } as SDBAutomation,
+        { id: 1, name: "test", operator: "or" } as AutomationConfiguration,
       ]);
       sprootDB.automations.getAllAsync.resolves([]);
       const automationService = await createAutomationServiceAsync(sprootDB);
@@ -1114,7 +1114,7 @@ describe("NotificationActionHandlers.ts tests", () => {
     function requestFor(
       body: Record<string, unknown>,
       options: {
-        automation?: SDBAutomation | null;
+        automation?: AutomationConfiguration | null;
         lastEvaluation?: typeof evaluation;
         openEpisode?: {
           id: number;
@@ -1149,7 +1149,10 @@ describe("NotificationActionHandlers.ts tests", () => {
         sprootDB.automations.getByIdAsync.resolves(
           options.automation === null
             ? []
-            : [options.automation ?? ({ id: 1, name: "Bench", operator: "or" } as SDBAutomation)],
+            : [
+                options.automation ??
+                  ({ id: 1, name: "Bench", operator: "or" } as AutomationConfiguration),
+              ],
         );
       }
       const services: Record<string, unknown> = {
@@ -1330,7 +1333,9 @@ describe("NotificationActionHandlers.ts tests", () => {
         sprootDB.automations.getByIdAsync.rejects(dbError);
       } else {
         sprootDB.automations.getByIdAsync.resolves(
-          automationExists ? [{ id: 1, name: "Bench", operator: "or" } as SDBAutomation] : [],
+          automationExists
+            ? [{ id: 1, name: "Bench", operator: "or" } as AutomationConfiguration]
+            : [],
         );
       }
       (sprootDB as unknown as { settings: object }).settings = {
@@ -1400,7 +1405,7 @@ describe("NotificationActionHandlers.ts tests", () => {
         sprootDB.automations.getByIdAsync.resolves(
           options.automationExists === false
             ? []
-            : [{ id: 1, name: "Bench", operator: "or" } as SDBAutomation],
+            : [{ id: 1, name: "Bench", operator: "or" } as AutomationConfiguration],
         );
       }
       sprootDB.automations.actions.notification.getAsync.resolves([
@@ -1413,7 +1418,9 @@ describe("NotificationActionHandlers.ts tests", () => {
         }),
         notificationAction({ id: 6, automationId: 1, subject: "Fine", content: "{{output:4}}" }),
       ]);
-      sprootDB.automations.conditions.output.getAsync.resolves([{ id: 7 } as SDBOutputCondition]);
+      sprootDB.automations.conditions.output.getAsync.resolves([
+        { id: 7 } as OutputConditionConfiguration,
+      ]);
       const services: Record<string, unknown> = {
         [DI_KEYS.SprootDB]: sprootDB,
         [DI_KEYS.NotificationMessageRenderer]: new NotificationMessageRenderer(
@@ -1473,7 +1480,6 @@ const createMockSprootDB = (): MockSprootDB => {
     sensors: {
       getAllAsync: stub(),
       getByIdAsync: stub(),
-      getDS18B20AddressesAsync: stub(),
       addAsync: stub(),
       updateAsync: stub(),
       updateSensorCalibrationAsync: stub(),

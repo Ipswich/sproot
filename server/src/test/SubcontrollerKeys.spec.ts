@@ -3,7 +3,7 @@ import { Knex } from "knex";
 import { app } from "./setup";
 import { DI_KEYS } from "../utils/DependencyInjectionConstants";
 import { ISprootDB } from "../database/ISprootDB";
-import { SDBSubcontroller } from "@sproot/common/database/SDBSubcontroller";
+import { Subcontroller } from "../subcontrollers/Subcontroller";
 
 const KEY = "ab".repeat(32);
 const NEW_KEY = "cd".repeat(32);
@@ -24,7 +24,7 @@ describe("Subcontroller keys", function () {
     await knex("subcontrollers").whereIn("id", created.splice(0)).delete();
   });
 
-  async function addAsync(overrides: Partial<SDBSubcontroller>): Promise<number> {
+  async function addAsync(overrides: Partial<Subcontroller>): Promise<number> {
     const id = await sprootDB.subcontrollers.addAsync({
       name: "Keys Test",
       type: "ESP32",
@@ -34,12 +34,12 @@ describe("Subcontroller keys", function () {
       hotspotPassword: null,
       pendingHotspotPassword: null,
       ...overrides,
-    } as SDBSubcontroller);
+    } as Subcontroller);
     created.push(id);
     return id;
   }
 
-  async function rowAsync(id: number): Promise<SDBSubcontroller> {
+  async function rowAsync(id: number): Promise<Subcontroller> {
     return (await sprootDB.subcontrollers.getAllAsync()).find((device) => device.id === id)!;
   }
 

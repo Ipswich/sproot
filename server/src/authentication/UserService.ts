@@ -1,6 +1,6 @@
 import { IUser } from "@sproot/common/authentication/IUser";
 import type { UserRole } from "@sproot/common/authentication/UserRole";
-import { SDBUser } from "@sproot/common/database/SDBUser";
+import { UserWithHash } from "./UserWithHash";
 import type { ISprootDB, ISprootTransaction } from "../database/ISprootDB";
 import type { UserChanges } from "../database/repositories/users/IUsersRepository";
 import { hashPasswordAsync, verifyPasswordAsync } from "./Passwords";
@@ -119,6 +119,6 @@ async function assertNotLastAdminAsync(transaction: ISprootTransaction, id: numb
   }
 }
 
-function toUser({ id, username, email, role }: SDBUser): IUser {
+function toUser({ id, username, email, role }: UserWithHash): IUser {
   return { id, username, email, role };
 }

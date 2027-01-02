@@ -1,4 +1,4 @@
-import { SDBTimeCondition } from "@sproot/common/database/SDBTimeCondition";
+import { TimeConditionConfiguration } from "../../../../automation/conditions/TimeConditionConfiguration";
 import { ConditionGroupType } from "@sproot/common/automation/ConditionTypes";
 import {
   ITimeCondition,
@@ -6,7 +6,7 @@ import {
 } from "@sproot/common/automation/ITimeCondition";
 import { IBaseConditionsRepository } from "./IBaseConditionsRepository";
 
-export interface ITimeConditionsRepository extends IBaseConditionsRepository<SDBTimeCondition> {
+export interface ITimeConditionsRepository extends IBaseConditionsRepository<TimeConditionConfiguration> {
   addAsync(
     automationId: number,
     type: ConditionGroupType,

@@ -1,7 +1,7 @@
 import { MockSprootDB } from "../../../../test/stubs";
 import { Request, Response } from "express";
 import { ErrorResponse, SuccessResponse } from "@sproot/common/api/v2/Responses";
-import { SDBAutomation } from "@sproot/common/database/SDBAutomation";
+import { AutomationConfiguration } from "../../../../automation/AutomationConfiguration";
 import {
   getAsync,
   getByIdAsync,
@@ -224,8 +224,8 @@ describe("AutomationHandlers", () => {
       } as unknown as Response;
       const sprootDB = createStubSprootDB();
       sprootDB.automations.getAllAsync.resolves([
-        { id: 1, name: "automation1", operator: "or", enabled: true } as SDBAutomation,
-        { id: 2, name: "automation2", operator: "and", enabled: true } as SDBAutomation,
+        { id: 1, name: "automation1", operator: "or", enabled: true } as AutomationConfiguration,
+        { id: 2, name: "automation2", operator: "and", enabled: true } as AutomationConfiguration,
       ]);
       const automationService = await createAutomationServiceAsync(sprootDB);
 
@@ -245,7 +245,7 @@ describe("AutomationHandlers", () => {
       } as unknown as Request;
 
       const success = (await getAsync(mockRequest, mockResponse)) as SuccessResponse<
-        (SDBAutomation & { triggered: boolean })[]
+        (AutomationConfiguration & { triggered: boolean })[]
       >;
       assert.equal(success.statusCode, 200);
       assert.equal(success.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
@@ -306,10 +306,10 @@ describe("AutomationHandlers", () => {
       } as unknown as Response;
       const sprootDB = createStubSprootDB();
       sprootDB.automations.getAllAsync.resolves([
-        { id: 1, name: "automation1", operator: "or", enabled: true } as SDBAutomation,
+        { id: 1, name: "automation1", operator: "or", enabled: true } as AutomationConfiguration,
       ]);
       sprootDB.automations.getByIdAsync.resolves([
-        { id: 1, name: "automation1", operator: "or", enabled: true } as SDBAutomation,
+        { id: 1, name: "automation1", operator: "or", enabled: true } as AutomationConfiguration,
       ]);
 
       const mockRequest = {
@@ -329,7 +329,7 @@ describe("AutomationHandlers", () => {
       } as unknown as Request;
 
       const success = (await getByIdAsync(mockRequest, mockResponse)) as SuccessResponse<
-        SDBAutomation & { triggered: boolean }
+        AutomationConfiguration & { triggered: boolean }
       >;
       assert.equal(success.statusCode, 200);
       assert.equal(success.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
@@ -427,7 +427,7 @@ describe("AutomationHandlers", () => {
       const automationService = await createAutomationServiceAsync(sprootDB);
       sprootDB.automations.addAsync.resolves(1);
       sprootDB.automations.getByIdAsync.resolves([
-        { id: 1, name: "automation1", operator: "or", enabled: true } as SDBAutomation,
+        { id: 1, name: "automation1", operator: "or", enabled: true } as AutomationConfiguration,
       ]);
 
       const mockRequest = {
@@ -449,7 +449,10 @@ describe("AutomationHandlers", () => {
         },
       } as unknown as Request;
 
-      const success = (await addAsync(mockRequest, mockResponse)) as SuccessResponse<SDBAutomation>;
+      const success = (await addAsync(
+        mockRequest,
+        mockResponse,
+      )) as SuccessResponse<AutomationConfiguration>;
       assert.equal(success.statusCode, 201);
       assert.equal(success.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
       assert.equal(success.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
@@ -510,7 +513,7 @@ describe("AutomationHandlers", () => {
       } as unknown as Response;
       const sprootDB = createStubSprootDB();
       sprootDB.automations.getByIdAsync.resolves([
-        { id: 1, name: "automation1", operator: "or" } as SDBAutomation,
+        { id: 1, name: "automation1", operator: "or" } as AutomationConfiguration,
       ]);
       sprootDB.automations.getAllAsync.resolves([]);
       const automationService = await createAutomationServiceAsync(sprootDB);
@@ -540,7 +543,7 @@ describe("AutomationHandlers", () => {
       const success = (await updateAsync(
         mockRequest,
         mockResponse,
-      )) as SuccessResponse<SDBAutomation>;
+      )) as SuccessResponse<AutomationConfiguration>;
       assert.equal(success.statusCode, 200);
       assert.equal(success.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
       assert.equal(success.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
@@ -552,7 +555,7 @@ describe("AutomationHandlers", () => {
       for (const isTriggered of [true, false]) {
         const sprootDB = createStubSprootDB();
         sprootDB.automations.getByIdAsync.resolves([
-          { id: 1, name: "automation1", operator: "or", enabled: true } as SDBAutomation,
+          { id: 1, name: "automation1", operator: "or", enabled: true } as AutomationConfiguration,
         ]);
         const automationService = {
           updateAutomationAsync: sinon.stub().resolves(),
@@ -667,7 +670,7 @@ describe("AutomationHandlers", () => {
       const sprootDB = createStubSprootDB();
       sprootDB.automations.getAllAsync.resolves([]);
       sprootDB.automations.getByIdAsync.resolves([
-        { id: 1, name: "automation1", operator: "or" } as SDBAutomation,
+        { id: 1, name: "automation1", operator: "or" } as AutomationConfiguration,
       ]);
       const automationService = await createAutomationServiceAsync(sprootDB);
 

@@ -55,6 +55,38 @@ describe("Database values", () => {
     assert.strictEqual(updated!.highCalibrationPoint, -0.0000001);
   });
 
+  it("returns sensors and outputs without the columns only the database uses", async () => {
+    const [sensor] = await new SensorsRepository(knex).getByIdAsync(DEVICE_ID);
+    assert.sameMembers(Object.keys(sensor!), [
+      "id",
+      "name",
+      "model",
+      "subcontrollerId",
+      "address",
+      "color",
+      "pin",
+      "deviceZoneId",
+      "lowCalibrationPoint",
+      "highCalibrationPoint",
+    ]);
+    const [output] = await new OutputsRepository(knex).getByIdAsync(DEVICE_ID);
+    assert.sameMembers(Object.keys(output!), [
+      "id",
+      "model",
+      "subcontrollerId",
+      "address",
+      "name",
+      "pin",
+      "deviceZoneId",
+      "parentOutputId",
+      "isPwm",
+      "isInvertedPwm",
+      "color",
+      "automationTimeout",
+      "failsafeValue",
+    ]);
+  });
+
   describe("when the database session is not in UTC", () => {
     let localKnex: Knex;
 

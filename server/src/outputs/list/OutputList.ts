@@ -4,12 +4,12 @@ import { TPLinkPlug, TPLinkSmartPlugs } from "../TPLinkSmartPlugs";
 import type { IOutputsRepository } from "../../database/repositories/outputs/IOutputsRepository";
 import type { IOutputActionsRepository } from "../../database/repositories/automations/actions/IOutputActionsRepository";
 import type { ISubcontrollersRepository } from "../../database/repositories/subcontrollers/ISubcontrollersRepository";
-import { IOutputBase, ControlMode } from "@sproot/common/outputs/IOutputBase";
+import { IOutputBase, ControlMode } from "../base/IOutputBase";
 import { OutputBase, outputLogFields } from "../base/OutputBase";
 import { MultiOutputBase } from "../base/MultiOutputBase";
-import { SDBOutput } from "@sproot/common/database/SDBOutput";
-import { SDBSubcontroller } from "@sproot/common/database/SDBSubcontroller";
-import { SDBOutputState } from "@sproot/common/database/SDBOutputState";
+import { OutputConfiguration } from "../OutputConfiguration";
+import { Subcontroller } from "../../subcontrollers/Subcontroller";
+import { OutputModeState } from "../OutputModeState";
 import winston from "winston";
 import { Models } from "@sproot/common/outputs/Models";
 import { ESP32ConnectionRegistry } from "../../esp32/ESP32ConnectionRegistry";
@@ -166,11 +166,11 @@ class OutputList implements AsyncDisposable {
     await this.#outputs[outputId]?.updateControlModeAsync(controlMode);
   }
 
-  async setAndExecuteStateAsync(outputId: string, newState: SDBOutputState): Promise<void> {
+  async setAndExecuteStateAsync(outputId: string, newState: OutputModeState): Promise<void> {
     await this.#outputs[outputId]?.setAndExecuteStateAsync(newState);
   }
 
-  async setStateAsync(outputId: string, newState: SDBOutputState): Promise<void> {
+  async setStateAsync(outputId: string, newState: OutputModeState): Promise<void> {
     await this.#outputs[outputId]?.setStateAsync(newState);
   }
 
@@ -245,7 +245,7 @@ class OutputList implements AsyncDisposable {
    * Leaves out the parent of one group in each loop of parents, since a group that contains itself would pass its
    * state on forever. The lowest id is chosen, so that it is the same group every time.
    */
-  #breakParentLoops(savedOutputs: SDBOutput[]): SDBOutput[] {
+  #breakParentLoops(savedOutputs: OutputConfiguration[]): OutputConfiguration[] {
     const parentIds = new Map(savedOutputs.map(({ id, parentOutputId }) => [id, parentOutputId]));
     for (const output of [...savedOutputs].sort((a, b) => a.id - b.id)) {
       if (isInsideOutput(output.parentOutputId, output.id, (id) => parentIds.get(id))) {
@@ -283,7 +283,7 @@ class OutputList implements AsyncDisposable {
   }
 
   /** Removes the outputs that were deleted, and those that need a new instance. */
-  async #removeOutdatedOutputsAsync(savedOutputs: SDBOutput[]): Promise<void> {
+  async #removeOutdatedOutputsAsync(savedOutputs: OutputConfiguration[]): Promise<void> {
     for (const id of this.#replacedOutputs.keys()) {
       if (!savedOutputs.some((row) => row.id === id)) {
         this.#replacedOutputs.delete(id);
@@ -313,8 +313,8 @@ class OutputList implements AsyncDisposable {
 
   /** Skips an output that still needs replacement, which is one that could not be disposed of. */
   async #updateCurrentOutputsAsync(
-    savedOutputs: SDBOutput[],
-    subcontrollers: SDBSubcontroller[],
+    savedOutputs: OutputConfiguration[],
+    subcontrollers: Subcontroller[],
   ): Promise<void> {
     for (const saved of savedOutputs) {
       const output = this.#outputs[saved.id];
@@ -329,7 +329,7 @@ class OutputList implements AsyncDisposable {
     }
   }
 
-  async #createMissingOutputsAsync(savedOutputs: SDBOutput[]): Promise<void> {
+  async #createMissingOutputsAsync(savedOutputs: OutputConfiguration[]): Promise<void> {
     const missing = savedOutputs.filter((saved) => !this.#outputs[saved.id]);
     await Promise.all(
       missing.map(async (saved) => {
@@ -381,14 +381,14 @@ class OutputList implements AsyncDisposable {
    * An instance is tied to one device, so a change to what identifies the device needs a new instance. A group has
    * no device, and its children refer to it as their parent, so it is never replaced.
    */
-  #needsReplacement(output: OutputBase, saved: SDBOutput): boolean {
+  #needsReplacement(output: OutputBase, saved: OutputConfiguration): boolean {
     return !(output instanceof OutputGroup) && !output.isSameDevice(saved);
   }
 
   async #applyChangesAsync(
     output: OutputBase,
-    saved: SDBOutput,
-    subcontrollers: SDBSubcontroller[],
+    saved: OutputConfiguration,
+    subcontrollers: Subcontroller[],
   ): Promise<void> {
     const changeList: string[] = [];
 
@@ -497,13 +497,13 @@ class OutputList implements AsyncDisposable {
     );
   }
 
-  async addOutputAsync(output: Omit<SDBOutput, "id">): Promise<number> {
+  async addOutputAsync(output: Omit<OutputConfiguration, "id">): Promise<number> {
     const newOutputId = await this.#outputsRepository.addAsync(output);
     await this.#eventBus.publishAsync(new OutputModifiedEvent({}));
     return newOutputId;
   }
 
-  async updateOutputAsync(output: SDBOutput): Promise<void> {
+  async updateOutputAsync(output: OutputConfiguration): Promise<void> {
     await this.#outputsRepository.updateAsync(output);
     await this.#eventBus.publishAsync(new OutputModifiedEvent({}));
   }
@@ -513,7 +513,7 @@ class OutputList implements AsyncDisposable {
     await this.#eventBus.publishAsync(new OutputModifiedEvent({}));
   }
 
-  async #createOutputAsync(output: SDBOutput): Promise<OutputBase | undefined> {
+  async #createOutputAsync(output: OutputConfiguration): Promise<OutputBase | undefined> {
     const model = output.model.toUpperCase();
     if (model === Models.OUTPUT_GROUP) {
       return OutputGroup.createInstanceAsync(
@@ -535,7 +535,7 @@ class OutputList implements AsyncDisposable {
   }
 
   /** Removes an output from its group, if it has one, and then disposes of it. */
-  async #removeOutputAsync(output: OutputBase, savedOutputs: SDBOutput[]): Promise<void> {
+  async #removeOutputAsync(output: OutputBase, savedOutputs: OutputConfiguration[]): Promise<void> {
     await this.#findGroup(output.parentOutputId)?.removeOutputAsync(output.id);
     await this.#leaveDeviceAsync(output, savedOutputs);
   }
@@ -546,8 +546,8 @@ class OutputList implements AsyncDisposable {
    */
   async #releaseOutputAsync(
     output: OutputBase,
-    saved: SDBOutput,
-    savedOutputs: SDBOutput[],
+    saved: OutputConfiguration,
+    savedOutputs: OutputConfiguration[],
   ): Promise<void> {
     const group = this.#findGroup(output.parentOutputId);
     if (output.parentOutputId == saved.parentOutputId) {
@@ -562,7 +562,7 @@ class OutputList implements AsyncDisposable {
   }
 
   /** Disposes of an output, and hands its device to the outputs that still use it, if there are any. */
-  async #leaveDeviceAsync(output: OutputBase, savedOutputs: SDBOutput[]): Promise<void> {
+  async #leaveDeviceAsync(output: OutputBase, savedOutputs: OutputConfiguration[]): Promise<void> {
     const staying = this.#findOutputsStayingOnDevice(output, savedOutputs);
     output.isDeviceShared = staying.length > 0;
     await this.#deleteOutputAsync(output);
@@ -571,7 +571,10 @@ class OutputList implements AsyncDisposable {
     }
   }
 
-  #findOutputsStayingOnDevice(output: OutputBase, savedOutputs: SDBOutput[]): OutputBase[] {
+  #findOutputsStayingOnDevice(
+    output: OutputBase,
+    savedOutputs: OutputConfiguration[],
+  ): OutputBase[] {
     if (output instanceof OutputGroup) {
       return [];
     }

@@ -6,8 +6,8 @@ import { IJournalRepository } from "../../../../database/repositories/journals/I
 import { IJournalTagsRepository } from "../../../../database/repositories/journals/tags/IJournalTagsRepository";
 import { IEntriesRepository } from "../../../../database/repositories/journals/entries/IEntriesRepository";
 import { IEntryTagsRepository } from "../../../../database/repositories/journals/tags/IEntryTagsRepository";
-import { SDBJournalEntry } from "@sproot/common/database/SDBJournalEntry";
-import { SDBJournalEntryTag } from "@sproot/common/database/SDBJournalEntryTag";
+import { JournalEntry } from "../../../../journals/JournalEntry";
+import { JournalEntryTag } from "../../../../journals/JournalEntryTag";
 import JournalService from "../../../../journals/JournalService";
 
 import {
@@ -114,20 +114,20 @@ describe("JournalEntriesHandlers", () => {
     return res as Response;
   };
 
-  const sampleEntry: SDBJournalEntry = {
+  const sampleEntry: JournalEntry = {
     id: 5,
     journalId: 2,
     title: "t",
     content: "c",
     createdAt: new Date(),
     editedAt: new Date(),
-  } as SDBJournalEntry;
+  } as JournalEntry;
 
-  const sampleTag: SDBJournalEntryTag = {
+  const sampleTag: JournalEntryTag = {
     id: 11,
     name: "tag",
     color: null,
-  } as SDBJournalEntryTag;
+  } as JournalEntryTag;
 
   describe("getByJournalIdAsync", () => {
     it("should return 404 when journal not found", async () => {
@@ -189,7 +189,7 @@ describe("JournalEntriesHandlers", () => {
 
       const res = makeRes();
       const result = (await getByJournalIdAsync(req, res)) as SuccessResponse<
-        { entry: SDBJournalEntry; tags: SDBJournalEntryTag[] }[]
+        { entry: JournalEntry; tags: JournalEntryTag[] }[]
       >;
       assert.equal(result.statusCode, 200);
       assert.exists(result.content);
@@ -256,7 +256,7 @@ describe("JournalEntriesHandlers", () => {
 
       const res = makeRes();
       const result = (await getByJournalIdAsync(req, res)) as SuccessResponse<
-        { entry: SDBJournalEntry; tags: SDBJournalEntryTag[] }[]
+        { entry: JournalEntry; tags: JournalEntryTag[] }[]
       >;
       assert.equal(result.statusCode, 200);
       assert.exists(result.content);
@@ -309,7 +309,7 @@ describe("JournalEntriesHandlers", () => {
 
       const res = makeRes();
       const result = (await getByEntryIdAsync(req, res)) as SuccessResponse<
-        { entry: SDBJournalEntry; tags: SDBJournalEntryTag[] }[]
+        { entry: JournalEntry; tags: JournalEntryTag[] }[]
       >;
       assert.equal(result.statusCode, 200);
       assert.exists(result.content);
@@ -320,7 +320,7 @@ describe("JournalEntriesHandlers", () => {
     it("should return 200 and entry with undefined content when withContent=false", async () => {
       const repos = createMockRepositories();
       stubRepositories(repos);
-      const sampleNoContent: Partial<SDBJournalEntry> = { ...sampleEntry };
+      const sampleNoContent: Partial<JournalEntry> = { ...sampleEntry };
       delete sampleNoContent.content;
       (repos.entriesRepoInner.getEntryAsync as sinon.SinonStub).resolves([sampleNoContent]);
       (repos.entryTagsRepoInner.getLookupsAsync as sinon.SinonStub).resolves([
@@ -338,7 +338,7 @@ describe("JournalEntriesHandlers", () => {
 
       const res = makeRes();
       const result = (await getByEntryIdAsync(req, res)) as SuccessResponse<
-        { entry: SDBJournalEntry; tags: SDBJournalEntryTag[] }[]
+        { entry: JournalEntry; tags: JournalEntryTag[] }[]
       >;
       assert.equal(result.statusCode, 200);
       assert.exists(result.content);
@@ -423,7 +423,7 @@ describe("JournalEntriesHandlers", () => {
       } as unknown as Request;
 
       const res = makeRes();
-      const result = (await addAsync(req, res)) as SuccessResponse<SDBJournalEntry>;
+      const result = (await addAsync(req, res)) as SuccessResponse<JournalEntry>;
       assert.equal(result.statusCode, 201);
       assert.exists(result.content);
       assert.isObject(result.content!.data);
@@ -459,7 +459,7 @@ describe("JournalEntriesHandlers", () => {
       } as unknown as Request;
 
       const res = makeRes();
-      const result = (await addAsync(req, res)) as SuccessResponse<SDBJournalEntry>;
+      const result = (await addAsync(req, res)) as SuccessResponse<JournalEntry>;
       assert.equal(result.statusCode, 201);
       assert.exists(result.content);
       assert.isObject(result.content!.data);
@@ -692,8 +692,8 @@ describe("JournalEntriesHandlers", () => {
     it("should return 200 when tag already exists on entry", async () => {
       const repos = createMockRepositories();
       stubRepositories(repos);
-      const entryWithTag = { ...sampleEntry, tags: [sampleTag] } as SDBJournalEntry & {
-        tags: SDBJournalEntryTag[];
+      const entryWithTag = { ...sampleEntry, tags: [sampleTag] } as JournalEntry & {
+        tags: JournalEntryTag[];
       };
       (repos.entriesRepoInner.getEntryAsync as sinon.SinonStub).resolves([entryWithTag]);
       (repos.entryTagsRepoInner.getLookupsAsync as sinon.SinonStub).resolves([
@@ -717,8 +717,8 @@ describe("JournalEntriesHandlers", () => {
     it("should return 404 when tag id does not exist", async () => {
       const repos = createMockRepositories();
       stubRepositories(repos);
-      const entryNoTags = { ...sampleEntry, tags: [] } as SDBJournalEntry & {
-        tags: SDBJournalEntryTag[];
+      const entryNoTags = { ...sampleEntry, tags: [] } as JournalEntry & {
+        tags: JournalEntryTag[];
       };
       (repos.entriesRepoInner.getEntryAsync as sinon.SinonStub).resolves([entryNoTags]);
       (repos.entryTagsRepoInner.getLookupsAsync as sinon.SinonStub).resolves([]);
@@ -747,8 +747,8 @@ describe("JournalEntriesHandlers", () => {
     it("should return 200 when tag added successfully", async () => {
       const repos = createMockRepositories();
       stubRepositories(repos);
-      const entryNoTags = { ...sampleEntry, tags: [] } as SDBJournalEntry & {
-        tags: SDBJournalEntryTag[];
+      const entryNoTags = { ...sampleEntry, tags: [] } as JournalEntry & {
+        tags: JournalEntryTag[];
       };
       (repos.entriesRepoInner.getEntryAsync as sinon.SinonStub).resolves([entryNoTags]);
       (repos.entryTagsRepoInner.getLookupsAsync as sinon.SinonStub).resolves([]);
@@ -774,8 +774,8 @@ describe("JournalEntriesHandlers", () => {
     it("should return 503 when addTag throws", async () => {
       const repos = createMockRepositories();
       stubRepositories(repos);
-      const entryNoTags = { ...sampleEntry, tags: [] } as SDBJournalEntry & {
-        tags: SDBJournalEntryTag[];
+      const entryNoTags = { ...sampleEntry, tags: [] } as JournalEntry & {
+        tags: JournalEntryTag[];
       };
       (repos.entriesRepoInner.getEntryAsync as sinon.SinonStub).resolves([entryNoTags]);
       (repos.entryTagsRepoInner.getLookupsAsync as sinon.SinonStub).resolves([]);
@@ -830,8 +830,8 @@ describe("JournalEntriesHandlers", () => {
     it("should return 404 when entry does not have tag", async () => {
       const repos = createMockRepositories();
       stubRepositories(repos);
-      const entryNoTags = { ...sampleEntry, tags: [] } as SDBJournalEntry & {
-        tags: SDBJournalEntryTag[];
+      const entryNoTags = { ...sampleEntry, tags: [] } as JournalEntry & {
+        tags: JournalEntryTag[];
       };
       (repos.entriesRepoInner.getEntryAsync as sinon.SinonStub).resolves([entryNoTags]);
       (repos.entryTagsRepoInner.getLookupsAsync as sinon.SinonStub).resolves([]);
@@ -858,8 +858,8 @@ describe("JournalEntriesHandlers", () => {
     it("should return 200 when tag removed", async () => {
       const repos = createMockRepositories();
       stubRepositories(repos);
-      const entryWithTag = { ...sampleEntry, tags: [sampleTag] } as SDBJournalEntry & {
-        tags: SDBJournalEntryTag[];
+      const entryWithTag = { ...sampleEntry, tags: [sampleTag] } as JournalEntry & {
+        tags: JournalEntryTag[];
       };
       (repos.entriesRepoInner.getEntryAsync as sinon.SinonStub).resolves([entryWithTag]);
       (repos.entryTagsRepoInner.getLookupsAsync as sinon.SinonStub).resolves([
@@ -883,8 +883,8 @@ describe("JournalEntriesHandlers", () => {
     it("should return 503 when removeTag throws", async () => {
       const repos = createMockRepositories();
       stubRepositories(repos);
-      const entryWithTag = { ...sampleEntry, tags: [sampleTag] } as SDBJournalEntry & {
-        tags: SDBJournalEntryTag[];
+      const entryWithTag = { ...sampleEntry, tags: [sampleTag] } as JournalEntry & {
+        tags: JournalEntryTag[];
       };
       (repos.entriesRepoInner.getEntryAsync as sinon.SinonStub).resolves([entryWithTag]);
       (repos.entryTagsRepoInner.getLookupsAsync as sinon.SinonStub).resolves([

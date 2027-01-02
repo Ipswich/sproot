@@ -10,7 +10,7 @@ import {
   updateCameraSettingsAsync,
 } from "../handlers/CameraSettingsHandlers";
 import { CameraManager } from "../../../../camera/CameraManager";
-import { SDBCameraSettings } from "@sproot/common/database/SDBCameraSettings";
+import { CameraConfiguration } from "../../../../camera/CameraConfiguration";
 import { SettingsService } from "../../../../settings/SettingsService";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
 
@@ -19,7 +19,7 @@ describe("CameraSettingsHandlers.ts", () => {
   let mockResponse: Response;
   let mockCameraManager: Partial<CameraManager>;
   let mockSettingsService: Partial<SettingsService>;
-  const cameraSettings: SDBCameraSettings = {
+  const cameraSettings: CameraConfiguration = {
     id: 1,
     enabled: true,
     name: "Test Camera",
@@ -45,7 +45,7 @@ describe("CameraSettingsHandlers.ts", () => {
       addCameraSettingsAsync: sandbox.stub().resolves(cameraSettings),
       updateCameraSettingsAsync: sandbox
         .stub()
-        .callsFake(async (settings: SDBCameraSettings) => settings),
+        .callsFake(async (settings: CameraConfiguration) => settings),
       deleteCameraSettingsAsync: sandbox.stub().resolves(true),
     };
     mockSettingsService = {
@@ -118,7 +118,7 @@ describe("CameraSettingsHandlers.ts", () => {
 
   it("completes a new camera with defaults for the settings left out", async () => {
     const add = mockCameraManager.addCameraSettingsAsync as SinonStub;
-    add.callsFake(async (settings: Omit<SDBCameraSettings, "id">) => ({ ...settings, id: 4 }));
+    add.callsFake(async (settings: Omit<CameraConfiguration, "id">) => ({ ...settings, id: 4 }));
     const body = {
       enabled: false,
       name: "Stream only",

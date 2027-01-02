@@ -1,6 +1,6 @@
-import { NotificationSeverity } from "../notifications/NotificationSeverity";
+import { NotificationSeverity } from "@sproot/common/notifications/NotificationSeverity";
 
-type SDBNotificationDestination = {
+export type NotificationDestination = {
   id: number;
   name: string;
   /** The Apprise URL, or null when the stored value cannot be decrypted with the current secret. */
@@ -11,5 +11,3 @@ type SDBNotificationDestination = {
   maxBodyLength: number | null;
   enabled: boolean;
 };
-
-export type { SDBNotificationDestination };

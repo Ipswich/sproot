@@ -1,6 +1,6 @@
-import { Models } from "../outputs/Models";
+import { Models } from "@sproot/common/outputs/Models";
 
-type SDBOutput = {
+export type OutputConfiguration = {
   id: number;
   model: keyof typeof Models;
   subcontrollerId: number | null;
@@ -16,5 +16,3 @@ type SDBOutput = {
   /** The value an ESP32 output goes to when Sproot is unreachable, or null to hold its value. */
   failsafeValue: number | null;
 };
-
-export type { SDBOutput };

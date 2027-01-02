@@ -4,8 +4,8 @@ import { ErrorResponse, SuccessResponse } from "@sproot/common/api/v2/Responses"
 
 import { assert } from "chai";
 import sinon from "sinon";
-import { SDBAutomation } from "@sproot/common/database/SDBAutomation";
-import { SDBSensorCondition } from "@sproot/common/database/SDBSensorCondition";
+import { AutomationConfiguration } from "../../../../automation/AutomationConfiguration";
+import { SensorConditionConfiguration } from "../../../../automation/conditions/SensorConditionConfiguration";
 import {
   getAllAsync,
   getOneOfByTypeAsync,
@@ -14,16 +14,16 @@ import {
   updateAsync,
   deleteAsync,
 } from "../handlers/ConditionHandlers";
-import { SDBOutputCondition } from "@sproot/common/database/SDBOutputCondition";
+import { OutputConditionConfiguration } from "../../../../automation/conditions/OutputConditionConfiguration";
 import { AutomationService } from "../../../../automation/AutomationService";
 import { TimeExpressionResolver } from "../../../../automation/conditions/TimeExpressionResolver";
-import { SDBTimeCondition } from "@sproot/common/database/SDBTimeCondition";
+import { TimeConditionConfiguration } from "../../../../automation/conditions/TimeConditionConfiguration";
 import { OutputList } from "../../../../outputs/list/OutputList";
 import { SensorList } from "../../../../sensors/list/SensorList";
 
-import { SDBWeekdayCondition } from "@sproot/common/database/SDBWeekdayCondition";
-import { SDBMonthCondition } from "@sproot/common/database/SDBMonthCondition";
-import { SDBDateRangeCondition } from "@sproot/common/database/SDBDateRangeCondition";
+import { WeekdayConditionConfiguration } from "../../../../automation/conditions/WeekdayConditionConfiguration";
+import { MonthConditionConfiguration } from "../../../../automation/conditions/MonthConditionConfiguration";
+import { DateRangeConditionConfiguration } from "../../../../automation/conditions/DateRangeConditionConfiguration";
 import winston from "winston";
 import { MemoryEventBus } from "../../../../eventbus/MemoryEventBus";
 
@@ -101,7 +101,7 @@ describe("ConditionHandlers.ts", () => {
 
       const sprootDB = createStubSprootDB();
       sprootDB.automations.getByIdAsync.resolves([
-        { id: 1, name: "Automation 1", operator: "and" } as SDBAutomation,
+        { id: 1, name: "Automation 1", operator: "and" } as AutomationConfiguration,
       ]);
       sprootDB.automations.conditions.sensor.getAsync.resolves([
         {
@@ -114,7 +114,7 @@ describe("ConditionHandlers.ts", () => {
           automationId: 1,
           sensorName: "Sensor 1",
           comparisonLookback: null,
-        } as SDBSensorCondition,
+        } as SensorConditionConfiguration,
       ]);
       sprootDB.automations.conditions.output.getAsync.resolves([
         {
@@ -127,7 +127,7 @@ describe("ConditionHandlers.ts", () => {
           outputName: "Output 1",
           metric: "value",
           comparisonLookback: null,
-        } as SDBOutputCondition,
+        } as OutputConditionConfiguration,
       ]);
       sprootDB.automations.conditions.time.getAsync.resolves([
         {
@@ -142,16 +142,26 @@ describe("ConditionHandlers.ts", () => {
           repeatDuration: null,
           phaseAnchorType: null,
           phaseAnchorValue: null,
-        } as SDBTimeCondition,
+        } as TimeConditionConfiguration,
       ]);
       sprootDB.automations.conditions.weekday.getAsync.resolves([
-        { id: 1, groupType: "allOf", weekdays: 127, automationId: 1 } as SDBWeekdayCondition,
+        {
+          id: 1,
+          groupType: "allOf",
+          weekdays: 127,
+          automationId: 1,
+        } as WeekdayConditionConfiguration,
       ]);
       sprootDB.automations.conditions.weekday.getAsync.resolves([
-        { id: 1, groupType: "allOf", weekdays: 127, automationId: 1 } as SDBWeekdayCondition,
+        {
+          id: 1,
+          groupType: "allOf",
+          weekdays: 127,
+          automationId: 1,
+        } as WeekdayConditionConfiguration,
       ]);
       sprootDB.automations.conditions.month.getAsync.resolves([
-        { id: 1, groupType: "allOf", months: 4095, automationId: 1 } as SDBMonthCondition,
+        { id: 1, groupType: "allOf", months: 4095, automationId: 1 } as MonthConditionConfiguration,
       ]);
       sprootDB.automations.conditions.dateRange.getAsync.resolves([
         {
@@ -162,7 +172,7 @@ describe("ConditionHandlers.ts", () => {
           endMonth: 12,
           endDate: 31,
           automationId: 1,
-        } as SDBDateRangeCondition,
+        } as DateRangeConditionConfiguration,
       ]);
 
       const mockRequest = {
@@ -349,7 +359,7 @@ describe("ConditionHandlers.ts", () => {
 
       const sprootDB = createStubSprootDB();
       sprootDB.automations.getByIdAsync.resolves([
-        { id: 1, name: "Automation 1", operator: "and" } as SDBAutomation,
+        { id: 1, name: "Automation 1", operator: "and" } as AutomationConfiguration,
       ]);
       sprootDB.automations.conditions.sensor.getAsync.resolves([
         {
@@ -362,7 +372,7 @@ describe("ConditionHandlers.ts", () => {
           automationId: 1,
           sensorName: "Sensor 1",
           comparisonLookback: null,
-        } as SDBSensorCondition,
+        } as SensorConditionConfiguration,
       ]);
       sprootDB.automations.conditions.output.getAsync.resolves([
         {
@@ -375,7 +385,7 @@ describe("ConditionHandlers.ts", () => {
           outputName: "Output 1",
           metric: "value",
           comparisonLookback: null,
-        } as SDBOutputCondition,
+        } as OutputConditionConfiguration,
       ]);
       sprootDB.automations.conditions.time.getAsync.resolves([]);
       sprootDB.automations.conditions.weekday.getAsync.resolves([]);
@@ -436,7 +446,7 @@ describe("ConditionHandlers.ts", () => {
 
       const sprootDB = createStubSprootDB();
       sprootDB.automations.getByIdAsync.resolves([
-        { id: 1, name: "Automation 1", operator: "and" } as SDBAutomation,
+        { id: 1, name: "Automation 1", operator: "and" } as AutomationConfiguration,
       ]);
       sprootDB.automations.conditions.sensor.getAsync.resolves([]);
       sprootDB.automations.conditions.output.getAsync.resolves([
@@ -450,7 +460,7 @@ describe("ConditionHandlers.ts", () => {
           outputName: "Output 1",
           metric: "value",
           comparisonLookback: null,
-        } as SDBOutputCondition,
+        } as OutputConditionConfiguration,
       ]);
       sprootDB.automations.conditions.time.getAsync.resolves([]);
       sprootDB.automations.conditions.weekday.getAsync.resolves([]);
@@ -511,7 +521,7 @@ describe("ConditionHandlers.ts", () => {
 
       const sprootDB = createStubSprootDB();
       sprootDB.automations.getByIdAsync.resolves([
-        { id: 1, name: "Automation 1", operator: "and" } as SDBAutomation,
+        { id: 1, name: "Automation 1", operator: "and" } as AutomationConfiguration,
       ]);
       sprootDB.automations.conditions.sensor.getAsync.resolves([]);
       sprootDB.automations.conditions.output.getAsync.resolves([]);
@@ -528,7 +538,7 @@ describe("ConditionHandlers.ts", () => {
           repeatDuration: null,
           phaseAnchorType: null,
           phaseAnchorValue: null,
-        } as SDBTimeCondition,
+        } as TimeConditionConfiguration,
       ]);
       sprootDB.automations.conditions.weekday.getAsync.resolves([]);
       sprootDB.automations.conditions.weekday.getAsync.resolves([]);
@@ -586,16 +596,26 @@ describe("ConditionHandlers.ts", () => {
 
       const sprootDB = createStubSprootDB();
       sprootDB.automations.getByIdAsync.resolves([
-        { id: 1, name: "Automation 1", operator: "and" } as SDBAutomation,
+        { id: 1, name: "Automation 1", operator: "and" } as AutomationConfiguration,
       ]);
       sprootDB.automations.conditions.sensor.getAsync.resolves([]);
       sprootDB.automations.conditions.output.getAsync.resolves([]);
       sprootDB.automations.conditions.time.getAsync.resolves([]);
       sprootDB.automations.conditions.weekday.getAsync.resolves([
-        { id: 1, groupType: "allOf", weekdays: 127, automationId: 1 } as SDBWeekdayCondition,
+        {
+          id: 1,
+          groupType: "allOf",
+          weekdays: 127,
+          automationId: 1,
+        } as WeekdayConditionConfiguration,
       ]);
       sprootDB.automations.conditions.weekday.getAsync.resolves([
-        { id: 1, groupType: "allOf", weekdays: 127, automationId: 1 } as SDBWeekdayCondition,
+        {
+          id: 1,
+          groupType: "allOf",
+          weekdays: 127,
+          automationId: 1,
+        } as WeekdayConditionConfiguration,
       ]);
       sprootDB.automations.conditions.month.getAsync.resolves([]);
       sprootDB.automations.conditions.dateRange.getAsync.resolves([]);
@@ -641,7 +661,7 @@ describe("ConditionHandlers.ts", () => {
 
       const sprootDB = createStubSprootDB();
       sprootDB.automations.getByIdAsync.resolves([
-        { id: 1, name: "Automation 1", operator: "and" } as SDBAutomation,
+        { id: 1, name: "Automation 1", operator: "and" } as AutomationConfiguration,
       ]);
       sprootDB.automations.conditions.sensor.getAsync.resolves([]);
       sprootDB.automations.conditions.output.getAsync.resolves([]);
@@ -649,7 +669,7 @@ describe("ConditionHandlers.ts", () => {
       sprootDB.automations.conditions.weekday.getAsync.resolves([]);
       sprootDB.automations.conditions.weekday.getAsync.resolves([]);
       sprootDB.automations.conditions.month.getAsync.resolves([
-        { id: 1, groupType: "allOf", months: 4095, automationId: 1 } as SDBMonthCondition,
+        { id: 1, groupType: "allOf", months: 4095, automationId: 1 } as MonthConditionConfiguration,
       ]);
       sprootDB.automations.conditions.dateRange.getAsync.resolves([]);
 
@@ -690,7 +710,7 @@ describe("ConditionHandlers.ts", () => {
 
       const sprootDB = createStubSprootDB();
       sprootDB.automations.getByIdAsync.resolves([
-        { id: 1, name: "Automation 1", operator: "and" } as SDBAutomation,
+        { id: 1, name: "Automation 1", operator: "and" } as AutomationConfiguration,
       ]);
       sprootDB.automations.conditions.sensor.getAsync.resolves([]);
       sprootDB.automations.conditions.output.getAsync.resolves([]);
@@ -707,7 +727,7 @@ describe("ConditionHandlers.ts", () => {
           endMonth: 12,
           endDate: 31,
           automationId: 1,
-        } as SDBDateRangeCondition,
+        } as DateRangeConditionConfiguration,
       ]);
 
       const mockRequest = {
@@ -742,7 +762,7 @@ describe("ConditionHandlers.ts", () => {
             endMonth: 12,
             endDate: 31,
             automationId: 1,
-          } as SDBDateRangeCondition,
+          } as DateRangeConditionConfiguration,
         ],
         anyOf: [],
         oneOf: [],
@@ -833,7 +853,7 @@ describe("ConditionHandlers.ts", () => {
 
       const sprootDB = createStubSprootDB();
       sprootDB.automations.getByIdAsync.resolves([
-        { id: 1, name: "Automation 1", operator: "and" } as SDBAutomation,
+        { id: 1, name: "Automation 1", operator: "and" } as AutomationConfiguration,
       ]);
       sprootDB.automations.conditions.sensor.getAsync.resolves([
         {
@@ -846,7 +866,7 @@ describe("ConditionHandlers.ts", () => {
           automationId: 1,
           sensorName: "Sensor 1",
           comparisonLookback: null,
-        } as SDBSensorCondition,
+        } as SensorConditionConfiguration,
         {
           id: 2,
           groupType: "allOf",
@@ -857,7 +877,7 @@ describe("ConditionHandlers.ts", () => {
           automationId: 1,
           sensorName: "Sensor 1",
           comparisonLookback: null,
-        } as SDBSensorCondition,
+        } as SensorConditionConfiguration,
       ]);
       sprootDB.automations.conditions.output.getAsync.resolves([]);
       sprootDB.automations.conditions.time.getAsync.resolves([]);
@@ -910,7 +930,7 @@ describe("ConditionHandlers.ts", () => {
 
       const sprootDB = createStubSprootDB();
       sprootDB.automations.getByIdAsync.resolves([
-        { id: 1, name: "Automation 1", operator: "and" } as SDBAutomation,
+        { id: 1, name: "Automation 1", operator: "and" } as AutomationConfiguration,
       ]);
       sprootDB.automations.conditions.sensor.getAsync.resolves([]);
       sprootDB.automations.conditions.output.getAsync.resolves([
@@ -924,7 +944,7 @@ describe("ConditionHandlers.ts", () => {
           outputName: "Output 1",
           metric: "value",
           comparisonLookback: null,
-        } as SDBOutputCondition,
+        } as OutputConditionConfiguration,
         {
           id: 2,
           groupType: "allOf",
@@ -935,7 +955,7 @@ describe("ConditionHandlers.ts", () => {
           outputName: "Output 1",
           metric: "value",
           comparisonLookback: null,
-        } as SDBOutputCondition,
+        } as OutputConditionConfiguration,
       ]);
       sprootDB.automations.conditions.time.getAsync.resolves([]);
 
@@ -987,7 +1007,7 @@ describe("ConditionHandlers.ts", () => {
 
       const sprootDB = createStubSprootDB();
       sprootDB.automations.getByIdAsync.resolves([
-        { id: 1, name: "Automation 1", operator: "and" } as SDBAutomation,
+        { id: 1, name: "Automation 1", operator: "and" } as AutomationConfiguration,
       ]);
       sprootDB.automations.conditions.sensor.getAsync.resolves([]);
       sprootDB.automations.conditions.output.getAsync.resolves([]);
@@ -1004,7 +1024,7 @@ describe("ConditionHandlers.ts", () => {
           automationId: 1,
           startOffsetSeconds: null,
           endOffsetSeconds: null,
-        } as SDBTimeCondition,
+        } as TimeConditionConfiguration,
         {
           id: 2,
           groupType: "allOf",
@@ -1017,7 +1037,7 @@ describe("ConditionHandlers.ts", () => {
           automationId: 1,
           startOffsetSeconds: null,
           endOffsetSeconds: null,
-        } as SDBTimeCondition,
+        } as TimeConditionConfiguration,
       ]);
 
       const mockRequest = {
@@ -1070,18 +1090,38 @@ describe("ConditionHandlers.ts", () => {
 
       const sprootDB = createStubSprootDB();
       sprootDB.automations.getByIdAsync.resolves([
-        { id: 1, name: "Automation 1", operator: "and" } as SDBAutomation,
+        { id: 1, name: "Automation 1", operator: "and" } as AutomationConfiguration,
       ]);
       sprootDB.automations.conditions.sensor.getAsync.resolves([]);
       sprootDB.automations.conditions.output.getAsync.resolves([]);
       sprootDB.automations.conditions.time.getAsync.resolves([]);
       sprootDB.automations.conditions.weekday.getAsync.resolves([
-        { id: 1, groupType: "allOf", weekdays: 127, automationId: 1 } as SDBWeekdayCondition,
-        { id: 2, groupType: "allOf", weekdays: 63, automationId: 1 } as SDBWeekdayCondition,
+        {
+          id: 1,
+          groupType: "allOf",
+          weekdays: 127,
+          automationId: 1,
+        } as WeekdayConditionConfiguration,
+        {
+          id: 2,
+          groupType: "allOf",
+          weekdays: 63,
+          automationId: 1,
+        } as WeekdayConditionConfiguration,
       ]);
       sprootDB.automations.conditions.weekday.getAsync.resolves([
-        { id: 1, groupType: "allOf", weekdays: 127, automationId: 1 } as SDBWeekdayCondition,
-        { id: 2, groupType: "allOf", weekdays: 63, automationId: 1 } as SDBWeekdayCondition,
+        {
+          id: 1,
+          groupType: "allOf",
+          weekdays: 127,
+          automationId: 1,
+        } as WeekdayConditionConfiguration,
+        {
+          id: 2,
+          groupType: "allOf",
+          weekdays: 63,
+          automationId: 1,
+        } as WeekdayConditionConfiguration,
       ]);
 
       const mockRequest = {
@@ -1127,7 +1167,7 @@ describe("ConditionHandlers.ts", () => {
 
       const sprootDB = createStubSprootDB();
       sprootDB.automations.getByIdAsync.resolves([
-        { id: 1, name: "Automation 1", operator: "and" } as SDBAutomation,
+        { id: 1, name: "Automation 1", operator: "and" } as AutomationConfiguration,
       ]);
       sprootDB.automations.conditions.sensor.getAsync.resolves([]);
       sprootDB.automations.conditions.output.getAsync.resolves([]);
@@ -1135,8 +1175,8 @@ describe("ConditionHandlers.ts", () => {
       sprootDB.automations.conditions.weekday.getAsync.resolves([]);
       sprootDB.automations.conditions.weekday.getAsync.resolves([]);
       sprootDB.automations.conditions.month.getAsync.resolves([
-        { id: 1, groupType: "allOf", months: 4095, automationId: 1 } as SDBMonthCondition,
-        { id: 2, groupType: "allOf", months: 2047, automationId: 1 } as SDBMonthCondition,
+        { id: 1, groupType: "allOf", months: 4095, automationId: 1 } as MonthConditionConfiguration,
+        { id: 2, groupType: "allOf", months: 2047, automationId: 1 } as MonthConditionConfiguration,
       ]);
 
       const mockRequest = {
@@ -1182,7 +1222,7 @@ describe("ConditionHandlers.ts", () => {
 
       const sprootDB = createStubSprootDB();
       sprootDB.automations.getByIdAsync.resolves([
-        { id: 1, name: "Automation 1", operator: "and" } as SDBAutomation,
+        { id: 1, name: "Automation 1", operator: "and" } as AutomationConfiguration,
       ]);
       sprootDB.automations.conditions.sensor.getAsync.resolves([]);
       sprootDB.automations.conditions.output.getAsync.resolves([]);
@@ -1199,7 +1239,7 @@ describe("ConditionHandlers.ts", () => {
           endMonth: 12,
           endDate: 31,
           automationId: 1,
-        } as SDBDateRangeCondition,
+        } as DateRangeConditionConfiguration,
         {
           id: 2,
           groupType: "allOf",
@@ -1208,7 +1248,7 @@ describe("ConditionHandlers.ts", () => {
           endMonth: 6,
           endDate: 30,
           automationId: 1,
-        } as SDBDateRangeCondition,
+        } as DateRangeConditionConfiguration,
       ]);
 
       const mockRequest = {
@@ -1297,7 +1337,7 @@ describe("ConditionHandlers.ts", () => {
 
       const sprootDB = createStubSprootDB();
       sprootDB.automations.getByIdAsync.resolves([
-        { id: 1, name: "Automation 1", operator: "and" } as SDBAutomation,
+        { id: 1, name: "Automation 1", operator: "and" } as AutomationConfiguration,
       ]);
       sprootDB.automations.conditions.sensor.getAsync.resolves([]);
 
@@ -1391,7 +1431,7 @@ describe("ConditionHandlers.ts", () => {
         .value({ "1": { id: 1, name: "Sensor 1", type: "temperature" } });
       const automationService = await createAutomationServiceAsync(sprootDB);
       sprootDB.automations.getByIdAsync.resolves([
-        { id: 1, name: "Automation 1", operator: "and" } as SDBAutomation,
+        { id: 1, name: "Automation 1", operator: "and" } as AutomationConfiguration,
       ]);
       sprootDB.automations.conditions.sensor.addAsync.resolves(1);
 
@@ -1455,7 +1495,7 @@ describe("ConditionHandlers.ts", () => {
 
       sinon.stub(outputList, "outputs").value({ "1": { id: 1, name: "Output 1" } });
       sprootDB.automations.getByIdAsync.resolves([
-        { id: 1, name: "Automation 1", operator: "and" } as SDBAutomation,
+        { id: 1, name: "Automation 1", operator: "and" } as AutomationConfiguration,
       ]);
 
       const mockRequest = {
@@ -1524,7 +1564,7 @@ describe("ConditionHandlers.ts", () => {
       sprootDB.automations.getAllAsync.resolves([]);
       const automationService = await createAutomationServiceAsync(sprootDB);
       sprootDB.automations.getByIdAsync.resolves([
-        { id: 1, name: "Automation 1", operator: "and" } as SDBAutomation,
+        { id: 1, name: "Automation 1", operator: "and" } as AutomationConfiguration,
       ]);
       sprootDB.automations.conditions.time.addAsync.resolves(1);
 
@@ -1582,7 +1622,7 @@ describe("ConditionHandlers.ts", () => {
       sprootDB.automations.getAllAsync.resolves([]);
       const automationService = await createAutomationServiceAsync(sprootDB);
       sprootDB.automations.getByIdAsync.resolves([
-        { id: 1, name: "Automation 1", operator: "and" } as SDBAutomation,
+        { id: 1, name: "Automation 1", operator: "and" } as AutomationConfiguration,
       ]);
       sprootDB.automations.conditions.weekday.addAsync.resolves(1);
 
@@ -1632,7 +1672,7 @@ describe("ConditionHandlers.ts", () => {
       sprootDB.automations.getAllAsync.resolves([]);
       const automationService = await createAutomationServiceAsync(sprootDB);
       sprootDB.automations.getByIdAsync.resolves([
-        { id: 1, name: "Automation 1", operator: "and" } as SDBAutomation,
+        { id: 1, name: "Automation 1", operator: "and" } as AutomationConfiguration,
       ]);
       sprootDB.automations.conditions.month.addAsync.resolves(1);
 
@@ -1682,7 +1722,7 @@ describe("ConditionHandlers.ts", () => {
       sprootDB.automations.getAllAsync.resolves([]);
       const automationService = await createAutomationServiceAsync(sprootDB);
       sprootDB.automations.getByIdAsync.resolves([
-        { id: 1, name: "Automation 1", operator: "and" } as SDBAutomation,
+        { id: 1, name: "Automation 1", operator: "and" } as AutomationConfiguration,
       ]);
       sprootDB.automations.conditions.dateRange.addAsync.resolves(1);
 
@@ -1727,7 +1767,7 @@ describe("ConditionHandlers.ts", () => {
     it("should return a 400 if the sensor does not exist", async () => {
       const sprootDB = createStubSprootDB();
       sprootDB.automations.getByIdAsync.resolves([
-        { id: 1, name: "Automation 1", operator: "and" } as SDBAutomation,
+        { id: 1, name: "Automation 1", operator: "and" } as AutomationConfiguration,
       ]);
       const mockResponse = {
         locals: {
@@ -1774,7 +1814,7 @@ describe("ConditionHandlers.ts", () => {
     it("should return a 400 for an output that does not exist and a power below 0", async () => {
       const sprootDB = createStubSprootDB();
       sprootDB.automations.getByIdAsync.resolves([
-        { id: 1, name: "Automation 1", operator: "and" } as SDBAutomation,
+        { id: 1, name: "Automation 1", operator: "and" } as AutomationConfiguration,
       ]);
       sprootDB.automations.getAllAsync.resolves([]);
       const automationService = await createAutomationServiceAsync(sprootDB);
@@ -1871,7 +1911,7 @@ describe("ConditionHandlers.ts", () => {
       it(`should return a 400 for the time condition ${JSON.stringify(time)}`, async () => {
         const sprootDB = createStubSprootDB();
         sprootDB.automations.getByIdAsync.resolves([
-          { id: 1, name: "Automation 1", operator: "and" } as SDBAutomation,
+          { id: 1, name: "Automation 1", operator: "and" } as AutomationConfiguration,
         ]);
         const request = {
           app: { get: (dependency: string) => (dependency === "sprootDB" ? sprootDB : undefined) },
@@ -1895,7 +1935,7 @@ describe("ConditionHandlers.ts", () => {
       sprootDB.automations.getAllAsync.resolves([]);
       const automationService = await createAutomationServiceAsync(sprootDB);
       sprootDB.automations.getByIdAsync.resolves([
-        { id: 1, name: "Automation 1", operator: "and" } as SDBAutomation,
+        { id: 1, name: "Automation 1", operator: "and" } as AutomationConfiguration,
       ]);
       const mockResponse = {
         locals: {
@@ -2040,7 +2080,7 @@ describe("ConditionHandlers.ts", () => {
 
       const sprootDB = createStubSprootDB();
       sprootDB.automations.getByIdAsync.resolves([
-        { id: 1, name: "Automation 1", operator: "and" } as SDBAutomation,
+        { id: 1, name: "Automation 1", operator: "and" } as AutomationConfiguration,
       ]);
       sprootDB.automations.conditions.sensor.getAsync.resolves([
         {
@@ -2053,7 +2093,7 @@ describe("ConditionHandlers.ts", () => {
           automationId: 1,
           sensorName: "Sensor 1",
           comparisonLookback: null,
-        } as SDBSensorCondition,
+        } as SensorConditionConfiguration,
       ]);
       sprootDB.automations.conditions.sensor.updateAsync.resolves();
       const sensorList = sinon.createStubInstance(SensorList);
@@ -2118,7 +2158,7 @@ describe("ConditionHandlers.ts", () => {
 
       const sprootDB = createStubSprootDB();
       sprootDB.automations.getByIdAsync.resolves([
-        { id: 1, name: "Automation 1", operator: "and" } as SDBAutomation,
+        { id: 1, name: "Automation 1", operator: "and" } as AutomationConfiguration,
       ]);
       sprootDB.automations.conditions.output.getAsync.resolves([
         {
@@ -2131,7 +2171,7 @@ describe("ConditionHandlers.ts", () => {
           outputName: "Output 1",
           metric: "value",
           comparisonLookback: null,
-        } as SDBOutputCondition,
+        } as OutputConditionConfiguration,
       ]);
       sprootDB.automations.conditions.output.updateAsync.resolves();
       const outputList = sinon.createStubInstance(OutputList);
@@ -2188,7 +2228,7 @@ describe("ConditionHandlers.ts", () => {
           [{}, 10],
         ] as const) {
           const sprootDB = createStubSprootDB();
-          sprootDB.automations.getByIdAsync.resolves([{ id: 1 } as SDBAutomation]);
+          sprootDB.automations.getByIdAsync.resolves([{ id: 1 } as AutomationConfiguration]);
           const saved = {
             id: 1,
             groupType: "allOf",
@@ -2197,10 +2237,10 @@ describe("ConditionHandlers.ts", () => {
             comparisonLookback: 10,
           };
           sprootDB.automations.conditions.sensor.getAsync.resolves([
-            { ...saved, sensorId: 1, readingType: "temperature" } as SDBSensorCondition,
+            { ...saved, sensorId: 1, readingType: "temperature" } as SensorConditionConfiguration,
           ]);
           sprootDB.automations.conditions.output.getAsync.resolves([
-            { ...saved, outputId: 1, metric: "value" } as SDBOutputCondition,
+            { ...saved, outputId: 1, metric: "value" } as OutputConditionConfiguration,
           ]);
           const updateConditionAsync = sinon.stub().resolves();
           const dependencies: Record<string, unknown> = {
@@ -2236,7 +2276,7 @@ describe("ConditionHandlers.ts", () => {
 
       const sprootDB = createStubSprootDB();
       sprootDB.automations.getByIdAsync.resolves([
-        { id: 1, name: "Automation 1", operator: "and" } as SDBAutomation,
+        { id: 1, name: "Automation 1", operator: "and" } as AutomationConfiguration,
       ]);
       sprootDB.automations.conditions.time.getAsync.resolves([
         {
@@ -2251,7 +2291,7 @@ describe("ConditionHandlers.ts", () => {
           automationId: 1,
           startOffsetSeconds: null,
           endOffsetSeconds: null,
-        } as SDBTimeCondition,
+        } as TimeConditionConfiguration,
       ]);
       sprootDB.automations.conditions.time.updateAsync.resolves();
       sprootDB.automations.getAllAsync.resolves([]);
@@ -2310,13 +2350,23 @@ describe("ConditionHandlers.ts", () => {
 
       const sprootDB = createStubSprootDB();
       sprootDB.automations.getByIdAsync.resolves([
-        { id: 1, name: "Automation 1", operator: "and" } as SDBAutomation,
+        { id: 1, name: "Automation 1", operator: "and" } as AutomationConfiguration,
       ]);
       sprootDB.automations.conditions.weekday.getAsync.resolves([
-        { id: 1, groupType: "allOf", weekdays: 127, automationId: 1 } as SDBWeekdayCondition,
+        {
+          id: 1,
+          groupType: "allOf",
+          weekdays: 127,
+          automationId: 1,
+        } as WeekdayConditionConfiguration,
       ]);
       sprootDB.automations.conditions.weekday.getAsync.resolves([
-        { id: 1, groupType: "allOf", weekdays: 127, automationId: 1 } as SDBWeekdayCondition,
+        {
+          id: 1,
+          groupType: "allOf",
+          weekdays: 127,
+          automationId: 1,
+        } as WeekdayConditionConfiguration,
       ]);
       sprootDB.automations.conditions.time.updateAsync.resolves();
       sprootDB.automations.getAllAsync.resolves([]);
@@ -2367,10 +2417,10 @@ describe("ConditionHandlers.ts", () => {
 
       const sprootDB = createStubSprootDB();
       sprootDB.automations.getByIdAsync.resolves([
-        { id: 1, name: "Automation 1", operator: "and" } as SDBAutomation,
+        { id: 1, name: "Automation 1", operator: "and" } as AutomationConfiguration,
       ]);
       sprootDB.automations.conditions.month.getAsync.resolves([
-        { id: 1, groupType: "allOf", months: 4095, automationId: 1 } as SDBMonthCondition,
+        { id: 1, groupType: "allOf", months: 4095, automationId: 1 } as MonthConditionConfiguration,
       ]);
       sprootDB.automations.conditions.time.updateAsync.resolves();
       sprootDB.automations.getAllAsync.resolves([]);
@@ -2421,7 +2471,7 @@ describe("ConditionHandlers.ts", () => {
 
       const sprootDB = createStubSprootDB();
       sprootDB.automations.getByIdAsync.resolves([
-        { id: 1, name: "Automation 1", operator: "and" } as SDBAutomation,
+        { id: 1, name: "Automation 1", operator: "and" } as AutomationConfiguration,
       ]);
       sprootDB.automations.conditions.dateRange.getAsync.resolves([
         {
@@ -2432,7 +2482,7 @@ describe("ConditionHandlers.ts", () => {
           endMonth: 12,
           endDate: 31,
           automationId: 1,
-        } as SDBDateRangeCondition,
+        } as DateRangeConditionConfiguration,
       ]);
       sprootDB.automations.conditions.time.updateAsync.resolves();
       sprootDB.automations.getAllAsync.resolves([]);
@@ -2486,7 +2536,7 @@ describe("ConditionHandlers.ts", () => {
       sprootDB.automations.getAllAsync.resolves([]);
       const automationService = await createAutomationServiceAsync(sprootDB);
       sprootDB.automations.getByIdAsync.resolves([
-        { id: 1, name: "Automation 1", operator: "and" } as SDBAutomation,
+        { id: 1, name: "Automation 1", operator: "and" } as AutomationConfiguration,
       ]);
       sprootDB.automations.conditions.sensor.getAsync.resolves([
         {
@@ -2499,7 +2549,7 @@ describe("ConditionHandlers.ts", () => {
           automationId: 1,
           sensorName: "Sensor 1",
           comparisonLookback: null,
-        } as SDBSensorCondition,
+        } as SensorConditionConfiguration,
       ]);
       const mockResponse = {
         locals: {
@@ -2541,7 +2591,7 @@ describe("ConditionHandlers.ts", () => {
       sprootDB.automations.getAllAsync.resolves([]);
       const automationService = await createAutomationServiceAsync(sprootDB);
       sprootDB.automations.getByIdAsync.resolves([
-        { id: 1, name: "Automation 1", operator: "and" } as SDBAutomation,
+        { id: 1, name: "Automation 1", operator: "and" } as AutomationConfiguration,
       ]);
       sprootDB.automations.conditions.output.getAsync.resolves([
         {
@@ -2554,7 +2604,7 @@ describe("ConditionHandlers.ts", () => {
           outputName: "Output 1",
           metric: "value",
           comparisonLookback: null,
-        } as SDBOutputCondition,
+        } as OutputConditionConfiguration,
       ]);
       const mockResponse = {
         locals: {
@@ -2596,7 +2646,7 @@ describe("ConditionHandlers.ts", () => {
       sprootDB.automations.getAllAsync.resolves([]);
       const automationService = await createAutomationServiceAsync(sprootDB);
       sprootDB.automations.getByIdAsync.resolves([
-        { id: 1, name: "Automation 1", operator: "and" } as SDBAutomation,
+        { id: 1, name: "Automation 1", operator: "and" } as AutomationConfiguration,
       ]);
       sprootDB.automations.conditions.time.getAsync.resolves([
         {
@@ -2611,7 +2661,7 @@ describe("ConditionHandlers.ts", () => {
           repeatDuration: null,
           phaseAnchorType: null,
           phaseAnchorValue: null,
-        } as SDBTimeCondition,
+        } as TimeConditionConfiguration,
       ]);
       const mockResponse = {
         locals: {
@@ -2651,7 +2701,7 @@ describe("ConditionHandlers.ts", () => {
       sprootDB.automations.getAllAsync.resolves([]);
       const automationService = await createAutomationServiceAsync(sprootDB);
       sprootDB.automations.getByIdAsync.resolves([
-        { id: 1, name: "Automation 1", operator: "and" } as SDBAutomation,
+        { id: 1, name: "Automation 1", operator: "and" } as AutomationConfiguration,
       ]);
       sprootDB.automations.conditions.dateRange.getAsync.resolves([
         {
@@ -2662,7 +2712,7 @@ describe("ConditionHandlers.ts", () => {
           endMonth: 12,
           endDate: 31,
           automationId: 1,
-        } as SDBDateRangeCondition,
+        } as DateRangeConditionConfiguration,
       ]);
       const mockResponse = {
         locals: {
@@ -2746,7 +2796,7 @@ describe("ConditionHandlers.ts", () => {
       sprootDB.automations.getAllAsync.resolves([]);
       const automationService = await createAutomationServiceAsync(sprootDB);
       sprootDB.automations.getByIdAsync.resolves([
-        { id: 1, name: "Automation 1", operator: "and" } as SDBAutomation,
+        { id: 1, name: "Automation 1", operator: "and" } as AutomationConfiguration,
       ]);
       sprootDB.automations.conditions.sensor.getAsync.resolves([]);
       const mockResponse = {
@@ -2845,7 +2895,7 @@ describe("ConditionHandlers.ts", () => {
       } as unknown as Response;
       const sprootDB = createStubSprootDB();
       sprootDB.automations.getByIdAsync.resolves([
-        { id: 1, name: "Automation 1", operator: "and" } as SDBAutomation,
+        { id: 1, name: "Automation 1", operator: "and" } as AutomationConfiguration,
       ]);
       sprootDB.automations.conditions.sensor.getAsync.resolves([
         {
@@ -2858,7 +2908,7 @@ describe("ConditionHandlers.ts", () => {
           automationId: 1,
           sensorName: "Sensor 1",
           comparisonLookback: null,
-        } as SDBSensorCondition,
+        } as SensorConditionConfiguration,
       ]);
       sprootDB.automations.conditions.sensor.deleteAsync.resolves();
       sprootDB.automations.getAllAsync.resolves([]);
@@ -2899,7 +2949,7 @@ describe("ConditionHandlers.ts", () => {
       } as unknown as Response;
       const sprootDB = createStubSprootDB();
       sprootDB.automations.getByIdAsync.resolves([
-        { id: 1, name: "Automation 1", operator: "and" } as SDBAutomation,
+        { id: 1, name: "Automation 1", operator: "and" } as AutomationConfiguration,
       ]);
       sprootDB.automations.conditions.output.getAsync.resolves([
         {
@@ -2912,7 +2962,7 @@ describe("ConditionHandlers.ts", () => {
           outputName: "Output 1",
           metric: "value",
           comparisonLookback: null,
-        } as SDBOutputCondition,
+        } as OutputConditionConfiguration,
       ]);
       sprootDB.automations.conditions.output.deleteAsync.resolves();
       sprootDB.automations.getAllAsync.resolves([]);
@@ -2953,7 +3003,7 @@ describe("ConditionHandlers.ts", () => {
       } as unknown as Response;
       const sprootDB = createStubSprootDB();
       sprootDB.automations.getByIdAsync.resolves([
-        { id: 1, name: "Automation 1", operator: "and" } as SDBAutomation,
+        { id: 1, name: "Automation 1", operator: "and" } as AutomationConfiguration,
       ]);
       sprootDB.automations.conditions.time.getAsync.resolves([
         {
@@ -2968,7 +3018,7 @@ describe("ConditionHandlers.ts", () => {
           repeatDuration: null,
           phaseAnchorType: null,
           phaseAnchorValue: null,
-        } as SDBTimeCondition,
+        } as TimeConditionConfiguration,
       ]);
       sprootDB.automations.conditions.time.deleteAsync.resolves();
       sprootDB.automations.getAllAsync.resolves([]);
@@ -3009,13 +3059,23 @@ describe("ConditionHandlers.ts", () => {
       } as unknown as Response;
       const sprootDB = createStubSprootDB();
       sprootDB.automations.getByIdAsync.resolves([
-        { id: 1, name: "Automation 1", operator: "and" } as SDBAutomation,
+        { id: 1, name: "Automation 1", operator: "and" } as AutomationConfiguration,
       ]);
       sprootDB.automations.conditions.weekday.getAsync.resolves([
-        { id: 1, groupType: "allOf", weekdays: 127, automationId: 1 } as SDBWeekdayCondition,
+        {
+          id: 1,
+          groupType: "allOf",
+          weekdays: 127,
+          automationId: 1,
+        } as WeekdayConditionConfiguration,
       ]);
       sprootDB.automations.conditions.weekday.getAsync.resolves([
-        { id: 1, groupType: "allOf", weekdays: 127, automationId: 1 } as SDBWeekdayCondition,
+        {
+          id: 1,
+          groupType: "allOf",
+          weekdays: 127,
+          automationId: 1,
+        } as WeekdayConditionConfiguration,
       ]);
       sprootDB.automations.conditions.weekday.deleteAsync.resolves();
       sprootDB.automations.getAllAsync.resolves([]);
@@ -3056,10 +3116,10 @@ describe("ConditionHandlers.ts", () => {
       } as unknown as Response;
       const sprootDB = createStubSprootDB();
       sprootDB.automations.getByIdAsync.resolves([
-        { id: 1, name: "Automation 1", operator: "and" } as SDBAutomation,
+        { id: 1, name: "Automation 1", operator: "and" } as AutomationConfiguration,
       ]);
       sprootDB.automations.conditions.month.getAsync.resolves([
-        { id: 1, groupType: "allOf", months: 4095, automationId: 1 } as SDBMonthCondition,
+        { id: 1, groupType: "allOf", months: 4095, automationId: 1 } as MonthConditionConfiguration,
       ]);
       sprootDB.automations.conditions.month.deleteAsync.resolves();
       sprootDB.automations.getAllAsync.resolves([]);
@@ -3100,7 +3160,7 @@ describe("ConditionHandlers.ts", () => {
       } as unknown as Response;
       const sprootDB = createStubSprootDB();
       sprootDB.automations.getByIdAsync.resolves([
-        { id: 1, name: "Automation 1", operator: "and" } as SDBAutomation,
+        { id: 1, name: "Automation 1", operator: "and" } as AutomationConfiguration,
       ]);
       sprootDB.automations.conditions.dateRange.getAsync.resolves([
         {
@@ -3111,7 +3171,7 @@ describe("ConditionHandlers.ts", () => {
           endMonth: 12,
           endDate: 31,
           automationId: 1,
-        } as SDBDateRangeCondition,
+        } as DateRangeConditionConfiguration,
       ]);
       sprootDB.automations.conditions.month.deleteAsync.resolves();
       sprootDB.automations.getAllAsync.resolves([]);
@@ -3183,7 +3243,7 @@ describe("ConditionHandlers.ts", () => {
     it("should return a 404 if the condition does not exist", async () => {
       const sprootDB = createStubSprootDB();
       sprootDB.automations.getByIdAsync.resolves([
-        { id: 1, name: "Automation 1", operator: "and" } as SDBAutomation,
+        { id: 1, name: "Automation 1", operator: "and" } as AutomationConfiguration,
       ]);
       sprootDB.automations.conditions.sensor.getAsync.resolves([]);
       const mockResponse = {
@@ -3261,7 +3321,6 @@ const createMockSprootDB = (): MockSprootDB => {
     sensors: {
       getAllAsync: stub(),
       getByIdAsync: stub(),
-      getDS18B20AddressesAsync: stub(),
       addAsync: stub(),
       updateAsync: stub(),
       updateSensorCalibrationAsync: stub(),

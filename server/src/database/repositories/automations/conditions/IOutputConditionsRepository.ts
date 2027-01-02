@@ -1,4 +1,4 @@
-import { SDBOutputCondition } from "@sproot/common/database/SDBOutputCondition";
+import { OutputConditionConfiguration } from "../../../../automation/conditions/OutputConditionConfiguration";
 import {
   ConditionGroupType,
   ConditionOperator,
@@ -7,7 +7,7 @@ import {
 import { IOutputCondition } from "@sproot/common/automation/IOutputCondition";
 import { IBaseConditionsRepository } from "./IBaseConditionsRepository";
 
-export interface IOutputConditionsRepository extends IBaseConditionsRepository<SDBOutputCondition> {
+export interface IOutputConditionsRepository extends IBaseConditionsRepository<OutputConditionConfiguration> {
   addAsync(
     automationId: number,
     type: ConditionGroupType,

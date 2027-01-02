@@ -1,22 +1,21 @@
-import { SDBSensor } from "@sproot/common/database/SDBSensor";
-import { SDBReading } from "@sproot/common/database/SDBReading";
-import { ISensorBase } from "@sproot/common/sensors/ISensorBase";
+import { SensorConfiguration } from "../../../sensors/SensorConfiguration";
+import { Reading } from "../../../sensors/Reading";
+import { ISensorBase } from "../../../sensors/base/ISensorBase";
 import { SensorDataQueryRequest, SensorDataQueryResponse } from "@sproot/common/api/v2/QueryTypes";
 
 export interface ISensorsRepository {
-  getAllAsync(): Promise<SDBSensor[]>;
-  getByIdAsync(id: number): Promise<SDBSensor[]>;
-  getDS18B20AddressesAsync(): Promise<SDBSensor[]>;
+  getAllAsync(): Promise<SensorConfiguration[]>;
+  getByIdAsync(id: number): Promise<SensorConfiguration[]>;
   /**
    * Throws `DeviceZoneNotFoundError` when the device zone does not exist, and `SubcontrollerNotFoundError` when the
    * subcontroller does not.
    */
-  addAsync(sensor: Omit<SDBSensor, "id">): Promise<number>;
+  addAsync(sensor: Omit<SensorConfiguration, "id">): Promise<number>;
   /**
    * Throws `DeviceZoneNotFoundError` when the device zone does not exist, and `SubcontrollerNotFoundError` when the
    * subcontroller does not.
    */
-  updateAsync(sensor: SDBSensor): Promise<void>;
+  updateAsync(sensor: SensorConfiguration): Promise<void>;
   updateSensorCalibrationAsync(
     sensorId: number,
     lowCalibrationPoint: number,
@@ -28,12 +27,12 @@ export interface ISensorsRepository {
     sensor: ISensorBase | { id: number },
     since: Date,
     minutes: number,
-  ): Promise<SDBReading[]>;
+  ): Promise<Reading[]>;
   getBucketedSensorReadingsAsync(
     sensor: ISensorBase | { id: number },
     since: Date,
     minutes: number,
     bucketMinutes: number,
-  ): Promise<SDBReading[]>;
+  ): Promise<Reading[]>;
   getDataAsync(request: SensorDataQueryRequest): Promise<SensorDataQueryResponse>;
 }

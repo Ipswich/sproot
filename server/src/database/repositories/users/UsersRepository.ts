@@ -5,7 +5,7 @@ import {
   type UserChanges,
 } from "./IUsersRepository";
 import { IUser } from "@sproot/common/authentication/IUser";
-import { SDBUser } from "@sproot/common/database/SDBUser";
+import { UserWithHash } from "../../../authentication/UserWithHash";
 import { Knex } from "knex";
 import { BaseKnexRepository } from "../utils/BaseKnexRepository";
 
@@ -17,27 +17,27 @@ export class UsersRepository extends BaseKnexRepository implements IUsersReposit
   }
 
   async getAllAsync(): Promise<IUser[]> {
-    return this.connection("users")
+    return this.table("users")
       .select("id", "username", "email", "role")
       .orderByRaw("lower(username)");
   }
 
-  async getByIdAsync(id: number): Promise<SDBUser | null> {
-    const user = await this.connection<SDBUser>("users")
+  async getByIdAsync(id: number): Promise<UserWithHash | null> {
+    const user = await this.table("users")
       .where("id", id)
       .first("id", "username", "hash", "email", "role");
     return user ?? null;
   }
 
-  async getByUsernameAsync(username: string): Promise<SDBUser | null> {
-    const user = await this.connection<SDBUser>("users")
+  async getByUsernameAsync(username: string): Promise<UserWithHash | null> {
+    const user = await this.table("users")
       .whereRaw("lower(username) = lower(?)", [username])
       .first("id", "username", "hash", "email", "role");
     return user ?? null;
   }
 
   async countAsync(): Promise<number> {
-    const result = await this.connection("users").count<{ count: string }[]>("* as count");
+    const result = await this.table("users").count<{ count: string }[]>("* as count");
     return Number(result[0]!.count);
   }
 
@@ -55,21 +55,21 @@ export class UsersRepository extends BaseKnexRepository implements IUsersReposit
       return;
     }
     try {
-      await this.connection("users").where("id", id).update(changes);
+      await this.table("users").where("id", id).update(changes);
     } catch (error) {
       throw toUsernameTakenError(error, changes.username);
     }
   }
 
   async deleteAsync(id: number): Promise<void> {
-    await this.connection("users").where("id", id).delete();
+    await this.table("users").where("id", id).delete();
   }
 
   async lockAdminIdsAsync(): Promise<number[]> {
-    const rows = await this.connection("users")
+    const rows = await this.table("users")
       .where("role", "admin")
       .orderBy("id")
-      .select<{ id: number }[]>("id")
+      .select("id")
       .forUpdate();
     return rows.map((row) => row.id);
   }

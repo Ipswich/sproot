@@ -3,8 +3,8 @@ import { DS18B20 } from "../DS18B20";
 import { ESP32_DS18B20 } from "../ESP32_DS18B20";
 import { ESP32_ADS1115 } from "../ESP32_ADS1115";
 import { ESP32_CapacitiveMoistureSensor } from "../ESP32_CapacitiveMoistureSensor";
-import { ISensorBase } from "@sproot/common/sensors/ISensorBase";
-import { SDBSensor } from "@sproot/common/database/SDBSensor";
+import { ISensorBase } from "../base/ISensorBase";
+import { SensorConfiguration } from "../SensorConfiguration";
 import { ISensorsRepository } from "../../database/repositories/sensors/ISensorsRepository";
 import { ISubcontrollersRepository } from "../../database/repositories/subcontrollers/ISubcontrollersRepository";
 import { SensorBase, sensorLogFields } from "../base/SensorBase";
@@ -13,7 +13,7 @@ import winston from "winston";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import { Models } from "@sproot/common/sensors/Models";
 import { ESP32ConnectionRegistry } from "../../esp32/ESP32ConnectionRegistry";
-import { SDBSubcontroller } from "@sproot/common/database/SDBSubcontroller";
+import { Subcontroller } from "../../subcontrollers/Subcontroller";
 import { IEventBus } from "../../eventbus/IEventBus";
 import { Events } from "../../eventbus/events/Events";
 import { SensorModifiedEvent } from "../../eventbus/events/sensors/SensorModifiedEvent";
@@ -178,7 +178,7 @@ class SensorList {
   }
 
   /** Removes the sensors that were deleted, and those that need a new instance. */
-  async #removeOutdatedSensorsAsync(savedSensors: SDBSensor[]): Promise<void> {
+  async #removeOutdatedSensorsAsync(savedSensors: SensorConfiguration[]): Promise<void> {
     for (const sensor of Object.values(this.#sensors)) {
       const saved = savedSensors.find((row) => row.id === sensor.id);
       if (saved && !this.#needsReplacement(sensor, saved)) {
@@ -202,7 +202,10 @@ class SensorList {
   }
 
   /** Skips a sensor that still needs replacement, which is one that could not be disposed of. */
-  #updateCurrentSensors(savedSensors: SDBSensor[], subcontrollers: SDBSubcontroller[]): void {
+  #updateCurrentSensors(
+    savedSensors: SensorConfiguration[],
+    subcontrollers: Subcontroller[],
+  ): void {
     for (const saved of savedSensors) {
       const sensor = this.#sensors[saved.id];
       if (sensor && !this.#needsReplacement(sensor, saved)) {
@@ -212,8 +215,8 @@ class SensorList {
   }
 
   async #createMissingSensorsAsync(
-    savedSensors: SDBSensor[],
-    subcontrollers: SDBSubcontroller[],
+    savedSensors: SensorConfiguration[],
+    subcontrollers: Subcontroller[],
   ): Promise<void> {
     const missing = savedSensors.filter((saved) => !this.#sensors[saved.id]);
     await Promise.all(
@@ -233,7 +236,7 @@ class SensorList {
   }
 
   /** An instance reads one device, so a change to what identifies the device needs a new instance. */
-  #needsReplacement(sensor: SensorBase, saved: SDBSensor): boolean {
+  #needsReplacement(sensor: SensorBase, saved: SensorConfiguration): boolean {
     return (
       sensor.model !== saved.model ||
       sensor.address != saved.address ||
@@ -242,7 +245,11 @@ class SensorList {
     );
   }
 
-  #applyChanges(sensor: SensorBase, saved: SDBSensor, subcontrollers: SDBSubcontroller[]): void {
+  #applyChanges(
+    sensor: SensorBase,
+    saved: SensorConfiguration,
+    subcontrollers: Subcontroller[],
+  ): void {
     const changeList: string[] = [];
 
     if (
@@ -343,7 +350,7 @@ class SensorList {
     }
   }
 
-  async addSensorAsync(sensor: Omit<SDBSensor, "id">): Promise<number> {
+  async addSensorAsync(sensor: Omit<SensorConfiguration, "id">): Promise<number> {
     const newSensorId = await this.#sensorsRepository.addAsync(sensor);
     await this.#eventBus.publishAsync(new SensorModifiedEvent({}));
     return newSensorId;
@@ -353,7 +360,7 @@ class SensorList {
    * Changed calibration points are applied here and not by the update that follows, since a sensor also recalibrates
    * itself and the rows an update has read can be older than that.
    */
-  async updateSensorAsync(sensor: SDBSensor): Promise<void> {
+  async updateSensorAsync(sensor: SensorConfiguration): Promise<void> {
     const { lowCalibrationPoint, highCalibrationPoint } = sensor;
     const current = this.#sensors[sensor.id];
     const calibrationChanged =

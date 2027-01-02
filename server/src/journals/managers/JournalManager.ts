@@ -1,5 +1,5 @@
-import { SDBJournal } from "@sproot/common/database/SDBJournal";
-import { SDBJournalTag } from "@sproot/common/database/SDBJournalTag";
+import { Journal } from "../Journal";
+import { JournalTag } from "../JournalTag";
 import { IJournalRepository } from "../../database/repositories/journals/IJournalRepository";
 
 export default class JournalManager {
@@ -18,7 +18,7 @@ export default class JournalManager {
     return this.#journalsRepository.addAsync(name, description, icon, color, startDate);
   }
 
-  async updateJournalAsync(journal: SDBJournal): Promise<void> {
+  async updateJournalAsync(journal: Journal): Promise<void> {
     return this.#journalsRepository.updateAsync(journal);
   }
 
@@ -36,8 +36,8 @@ export default class JournalManager {
 
   async getJournalsAsync(
     journalId?: number,
-  ): Promise<Array<{ journal: SDBJournal; tags: SDBJournalTag[] }>> {
-    let journals: SDBJournal[];
+  ): Promise<Array<{ journal: Journal; tags: JournalTag[] }>> {
+    let journals: Journal[];
     if (journalId != null) {
       journals = await this.#journalsRepository.getByIdAsync(journalId);
     } else {
@@ -53,8 +53,8 @@ export default class JournalManager {
       this.#journalsRepository.tags.getLookupsAsync(),
     ]);
 
-    const tagById = new Map<number, SDBJournalTag>(
-      (allJournalTags as SDBJournalTag[]).map((t) => [t.id, t]),
+    const tagById = new Map<number, JournalTag>(
+      (allJournalTags as JournalTag[]).map((t) => [t.id, t]),
     );
     const lookupsByJournalId = new Map<number, { journalId: number; tagId: number }[]>();
     for (const l of journalTagLookups as { journalId: number; tagId: number }[]) {
@@ -63,11 +63,11 @@ export default class JournalManager {
       lookupsByJournalId.set(l.journalId, arr);
     }
 
-    const results: Array<{ journal: SDBJournal; tags: SDBJournalTag[] }> = [];
-    for (const j of journals as SDBJournal[]) {
-      const tags: SDBJournalTag[] = (lookupsByJournalId.get(j.id) ?? [])
+    const results: Array<{ journal: Journal; tags: JournalTag[] }> = [];
+    for (const j of journals as Journal[]) {
+      const tags: JournalTag[] = (lookupsByJournalId.get(j.id) ?? [])
         .map((l) => tagById.get(l.tagId))
-        .filter(Boolean) as SDBJournalTag[];
+        .filter(Boolean) as JournalTag[];
       results.push({ journal: j, tags });
     }
 

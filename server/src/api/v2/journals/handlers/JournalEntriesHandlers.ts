@@ -3,14 +3,14 @@ import { ErrorResponse, SuccessResponse } from "@sproot/common/api/v2/Responses"
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
 import { JournalService } from "../../../../journals/JournalService";
 import {
-  JournalEntry,
+  JournalEntry as JournalEntryResponse,
   JournalEntryCreate,
   JournalEntryUpdate,
   JournalEntryWithTags,
   JournalTagAssignment,
 } from "@sproot/common/api/v2/Schemas";
-import { SDBJournalEntry } from "@sproot/common/database/SDBJournalEntry";
-import { SDBJournalEntryTag } from "@sproot/common/database/SDBJournalEntryTag";
+import { JournalEntry } from "../../../../journals/JournalEntry";
+import { JournalEntryTag } from "../../../../journals/JournalEntryTag";
 import { toJournalEntryResponse, toJournalEntryWithTagsResponse } from "../toJournalEntryResponse";
 
 /** Request validation has converted the value to a boolean and filled in the default. */
@@ -31,7 +31,7 @@ export async function getByJournalIdAsync(
   const withContent = readWithContent(req);
 
   try {
-    let results: { entry: SDBJournalEntry; tags: SDBJournalEntryTag[] }[] = [];
+    let results: { entry: JournalEntry; tags: JournalEntryTag[] }[] = [];
     const doesJournalExist = await journalService.journalManager.getJournalsAsync(journalId);
     if (!doesJournalExist || doesJournalExist.length === 0) {
       response = {
@@ -81,7 +81,7 @@ export async function getByEntryIdAsync(
   const withContent = readWithContent(req);
 
   try {
-    let results: { entry: SDBJournalEntry; tags: SDBJournalEntryTag[] }[] = [];
+    let results: { entry: JournalEntry; tags: JournalEntryTag[] }[] = [];
     results = await journalService.entryManager.getAsync(undefined, entryId, withContent);
     if (results.length == 0) {
       response = {
@@ -119,8 +119,8 @@ export async function getByEntryIdAsync(
 export async function addAsync(
   req: Request,
   res: Response,
-): Promise<SuccessResponse<JournalEntry> | ErrorResponse> {
-  let response: SuccessResponse<JournalEntry> | ErrorResponse;
+): Promise<SuccessResponse<JournalEntryResponse> | ErrorResponse> {
+  let response: SuccessResponse<JournalEntryResponse> | ErrorResponse;
   const journalService = req.app.get(DI_KEYS.JournalService) as JournalService;
   const journalId = Number(req.params["journalId"]);
   const { content, title }: JournalEntryCreate = req.body;
@@ -180,8 +180,8 @@ export async function addAsync(
 export async function updateAsync(
   req: Request,
   res: Response,
-): Promise<SuccessResponse<JournalEntry> | ErrorResponse> {
-  let response: SuccessResponse<JournalEntry> | ErrorResponse;
+): Promise<SuccessResponse<JournalEntryResponse> | ErrorResponse> {
+  let response: SuccessResponse<JournalEntryResponse> | ErrorResponse;
   const journalService = req.app.get(DI_KEYS.JournalService) as JournalService;
 
   const entryId = Number(req.params["entryId"]);

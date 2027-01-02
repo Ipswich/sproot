@@ -1,7 +1,7 @@
-import { IConditionEvaluations } from "../automation/IAutomationEventPayload";
-import { NotificationEpisodeEndReason } from "../notifications/NotificationEpisode";
+import { IConditionEvaluations } from "@sproot/common/automation/IAutomationEventPayload";
+import { NotificationEpisodeEndReason } from "@sproot/common/notifications/NotificationEpisode";
 
-type SDBNotificationEpisode = {
+export type NotificationEpisode = {
   id: number;
   notificationActionId: number;
   /** When the conditions first held, before the action's trigger delay. */
@@ -18,5 +18,3 @@ type SDBNotificationEpisode = {
   /** When the episode's inputs became stale or missing, or null while they are current. */
   unknownSince: Date | null;
 };
-
-export type { SDBNotificationEpisode };

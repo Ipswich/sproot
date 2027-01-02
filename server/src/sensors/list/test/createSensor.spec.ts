@@ -1,8 +1,8 @@
 import { assert } from "chai";
 import * as sinon from "sinon";
 import winston from "winston";
-import { SDBSensor } from "@sproot/common/database/SDBSensor";
-import { SDBSubcontroller } from "@sproot/common/database/SDBSubcontroller";
+import { SensorConfiguration } from "../../SensorConfiguration";
+import { Subcontroller } from "../../../subcontrollers/Subcontroller";
 import { Models } from "@sproot/common/sensors/Models";
 import type { ISensorsRepository } from "../../../database/repositories/sensors/ISensorsRepository";
 import { ESP32ConnectionRegistry } from "../../../esp32/ESP32ConnectionRegistry";
@@ -17,8 +17,8 @@ import { ESP32_DS18B20 } from "../../ESP32_DS18B20";
 import { createSensorAsync, SensorDependencies } from "../createSensor";
 
 describe("createSensorAsync", function () {
-  const subcontroller = { id: 7, name: "shed", hostName: "shed.local" } as SDBSubcontroller;
-  const sensor: SDBSensor = {
+  const subcontroller = { id: 7, name: "shed", hostName: "shed.local" } as Subcontroller;
+  const sensor: SensorConfiguration = {
     id: 1,
     name: "probe",
     model: Models.BME280,
@@ -42,7 +42,7 @@ describe("createSensorAsync", function () {
     };
   }
 
-  async function getErrorAsync(row: SDBSensor): Promise<string> {
+  async function getErrorAsync(row: SensorConfiguration): Promise<string> {
     try {
       await createSensorAsync(row, [subcontroller], createDependencies());
     } catch (error) {
@@ -90,7 +90,7 @@ describe("createSensorAsync", function () {
   ] as const) {
     it(`requires an address for the model ${model}`, async function () {
       assert.equal(
-        await getErrorAsync({ ...sensor, model, address: null }),
+        await getErrorAsync({ ...sensor, model, address: "" }),
         `${name} address cannot be null`,
       );
     });
@@ -129,7 +129,7 @@ describe("createSensorAsync", function () {
   }
 
   it("rejects an unknown model", async function () {
-    const model = "constructor" as SDBSensor["model"];
+    const model = "constructor" as SensorConfiguration["model"];
     assert.equal(
       await getErrorAsync({ ...sensor, model }),
       "Unrecognized sensor model constructor",

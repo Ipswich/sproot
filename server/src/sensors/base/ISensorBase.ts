@@ -1,12 +1,12 @@
-import { Models } from "./Models";
-import { ReadingType } from "./ReadingType";
+import { Models } from "@sproot/common/sensors/Models";
+import { ReadingType } from "@sproot/common/sensors/ReadingType";
 
 interface ISensorBase {
   id: number;
   name: string;
   model: keyof typeof Models;
   subcontrollerId: number | null;
-  address: string | null;
+  address: string;
   color: string;
   pin: string | null;
   deviceZoneId: number | null;

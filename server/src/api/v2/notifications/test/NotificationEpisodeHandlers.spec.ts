@@ -2,11 +2,11 @@ import { assert } from "chai";
 import sinon from "sinon";
 import { Request, Response } from "express";
 import { ErrorResponse, SuccessResponse } from "@sproot/common/api/v2/Responses";
-import { SDBNotificationEpisode } from "@sproot/common/database/SDBNotificationEpisode";
+import { NotificationEpisode } from "../../../../notifications/NotificationEpisode";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
 import { getAsync } from "../handlers/NotificationEpisodeHandlers";
 
-const episode: SDBNotificationEpisode = {
+const episode: NotificationEpisode = {
   id: 3,
   notificationActionId: 2,
   triggeredAt: new Date("2026-12-19T23:32:00Z"),

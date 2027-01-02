@@ -10,7 +10,7 @@ import { CameraManager } from "../CameraManager";
 import ImageCapture from "../ImageCapture";
 import { createCameraRequestHeaders } from "../CameraRequestHeaders";
 import CameraFileCleanup from "../CameraFileCleanup";
-import { SDBCameraSettings } from "@sproot/common/database/SDBCameraSettings";
+import { CameraConfiguration } from "../CameraConfiguration";
 import { ICameraRepository } from "../../database/repositories/camera/ICameraRepository";
 import { MemoryEventBus } from "../../eventbus/MemoryEventBus";
 import { TimeExpressionResolver } from "../../automation/conditions/TimeExpressionResolver";
@@ -26,7 +26,7 @@ describe("CameraManager", () => {
   let setAsideFiles: sinon.SinonStub;
   let cleanUpFiles: sinon.SinonStub;
 
-  const cameraSettings: SDBCameraSettings = {
+  const cameraSettings: CameraConfiguration = {
     id: 1,
     enabled: true,
     name: "Pi Camera",
@@ -43,7 +43,7 @@ describe("CameraManager", () => {
   };
 
   const createManager = async (
-    settings: SDBCameraSettings[] = [],
+    settings: CameraConfiguration[] = [],
     overrides?: Partial<ICameraRepository>,
   ) => {
     const cameraRepository: ICameraRepository = {

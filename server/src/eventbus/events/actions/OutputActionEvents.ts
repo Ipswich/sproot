@@ -1,4 +1,4 @@
-import { SDBOutputAction } from "@sproot/common/database/SDBOutputAction";
+import { OutputActionConfiguration } from "../../../automation/outputs/OutputActionConfiguration";
 import { SprootEvent } from "../../IEventBus";
 import { Events } from "../Events";
 
@@ -27,7 +27,7 @@ export class OutputActionDeletedEvent implements SprootEvent<
 }
 
 export type OutputActionAddedPayload = {
-  action: SDBOutputAction;
+  action: OutputActionConfiguration;
   previousOutputId?: number;
 };
 

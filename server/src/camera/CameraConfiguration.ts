@@ -1,4 +1,4 @@
-type SDBCameraSettings = {
+export type CameraConfiguration = {
   id: number;
   enabled: boolean;
   name: string;
@@ -15,5 +15,3 @@ type SDBCameraSettings = {
   timelapseEndTime: string | null;
   timelapseEndOffsetSeconds?: number | null;
 };
-
-export type { SDBCameraSettings };

@@ -1,13 +1,13 @@
 import type { IOutputsRepository } from "../../database/repositories/outputs/IOutputsRepository";
 import type { IOutputActionsRepository } from "../../database/repositories/automations/actions/IOutputActionsRepository";
 import type { ISubcontrollersRepository } from "../../database/repositories/subcontrollers/ISubcontrollersRepository";
-import { ControlMode, IOutputBase } from "@sproot/common/outputs/IOutputBase";
+import { ControlMode, IOutputBase } from "./IOutputBase";
 
 import winston from "winston";
-import { SDBOutputState } from "@sproot/common/database/SDBOutputState";
+import { OutputModeState } from "../OutputModeState";
 import { AvailableDevice } from "@sproot/common/outputs/AvailableDevice";
 import { OutputBase } from "./OutputBase";
-import { SDBOutput } from "@sproot/common/database/SDBOutput";
+import { OutputConfiguration } from "../OutputConfiguration";
 import { IEventBus } from "../../eventbus/IEventBus";
 
 export abstract class MultiOutputBase<TBoard = unknown> implements AsyncDisposable {
@@ -46,7 +46,7 @@ export abstract class MultiOutputBase<TBoard = unknown> implements AsyncDisposab
     this.logger = logger;
   }
 
-  abstract createOutputAsync(output: SDBOutput): Promise<OutputBase | undefined>;
+  abstract createOutputAsync(output: OutputConfiguration): Promise<OutputBase | undefined>;
   abstract getAvailableDevices(
     address?: string,
     filterUsed?: boolean,
@@ -72,7 +72,7 @@ export abstract class MultiOutputBase<TBoard = unknown> implements AsyncDisposab
     await this.outputs[outputId]?.executeStateAsync();
   }
 
-  setAndExecuteStateAsync = async (outputId: string, newState: SDBOutputState) =>
+  setAndExecuteStateAsync = async (outputId: string, newState: OutputModeState) =>
     this.outputs[outputId]?.setAndExecuteStateAsync(newState);
 
   async disposeOutputAsync(output: OutputBase): Promise<void> {

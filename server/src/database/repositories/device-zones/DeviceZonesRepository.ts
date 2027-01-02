@@ -1,4 +1,4 @@
-import { SDBDeviceZone } from "@sproot/common/database/SDBDeviceZone";
+import { DeviceZone } from "../../../device-zones/DeviceZone";
 import type { IDeviceZonesRepository } from "./IDeviceZonesRepository";
 import { Knex } from "knex";
 import { BaseKnexRepository } from "../utils/BaseKnexRepository";
@@ -8,21 +8,19 @@ export class DeviceZonesRepository extends BaseKnexRepository implements IDevice
     super(connection);
   }
 
-  async getAllAsync(): Promise<SDBDeviceZone[]> {
-    return this.connection("device_zones").select("*");
+  async getAllAsync(): Promise<DeviceZone[]> {
+    return this.table("device_zones").select("*");
   }
 
   async addAsync(name: string): Promise<number> {
     return this.insertAndGetIdAsync("device_zones", { name });
   }
 
-  async updateAsync(deviceZone: SDBDeviceZone): Promise<void> {
-    return this.connection("device_zones")
-      .where("id", deviceZone.id)
-      .update({ name: deviceZone.name });
+  async updateAsync(deviceZone: DeviceZone): Promise<void> {
+    return this.table("device_zones").where("id", deviceZone.id).update({ name: deviceZone.name });
   }
 
   async deleteAsync(id: number): Promise<number> {
-    return this.connection("device_zones").where("id", id).delete();
+    return this.table("device_zones").where("id", id).delete();
   }
 }

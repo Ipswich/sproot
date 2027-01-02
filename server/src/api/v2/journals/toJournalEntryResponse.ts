@@ -1,10 +1,13 @@
-import { JournalEntry, JournalEntryWithTags } from "@sproot/common/api/v2/Schemas";
-import { SDBJournalEntry } from "@sproot/common/database/SDBJournalEntry";
-import { SDBJournalEntryTag } from "@sproot/common/database/SDBJournalEntryTag";
+import {
+  JournalEntry as JournalEntryResponse,
+  JournalEntryWithTags,
+} from "@sproot/common/api/v2/Schemas";
+import { JournalEntry } from "../../../journals/JournalEntry";
+import { JournalEntryTag } from "../../../journals/JournalEntryTag";
 import { toJournalTagResponse } from "../tags/toJournalTagResponse";
 
 /** Leaves out `content` when the entry was read without it. */
-export function toJournalEntryResponse(entry: SDBJournalEntry): JournalEntry {
+export function toJournalEntryResponse(entry: JournalEntry): JournalEntryResponse {
   return {
     id: entry.id,
     journalId: entry.journalId,
@@ -19,8 +22,8 @@ export function toJournalEntryWithTagsResponse({
   entry,
   tags,
 }: {
-  entry: SDBJournalEntry;
-  tags: SDBJournalEntryTag[];
+  entry: JournalEntry;
+  tags: JournalEntryTag[];
 }): JournalEntryWithTags {
   return { entry: toJournalEntryResponse(entry), tags: tags.map(toJournalTagResponse) };
 }

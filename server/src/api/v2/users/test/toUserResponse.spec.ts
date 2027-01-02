@@ -1,9 +1,9 @@
 import { assert } from "chai";
-import { SDBUser } from "@sproot/common/database/SDBUser";
+import { UserWithHash } from "../../../../authentication/UserWithHash";
 import { toUserResponse } from "../toUserResponse";
 
 describe("toUserResponse", () => {
-  const row: SDBUser = {
+  const row: UserWithHash = {
     id: 1,
     username: "robin",
     hash: "$2b$10$hash",

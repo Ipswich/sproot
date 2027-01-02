@@ -15,7 +15,7 @@ import { AutomationService } from "../../../../automation/AutomationService";
 import { NotificationActionManager } from "../../../../automation/notifications/NotificationActionManager";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
 import { badRequest, notFound, serviceUnavailable, success } from "../../ResponseHelpers";
-import type { NotificationActionSettings } from "../../../../database/repositories/automations/actions/INotificationActionsRepository";
+import type { NotificationActionConfiguration } from "../../../../database/repositories/automations/actions/INotificationActionsRepository";
 import type { NotificationMessageRenderer } from "../../../../automation/notifications/NotificationMessageRenderer";
 import type { NotificationEpisodeTracker } from "../../../../automation/notifications/NotificationEpisodeTracker";
 import { buildPlaceholderCatalog } from "../../../../automation/notifications/PlaceholderCatalog";
@@ -37,17 +37,17 @@ const SETTING_KEYS = [
   "cooldownSeconds",
   "renotifySeconds",
   "destinationIds",
-] as const satisfies (keyof NotificationActionSettings)[];
+] as const satisfies (keyof NotificationActionConfiguration)[];
 
-/** The settings that `body` has, without its other fields. Each destination is kept once. */
-function settingsOf(body: NotificationActionUpdate): Partial<NotificationActionSettings> {
-  const settings: Partial<NotificationActionSettings> = Object.fromEntries(
+/** The configuration that `body` has, without its other fields. Each destination is kept once. */
+function configurationOf(body: NotificationActionUpdate): Partial<NotificationActionConfiguration> {
+  const configuration: Partial<NotificationActionConfiguration> = Object.fromEntries(
     SETTING_KEYS.filter((key) => body[key] !== undefined).map((key) => [key, body[key]]),
   );
-  if (settings.destinationIds !== undefined) {
-    settings.destinationIds = [...new Set(settings.destinationIds)].sort((a, b) => a - b);
+  if (configuration.destinationIds !== undefined) {
+    configuration.destinationIds = [...new Set(configuration.destinationIds)].sort((a, b) => a - b);
   }
-  return settings;
+  return configuration;
 }
 
 /** What is wrong with templates that have no text. The API spec allows one of only spaces. */
@@ -198,7 +198,7 @@ export async function addAsync(
   if (errors.length > 0) {
     return badRequest(request, response, errors);
   }
-  const settings = settingsOf(body);
+  const configuration = configurationOf(body);
 
   try {
     if ((await sprootDB.automations.getByIdAsync(automationId)).length == 0) {
@@ -216,14 +216,14 @@ export async function addAsync(
 
     const unknownDestinations = await findUnknownDestinationsAsync(
       sprootDB,
-      settings.destinationIds,
+      configuration.destinationIds,
     );
     if (unknownDestinations != null) {
       return badRequest(request, response, [unknownDestinations]);
     }
 
     const notificationActionId = await automationService.addNotificationActionAsync(automationId, {
-      ...settings,
+      ...configuration,
       subject,
       content,
     });
@@ -268,17 +268,19 @@ export async function updateAsync(
   if (errors.length > 0) {
     return badRequest(request, response, errors);
   }
-  const settings = settingsOf(body);
+  const configuration = configurationOf(body);
 
   try {
     const unknownDestinations = await findUnknownDestinationsAsync(
       sprootDB,
-      settings.destinationIds,
+      configuration.destinationIds,
     );
     if (unknownDestinations != null) {
       return badRequest(request, response, [unknownDestinations]);
     }
-    if (!(await automationService.updateNotificationActionAsync(notificationActionId, settings))) {
+    if (
+      !(await automationService.updateNotificationActionAsync(notificationActionId, configuration))
+    ) {
       return notFound(
         request,
         response,

@@ -3,7 +3,7 @@ import winston from "winston";
 
 import { assert } from "chai";
 import * as sinon from "sinon";
-import { SDBReading } from "@sproot/common/database/SDBReading";
+import { Reading } from "../../Reading";
 import { SensorCache } from "../SensorCache";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import { DeviceDataQueryRow } from "@sproot/common/api/v2/QueryTypes";
@@ -11,7 +11,6 @@ import { DeviceDataQueryRow } from "@sproot/common/api/v2/QueryTypes";
 const mockSensorsRepo: ISensorsRepository = {
   getAllAsync: async () => [],
   getByIdAsync: async () => [],
-  getDS18B20AddressesAsync: async () => [],
   addAsync: async () => 1,
   updateAsync: async () => {},
   updateSensorCalibrationAsync: async () => {},
@@ -52,25 +51,25 @@ describe("SensorCache.ts tests", function () {
           units: "°C",
           metric: ReadingType.temperature,
           logTime: new Date("2024-03-03T03:29:01Z"),
-        } as SDBReading,
+        } as Reading,
         {
           data: 100,
           units: "%rH",
           metric: ReadingType.humidity,
           logTime: new Date("2024-03-03T03:29:01Z"),
-        } as SDBReading,
+        } as Reading,
         {
           data: 101,
           units: "°C",
           metric: ReadingType.temperature,
           logTime: new Date("2024-03-03T03:29:01Z"),
-        } as SDBReading,
+        } as Reading,
         {
           data: 101,
           units: "%rH",
           metric: ReadingType.humidity,
           logTime: new Date("2024-03-03T03:29:01Z"),
-        } as SDBReading,
+        } as Reading,
       ]);
       const sensorCache = new SensorCache(2, mockSensorsRepo, logger);
       await sensorCache.loadFromDatabaseAsync(1, 9000);
@@ -100,7 +99,7 @@ describe("SensorCache.ts tests", function () {
         units: "°C",
         metric: ReadingType.temperature,
         logTime: new Date("2024-03-03T03:29:01Z"),
-      } as SDBReading;
+      } as Reading;
 
       assert.isEmpty(sensorCache.get(ReadingType.temperature));
       const now = new Date("2024-03-03T03:31:01Z");
@@ -119,13 +118,13 @@ describe("SensorCache.ts tests", function () {
         units: "°C",
         metric: ReadingType.temperature,
         logTime: new Date("2024-03-03T03:29:01Z"),
-      } as SDBReading;
+      } as Reading;
       const humidityData = {
         data: 50,
         units: "%rH",
         metric: ReadingType.humidity,
         logTime: new Date("2024-03-03T03:29:01Z"),
-      } as SDBReading;
+      } as Reading;
       outputCache.addData(temperatureData);
       outputCache.addData(temperatureData);
       outputCache.addData(temperatureData);
@@ -147,13 +146,13 @@ describe("SensorCache.ts tests", function () {
         units: "°C",
         metric: ReadingType.temperature,
         logTime: new Date("2024-03-03T03:29:01Z"),
-      } as SDBReading;
+      } as Reading;
       const humidityData = {
         data: 50,
         units: "%rH",
         metric: ReadingType.humidity,
         logTime: new Date("2024-03-03T03:29:01Z"),
-      } as SDBReading;
+      } as Reading;
 
       outputCache.addData(temperatureData);
       outputCache.addData(humidityData);

@@ -1,5 +1,5 @@
-import { SDBOutputCondition } from "@sproot/common/database/SDBOutputCondition";
-import { SDBSensorCondition } from "@sproot/common/database/SDBSensorCondition";
+import { OutputConditionConfiguration } from "../conditions/OutputConditionConfiguration";
+import { SensorConditionConfiguration } from "../conditions/SensorConditionConfiguration";
 import { INotificationPlaceholder } from "@sproot/common/notifications/NotificationPlaceholder";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import type { TemperatureUnit } from "../../database/settings/SettingsSchema";
@@ -13,8 +13,8 @@ import {
 export interface PlaceholderCatalogInput {
   sensors: { id: number; name: string; readingTypes: ReadingType[] }[];
   outputs: { id: number; name: string; isPwm: boolean; hasMeter: boolean }[];
-  sensorConditions: SDBSensorCondition[];
-  outputConditions: SDBOutputCondition[];
+  sensorConditions: SensorConditionConfiguration[];
+  outputConditions: OutputConditionConfiguration[];
   temperatureUnit: TemperatureUnit;
 }
 
@@ -160,7 +160,7 @@ export function buildPlaceholderCatalog(
 }
 
 function describeOutputCondition(
-  { metric, operator, comparisonValue }: SDBOutputCondition,
+  { metric, operator, comparisonValue }: OutputConditionConfiguration,
   isOnOff: boolean,
 ): string {
   if (metric === "watts") {

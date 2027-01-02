@@ -1,10 +1,10 @@
 import { assert } from "chai";
-import { SDBSubcontroller } from "@sproot/common/database/SDBSubcontroller";
+import { Subcontroller } from "../../../../subcontrollers/Subcontroller";
 import { toSubcontrollerResponse } from "../toSubcontrollerResponse";
 
 describe("toSubcontrollerResponse", () => {
   it("sends the subcontroller without its keys and hotspot passwords", () => {
-    const subcontroller: SDBSubcontroller = {
+    const subcontroller: Subcontroller = {
       id: 1,
       name: "Greenhouse",
       type: "ESP32",

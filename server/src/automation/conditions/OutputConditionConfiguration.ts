@@ -2,9 +2,9 @@ import {
   ConditionGroupType,
   ConditionOperator,
   OutputConditionMetric,
-} from "../automation/ConditionTypes";
+} from "@sproot/common/automation/ConditionTypes";
 
-type SDBOutputCondition = {
+export type OutputConditionConfiguration = {
   id: number;
   automationId: number;
   groupType: ConditionGroupType;
@@ -15,5 +15,3 @@ type SDBOutputCondition = {
   outputId: number;
   outputName: string;
 };
-
-export type { SDBOutputCondition };

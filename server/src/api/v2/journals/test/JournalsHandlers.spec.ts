@@ -1,5 +1,5 @@
 import { MockSprootDB } from "../../../../test/stubs";
-import { SDBJournal } from "@sproot/common/database/SDBJournal";
+import { Journal } from "../../../../journals/Journal";
 import { Request, Response } from "express";
 import { assert } from "chai";
 import sinon from "sinon";
@@ -97,10 +97,7 @@ describe("JournalsHandlers.ts tests", () => {
       const success = (await getAsync(mockRequest, mockResponse)) as SuccessResponse;
       assert.equal(success.statusCode, 200);
       assert.isArray(success.content?.data);
-      assert.strictEqual(
-        (success.content?.data as Array<{ journal: SDBJournal }>)[0]!.journal.id,
-        1,
-      );
+      assert.strictEqual((success.content?.data as Array<{ journal: Journal }>)[0]!.journal.id, 1);
     });
 
     it("should return 404 when specific journal not found", async () => {
@@ -164,7 +161,7 @@ describe("JournalsHandlers.ts tests", () => {
         body: { title: "New Journal", description: "d", icon: null, color: null },
       } as unknown as Request;
 
-      const success = (await addAsync(mockRequest, mockResponse)) as SuccessResponse<SDBJournal>;
+      const success = (await addAsync(mockRequest, mockResponse)) as SuccessResponse<Journal>;
       assert.equal(success.statusCode, 201);
       assert.equal(success.content?.data.id, 7);
       assert.equal(success.content?.data.title, "New Journal");
@@ -282,7 +279,7 @@ describe("JournalsHandlers.ts tests", () => {
         body: { title: "new" },
       } as unknown as Request;
 
-      const success = (await updateAsync(mockRequest, mockResponse)) as SuccessResponse<SDBJournal>;
+      const success = (await updateAsync(mockRequest, mockResponse)) as SuccessResponse<Journal>;
       assert.equal(success.statusCode, 200);
       assert.equal(success.content?.data.title, "new");
     });
@@ -331,10 +328,7 @@ describe("JournalsHandlers.ts tests", () => {
           body,
         } as unknown as Request;
 
-        const success = (await updateAsync(
-          mockRequest,
-          mockResponse,
-        )) as SuccessResponse<SDBJournal>;
+        const success = (await updateAsync(mockRequest, mockResponse)) as SuccessResponse<Journal>;
 
         assert.equal(success.statusCode, 200);
         assert.deepInclude(updateStub.lastCall.args[0], expected);
@@ -777,7 +771,6 @@ const createMockSprootDB = (): MockSprootDB => {
     sensors: {
       getAllAsync: stub(),
       getByIdAsync: stub(),
-      getDS18B20AddressesAsync: stub(),
       addAsync: stub(),
       updateAsync: stub(),
       updateSensorCalibrationAsync: stub(),

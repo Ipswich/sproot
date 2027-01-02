@@ -3,11 +3,11 @@ import { OutputList } from "../../../../outputs/list/OutputList";
 import { SuccessResponse, ErrorResponse } from "@sproot/common/api/v2/Responses";
 import {
   Output,
-  OutputConfiguration,
+  OutputConfiguration as OutputConfigurationResponse,
   OutputCreate,
   OutputUpdate,
 } from "@sproot/common/api/v2/Schemas";
-import { SDBOutput } from "@sproot/common/database/SDBOutput";
+import { OutputConfiguration } from "../../../../outputs/OutputConfiguration";
 import { Request, Response } from "express";
 import { Models } from "@sproot/common/outputs/Models";
 import { toDeviceZoneId } from "../../shared/toDeviceZoneId";
@@ -68,12 +68,12 @@ export function get(
 export async function addAsync(
   request: Request,
   response: Response,
-): Promise<SuccessResponse<OutputConfiguration> | ErrorResponse> {
+): Promise<SuccessResponse<OutputConfigurationResponse> | ErrorResponse> {
   const outputList = request.app.get(DI_KEYS.OutputList) as OutputList;
-  let addOutputResponse: SuccessResponse<OutputConfiguration> | ErrorResponse;
+  let addOutputResponse: SuccessResponse<OutputConfigurationResponse> | ErrorResponse;
 
   const body: OutputCreate = request.body;
-  const newOutput: Omit<SDBOutput, "id"> = {
+  const newOutput: Omit<OutputConfiguration, "id"> = {
     model: body.model,
     subcontrollerId: body.model === Models.ESP32_PCA9685 ? (body.subcontrollerId ?? null) : null,
     address: body.address,
@@ -218,7 +218,7 @@ export async function updateAsync(
     body.parentOutputId === undefined ? outputData.parentOutputId : body.parentOutputId;
 
   try {
-    await outputList.updateOutputAsync(outputData as SDBOutput);
+    await outputList.updateOutputAsync(outputData as OutputConfiguration);
   } catch (error) {
     if (error instanceof DeviceZoneNotFoundError || error instanceof SubcontrollerNotFoundError) {
       return badRequest(request, response, [error.message]);
@@ -275,7 +275,7 @@ export async function deleteAsync(
   let deleteOutputResponse: SuccessResponse<string> | ErrorResponse;
 
   const outputId = Number(request.params["outputId"]);
-  const outputData = outputList.outputData[outputId] as SDBOutput;
+  const outputData = outputList.outputData[outputId] as OutputConfiguration;
 
   if (!outputData) {
     deleteOutputResponse = {

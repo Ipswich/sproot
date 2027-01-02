@@ -1,7 +1,5 @@
-type SDBJournalTag = {
+export type JournalEntryTag = {
   id: number;
   name: string;
   color: string | null;
 };
-
-export type { SDBJournalTag };

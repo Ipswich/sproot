@@ -1,6 +1,6 @@
 import winston from "winston";
-import { SDBNotificationDelivery } from "@sproot/common/database/SDBNotificationDelivery";
-import { SDBNotificationDestination } from "@sproot/common/database/SDBNotificationDestination";
+import { NotificationDelivery } from "./NotificationDelivery";
+import { NotificationDestination } from "./NotificationDestination";
 import type { ISprootDB } from "../database/ISprootDB";
 import { SETTINGS } from "../database/settings/SettingsSchema";
 import { durationToMilliseconds } from "../utils/DurationValidation";
@@ -61,7 +61,7 @@ export class NotificationDeliveryWorker {
         destination,
       ]),
     );
-    const byDestination = new Map<number, SDBNotificationDelivery[]>();
+    const byDestination = new Map<number, NotificationDelivery[]>();
     for (const delivery of due) {
       const queue = byDestination.get(delivery.notificationDestinationId) ?? [];
       queue.push(delivery);
@@ -95,8 +95,8 @@ export class NotificationDeliveryWorker {
   }
 
   async #deliverAsync(
-    delivery: SDBNotificationDelivery,
-    destination: SDBNotificationDestination | undefined,
+    delivery: NotificationDelivery,
+    destination: NotificationDestination | undefined,
     now: Date,
   ): Promise<void> {
     const attempts = delivery.attempts + 1;

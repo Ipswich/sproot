@@ -1,21 +1,21 @@
-import { SDBSensor } from "@sproot/common/database/SDBSensor";
+import { SensorConfiguration } from "./SensorConfiguration";
 import { ISensorsRepository } from "../database/repositories/sensors/ISensorsRepository";
 import { ESP32ConnectionRegistry } from "../esp32/ESP32ConnectionRegistry";
 import { SensorBase } from "./base/SensorBase";
 import winston from "winston";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
-import { SDBSubcontroller } from "@sproot/common/database/SDBSubcontroller";
+import { Subcontroller } from "../subcontrollers/Subcontroller";
 import { Ads1115Gain } from "@sproot/common/esp32/Protocol";
 
 export class ESP32_ADS1115 extends SensorBase {
   static readonly MAX_SENSOR_READ_TIME = 3500;
   readonly gain: Ads1115Gain;
   #esp32Connections: ESP32ConnectionRegistry;
-  subcontroller: SDBSubcontroller;
+  subcontroller: Subcontroller;
 
   static createInstanceAsync(
-    sdbSensor: SDBSensor,
-    subcontroller: SDBSubcontroller,
+    configuration: SensorConfiguration,
+    subcontroller: Subcontroller,
     readingType: ReadingType,
     gain: Ads1115Gain,
     sensorsRepository: ISensorsRepository,
@@ -26,7 +26,7 @@ export class ESP32_ADS1115 extends SensorBase {
     logger: winston.Logger,
   ): Promise<ESP32_ADS1115 | null> {
     const sensor = new ESP32_ADS1115(
-      sdbSensor,
+      configuration,
       subcontroller,
       readingType,
       gain,
@@ -41,8 +41,8 @@ export class ESP32_ADS1115 extends SensorBase {
   }
 
   private constructor(
-    sdbSensor: SDBSensor,
-    subcontroller: SDBSubcontroller,
+    configuration: SensorConfiguration,
+    subcontroller: Subcontroller,
     readingType: ReadingType,
     gain: Ads1115Gain,
     sensorsRepository: ISensorsRepository,
@@ -53,7 +53,7 @@ export class ESP32_ADS1115 extends SensorBase {
     logger: winston.Logger,
   ) {
     super(
-      sdbSensor,
+      configuration,
       sensorsRepository,
       maxCacheSize,
       initialCacheLookback,
@@ -71,7 +71,7 @@ export class ESP32_ADS1115 extends SensorBase {
       const reading = await ESP32_Ads1115Device.getReadingFromDeviceAsync(
         this.#esp32Connections,
         this.subcontroller.id,
-        this.address!,
+        this.address,
         this.pin,
         this.gain,
       );

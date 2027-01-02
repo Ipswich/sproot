@@ -1,4 +1,4 @@
-type SDBJournal = {
+export type Journal = {
   id: number;
   title: string;
   description: string | null;
@@ -9,5 +9,3 @@ type SDBJournal = {
   editedAt: Date;
   archivedAt: Date | null;
 };
-
-export type { SDBJournal };

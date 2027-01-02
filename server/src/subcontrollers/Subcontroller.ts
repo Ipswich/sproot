@@ -1,4 +1,4 @@
-type SDBSubcontroller = {
+export type Subcontroller = {
   id: number;
   name: string;
   type: string;
@@ -15,5 +15,3 @@ type SDBSubcontroller = {
    */
   pendingHotspotPassword: string | null;
 };
-
-export type { SDBSubcontroller };

@@ -1,6 +1,6 @@
-import { SDBOutputState } from "../database/SDBOutputState";
-import { OutputActionPrecedence } from "../automation/OutputActionPrecedence";
-import { Models } from "./Models";
+import { OutputModeState } from "../OutputModeState";
+import { OutputActionPrecedence } from "@sproot/common/automation/OutputActionPrecedence";
+import { Models } from "@sproot/common/outputs/Models";
 
 const ControlMode = {
   manual: "manual",
@@ -43,8 +43,8 @@ type OutputPower = OutputPowerValues & {
 };
 
 type IOutputState = {
-  manual: SDBOutputState;
-  automatic: SDBOutputState;
+  manual: OutputModeState;
+  automatic: OutputModeState;
   controlMode: ControlMode;
   value: number;
 };

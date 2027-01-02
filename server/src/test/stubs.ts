@@ -3,7 +3,7 @@ import sinon, { SinonStub } from "sinon";
 import { ISprootDB } from "../database/ISprootDB";
 import type { IConditionsRepository } from "../database/repositories/automations/conditions/IConditionsRepository";
 import { IAutomationEventPayload } from "@sproot/common/automation/IAutomationEventPayload";
-import { SDBNotificationAction } from "@sproot/common/database/SDBNotificationAction";
+import { NotificationAction } from "../automation/notifications/NotificationAction";
 import type { AutomationsEvaluatedPayload } from "../eventbus/events/automations/AutomationsEvaluatedEvent";
 
 /** Maps every method of `T`, at any depth, to a `SinonStub` typed with that method's parameters and return type. */
@@ -77,8 +77,8 @@ export function triggeredPayload(
 
 /** A notification action with the database defaults, overridden by `fields`. */
 export function notificationAction(
-  fields: Pick<SDBNotificationAction, "id" | "automationId"> & Partial<SDBNotificationAction>,
-): SDBNotificationAction {
+  fields: Pick<NotificationAction, "id" | "automationId"> & Partial<NotificationAction>,
+): NotificationAction {
   return {
     subject: "Subject",
     content: "Content",

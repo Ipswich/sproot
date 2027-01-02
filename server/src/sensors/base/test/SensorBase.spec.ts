@@ -2,7 +2,7 @@ import { assert } from "chai";
 import * as sinon from "sinon";
 import winston from "winston";
 import { Span, trace } from "@opentelemetry/api";
-import { SDBSensor } from "@sproot/common/database/SDBSensor";
+import { SensorConfiguration } from "../../SensorConfiguration";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import { ISensorsRepository } from "../../../database/repositories/sensors/ISensorsRepository";
 import { SensorBase, sensorLogFields } from "../SensorBase";
@@ -11,11 +11,19 @@ import { InMemoryTelemetry } from "../../../telemetry/test/InMemoryTelemetry";
 
 class TestSensor extends SensorBase {
   constructor(
-    sdbSensor: Partial<SDBSensor>,
+    configuration: Partial<SensorConfiguration>,
     sensorsRepository = {} as ISensorsRepository,
     logger = {} as winston.Logger,
   ) {
-    super(sdbSensor as SDBSensor, sensorsRepository, 5, 5, 5, [ReadingType.temperature], logger);
+    super(
+      configuration as SensorConfiguration,
+      sensorsRepository,
+      5,
+      5,
+      5,
+      [ReadingType.temperature],
+      logger,
+    );
   }
 
   override async takeReadingAsync(): Promise<void> {}
@@ -27,7 +35,7 @@ class PollingTestSensor extends SensorBase {
 
   constructor(logger: winston.Logger) {
     super(
-      { id: 6, model: "DS18B20" } as SDBSensor,
+      { id: 6, model: "DS18B20" } as SensorConfiguration,
       {} as ISensorsRepository,
       5,
       5,
@@ -83,17 +91,18 @@ describe("SensorBase", () => {
       });
     });
 
-    it("leaves out the address and subcontroller when the sensor has none", () => {
+    it("leaves out the subcontroller when the sensor has none", () => {
       const sensor = new TestSensor({
         id: 3,
         model: "CAPACITIVE_MOISTURE_SENSOR",
-        address: null,
+        address: "0x48",
         subcontrollerId: null,
       });
 
       assert.deepEqual(sensor.logFields, {
         "sproot.sensor.id": 3,
         "sproot.sensor.model": "CAPACITIVE_MOISTURE_SENSOR",
+        "sproot.sensor.address": "0x48",
       });
     });
   });

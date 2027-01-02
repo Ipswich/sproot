@@ -17,6 +17,14 @@ The Express API, automations and hardware integration. The values and rules in t
 - Every route needs a minimum role. `ApiRootV2.ts` sets it per router, and single routes add `requireRole`. Repeat it in the spec as `x-minimum-role`; `ApiRootV2.spec.ts` fails when the two differ.
 - A route that holds its response open, such as a stream, also uses `endStreamWithSession`.
 
+## Database types
+
+- `src/database/Rows.ts` has a `...Row` type for each table, with exactly its columns. Change it together with the migration. `RowTypes.spec.ts` fails when the two differ.
+- Repositories convert rows to and from the types the rest of the server uses, which live next to the code that uses them. ESLint refuses row imports outside `src/database/`.
+- Name a type `...Configuration` when the server builds a running object from it, such as `SensorConfiguration` for a sensor. Otherwise use the plain name, such as `Journal`. "Settings" means the app's settings.
+- In a file that also needs the API type of the same name, import that one as `...Response`.
+- In repositories, start queries with `this.table(...)`, or `queryTable(...)` in a transaction, so their columns are checked. Joins and aggregates use `this.connection` and are not checked.
+
 ## Migrations
 
 - Name them `YYYYMMDDHHMMSS_kebab-description.ts`. Knex records them by filename, so never rename one that has been released.

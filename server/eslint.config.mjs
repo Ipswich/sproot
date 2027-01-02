@@ -22,4 +22,21 @@ export default defineConfig(
       ],
     },
   },
+  {
+    files: ["src/**/*.ts"],
+    ignores: ["src/database/**", "src/test/RowTypes.spec.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["**/database/Rows"],
+              message: "Row types are for repositories. Use the type that the repository returns.",
+            },
+          ],
+        },
+      ],
+    },
+  },
 );

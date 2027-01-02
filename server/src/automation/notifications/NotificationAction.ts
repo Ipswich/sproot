@@ -1,6 +1,6 @@
-import { NotificationSeverity } from "../notifications/NotificationSeverity";
+import { NotificationSeverity } from "@sproot/common/notifications/NotificationSeverity";
 
-type SDBNotificationAction = {
+export type NotificationAction = {
   id: number;
   automationId: number;
   subject: string;
@@ -16,5 +16,3 @@ type SDBNotificationAction = {
   /** The destinations the action sends to, in ascending order. Empty for in-app only. */
   destinationIds: number[];
 };
-
-export type { SDBNotificationAction };

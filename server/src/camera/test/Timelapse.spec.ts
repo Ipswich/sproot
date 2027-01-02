@@ -9,7 +9,7 @@ import Timelapse from "../Timelapse";
 import { CAMERA_TIMELAPSE_CAPTURE_SPAN } from "../../telemetry/Spans";
 import { InMemoryTelemetry } from "../../telemetry/test/InMemoryTelemetry";
 import * as Constants from "@sproot/common/utility/Constants";
-import { SDBCameraSettings } from "@sproot/common/database/SDBCameraSettings";
+import { CameraConfiguration } from "../CameraConfiguration";
 import { getCameraTimelapseDayDirectory, getCameraTimelapseDirectory } from "../CameraPaths";
 
 describe("Timelapse.ts tests", function () {
@@ -92,7 +92,7 @@ describe("Timelapse.ts tests", function () {
       timelapseInterval: 5,
       timelapseStartTime: null,
       timelapseEndTime: null,
-    } as SDBCameraSettings);
+    } as CameraConfiguration);
 
     assert.equal(addImageSpy.callCount, 0);
 
@@ -119,7 +119,7 @@ describe("Timelapse.ts tests", function () {
       timelapseInterval: 1,
       timelapseStartTime: "12:00",
       timelapseEndTime: "12:10",
-    } as SDBCameraSettings);
+    } as CameraConfiguration);
 
     // At 12:01 - should capture (within range)
     await clock.tickAsync(1 * 60 * 1000); // 12:01
@@ -148,7 +148,7 @@ describe("Timelapse.ts tests", function () {
       timelapseInterval: 1,
       timelapseStartTime: "12:00",
       timelapseEndTime: "12:10",
-    } as SDBCameraSettings);
+    } as CameraConfiguration);
 
     // At 12:01 - should capture
     await clock.tickAsync(1 * 60 * 1000); // 12:01
@@ -163,7 +163,7 @@ describe("Timelapse.ts tests", function () {
       timelapseInterval: 1,
       timelapseStartTime: "12:30",
       timelapseEndTime: "12:40",
-    } as SDBCameraSettings);
+    } as CameraConfiguration);
 
     // At 12:02 - should NOT capture (outside new range)
     await clock.tickAsync(1 * 60 * 1000); // 12:02
@@ -186,7 +186,7 @@ describe("Timelapse.ts tests", function () {
       timelapseInterval: 1,
       timelapseStartTime: null,
       timelapseEndTime: null,
-    } as SDBCameraSettings);
+    } as CameraConfiguration);
 
     await clock.tickAsync(1 * 60 * 1000);
     await waitForCallCountAsync(addImageSpy, 1);
@@ -199,7 +199,7 @@ describe("Timelapse.ts tests", function () {
       timelapseInterval: 1,
       timelapseStartTime: "11:00",
       timelapseEndTime: null,
-    } as SDBCameraSettings);
+    } as CameraConfiguration);
 
     await clock.tickAsync(1 * 60 * 1000);
     assert.equal(addImageSpy.callCount, 1);
@@ -211,7 +211,7 @@ describe("Timelapse.ts tests", function () {
       timelapseInterval: 1,
       timelapseStartTime: null,
       timelapseEndTime: "12:00",
-    } as SDBCameraSettings);
+    } as CameraConfiguration);
 
     await clock.tickAsync(1 * 60 * 1000);
     assert.equal(addImageSpy.callCount, 1);
@@ -239,7 +239,7 @@ describe("Timelapse.ts tests", function () {
       timelapseInterval: 5,
       timelapseStartTime: null,
       timelapseEndTime: null,
-    } as SDBCameraSettings);
+    } as CameraConfiguration);
 
     // Advance 5 minutes.
     await clock.tickAsync(5 * 60 * 1000);
@@ -264,7 +264,7 @@ describe("Timelapse.ts tests", function () {
       timelapseInterval: 60,
       timelapseStartTime: "21:00",
       timelapseEndTime: "09:00",
-    } as SDBCameraSettings);
+    } as CameraConfiguration);
 
     for (let capture = 1; capture <= 2; capture++) {
       await clock.tickAsync(60 * 60 * 1000);
@@ -289,7 +289,7 @@ describe("Timelapse.ts tests", function () {
       timelapseInterval: 5,
       timelapseStartTime: null,
       timelapseEndTime: null,
-    } as SDBCameraSettings;
+    } as CameraConfiguration;
     timelapse.updateSettings(settings);
     await clock.tickAsync(30 * 60 * 1000);
     assert.equal(addImageSpy.callCount, 0);
@@ -314,7 +314,7 @@ describe("Timelapse.ts tests", function () {
       timelapseInterval: 60,
       timelapseStartTime: "21:00",
       timelapseEndTime: "09:00",
-    } as SDBCameraSettings;
+    } as CameraConfiguration;
     timelapse.updateSettings(settings);
 
     assert.equal(timelapse.getOpenDay(new Date(2025, 4, 26, 21, 0)), "2025-05-26");
@@ -356,7 +356,7 @@ describe("Timelapse.ts tests", function () {
       timelapseInterval: 2,
       timelapseStartTime: null,
       timelapseEndTime: null,
-    } as SDBCameraSettings);
+    } as CameraConfiguration);
 
     // Advance 2 minutes - one image
     await clock.tickAsync(2 * 60 * 1000);
@@ -370,7 +370,7 @@ describe("Timelapse.ts tests", function () {
       timelapseInterval: 2,
       timelapseStartTime: null,
       timelapseEndTime: null,
-    } as SDBCameraSettings);
+    } as CameraConfiguration);
 
     // Advance 10 more minutes - no new images
     await clock.tickAsync(10 * 60 * 1000);
@@ -402,7 +402,7 @@ describe("Timelapse.ts tests", function () {
       timelapseInterval: 5,
       timelapseStartTime: null,
       timelapseEndTime: null,
-    } as SDBCameraSettings);
+    } as CameraConfiguration);
 
     // Advance 5 minutes - one image
     await clock.tickAsync(5 * 60 * 1000);
@@ -417,7 +417,7 @@ describe("Timelapse.ts tests", function () {
       timelapseInterval: 2,
       timelapseStartTime: null,
       timelapseEndTime: null,
-    } as SDBCameraSettings);
+    } as CameraConfiguration);
 
     // Advance 2 minutes - second image
     await clock.tickAsync(2 * 60 * 1000);
@@ -441,7 +441,7 @@ describe("Timelapse.ts tests", function () {
       timelapseInterval: null,
       timelapseStartTime: null,
       timelapseEndTime: null,
-    } as SDBCameraSettings);
+    } as CameraConfiguration);
 
     // Advance 10 minutes
     await clock.tickAsync(10 * 60 * 1000);
@@ -456,7 +456,7 @@ describe("Timelapse.ts tests", function () {
       timelapseInterval: 2,
       timelapseStartTime: null,
       timelapseEndTime: null,
-    } as SDBCameraSettings);
+    } as CameraConfiguration);
 
     assert.equal(clock.countTimers(), 1);
     await timelapse["addImage"]();
@@ -469,7 +469,7 @@ describe("Timelapse.ts tests", function () {
       timelapseInterval: null,
       timelapseStartTime: null,
       timelapseEndTime: null,
-    } as SDBCameraSettings);
+    } as CameraConfiguration);
 
     // Advance 10 more minutes - no new captures
     await clock.tickAsync(10 * 60 * 1000);
@@ -488,7 +488,7 @@ describe("Timelapse.ts tests", function () {
       timelapseInterval: 1,
       timelapseStartTime: null,
       timelapseEndTime: null,
-    } as SDBCameraSettings);
+    } as CameraConfiguration);
 
     await timelapse["addImage"]();
 
@@ -503,7 +503,7 @@ describe("Timelapse.ts tests", function () {
       timelapseInterval: 1,
       timelapseStartTime: null,
       timelapseEndTime: null,
-    } as SDBCameraSettings);
+    } as CameraConfiguration);
 
     await timelapse["addImage"]();
 
@@ -522,7 +522,7 @@ describe("Timelapse.ts tests", function () {
       timelapseInterval: 1,
       timelapseStartTime: null,
       timelapseEndTime: null,
-    } as SDBCameraSettings);
+    } as CameraConfiguration);
 
     // Explicitly dispose the timelapse
     timelapse[Symbol.dispose]();
@@ -546,7 +546,7 @@ describe("Timelapse.ts tests", function () {
         timelapseInterval: 1,
         timelapseStartTime: null,
         timelapseEndTime: null,
-      } as SDBCameraSettings);
+      } as CameraConfiguration);
 
       await clock.tickAsync(1 * 60 * 1000);
       await waitForCallCountAsync(addImageStub, 1);
@@ -571,7 +571,7 @@ describe("Timelapse.ts tests", function () {
       timelapseInterval: 1,
       timelapseStartTime: null,
       timelapseEndTime: null,
-    } as SDBCameraSettings;
+    } as CameraConfiguration;
 
     beforeEach(function () {
       telemetry = new InMemoryTelemetry();

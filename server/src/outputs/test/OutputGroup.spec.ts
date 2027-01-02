@@ -3,7 +3,7 @@ import type { WattsReading } from "../base/PowerReadings";
 import type { IOutputsRepository } from "../../database/repositories/outputs/IOutputsRepository";
 import type { IOutputActionsRepository } from "../../database/repositories/automations/actions/IOutputActionsRepository";
 import type { ISubcontrollersRepository } from "../../database/repositories/subcontrollers/ISubcontrollersRepository";
-import { SDBOutput } from "@sproot/common/database/SDBOutput";
+import { OutputConfiguration } from "../OutputConfiguration";
 import { OutputGroup } from "../OutputGroup";
 import { PCA9685 } from "../PCA9685";
 import { Pca9685Driver } from "pca9685";
@@ -12,8 +12,8 @@ import { assert } from "chai";
 import * as sinon from "sinon";
 import winston from "winston";
 import { Models } from "@sproot/common/outputs/Models";
-import { SDBOutputState } from "@sproot/common/database/SDBOutputState";
-import { ControlMode, OutputPower } from "@sproot/common/outputs/IOutputBase";
+import { OutputModeState } from "../OutputModeState";
+import { ControlMode, OutputPower } from "../base/IOutputBase";
 import { MemoryEventBus } from "../../eventbus/MemoryEventBus";
 import { DeviceDataQueryRow } from "@sproot/common/api/v2/QueryTypes";
 
@@ -81,7 +81,7 @@ describe("OutputGroup.ts tests", function () {
     sinon.restore();
   });
 
-  const outputGroupSettings: SDBOutput = {
+  const outputGroupSettings: OutputConfiguration = {
     id: 1,
     model: Models.OUTPUT_GROUP,
     name: "Test Output Group",
@@ -93,7 +93,7 @@ describe("OutputGroup.ts tests", function () {
     isInvertedPwm: false,
     deviceZoneId: null,
     subcontrollerId: null,
-  } as SDBOutput;
+  } as OutputConfiguration;
 
   it("should set and remove outputs correctly", async function () {
     const mockOutputsRepo = createMockOutputsRepo();
@@ -129,7 +129,7 @@ describe("OutputGroup.ts tests", function () {
     await outputGroup.setStateAsync({
       controlMode: ControlMode.manual,
       value: 50,
-    } as SDBOutputState);
+    } as OutputModeState);
     assert.equal(outputGroup.controlMode, ControlMode.manual);
     assert.equal(outputGroup.value, 100);
 
@@ -141,7 +141,7 @@ describe("OutputGroup.ts tests", function () {
       pin: "0",
       isPwm: true,
       isInvertedPwm: false,
-    } as SDBOutput);
+    } as OutputConfiguration);
     const output2 = await pca9685.createOutputAsync({
       id: 3,
       model: Models.PCA9685,
@@ -150,7 +150,7 @@ describe("OutputGroup.ts tests", function () {
       pin: "1",
       isPwm: false,
       isInvertedPwm: false,
-    } as SDBOutput);
+    } as OutputConfiguration);
     const output3 = await pca9685.createOutputAsync({
       id: 4,
       model: Models.PCA9685,
@@ -159,7 +159,7 @@ describe("OutputGroup.ts tests", function () {
       pin: "2",
       isPwm: true,
       isInvertedPwm: false,
-    } as SDBOutput);
+    } as OutputConfiguration);
 
     // Default values
     assert.equal(output1!.controlMode, ControlMode.automatic);
@@ -194,7 +194,7 @@ describe("OutputGroup.ts tests", function () {
     await outputGroup.setStateAsync({
       controlMode: ControlMode.manual,
       value: 50,
-    } as SDBOutputState);
+    } as OutputModeState);
     await outputGroup.setOutputAsync(output3!);
     assert.equal(outputGroup.controlMode, ControlMode.manual);
     assert.equal(output1!.controlMode, ControlMode.manual);
@@ -218,7 +218,7 @@ describe("OutputGroup.ts tests", function () {
           controlMode: id === 1 ? groupMode : ControlMode.manual,
           value: id === 1 ? 40 : 70,
           logTime: new Date(),
-        } as SDBOutputState,
+        } as OutputModeState,
       ];
       await using pca9685 = new PCA9685(
         eventBus,
@@ -250,7 +250,7 @@ describe("OutputGroup.ts tests", function () {
         isPwm: true,
         isInvertedPwm: false,
         parentOutputId: 1,
-      } as SDBOutput);
+      } as OutputConfiguration);
 
       await outputGroup.setOutputAsync(child!);
 
@@ -299,7 +299,7 @@ describe("OutputGroup.ts tests", function () {
       pin: "0",
       isPwm: true,
       isInvertedPwm: false,
-    } as SDBOutput);
+    } as OutputConfiguration);
     const output2 = await pca9685.createOutputAsync({
       id: 3,
       model: Models.PCA9685,
@@ -308,7 +308,7 @@ describe("OutputGroup.ts tests", function () {
       pin: "1",
       isPwm: false,
       isInvertedPwm: false,
-    } as SDBOutput);
+    } as OutputConfiguration);
 
     await outputGroup.setOutputAsync(output1!);
     await outputGroup.setOutputAsync(output2!);
@@ -322,7 +322,7 @@ describe("OutputGroup.ts tests", function () {
     const setStateSpy2 = sinon.spy(output2!, "setStateAsync");
     const executeStateSpy1 = sinon.spy(output1!, "executeStateAsync");
     const executeStateSpy2 = sinon.spy(output2!, "executeStateAsync");
-    let newState = { controlMode: ControlMode.automatic, value: 70 } as SDBOutputState;
+    let newState = { controlMode: ControlMode.automatic, value: 70 } as OutputModeState;
 
     // In automatic, these should not do anything since the outputs control their own automatic state and execution
     await outputGroup.setAndExecuteStateAsync(newState);
@@ -348,7 +348,7 @@ describe("OutputGroup.ts tests", function () {
       `executeStateAsync was called ${executeStateSpy2.callCount} times instead of 0`,
     );
 
-    newState = { controlMode: ControlMode.manual, value: 70 } as SDBOutputState;
+    newState = { controlMode: ControlMode.manual, value: 70 } as OutputModeState;
 
     await outputGroup.updateControlModeAsync(ControlMode.manual);
     await outputGroup.setAndExecuteStateAsync(newState);
@@ -379,7 +379,7 @@ describe("OutputGroup.ts tests", function () {
     await outputGroup.setAndExecuteStateAsync({
       controlMode: ControlMode.manual,
       value: 0,
-    } as SDBOutputState);
+    } as OutputModeState);
 
     // output1 should not have been called again
     assert.isTrue(
@@ -441,7 +441,7 @@ describe("OutputGroup.ts tests", function () {
       pin: "0",
       isPwm: true,
       isInvertedPwm: false,
-    } as SDBOutput);
+    } as OutputConfiguration);
     const output2 = await pca9685.createOutputAsync({
       id: 3,
       model: Models.PCA9685,
@@ -450,7 +450,7 @@ describe("OutputGroup.ts tests", function () {
       pin: "1",
       isPwm: false,
       isInvertedPwm: false,
-    } as SDBOutput);
+    } as OutputConfiguration);
 
     await outputGroup.setOutputAsync(output1!);
     await outputGroup.setOutputAsync(output2!);

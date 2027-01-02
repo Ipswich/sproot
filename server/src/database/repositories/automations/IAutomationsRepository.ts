@@ -1,12 +1,12 @@
-import { SDBAutomation } from "@sproot/common/database/SDBAutomation";
+import { AutomationConfiguration } from "../../../automation/AutomationConfiguration";
 import { AutomationOperator } from "@sproot/common/automation/IAutomation";
 import { IOutputActionsRepository } from "./actions/IOutputActionsRepository";
 import { INotificationActionsRepository } from "./actions/INotificationActionsRepository";
 import type { IConditionsRepository } from "./conditions/IConditionsRepository";
 
 export interface IAutomationsRepository {
-  getAllAsync(): Promise<SDBAutomation[]>;
-  getByIdAsync(automationId: number): Promise<SDBAutomation[]>;
+  getAllAsync(): Promise<AutomationConfiguration[]>;
+  getByIdAsync(automationId: number): Promise<AutomationConfiguration[]>;
   addAsync(name: string, operator: AutomationOperator): Promise<number>;
   updateAsync(
     name: string,
