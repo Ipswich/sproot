@@ -12,6 +12,8 @@ import { delayAsync, validateMiddlewareValues } from "../utils";
 import { app, server } from "../setup";
 import { DI_KEYS } from "../../utils/DependencyInjectionConstants";
 import { AutomationService } from "../../automation/AutomationService";
+import { IConditionEvaluations } from "../../automation/IAutomationEventPayload";
+import { ISprootDB } from "../../database/ISprootDB";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import { SensorList } from "../../sensors/list/SensorList";
 import { OutputPower } from "../../outputs/base/IOutputBase";
@@ -1608,6 +1610,109 @@ describe("API Tests", function () {
           anyOf.map((evaluation: { condition: { kind: string } }) => evaluation.condition.kind),
           ["sensor", "output", "time", "weekday", "month", "dateRange"],
         );
+      }
+    });
+
+    it("includes the offsets of time conditions, in the app and in the episode", async () => {
+      await request(server)
+        .patch("/api/v2/settings")
+        .send({ "system.latitude": "40.7128", "system.longitude": "-74.0060" })
+        .expect(200);
+      const automationResponse = await request(server)
+        .post("/api/v2/automations")
+        .send({ name: "Time Offsets", operator: "or" })
+        .expect(201);
+      automationId = automationResponse.body.content.data.id as number;
+      await request(server)
+        .post(`/api/v2/automations/${automationId}/conditions/weekday`)
+        .send({ groupType: "anyOf", weekdays: 127 })
+        .expect(201);
+      const windows = [
+        {
+          startTime: "sunrise",
+          startOffsetSeconds: -3600,
+          endTime: "sunset",
+          endOffsetSeconds: 1800,
+        },
+        { startTime: "dawn", startOffsetSeconds: null, endTime: "dusk", endOffsetSeconds: null },
+      ];
+      for (const window of windows) {
+        await request(server)
+          .post(`/api/v2/automations/${automationId}/conditions/time`)
+          .send({ groupType: "anyOf", ...window })
+          .expect(201);
+      }
+      const actionResponse = await request(server)
+        .post("/api/v2/notification-actions")
+        .send({ automationId, subject: "Time offsets", content: "Time offsets" })
+        .expect(201);
+      const actionId = actionResponse.body.content.data.id as number;
+      await (app.get(DI_KEYS.AutomationService) as AutomationService).evaluateAllAutomationsAsync(
+        new Date(),
+      );
+      await (
+        app.get(DI_KEYS.NotificationEpisodeTracker) as NotificationEpisodeTracker
+      ).whenIdleAsync();
+
+      const activeResponse = await request(server)
+        .get("/api/v2/notification-actions/active")
+        .expect(200);
+      const episodeResponse = await request(server)
+        .get(`/api/v2/notification-episodes?notificationActionId=${actionId}`)
+        .expect(200);
+
+      const active = activeResponse.body.content.data.notifications.find(
+        (candidate: { notificationId: number }) => candidate.notificationId === actionId,
+      );
+      const [episode] = episodeResponse.body.content.data;
+      for (const { anyOf } of [active.payload.conditions, episode.triggerConditions]) {
+        const times = anyOf
+          .map((evaluation: { condition: { kind: string } }) => evaluation.condition)
+          .filter((condition: { kind: string }) => condition.kind === "time");
+        assert.lengthOf(times, windows.length);
+        windows.forEach((window, index) => assert.deepInclude(times[index], window));
+      }
+    });
+
+    it("returns an episode whose time conditions were saved without offsets", async () => {
+      const automationResponse = await request(server)
+        .post("/api/v2/automations")
+        .send({ name: "Saved Without Offsets", operator: "or" })
+        .expect(201);
+      automationId = automationResponse.body.content.data.id as number;
+      const actionResponse = await request(server)
+        .post("/api/v2/notification-actions")
+        .send({ automationId, subject: "Saved", content: "Saved" })
+        .expect(201);
+      const actionId = actionResponse.body.content.data.id as number;
+      const conditions: IConditionEvaluations = {
+        allOf: [
+          {
+            condition: { kind: "time", id: 1, startTime: "sunrise", endTime: "sunset" },
+            result: true,
+            observedValue: null,
+            observedAt: null,
+          },
+        ],
+        anyOf: [],
+        oneOf: [],
+      };
+      const episodes = (app.get(DI_KEYS.SprootDB) as ISprootDB).notificationEpisodes;
+      const episodeId = await episodes.openAsync(actionId, new Date(), conditions, null);
+      await episodes.closeAsync(episodeId, new Date(), conditions, "resolved");
+
+      const response = await request(server)
+        .get(`/api/v2/notification-episodes?notificationActionId=${actionId}`)
+        .expect(200);
+
+      const [episode] = response.body.content.data;
+      for (const { allOf } of [episode.triggerConditions, episode.resolveConditions]) {
+        assert.deepInclude(allOf[0].condition, {
+          startTime: "sunrise",
+          startOffsetSeconds: null,
+          endTime: "sunset",
+          endOffsetSeconds: null,
+        });
       }
     });
 

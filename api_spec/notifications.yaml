@@ -1866,7 +1866,9 @@ components:
         - "kind"
         - "id"
         - "startTime"
+        - "startOffsetSeconds"
         - "endTime"
+        - "endOffsetSeconds"
         - "repeatInterval"
         - "repeatDuration"
         - "phaseAnchorType"
@@ -1884,10 +1886,20 @@ components:
           type: string
           nullable: true
           example: "12:00"
+        startOffsetSeconds:
+          description: "How long after an event the start is, or before it when negative. Events only."
+          type: integer
+          nullable: true
+          example: null
         endTime:
           type: string
           nullable: true
           example: "18:00"
+        endOffsetSeconds:
+          description: "How long after an event the end is, or before it when negative. Events only."
+          type: integer
+          nullable: true
+          example: null
         repeatInterval:
           type: integer
           nullable: true

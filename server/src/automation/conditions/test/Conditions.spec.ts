@@ -380,6 +380,44 @@ describe("Conditions.ts tests", () => {
     });
   });
 
+  describe("time offsets", () => {
+    for (const [name, startOffsetSeconds, endOffsetSeconds] of [
+      ["before and after an event", -3600, 1800],
+      ["of zero", 0, 0],
+      ["that are not set", undefined, undefined],
+    ] as const) {
+      it(`reports offsets ${name}`, async () => {
+        const conditionsRepo = createStubConditionsRepository();
+        conditionsRepo.time.getAsync.resolves([
+          {
+            id: 1,
+            automationId: 1,
+            groupType: "allOf",
+            startTime: "sunrise",
+            startOffsetSeconds: startOffsetSeconds ?? null,
+            endTime: "sunset",
+            endOffsetSeconds: endOffsetSeconds ?? null,
+            repeatInterval: null,
+            repeatDuration: null,
+            phaseAnchorType: null,
+            phaseAnchorValue: null,
+          } satisfies TimeConditionConfiguration,
+        ]);
+        const conditions = new Conditions(1, conditionsRepo);
+        await conditions.loadAsync();
+
+        const [condition] = conditions.groupedConditions.time.allOf;
+        assert.deepInclude(conditions.conditionToProperties(condition!), {
+          kind: "time",
+          startTime: "sunrise",
+          startOffsetSeconds,
+          endTime: "sunset",
+          endOffsetSeconds,
+        });
+      });
+    }
+  });
+
   describe("loadAsync", () => {
     it("should load all conditions from the database", async () => {
       const conditionsRepo = createStubConditionsRepository();

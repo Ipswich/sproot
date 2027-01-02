@@ -25,8 +25,10 @@ const CONDITIONS: IConditionProperties[] = [
   {
     kind: "time",
     id: 3,
-    startTime: "08:00",
-    endTime: "20:00",
+    startTime: "sunrise",
+    startOffsetSeconds: -3600,
+    endTime: "sunset",
+    endOffsetSeconds: 1800,
     repeatInterval: 30,
     repeatDuration: 10,
     phaseAnchorType: "clock",
@@ -73,11 +75,23 @@ describe("toConditionEvaluationsResponse", () => {
       kind: "time",
       id: 3,
       startTime: null,
+      startOffsetSeconds: null,
       endTime: null,
+      endOffsetSeconds: null,
       repeatInterval: null,
       repeatDuration: null,
       phaseAnchorType: null,
       phaseAnchorValue: null,
+    });
+  });
+
+  it("sends null for the offsets of a time condition stored without them", () => {
+    const { condition } = convert({ kind: "time", id: 3, startTime: "sunrise", endTime: "sunset" });
+    assert.deepInclude(condition, {
+      startTime: "sunrise",
+      startOffsetSeconds: null,
+      endTime: "sunset",
+      endOffsetSeconds: null,
     });
   });
 

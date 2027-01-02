@@ -1782,7 +1782,15 @@ export type EvaluatedTimeCondition = {
     kind: "time";
     id: number;
     startTime: string | null;
+    /**
+     * How long after an event the start is, or before it when negative. Events only.
+     */
+    startOffsetSeconds: number | null;
     endTime: string | null;
+    /**
+     * How long after an event the end is, or before it when negative. Events only.
+     */
+    endOffsetSeconds: number | null;
     repeatInterval: number | null;
     repeatDuration: number | null;
     phaseAnchorType: TimeConditionPhaseAnchorType | NullValue;
