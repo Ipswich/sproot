@@ -3,7 +3,7 @@ import { NotificationEpisodeTracker } from "../../automation/notifications/Notif
 import sinon from "sinon";
 import request from "supertest";
 import { Knex } from "knex";
-import { encrypt } from "@sproot/common/utility/Crypto";
+import { encrypt } from "../../utils/Crypto";
 import { app, server } from "../setup";
 import { validateMiddlewareValues } from "../utils";
 import { DI_KEYS } from "../../utils/DependencyInjectionConstants";

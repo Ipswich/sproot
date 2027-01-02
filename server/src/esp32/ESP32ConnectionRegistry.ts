@@ -3,8 +3,8 @@ import { detachFromTrace } from "../telemetry/Spans";
 import winston from "winston";
 
 import { DeviceEvent, Op, OpParams, OpResult } from "@sproot/common/esp32/Protocol";
-import { ConnectionStatus } from "@sproot/common/esp32/ConnectionStatus";
-import { FirmwareUpdateStatus } from "@sproot/common/esp32/FirmwareUpdate";
+import { ConnectionStatus } from "./ConnectionStatus";
+import { FirmwareUpdateStatus } from "./FirmwareUpdate";
 import { Subcontroller } from "../subcontrollers/Subcontroller";
 import { ISubcontrollersRepository } from "../database/repositories/subcontrollers/ISubcontrollersRepository";
 import { ConnectionTiming, ESP32Connection, ESP32RequestError } from "./ESP32Connection";

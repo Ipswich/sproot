@@ -1,5 +1,5 @@
 import { AutomationConfiguration } from "../../../automation/AutomationConfiguration";
-import { AutomationOperator } from "@sproot/common/automation/IAutomation";
+import { AutomationOperator } from "../../../automation/IAutomation";
 import { IOutputActionsRepository } from "./actions/IOutputActionsRepository";
 import { INotificationActionsRepository } from "./actions/INotificationActionsRepository";
 import type { IConditionsRepository } from "./conditions/IConditionsRepository";

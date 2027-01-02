@@ -1,5 +1,5 @@
 import { isDynamicTimePoint } from "@sproot/common/automation/TimeConditionTimePoints";
-import { formatMilitaryTime } from "@sproot/common/utility/TimeMethods";
+import { formatMilitaryTime } from "../../utils/timeFormats";
 
 /** A time of day: a clock time, or a solar or lunar event with an offset from it. */
 export interface TimeExpression {

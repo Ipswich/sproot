@@ -1,7 +1,9 @@
 import { Knex } from "knex";
-import { IConditionEvaluations } from "@sproot/common/automation/IAutomationEventPayload";
-import { NotificationEpisode } from "../../../notifications/NotificationEpisode";
-import { NotificationEpisodeEndReason } from "@sproot/common/notifications/NotificationEpisode";
+import { IConditionEvaluations } from "../../../automation/IAutomationEventPayload";
+import {
+  NotificationEpisode,
+  NotificationEpisodeEndReason,
+} from "../../../notifications/NotificationEpisode";
 import { BaseKnexRepository } from "../utils/BaseKnexRepository";
 import type {
   INotificationEpisodesRepository,

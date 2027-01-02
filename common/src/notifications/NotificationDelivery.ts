@@ -1,14 +1,3 @@
-export const NOTIFICATION_DELIVERY_KINDS = [
-  "triggered",
-  "resolved",
-  "renotify",
-  "data_unavailable",
-  "data_restored",
-  "rate_limited",
-] as const;
-
-export type NotificationDeliveryKind = (typeof NOTIFICATION_DELIVERY_KINDS)[number];
-
 export const NOTIFICATION_DELIVERY_STATUSES = [
   "pending",
   "sending",

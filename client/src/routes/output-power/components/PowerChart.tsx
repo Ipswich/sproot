@@ -13,7 +13,7 @@ import type { OutputPowerMetric } from "@sproot/common/api/v2/QueryTypes";
 import {
   formatDateForDisplay,
   formatTickValue,
-} from "@sproot/common/utility/DisplayFormats";
+} from "../../../utils/displayFormats";
 import { memo, useMemo } from "react";
 import ActiveDot from "../../common/ActiveDot";
 import { CHART_HEIGHT } from "../../common/chartHeight";

@@ -18,7 +18,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { getActiveNotificationsAsync } from "../../requests/notifications";
 import type { ActiveNotification } from "@sproot/common/api/v2/Schemas";
-import { formatDateForDisplay } from "@sproot/common/utility/DisplayFormats";
+import { formatDateForDisplay } from "../../utils/displayFormats";
 
 const NOTIFICATION_STATE_STORAGE_KEY = "sproot.activeNotificationStates";
 const NOTIFICATION_STATE_TTL_MS = 24 * 60 * 60 * 1000;

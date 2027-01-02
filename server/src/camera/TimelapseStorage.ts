@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 import winston from "winston";
-import { createDateStamp, sortDirectoryByStatsAsync } from "@sproot/common/utility/Files";
+import { createDateStamp, sortDirectoryByStatsAsync } from "../utils/Files";
 import { getCameraTimelapseDirectory } from "./CameraPaths";
 
 type StoredImage = { name: string; stats: fs.Stats };

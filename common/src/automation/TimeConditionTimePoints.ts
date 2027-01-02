@@ -44,11 +44,3 @@ export function toSecondsOfDay(date: Date): number {
 export function toAstronomicalReferenceDate(localDate: Date): Date {
   return new Date(Date.UTC(localDate.getFullYear(), localDate.getMonth(), localDate.getDate(), 12));
 }
-
-export function getDynamicTimePointLabel(value: string | null | undefined): string | null {
-  if (!value || !isDynamicTimePoint(value)) {
-    return null;
-  }
-
-  return DYNAMIC_TIME_POINT_LABELS[value];
-}

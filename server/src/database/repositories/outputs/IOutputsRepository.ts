@@ -1,7 +1,7 @@
 import { OutputConfiguration } from "../../../outputs/OutputConfiguration";
 import { OutputModeState } from "../../../outputs/OutputModeState";
 import { IOutputBase, ControlMode, OutputPowerValues } from "../../../outputs/base/IOutputBase";
-import { OutputDataQueryRequest, OutputDataQueryResponse } from "@sproot/common/api/v2/QueryTypes";
+import { OutputDataQueryRequest, OutputDataQueryResponse } from "../../../history/QueryTypes";
 
 export interface IOutputsRepository {
   getAllAsync(): Promise<OutputConfiguration[]>;

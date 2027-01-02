@@ -7,7 +7,7 @@ import {
   Stack,
   TextInput,
 } from "@mantine/core";
-import { DefaultColors } from "@sproot/common/utility/Constants";
+import { DefaultColors } from "../../utils/defaultColors";
 import { IconDeviceFloppy, IconPlus } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";

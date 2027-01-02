@@ -1,6 +1,6 @@
 import { assert } from "chai";
 import { Knex } from "knex";
-import { ConditionOperator, OutputConditionMetric } from "@sproot/common/automation/ConditionTypes";
+import { ConditionOperator, OutputConditionMetric } from "../automation/conditions/ConditionTypes";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import { app } from "./setup";
 import { DI_KEYS } from "../utils/DependencyInjectionConstants";

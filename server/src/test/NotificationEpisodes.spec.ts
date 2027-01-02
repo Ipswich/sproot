@@ -1,6 +1,6 @@
 import { assert } from "chai";
 import { Knex } from "knex";
-import { IConditionEvaluations } from "@sproot/common/automation/IAutomationEventPayload";
+import { IConditionEvaluations } from "../automation/IAutomationEventPayload";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import { app } from "./setup";
 import { DI_KEYS } from "../utils/DependencyInjectionConstants";

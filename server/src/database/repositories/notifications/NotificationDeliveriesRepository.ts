@@ -1,9 +1,9 @@
 import { Knex } from "knex";
-import { NotificationDelivery } from "../../../notifications/NotificationDelivery";
 import {
+  NotificationDelivery,
   NotificationDeliveryKind,
-  NotificationDeliveryStatus,
-} from "@sproot/common/notifications/NotificationDelivery";
+} from "../../../notifications/NotificationDelivery";
+import { NotificationDeliveryStatus } from "@sproot/common/notifications/NotificationDelivery";
 import { BaseKnexRepository } from "../utils/BaseKnexRepository";
 import type {
   INotificationDeliveriesRepository,

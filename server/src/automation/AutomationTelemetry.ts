@@ -1,7 +1,7 @@
 import { Attributes, context, Span, TimeInput, trace } from "@opentelemetry/api";
-import { ConditionGroupType } from "@sproot/common/automation/ConditionTypes";
-import { IConditionProperties } from "@sproot/common/automation/IConditionProperties";
-import { IConditionEvaluations } from "@sproot/common/automation/IAutomationEventPayload";
+import { ConditionGroupType } from "./conditions/ConditionTypes";
+import { IConditionProperties } from "./conditions/IConditionProperties";
+import { IConditionEvaluations } from "./IAutomationEventPayload";
 import {
   AUTOMATION_CONDITION_EVENT,
   AUTOMATION_EVALUATION_SPAN,

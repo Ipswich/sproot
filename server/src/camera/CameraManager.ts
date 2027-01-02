@@ -1,8 +1,6 @@
 import { CameraConfiguration } from "./CameraConfiguration";
-import {
-  CAMERA_LATEST_IMAGE_REFRESH_INTERVAL_SECONDS_DEFAULT,
-  CRON,
-} from "@sproot/common/utility/Constants";
+import { CAMERA_LATEST_IMAGE_REFRESH_INTERVAL_SECONDS_DEFAULT } from "@sproot/common/utility/Constants";
+import { CRON } from "../utils/Constants";
 import { ICameraRepository } from "../database/repositories/camera/ICameraRepository";
 import { CronJob } from "cron";
 import { detachFromTrace } from "../telemetry/Spans";
@@ -17,7 +15,7 @@ import { TimelapseArchiveResult, TimelapseDateRange } from "./TimelapseArchive";
 import { TimelapseVideoResult } from "./TimelapseVideos";
 import { isFfmpegInstalledAsync } from "./Ffmpeg";
 import CameraFileCleanup from "./CameraFileCleanup";
-import { TimelapseDay } from "@sproot/common/camera/TimelapseDay";
+import { TimelapseDay } from "./TimelapseDay";
 import { TimeExpressionResolver } from "../automation/conditions/TimeExpressionResolver";
 
 /** Second 45 of every minute, away from the hourly maintenance at second 0. */

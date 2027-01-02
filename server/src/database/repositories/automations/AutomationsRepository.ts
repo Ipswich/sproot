@@ -1,5 +1,5 @@
 import type { IAutomationsRepository } from "./IAutomationsRepository";
-import { AutomationOperator } from "@sproot/common/automation/IAutomation";
+import { AutomationOperator } from "../../../automation/IAutomation";
 import { AutomationConfiguration } from "../../../automation/AutomationConfiguration";
 import { Knex } from "knex";
 import { BaseKnexRepository } from "../utils/BaseKnexRepository";

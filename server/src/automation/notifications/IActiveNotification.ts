@@ -1,4 +1,4 @@
-import { IAutomationEventPayload } from "./IAutomationEventPayload";
+import { IAutomationEventPayload } from "../IAutomationEventPayload";
 
 export interface IActiveNotification {
   notificationId: number;

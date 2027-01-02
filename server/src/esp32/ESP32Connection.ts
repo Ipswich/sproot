@@ -14,8 +14,8 @@ import {
   OpResult,
 } from "@sproot/common/esp32/Protocol";
 import { parseDeviceMessage } from "@sproot/common/esp32/ProtocolValidation";
-import { ConnectionState, ConnectionStatus } from "@sproot/common/esp32/ConnectionStatus";
-import { FirmwareUpdateState, FirmwareUpdateStatus } from "@sproot/common/esp32/FirmwareUpdate";
+import { ConnectionState, ConnectionStatus } from "./ConnectionStatus";
+import { FirmwareUpdateState, FirmwareUpdateStatus } from "./FirmwareUpdate";
 import { CipherState, HandshakeState } from "./Noise";
 import { Span, SpanKind } from "@opentelemetry/api";
 import {

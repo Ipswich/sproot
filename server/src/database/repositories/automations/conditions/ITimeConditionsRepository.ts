@@ -1,9 +1,9 @@
 import { TimeConditionConfiguration } from "../../../../automation/conditions/TimeConditionConfiguration";
-import { ConditionGroupType } from "@sproot/common/automation/ConditionTypes";
+import { ConditionGroupType } from "../../../../automation/conditions/ConditionTypes";
 import {
   ITimeCondition,
   TimeConditionPhaseAnchorType,
-} from "@sproot/common/automation/ITimeCondition";
+} from "../../../../automation/conditions/ITimeCondition";
 import { IBaseConditionsRepository } from "./IBaseConditionsRepository";
 
 export interface ITimeConditionsRepository extends IBaseConditionsRepository<TimeConditionConfiguration> {

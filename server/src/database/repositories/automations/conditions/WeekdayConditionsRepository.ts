@@ -1,5 +1,5 @@
-import { ConditionGroupType } from "@sproot/common/automation/ConditionTypes";
-import { IWeekdayCondition } from "@sproot/common/automation/IWeekdayCondition";
+import { ConditionGroupType } from "../../../../automation/conditions/ConditionTypes";
+import { IWeekdayCondition } from "../../../../automation/conditions/IWeekdayCondition";
 import type { IWeekdayConditionsRepository } from "./IWeekdayConditionsRepository";
 import { WeekdayConditionConfiguration } from "../../../../automation/conditions/WeekdayConditionConfiguration";
 import { Knex } from "knex";

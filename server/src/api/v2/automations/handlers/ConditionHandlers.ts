@@ -17,7 +17,7 @@ import { MonthConditionConfiguration } from "../../../../automation/conditions/M
 import { DateRangeCondition } from "../../../../automation/conditions/DateRangeCondition";
 import { DateRangeConditionConfiguration } from "../../../../automation/conditions/DateRangeConditionConfiguration";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
-import { TimeConditionPhaseAnchorType } from "@sproot/common/automation/ITimeCondition";
+import { TimeConditionPhaseAnchorType } from "../../../../automation/conditions/ITimeCondition";
 import {
   AutomationConditions,
   DateRangeCondition as ApiDateRangeCondition,

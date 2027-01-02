@@ -1,6 +1,6 @@
 import { assert } from "chai";
 import { Knex } from "knex";
-import { encrypt } from "@sproot/common/utility/Crypto";
+import { encrypt } from "../utils/Crypto";
 import { app } from "./setup";
 import { DI_KEYS } from "../utils/DependencyInjectionConstants";
 import { ISprootDB } from "../database/ISprootDB";

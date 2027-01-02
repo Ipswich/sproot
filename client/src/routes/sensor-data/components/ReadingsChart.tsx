@@ -4,9 +4,11 @@ import { useMediaQuery } from "@mantine/hooks";
 import {
   formatDecimalReadingForDisplay,
   formatNumberForDisplay,
+} from "@sproot/common/utility/DisplayFormats";
+import {
   formatDateForDisplay,
   formatTickValue,
-} from "@sproot/common/utility/DisplayFormats";
+} from "../../../utils/displayFormats";
 import { useMemo } from "react";
 import { ChartSeries, DataSeries } from "../../../requests/chartDataTypes";
 import {

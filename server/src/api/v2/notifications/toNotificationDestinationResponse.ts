@@ -1,6 +1,6 @@
 import { NotificationDestination as NotificationDestinationResponse } from "@sproot/common/api/v2/Schemas";
 import { NotificationDestination } from "../../../notifications/NotificationDestination";
-import { maskAppriseUrl } from "@sproot/common/notifications/AppriseUrl";
+import { maskAppriseUrl } from "../../../notifications/AppriseUrl";
 
 /** Leaves out the Apprise URL, which carries credentials. */
 export function toNotificationDestinationResponse(

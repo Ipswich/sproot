@@ -1,8 +1,4 @@
-import {
-  ConditionGroupType,
-  ConditionOperator,
-  OutputConditionMetric,
-} from "@sproot/common/automation/ConditionTypes";
+import { ConditionGroupType, ConditionOperator, OutputConditionMetric } from "./ConditionTypes";
 
 export type OutputConditionConfiguration = {
   id: number;

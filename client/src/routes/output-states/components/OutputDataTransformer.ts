@@ -1,10 +1,10 @@
-import { DefaultColors } from "@sproot/common/utility/Constants";
+import { DefaultColors } from "../../../utils/defaultColors";
 import {
   DataPoint,
   DataSeries,
   ChartSeries,
 } from "../../../requests/chartDataTypes";
-import { formatDateForDisplay } from "@sproot/common/utility/DisplayFormats";
+import { formatDateForDisplay } from "../../../utils/displayFormats";
 import type { Output } from "@sproot/common/api/v2/Schemas";
 import type { Aggregate } from "../../../requests/queryTypes";
 import type { MergedChartData } from "../../../requests/chartDataPagination";

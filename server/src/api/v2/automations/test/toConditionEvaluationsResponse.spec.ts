@@ -1,6 +1,6 @@
 import { assert } from "chai";
-import { IConditionEvaluation } from "@sproot/common/automation/IAutomationEventPayload";
-import { IConditionProperties } from "@sproot/common/automation/IConditionProperties";
+import { IConditionEvaluation } from "../../../../automation/IAutomationEventPayload";
+import { IConditionProperties } from "../../../../automation/conditions/IConditionProperties";
 import { toConditionEvaluationsResponse } from "../toConditionEvaluationsResponse";
 
 const CONDITIONS: IConditionProperties[] = [

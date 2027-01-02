@@ -1,6 +1,6 @@
 import { DateRangeConditionConfiguration } from "../../../../automation/conditions/DateRangeConditionConfiguration";
-import { ConditionGroupType } from "@sproot/common/automation/ConditionTypes";
-import { IDateRangeCondition } from "@sproot/common/automation/IDateRangeCondition";
+import { ConditionGroupType } from "../../../../automation/conditions/ConditionTypes";
+import { IDateRangeCondition } from "../../../../automation/conditions/IDateRangeCondition";
 import { IBaseConditionsRepository } from "./IBaseConditionsRepository";
 
 export interface IDateRangeConditionsRepository extends IBaseConditionsRepository<DateRangeConditionConfiguration> {

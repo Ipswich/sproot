@@ -2,7 +2,7 @@ import type { ConditionOperator } from "@sproot/common/api/v2/Schemas";
 import { Select, SimpleGrid } from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
-import { convertFahrenheitToCelsius } from "@sproot/common/utility/DisplayFormats";
+import { convertFahrenheitToCelsius } from "../../../../utils/displayFormats";
 import SignedNumberInput from "../../../../components/SignedNumberInput";
 import { addSensorConditionAsync } from "../../../../requests/automations";
 import { holdTimeError, usesFahrenheit } from "../conditionOptions";

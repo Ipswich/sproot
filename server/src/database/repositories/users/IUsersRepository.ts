@@ -1,4 +1,4 @@
-import { IUser } from "@sproot/common/authentication/IUser";
+import { IUser } from "../../../authentication/IUser";
 import { UserWithHash } from "../../../authentication/UserWithHash";
 
 export type NewUser = Omit<UserWithHash, "id">;

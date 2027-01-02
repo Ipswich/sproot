@@ -53,22 +53,6 @@ function applyOutputVariation(
   return toVariedLevel(varied);
 }
 
-/** The lowest and highest level that a variation can turn a level into. */
-function outputVariationBounds(
-  level: number,
-  variation: OutputVariation | null | undefined,
-): [lowest: number, highest: number] {
-  if (variation == null || level === 0) {
-    return [level, level];
-  }
-  const drift = Math.min(variation.drift?.amount ?? 0, level);
-  const change = (variation.events?.change ?? 0) / 100;
-  return [
-    toVariedLevel((level - drift) * (1 + Math.min(change, 0))),
-    toVariedLevel((level + drift) * (1 + Math.max(change, 0))),
-  ];
-}
-
 function toVariedLevel(level: number): number {
   return Math.min(Math.max(Math.round(level), 1), 100);
 }
@@ -121,84 +105,5 @@ function randomSeed(): number {
   return Math.floor(Math.random() * MAX_SEED);
 }
 
-/** Checks an untrusted variation. Returns it, with a new seed if it has none, or what is wrong with it. */
-function parseOutputVariation(
-  value: unknown,
-): { variation: OutputVariation; errors: [] } | { variation: null; errors: string[] } {
-  if (!isRecord(value)) {
-    return { variation: null, errors: ["Variation must be an object."] };
-  }
-
-  const errors: string[] = [];
-  const checkWhole = (name: string, number: unknown, min: number, max: number) => {
-    const isValid =
-      typeof number === "number" && Number.isInteger(number) && number >= min && number <= max;
-    if (!isValid) {
-      errors.push(`Variation ${name} must be a whole number from ${min} to ${max}.`);
-    }
-    return isValid;
-  };
-
-  const seed = value["seed"] ?? randomSeed();
-  checkWhole("seed", seed, 0, MAX_SEED);
-  const variation = { seed } as OutputVariation;
-
-  const drift = value["drift"];
-  if (drift != null) {
-    if (isRecord(drift)) {
-      const { amount, everyMinutes } = drift;
-      checkWhole("drift amount", amount, 1, 100);
-      checkWhole("drift everyMinutes", everyMinutes, 1, MAX_VARIATION_MINUTES);
-      variation.drift = { amount, everyMinutes } as OutputDrift;
-    } else {
-      errors.push("Variation drift must be an object.");
-    }
-  }
-
-  const events = value["events"];
-  if (events != null) {
-    if (isRecord(events)) {
-      const { change, everyMinutes, minMinutes, maxMinutes } = events;
-      if (checkWhole("events change", change, -100, 100) && change === 0) {
-        errors.push("Variation events change cannot be 0.");
-      }
-      const areMinutesValid = [
-        checkWhole("events everyMinutes", everyMinutes, 1, MAX_VARIATION_MINUTES),
-        checkWhole("events minMinutes", minMinutes, 1, MAX_VARIATION_MINUTES),
-        checkWhole("events maxMinutes", maxMinutes, 1, MAX_VARIATION_MINUTES),
-      ].every(Boolean);
-      variation.events = {
-        change,
-        everyMinutes,
-        minMinutes,
-        maxMinutes,
-      } as OutputVariationEvents;
-      if (areMinutesValid && variation.events.minMinutes > variation.events.maxMinutes) {
-        errors.push("Variation events minMinutes cannot be above maxMinutes.");
-      }
-      if (areMinutesValid && variation.events.maxMinutes > variation.events.everyMinutes) {
-        errors.push("Variation events maxMinutes cannot be above everyMinutes.");
-      }
-    } else {
-      errors.push("Variation events must be an object.");
-    }
-  }
-
-  if (drift == null && events == null) {
-    errors.push("Variation needs drift, events or both.");
-  }
-  return errors.length > 0 ? { variation: null, errors } : { variation, errors: [] };
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-export {
-  applyOutputVariation,
-  outputVariationBounds,
-  MAX_VARIATION_MINUTES,
-  parseOutputVariation,
-  randomSeed,
-};
+export { applyOutputVariation, MAX_SEED, MAX_VARIATION_MINUTES, randomSeed, toVariedLevel };
 export type { OutputDrift, OutputVariation, OutputVariationEvents };

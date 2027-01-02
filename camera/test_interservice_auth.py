@@ -51,7 +51,7 @@ def load_server(**environment: str):
 
 class TokenTests(unittest.TestCase):
     def test_same_token_as_the_sproot_server(self):
-        # InterserviceAuthentication.spec.ts in common expects the same value.
+        # InterserviceAuthentication.spec.ts in server expects the same value.
         self.assertEqual(
             interservice_auth.generate_token(
                 KEY, datetime(2026, 1, 1, 10, 30, tzinfo=timezone.utc)

@@ -1,8 +1,16 @@
-import {
-  NotificationDeliveryKind,
-  NotificationDeliveryStatus,
-} from "@sproot/common/notifications/NotificationDelivery";
-import { NotificationSeverity } from "@sproot/common/notifications/NotificationSeverity";
+import { NotificationDeliveryStatus } from "@sproot/common/notifications/NotificationDelivery";
+import { NotificationSeverity } from "./NotificationSeverity";
+
+export const NOTIFICATION_DELIVERY_KINDS = [
+  "triggered",
+  "resolved",
+  "renotify",
+  "data_unavailable",
+  "data_restored",
+  "rate_limited",
+] as const;
+
+export type NotificationDeliveryKind = (typeof NOTIFICATION_DELIVERY_KINDS)[number];
 
 export type NotificationDelivery = {
   id: number;

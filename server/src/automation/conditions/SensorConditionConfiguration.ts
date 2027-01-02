@@ -1,4 +1,4 @@
-import { ConditionGroupType, ConditionOperator } from "@sproot/common/automation/ConditionTypes";
+import { ConditionGroupType, ConditionOperator } from "./ConditionTypes";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
 
 export type SensorConditionConfiguration = {
