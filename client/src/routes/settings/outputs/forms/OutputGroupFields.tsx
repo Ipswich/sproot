@@ -27,7 +27,7 @@ export default function OutputGroupFields({
             .map(({ id, name, parentOutputId }) => (
               <Checkbox
                 key={id}
-                label={name ?? String(id)}
+                label={name}
                 checked={groupedOutputIds.includes(id)}
                 disabled={parentOutputId !== null && parentOutputId !== groupId}
                 onChange={(event) =>

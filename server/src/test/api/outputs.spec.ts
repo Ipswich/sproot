@@ -391,6 +391,28 @@ describe("API Tests", function () {
             assert.lengthOf(Object.keys(app.get("outputList").outputs), 3);
           });
 
+          it("should return 400 for an empty or blank name", async () => {
+            const outputCount = Object.keys(app.get("outputList").outputs).length;
+            for (const name of ["", "  "]) {
+              const response = await request(server)
+                .post("/api/v2/outputs")
+                .send({
+                  name,
+                  model: "PCA9685",
+                  address: "0x40",
+                  pin: "1",
+                  color: "#82c91e",
+                  isPwm: true,
+                  isInvertedPwm: false,
+                  automationTimeout: 1,
+                })
+                .expect(400);
+              validateMiddlewareValues(response);
+              assert.deepEqual(response.body["error"]["details"], ["name must not be empty"]);
+            }
+            assert.lengthOf(Object.keys(app.get("outputList").outputs), outputCount);
+          });
+
           it("should return 400 for a zone id that is too large, sent as text", async () => {
             const outputCount = Object.keys(app.get("outputList").outputs).length;
             const response = await request(server)
@@ -475,6 +497,20 @@ describe("API Tests", function () {
             validateMiddlewareValues(response);
             assert.equal(app.get("outputList").outputs[createdOutputId].name, "Test1 Output");
             assert.containsAllKeys(content.data, outputKeys);
+          });
+
+          it("should return 400 for an empty or blank name, and keep the saved one", async () => {
+            const output = app.get("outputList").outputs[createdOutputId];
+            const savedName = output.name;
+            for (const name of ["", "  "]) {
+              const response = await request(server)
+                .patch(`/api/v2/outputs/${createdOutputId}`)
+                .send({ name })
+                .expect(400);
+              validateMiddlewareValues(response);
+              assert.deepEqual(response.body["error"]["details"], ["name must not be empty"]);
+            }
+            assert.equal(output.name, savedName);
           });
 
           it("should change and clear the zone", async () => {

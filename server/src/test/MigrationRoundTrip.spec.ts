@@ -254,6 +254,53 @@ describe("Migration round trip", function () {
     await db("outputs").delete();
   });
 
+  it("names the sensors and outputs without a name, then refuses a blank one", async () => {
+    const db = scratchConnection!;
+    await db.migrate.latest();
+    while ((await db("sensors").columnInfo("name")).nullable === false) {
+      await db.migrate.down();
+    }
+    const sensor = { model: "BME280", address: "0x76", color: "#ffffff" };
+    const output = {
+      ...sensor,
+      model: "PCA9685",
+      pin: "0",
+      isPwm: true,
+      isInvertedPwm: false,
+      automationTimeout: 0,
+    };
+    const names = [null, "", "  ", "Bench", " Shelf "];
+    const withNames = <T>(device: T) =>
+      names.map((name, index) => ({ ...device, id: index + 1, name }));
+    await db("sensors").insert(withNames(sensor));
+    await db("outputs").insert(withNames(output));
+
+    await db.migrate.latest();
+
+    for (const [table, label, device] of [
+      ["sensors", "Sensor", sensor],
+      ["outputs", "Output", output],
+    ] as const) {
+      assert.deepEqual(await db(table).orderBy("id").pluck("name"), [
+        `${label} 1`,
+        `${label} 2`,
+        `${label} 3`,
+        "Bench",
+        " Shelf ",
+      ]);
+      for (const name of [null, "", "  "]) {
+        let insertError: unknown;
+        try {
+          await db(table).insert({ ...device, id: 9, name });
+        } catch (error) {
+          insertError = error;
+        }
+        assert.instanceOf(insertError, Error, `${table} accepted ${JSON.stringify(name)}`);
+      }
+      await db(table).delete();
+    }
+  });
+
   it("refuses to roll back the irreversible migration and leaves the schema as it was", async () => {
     const db = scratchConnection!;
     await db.migrate.latest();

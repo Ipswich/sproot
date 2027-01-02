@@ -108,24 +108,27 @@ export async function addAsync(
     highCalibrationPoint: null,
   };
 
-  const missingFields: Array<string> = [];
+  const invalidFields: Array<string> = [];
   if (isHostedModel(newSensor.model) && newSensor.subcontrollerId == null) {
-    missingFields.push("Missing required field: subcontrollerId");
+    invalidFields.push("Missing required field: subcontrollerId");
   }
   if (isPinnedModel(newSensor.model) && newSensor.pin == null) {
-    missingFields.push("Missing required field: pin");
+    invalidFields.push("Missing required field: pin");
+  }
+  if (newSensor.name.trim() === "") {
+    invalidFields.push("name must not be empty");
   }
   if (newSensor.address.trim() === "") {
-    missingFields.push("Missing required field: address");
+    invalidFields.push("Missing required field: address");
   }
 
-  if (missingFields.length > 0) {
+  if (invalidFields.length > 0) {
     addSensorResponse = {
       statusCode: 400,
       error: {
         name: "Bad Request",
         url: request.originalUrl,
-        details: [...missingFields],
+        details: [...invalidFields],
       },
       ...response.locals["defaultProperties"],
     };
@@ -202,6 +205,9 @@ export async function updateAsync(
   }
   if (isPinnedModel(model) && pin == null) {
     invalidFields.push("Missing required field: pin");
+  }
+  if (body.name?.trim() === "") {
+    invalidFields.push("name must not be empty");
   }
   if (!address?.trim()) {
     invalidFields.push("Missing required field: address");

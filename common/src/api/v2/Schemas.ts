@@ -395,7 +395,7 @@ export const OutputModel = {
  */
 export type OutputConfiguration = {
     id: number;
-    name: string | null;
+    name: string;
     model: OutputModel;
     /**
      * The host's id, or null when the output is not on a host.
@@ -517,6 +517,7 @@ export type DeviceZoneIdInput = (number | null) | string;
 
 export type OutputCreate = {
     /**
+     * @minLength 1
      * @maxLength 64
      */
     name: string;
@@ -553,9 +554,10 @@ export type OutputCreate = {
 
 export type OutputUpdate = {
     /**
-     * Null keeps the saved name.
+     * @minLength 1
+     * @maxLength 64
      */
-    name?: string | null;
+    name?: string;
     model?: OutputModel;
     /**
      * The host's id. An ESP32 model requires one, and it is cleared for any other model.
@@ -2162,6 +2164,7 @@ export type Sensor = SensorConfiguration & {
 
 export type SensorCreate = {
     /**
+     * @minLength 1
      * @maxLength 64
      */
     name: string;
@@ -2188,6 +2191,7 @@ export type SensorCreate = {
 
 export type SensorUpdate = {
     /**
+     * @minLength 1
      * @maxLength 64
      */
     name?: string;

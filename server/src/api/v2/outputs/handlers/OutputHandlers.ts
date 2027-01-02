@@ -88,21 +88,24 @@ export async function addAsync(
     failsafeValue: body.failsafeValue === undefined ? 0 : body.failsafeValue,
   };
 
-  const missingFields: Array<string> = [];
+  const invalidFields: Array<string> = [];
   if (newOutput.model === Models.ESP32_PCA9685 && newOutput.subcontrollerId == null) {
-    missingFields.push("Missing required field: subcontrollerId");
+    invalidFields.push("Missing required field: subcontrollerId");
+  }
+  if (newOutput.name.trim() === "") {
+    invalidFields.push("name must not be empty");
   }
   if (newOutput.model !== Models.OUTPUT_GROUP && newOutput.address.trim() === "") {
-    missingFields.push("Missing required field: address");
+    invalidFields.push("Missing required field: address");
   }
 
-  if (missingFields.length > 0) {
+  if (invalidFields.length > 0) {
     addOutputResponse = {
       statusCode: 400,
       error: {
         name: "Bad Request",
         url: request.originalUrl,
-        details: [...missingFields],
+        details: [...invalidFields],
       },
       ...response.locals["defaultProperties"],
     };
@@ -172,6 +175,9 @@ export async function updateAsync(
   const invalidFields: Array<string> = [];
   if (isHosted && subcontrollerId == null) {
     invalidFields.push("Missing required field: subcontrollerId");
+  }
+  if (body.name?.trim() === "") {
+    invalidFields.push("name must not be empty");
   }
   if (model !== Models.OUTPUT_GROUP && address.trim() === "") {
     invalidFields.push("Missing required field: address");

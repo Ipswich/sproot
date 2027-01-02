@@ -108,7 +108,8 @@ export default function SensorForm({ sensor, onDone }: SensorFormProps) {
       <TextInput
         maxLength={64}
         label="Name"
-        placeholder={sensor?.name || "Thermometer #1"}
+        required
+        placeholder={sensor?.name ?? "Thermometer #1"}
         {...form.getInputProps("name")}
       />
       <Select

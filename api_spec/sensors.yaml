@@ -694,6 +694,7 @@ components:
       properties:
         name:
           type: string
+          minLength: 1
           maxLength: 64
           example: "Windowsill"
         model:
@@ -728,6 +729,7 @@ components:
       properties:
         name:
           type: string
+          minLength: 1
           maxLength: 64
           example: "Windowsill"
         model:

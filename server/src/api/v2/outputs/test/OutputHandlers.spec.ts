@@ -262,6 +262,20 @@ describe("OutputHandlers.ts tests", () => {
       assert.isTrue(outputList.addOutputAsync.notCalled);
     });
 
+    it("should return a 400 for a blank name", async () => {
+      const mockRequest = {
+        app: { get: () => outputList },
+        originalUrl: "/api/v2/outputs",
+        body: { ...validOutputBody, name: " " },
+      } as unknown as Request;
+
+      const error = (await addAsync(mockRequest, mockResponse)) as ErrorResponse;
+
+      assert.equal(error.statusCode, 400);
+      assert.deepEqual(error.error["details"], ["name must not be empty"]);
+      assert.isTrue(outputList.addOutputAsync.notCalled);
+    });
+
     it("should return a 400 for a blank address", async () => {
       const mockRequest = {
         app: {
@@ -468,13 +482,19 @@ describe("OutputHandlers.ts tests", () => {
       assert.strictEqual(outputList.updateOutputAsync.firstCall.args[0].deviceZoneId, 3);
     });
 
-    it("should keep the name when null is sent", async () => {
-      sinon.stub(outputList, "outputData").value({ 1: existingOutput() });
+    it("should return a 400 for a blank name", async () => {
+      const output = existingOutput();
+      sinon.stub(outputList, "outputData").value({ 1: output });
 
-      const response = await updateAsync(updateRequest({ name: null }), mockResponse);
+      const error = (await updateAsync(
+        updateRequest({ name: " " }),
+        mockResponse,
+      )) as ErrorResponse;
 
-      assert.equal(response.statusCode, 200);
-      assert.equal(outputList.updateOutputAsync.firstCall.args[0].name, existingOutput().name);
+      assert.equal(error.statusCode, 400);
+      assert.deepEqual(error.error["details"], ["name must not be empty"]);
+      assert.isTrue(outputList.updateOutputAsync.notCalled);
+      assert.deepEqual(output, existingOutput());
     });
 
     const existingHostedOutput = () =>

@@ -53,7 +53,7 @@ export const ReadingsChartTransformer = {
 
       chartSeries.push({
         id: sensor.id,
-        name: sensor.name || responseEntry.name || "",
+        name: sensor.name,
         color:
           sensor.color ??
           DefaultColors[colorIndex % DefaultColors.length] ??

@@ -1,13 +1,11 @@
 import type { OutputPowerMetric } from "@sproot/common/api/v2/QueryTypes";
 import type { Output } from "@sproot/common/api/v2/Schemas";
 
-export type PowerLine = Pick<Output, "id" | "color"> & { name: string };
+export type PowerLine = Pick<Output, "id" | "name" | "color">;
 
 /** The outputs to list for a metric. Groups have no volts or amps, so their children take their place. */
 export function listPowerLines(outputs: Output[], metric: OutputPowerMetric) {
-  const metered = outputs
-    .filter(({ power }) => power)
-    .map((output) => ({ ...output, name: output.name ?? "" }));
+  const metered = outputs.filter(({ power }) => power);
   const listsChildren = metric === "volts" || metric === "amps";
   return metered
     .filter(({ parentOutputId }) => parentOutputId == null)

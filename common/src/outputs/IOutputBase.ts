@@ -13,7 +13,7 @@ interface IOutputBase {
   model: keyof typeof Models;
   subcontrollerId: number | null;
   address: string;
-  name: string | null;
+  name: string;
   pin: string;
   deviceZoneId: number | null;
   parentOutputId: number | null;
