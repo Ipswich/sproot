@@ -34,7 +34,7 @@ export abstract class SensorBase implements ISensorBase, AsyncDisposable {
   readonly subcontrollerId: number | null = null;
   readonly address: string;
   name: string;
-  lastReading: Record<ReadingType, string | undefined>;
+  lastReading: Partial<Record<ReadingType, number | undefined>>;
   lastReadingTime: Date | null;
   color: string;
   readonly pin: string | null = null;
@@ -71,7 +71,7 @@ export abstract class SensorBase implements ISensorBase, AsyncDisposable {
     this.deviceZoneId = configuration.deviceZoneId;
     this.lowCalibrationPoint = configuration.lowCalibrationPoint;
     this.highCalibrationPoint = configuration.highCalibrationPoint;
-    this.lastReading = {} as Record<ReadingType, string>;
+    this.lastReading = {};
     this.lastReadingTime = null;
     this.sensorsRepository = sensorsRepository;
     this.logger = logger;
@@ -197,6 +197,26 @@ export abstract class SensorBase implements ISensorBase, AsyncDisposable {
     }
   }
 
+  /**
+   * Makes these the latest readings. One that is not a finite number is logged and counts as missing,
+   * so it is never stored or used. When none is usable, the time of the last reading stays as it was.
+   */
+  protected recordReadings(readings: Partial<Record<ReadingType, number>>): void {
+    for (const [readingType, value] of Object.entries(readings) as [ReadingType, number][]) {
+      const isUsable = Number.isFinite(value);
+      this.lastReading[readingType] = isUsable ? value : undefined;
+      if (isUsable) {
+        this.lastReadingTime = new Date();
+      } else {
+        this.logger.error("Sensor returned an invalid reading", {
+          ...this.logFields,
+          "sproot.sensor.reading_type": readingType,
+          "sproot.sensor.reading.raw": String(value),
+        });
+      }
+    }
+  }
+
   #updateCachedReadings(): void {
     for (const readingType in this.units) {
       const data = this.lastReading[readingType as ReadingType];
@@ -205,7 +225,7 @@ export abstract class SensorBase implements ISensorBase, AsyncDisposable {
       }
       this.#cache.addData({
         metric: readingType as ReadingType,
-        data: Number(data),
+        data,
         units: this.units[readingType as ReadingType],
       });
     }

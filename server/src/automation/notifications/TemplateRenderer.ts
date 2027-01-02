@@ -11,8 +11,8 @@ import { NotificationMessageKind } from "./NotificationStateMachine";
 
 export interface TemplateSensor {
   name: string;
-  /** The latest reading of each type, as stored. */
-  readings: Partial<Record<ReadingType, string | undefined>>;
+  /** The latest reading of each type. */
+  readings: Partial<Record<ReadingType, number | undefined>>;
 }
 
 export interface TemplateOutput {
@@ -221,7 +221,7 @@ function resolvePlaceholder(name: string, context: TemplateContext): string | nu
     const reading = found.readings[readingType];
     return reading == null
       ? "no reading"
-      : formatReading(parseFloat(reading), readingType, context.temperatureUnit);
+      : formatReading(reading, readingType, context.temperatureUnit);
   }
 
   const output = OUTPUT_REFERENCE.exec(name);

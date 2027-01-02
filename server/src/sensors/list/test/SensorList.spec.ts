@@ -445,15 +445,6 @@ describe("SensorList.ts tests", function () {
       await sensorList.regenerateAsync();
       assert.isFalse(condition.evaluate(sensorList, new Date()));
     });
-
-    it("rounds the readings in sensorData and not the sensor's own", async function () {
-      const { sensorList } = await createListAsync([sensor]);
-      await using _sensorList = sensorList;
-      sensorList.sensors["1"]!.lastReading.moisture = "45.6789123";
-
-      assert.equal(sensorList.sensorData["1"]!.lastReading.moisture, "45.679");
-      assert.equal(sensorList.sensors["1"]!.lastReading.moisture, "45.6789123");
-    });
   });
 
   it("should return sensor data (no functions included in result)", async function () {

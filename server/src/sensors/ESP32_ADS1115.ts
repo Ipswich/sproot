@@ -75,11 +75,9 @@ export class ESP32_ADS1115 extends SensorBase {
         this.pin,
         this.gain,
       );
-      this.lastReading[ReadingType.voltage] = ESP32_Ads1115Device.computeVoltage(
-        reading,
-        this.gain,
-      ).toString();
-      this.lastReadingTime = new Date();
+      this.recordReadings({
+        [ReadingType.voltage]: ESP32_Ads1115Device.computeVoltage(reading, this.gain),
+      });
     } catch (error) {
       this.logger.error("Failed to read ESP32_ADS1115 sensor", {
         ...this.logFields,

@@ -1236,7 +1236,7 @@ describe("API Tests", function () {
         const sensor = (app.get(DI_KEYS.SensorList) as SensorList).sensors[4]!;
         const { lastReading, lastReadingTime } = sensor;
         try {
-          sensor.lastReading = { ...lastReading, [ReadingType.voltage]: "2.5" };
+          sensor.lastReading = { ...lastReading, [ReadingType.voltage]: 2.5 };
           sensor.lastReadingTime = new Date();
           const actionId = await createActionAsync({ curve });
           await request(server)

@@ -148,12 +148,9 @@ describe("BME280.ts tests", function () {
     await bme280Sensor!.takeReadingAsync();
 
     assert.isTrue(readStub.calledOnce);
-    assert.equal(
-      bme280Sensor!.lastReading[ReadingType.temperature],
-      String(mockReading.temperature),
-    );
-    assert.equal(bme280Sensor!.lastReading[ReadingType.humidity], String(mockReading.humidity));
-    assert.equal(bme280Sensor!.lastReading[ReadingType.pressure], String(mockReading.pressure));
+    assert.equal(bme280Sensor!.lastReading[ReadingType.temperature], mockReading.temperature);
+    assert.equal(bme280Sensor!.lastReading[ReadingType.humidity], mockReading.humidity);
+    assert.equal(bme280Sensor!.lastReading[ReadingType.pressure], mockReading.pressure);
 
     // GetReading throws an errror
     await using bme280Sensor2 = await BME280.createInstanceAsync(

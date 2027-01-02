@@ -53,8 +53,7 @@ class DS18B20 extends SensorBase {
       if (result === false) {
         throw new Error("Invalid reading from sensor.");
       }
-      this.lastReading[ReadingType.temperature] = String(result);
-      this.lastReadingTime = new Date();
+      this.recordReadings({ [ReadingType.temperature]: result });
     } catch (err) {
       this.logger.error("Failed to get reading for sensor", { ...this.logFields, err: err });
     } finally {

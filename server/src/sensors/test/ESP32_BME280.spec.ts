@@ -169,16 +169,10 @@ describe("ESP32_BME280.ts tests", function () {
     assert.instanceOf(bme280Sensor!.lastReadingTime, Date);
     assert.equal(
       bme280Sensor!.lastReading[ReadingType.temperature],
-      String(mockReading.readings.temperature),
+      mockReading.readings.temperature,
     );
-    assert.equal(
-      bme280Sensor!.lastReading[ReadingType.humidity],
-      String(mockReading.readings.humidity),
-    );
-    assert.equal(
-      bme280Sensor!.lastReading[ReadingType.pressure],
-      String(mockReading.readings.pressure),
-    );
+    assert.equal(bme280Sensor!.lastReading[ReadingType.humidity], mockReading.readings.humidity);
+    assert.equal(bme280Sensor!.lastReading[ReadingType.pressure], mockReading.readings.pressure);
 
     // GetReading throws an errror
     await using bme280Sensor2 = await ESP32_BME280.createInstanceAsync(

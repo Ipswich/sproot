@@ -126,8 +126,7 @@ export class SensorsRepository extends HistoryRepository implements ISensorsRepo
         this.table("sensor_data").insert({
           sensor_id: sensor.id,
           metric: readingType,
-          // Sent as text because Postgres refuses text that is not a number, but stores NaN.
-          data: data as unknown as number,
+          data,
           units: sensor.units[readingType],
           logTime: this.getCurrentTimestampValue(),
         }),

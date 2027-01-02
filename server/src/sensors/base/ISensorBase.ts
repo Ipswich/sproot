@@ -12,7 +12,7 @@ interface ISensorBase {
   deviceZoneId: number | null;
   lowCalibrationPoint: number | null;
   highCalibrationPoint: number | null;
-  lastReading: Partial<Record<ReadingType, string | undefined>>;
+  lastReading: Partial<Record<ReadingType, number | undefined>>;
   lastReadingTime: Date | null;
   readonly units: Partial<Record<ReadingType, string>>;
 }

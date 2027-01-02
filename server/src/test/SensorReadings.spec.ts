@@ -22,7 +22,7 @@ describe("Sensor readings", () => {
   it("saves the readings it can, and throws when one cannot be saved", async () => {
     const sensor = {
       id: SENSOR_ID,
-      lastReading: { [ReadingType.temperature]: "21.5", [ReadingType.humidity]: "not a number" },
+      lastReading: { [ReadingType.temperature]: 21.5, [ReadingType.humidity]: Infinity },
       units: { [ReadingType.temperature]: "°C", [ReadingType.humidity]: "%rH" },
     } as Partial<ISensorBase> as ISensorBase;
 
@@ -45,7 +45,7 @@ describe("Sensor readings", () => {
   it("skips readings that a failed read has cleared", async () => {
     const sensor = {
       id: SENSOR_ID,
-      lastReading: { [ReadingType.temperature]: "21.5", [ReadingType.humidity]: undefined },
+      lastReading: { [ReadingType.temperature]: 21.5, [ReadingType.humidity]: undefined },
       units: { [ReadingType.temperature]: "°C", [ReadingType.humidity]: "%rH" },
     } as Partial<ISensorBase> as ISensorBase;
 

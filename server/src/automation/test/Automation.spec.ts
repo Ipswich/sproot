@@ -130,7 +130,7 @@ describe("Automation.ts tests", () => {
         },
       ]);
       const sensorList = {
-        sensors: { 1: { lastReading: { [ReadingType.temperature]: "25" } } },
+        sensors: { 1: { lastReading: { [ReadingType.temperature]: 25 } } },
       } as unknown as SensorList;
       const outputList = { outputs: {} } as unknown as OutputList;
       const firstEvaluation = new Date("2021-03-04T05:06:07Z");
@@ -169,7 +169,7 @@ describe("Automation.ts tests", () => {
       const now = new Date("2021-03-04T05:06:07Z");
       conditions.sensor.getMostRecentViolationAsync.resolves(new Date(now.getTime() - 60_000));
       const sensorList = {
-        sensors: { 1: { lastReading: { [ReadingType.temperature]: "25" } } },
+        sensors: { 1: { lastReading: { [ReadingType.temperature]: 25 } } },
       } as unknown as SensorList;
       const outputList = { outputs: {} } as unknown as OutputList;
 

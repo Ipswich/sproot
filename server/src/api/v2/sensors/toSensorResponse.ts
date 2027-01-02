@@ -1,6 +1,14 @@
 import { LastReading, Sensor } from "@sproot/common/api/v2/Schemas";
 import { ISensorBase } from "../../../sensors/base/ISensorBase";
 
+const READING_DECIMALS = 3;
+
+function toLastReading(readings: ISensorBase["lastReading"]): LastReading {
+  return Object.fromEntries(
+    Object.entries(readings).map(([type, value]) => [type, value?.toFixed(READING_DECIMALS)]),
+  );
+}
+
 export function toSensorResponse(sensor: ISensorBase): Sensor {
   return {
     id: sensor.id,
@@ -13,7 +21,7 @@ export function toSensorResponse(sensor: ISensorBase): Sensor {
     deviceZoneId: sensor.deviceZoneId,
     lowCalibrationPoint: sensor.lowCalibrationPoint,
     highCalibrationPoint: sensor.highCalibrationPoint,
-    lastReading: sensor.lastReading as LastReading,
+    lastReading: toLastReading(sensor.lastReading),
     lastReadingTime: sensor.lastReadingTime?.toISOString() ?? null,
     units: sensor.units,
   };

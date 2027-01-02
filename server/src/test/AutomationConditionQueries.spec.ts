@@ -460,7 +460,7 @@ describe("Automation condition queries", function () {
       comparisonValue: number;
       lookbackMinutes: number | null;
       readings: Reading[];
-      currentReading: string;
+      currentReading: number;
     };
 
     /**
@@ -533,7 +533,7 @@ describe("Automation condition queries", function () {
           { minutesAgo: 8, value: 23 },
           { minutesAgo: 3, value: 24 },
         ],
-        currentReading: "25",
+        currentReading: 25,
       });
 
       assert.isTrue(triggered);
@@ -549,7 +549,7 @@ describe("Automation condition queries", function () {
           { minutesAgo: 5, value: 18 },
           { minutesAgo: 3, value: 24 },
         ],
-        currentReading: "25",
+        currentReading: 25,
       });
 
       assert.isFalse(triggered);
@@ -561,7 +561,7 @@ describe("Automation condition queries", function () {
         comparisonValue: 20.5,
         lookbackMinutes: null,
         readings: [{ minutesAgo: 2, value: 20.5 }],
-        currentReading: "20.5",
+        currentReading: 20.5,
       });
 
       assert.isTrue(triggered);
@@ -573,7 +573,7 @@ describe("Automation condition queries", function () {
         comparisonValue: 18,
         lookbackMinutes: 10,
         readings: [{ minutesAgo: 3, value: 15 }],
-        currentReading: "15",
+        currentReading: 15,
       });
       const minutesLater = (minutes: number) =>
         new Date(evaluatedAt.getTime() + minutes * MINUTE_MS);

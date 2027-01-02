@@ -70,8 +70,7 @@ class ESP32_DS18B20 extends SensorBase {
           address,
         },
       );
-      this.lastReading[ReadingType.temperature] = String(result.temperature);
-      this.lastReadingTime = new Date();
+      this.recordReadings({ [ReadingType.temperature]: result.temperature });
     } catch (err) {
       this.logger.error("Failed to get reading for sensor", { ...this.logFields, err: err });
     }

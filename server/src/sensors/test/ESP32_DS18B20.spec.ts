@@ -114,7 +114,7 @@ describe("ESP32_DS18B20.ts tests", function () {
     );
     await ds18b20Sensor!.takeReadingAsync();
 
-    assert.equal(ds18b20Sensor!.lastReading[ReadingType.temperature], String(20.437));
+    assert.equal(ds18b20Sensor!.lastReading[ReadingType.temperature], 20.437);
     assert.isTrue(
       esp32Connections.requestAsync.calledOnceWith(1, "ds18b20Read", {
         address: "28ff641e8016043c",

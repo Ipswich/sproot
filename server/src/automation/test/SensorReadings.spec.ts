@@ -14,7 +14,7 @@ describe("SensorReadings", () => {
 
   function createHarness() {
     const sensor: {
-      lastReading: Partial<Record<ReadingType, string | undefined>>;
+      lastReading: Partial<Record<ReadingType, number | undefined>>;
       lastReadingTime: Date | null;
     } = { lastReading: {}, lastReadingTime: null };
     const sensors: Record<string, typeof sensor> = { 5: sensor };
@@ -23,7 +23,7 @@ describe("SensorReadings", () => {
       { sensors } as unknown as SensorList,
       { warn } as unknown as winston.Logger,
     );
-    const report = (value: string | undefined, at: Date) => {
+    const report = (value: number | undefined, at: Date) => {
       sensor.lastReading = { [temperature]: value };
       sensor.lastReadingTime = at;
     };
@@ -32,15 +32,15 @@ describe("SensorReadings", () => {
 
   it("gives the latest reading", () => {
     const { readings, report } = createHarness();
-    report("21.5", START);
+    report(21.5, START);
     assert.equal(readings.read(5, temperature, START), 21.5);
-    report("0", after(1000));
+    report(0, after(1000));
     assert.equal(readings.read(5, temperature, after(1000)), 0);
   });
 
   it("holds the last reading for a while, then reports it missing once", () => {
     const { readings, sensor, warn, report } = createHarness();
-    report("21.5", START);
+    report(21.5, START);
     readings.read(5, temperature, START);
 
     sensor.lastReading = { [temperature]: undefined };
@@ -50,13 +50,13 @@ describe("SensorReadings", () => {
     sinon.assert.calledOnce(warn);
 
     const later = after(MISSING_READING_MILLISECONDS * 2);
-    report("22", later);
+    report(22, later);
     assert.equal(readings.read(5, temperature, later), 22);
   });
 
   it("treats a reading that stopped changing long ago as missing", () => {
     const { readings, report } = createHarness();
-    report("21.5", after(-MISSING_READING_MILLISECONDS - 1));
+    report(21.5, after(-MISSING_READING_MILLISECONDS - 1));
     assert.isNull(readings.read(5, temperature, START));
   });
 
@@ -65,19 +65,19 @@ describe("SensorReadings", () => {
     assert.isUndefined(readings.read(5, temperature, START));
     assert.isUndefined(readings.read(5, temperature, after(MISSING_READING_MILLISECONDS)));
     assert.isNull(readings.read(5, temperature, after(MISSING_READING_MILLISECONDS + 1)));
-    report("19", after(MISSING_READING_MILLISECONDS + 2));
+    report(19, after(MISSING_READING_MILLISECONDS + 2));
     assert.equal(readings.read(5, temperature, after(MISSING_READING_MILLISECONDS + 2)), 19);
   });
 
-  it("ignores a reading that is not a number", () => {
+  it("ignores a missing first reading", () => {
     const { readings, report } = createHarness();
-    report("NaN", START);
+    report(undefined, START);
     assert.isUndefined(readings.read(5, temperature, START));
   });
 
   it("holds the reading of a sensor that is deleted, then reports it missing", () => {
     const { readings, sensors, report } = createHarness();
-    report("21.5", START);
+    report(21.5, START);
     readings.read(5, temperature, START);
     delete sensors[5];
     assert.equal(readings.read(5, temperature, after(1000)), 21.5);

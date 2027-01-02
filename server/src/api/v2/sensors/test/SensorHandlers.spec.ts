@@ -4,6 +4,7 @@ import { SensorList } from "../../../../sensors/list/SensorList";
 import { addAsync, deleteAsync, get, updateAsync } from "../handlers/SensorHandlers";
 import { SensorConfiguration } from "../../../../sensors/SensorConfiguration";
 import { ISensorBase } from "../../../../sensors/base/ISensorBase";
+import { toSensorResponse } from "../toSensorResponse";
 import sinon from "sinon";
 import { SuccessResponse, ErrorResponse } from "@sproot/common/api/v2/Responses";
 import { Models } from "@sproot/common/sensors/Models";
@@ -30,7 +31,7 @@ describe("SensorHandlers.ts tests", () => {
         name: "test sensor 1",
         model: "BME280",
         address: "0x76",
-        lastReading: { humidity: "50.000", pressure: "400.000", temperature: "25.000" },
+        lastReading: { humidity: 50, pressure: 400, temperature: 25 },
         lastReadingTime: null,
         units: { temperature: "°C", humidity: "%", pressure: "hPa" },
       },
@@ -40,7 +41,7 @@ describe("SensorHandlers.ts tests", () => {
         name: "test sensor 2",
         model: "DS18B20",
         address: "28-00001",
-        lastReading: { temperature: "25.000" },
+        lastReading: { temperature: 25 },
         lastReadingTime: null,
         units: { temperature: "°C" },
       },
@@ -74,7 +75,7 @@ describe("SensorHandlers.ts tests", () => {
       assert.equal(success.timestamp, mockResponse.locals["defaultProperties"]["timestamp"]);
       assert.equal(success.requestId, mockResponse.locals["defaultProperties"]["requestId"]);
       assert.equal((success.content?.data as Array<SensorConfiguration>).length, 1);
-      assert.deepEqual(success.content?.data, [sensorData[1]]);
+      assert.deepEqual(success.content?.data, [toSensorResponse(sensorData[1]!)]);
     });
 
     it("should return a 200 and all of the sensors", () => {
@@ -93,7 +94,7 @@ describe("SensorHandlers.ts tests", () => {
         (success.content?.data as Array<SensorConfiguration>).length,
         Object.keys(sensorData).length,
       );
-      assert.deepEqual(success.content?.data, Object.values(sensorData));
+      assert.deepEqual(success.content?.data, Object.values(sensorData).map(toSensorResponse));
     });
 
     it("should return a 404 and a 'Not Found' error", () => {
@@ -440,6 +441,8 @@ describe("SensorHandlers.ts tests", () => {
 
     it("should keep a calibration point that is not sent and update other fields", async () => {
       const existingSensor = {
+        ...DEFAULT_SETTINGS,
+        ...NO_READINGS,
         id: 1,
         name: "test sensor 4",
         model: "DS18B20",
@@ -448,7 +451,7 @@ describe("SensorHandlers.ts tests", () => {
         lowCalibrationPoint: 10,
         highCalibrationPoint: 90,
         deviceZoneId: 4,
-      } as SensorConfiguration;
+      } satisfies ISensorBase;
       sinon.stub(sensorList, "sensorData").value({ 1: existingSensor });
 
       const mockRequest = {

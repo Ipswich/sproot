@@ -66,11 +66,11 @@ describe("Conditions.ts tests", () => {
       const conditions = new Conditions(1, conditionsRepo);
       const sensor = sinon.createStubInstance(SensorBase);
       sensor.lastReading = {
-        temperature: "50",
-        humidity: "49",
-        pressure: "51",
-        moisture: "0",
-        voltage: "0",
+        temperature: 50,
+        humidity: 49,
+        pressure: 51,
+        moisture: 0,
+        voltage: 0,
       };
       const sensorList = sinon.createStubInstance(SensorList);
       sinon.stub(sensorList, "sensors").value({ 1: sensor });
@@ -557,11 +557,11 @@ describe("Conditions.ts tests", () => {
       const now = new Date("2026-12-19T10:00:30.000Z");
       const sensor = sinon.createStubInstance(SensorBase);
       sensor.lastReading = {
-        temperature: "30.5",
-        humidity: "49",
-        pressure: "51",
-        moisture: "0",
-        voltage: "0",
+        temperature: 30.5,
+        humidity: 49,
+        pressure: 51,
+        moisture: 0,
+        voltage: 0,
       };
       sensor.lastReadingTime = readingTime;
       const sensorList = sinon.createStubInstance(SensorList);
@@ -606,11 +606,11 @@ describe("Conditions.ts tests", () => {
       const readingTime = new Date("2026-12-19T08:00:00.000Z");
       const sensor = sinon.createStubInstance(SensorBase);
       sensor.lastReading = {
-        temperature: "30",
-        humidity: "0",
-        pressure: "0",
-        moisture: "0",
-        voltage: "0",
+        temperature: 30,
+        humidity: 0,
+        pressure: 0,
+        moisture: 0,
+        voltage: 0,
       };
       sensor.lastReadingTime = readingTime;
       const sensorList = sinon.createStubInstance(SensorList);

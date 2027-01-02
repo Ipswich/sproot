@@ -14,7 +14,7 @@ describe("toSensorResponse", () => {
     deviceZoneId: 3,
     lowCalibrationPoint: 12000,
     highCalibrationPoint: 23000,
-    lastReading: { voltage: "3.300" },
+    lastReading: { voltage: 3.3 },
     lastReadingTime: new Date("2026-05-10T12:00:00Z"),
     units: { voltage: "V" },
   };
@@ -25,6 +25,18 @@ describe("toSensorResponse", () => {
       address: "0x48",
       lastReading: { voltage: "3.300" },
       lastReadingTime: "2026-05-10T12:00:00.000Z",
+    });
+  });
+
+  it("sends readings as text with three decimals, and leaves out missing ones", () => {
+    const response = toSensorResponse({
+      ...sensor,
+      lastReading: { moisture: 45.6789123, voltage: 0, temperature: undefined },
+    });
+
+    assert.deepEqual(JSON.parse(JSON.stringify(response.lastReading)), {
+      moisture: "45.679",
+      voltage: "0.000",
     });
   });
 

@@ -80,18 +80,7 @@ export class ESP32_CapacitiveMoistureSensor extends SensorBase {
       }
       await this.#recalibrateAsync(rawReading);
 
-      const normalizedReading = this.#normalizeRawReading(rawReading);
-      if (isNaN(normalizedReading)) {
-        this.logger.error("Sensor returned an invalid reading", {
-          ...this.logFields,
-          "sproot.sensor.reading.raw": rawReading,
-          "sproot.sensor.reading.normalized": normalizedReading,
-        });
-        return;
-      }
-
-      this.lastReading[ReadingType.moisture] = String(normalizedReading);
-      this.lastReadingTime = new Date();
+      this.recordReadings({ [ReadingType.moisture]: this.#normalizeRawReading(rawReading) });
     } catch (error) {
       this.logger.error("Failed to read sensor", {
         ...this.logFields,
