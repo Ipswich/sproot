@@ -115,6 +115,8 @@ paths:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
           $ref: "common.yaml#/components/responses/NotFound"
+        503:
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
 
   /api/v2/camera/{cameraId}/settings:
     get:
@@ -159,6 +161,8 @@ paths:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
           $ref: "common.yaml#/components/responses/NotFound"
+        503:
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
     patch:
       x-minimum-role: admin
       security:

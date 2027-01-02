@@ -2,6 +2,9 @@ paths:
   /api/v2/subcontrollers:
     get:
       x-minimum-role: viewer
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
       tags:
         - "Subcontrollers"
       summary: Get subcontrollers, and devices discovered via mDNS.
@@ -30,10 +33,13 @@ paths:
           $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
-        500:
-          $ref: "common.yaml#/components/responses/InternalServerError"
+        503:
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
     post:
       x-minimum-role: admin
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
       tags:
         - "Subcontrollers"
       summary: Add a new subcontroller.
@@ -69,12 +75,15 @@ paths:
           $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
-        500:
-          $ref: "common.yaml#/components/responses/InternalServerError"
+        503:
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
 
   /api/v2/subcontrollers/esp32/adopt:
     post:
       x-minimum-role: admin
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
       tags:
         - "Subcontrollers"
       summary: Adopt an ESP32 set up over USB.
@@ -174,12 +183,15 @@ paths:
                           details:
                             items:
                               example: "Subcontroller sproot-esp32-6C6F.local exists and is not an ESP32."
-        500:
-          $ref: "common.yaml#/components/responses/InternalServerError"
+        503:
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
 
   /api/v2/subcontrollers/{deviceId}:
     patch:
       x-minimum-role: admin
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
       tags:
         - "Subcontrollers"
       summary: Update a subcontroller.
@@ -227,10 +239,13 @@ paths:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
           $ref: "common.yaml#/components/responses/NotFound"
-        500:
-          $ref: "common.yaml#/components/responses/InternalServerError"
+        503:
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
     delete:
       x-minimum-role: admin
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
       tags:
         - "Subcontrollers"
       summary: Delete a subcontroller.
@@ -273,12 +288,15 @@ paths:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
           $ref: "common.yaml#/components/responses/NotFound"
-        500:
-          $ref: "common.yaml#/components/responses/InternalServerError"
+        503:
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
 
   /api/v2/subcontrollers/{deviceId}/connection-status:
     get:
       x-minimum-role: viewer
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
       tags:
         - "Subcontrollers"
       summary: Get subcontroller connection status.
@@ -325,6 +343,9 @@ paths:
   /api/v2/subcontrollers/{deviceId}/esp32/provisioned:
     post:
       x-minimum-role: admin
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
       tags:
         - "Subcontrollers"
       summary: Report that an ESP32 accepted the settings from adoption.
@@ -394,12 +415,15 @@ paths:
                             example: "Conflict"
                           url:
                             example: "/api/v2/subcontrollers/1/esp32/provisioned"
-        500:
-          $ref: "common.yaml#/components/responses/InternalServerError"
+        503:
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
 
   /api/v2/subcontrollers/{deviceId}/hotspot-password:
     get:
       x-minimum-role: admin
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
       tags:
         - "Subcontrollers"
       summary: Get the password of a subcontroller's setup hotspot.
@@ -449,6 +473,9 @@ paths:
   /api/v2/subcontrollers/firmware/esp32/manifest:
     get:
       x-minimum-role: viewer
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
       tags:
         - "Subcontroller Firmware"
       summary: Get the ESP32 firmware manifest.
@@ -482,6 +509,9 @@ paths:
   /api/v2/subcontrollers/firmware/esp32/binary:
     get:
       x-minimum-role: viewer
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
       tags:
         - "Subcontroller Firmware"
       summary: Get the ESP32 firmware binary.
@@ -518,6 +548,9 @@ paths:
   /api/v2/subcontrollers/firmware/esp32/bootloader:
     get:
       x-minimum-role: viewer
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
       tags:
         - "Subcontroller Firmware"
       summary: Get the ESP32 bootloader binary.
@@ -554,6 +587,9 @@ paths:
   /api/v2/subcontrollers/firmware/esp32/partitions:
     get:
       x-minimum-role: viewer
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
       tags:
         - "Subcontroller Firmware"
       summary: Get the ESP32 partitions binary.
@@ -590,6 +626,9 @@ paths:
   /api/v2/subcontrollers/firmware/esp32/application:
     get:
       x-minimum-role: viewer
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
       tags:
         - "Subcontroller Firmware"
       summary: Get the ESP32 application binary.
@@ -626,6 +665,9 @@ paths:
   /api/v2/subcontrollers/firmware/esp32/ota-update/{deviceId}:
     get:
       x-minimum-role: viewer
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
       tags:
         - "Subcontroller Firmware"
       summary: Get the state of an ESP32's firmware update over the network.
@@ -692,6 +734,9 @@ paths:
           $ref: "common.yaml#/components/responses/ServiceUnavailable"
     post:
       x-minimum-role: admin
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
       tags:
         - "Subcontroller Firmware"
       summary: Start a firmware update over the network on an ESP32 subcontroller.

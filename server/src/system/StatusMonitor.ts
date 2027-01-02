@@ -40,6 +40,13 @@ export type SystemStatus = {
   };
 };
 
+/** Thrown when the part of the status that comes from the database could not be read. */
+export class DatabaseStatusError extends Error {
+  constructor(cause: unknown) {
+    super((cause as Error).message, { cause });
+  }
+}
+
 async function getFilesystemUsageAsync(mountpoint: string): Promise<FilesystemUsage> {
   const stats = await statfsAsync(mountpoint);
   return {
@@ -97,6 +104,7 @@ export class SystemStatusMonitor implements Disposable {
     return (this.#knexConnection.client as Knex.Client).pool! as TarnPool<unknown>;
   }
 
+  /** Throws `DatabaseStatusError` when the database is what failed. */
   async getStatusAsync(): Promise<SystemStatus> {
     const fileStats = await statfsAsync(DATA_MOUNTPOINT);
     const pool = this.#getPool();
@@ -112,7 +120,7 @@ export class SystemStatusMonitor implements Disposable {
         cpuUsage: this.#cpuMonitor.getAverageUsage(),
       },
       database: {
-        size: await this.#systemRepository.getDatabaseSizeAsync(),
+        size: await this.#getDatabaseSizeAsync(),
         connectionsUsed: pool.numUsed(),
         connectionsFree: pool.numFree(),
         pendingAcquires: pool.numPendingAcquires(),
@@ -123,6 +131,14 @@ export class SystemStatusMonitor implements Disposable {
         directorySize: this.#cameraManager.getTimelapseImageBytes() / BYTES_PER_MEBIBYTE,
       },
     };
+  }
+
+  async #getDatabaseSizeAsync(): Promise<number> {
+    try {
+      return await this.#systemRepository.getDatabaseSizeAsync();
+    } catch (err) {
+      throw new DatabaseStatusError(err);
+    }
   }
 
   [Symbol.dispose]() {

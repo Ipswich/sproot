@@ -1,6 +1,6 @@
 import { ISystemRepository } from "../database/repositories/system/ISystemRepository";
 import { BACKUP_DIRECTORY } from "../utils/Constants";
-import { createTimeStampSuffix, sortDirectoryByStatsAsync } from "../utils/Files";
+import { createTimeStampSuffix } from "../utils/Files";
 import { createReadStream, promises as fsPromises } from "fs";
 import winston from "winston";
 import path from "node:path";
@@ -106,17 +106,21 @@ export class Backups {
     return latest ? { sizeBytes: latest.stats.size, completedAt: latest.stats.mtime } : null;
   }
 
-  /** Completed backups, newest first. */
+  /** Completed backups, newest first. None when the directory does not exist. */
   static async #getCompletedFilesAsync(directory: string) {
-    const files = await sortDirectoryByStatsAsync(
-      directory,
-      (a, b) => b.stats.mtime.getTime() - a.stats.mtime.getTime(),
+    const names = (await nullWhenMissingAsync(fsPromises.readdir(directory))) ?? [];
+    const files = await Promise.all(
+      names
+        .filter((name) => name.endsWith(BACKUP_SUFFIX))
+        .map(async (name) => ({
+          name,
+          stats: await nullWhenMissingAsync(fsPromises.stat(path.join(directory, name))),
+        })),
     );
-    return (files ?? []).filter(
-      (file) =>
-        file.name.endsWith(BACKUP_SUFFIX) &&
-        file.stats.mtimeMs < (this.#generationStartTime ?? Infinity),
-    );
+    return files
+      .flatMap(({ name, stats }) => (stats?.isFile() ? [{ name, stats }] : []))
+      .filter(({ stats }) => stats.mtimeMs < (this.#generationStartTime ?? Infinity))
+      .sort((a, b) => b.stats.mtimeMs - a.stats.mtimeMs);
   }
 
   static async runRetentionPolicyAsync(
@@ -151,6 +155,18 @@ export class Backups {
     } catch (error) {
       logger.error("Failed to run backup retention policy", { err: error });
     }
+  }
+}
+
+/** Resolves to null when the file or directory does not exist, such as a backup deleted meanwhile. */
+async function nullWhenMissingAsync<T>(operation: Promise<T>): Promise<T | null> {
+  try {
+    return await operation;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return null;
+    }
+    throw error;
   }
 }
 

@@ -4,7 +4,7 @@ import { ISystemRepository } from "../../database/repositories/system/ISystemRep
 import { assert } from "chai";
 import sinon from "sinon";
 import { POSTGRES_IO_METRIC } from "../../telemetry/PostgresMetrics";
-import { SystemStatusMonitor } from "../StatusMonitor";
+import { DatabaseStatusError, SystemStatusMonitor } from "../StatusMonitor";
 import { CameraManager } from "../../camera/CameraManager";
 import winston from "winston";
 import { MemoryEventBus } from "../../eventbus/MemoryEventBus";
@@ -107,6 +107,22 @@ describe("ServerStatsManager", () => {
     using monitor = new SystemStatusMonitor(manager, systemRepoMock, knexConnectionMock);
     await monitor.getStatusAsync();
     assert.strictEqual(systemRepoMock.getDatabaseSizeAsync.calledOnce, true);
+  });
+
+  it("says when the database is what failed", async () => {
+    const failure = new Error("down");
+    systemRepoMock.getDatabaseSizeAsync.rejects(failure);
+    using monitor = new SystemStatusMonitor(
+      {} as unknown as CameraManager,
+      systemRepoMock,
+      knexConnectionMock,
+    );
+
+    const error = await monitor.getStatusAsync().catch((err: unknown) => err);
+
+    assert.instanceOf(error, DatabaseStatusError);
+    assert.equal(error.message, "down");
+    assert.strictEqual(error.cause, failure);
   });
 
   it("reports its status as metrics, in bytes, until it is disposed", async () => {

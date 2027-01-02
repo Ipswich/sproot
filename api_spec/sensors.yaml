@@ -44,8 +44,7 @@ paths:
         - "Sensors"
       summary: Add a new sensor.
       description: >
-        Adds a new sensor to the service, and regenerates the list of sensors. Returns the information
-        used to create the sensor.
+        Adds a new sensor to the service, and regenerates the list of sensors. Returns the saved sensor.
       requestBody:
         required: true
         content:

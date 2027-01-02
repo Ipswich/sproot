@@ -38,6 +38,30 @@ describe("ApiRootV2", () => {
     assert.sameMembers(readPaths(API_SPEC), domainPaths);
   });
 
+  it("lists the ways to sign in on every operation that needs a role", () => {
+    const spec = loadYaml(readFileSync(API_SPEC, "utf8")) as {
+      paths: Record<
+        string,
+        Partial<
+          Record<(typeof METHODS)[number], { "x-minimum-role"?: string; security?: object[] }>
+        >
+      >;
+    };
+
+    const differing = Object.entries(spec.paths).flatMap(([path, operations]) =>
+      METHODS.filter((method) => {
+        const operation = operations[method];
+        const schemes = (operation?.security ?? []).flatMap((scheme) => Object.keys(scheme));
+        return (
+          operation?.["x-minimum-role"] !== undefined &&
+          schemes.sort().join() !== "bearerAuth,cookieAuth"
+        );
+      }).map((method) => `${method.toUpperCase()} ${path}`),
+    );
+
+    assert.deepEqual(differing, []);
+  });
+
   it("rejects every documented route without a session, except ping and authenticate", async () => {
     const app = express();
     app.set(DI_KEYS.Logger, { error: sinon.stub() });

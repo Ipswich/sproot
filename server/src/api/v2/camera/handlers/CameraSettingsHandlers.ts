@@ -13,6 +13,7 @@ import { SettingsService } from "../../../../settings/SettingsService";
 import { SETTINGS } from "../../../../database/settings/SettingsSchema";
 import { isHttpUrl } from "../isHttpUrl";
 import { toCameraSettingsResponse } from "../toCameraSettingsResponse";
+import { badRequest, notFound, serviceUnavailable, success } from "../../ResponseHelpers";
 
 const OPTIONAL_SETTINGS = {
   captureUrl: "",
@@ -125,28 +126,16 @@ export async function getCameraSettingsAsync(
   response: Response,
 ): Promise<SuccessResponse<CameraSettings> | ErrorResponse> {
   const cameraId = Number(request.params["cameraId"]);
-
   const cameraManager = request.app.get(DI_KEYS.CameraManager) as CameraManager;
-  const settings = await cameraManager.getCameraSettingsAsync(cameraId);
-  if (!settings) {
-    return {
-      statusCode: 404,
-      error: {
-        name: "Not Found",
-        url: request.originalUrl,
-        details: [`Camera ${cameraId} was not found`],
-      },
-      ...response.locals["defaultProperties"],
-    };
-  }
 
-  return {
-    statusCode: 200,
-    content: {
-      data: toCameraSettingsResponse(settings),
-    },
-    ...response.locals["defaultProperties"],
-  };
+  try {
+    const settings = await cameraManager.getCameraSettingsAsync(cameraId);
+    return settings
+      ? success(response, 200, toCameraSettingsResponse(settings))
+      : notFound(request, response, `Camera ${cameraId} was not found`);
+  } catch (error) {
+    return serviceUnavailable(request, response, "Failed to retrieve camera settings", error);
+  }
 }
 
 export async function createCameraSettingsAsync(
@@ -155,42 +144,21 @@ export async function createCameraSettingsAsync(
 ): Promise<SuccessResponse<CameraSettings> | ErrorResponse> {
   const newSettings: CameraSettingsCreate = request.body;
   const settingsService = request.app.get(DI_KEYS.SettingsService) as SettingsService;
-  const problems = await findProblemsAsync(settingsService, newSettings, newSettings);
-  if (problems.length > 0) {
-    return {
-      statusCode: 400,
-      error: {
-        name: "Bad Request",
-        url: request.originalUrl,
-        details: problems,
-      },
-      ...response.locals["defaultProperties"],
-    };
-  }
+  const cameraManager = request.app.get(DI_KEYS.CameraManager) as CameraManager;
 
   try {
-    const cameraManager = request.app.get(DI_KEYS.CameraManager) as CameraManager;
+    const problems = await findProblemsAsync(settingsService, newSettings, newSettings);
+    if (problems.length > 0) {
+      return badRequest(request, response, problems);
+    }
+
     const createdSettings = await cameraManager.addCameraSettingsAsync({
       ...OPTIONAL_SETTINGS,
       ...newSettings,
     });
-    return {
-      statusCode: 201,
-      content: {
-        data: toCameraSettingsResponse(createdSettings),
-      },
-      ...response.locals["defaultProperties"],
-    };
+    return success(response, 201, toCameraSettingsResponse(createdSettings));
   } catch (error) {
-    return {
-      statusCode: 503,
-      error: {
-        name: "Service Unavailable",
-        url: request.originalUrl,
-        details: [`Failed to create camera settings: ${(error as Error).message}`],
-      },
-      ...response.locals["defaultProperties"],
-    };
+    return serviceUnavailable(request, response, "Failed to create camera settings", error);
   }
 }
 
@@ -203,20 +171,12 @@ export async function updateCameraSettingsAsync(
   const newSettings: CameraSettingsUpdate = request.body;
   const settingsService = request.app.get(DI_KEYS.SettingsService) as SettingsService;
   const cameraManager = request.app.get(DI_KEYS.CameraManager) as CameraManager;
-  const notFound = (): ErrorResponse => ({
-    statusCode: 404,
-    error: {
-      name: "Not Found",
-      url: request.originalUrl,
-      details: [`Camera ${cameraId} was not found`],
-    },
-    ...response.locals["defaultProperties"],
-  });
+  const cameraNotFound = () => notFound(request, response, `Camera ${cameraId} was not found`);
 
   try {
     const savedSettings = await cameraManager.getCameraSettingsAsync(cameraId);
     if (!savedSettings) {
-      return notFound();
+      return cameraNotFound();
     }
     const problems = await findProblemsAsync(
       settingsService,
@@ -240,7 +200,7 @@ export async function updateCameraSettingsAsync(
       id: cameraId,
     });
     if (!updatedSettings) {
-      return notFound();
+      return cameraNotFound();
     }
 
     return {
@@ -268,26 +228,13 @@ export async function deleteCameraSettingsAsync(
   response: Response,
 ): Promise<SuccessResponse<string> | ErrorResponse> {
   const cameraId = Number(request.params["cameraId"]);
-
   const cameraManager = request.app.get(DI_KEYS.CameraManager) as CameraManager;
-  const deleted = await cameraManager.deleteCameraSettingsAsync(cameraId);
-  if (!deleted) {
-    return {
-      statusCode: 404,
-      error: {
-        name: "Not Found",
-        url: request.originalUrl,
-        details: [`Camera ${cameraId} was not found`],
-      },
-      ...response.locals["defaultProperties"],
-    };
-  }
 
-  return {
-    statusCode: 200,
-    content: {
-      data: `Camera ${cameraId} deleted successfully`,
-    },
-    ...response.locals["defaultProperties"],
-  };
+  try {
+    return (await cameraManager.deleteCameraSettingsAsync(cameraId))
+      ? success(response, 200, `Camera ${cameraId} deleted successfully`)
+      : notFound(request, response, `Camera ${cameraId} was not found`);
+  } catch (error) {
+    return serviceUnavailable(request, response, "Failed to delete camera", error);
+  }
 }

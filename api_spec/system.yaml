@@ -6,9 +6,8 @@ paths:
         - "System"
       summary: "Power off the system."
       description: >
-        Powers off the system. This operation is permanent and cannot be undone. Though, it 
-        should come back if you haven't changed any docker settings. It's intent is more of a
-        "restart" then a "power off".
+        Shuts the Sproot server down 3 seconds after the response. With the provided Docker Compose files, Docker
+        then starts it again, so this works as a restart.
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -73,6 +72,8 @@ paths:
           $ref: "common.yaml#/components/responses/Forbidden"
         500:
           $ref: "common.yaml#/components/responses/InternalServerError"
+        503:
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
 
   /api/v2/system/backups:
     get:
@@ -244,8 +245,6 @@ paths:
           $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
-        500:
-          $ref: "common.yaml#/components/responses/InternalServerError"
 
   /api/v2/system/backups/create/status:
     get:

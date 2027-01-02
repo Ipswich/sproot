@@ -44,8 +44,7 @@ paths:
         - "Outputs"
       summary: Add a new output.
       description: >
-        Adds a new output to the service, and regenerates the list of outputs. Returns the information
-        used to create the output.
+        Adds a new output to the service, and regenerates the list of outputs. Returns the saved output.
       requestBody:
         required: true
         content:

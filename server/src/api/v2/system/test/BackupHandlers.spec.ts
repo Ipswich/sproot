@@ -34,11 +34,43 @@ describe("BackupHandlers.ts", () => {
           },
         },
       } as unknown as Response;
-      const result = (await systemBackupListHandlerAsync(response)) as SuccessResponse;
+      const result = (await systemBackupListHandlerAsync(
+        {} as Request,
+        response,
+      )) as SuccessResponse;
       assert.equal(result.statusCode, 200);
       assert.equal(result.timestamp, response.locals["defaultProperties"]["timestamp"]);
       assert.equal(result.requestId, response.locals["defaultProperties"]["requestId"]);
       assert.isArray(result.content!.data);
+    });
+
+    it("should return 500 with the reason, and log it, when the list cannot be read", async () => {
+      const failure = new Error("EACCES: permission denied");
+      const listStub = sinon.stub(Backups, "getCompletedFileNamesAsync").rejects(failure);
+      const logError = sinon.stub();
+      const request = {
+        app: { get: () => ({ error: logError }) },
+        originalUrl: "/api/v2/system/backups",
+      } as unknown as Request;
+      try {
+        const result = await systemBackupListHandlerAsync(request, {
+          locals: { defaultProperties: { timestamp: "now", requestId: "r" } },
+        } as unknown as Response);
+
+        assert.deepEqual(result, {
+          statusCode: 500,
+          error: {
+            name: "Internal Server Error",
+            url: "/api/v2/system/backups",
+            details: ["Failed to list backups: EACCES: permission denied"],
+          },
+          timestamp: "now",
+          requestId: "r",
+        });
+        assert.isTrue(logError.calledOnceWith("Failed to list backups", { err: failure }));
+      } finally {
+        listStub.restore();
+      }
     });
   });
 

@@ -46,8 +46,7 @@ paths:
         - "Automations"
       summary: Add a new automation.
       description: >
-        Adds a new automation to the service, and regenerates the list of automations. Returns the information
-        used to create the automation.
+        Adds a new automation to the service, and regenerates the list of automations. Returns the saved automation.
       requestBody:
         required: true
         content:

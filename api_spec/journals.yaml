@@ -46,8 +46,7 @@ paths:
         - "Tags"
       summary: Add a new journal tag.
       description: >
-        Adds a new journal tag to the service. Returns the information
-        used to create the journal tag.
+        Adds a new journal tag to the service. Returns the saved journal tag.
       requestBody:
         required: true
         content:
@@ -78,6 +77,8 @@ paths:
           $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
+        409:
+          $ref: "#/components/responses/TagNameTaken"
         503:
           $ref: "common.yaml#/components/responses/ServiceUnavailable"
 
@@ -134,6 +135,8 @@ paths:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
           $ref: "common.yaml#/components/responses/NotFound"
+        409:
+          $ref: "#/components/responses/TagNameTaken"
         503:
           $ref: "common.yaml#/components/responses/ServiceUnavailable"
     delete:
@@ -233,8 +236,7 @@ paths:
         - "Tags"
       summary: Add a new journal entry tag.
       description: >
-        Adds a new journal entry tag to the service. Returns the information
-        used to create the journal entry tag.
+        Adds a new journal entry tag to the service. Returns the saved journal entry tag.
       requestBody:
         required: true
         content:
@@ -265,6 +267,8 @@ paths:
           $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
+        409:
+          $ref: "#/components/responses/TagNameTaken"
         503:
           $ref: "common.yaml#/components/responses/ServiceUnavailable"
 
@@ -321,6 +325,8 @@ paths:
           $ref: "common.yaml#/components/responses/Forbidden"
         404:
           $ref: "common.yaml#/components/responses/NotFound"
+        409:
+          $ref: "#/components/responses/TagNameTaken"
         503:
           $ref: "common.yaml#/components/responses/ServiceUnavailable"
     delete:
@@ -420,8 +426,7 @@ paths:
         - "Journals"
       summary: Add a new journal.
       description: >
-        Adds a new journal to the service. Returns the information
-        used to create the journal.
+        Adds a new journal to the service. Returns the saved journal.
       requestBody:
         required: true
         content:
@@ -780,8 +785,7 @@ paths:
         - "Journals"
       summary: Add a new entry to a journal.
       description: >
-        Adds a new journal entry to a journal based on the provided journal ID. Returns the information
-        used to create the journal entry.
+        Adds a new journal entry to a journal based on the provided journal ID. Returns the saved journal entry.
       parameters:
         - in: path
           name: journalId
@@ -1112,6 +1116,31 @@ paths:
           $ref: "common.yaml#/components/responses/ServiceUnavailable"
 
 components:
+  responses:
+    TagNameTaken:
+      description: >
+        Another tag of the same kind already has the name.
+      headers:
+        X-Request-Id:
+          $ref: "common.yaml#/components/headers/XRequestId"
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: "common.yaml#/components/schemas/ErrorResponse"
+              - properties:
+                  statusCode:
+                    example: 409
+                  error:
+                    properties:
+                      name:
+                        example: "Conflict"
+                      url:
+                        example: "/api/v2/tags/journals"
+                      details:
+                        example:
+                          - "The tag name Ferns is already in use."
+
   schemas:
     JournalTag:
       description: "A tag of a journal or of a journal entry."

@@ -23,7 +23,7 @@ import { ESP32ConnectionRegistry } from "../../../../esp32/ESP32ConnectionRegist
 import { SensorList } from "../../../../sensors/list/SensorList";
 import { OutputList } from "../../../../outputs/list/OutputList";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
-import { badRequest } from "../../ResponseHelpers";
+import { badRequest, serviceUnavailable } from "../../ResponseHelpers";
 import { toSubcontrollerResponse } from "../toSubcontrollerResponse";
 
 export async function getSubcontrollerHandlerAsync(
@@ -51,15 +51,7 @@ export async function getSubcontrollerHandlerAsync(
       ...response.locals["defaultProperties"],
     };
   } catch (error) {
-    return {
-      statusCode: 500,
-      error: {
-        name: "Internal Server Error",
-        url: request.originalUrl,
-        details: ["Failed to retrieve subcontrollers.", (error as Error).message],
-      },
-      ...response.locals["defaultProperties"],
-    };
+    return serviceUnavailable(request, response, "Failed to retrieve subcontrollers", error);
   }
 }
 
@@ -187,15 +179,7 @@ export async function postSubcontrollerHandlerAsync(
       ...response.locals["defaultProperties"],
     };
   } catch (error) {
-    return {
-      statusCode: 500,
-      error: {
-        name: "Internal Server Error",
-        url: request.originalUrl,
-        details: ["Failed to add subcontroller.", (error as Error).message],
-      },
-      ...response.locals["defaultProperties"],
-    };
+    return serviceUnavailable(request, response, "Failed to add subcontroller", error);
   }
 }
 
@@ -235,15 +219,7 @@ export async function patchSubcontrollerHandlerAsync(
       ...response.locals["defaultProperties"],
     };
   } catch (error) {
-    return {
-      statusCode: 500,
-      error: {
-        name: "Internal Server Error",
-        url: request.originalUrl,
-        details: ["Failed to update subcontroller.", (error as Error).message],
-      },
-      ...response.locals["defaultProperties"],
-    };
+    return serviceUnavailable(request, response, "Failed to update subcontroller", error);
   }
 }
 
@@ -277,15 +253,7 @@ export async function deleteSubcontrollerAsync(
       ...response.locals["defaultProperties"],
     };
   } catch (error) {
-    return {
-      statusCode: 500,
-      error: {
-        name: "Internal Server Error",
-        url: request.originalUrl,
-        details: ["Failed to delete subcontroller.", (error as Error).message],
-      },
-      ...response.locals["defaultProperties"],
-    };
+    return serviceUnavailable(request, response, "Failed to delete subcontroller", error);
   }
 }
 
@@ -425,15 +393,7 @@ export async function adoptESP32HandlerAsync(
       ...response.locals["defaultProperties"],
     };
   } catch (error) {
-    return {
-      statusCode: 500,
-      error: {
-        name: "Internal Server Error",
-        url: request.originalUrl,
-        details: ["Failed to adopt subcontroller.", (error as Error).message],
-      },
-      ...response.locals["defaultProperties"],
-    };
+    return serviceUnavailable(request, response, "Failed to adopt subcontroller", error);
   }
 }
 
@@ -484,15 +444,7 @@ export async function confirmESP32ProvisionedHandlerAsync(
       };
     }
   } catch (error) {
-    return {
-      statusCode: 500,
-      error: {
-        name: "Internal Server Error",
-        url: request.originalUrl,
-        details: ["Failed to confirm the hotspot password.", (error as Error).message],
-      },
-      ...response.locals["defaultProperties"],
-    };
+    return serviceUnavailable(request, response, "Failed to confirm the hotspot password", error);
   }
   return confirmedResponse(response);
 }

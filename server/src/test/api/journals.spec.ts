@@ -153,6 +153,50 @@ describe("API Tests", function () {
     });
   });
 
+  describe("Tag names that are already taken", () => {
+    for (const path of ["/api/v2/tags/journals", "/api/v2/tags/entries"]) {
+      it(`should return 409 for creating or renaming a tag at ${path}`, async () => {
+        const createAsync = async (name: string): Promise<number> => {
+          const response = await request(server).post(path).send({ name }).expect(201);
+          return response.body["content"].data.id;
+        };
+        const takenId = await createAsync("APITest Taken");
+        const otherId = await createAsync("APITest Other");
+        try {
+          const created = await request(server)
+            .post(path)
+            .send({ name: "APITest Taken" })
+            .expect(409);
+          const renamed = await request(server)
+            .patch(`${path}/${otherId}`)
+            .send({ name: "APITest Taken" })
+            .expect(409);
+          for (const response of [created, renamed]) {
+            validateMiddlewareValues(response);
+            assert.equal(response.body.error.name, "Conflict");
+            assert.deepEqual(response.body.error.details, [
+              "The tag name APITest Taken is already in use.",
+            ]);
+          }
+
+          const list = await request(server).get(path).expect(200);
+          const names = list.body["content"].data
+            .filter(({ id }: { id: number }) => [takenId, otherId].includes(id))
+            .map(({ name }: { name: string }) => name);
+          assert.sameMembers(names, ["APITest Taken", "APITest Other"]);
+
+          await request(server)
+            .patch(`${path}/${takenId}`)
+            .send({ name: "APITest Taken", color: "#000000" })
+            .expect(200);
+        } finally {
+          await request(server).delete(`${path}/${takenId}`).expect(200);
+          await request(server).delete(`${path}/${otherId}`).expect(200);
+        }
+      });
+    }
+  });
+
   describe("Journal Routes", () => {
     let journalId: number;
 

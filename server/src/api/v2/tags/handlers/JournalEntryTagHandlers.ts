@@ -3,6 +3,8 @@ import { ErrorResponse, SuccessResponse } from "@sproot/common/api/v2/Responses"
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
 import { JournalService } from "../../../../journals/JournalService";
 import { toJournalTagResponse } from "../toJournalTagResponse";
+import { TagNameTakenError } from "../../../../database/repositories/journals/tags/TagNameTakenError";
+import { error, serviceUnavailable } from "../../ResponseHelpers";
 import { JournalTag, JournalTagCreate, JournalTagUpdate } from "@sproot/common/api/v2/Schemas";
 import { JournalEntryTag } from "../../../../journals/JournalEntryTag";
 
@@ -37,7 +39,7 @@ export async function getAsync(
 }
 
 /**
- * Possible statusCodes: 201, 400, 503
+ * Possible statusCodes: 201, 400, 409, 503
  */
 export async function addAsync(
   req: Request,
@@ -53,22 +55,17 @@ export async function addAsync(
       content: { data: toJournalTagResponse({ id: newId, name: name, color: color ?? null }) },
       ...res.locals["defaultProperties"],
     };
-  } catch (error) {
-    response = {
-      statusCode: 503,
-      error: {
-        name: "Service Unavailable",
-        url: req.originalUrl,
-        details: [`Failed to create journal entry tag: ${(error as Error).message}`],
-      },
-      ...res.locals["defaultProperties"],
-    };
+  } catch (err) {
+    response =
+      err instanceof TagNameTakenError
+        ? error(req, res, 409, "Conflict", [err.message])
+        : serviceUnavailable(req, res, "Failed to create journal entry tag", err);
   }
   return response;
 }
 
 /**
- * Possible statusCodes: 200, 400, 404, 503
+ * Possible statusCodes: 200, 400, 404, 409, 503
  */
 export async function updateAsync(
   req: Request,
@@ -107,16 +104,11 @@ export async function updateAsync(
       content: { data: toJournalTagResponse(updated) },
       ...res.locals["defaultProperties"],
     };
-  } catch (error) {
-    response = {
-      statusCode: 503,
-      error: {
-        name: "Service Unavailable",
-        url: req.originalUrl,
-        details: [`Failed to update journal entry tag: ${(error as Error).message}`],
-      },
-      ...res.locals["defaultProperties"],
-    };
+  } catch (err) {
+    response =
+      err instanceof TagNameTakenError
+        ? error(req, res, 409, "Conflict", [err.message])
+        : serviceUnavailable(req, res, "Failed to update journal entry tag", err);
   }
   return response;
 }

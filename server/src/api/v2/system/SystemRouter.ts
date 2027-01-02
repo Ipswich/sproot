@@ -28,8 +28,8 @@ router.get("/status", async (req: Request, res: Response) => {
   return;
 });
 
-router.get("/backups", requireRole("admin"), async (_req: Request, res: Response) => {
-  const response = await systemBackupListHandlerAsync(res);
+router.get("/backups", requireRole("admin"), async (req: Request, res: Response) => {
+  const response = await systemBackupListHandlerAsync(req, res);
 
   res.status(response.statusCode).json(response);
   return;

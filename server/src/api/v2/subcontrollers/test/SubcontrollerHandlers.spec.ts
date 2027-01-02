@@ -82,13 +82,13 @@ function setup(rows: Subcontroller[] = [esp32Row()]) {
   return { subcontrollers, esp32Connections, sensorList, outputList, logError, request, response };
 }
 
-function assertInternalServerError(result: SuccessResponse | ErrorResponse, message: string) {
+function assertServiceUnavailable(result: SuccessResponse | ErrorResponse, message: string) {
   assert.deepEqual(result, {
-    statusCode: 500,
+    statusCode: 503,
     error: {
-      name: "Internal Server Error",
+      name: "Service Unavailable",
       url: "/api/v2/subcontrollers",
-      details: [message, "down"],
+      details: [`${message}: down`],
     },
     timestamp: "now",
     requestId: "r",
@@ -120,13 +120,13 @@ describe("SubcontrollerHandlers.ts tests", function () {
       );
     });
 
-    it("returns 500 when the database fails", async function () {
+    it("returns 503 when the database fails", async function () {
       const { request, response, subcontrollers } = setup();
       subcontrollers.getAllAsync.rejects(new Error("down"));
 
       const result = await getSubcontrollerHandlerAsync(request(), response);
 
-      assertInternalServerError(result, "Failed to retrieve subcontrollers.");
+      assertServiceUnavailable(result, "Failed to retrieve subcontrollers");
     });
   });
 
@@ -260,7 +260,7 @@ describe("SubcontrollerHandlers.ts tests", function () {
       assert.isTrue(esp32Connections.rebuildAsync.calledOnceWith(7));
     });
 
-    it("returns 500 when the database fails", async function () {
+    it("returns 503 when the database fails", async function () {
       const { request, response, subcontrollers, esp32Connections } = setup();
       subcontrollers.addAsync.rejects(new Error("down"));
 
@@ -269,7 +269,7 @@ describe("SubcontrollerHandlers.ts tests", function () {
         response,
       );
 
-      assertInternalServerError(result, "Failed to add subcontroller.");
+      assertServiceUnavailable(result, "Failed to add subcontroller");
       assert.isTrue(esp32Connections.rebuildAsync.notCalled);
     });
   });
@@ -318,7 +318,7 @@ describe("SubcontrollerHandlers.ts tests", function () {
       assert.isTrue(esp32Connections.rebuildAsync.notCalled);
     });
 
-    it("returns 500 when the database fails", async function () {
+    it("returns 503 when the database fails", async function () {
       const { request, response, subcontrollers } = setup();
       subcontrollers.updateAsync.rejects(new Error("down"));
 
@@ -327,7 +327,7 @@ describe("SubcontrollerHandlers.ts tests", function () {
         response,
       );
 
-      assertInternalServerError(result, "Failed to update subcontroller.");
+      assertServiceUnavailable(result, "Failed to update subcontroller");
     });
   });
 
@@ -499,13 +499,13 @@ describe("SubcontrollerHandlers.ts tests", function () {
       assert.isTrue(esp32Connections.removeAsync.notCalled);
     });
 
-    it("returns 500 when the database fails", async function () {
+    it("returns 503 when the database fails", async function () {
       const { request, response, subcontrollers, esp32Connections } = setup();
       subcontrollers.deleteAsync.rejects(new Error("down"));
 
       const result = await deleteSubcontrollerAsync(request({ deviceId: "1" }), response);
 
-      assertInternalServerError(result, "Failed to delete subcontroller.");
+      assertServiceUnavailable(result, "Failed to delete subcontroller");
       assert.isTrue(esp32Connections.removeAsync.notCalled);
     });
   });
@@ -635,13 +635,13 @@ describe("SubcontrollerHandlers.ts tests", function () {
       assert.isTrue(subcontrollers.getAllAsync.notCalled);
     });
 
-    it("returns 500 when the database fails", async function () {
+    it("returns 503 when the database fails", async function () {
       const { request, response, subcontrollers, esp32Connections } = setup();
       subcontrollers.getAllAsync.rejects(new Error("down"));
 
       const result = await adoptESP32HandlerAsync(request({}, validBody), response);
 
-      assert.equal(result.statusCode, 500);
+      assertServiceUnavailable(result, "Failed to adopt subcontroller");
       assert.isTrue(esp32Connections.rebuildAsync.notCalled);
     });
   });
@@ -704,7 +704,7 @@ describe("SubcontrollerHandlers.ts tests", function () {
       assert.isTrue(subcontrollers.confirmPendingHotspotPasswordAsync.notCalled);
     });
 
-    it("returns 500 when the database fails", async function () {
+    it("returns 503 when the database fails", async function () {
       const { request, response, subcontrollers } = setup([pendingRow()]);
       subcontrollers.confirmPendingHotspotPasswordAsync.rejects(new Error("down"));
 
@@ -713,7 +713,7 @@ describe("SubcontrollerHandlers.ts tests", function () {
         response,
       );
 
-      assert.equal(result.statusCode, 500);
+      assertServiceUnavailable(result, "Failed to confirm the hotspot password");
     });
   });
 });

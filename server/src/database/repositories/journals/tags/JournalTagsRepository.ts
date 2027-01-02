@@ -2,6 +2,7 @@ import type { IJournalTagsRepository } from "./IJournalTagsRepository";
 import { JournalTag } from "../../../../journals/JournalTag";
 import { JournalTagLink } from "../../../../journals/JournalTagLink";
 import { BaseKnexRepository } from "../../utils/BaseKnexRepository";
+import { toTagNameTakenError } from "./TagNameTakenError";
 
 export class JournalTagsRepository extends BaseKnexRepository implements IJournalTagsRepository {
   async getTagsAsync(): Promise<JournalTag[]> {
@@ -9,13 +10,21 @@ export class JournalTagsRepository extends BaseKnexRepository implements IJourna
   }
 
   async addTagAsync(name: string, color: string | null): Promise<number> {
-    return this.insertAndGetIdAsync("journal_tags", { name, color });
+    try {
+      return await this.insertAndGetIdAsync("journal_tags", { name, color });
+    } catch (error) {
+      throw toTagNameTakenError(error, name);
+    }
   }
 
   async updateTagAsync(tag: JournalTag): Promise<void> {
-    return this.table("journal_tags")
-      .where("id", tag.id)
-      .update({ name: tag.name, color: tag.color });
+    try {
+      await this.table("journal_tags")
+        .where("id", tag.id)
+        .update({ name: tag.name, color: tag.color });
+    } catch (error) {
+      throw toTagNameTakenError(error, tag.name);
+    }
   }
 
   async deleteTagAsync(id: number): Promise<void> {

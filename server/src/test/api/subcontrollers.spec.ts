@@ -12,6 +12,7 @@ import { SensorList } from "../../sensors/list/SensorList";
 import { OutputList } from "../../outputs/list/OutputList";
 import { MdnsService } from "../../system/MdnsService";
 import { FirmwareManager } from "../../system/FirmwareManager";
+import { ISprootDB } from "../../database/ISprootDB";
 import { DI_KEYS } from "../../utils/DependencyInjectionConstants";
 
 describe("API Tests", function () {
@@ -430,6 +431,45 @@ describe("API Tests", function () {
           .patch("/api/v2/subcontrollers/999999")
           .send({ name: "Missing" })
           .expect(404);
+      });
+    });
+
+    describe("Database failures", async () => {
+      it("should return 503 and say what failed", async () => {
+        const { subcontrollers } = app.get(DI_KEYS.SprootDB) as ISprootDB;
+        const sandbox = sinon.createSandbox();
+        for (const method of ["getAllAsync", "addAsync", "deleteAsync"] as const) {
+          sandbox.stub(subcontrollers, method).rejects(new Error("down"));
+        }
+        const path = "/api/v2/subcontrollers";
+        const agent = request(server);
+        try {
+          for (const [pending, message] of [
+            [agent.get(path), "Failed to retrieve subcontrollers"],
+            [
+              agent.post(path).send({ name: "Down", hostName: "sproot-down.local" }),
+              "Failed to add subcontroller",
+            ],
+            [agent.patch(`${path}/1`).send({ name: "Down" }), "Failed to update subcontroller"],
+            [agent.delete(`${path}/1`), "Failed to delete subcontroller"],
+            [
+              agent
+                .post(`${path}/esp32/adopt`)
+                .send({ hostName: "sproot-down", version: "1.0.0", protocol: 1 }),
+              "Failed to adopt subcontroller",
+            ],
+            [
+              agent.post(`${path}/1/esp32/provisioned`).send({ apPassword: "whatever-pass" }),
+              "Failed to confirm the hotspot password",
+            ],
+          ] as const) {
+            const response = await pending.expect(503);
+            validateMiddlewareValues(response);
+            assert.deepEqual(response.body.error.details, [`${message}: down`]);
+          }
+        } finally {
+          sandbox.restore();
+        }
       });
     });
 

@@ -7,6 +7,7 @@ import { app, server, baseUrl } from "../setup";
 import { DI_KEYS } from "../../utils/DependencyInjectionConstants";
 import type { ISprootDB } from "../../database/ISprootDB";
 import type { ISystemRepository } from "../../database/repositories/system/ISystemRepository";
+import { Backups } from "../../system/Backups";
 import { SETTINGS } from "../../database/settings/SettingsSchema";
 
 describe("API Tests", function () {
@@ -71,6 +72,21 @@ describe("API Tests", function () {
           assert.isNumber(data.system.freeDiskSize);
           assert.isNumber(data.timelapse.directorySize);
         });
+
+        it("should return 503 when the database fails", async () => {
+          const sizeStub = sinon
+            .stub(app.get(DI_KEYS.SprootDB).system as ISystemRepository, "getDatabaseSizeAsync")
+            .rejects(new Error("down"));
+          try {
+            const response = await request(server).get("/api/v2/system/status").expect(503);
+            validateMiddlewareValues(response);
+            assert.deepEqual(response.body.error.details, [
+              "Failed to retrieve system status: down",
+            ]);
+          } finally {
+            sizeStub.restore();
+          }
+        });
       });
     });
     describe("Backups", async () => {
@@ -82,6 +98,21 @@ describe("API Tests", function () {
             validateMiddlewareValues(response);
 
             assert.isArray(data);
+          });
+
+          it("should return 500 and say what failed when the list cannot be read", async () => {
+            const listStub = sinon
+              .stub(Backups, "getCompletedFileNamesAsync")
+              .rejects(new Error("EACCES: permission denied"));
+            try {
+              const response = await request(server).get("/api/v2/system/backups").expect(500);
+              validateMiddlewareValues(response);
+              assert.deepEqual(response.body.error.details, [
+                "Failed to list backups: EACCES: permission denied",
+              ]);
+            } finally {
+              listStub.restore();
+            }
           });
         });
       });
