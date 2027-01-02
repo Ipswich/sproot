@@ -1,4 +1,4 @@
-import { ReadingType } from "../sensors/ReadingType";
+import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import { ConditionGroupType, ConditionOperator } from "./ConditionTypes";
 
 interface ISensorCondition {

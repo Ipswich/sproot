@@ -1,6 +1,6 @@
 import { Automation } from "../Automation";
 import { AutomationEvent } from "../AutomationEvent";
-import { IAutomationEventPayload } from "@sproot/common/automation/IAutomationEventPayload";
+import { IAutomationEventPayload } from "../IAutomationEventPayload";
 import { assert } from "chai";
 import sinon from "sinon";
 import { SensorList } from "../../sensors/list/SensorList";

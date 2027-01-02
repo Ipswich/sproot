@@ -1,5 +1,5 @@
 import { BatchObservableResult, metrics, ObservableResult } from "@opentelemetry/api";
-import { CONNECTION_STATES, ConnectionState } from "@sproot/common/esp32/ConnectionStatus";
+import { CONNECTION_STATES, ConnectionState } from "../esp32/ConnectionStatus";
 import type { DatabaseJobRuns } from "../database/repositories/system/ISystemRepository";
 import { OUTCOME_ATTRIBUTE } from "./Metrics";
 import { SPROOT_SCOPE_NAME } from "./Spans";

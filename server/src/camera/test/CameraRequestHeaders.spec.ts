@@ -2,7 +2,7 @@ import { assert } from "chai";
 import { once } from "events";
 import { createServer, IncomingMessage, Server, ServerResponse } from "http";
 import { AddressInfo } from "net";
-import { generateInterserviceAuthenticationToken } from "@sproot/common/utility/InterserviceAuthentication";
+import { generateInterserviceAuthenticationToken } from "../InterserviceAuthentication";
 import { createCameraRequestHeaders } from "../CameraRequestHeaders";
 
 describe("CameraRequestHeaders", () => {

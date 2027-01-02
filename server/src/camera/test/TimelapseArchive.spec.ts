@@ -8,7 +8,7 @@ import sinon from "sinon";
 import { Readable } from "stream";
 import { buffer } from "stream/consumers";
 import winston from "winston";
-import * as Constants from "@sproot/common/utility/Constants";
+import * as Constants from "../../utils/Constants";
 import TimelapseArchive, { TimelapseDateRange } from "../TimelapseArchive";
 import {
   getCameraArchiveDirectory,

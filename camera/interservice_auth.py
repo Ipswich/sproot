@@ -17,7 +17,7 @@ def load_key() -> str:
 
 
 def generate_token(key: str, now: datetime) -> str:
-    """The same token as `generateInterserviceAuthenticationToken` in `common`: it changes at half past each hour."""
+    """The same token as `generateInterserviceAuthenticationToken` in `server`: it changes at half past each hour."""
     nearest_hour = (now.astimezone(timezone.utc) + timedelta(minutes=30)).replace(
         minute=0, second=0, microsecond=0
     )

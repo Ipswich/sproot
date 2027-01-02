@@ -2,7 +2,7 @@ import { CronJob } from "cron";
 import winston from "winston";
 import { OutputList } from "../outputs/list/OutputList";
 import { SensorList } from "../sensors/list/SensorList";
-import * as Constants from "@sproot/common/utility/Constants";
+import * as Constants from "../utils/Constants";
 import { Backups } from "./Backups";
 import { ISystemRepository } from "../database/repositories/system/ISystemRepository";
 import { ISettingsRepository } from "../database/settings/ISettingsRepository";

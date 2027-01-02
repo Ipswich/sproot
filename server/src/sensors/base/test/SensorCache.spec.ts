@@ -6,7 +6,7 @@ import * as sinon from "sinon";
 import { Reading } from "../../Reading";
 import { SensorCache } from "../SensorCache";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
-import { DeviceDataQueryRow } from "@sproot/common/api/v2/QueryTypes";
+import { DeviceDataQueryRow } from "../../../history/QueryTypes";
 
 const mockSensorsRepo: ISensorsRepository = {
   getAllAsync: async () => [],

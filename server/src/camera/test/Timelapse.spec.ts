@@ -8,7 +8,7 @@ import { SpanStatusCode, trace } from "@opentelemetry/api";
 import Timelapse from "../Timelapse";
 import { CAMERA_TIMELAPSE_CAPTURE_SPAN } from "../../telemetry/Spans";
 import { InMemoryTelemetry } from "../../telemetry/test/InMemoryTelemetry";
-import * as Constants from "@sproot/common/utility/Constants";
+import * as Constants from "../../utils/Constants";
 import { CameraConfiguration } from "../CameraConfiguration";
 import { getCameraTimelapseDayDirectory, getCameraTimelapseDirectory } from "../CameraPaths";
 

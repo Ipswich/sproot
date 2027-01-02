@@ -1,5 +1,5 @@
 import { Knex } from "knex";
-import { decrypt, encrypt } from "@sproot/common/utility/Crypto";
+import { decrypt, encrypt } from "../../../utils/Crypto";
 import { NotificationDestination } from "../../../notifications/NotificationDestination";
 import { getEncryptionKey } from "../../../utils/encryptionKey";
 import { BaseKnexRepository } from "../utils/BaseKnexRepository";

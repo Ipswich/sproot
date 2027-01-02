@@ -2,9 +2,9 @@ import {
   Aggregate,
   OutputDataQueryRequest,
   OutputDataQueryResponse,
-  OutputMetric,
   VALID_AGGREGATES,
-} from "@sproot/common/api/v2/QueryTypes";
+} from "../../../../history/QueryTypes";
+import { OutputMetric } from "@sproot/common/api/v2/QueryTypes";
 import { createDataQueryHandler } from "../../shared/DataQueryHandler";
 
 const METRIC_AGGREGATES: Record<OutputMetric, readonly Aggregate[]> = {

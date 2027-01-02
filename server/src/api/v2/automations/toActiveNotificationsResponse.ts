@@ -1,6 +1,6 @@
 import { ActiveNotification, ActiveNotifications } from "@sproot/common/api/v2/Schemas";
-import { IActiveNotification } from "@sproot/common/automation/IActiveNotification";
-import { IActiveNotificationsResponse } from "@sproot/common/automation/IActiveNotificationResponse";
+import { IActiveNotification } from "../../../automation/notifications/IActiveNotification";
+import { IActiveNotificationsResponse } from "../../../automation/notifications/IActiveNotificationResponse";
 import { toConditionEvaluationsResponse } from "./toConditionEvaluationsResponse";
 
 function toActiveNotificationResponse(notification: IActiveNotification): ActiveNotification {

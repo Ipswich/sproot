@@ -1,5 +1,5 @@
-import { ConditionGroupType } from "@sproot/common/automation/ConditionTypes";
-import { IDateRangeCondition } from "@sproot/common/automation/IDateRangeCondition";
+import { ConditionGroupType } from "../../../../automation/conditions/ConditionTypes";
+import { IDateRangeCondition } from "../../../../automation/conditions/IDateRangeCondition";
 import type { IDateRangeConditionsRepository } from "./IDateRangeConditionsRepository";
 import { DateRangeConditionConfiguration } from "../../../../automation/conditions/DateRangeConditionConfiguration";
 import { Knex } from "knex";

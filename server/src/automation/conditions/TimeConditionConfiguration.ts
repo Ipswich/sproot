@@ -1,5 +1,5 @@
-import { ConditionGroupType } from "@sproot/common/automation/ConditionTypes";
-import { TimeConditionPhaseAnchorType } from "@sproot/common/automation/ITimeCondition";
+import { ConditionGroupType } from "./ConditionTypes";
+import { TimeConditionPhaseAnchorType } from "./ITimeCondition";
 
 export type TimeConditionConfiguration = {
   id: number;

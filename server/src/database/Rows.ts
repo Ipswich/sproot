@@ -2,21 +2,19 @@ import type {
   ConditionGroupType,
   ConditionOperator,
   OutputConditionMetric,
-} from "@sproot/common/automation/ConditionTypes";
-import type { AutomationOperator } from "@sproot/common/automation/IAutomation";
-import type { IConditionEvaluations } from "@sproot/common/automation/IAutomationEventPayload";
-import type { TimeConditionPhaseAnchorType } from "@sproot/common/automation/ITimeCondition";
+} from "../automation/conditions/ConditionTypes";
+import type { AutomationOperator } from "../automation/IAutomation";
+import type { IConditionEvaluations } from "../automation/IAutomationEventPayload";
+import type { TimeConditionPhaseAnchorType } from "../automation/conditions/ITimeCondition";
 import type { OutputActionPrecedence } from "@sproot/common/automation/OutputActionPrecedence";
 import type { OutputCurve } from "@sproot/common/automation/OutputCurve";
 import type { OutputRange } from "@sproot/common/automation/OutputRange";
 import type { OutputVariation } from "@sproot/common/automation/OutputVariation";
 import type { UserRole } from "@sproot/common/authentication/UserRole";
-import type {
-  NotificationDeliveryKind,
-  NotificationDeliveryStatus,
-} from "@sproot/common/notifications/NotificationDelivery";
-import type { NotificationEpisodeEndReason } from "@sproot/common/notifications/NotificationEpisode";
-import type { NotificationSeverity } from "@sproot/common/notifications/NotificationSeverity";
+import type { NotificationDeliveryKind } from "../notifications/NotificationDelivery";
+import type { NotificationDeliveryStatus } from "@sproot/common/notifications/NotificationDelivery";
+import type { NotificationEpisodeEndReason } from "../notifications/NotificationEpisode";
+import type { NotificationSeverity } from "../notifications/NotificationSeverity";
 import type { ControlMode } from "../outputs/base/IOutputBase";
 import type { Models as OutputModels } from "@sproot/common/outputs/Models";
 import type { Models as SensorModels } from "@sproot/common/sensors/Models";

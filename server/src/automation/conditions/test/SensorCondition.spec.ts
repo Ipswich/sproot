@@ -3,7 +3,7 @@ import { SensorBase } from "../../../sensors/base/SensorBase";
 import { MISSING_READING_MILLISECONDS } from "@sproot/common/sensors/MissingReading";
 import { SensorCondition } from "../SensorCondition";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
-import type { ConditionOperator } from "@sproot/common/automation/ConditionTypes";
+import type { ConditionOperator } from "../ConditionTypes";
 
 import { assert } from "chai";
 import sinon from "sinon";

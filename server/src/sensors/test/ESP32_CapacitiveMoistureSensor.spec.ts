@@ -12,7 +12,7 @@ import winston from "winston";
 import { ESP32ConnectionRegistry } from "../../esp32/ESP32ConnectionRegistry";
 import { ESP32RequestError } from "../../esp32/ESP32Connection";
 import { Subcontroller } from "../../subcontrollers/Subcontroller";
-import { DeviceDataQueryRow } from "@sproot/common/api/v2/QueryTypes";
+import { DeviceDataQueryRow } from "../../history/QueryTypes";
 
 const mockSensorsRepo: ISensorsRepository = {
   getAllAsync: async () => [],

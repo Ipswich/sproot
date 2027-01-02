@@ -12,7 +12,7 @@ import {
   DataQueryRequestBase,
   DataQueryResponseBase,
   DataQueryXAxis,
-} from "@sproot/common/api/v2/QueryTypes";
+} from "../../../history/QueryTypes";
 
 type DataQueryParameters = Omit<DataQueryRequestBase, "timeRange"> & {
   "timeRange.start": string;

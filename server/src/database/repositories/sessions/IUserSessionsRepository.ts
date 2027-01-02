@@ -1,4 +1,4 @@
-import { IUser } from "@sproot/common/authentication/IUser";
+import { IUser } from "../../../authentication/IUser";
 import { UserSession } from "../../../authentication/UserSession";
 
 export type ActiveSession = { user: IUser; expiresAt: Date };

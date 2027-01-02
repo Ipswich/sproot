@@ -3,16 +3,24 @@ import type {
   TimeCondition,
 } from "@sproot/common/api/v2/Schemas";
 import {
-  getDynamicTimePointLabel,
+  DYNAMIC_TIME_POINT_LABELS,
+  isDynamicTimePoint,
   type DynamicTimePoint,
 } from "@sproot/common/automation/TimeConditionTimePoints";
-import {
-  formatDateTime,
-  formatMilitaryTime,
-} from "@sproot/common/utility/TimeMethods";
+import { formatDateTime, formatMilitaryTime } from "../../../utils/timeFormats";
 import { formatOrdinal, MONTHS } from "./conditionOptions";
 import { formatTimeOfDay } from "../../common/timeExpression";
 import type { SolarLunarTimesMap } from "../../common/useSolarLunarTimes";
+
+function getDynamicTimePointLabel(
+  value: string | null | undefined,
+): string | null {
+  if (!value || !isDynamicTimePoint(value)) {
+    return null;
+  }
+
+  return DYNAMIC_TIME_POINT_LABELS[value];
+}
 
 /** Joins names as "a", "a or b" or "a, b, or c". */
 export function joinWithOr(names: string[]): string {

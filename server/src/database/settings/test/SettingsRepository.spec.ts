@@ -4,7 +4,7 @@ import { Knex } from "knex";
 import { SettingsRepository } from "../SettingsRepository";
 import { DEFAULTS } from "../SettingsDefaults";
 import { SETTINGS, type SettingsKey } from "../SettingsSchema";
-import { decrypt, encrypt } from "@sproot/common/utility/Crypto";
+import { decrypt, encrypt } from "../../../utils/Crypto";
 
 const CHAIN_METHODS = [
   "select",

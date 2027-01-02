@@ -9,7 +9,7 @@ import { SensorConfiguration } from "../SensorConfiguration";
 import { assert } from "chai";
 import * as sinon from "sinon";
 import winston from "winston";
-import { DeviceDataQueryRow } from "@sproot/common/api/v2/QueryTypes";
+import { DeviceDataQueryRow } from "../../history/QueryTypes";
 
 const mockSensorsRepo: ISensorsRepository = {
   getAllAsync: async () => [],

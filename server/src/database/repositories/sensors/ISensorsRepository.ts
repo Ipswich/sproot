@@ -1,7 +1,7 @@
 import { SensorConfiguration } from "../../../sensors/SensorConfiguration";
 import { Reading } from "../../../sensors/Reading";
 import { ISensorBase } from "../../../sensors/base/ISensorBase";
-import { SensorDataQueryRequest, SensorDataQueryResponse } from "@sproot/common/api/v2/QueryTypes";
+import { SensorDataQueryRequest, SensorDataQueryResponse } from "../../../history/QueryTypes";
 
 export interface ISensorsRepository {
   getAllAsync(): Promise<SensorConfiguration[]>;

@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 import winston from "winston";
-import { IMAGE_DIRECTORY } from "@sproot/common/utility/Constants";
+import { IMAGE_DIRECTORY } from "../utils/Constants";
 import { getCameraImageDirectory } from "./CameraPaths";
 
 const CAMERA_DIRECTORY = /^\d+$/;

@@ -1,7 +1,7 @@
 import { assert } from "chai";
 import sinon from "sinon";
 import { Knex } from "knex";
-import { encrypt } from "@sproot/common/utility/Crypto";
+import { encrypt } from "../../../../utils/Crypto";
 import { SubcontrollersRepository } from "../SubcontrollersRepository";
 
 const SECRET = "current secret";

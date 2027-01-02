@@ -1,6 +1,6 @@
 import { MonthConditionConfiguration } from "../../../../automation/conditions/MonthConditionConfiguration";
-import { ConditionGroupType } from "@sproot/common/automation/ConditionTypes";
-import { IMonthCondition } from "@sproot/common/automation/IMonthCondition";
+import { ConditionGroupType } from "../../../../automation/conditions/ConditionTypes";
+import { IMonthCondition } from "../../../../automation/conditions/IMonthCondition";
 import { IBaseConditionsRepository } from "./IBaseConditionsRepository";
 
 export interface IMonthConditionsRepository extends IBaseConditionsRepository<MonthConditionConfiguration> {

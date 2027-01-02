@@ -3,12 +3,11 @@ import {
   DEFAULT_AGGREGATES,
   getDefaultOutputAggregates,
   OUTPUT_AGGREGATE_TABLES,
-  OUTPUT_METRIC_UNITS,
   OUTPUT_POWER_AGGREGATE_TABLES,
   OutputDataQueryRequest,
   OutputDataQueryResponse,
-  OutputPowerMetric,
-} from "@sproot/common/api/v2/QueryTypes";
+} from "../../../history/QueryTypes";
+import { OUTPUT_METRIC_UNITS, OutputPowerMetric } from "@sproot/common/api/v2/QueryTypes";
 import type { IOutputsRepository } from "./IOutputsRepository";
 import { toDeviceZoneNotFoundError } from "../device-zones/toDeviceZoneNotFoundError";
 import { toSubcontrollerNotFoundError } from "../subcontrollers/toSubcontrollerNotFoundError";
@@ -16,7 +15,7 @@ import { OutputConfiguration } from "../../../outputs/OutputConfiguration";
 import { OutputModeState } from "../../../outputs/OutputModeState";
 import { ControlMode, IOutputBase, OutputPowerValues } from "../../../outputs/base/IOutputBase";
 import { Knex } from "knex";
-import { OUTPUT_HISTORY_INTERVAL_MINUTES } from "@sproot/common/utility/Constants";
+import { OUTPUT_HISTORY_INTERVAL_MINUTES } from "../../../utils/Constants";
 import {
   buildHistoryPage,
   buildOutputRawQuery,

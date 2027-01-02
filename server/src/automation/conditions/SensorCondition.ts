@@ -1,9 +1,9 @@
-import { ConditionGroupType, ConditionOperator } from "@sproot/common/automation/ConditionTypes";
+import { ConditionGroupType, ConditionOperator } from "./ConditionTypes";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import { SensorList } from "../../sensors/list/SensorList";
 import { MISSING_READING_MILLISECONDS } from "@sproot/common/sensors/MissingReading";
 import { evaluateNumber } from "./ConditionUtils";
-import { ISensorCondition } from "@sproot/common/automation/ISensorCondition";
+import { ISensorCondition } from "./ISensorCondition";
 import type { ISensorConditionsRepository } from "../../database/repositories/automations/conditions/ISensorConditionsRepository";
 
 export class SensorCondition implements ISensorCondition {

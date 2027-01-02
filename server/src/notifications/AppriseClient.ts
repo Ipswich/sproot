@@ -1,4 +1,4 @@
-import { NotificationSeverity } from "@sproot/common/notifications/NotificationSeverity";
+import { NotificationSeverity } from "./NotificationSeverity";
 
 const SEND_TIMEOUT_MS = 30_000;
 const STATUS_TIMEOUT_MS = 5_000;

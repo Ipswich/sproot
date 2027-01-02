@@ -1,8 +1,8 @@
 import winston from "winston";
 import { NotificationAction } from "./NotificationAction";
-import { IActiveNotificationsResponse } from "@sproot/common/automation/IActiveNotificationResponse";
-import { IActiveNotification } from "@sproot/common/automation/IActiveNotification";
-import { IAutomationEventPayload } from "@sproot/common/automation/IAutomationEventPayload";
+import { IActiveNotificationsResponse } from "./IActiveNotificationResponse";
+import { IActiveNotification } from "./IActiveNotification";
+import { IAutomationEventPayload } from "../IAutomationEventPayload";
 import { IEventBus } from "../../eventbus/IEventBus";
 import { Events } from "../../eventbus/events/Events";
 import { AutomationsEvaluatedEvent } from "../../eventbus/events/automations/AutomationsEvaluatedEvent";

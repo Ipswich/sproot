@@ -9,10 +9,10 @@ import { Knex } from "knex";
 import {
   BUCKET_MINUTES_TO_SENSOR_TABLE,
   DEFAULT_AGGREGATES,
-  SENSOR_AGGREGATE_TABLES,
   SensorDataQueryRequest,
   SensorDataQueryResponse,
-} from "@sproot/common/api/v2/QueryTypes";
+} from "../../../history/QueryTypes";
+import { SENSOR_AGGREGATE_TABLES } from "@sproot/common/api/v2/QueryTypes";
 import {
   buildHistoryPage,
   buildSensorRawQuery,
