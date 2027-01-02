@@ -25,9 +25,11 @@ import { getOutputActionPrecedenceColor } from "./precedenceColor";
 function ActionLabel({
   output,
   outputAction,
+  isActive,
 }: {
   output: Output;
   outputAction: OutputAction;
+  isActive: boolean;
 }) {
   const eventTimes = useEventTimes();
   const { curve, range, variation } = outputAction;
@@ -69,14 +71,25 @@ function ActionLabel({
           color="teal.6"
         />
       ) : null}
-      <Badge
-        variant="light"
-        color={getOutputActionPrecedenceColor(outputAction.precedence)}
-        radius="sm"
-        w="fit-content"
-      >
-        {outputAction.precedence} precedence
-      </Badge>
+      <Group gap={4}>
+        <Badge
+          variant="light"
+          color={getOutputActionPrecedenceColor(outputAction.precedence)}
+          radius="sm"
+        >
+          {outputAction.precedence} precedence
+        </Badge>
+        {isActive ? null : (
+          <Badge variant="light" color="gray" radius="sm">
+            Inactive
+          </Badge>
+        )}
+      </Group>
+      {isActive ? null : (
+        <Text ta="left" size="sm" c="dimmed">
+          Outputs in a group follow the group&apos;s actions.
+        </Text>
+      )}
     </Stack>
   );
 }
@@ -153,7 +166,9 @@ export default function OutputActionsTable({
 
   const shownActions = (outputActionsQueryFn.data ?? []).flatMap((action) => {
     const output = outputs.find(({ id }) => id == action.outputId);
-    return output?.parentOutputId === null ? [{ action, output }] : [];
+    return output
+      ? [{ action, output, isActive: output.parentOutputId === null }]
+      : [];
   });
 
   return (
@@ -173,63 +188,74 @@ export default function OutputActionsTable({
           {outputActionsQueryFn.isSuccess && shownActions.length === 0 ? (
             <Text c="dimmed">None</Text>
           ) : (
-            shownActions.map(({ action, output }, index) => (
-              <ActionPaper
-                key={action.id}
-                isEditing={editingId === action.id}
-                isFirst={index === 0}
-                isLast={index === shownActions.length - 1}
-              >
-                <Reveal expanded={editingId === action.id}>
-                  <EditOutputActionForm
-                    action={action}
-                    output={output}
-                    onClose={() => setEditingId(null)}
-                  />
-                </Reveal>
-                <Reveal expanded={editingId !== action.id}>
-                  <Group
-                    align="center"
-                    justify="space-between"
-                    wrap="nowrap"
-                    gap="xs"
-                  >
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <ActionLabel output={output} outputAction={action} />
-                      <PrecedenceConflictAlert
-                        automationId={automationId}
-                        output={output}
-                        precedence={action.precedence}
-                      />
-                    </div>
-                    {readOnly ? null : (
-                      <Group gap={4} wrap="nowrap">
-                        <ActionIcon
-                          variant="light"
-                          size="lg"
-                          radius="xl"
-                          aria-label={`Edit ${output.name}`}
-                          onClick={() => setEditingId(action.id)}
-                        >
-                          <IconPencil size={16} />
-                        </ActionIcon>
-                        <ConfirmDeleteButton
-                          kind="icon"
-                          actionIconProps={{
-                            variant: "light",
-                            size: "lg",
-                            radius: "xl",
-                          }}
-                          onConfirm={() =>
-                            deleteOutputActionMutation.mutate(action.id)
-                          }
+            shownActions.map(({ action, output, isActive }, index) => {
+              const isEditing = isActive && editingId === action.id;
+              return (
+                <ActionPaper
+                  key={action.id}
+                  isEditing={isEditing}
+                  isFirst={index === 0}
+                  isLast={index === shownActions.length - 1}
+                >
+                  <Reveal expanded={isEditing}>
+                    <EditOutputActionForm
+                      action={action}
+                      output={output}
+                      onClose={() => setEditingId(null)}
+                    />
+                  </Reveal>
+                  <Reveal expanded={!isEditing}>
+                    <Group
+                      align="center"
+                      justify="space-between"
+                      wrap="nowrap"
+                      gap="xs"
+                    >
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <ActionLabel
+                          output={output}
+                          outputAction={action}
+                          isActive={isActive}
                         />
-                      </Group>
-                    )}
-                  </Group>
-                </Reveal>
-              </ActionPaper>
-            ))
+                        {isActive ? (
+                          <PrecedenceConflictAlert
+                            automationId={automationId}
+                            output={output}
+                            precedence={action.precedence}
+                          />
+                        ) : null}
+                      </div>
+                      {readOnly ? null : (
+                        <Group gap={4} wrap="nowrap">
+                          {isActive ? (
+                            <ActionIcon
+                              variant="light"
+                              size="lg"
+                              radius="xl"
+                              aria-label={`Edit ${output.name}`}
+                              onClick={() => setEditingId(action.id)}
+                            >
+                              <IconPencil size={16} />
+                            </ActionIcon>
+                          ) : null}
+                          <ConfirmDeleteButton
+                            kind="icon"
+                            actionIconProps={{
+                              variant: "light",
+                              size: "lg",
+                              radius: "xl",
+                            }}
+                            onConfirm={() =>
+                              deleteOutputActionMutation.mutate(action.id)
+                            }
+                          />
+                        </Group>
+                      )}
+                    </Group>
+                  </Reveal>
+                </ActionPaper>
+              );
+            })
           )}
         </Stack>
       )}
