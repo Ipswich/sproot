@@ -289,6 +289,36 @@ describe("SensorCondition.ts tests", () => {
       assert.isTrue(condition.evaluate(sensorList, minutesLater(5)));
     });
 
+    it("restarts the lookback when only its own reading type goes missing", () => {
+      const condition = createCondition("less", 10);
+      const { sensor, sensorList } = createSensorList(15, start);
+      assert.isTrue(condition.evaluate(sensorList, start));
+
+      sensor.lastReading.temperature = undefined;
+      for (let minute = 1; minute <= 20; minute++) {
+        sensor.lastReadingTime = minutesLater(minute);
+        assert.isFalse(condition.evaluate(sensorList, minutesLater(minute)));
+      }
+
+      sensor.lastReading.temperature = 15;
+      sensor.lastReadingTime = minutesLater(21);
+      assert.isFalse(condition.evaluate(sensorList, minutesLater(21)));
+      sensor.lastReadingTime = minutesLater(30);
+      assert.isTrue(condition.evaluate(sensorList, minutesLater(30)));
+    });
+
+    it("restarts the lookback when its reading type was missing from the first evaluation", () => {
+      const condition = createCondition("less", 10);
+      const { sensor, sensorList } = createSensorList(undefined, start);
+      assert.isFalse(condition.evaluate(sensorList, start));
+      sensor.lastReadingTime = minutesLater(6);
+      assert.isFalse(condition.evaluate(sensorList, minutesLater(6)));
+
+      sensor.lastReading.temperature = 15;
+      sensor.lastReadingTime = minutesLater(7);
+      assert.isFalse(condition.evaluate(sensorList, minutesLater(7)));
+    });
+
     it("restarts the lookback when a sensor takes longer than the limit to give its first reading", () => {
       const condition = createCondition("less", 10);
       const { sensor, sensorList } = createSensorList(undefined, null);
