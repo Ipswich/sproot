@@ -147,6 +147,42 @@ describe("JournalsHandlers.ts tests", () => {
   });
 
   describe("addAsync", () => {
+    it("should save an empty description, icon and color as null, and when it was archived", async () => {
+      const mockResponse = {
+        locals: { defaultProperties: { timestamp: new Date().toISOString(), requestId: "r5" } },
+      } as unknown as Response;
+      const sprootDB = createMockSprootDB();
+      stubJournalsMethods(sprootDB);
+      const addStub = (sprootDB.journals.addAsync as sinon.SinonStub).resolves(7);
+      const journalManager = new JournalManager(sprootDB.journals);
+
+      for (const empty of ["", null, undefined]) {
+        for (const archived of [true, false]) {
+          const mockRequest = {
+            app: { get: (k: string) => (k === "journalService" ? { journalManager } : undefined) },
+            body: { title: "Fern", description: empty, icon: empty, color: empty, archived },
+          } as unknown as Request;
+
+          const success = (await addAsync(mockRequest, mockResponse)) as SuccessResponse<Journal>;
+
+          const startDate = addStub.lastCall.args[4] as Date;
+          assert.deepEqual(addStub.lastCall.args, ["Fern", null, null, null, startDate, archived]);
+          const savedAt = startDate.toISOString();
+          assert.deepEqual(success.content?.data as unknown, {
+            id: 7,
+            title: "Fern",
+            description: null,
+            icon: null,
+            color: null,
+            archived,
+            createdAt: savedAt,
+            editedAt: savedAt,
+            archivedAt: archived ? savedAt : null,
+          });
+        }
+      }
+    });
+
     it("should return 201 and the created journal", async () => {
       const mockResponse = {
         locals: { defaultProperties: { timestamp: new Date().toISOString(), requestId: "r5" } },
@@ -158,7 +194,7 @@ describe("JournalsHandlers.ts tests", () => {
 
       const mockRequest = {
         app: { get: (k: string) => (k === "journalService" ? { journalManager } : undefined) },
-        body: { title: "New Journal", description: "d", icon: null, color: null },
+        body: { title: "New Journal", description: "d", icon: null, color: null, archived: false },
       } as unknown as Request;
 
       const success = (await addAsync(mockRequest, mockResponse)) as SuccessResponse<Journal>;

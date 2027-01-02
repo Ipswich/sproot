@@ -545,6 +545,9 @@ describe("RequestValidation", () => {
     await assertRejected("post", "/journals", fields, details);
     await assertRejected("patch", "/journals/1", fields, details);
     await assertRejected("post", "/journals", {}, ["Missing required field: title"]);
+    await assertRejected("post", "/journals", { title: "Fern", archived: "true" }, [
+      "archived must be true or false",
+    ]);
     await assertRejected("patch", "/journals/1", { title: null, archived: "true" }, [
       "title must be text",
       "archived must be true or false",

@@ -11,6 +11,7 @@ export interface IJournalRepository {
     icon: string | null,
     color: string | null,
     startDate?: Date | null,
+    archived?: boolean,
   ): Promise<number>;
   updateAsync(journal: Journal): Promise<void>;
   deleteAsync(id: number): Promise<void>;

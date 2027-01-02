@@ -14,8 +14,9 @@ export default class JournalManager {
     icon: string | null = null,
     color: string | null = null,
     startDate: Date | null = null,
+    archived = false,
   ): Promise<number> {
-    return this.#journalsRepository.addAsync(name, description, icon, color, startDate);
+    return this.#journalsRepository.addAsync(name, description, icon, color, startDate, archived);
   }
 
   async updateJournalAsync(journal: Journal): Promise<void> {

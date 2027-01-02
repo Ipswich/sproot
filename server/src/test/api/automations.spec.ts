@@ -942,6 +942,24 @@ describe("API Tests", function () {
         }
       });
 
+      it("should list the output actions in the same order after an edit", async () => {
+        const listIdsAsync = async (): Promise<number[]> =>
+          (await request(server).get("/api/v2/output-actions").expect(200)).body.content.data.map(
+            ({ id }: { id: number }) => id,
+          );
+        const ids = await listIdsAsync();
+        assert.deepEqual(
+          ids,
+          [...ids].sort((left, right) => left - right),
+        );
+        const path = `/api/v2/output-actions/${ids[0]}`;
+        const { value } = (await request(server).get(path).expect(200)).body.content.data;
+
+        await request(server).patch(path).send({ value }).expect(200);
+
+        assert.deepEqual(await listIdsAsync(), ids);
+      });
+
       it("should return 200 and all output actions by automationID", async () => {
         const response = await request(server)
           .get("/api/v2/output-actions?automationId=2")
