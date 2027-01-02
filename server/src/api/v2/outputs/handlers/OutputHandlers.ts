@@ -15,7 +15,6 @@ import { badRequest } from "../../ResponseHelpers";
 import { DeviceZoneNotFoundError } from "../../../../database/repositories/device-zones/IDeviceZonesRepository";
 import { SubcontrollerNotFoundError } from "../../../../database/repositories/subcontrollers/ISubcontrollersRepository";
 import { toOutputResponse } from "../toOutputResponse";
-import { isInsideOutput } from "../../../../outputs/isInsideOutput";
 
 /**
  * Possible statusCodes: 200, 404
@@ -182,8 +181,15 @@ export async function updateAsync(
   if (model !== Models.OUTPUT_GROUP && address.trim() === "") {
     invalidFields.push("Missing required field: address");
   }
-  if (body.parentOutputId != null && body.parentOutputId !== outputData.parentOutputId) {
-    const problem = findParentProblem(outputId, body.parentOutputId, outputList.outputData);
+  const parentOutputId =
+    body.parentOutputId === undefined ? outputData.parentOutputId : body.parentOutputId;
+  const isParentChanged = parentOutputId !== outputData.parentOutputId;
+  if (parentOutputId != null && (isParentChanged || model === Models.OUTPUT_GROUP)) {
+    const problem = findParentProblem(
+      { id: outputId, model },
+      parentOutputId,
+      outputList.outputData,
+    );
     if (problem) {
       invalidFields.push(problem);
     }
@@ -214,8 +220,7 @@ export async function updateAsync(
     body.failsafeValue === undefined ? outputData.failsafeValue : body.failsafeValue;
   outputData.deviceZoneId =
     body.deviceZoneId === undefined ? outputData.deviceZoneId : toDeviceZoneId(body.deviceZoneId);
-  outputData.parentOutputId =
-    body.parentOutputId === undefined ? outputData.parentOutputId : body.parentOutputId;
+  outputData.parentOutputId = parentOutputId;
 
   try {
     await outputList.updateOutputAsync(outputData as OutputConfiguration);
@@ -247,12 +252,15 @@ export async function updateAsync(
 
 /** Describes why an output cannot have this parent, or returns null when it can. */
 function findParentProblem(
-  outputId: number,
+  output: Pick<OutputConfiguration, "id" | "model">,
   parentOutputId: number,
   outputs: OutputList["outputData"],
 ): string | null {
-  if (parentOutputId === outputId) {
+  if (parentOutputId === output.id) {
     return "Output cannot be its own parent.";
+  }
+  if (output.model === Models.OUTPUT_GROUP) {
+    return "An output group cannot be in another output group.";
   }
   const parent = outputs[parentOutputId];
   if (!parent) {
@@ -260,9 +268,6 @@ function findParentProblem(
   }
   if (parent.model !== Models.OUTPUT_GROUP) {
     return `Parent output with ID ${parentOutputId} is not an output group.`;
-  }
-  if (isInsideOutput(parentOutputId, outputId, (id) => outputs[id]?.parentOutputId)) {
-    return `Parent output with ID ${parentOutputId} is inside this output group.`;
   }
   return null;
 }

@@ -1283,7 +1283,7 @@ describe("OutputList.ts tests", function () {
       ]);
     });
 
-    describe("with groups saved as each other's parent", function () {
+    describe("with groups saved inside other groups", function () {
       const child = { ...output, parentOutputId: group.id };
       const groupIn = (id: number, parentOutputId: number | null): OutputConfiguration => ({
         ...group,
@@ -1302,27 +1302,41 @@ describe("OutputList.ts tests", function () {
         stubSetDutyCycle();
       });
 
-      for (const { name, groups, parents } of [
+      for (const { name, groups, ignored } of [
         {
-          name: "two groups",
-          groups: [groupIn(4, 3), groupIn(3, 4)],
-          parents: { 1: 3, 3: null, 4: 3 },
+          name: "a group in another group",
+          groups: [groupIn(3, 4), groupIn(4, null)],
+          ignored: 1,
         },
         {
-          name: "three groups",
-          groups: [groupIn(5, 3), groupIn(4, 5), groupIn(3, 4)],
-          parents: { 1: 3, 3: null, 4: 5, 5: 3 },
+          name: "a group in a group in another group",
+          groups: [groupIn(3, 4), groupIn(4, 5), groupIn(5, null)],
+          ignored: 2,
+        },
+        {
+          name: "a group in a group that does not exist",
+          groups: [groupIn(3, 9)],
+          ignored: 1,
+        },
+        { name: "a group in itself", groups: [groupIn(3, 3)], ignored: 1 },
+        {
+          name: "two groups in each other",
+          groups: [groupIn(4, 3), groupIn(3, 4)],
+          ignored: 2,
         },
       ]) {
         it(`starts and controls the outputs of ${name}`, async function () {
           const { outputList, logger } = await createListAsync([child, ...groups]);
           await using _outputList = outputList;
 
-          assert.deepEqual(parentsOf(outputList), parents);
+          assert.deepEqual(parentsOf(outputList), {
+            1: 3,
+            ...Object.fromEntries(groups.map(({ id }) => [id, null])),
+          });
           assert.equal(
-            logger.error.withArgs("Ignoring the parent of an output group that contains itself")
+            logger.error.withArgs("Ignoring the parent of an output group that is in another group")
               .callCount,
-            1,
+            ignored,
           );
           await outputList.updateDataStoresAsync();
           await outputList.updateControlModeAsync("3", ControlMode.manual);
@@ -1335,51 +1349,60 @@ describe("OutputList.ts tests", function () {
         });
       }
 
-      it("keeps running when they are saved while it runs, and when either is cleared", async function () {
+      it("leaves the inner group's outputs alone when the outer group changes", async function () {
+        const { outputList } = await createListAsync([child, groupIn(3, 4), groupIn(4, null)]);
+        await using _outputList = outputList;
+
+        await outputList.updateControlModeAsync("4", ControlMode.manual);
+        await outputList.setAndExecuteStateAsync("4", {
+          controlMode: ControlMode.manual,
+          value: 100,
+          logTime: new Date(),
+        });
+
+        assert.isEmpty((outputList.outputs["4"] as OutputGroup).getChildren());
+        assert.equal(outputList.outputs["1"]!.controlMode, ControlMode.automatic);
+        assert.equal(outputList.outputs["1"]!.value, 0);
+      });
+
+      it("keeps running when they are saved while it runs, and when they are cleared", async function () {
         const { outputList, getAllAsyncStub, logger } = await createListAsync([
           child,
           groupIn(3, null),
-          groupIn(4, 3),
+          groupIn(4, null),
         ]);
         await using _outputList = outputList;
 
-        getAllAsyncStub.resolves([child, groupIn(3, 4), groupIn(4, 3)]);
-        await outputList.regenerateAsync();
-        assert.deepEqual(parentsOf(outputList), { 1: 3, 3: null, 4: 3 });
+        for (const parentOutputId of [4, null]) {
+          getAllAsyncStub.resolves([child, groupIn(3, parentOutputId), groupIn(4, null)]);
+          await outputList.regenerateAsync();
 
-        getAllAsyncStub.resolves([child, groupIn(3, 4), groupIn(4, null)]);
-        await outputList.regenerateAsync();
-        assert.deepEqual(parentsOf(outputList), { 1: 3, 3: 4, 4: null });
-        assert.deepEqual((outputList.outputs["3"] as OutputGroup).getChildren(), [
-          outputList.outputs["1"]!,
-        ]);
-        assert.deepEqual((outputList.outputs["4"] as OutputGroup).getChildren(), [
-          outputList.outputs["3"]!,
-        ]);
+          assert.deepEqual(parentsOf(outputList), { 1: 3, 3: null, 4: null });
+          assert.deepEqual((outputList.outputs["3"] as OutputGroup).getChildren(), [
+            outputList.outputs["1"]!,
+          ]);
+        }
         assert.isFalse(logger.error.calledWith("Could not update output"));
         assert.isFalse(logger.error.calledWith("Could not add output to its group"));
       });
 
-      it("forms no loop when a group's state cannot be saved while the loop is cleared", async function () {
-        const { outputList, getAllAsyncStub, logger } = await createListAsync([
+      it("keeps a running group out of other groups when its model changes", async function () {
+        const { outputList, getAllAsyncStub } = await createListAsync([
           child,
-          groupIn(3, 4),
-          groupIn(4, 3),
+          groupIn(3, null),
+          groupIn(4, null),
         ]);
         await using _outputList = outputList;
-        const saveState = sinon
-          .stub(mockOutputsRepo, "updateLastOutputStateAsync")
-          .rejects(new Error("database down"));
 
-        getAllAsyncStub.resolves([child, groupIn(3, 4), groupIn(4, null)]);
+        getAllAsyncStub.resolves([
+          child,
+          { ...groupIn(3, 4), model: Models.PCA9685, address: "0x40" },
+          groupIn(4, null),
+        ]);
         await outputList.regenerateAsync();
-        saveState.restore();
 
-        assert.isTrue(logger.error.calledWith("Could not update output"));
-        assert.deepEqual(parentsOf(outputList), { 1: 3, 3: 4, 4: null });
-        assert.isEmpty(
-          (outputList.outputs["3"] as OutputGroup).getChildren().filter(({ id }) => id === 4),
-        );
+        assert.deepEqual(parentsOf(outputList), { 1: 3, 3: null, 4: null });
+        assert.isEmpty((outputList.outputs["4"] as OutputGroup).getChildren());
       });
     });
 

@@ -661,16 +661,10 @@ describe("OutputHandlers.ts tests", () => {
           details: "Parent output with ID 2 is not an output group.",
         },
         {
-          name: "a group directly inside the output",
+          name: "a group as the parent of a group",
           parentOutputId: 2,
-          outputs: [group(1), group(2, 1)],
-          details: "Parent output with ID 2 is inside this output group.",
-        },
-        {
-          name: "a group further inside the output",
-          parentOutputId: 3,
-          outputs: [group(1), group(2, 1), group(3, 2)],
-          details: "Parent output with ID 3 is inside this output group.",
+          outputs: [group(1), group(2)],
+          details: "An output group cannot be in another output group.",
         },
       ];
       for (const { name, parentOutputId, outputs, details } of refusals) {
@@ -687,16 +681,6 @@ describe("OutputHandlers.ts tests", () => {
 
       const accepted = [
         { name: "a group", parentOutputId: 2, outputs: [existingOutput(), group(2)] },
-        {
-          name: "a group inside another group",
-          parentOutputId: 2,
-          outputs: [existingOutput(), group(2, 3), group(3)],
-        },
-        {
-          name: "a group as the parent of a group",
-          parentOutputId: 2,
-          outputs: [group(1), group(2), group(3, 1)],
-        },
         {
           name: "the current parent while its group is unavailable",
           parentOutputId: 9,
@@ -719,6 +703,41 @@ describe("OutputHandlers.ts tests", () => {
           );
         });
       }
+
+      describe("when the model changes to a group", () => {
+        const toGroup = { model: Models.OUTPUT_GROUP, address: "" };
+
+        function updateModelAsync(body: Record<string, unknown>) {
+          const output = existingOutput({ parentOutputId: 2 });
+          sinon.stub(outputList, "outputData").value({ 1: output, 2: group(2) });
+          return updateAsync(updateRequest(body), mockResponse);
+        }
+
+        for (const [name, body] of [
+          ["keeps its parent", toGroup],
+          ["sends its parent again", { ...toGroup, parentOutputId: 2 }],
+        ] as const) {
+          it(`should return a 400 for an output that ${name}`, async () => {
+            const error = (await updateModelAsync(body)) as ErrorResponse;
+
+            assert.equal(error.statusCode, 400);
+            assert.deepEqual(error.error["details"], [
+              "An output group cannot be in another output group.",
+            ]);
+            assert.isTrue(outputList.updateOutputAsync.notCalled);
+          });
+        }
+
+        it("should accept an output that leaves its parent", async () => {
+          const success = (await updateModelAsync({
+            ...toGroup,
+            parentOutputId: null,
+          })) as SuccessResponse;
+
+          assert.equal(success.statusCode, 200);
+          assert.isNull(outputList.updateOutputAsync.firstCall.args[0].parentOutputId);
+        });
+      });
     });
 
     it("should return a 404 and a 'Not Found' error", async () => {

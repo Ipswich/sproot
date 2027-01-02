@@ -574,7 +574,7 @@ export type OutputUpdate = {
     pin?: string;
     deviceZoneId?: DeviceZoneIdInput;
     /**
-     * The id of the output group, or null when the output is not in one.
+     * The id of the output group, or null when the output is not in one. An output group cannot be in another output group.
      */
     parentOutputId?: number | null;
     isPwm?: boolean;

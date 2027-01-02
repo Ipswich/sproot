@@ -1303,44 +1303,83 @@ describe("API Tests", function () {
         await assertRefusedAsync(1, 5, "Parent output with ID 5 is not an output group.");
       });
 
-      it("should return 400 for a group inside the output", async () => {
-        const [a, b, c] = groupIds as [number, number, number];
-        await setParentAsync(a, b);
-        await assertRefusedAsync(b, a, `Parent output with ID ${a} is inside this output group.`);
-        await setParentAsync(b, c);
-        await assertRefusedAsync(c, a, `Parent output with ID ${a} is inside this output group.`);
+      it("should return 400 for a group in another group", async () => {
+        const [a, b] = groupIds as [number, number];
+        await assertRefusedAsync(a, b, "An output group cannot be in another output group.");
       });
 
-      it("should keep serving outputs whose groups are saved as each other's parent", async () => {
-        const [a, b] = groupIds as [number, number, number];
-        const connection = app.get(DI_KEYS.KnexConnection) as Knex;
-        const unhandled: unknown[] = [];
-        const onUnhandled = (reason: unknown) => unhandled.push(reason);
-        process.on("unhandledRejection", onUnhandled);
-        try {
-          await setParentAsync(1, a);
-          await connection("outputs").where("id", a).update({ parentOutputId: b });
-          await connection("outputs").where("id", b).update({ parentOutputId: a });
-          await (app.get(DI_KEYS.OutputList) as OutputList).regenerateAsync();
+      it("should return 400 when an output in a group becomes a group", async () => {
+        const [a] = groupIds as [number];
+        await setParentAsync(1, a);
 
-          await request(server).get("/api/v2/outputs").expect(200);
-          await request(server)
-            .patch(`/api/v2/outputs/${b}`)
-            .send({ parentOutputId: null })
-            .expect(200);
-          const rows = await connection("outputs").whereIn("id", [a, b]).orderBy("id");
-          assert.deepEqual(
-            rows.map((row) => row.parentOutputId),
-            [b, null],
-          );
-          const response = await request(server).get(`/api/v2/outputs/${a}`).expect(200);
-          assert.equal(response.body["content"].data[0].parentOutputId, b);
-          await new Promise((resolve) => setImmediate(resolve));
-          assert.isEmpty(unhandled);
-        } finally {
-          process.off("unhandledRejection", onUnhandled);
-        }
+        const response = await request(server)
+          .patch("/api/v2/outputs/1")
+          .send({ model: "OUTPUT_GROUP" })
+          .expect(400);
+
+        validateMiddlewareValues(response);
+        assert.deepEqual(response.body["error"]["details"], [
+          "An output group cannot be in another output group.",
+        ]);
+        const after = await request(server).get("/api/v2/outputs/1").expect(200);
+        assert.equal(after.body["content"].data[0].model, "PCA9685");
       });
+
+      for (const { name, isLoop } of [
+        { name: "is saved in another group", isLoop: false },
+        { name: "and another are saved in each other", isLoop: true },
+      ]) {
+        it(`should keep serving and controlling a group that ${name}`, async () => {
+          const [a, b] = groupIds as [number, number];
+          const connection = app.get(DI_KEYS.KnexConnection) as Knex;
+          const unhandled: unknown[] = [];
+          const onUnhandled = (reason: unknown) => unhandled.push(reason);
+          process.on("unhandledRejection", onUnhandled);
+          try {
+            await setParentAsync(1, a);
+            await connection("outputs").where("id", a).update({ parentOutputId: b });
+            if (isLoop) {
+              await connection("outputs").where("id", b).update({ parentOutputId: a });
+            }
+            await (app.get(DI_KEYS.OutputList) as OutputList).regenerateAsync();
+
+            const response = await request(server).get("/api/v2/outputs").expect(200);
+            const parents = Object.fromEntries(
+              response.body["content"].data.map(
+                ({ id, parentOutputId }: { id: number; parentOutputId: number | null }) => [
+                  id,
+                  parentOutputId,
+                ],
+              ),
+            );
+            assert.equal(parents[1], a);
+            assert.isNull(parents[a]);
+            assert.isNull(parents[b]);
+
+            await request(server)
+              .put(`/api/v2/outputs/${a}/control-mode`)
+              .send({ controlMode: "manual" })
+              .expect(200);
+            await request(server)
+              .put(`/api/v2/outputs/${a}/manual-state`)
+              .send({ value: 100 })
+              .expect(200);
+            const child = await request(server).get("/api/v2/outputs/1").expect(200);
+            assert.equal(child.body["content"].data[0].state.manual.value, 100);
+
+            await request(server).patch(`/api/v2/outputs/${a}`).send({ name: "Saved" }).expect(200);
+            const saved = await connection("outputs").where("id", a).first();
+            assert.isNull(saved.parentOutputId);
+            await new Promise((resolve) => setImmediate(resolve));
+            assert.isEmpty(unhandled);
+          } finally {
+            process.off("unhandledRejection", onUnhandled);
+            await request(server)
+              .put(`/api/v2/outputs/${a}/control-mode`)
+              .send({ controlMode: "automatic" });
+          }
+        });
+      }
     });
 
     describe("An output in a group", async () => {
