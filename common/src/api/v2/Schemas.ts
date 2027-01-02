@@ -2655,18 +2655,38 @@ export type ApplicationSettingsUpdate = {
 };
 
 export type OutputDataQuery = {
+    /**
+     * Start of time range (ISO 8601). A date and time without an offset is in the server's time zone, and a date alone is in UTC.
+     */
     "timeRange.start": string;
+    /**
+     * End of time range (ISO 8601). A date and time without an offset is in the server's time zone, and a date alone is in UTC.
+     */
     "timeRange.end": string;
+    /**
+     * Downsample interval (e.g. '5m', '1h', '1d', '15 minutes')
+     */
     downsample?: string;
+    /**
+     * Base64-encoded ISO 8601 timestamp for pagination
+     */
     cursor?: string;
     /**
+     * Maximum number of data points
      * @minimum 1
      * @maximum 10000
      */
     limit?: number;
+    /**
+     * What to return: the output's state (value, in %), its power (watts, volts or amps), or the energy it used (energy, in kWh). watts, volts and amps accept the aggregates min, max, avg and count, where min and max are the extremes of one-minute averages. energy accepts only sum, which is its default, and leaves out minutes without a reading. Buckets without a reading are not returned.
+     */
     metric?: "value" | "watts" | "volts" | "amps" | "energy";
+    /**
+     * Aggregate functions to compute
+     */
     aggregates?: Aggregate[];
     /**
+     * Percentile value for percentile aggregate (0-1)
      * @minimum 0
      * @maximum 1
      */
@@ -2675,12 +2695,19 @@ export type OutputDataQuery = {
 
 export type AvailableDevicesQuery = {
     address?: string;
+    /**
+     * Whether to filter out already-used addresses or pins. Defaults to true.
+     */
     filterUsed?: boolean;
+    /**
+     * Limit results to a specific subcontroller for ESP32-backed models.
+     */
     subcontrollerId?: number;
 };
 
 export type AutomationActionsQuery = {
     /**
+     * Automation Id
      * @minimum 1
      * @maximum 2147483647
      */
@@ -2697,10 +2724,14 @@ export type NotificationPlaceholdersQuery = {
 
 export type NotificationEpisodesQuery = {
     /**
+     * Only this action's episodes.
      * @minimum 1
      * @maximum 2147483647
      */
     notificationActionId?: number;
+    /**
+     * true for open episodes only, false for closed ones only.
+     */
     open?: boolean;
     /**
      * @minimum 1
@@ -2711,6 +2742,7 @@ export type NotificationEpisodesQuery = {
 
 export type NotificationDeliveriesQuery = {
     /**
+     * Only messages to this destination.
      * @minimum 1
      * @maximum 2147483647
      */
@@ -2724,18 +2756,38 @@ export type NotificationDeliveriesQuery = {
 };
 
 export type SensorDataQuery = {
+    /**
+     * Start of time range (ISO 8601). A date and time without an offset is in the server's time zone, and a date alone is in UTC.
+     */
     "timeRange.start": string;
+    /**
+     * End of time range (ISO 8601). A date and time without an offset is in the server's time zone, and a date alone is in UTC.
+     */
     "timeRange.end": string;
+    /**
+     * Downsample interval (e.g. '5m', '1h', '1d', '15 minutes')
+     */
     downsample?: string;
+    /**
+     * Base64-encoded ISO 8601 timestamp for pagination
+     */
     cursor?: string;
     /**
+     * Maximum number of data points
      * @minimum 1
      * @maximum 10000
      */
     limit?: number;
+    /**
+     * Reading type (metric name) to return. A response holds one reading type, so a query that matches more than one returns 400. Required for sensors that record several.
+     */
     readingTypes?: ReadingType[];
+    /**
+     * Aggregate functions to compute
+     */
     aggregates?: Aggregate[];
     /**
+     * Percentile value for percentile aggregate (0-1)
      * @minimum 0
      * @maximum 1
      */
@@ -2743,15 +2795,20 @@ export type SensorDataQuery = {
 };
 
 export type LatestImageQuery = {
+    /**
+     * Trigger an immediate capture before returning the image.
+     */
     captureNew?: boolean;
 };
 
 export type TimelapseDownloadQuery = {
     /**
+     * First day to include (YYYY-MM-DD), in the server's time zone. A day is the date its capture window started.
      * @pattern ^\d{4}-\d{2}-\d{2}$
      */
     from?: string;
     /**
+     * Last day to include (YYYY-MM-DD), in the server's time zone. A day is the date its capture window started.
      * @pattern ^\d{4}-\d{2}-\d{2}$
      */
     to?: string;
@@ -2759,6 +2816,7 @@ export type TimelapseDownloadQuery = {
 
 export type CameraCaptureTestQuery = {
     /**
+     * Camera capture URL to test.
      * @format uri
      */
     captureUrl: string;
@@ -2766,6 +2824,7 @@ export type CameraCaptureTestQuery = {
 
 export type CameraStreamTestQuery = {
     /**
+     * Camera stream URL to test.
      * @format uri
      */
     streamUrl: string;
@@ -2773,6 +2832,7 @@ export type CameraStreamTestQuery = {
 
 export type CameraHealthTestQuery = {
     /**
+     * Camera health URL to test.
      * @format uri
      */
     healthUrl: string;

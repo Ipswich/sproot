@@ -76,13 +76,20 @@ export async function readDataAsync<T>(response: Response): Promise<T> {
   return body.content?.data as T;
 }
 
+/** The parameters of `T`, of which the optional ones can also be undefined. */
+type QueryParameters<T> = {
+  [Name in keyof T]: object extends Pick<T, Name>
+    ? T[Name] | undefined
+    : T[Name];
+};
+
 /**
  * Encodes the query parameters of an operation, leaving out the ones without a value. A list becomes one parameter
  * for each of its items. Name the operation's query type, so that the parameters are checked.
  */
-export function queryBuilder<T extends object>(query: {
-  [Name in keyof T]: T[Name] | undefined;
-}): string {
+export function queryBuilder<T extends object>(
+  query: QueryParameters<T>,
+): string {
   const parameters = new URLSearchParams();
   for (const [name, value] of Object.entries(query)) {
     for (const item of Array.isArray(value) ? value : [value]) {

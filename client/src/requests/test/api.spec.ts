@@ -71,6 +71,12 @@ describe("queryBuilder", () => {
     ).toBe("filterUsed=false&id=0&pin=1");
   });
 
+  it("does not accept undefined for a required parameter", () => {
+    queryBuilder<{ id: number; limit?: number }>({ id: 1, limit: undefined });
+    // @ts-expect-error The id is required.
+    queryBuilder<{ id: number; limit?: number }>({ id: undefined });
+  });
+
   it("repeats the parameter for each item of a list", () => {
     expect(queryBuilder({ aggregates: ["min", "max"], readingTypes: [] })).toBe(
       "aggregates=min&aggregates=max",
