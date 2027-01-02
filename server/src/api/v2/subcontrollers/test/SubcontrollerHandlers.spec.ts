@@ -56,7 +56,10 @@ function setup(rows: SDBSubcontroller[] = [esp32Row()]) {
     { name: "b", hostName: "sproot-ffffff", address: "10.0.0.2" },
   ]);
   const sensorList = { regenerateAsync: sinon.stub().resolves() };
-  const outputList = { regenerateAsync: sinon.stub().resolves() };
+  const outputList = {
+    regenerateAsync: sinon.stub().resolves(),
+    outputs: {} as Record<string, { subcontrollerId: number | null }>,
+  };
   const logError = sinon.stub<[string, { err: Error }], void>();
   const services: Record<string, unknown> = {
     [DI_KEYS.Logger]: { error: logError },
@@ -373,35 +376,118 @@ describe("SubcontrollerHandlers.ts tests", function () {
       assert.deepEqual(calls, ["remove", "outputs"]);
     });
 
-    for (const state of ["connected", "unreachable"] as const) {
-      it(`stays deleted and logs each failure when a device that is ${state} cannot be removed`, async function () {
-        const { request, response, esp32Connections, sensorList, outputList, logError } = setup();
-        esp32Connections.statusOf.returns({ state, since: "2026-12-16T00:00:00Z" });
-        const failures = ["outputs", "connection", "sensors"].map((name) => new Error(name));
-        outputList.regenerateAsync.rejects(failures[0]);
-        esp32Connections.removeAsync.rejects(failures[1]);
-        sensorList.regenerateAsync.rejects(failures[2]);
-        const unhandledRejection = sinon.stub();
-        process.on("unhandledRejection", unhandledRejection);
+    it("stays deleted and logs each failure when a device that is not connected cannot be removed", async function () {
+      const { request, response, esp32Connections, sensorList, outputList, logError } = setup();
+      esp32Connections.statusOf.returns({ state: "unreachable", since: "2026-12-16T00:00:00Z" });
+      const failures = ["outputs", "connection", "sensors"].map((name) => new Error(name));
+      outputList.regenerateAsync.rejects(failures[0]);
+      esp32Connections.removeAsync.rejects(failures[1]);
+      sensorList.regenerateAsync.rejects(failures[2]);
+      const unhandledRejection = sinon.stub();
+      process.on("unhandledRejection", unhandledRejection);
 
-        try {
-          const result = await deleteSubcontrollerAsync(request({ deviceId: "1" }), response);
-          await new Promise((resolve) => setImmediate(resolve));
+      try {
+        const result = await deleteSubcontrollerAsync(request({ deviceId: "1" }), response);
+        await new Promise((resolve) => setImmediate(resolve));
 
-          assert.equal(result.statusCode, 200);
-          assert.isTrue(unhandledRejection.notCalled);
-        } finally {
-          process.off("unhandledRejection", unhandledRejection);
-        }
-        assert.isTrue(esp32Connections.removeAsync.calledOnceWith(1));
-        assert.isTrue(sensorList.regenerateAsync.calledOnce);
-        assert.isTrue(outputList.regenerateAsync.calledOnce);
-        assert.sameMembers(
-          logError.args.map(([, { err }]) => err),
-          failures,
-        );
+        assert.equal(result.statusCode, 200);
+        assert.isTrue(unhandledRejection.notCalled);
+      } finally {
+        process.off("unhandledRejection", unhandledRejection);
+      }
+      assert.isTrue(esp32Connections.removeAsync.calledOnceWith(1));
+      assert.isTrue(sensorList.regenerateAsync.calledOnce);
+      assert.isTrue(outputList.regenerateAsync.calledOnce);
+      assert.sameMembers(
+        logError.args.map(([, { err }]) => err),
+        failures,
+      );
+    });
+
+    describe("when the outputs of a connected device cannot be turned off", function () {
+      let clock: sinon.SinonFakeTimers;
+
+      beforeEach(() => {
+        clock = sinon.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
       });
-    }
+
+      afterEach(() => clock.restore());
+
+      function setupConnected() {
+        const context = setup();
+        context.esp32Connections.statusOf.returns({
+          state: "connected",
+          since: "2026-12-16T00:00:00Z",
+        });
+        return context;
+      }
+
+      it("keeps the connection open until a later refresh succeeds", async function () {
+        const { request, response, esp32Connections, sensorList, outputList, logError } =
+          setupConnected();
+        const failure = new Error("database down");
+        outputList.regenerateAsync.rejects(failure);
+
+        const result = await deleteSubcontrollerAsync(request({ deviceId: "1" }), response);
+        assert.equal(result.statusCode, 200);
+        assert.isTrue(sensorList.regenerateAsync.calledOnce);
+
+        await clock.tickAsync(1000);
+        assert.equal(outputList.regenerateAsync.callCount, 2);
+        assert.isTrue(esp32Connections.removeAsync.notCalled);
+        assert.deepEqual(
+          logError.args.map(([, { err }]) => err),
+          [failure, failure],
+        );
+
+        outputList.regenerateAsync.resolves();
+        await clock.tickAsync(2000);
+        assert.isTrue(esp32Connections.removeAsync.calledOnceWith(1));
+
+        await clock.tickAsync(120000);
+        assert.equal(outputList.regenerateAsync.callCount, 3);
+      });
+
+      it("keeps the connection open while one of its outputs is still running", async function () {
+        const { request, response, esp32Connections, outputList } = setupConnected();
+        outputList.outputs = { 4: { subcontrollerId: 1 }, 5: { subcontrollerId: 2 } };
+
+        await deleteSubcontrollerAsync(request({ deviceId: "1" }), response);
+        assert.isTrue(esp32Connections.removeAsync.notCalled);
+
+        delete outputList.outputs["4"];
+        await clock.tickAsync(1000);
+        assert.isTrue(esp32Connections.removeAsync.calledOnceWith(1));
+      });
+
+      it("waits at most 30 seconds between tries", async function () {
+        const { request, response, outputList } = setupConnected();
+        outputList.regenerateAsync.rejects(new Error("database down"));
+        await deleteSubcontrollerAsync(request({ deviceId: "1" }), response);
+        await clock.tickAsync(31000);
+        const callCount = outputList.regenerateAsync.callCount;
+
+        await clock.tickAsync(60000);
+
+        assert.equal(outputList.regenerateAsync.callCount, callCount + 2);
+      });
+    });
+
+    it("does not turn the outputs off again when only the connection cannot be closed", async function () {
+      const { request, response, esp32Connections, outputList, logError } = setup();
+      esp32Connections.statusOf.returns({ state: "connected", since: "2026-12-16T00:00:00Z" });
+      const failure = new Error("connection");
+      esp32Connections.removeAsync.rejects(failure);
+
+      const result = await deleteSubcontrollerAsync(request({ deviceId: "1" }), response);
+
+      assert.equal(result.statusCode, 200);
+      assert.isTrue(outputList.regenerateAsync.calledOnce);
+      assert.deepEqual(
+        logError.args.map(([, { err }]) => err),
+        [failure],
+      );
+    });
 
     it("returns 404 when nothing was deleted", async function () {
       const { request, response, subcontrollers, esp32Connections } = setup();

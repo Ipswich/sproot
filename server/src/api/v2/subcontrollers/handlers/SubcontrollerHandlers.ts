@@ -4,6 +4,7 @@ import { MdnsService } from "../../../../system/MdnsService";
 import { ISprootDB } from "../../../../database/ISprootDB";
 import { randomBytes } from "crypto";
 import winston from "winston";
+import { detachFromTrace } from "../../../../telemetry/Spans";
 import { SDBSubcontroller } from "@sproot/common/database/SDBSubcontroller";
 import {
   ESP32Adoption,
@@ -288,9 +289,13 @@ export async function deleteSubcontrollerAsync(
   }
 }
 
+const REMOVAL_RETRY_INITIAL_DELAY_MS = 1000;
+const REMOVAL_RETRY_MAX_DELAY_MS = 30000;
+
 /**
  * Closes the connection of a deleted subcontroller and makes the running sensors and outputs drop it. Failures are
- * only logged, because the subcontroller stays deleted.
+ * only logged, because the subcontroller stays deleted. The connection of a connected device stays open, with its
+ * failsafe values in place, until its outputs are off; when that fails, it is tried again in the background.
  */
 async function removeFromRunningDevicesAsync(request: Request, id: number): Promise<void> {
   const logger = request.app.get(DI_KEYS.Logger) as winston.Logger;
@@ -303,17 +308,52 @@ async function removeFromRunningDevicesAsync(request: Request, id: number): Prom
       err,
     });
   };
+  const turnOffAndCloseAsync = async () => {
+    await removeOutputsAsync(outputList, id);
+    await esp32Connections.removeAsync(id).catch(logFailure);
+  };
 
-  // Disposing the deleted outputs turns their channels off through the connection, so it runs before the
-  // connection closes. Without a connection they cannot reach the device, and the delete does not wait for them.
-  const connected = esp32Connections.statusOf(id)?.state === "connected";
-  if (connected) {
-    await outputList.regenerateAsync().catch(logFailure);
-  }
-  await esp32Connections.removeAsync(id).catch(logFailure);
-  void sensorList.regenerateAsync().catch(logFailure);
-  if (!connected) {
+  if (esp32Connections.statusOf(id)?.state === "connected") {
+    try {
+      await turnOffAndCloseAsync();
+    } catch (err) {
+      logFailure(err);
+      void detachFromTrace(() => retryUntilDoneAsync(turnOffAndCloseAsync, logFailure));
+    }
+  } else {
+    // Without a connection the outputs cannot reach the device, so the delete does not wait for them.
+    await esp32Connections.removeAsync(id).catch(logFailure);
     void outputList.regenerateAsync().catch(logFailure);
+  }
+  void sensorList.regenerateAsync().catch(logFailure);
+}
+
+/** Turns off and drops the outputs of a deleted subcontroller. Throws when any of them is still running. */
+async function removeOutputsAsync(outputList: OutputList, subcontrollerId: number): Promise<void> {
+  await outputList.regenerateAsync();
+  const isRunning = Object.values(outputList.outputs).some(
+    (output) => output.subcontrollerId === subcontrollerId,
+  );
+  if (isRunning) {
+    throw new Error("The subcontroller still has running outputs");
+  }
+}
+
+async function retryUntilDoneAsync(
+  workAsync: () => Promise<void>,
+  logFailure: (err: unknown) => void,
+): Promise<void> {
+  let delayMs = REMOVAL_RETRY_INITIAL_DELAY_MS;
+  let isDone = false;
+  while (!isDone) {
+    await new Promise<void>((resolve) => setTimeout(resolve, delayMs).unref());
+    delayMs = Math.min(delayMs * 2, REMOVAL_RETRY_MAX_DELAY_MS);
+    try {
+      await workAsync();
+      isDone = true;
+    } catch (err) {
+      logFailure(err);
+    }
   }
 }
 

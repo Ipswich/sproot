@@ -499,6 +499,36 @@ describe("API Tests", function () {
           sandbox.restore();
         }
       });
+
+      it("should keep a connected device's connection open until its outputs are off", async () => {
+        const created = await request(server)
+          .post("/api/v2/subcontrollers")
+          .send({ name: "Connected", hostName: "sproot-connected.local" })
+          .expect(201);
+        const { id } = created.body["content"].data;
+        const connections = app.get(DI_KEYS.ESP32Connections) as ESP32ConnectionRegistry;
+        const sandbox = sinon.createSandbox();
+        try {
+          sandbox
+            .stub(connections, "statusOf")
+            .returns({ state: "connected", since: new Date().toISOString() });
+          sandbox
+            .stub(app.get(DI_KEYS.OutputList) as OutputList, "regenerateAsync")
+            .callThrough()
+            .onFirstCall()
+            .rejects(new Error("database down"));
+
+          await request(server).delete(`/api/v2/subcontrollers/${id}`).expect(200);
+          assert.isDefined(connections.get(id));
+
+          for (let attempt = 0; attempt < 60 && connections.get(id); attempt++) {
+            await new Promise((resolve) => setTimeout(resolve, 50));
+          }
+          assert.isUndefined(connections.get(id));
+        } finally {
+          sandbox.restore();
+        }
+      });
     });
 
     describe("firmware/esp32/ota-update", async () => {
