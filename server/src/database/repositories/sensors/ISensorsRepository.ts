@@ -1,7 +1,7 @@
 import { SensorConfiguration } from "../../../sensors/SensorConfiguration";
 import { Reading } from "../../../sensors/Reading";
 import { ISensorBase } from "../../../sensors/base/ISensorBase";
-import { SensorDataQueryRequest, SensorDataQueryResponse } from "../../../history/QueryTypes";
+import { SensorDataQueryRequest, HistoryPage } from "../../../history/QueryTypes";
 
 export interface ISensorsRepository {
   getAllAsync(): Promise<SensorConfiguration[]>;
@@ -34,5 +34,5 @@ export interface ISensorsRepository {
     minutes: number,
     bucketMinutes: number,
   ): Promise<Reading[]>;
-  getDataAsync(request: SensorDataQueryRequest): Promise<SensorDataQueryResponse>;
+  getDataAsync(request: SensorDataQueryRequest): Promise<HistoryPage>;
 }

@@ -1,3 +1,4 @@
+import type { Aggregate } from "@sproot/common/api/v2/Schemas";
 import {
   NumberInput,
   SegmentedControl,
@@ -6,7 +7,6 @@ import {
   Stack,
 } from "@mantine/core";
 import { useState } from "react";
-import type { Aggregate } from "../../requests/queryTypes";
 import {
   CHART_AGGREGATE_OPTIONS,
   CHART_DOWNSAMPLE_OPTIONS,

@@ -1,3 +1,4 @@
+import type { Aggregate } from "@sproot/common/api/v2/Schemas";
 import { LineChart } from "@mantine/charts";
 import { Box, LoadingOverlay, Paper, Text } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
@@ -13,7 +14,6 @@ import { useMemo } from "react";
 import { ChartSeries, DataSeries } from "../../../requests/chartDataTypes";
 import {
   getDownsampleMinutes,
-  Aggregate,
   isUnitlessAggregate,
 } from "../../../requests/queryTypes";
 import ActiveDot from "../../common/ActiveDot";

@@ -1,9 +1,8 @@
-import type { Output } from "@sproot/common/api/v2/Schemas";
+import type { Aggregate, Output } from "@sproot/common/api/v2/Schemas";
 import { useQuery } from "@tanstack/react-query";
 import { Box, Text } from "@mantine/core";
 import { fetchOutputDataAsync, outputsQuery } from "../../../requests/outputs";
 import { memo, useMemo } from "react";
-import type { Aggregate } from "../../../requests/queryTypes";
 import {
   buildChartTimeline,
   mergeDataIntoTimeline,

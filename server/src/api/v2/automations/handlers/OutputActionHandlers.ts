@@ -5,6 +5,7 @@ import { OutputList } from "../../../../outputs/list/OutputList";
 import { SensorList } from "../../../../sensors/list/SensorList";
 import { AutomationService } from "../../../../automation/AutomationService";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
+import { readQuery } from "../../shared/readQuery";
 import { toOutputActionResponse } from "../toOutputActionResponse";
 import { curveEvents, parseOutputCurve } from "@sproot/common/automation/OutputCurve";
 import { OutputRange } from "@sproot/common/automation/OutputRange";
@@ -12,6 +13,7 @@ import { parseOutputRange } from "../../../../automation/outputs/parseOutputRang
 import { OutputVariation } from "@sproot/common/automation/OutputVariation";
 import { parseOutputVariation } from "../../../../automation/outputs/parseOutputVariation";
 import {
+  AutomationActionsQuery,
   OutputAction,
   OutputActionCreate,
   OutputActionUpdate,
@@ -29,10 +31,9 @@ export async function getAsync(
   let automationResponse: SuccessResponse<OutputAction[]> | ErrorResponse;
 
   try {
-    if (request.query["automationId"] !== undefined) {
-      const automations = await sprootDB.automations.actions.output.getAsync(
-        Number(request.query["automationId"]),
-      );
+    const { automationId } = readQuery<AutomationActionsQuery>(request);
+    if (automationId !== undefined) {
+      const automations = await sprootDB.automations.actions.output.getAsync(automationId);
       automationResponse = {
         statusCode: 200,
         content: {

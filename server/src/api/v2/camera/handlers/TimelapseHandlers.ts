@@ -3,9 +3,10 @@ import { Readable } from "stream";
 import { pipeline } from "stream/promises";
 import winston from "winston";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
+import { readQuery } from "../../shared/readQuery";
 import { CameraManager } from "../../../../camera/CameraManager";
 import { TimelapseArchiveResult, TimelapseDateRange } from "../../../../camera/TimelapseArchive";
-import { TimelapseDay } from "@sproot/common/api/v2/Schemas";
+import { TimelapseDay, TimelapseDownloadQuery } from "@sproot/common/api/v2/Schemas";
 import { success } from "../../ResponseHelpers";
 import { TimelapseVideoResult } from "../../../../camera/TimelapseVideos";
 
@@ -31,7 +32,7 @@ function sendError(
 
 /** Reads the date range of a download, or sends a 400 and returns null. */
 function readDateRange(request: Request, response: Response): TimelapseDateRange | null {
-  const { from, to } = request.query as TimelapseDateRange;
+  const { from, to } = readQuery<TimelapseDownloadQuery>(request);
   const problems: string[] = [];
   if (from !== undefined && !isRealDate(from)) {
     problems.push("from must be a date in YYYY-MM-DD format");

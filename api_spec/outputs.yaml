@@ -233,6 +233,7 @@ paths:
   /api/v2/outputs/{id}/data:
     get:
       x-minimum-role: viewer
+      x-query-type: OutputDataQuery
       x-eov-allow-unknown-query-parameters: false
       security:
         - bearerAuth: []
@@ -315,17 +316,7 @@ paths:
           schema:
             type: array
             items:
-              type: string
-              enum:
-                - "min"
-                - "max"
-                - "avg"
-                - "count"
-                - "sum"
-                - "stddev"
-                - "percentile"
-                - "first"
-                - "last"
+              $ref: "common.yaml#/components/schemas/Aggregate"
           description: "Aggregate functions to compute"
         - name: percentile
           in: query
@@ -430,6 +421,7 @@ paths:
   /api/v2/outputs/available-devices/{model}:
     get:
       x-minimum-role: admin
+      x-query-type: AvailableDevicesQuery
       security:
         - bearerAuth: []
         - cookieAuth: []

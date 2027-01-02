@@ -1,10 +1,10 @@
-import { formatDateForDisplay } from "../../utils/displayFormats";
-import type { MergedChartData } from "../../requests/chartDataPagination";
-import { buildChartTimeline } from "../../requests/chartDataTypes";
 import type {
   Aggregate,
   OutputDataQueryResponse,
-} from "../../requests/queryTypes";
+} from "@sproot/common/api/v2/Schemas";
+import { formatDateForDisplay } from "../../utils/displayFormats";
+import type { MergedChartData } from "../../requests/chartDataPagination";
+import { buildChartTimeline } from "../../requests/chartDataTypes";
 import type { PowerLine } from "./powerLines";
 
 type PowerData = MergedChartData<OutputDataQueryResponse["data"]>;

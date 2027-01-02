@@ -235,6 +235,7 @@ paths:
   /api/v2/output-actions:
     get:
       x-minimum-role: viewer
+      x-query-type: AutomationActionsQuery
       security:
         - bearerAuth: []
         - cookieAuth: []

@@ -9,7 +9,7 @@ import {
   Text,
 } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
-import type { OutputPowerMetric } from "@sproot/common/api/v2/QueryTypes";
+import type { OutputPowerMetric } from "@sproot/common/outputs/OutputMetric";
 import {
   formatDateForDisplay,
   formatTickValue,

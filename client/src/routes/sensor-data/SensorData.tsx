@@ -14,7 +14,7 @@ import {
 } from "../utility/LocalStorageKeys";
 
 export default function SensorData() {
-  const readingTypeString = useLoaderData() as string;
+  const readingTypeString = useLoaderData() as ReadingType;
 
   const { controlProps, ...chartSettings } =
     useChartQuerySettings("sensorChart");
@@ -42,7 +42,7 @@ export default function SensorData() {
             <h5>
               {useAlternateUnits && readingTypeString == "temperature"
                 ? "°F"
-                : Units[readingTypeString as ReadingType]}
+                : Units[readingTypeString]}
             </h5>
           </Flex>
 
@@ -50,7 +50,7 @@ export default function SensorData() {
             {readingTypeString == ReadingType.temperature ? (
               <Switch
                 size="md"
-                offLabel={Units[readingTypeString as ReadingType]}
+                offLabel={Units[readingTypeString]}
                 onLabel="°F"
                 withThumbIndicator={false}
                 checked={useAlternateUnits}
@@ -88,7 +88,7 @@ export default function SensorData() {
           controls={<ChartQueryControls {...controlProps} />}
           renderList={({ hidden, onHiddenChange, onHighlight }) => (
             <SensorZones
-              readingType={readingTypeString as ReadingType}
+              readingType={readingTypeString}
               hiddenSensors={hidden}
               onHiddenSensorsChange={onHiddenChange}
               closedZoneIds={closedZoneIds}

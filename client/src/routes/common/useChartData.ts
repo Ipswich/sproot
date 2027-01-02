@@ -1,4 +1,5 @@
-import { SENSOR_AGGREGATE_TABLES } from "@sproot/common/api/v2/QueryTypes";
+import type { Aggregate, OutputDataQuery } from "@sproot/common/api/v2/Schemas";
+import { isPrecomputedInterval } from "@sproot/common/history/PrecomputedInterval";
 import { hashKey, useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import {
@@ -13,10 +14,8 @@ import {
   scalePercentile,
 } from "../../requests/chartDataTypes";
 import {
-  type Aggregate,
   getDownsampleMinutes,
   getQueryPointLimit,
-  type OutputDataQueryRequest,
   resolveSelectedDownsample,
 } from "../../requests/queryTypes";
 import { useChartClock } from "./useChartClock";
@@ -38,7 +37,7 @@ function isAwaitingNewestBucket(
   const bucketEnd =
     queryEnd.getTime() + getDownsampleMinutes(downsample) * 60_000;
   if (
-    !(downsample in SENSOR_AGGREGATE_TABLES) ||
+    !isPrecomputedInterval(downsample) ||
     Date.now() > bucketEnd + NEWEST_BUCKET_WAIT_MS
   ) {
     return false;
@@ -47,6 +46,9 @@ function isAwaitingNewestBucket(
     (time) => new Date(time).getTime() === queryEnd.getTime(),
   );
 }
+
+/** The query parameters that the charts of sensors and outputs share. */
+type ChartQuery = Omit<OutputDataQuery, "metric">;
 
 interface ChartDataOptions<TRequest, TData> {
   /** Tells apart the cached data of different kinds of chart. */
@@ -59,20 +61,20 @@ interface ChartDataOptions<TRequest, TData> {
   aggregate: Aggregate;
   percentile?: number | undefined;
   /** What is requested besides the time range and the statistic. */
-  extraRequest: Omit<TRequest, keyof OutputDataQueryRequest>;
+  extraRequest: Omit<TRequest, keyof ChartQuery>;
   /** Every sensor or output that the chart could show. */
   allIds: number[];
   /** The ones it shows. */
   ids: number[];
   enabled: boolean;
-  fetchFn: ChartDataFetchFn<TRequest & OutputDataQueryRequest, TData>;
+  fetchFn: ChartDataFetchFn<TRequest & ChartQuery, TData>;
 }
 
 /**
  * Loads a chart's data, and loads it again as new data becomes available. The previous data stays while that happens,
  * but not after a change of settings. What was shown before keeps being loaded, so it can be shown again at once.
  */
-export function useChartData<TRequest extends OutputDataQueryRequest, TData>({
+export function useChartData<TRequest extends ChartQuery, TData>({
   kind,
   chartInterval,
   customTimeRange,
@@ -136,10 +138,8 @@ export function useChartData<TRequest extends OutputDataQueryRequest, TData>({
         fetchFn,
         {
           ...extraRequest,
-          timeRange: {
-            start: start.toISOString(),
-            end: queryEnd.toISOString(),
-          },
+          "timeRange.start": start.toISOString(),
+          "timeRange.end": queryEnd.toISOString(),
           downsample,
           limit: getQueryPointLimit(
             queryEnd.getTime() - start.getTime(),
@@ -149,7 +149,7 @@ export function useChartData<TRequest extends OutputDataQueryRequest, TData>({
           ...(percentile !== undefined && {
             percentile: scalePercentile(percentile),
           }),
-        } as TRequest & OutputDataQueryRequest,
+        } as TRequest & ChartQuery,
         loadedIds,
       ),
     enabled: enabled && ids.length > 0,

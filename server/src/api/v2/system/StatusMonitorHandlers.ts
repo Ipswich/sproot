@@ -3,6 +3,7 @@ import { SuccessResponse, ErrorResponse } from "@sproot/common/api/v2/Responses"
 import { Request, Response } from "express";
 import { DI_KEYS } from "../../../utils/DependencyInjectionConstants";
 import { SystemStatusMonitor } from "../../../system/StatusMonitor";
+import { toSystemStatusResponse } from "./toSystemStatusResponse";
 
 export async function systemStatusMonitorHandlerAsync(
   request: Request,
@@ -15,7 +16,7 @@ export async function systemStatusMonitorHandlerAsync(
     return {
       statusCode: 200,
       content: {
-        data: stats,
+        data: toSystemStatusResponse(stats),
       },
       ...response.locals["defaultProperties"],
     };

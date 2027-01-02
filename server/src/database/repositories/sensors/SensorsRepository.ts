@@ -4,15 +4,16 @@ import { toSubcontrollerNotFoundError } from "../subcontrollers/toSubcontrollerN
 import { Reading } from "../../../sensors/Reading";
 import { SensorConfiguration } from "../../../sensors/SensorConfiguration";
 import { ISensorBase } from "../../../sensors/base/ISensorBase";
+import { isPrecomputedInterval } from "@sproot/common/history/PrecomputedInterval";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
 import { Knex } from "knex";
 import {
   BUCKET_MINUTES_TO_SENSOR_TABLE,
   DEFAULT_AGGREGATES,
   SensorDataQueryRequest,
-  SensorDataQueryResponse,
+  HistoryPage,
+  SENSOR_AGGREGATE_TABLES,
 } from "../../../history/QueryTypes";
-import { SENSOR_AGGREGATE_TABLES } from "@sproot/common/api/v2/QueryTypes";
 import {
   buildHistoryPage,
   buildSensorRawQuery,
@@ -214,9 +215,9 @@ export class SensorsRepository extends HistoryRepository implements ISensorsRepo
     );
   }
 
-  async getDataAsync(request: SensorDataQueryRequest): Promise<SensorDataQueryResponse> {
+  async getDataAsync(request: SensorDataQueryRequest): Promise<HistoryPage> {
     const downsample = request.downsample ?? "5m";
-    const tableName = Object.hasOwn(SENSOR_AGGREGATE_TABLES, downsample)
+    const tableName = isPrecomputedInterval(downsample)
       ? SENSOR_AGGREGATE_TABLES[downsample]
       : undefined;
     if (tableName) {
@@ -228,7 +229,7 @@ export class SensorsRepository extends HistoryRepository implements ISensorsRepo
   async #queryAggregateAsync(
     request: SensorDataQueryRequest,
     aggregateTableName: string,
-  ): Promise<SensorDataQueryResponse> {
+  ): Promise<HistoryPage> {
     const limit = getPageLimit(request);
     const filter = this.buildHistoryFilter(request, "sensor_id", "bucket", request.readingTypes);
 
@@ -263,10 +264,7 @@ export class SensorsRepository extends HistoryRepository implements ISensorsRepo
     );
   }
 
-  async #queryRawAsync(
-    request: SensorDataQueryRequest,
-    interval: string,
-  ): Promise<SensorDataQueryResponse> {
+  async #queryRawAsync(request: SensorDataQueryRequest, interval: string): Promise<HistoryPage> {
     const limit = getPageLimit(request);
     const filter = this.buildHistoryFilter(request, "sensor_id", "logTime", request.readingTypes);
     const query = buildSensorRawQuery(this.connection, interval, filter, limit, request.percentile);

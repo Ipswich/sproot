@@ -1,6 +1,8 @@
 import { ISprootDB } from "../../../../database/ISprootDB";
 import { SuccessResponse, ErrorResponse } from "@sproot/common/api/v2/Responses";
 import {
+  AutomationActionsQuery,
+  NotificationPlaceholdersQuery,
   ActiveNotifications,
   NotificationAction,
   NotificationActionCreate,
@@ -14,6 +16,7 @@ import { Request, Response } from "express";
 import { AutomationService } from "../../../../automation/AutomationService";
 import { NotificationActionManager } from "../../../../automation/notifications/NotificationActionManager";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
+import { readQuery } from "../../shared/readQuery";
 import { badRequest, notFound, serviceUnavailable, success } from "../../ResponseHelpers";
 import type { NotificationActionConfiguration } from "../../../../database/repositories/automations/actions/INotificationActionsRepository";
 import type { NotificationMessageRenderer } from "../../../../automation/notifications/NotificationMessageRenderer";
@@ -91,10 +94,9 @@ export async function getAsync(
   let automationResponse: SuccessResponse<NotificationAction[]> | ErrorResponse;
 
   try {
-    if (request.query["automationId"] !== undefined) {
-      const notifications = await sprootDB.automations.actions.notification.getAsync(
-        Number(request.query["automationId"]),
-      );
+    const { automationId } = readQuery<AutomationActionsQuery>(request);
+    if (automationId !== undefined) {
+      const notifications = await sprootDB.automations.actions.notification.getAsync(automationId);
       automationResponse = {
         statusCode: 200,
         content: {
@@ -513,7 +515,7 @@ export async function getMissingPlaceholdersAsync(
   request: Request,
   response: Response,
 ): Promise<SuccessResponse<NotificationMissingPlaceholders[]> | ErrorResponse> {
-  const automationId = Number(request.query["automationId"]);
+  const { automationId } = readQuery<NotificationPlaceholdersQuery>(request);
 
   const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
   const renderer = request.app.get(
@@ -559,7 +561,7 @@ export async function getPlaceholdersAsync(
   request: Request,
   response: Response,
 ): Promise<SuccessResponse<NotificationPlaceholder[]> | ErrorResponse> {
-  const automationId = Number(request.query["automationId"]);
+  const { automationId } = readQuery<NotificationPlaceholdersQuery>(request);
 
   const sprootDB = request.app.get(DI_KEYS.SprootDB) as ISprootDB;
   const sensorList = request.app.get(DI_KEYS.SensorList) as SensorList;

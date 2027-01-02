@@ -1,4 +1,6 @@
-import { OutputMetric } from "@sproot/common/api/v2/QueryTypes";
+import { PrecomputedInterval } from "@sproot/common/history/PrecomputedInterval";
+import { OutputMetric } from "@sproot/common/outputs/OutputMetric";
+import { ReadingType } from "@sproot/common/sensors/ReadingType";
 
 export const VALID_AGGREGATES = [
   "min",
@@ -33,13 +35,19 @@ export function getDefaultOutputAggregates(metric: OutputMetric = "value"): Aggr
   return metric === "energy" ? ["sum"] : [...DEFAULT_AGGREGATES];
 }
 
-export const OUTPUT_AGGREGATE_TABLES: Record<string, string> = {
+export const SENSOR_AGGREGATE_TABLES: Record<PrecomputedInterval, string> = {
+  "5m": "sensor_data_5m",
+  "1h": "sensor_data_1h",
+  "1d": "sensor_data_1d",
+};
+
+export const OUTPUT_AGGREGATE_TABLES: Record<PrecomputedInterval, string> = {
   "5m": "output_data_5m",
   "1h": "output_data_1h",
   "1d": "output_data_1d",
 };
 
-export const OUTPUT_POWER_AGGREGATE_TABLES: Record<string, string> = {
+export const OUTPUT_POWER_AGGREGATE_TABLES: Record<PrecomputedInterval, string> = {
   "5m": "output_power_5m",
   "1h": "output_power_1h",
   "1d": "output_power_1d",
@@ -69,7 +77,7 @@ export interface DataQueryRequestBase {
 
 export interface SensorDataQueryRequest extends DataQueryRequestBase {
   id: number;
-  readingTypes?: string[];
+  readingTypes?: ReadingType[];
   aggregates?: Aggregate[];
   percentile?: number; // 0-1, default 0.5
 }
@@ -81,31 +89,20 @@ export interface OutputDataQueryRequest extends DataQueryRequestBase {
   percentile?: number; // 0-1, default 0.5
 }
 
-export interface DataQueryResponseBase {
-  data: unknown;
-  nextCursor?: string; // base64-encoded ISO 8601 timestamp for next page
-}
-
-export interface DataQueryXAxis {
-  field: string;
-  values: string[];
-}
-
-export interface DeviceDataQueryRow {
+/** The history of one sensor reading type or one output. Each statistic has a value for every time of its page. */
+export interface DeviceHistory {
   id: number;
   name: string;
   units: string;
-  statistics: Record<string, (number | null)[]>;
+  statistics: Partial<Record<Aggregate, (number | null)[]>>;
 }
 
-export interface SensorDataQueryResponse {
-  xAxis: DataQueryXAxis;
-  data: DeviceDataQueryRow | null;
-  nextCursor?: string; // base64-encoded ISO 8601 timestamp for next page
-}
-
-export interface OutputDataQueryResponse {
-  xAxis: DataQueryXAxis;
-  data: DeviceDataQueryRow | null;
+export interface HistoryPage {
+  xAxis: {
+    field: string;
+    values: string[]; // ISO 8601
+  };
+  /** Null when nothing was recorded in the time range. */
+  data: DeviceHistory | null;
   nextCursor?: string; // base64-encoded ISO 8601 timestamp for next page
 }

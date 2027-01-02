@@ -1,4 +1,4 @@
-import type { OutputPowerMetric } from "@sproot/common/api/v2/QueryTypes";
+import type { OutputPowerMetric } from "@sproot/common/outputs/OutputMetric";
 import { useQuery } from "@tanstack/react-query";
 import PageLoadingOverlay from "../../../components/PageLoadingOverlay";
 import RequestErrorAlert from "../../../components/RequestErrorAlert";

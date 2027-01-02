@@ -204,7 +204,7 @@ describe("NotificationActionHandlers.ts tests", () => {
           },
         },
         query: {
-          automationId: "1",
+          automationId: 1,
         },
       } as unknown as Request;
 
@@ -1360,7 +1360,7 @@ describe("NotificationActionHandlers.ts tests", () => {
 
     it("lists the placeholders for the automation, with sensors sorted by name", async () => {
       const response = (await getPlaceholdersAsync(
-        requestFor({ automationId: "1" }),
+        requestFor({ automationId: 1 }),
         mockResponse,
       )) as SuccessResponse;
 
@@ -1377,12 +1377,12 @@ describe("NotificationActionHandlers.ts tests", () => {
 
     it("returns 404 for a missing automation and 503 on database errors", async () => {
       const missing = (await getPlaceholdersAsync(
-        requestFor({ automationId: "1" }, false),
+        requestFor({ automationId: 1 }, false),
         mockResponse,
       )) as ErrorResponse;
       assert.equal(missing.statusCode, 404);
       const failed = (await getPlaceholdersAsync(
-        requestFor({ automationId: "1" }, true, new Error("Database unreachable")),
+        requestFor({ automationId: 1 }, true, new Error("Database unreachable")),
         mockResponse,
       )) as ErrorResponse;
       assert.equal(failed.statusCode, 503);
@@ -1442,7 +1442,7 @@ describe("NotificationActionHandlers.ts tests", () => {
 
     it("lists each action's placeholders that refer to deleted items, once each", async () => {
       const response = (await getMissingPlaceholdersAsync(
-        requestFor({ automationId: "1" }),
+        requestFor({ automationId: 1 }),
         mockResponse,
       )) as SuccessResponse;
 
@@ -1458,12 +1458,12 @@ describe("NotificationActionHandlers.ts tests", () => {
 
     it("returns 404 for a missing automation and 503 on database errors", async () => {
       const missing = (await getMissingPlaceholdersAsync(
-        requestFor({ automationId: "1" }, { automationExists: false }),
+        requestFor({ automationId: 1 }, { automationExists: false }),
         mockResponse,
       )) as ErrorResponse;
       assert.equal(missing.statusCode, 404);
       const failed = (await getMissingPlaceholdersAsync(
-        requestFor({ automationId: "1" }, { dbError: new Error("Database unreachable") }),
+        requestFor({ automationId: 1 }, { dbError: new Error("Database unreachable") }),
         mockResponse,
       )) as ErrorResponse;
       assert.equal(failed.statusCode, 503);

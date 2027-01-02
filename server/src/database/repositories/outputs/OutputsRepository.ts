@@ -5,9 +5,10 @@ import {
   OUTPUT_AGGREGATE_TABLES,
   OUTPUT_POWER_AGGREGATE_TABLES,
   OutputDataQueryRequest,
-  OutputDataQueryResponse,
+  HistoryPage,
 } from "../../../history/QueryTypes";
-import { OUTPUT_METRIC_UNITS, OutputPowerMetric } from "@sproot/common/api/v2/QueryTypes";
+import { isPrecomputedInterval } from "@sproot/common/history/PrecomputedInterval";
+import { OUTPUT_METRIC_UNITS, OutputPowerMetric } from "@sproot/common/outputs/OutputMetric";
 import type { IOutputsRepository } from "./IOutputsRepository";
 import { toDeviceZoneNotFoundError } from "../device-zones/toDeviceZoneNotFoundError";
 import { toSubcontrollerNotFoundError } from "../subcontrollers/toSubcontrollerNotFoundError";
@@ -238,12 +239,12 @@ export class OutputsRepository extends HistoryRepository implements IOutputsRepo
     return recent !== undefined || daily !== undefined;
   }
 
-  async getDataAsync(request: OutputDataQueryRequest): Promise<OutputDataQueryResponse> {
+  async getDataAsync(request: OutputDataQueryRequest): Promise<HistoryPage> {
     if (request.metric !== undefined && request.metric !== "value") {
       return this.#queryPowerAsync(request, request.metric);
     }
     const downsample = request.downsample ?? "5m";
-    const tableName = Object.hasOwn(OUTPUT_AGGREGATE_TABLES, downsample)
+    const tableName = isPrecomputedInterval(downsample)
       ? OUTPUT_AGGREGATE_TABLES[downsample]
       : undefined;
     if (tableName) {
@@ -255,7 +256,7 @@ export class OutputsRepository extends HistoryRepository implements IOutputsRepo
   async #queryAggregateAsync(
     request: OutputDataQueryRequest,
     aggregateTableName: string,
-  ): Promise<OutputDataQueryResponse> {
+  ): Promise<HistoryPage> {
     const limit = getPageLimit(request);
     const filter = this.buildHistoryFilter(request, "output_id", "bucket");
 
@@ -290,10 +291,7 @@ export class OutputsRepository extends HistoryRepository implements IOutputsRepo
     );
   }
 
-  async #queryRawAsync(
-    request: OutputDataQueryRequest,
-    interval: string,
-  ): Promise<OutputDataQueryResponse> {
+  async #queryRawAsync(request: OutputDataQueryRequest, interval: string): Promise<HistoryPage> {
     const limit = getPageLimit(request);
     const filter = this.buildHistoryFilter(request, "output_id", "logTime");
     const query = buildOutputRawQuery(this.connection, interval, filter, limit, request.percentile);
@@ -310,10 +308,10 @@ export class OutputsRepository extends HistoryRepository implements IOutputsRepo
   async #queryPowerAsync(
     request: OutputDataQueryRequest,
     metric: OutputPowerMetric,
-  ): Promise<OutputDataQueryResponse> {
+  ): Promise<HistoryPage> {
     const limit = getPageLimit(request);
     const interval = request.downsample ?? "5m";
-    const viewName = Object.hasOwn(OUTPUT_POWER_AGGREGATE_TABLES, interval)
+    const viewName = isPrecomputedInterval(interval)
       ? OUTPUT_POWER_AGGREGATE_TABLES[interval]
       : undefined;
     const column = metric === "energy" ? "watts" : metric;

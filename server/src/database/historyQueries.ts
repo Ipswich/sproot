@@ -1,10 +1,9 @@
 import {
   Aggregate,
   DEFAULT_LIMIT,
-  DeviceDataQueryRow,
+  DeviceHistory,
   MAX_LIMIT,
-  OutputDataQueryResponse,
-  SensorDataQueryResponse,
+  HistoryPage,
 } from "../history/QueryTypes";
 import type { Knex } from "knex";
 
@@ -157,7 +156,7 @@ export function buildHistoryPage(
   limit: number,
   columns: HistoryColumns,
   aggregates: readonly Aggregate[],
-): SensorDataQueryResponse & OutputDataQueryResponse {
+): HistoryPage {
   const page = rows.slice(0, limit);
   const valuesByTime = new Map(
     page.map((row) => [
@@ -169,7 +168,7 @@ export function buildHistoryPage(
     (left, right) => new Date(right).getTime() - new Date(left).getTime(),
   );
 
-  const response: SensorDataQueryResponse & OutputDataQueryResponse = {
+  const response: HistoryPage = {
     xAxis: { field: "time", values: times },
     data: null,
   };
@@ -188,7 +187,7 @@ export function buildHistoryPage(
           aggregate,
           times.map((time) => valuesByTime.get(time)![aggregate] as number | null),
         ]),
-      ) as DeviceDataQueryRow["statistics"],
+      ) as DeviceHistory["statistics"],
     };
   }
   return response;

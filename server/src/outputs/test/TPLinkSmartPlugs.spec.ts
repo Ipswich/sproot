@@ -2,7 +2,7 @@ import { ControlMode } from "../base/IOutputBase";
 import type { IOutputsRepository } from "../../database/repositories/outputs/IOutputsRepository";
 import type { IOutputActionsRepository } from "../../database/repositories/automations/actions/IOutputActionsRepository";
 import type { ISubcontrollersRepository } from "../../database/repositories/subcontrollers/ISubcontrollersRepository";
-import { DeviceDataQueryRow } from "../../history/QueryTypes";
+import { DeviceHistory } from "../../history/QueryTypes";
 import { TPLinkSmartPlugs, TPLinkPlug } from "../TPLinkSmartPlugs";
 import { OutputConfiguration } from "../OutputConfiguration";
 import { OutputModeState } from "../OutputModeState";
@@ -35,7 +35,7 @@ const createMockOutputsRepo = (): IOutputsRepository => ({
   hasPowerHistoryAsync: async () => false,
   getDataAsync: async () => ({
     xAxis: { field: "time", values: [] },
-    data: null as unknown as DeviceDataQueryRow,
+    data: null as unknown as DeviceHistory,
   }),
 });
 

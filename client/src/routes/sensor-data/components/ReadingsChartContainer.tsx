@@ -1,3 +1,4 @@
+import type { Aggregate } from "@sproot/common/api/v2/Schemas";
 import { useQuery } from "@tanstack/react-query";
 import { Box, Text } from "@mantine/core";
 import { memo, useMemo } from "react";
@@ -5,7 +6,6 @@ import {
   fetchSensorDataAsync,
   getSensorsAsync,
 } from "../../../requests/sensors";
-import type { Aggregate } from "../../../requests/queryTypes";
 import {
   buildChartTimeline,
   convertTemperatureSeries,
@@ -19,7 +19,7 @@ import { isUnitlessAggregate } from "../../../requests/queryTypes";
 import { ReadingType } from "@sproot/common/sensors/ReadingType";
 
 interface ReadingsChartContainerProps {
-  readingType: string;
+  readingType: ReadingType;
   chartInterval: string;
   hiddenSensors: string[];
   useAlternateUnits: boolean;

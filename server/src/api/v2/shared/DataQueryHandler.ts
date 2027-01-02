@@ -9,33 +9,39 @@ import {
 } from "../../../database/SprootDB";
 import { safeErrorMessage, GENERIC_ERROR_MESSAGE } from "../../../utils/errorSanitizer";
 import {
-  DataQueryRequestBase,
-  DataQueryResponseBase,
-  DataQueryXAxis,
-} from "../../../history/QueryTypes";
+  OutputDataQuery,
+  OutputDataQueryResponse,
+  SensorDataQuery,
+  SensorDataQueryResponse,
+} from "@sproot/common/api/v2/Schemas";
+import { DataQueryRequestBase, HistoryPage } from "../../../history/QueryTypes";
+import { readQuery } from "./readQuery";
 
-type DataQueryParameters = Omit<DataQueryRequestBase, "timeRange"> & {
-  "timeRange.start": string;
-  "timeRange.end": string;
+type DataQuery = SensorDataQuery | OutputDataQuery;
+type DataQueryResponse = SensorDataQueryResponse | OutputDataQueryResponse;
+
+type DataRequest<Query extends DataQuery> = Omit<Query, "timeRange.start" | "timeRange.end"> & {
+  id: number;
+  timeRange: DataQueryRequestBase["timeRange"];
 };
 
-export interface DataQueryDevice<T, R> {
+export interface DataQueryDevice<Query extends DataQuery> {
   /** Device name used in the not-found message, such as "Output". */
   label: string;
   existsAsync: (db: SprootDB, id: number) => Promise<boolean>;
-  getDataAsync: (db: SprootDB, query: T) => Promise<R>;
+  getDataAsync: (db: SprootDB, request: DataRequest<Query>) => Promise<HistoryPage>;
   /** Describes what is wrong with the options that only this device has. */
-  findErrors?: (query: T) => string[];
+  findErrors?: (request: DataRequest<Query>) => string[];
 }
 
 /** Builds a handler that returns 404 when the device does not exist. */
-export function createDataQueryHandler<
-  T extends DataQueryRequestBase & { id: number },
-  R extends DataQueryResponseBase & { xAxis?: DataQueryXAxis },
->(device: DataQueryDevice<T, R>) {
-  return async (request: Request, response: Response): Promise<SuccessResponse | ErrorResponse> => {
+export function createDataQueryHandler<Query extends DataQuery>(device: DataQueryDevice<Query>) {
+  return async (
+    request: Request,
+    response: Response,
+  ): Promise<SuccessResponse<DataQueryResponse["data"]> | ErrorResponse> => {
     const sprootDB = request.app.get(DI_KEYS.SprootDB) as SprootDB;
-    const query = readQuery<T>(request);
+    const query = toDataRequest(readQuery<Query>(request), Number(request.params["id"]));
 
     const errors = [...findErrors(query), ...(device.findErrors?.(query) ?? [])];
     if (errors.length > 0) {
@@ -66,11 +72,7 @@ export function createDataQueryHandler<
       const result = await device.getDataAsync(sprootDB, query);
       return {
         statusCode: 200,
-        content: {
-          data: result.data,
-          ...(result.nextCursor ? { nextCursor: result.nextCursor } : {}),
-          ...(result.xAxis ? { xAxis: result.xAxis } : {}),
-        },
+        content: toDataQueryResponse(result),
         ...response.locals["defaultProperties"],
       };
     } catch (error: unknown) {
@@ -104,16 +106,31 @@ export function createDataQueryHandler<
 }
 
 /** Relies on the spec refusing other query parameters, since it keeps all of them. */
-function readQuery<T extends DataQueryRequestBase & { id: number }>(request: Request): T {
-  const {
-    "timeRange.start": start,
-    "timeRange.end": end,
-    ...options
-  } = request.query as unknown as DataQueryParameters;
-  return { ...options, id: Number(request.params["id"]), timeRange: { start, end } } as T;
+function toDataRequest<Query extends DataQuery>(query: Query, id: number): DataRequest<Query> {
+  const { "timeRange.start": start, "timeRange.end": end, ...options } = query;
+  return { ...options, id, timeRange: { start, end } };
 }
 
-function findErrors({ timeRange, cursor }: DataQueryRequestBase): string[] {
+function toDataQueryResponse({ xAxis, data, nextCursor }: HistoryPage): DataQueryResponse {
+  return {
+    xAxis: { field: xAxis.field, values: xAxis.values },
+    data: data && {
+      id: data.id,
+      name: data.name,
+      units: data.units,
+      statistics: data.statistics,
+    },
+    ...(nextCursor !== undefined && { nextCursor }),
+  };
+}
+
+function findErrors({
+  timeRange,
+  cursor,
+}: {
+  timeRange: DataQueryRequestBase["timeRange"];
+  cursor?: string | undefined;
+}): string[] {
   const errors: string[] = [];
   const start = new Date(timeRange.start);
   const end = new Date(timeRange.end);

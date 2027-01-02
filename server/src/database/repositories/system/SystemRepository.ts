@@ -1,8 +1,8 @@
 import {
   OUTPUT_AGGREGATE_TABLES,
   OUTPUT_POWER_AGGREGATE_TABLES,
+  SENSOR_AGGREGATE_TABLES,
 } from "../../../history/QueryTypes";
-import { SENSOR_AGGREGATE_TABLES } from "@sproot/common/api/v2/QueryTypes";
 import type {
   DatabaseJobRuns,
   ISystemRepository,

@@ -1,17 +1,4 @@
-import type { OutputMetric } from "@sproot/common/api/v2/QueryTypes";
-
-export const VALID_AGGREGATES = [
-  "min",
-  "max",
-  "avg",
-  "count",
-  "sum",
-  "stddev",
-  "percentile",
-  "first",
-  "last",
-] as const;
-export type Aggregate = (typeof VALID_AGGREGATES)[number];
+import type { Aggregate } from "@sproot/common/api/v2/Schemas";
 
 export const CHART_AGGREGATE_OPTIONS = [
   { value: "avg", label: "Average" },
@@ -111,53 +98,6 @@ export function getQueryPointLimit(
     MAX_LIMIT,
     Math.max(DEFAULT_LIMIT, Math.ceil(durationMs / intervalMs) + 1),
   );
-}
-
-export interface SensorDataQueryRequest {
-  timeRange: { start: string; end: string };
-  downsample?: string;
-  cursor?: string;
-  limit?: number;
-  id?: number;
-  readingTypes?: string[];
-  aggregates?: Aggregate[];
-  percentile?: number;
-}
-
-export interface OutputDataQueryRequest {
-  timeRange: { start: string; end: string };
-  downsample?: string;
-  cursor?: string;
-  limit?: number;
-  id?: number;
-  aggregates?: Aggregate[];
-  percentile?: number;
-}
-
-export interface OutputMetricQueryRequest extends OutputDataQueryRequest {
-  metric: OutputMetric;
-}
-
-export interface SensorDataQueryResponse {
-  xAxis: { field: string; values: string[] };
-  data: {
-    id: number;
-    name: string;
-    units: string;
-    statistics: Record<string, (number | null)[]>;
-  } | null;
-  nextCursor?: string;
-}
-
-export interface OutputDataQueryResponse {
-  xAxis: { field: string; values: string[] };
-  data: {
-    id: number;
-    name: string;
-    units: string;
-    statistics: Record<string, (number | null)[]>;
-  } | null;
-  nextCursor?: string;
 }
 
 export function isUnitlessAggregate(aggregate: Aggregate): boolean {

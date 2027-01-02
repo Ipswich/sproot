@@ -1,5 +1,5 @@
+import type { Aggregate } from "@sproot/common/api/v2/Schemas";
 import { startTransition, useState } from "react";
-import type { Aggregate } from "../../requests/queryTypes";
 import type { ChartQueryControlsProps } from "./ChartQueryControls";
 import { useStoredValue } from "./useStoredValue";
 

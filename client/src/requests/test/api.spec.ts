@@ -70,4 +70,27 @@ describe("queryBuilder", () => {
       queryBuilder({ address: undefined, filterUsed: false, id: 0, pin: "1" }),
     ).toBe("filterUsed=false&id=0&pin=1");
   });
+
+  it("does not accept undefined for a required parameter", () => {
+    queryBuilder<{ id: number; limit?: number }>({ id: 1, limit: undefined });
+    // @ts-expect-error The id is required.
+    queryBuilder<{ id: number; limit?: number }>({ id: undefined });
+  });
+
+  it("repeats the parameter for each item of a list", () => {
+    expect(queryBuilder({ aggregates: ["min", "max"], readingTypes: [] })).toBe(
+      "aggregates=min&aggregates=max",
+    );
+  });
+
+  it("encodes names and values", () => {
+    const query = {
+      "timeRange.start": "2026-03-20T10:00:00+01:00",
+      downsample: "15 minutes",
+      cursor: "a&b=",
+    };
+    expect(
+      Object.fromEntries(new URLSearchParams(queryBuilder(query))),
+    ).toEqual(query);
+  });
 });

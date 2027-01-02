@@ -1,7 +1,7 @@
 import { OutputConfiguration } from "../../../outputs/OutputConfiguration";
 import { OutputModeState } from "../../../outputs/OutputModeState";
 import { IOutputBase, ControlMode, OutputPowerValues } from "../../../outputs/base/IOutputBase";
-import { OutputDataQueryRequest, OutputDataQueryResponse } from "../../../history/QueryTypes";
+import { OutputDataQueryRequest, HistoryPage } from "../../../history/QueryTypes";
 
 export interface IOutputsRepository {
   getAllAsync(): Promise<OutputConfiguration[]>;
@@ -42,5 +42,5 @@ export interface IOutputsRepository {
     bucketMinutes: number,
   ): Promise<OutputModeState[]>;
   hasPowerHistoryAsync(outputId: number): Promise<boolean>;
-  getDataAsync(request: OutputDataQueryRequest): Promise<OutputDataQueryResponse>;
+  getDataAsync(request: OutputDataQueryRequest): Promise<HistoryPage>;
 }
