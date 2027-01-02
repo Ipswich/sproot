@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { type ApiFailure, stubApi } from "../../../../test/api";
@@ -102,6 +102,35 @@ describe("SystemSettings", () => {
       expect(api.changes()[0]?.body).toEqual({ "system.longitude": "-74" });
       expect(screen.getByLabelText("Longitude")).toHaveValue("-74");
       expect(button("Save settings")).toBeDisabled();
+    });
+
+    it("keeps what was saved when an earlier load answers later", async () => {
+      const { responses, user } = renderPage();
+      await openSettings(user);
+      let answer!: (response: Response) => void;
+      const slowAnswer = new Promise<Response>((resolve) => {
+        answer = resolve;
+      });
+      const answerRequest = vi.mocked(fetch).getMockImplementation()!;
+      const slowLoad = vi.fn(() => slowAnswer);
+      vi.mocked(fetch).mockImplementation((input, init) =>
+        String(input).endsWith("/settings") && init?.method !== "PATCH"
+          ? slowLoad()
+          : answerRequest(input, init),
+      );
+      act(() => window.dispatchEvent(new Event("visibilitychange")));
+      await waitFor(() => expect(slowLoad).toHaveBeenCalled());
+
+      responses["PATCH /settings"] = { ...SETTINGS, "system.longitude": "-74" };
+      await user.type(screen.getByLabelText("Longitude"), "-74");
+      await user.click(button("Save settings"));
+      await screen.findByText("Application settings updated.");
+      await act(async () => {
+        answer(Response.json({ content: { data: SETTINGS } }));
+        // Nothing shows when the load is over, so this leaves time for it to be read and shown.
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      });
+      expect(screen.getByLabelText("Longitude")).toHaveValue("-74");
     });
 
     it("changes how long data is kept", async () => {
