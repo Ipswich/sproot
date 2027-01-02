@@ -1,5 +1,12 @@
 import { SDBSubcontroller } from "@sproot/common/database/SDBSubcontroller";
 
+/** Thrown when a sensor or output is saved with a subcontroller that does not exist. */
+export class SubcontrollerNotFoundError extends Error {
+  constructor(subcontrollerId: number) {
+    super(`Subcontroller with ID ${subcontrollerId} not found.`);
+  }
+}
+
 export interface ISubcontrollersRepository {
   getAllAsync(): Promise<SDBSubcontroller[]>;
   addAsync(subcontroller: SDBSubcontroller): Promise<number>;

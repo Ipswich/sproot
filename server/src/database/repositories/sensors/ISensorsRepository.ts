@@ -7,9 +7,15 @@ export interface ISensorsRepository {
   getAllAsync(): Promise<SDBSensor[]>;
   getByIdAsync(id: number): Promise<SDBSensor[]>;
   getDS18B20AddressesAsync(): Promise<SDBSensor[]>;
-  /** Throws `DeviceZoneNotFoundError` when the device zone does not exist. */
+  /**
+   * Throws `DeviceZoneNotFoundError` when the device zone does not exist, and `SubcontrollerNotFoundError` when the
+   * subcontroller does not.
+   */
   addAsync(sensor: Omit<SDBSensor, "id">): Promise<number>;
-  /** Throws `DeviceZoneNotFoundError` when the device zone does not exist. */
+  /**
+   * Throws `DeviceZoneNotFoundError` when the device zone does not exist, and `SubcontrollerNotFoundError` when the
+   * subcontroller does not.
+   */
   updateAsync(sensor: SDBSensor): Promise<void>;
   updateSensorCalibrationAsync(
     sensorId: number,
