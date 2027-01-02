@@ -217,7 +217,7 @@ describe("OutputGroup.ts tests", function () {
         {
           controlMode: id === 1 ? groupMode : ControlMode.manual,
           value: id === 1 ? 40 : 70,
-          logTime: "",
+          logTime: new Date(),
         } as SDBOutputState,
       ];
       await using pca9685 = new PCA9685(
@@ -478,7 +478,7 @@ describe("OutputGroup.ts tests", function () {
       volts: 120,
       amps: 1,
       isPartial: false,
-      logTime,
+      logTime: new Date(logTime),
     });
 
     async function createGroupAsync(
@@ -524,7 +524,7 @@ describe("OutputGroup.ts tests", function () {
         volts: null,
         amps: null,
         isPartial: false,
-        logTime: "2026-01-01T00:00:05.000Z",
+        logTime: new Date("2026-01-01T00:00:05.000Z"),
       });
       assert.deepEqual(group.minutePower, { watts: 90, volts: null, amps: null });
     });

@@ -205,10 +205,9 @@ export abstract class SensorBase implements ISensorBase, AsyncDisposable {
       }
       this.#cache.addData({
         metric: readingType as ReadingType,
-        data,
+        data: Number(data),
         units: this.units[readingType as ReadingType],
-        logTime: this.lastReadingTime?.toISOString(),
-      } as SDBReading);
+      });
     }
 
     let updateInfoString = "";

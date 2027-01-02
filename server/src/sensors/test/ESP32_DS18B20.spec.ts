@@ -195,16 +195,16 @@ describe("ESP32_DS18B20.ts tests", function () {
     const recordsToLoad = 2;
     sinon.stub(mockSensorsRepo, "getBucketedSensorReadingsAsync").resolves([
       {
-        data: "1",
+        data: 1,
         metric: ReadingType.temperature,
         units: "°C",
-        logTime: new Date().toISOString(),
+        logTime: new Date(),
       } as SDBReading,
       {
-        data: "2",
+        data: 2,
         metric: ReadingType.temperature,
         units: "°C",
-        logTime: new Date(new Date().getTime() - 60000).toISOString(),
+        logTime: new Date(new Date().getTime() - 60000),
       } as SDBReading,
     ]);
 
@@ -233,7 +233,7 @@ describe("ESP32_DS18B20.ts tests", function () {
       ds18b20Sensor!.getCachedReadings()[ReadingType.temperature]!.length,
       recordsToLoad,
     );
-    assert.equal(ds18b20Sensor!.getCachedReadings()[ReadingType.temperature]![0]!.data, "1");
-    assert.equal(ds18b20Sensor!.getCachedReadings()[ReadingType.temperature]![1]!.data, "2");
+    assert.equal(ds18b20Sensor!.getCachedReadings()[ReadingType.temperature]![0]!.data, 1);
+    assert.equal(ds18b20Sensor!.getCachedReadings()[ReadingType.temperature]![1]!.data, 2);
   });
 });

@@ -276,7 +276,7 @@ describe("ESP32_PCA9685.ts tests", function () {
     await pca9685.setAndExecuteStateAsync("1", {
       value: 100,
       controlMode: ControlMode.automatic,
-      logTime: new Date().toISOString(),
+      logTime: new Date(),
     } as SDBOutputState);
     assert.equal(pca9685.outputs["1"]?.state.automatic.value, 100);
     assert.equal(callCount(), 1);
@@ -286,7 +286,7 @@ describe("ESP32_PCA9685.ts tests", function () {
     await pca9685.setAndExecuteStateAsync("1", {
       value: 0,
       controlMode: ControlMode.automatic,
-      logTime: new Date().toISOString(),
+      logTime: new Date(),
     } as SDBOutputState);
     assert.equal(pca9685.outputs["1"]?.state.automatic.value, 0);
     assert.equal(callCount(), 2);
@@ -300,7 +300,7 @@ describe("ESP32_PCA9685.ts tests", function () {
     await pca9685.setAndExecuteStateAsync("1", {
       value: 100,
       controlMode: ControlMode.manual,
-      logTime: new Date().toISOString(),
+      logTime: new Date(),
     } as SDBOutputState);
     assert.equal(pca9685.outputs["1"]?.state.manual.value, 100);
     assert.equal(callCount(), 3);
@@ -416,7 +416,7 @@ describe("ESP32_PCA9685.ts tests", function () {
     await pca9685.setAndExecuteStateAsync("1", {
       value: 100,
       controlMode: ControlMode.automatic,
-      logTime: new Date().toISOString(),
+      logTime: new Date(),
     } as SDBOutputState);
     requestStub.resetHistory();
 
@@ -531,7 +531,7 @@ describe("ESP32_PCA9685.ts tests", function () {
     await pca9685.setAndExecuteStateAsync("1", {
       value: 100,
       controlMode: ControlMode.automatic,
-      logTime: new Date().toISOString(),
+      logTime: new Date(),
     } as SDBOutputState);
 
     assert.isTrue(esp32Connections.requestAsync.notCalled);
@@ -584,7 +584,7 @@ describe("ESP32_PCA9685.ts tests", function () {
       await created.setStateAsync({
         value: 60,
         controlMode: ControlMode.automatic,
-        logTime: new Date().toISOString(),
+        logTime: new Date(),
       } as SDBOutputState);
       statusStub.returns(connected);
       return { esp32Connections, requestStub, statusStub, pca9685, output: created, logger };

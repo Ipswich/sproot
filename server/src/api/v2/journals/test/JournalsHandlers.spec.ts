@@ -78,8 +78,8 @@ describe("JournalsHandlers.ts tests", () => {
           color: null,
           archived: false,
           archivedAt: null,
-          createdAt: new Date().toISOString(),
-          editedAt: new Date().toISOString(),
+          createdAt: new Date(),
+          editedAt: new Date(),
         },
       ];
       (sprootDB.journals.getAllAsync as sinon.SinonStub).resolves(journals);
@@ -226,9 +226,9 @@ describe("JournalsHandlers.ts tests", () => {
           icon: null,
           color: null,
           archived: true,
-          archivedAt: new Date().toISOString(),
-          createdAt: new Date().toISOString(),
-          editedAt: new Date().toISOString(),
+          archivedAt: new Date(),
+          createdAt: new Date(),
+          editedAt: new Date(),
         },
       ];
       (sprootDB.journals.getByIdAsync as sinon.SinonStub).resolves(existing);
@@ -266,8 +266,8 @@ describe("JournalsHandlers.ts tests", () => {
           color: null,
           archived: false,
           archivedAt: null,
-          createdAt: new Date().toISOString(),
-          editedAt: new Date().toISOString(),
+          createdAt: new Date(),
+          editedAt: new Date(),
         },
       ];
       (sprootDB.journals.getByIdAsync as sinon.SinonStub).resolves(existing);
@@ -300,9 +300,9 @@ describe("JournalsHandlers.ts tests", () => {
         icon: "leaf",
         color: "#00ff00",
         archived: true,
-        archivedAt: new Date().toISOString(),
-        createdAt: new Date().toISOString(),
-        editedAt: new Date().toISOString(),
+        archivedAt: new Date(),
+        createdAt: new Date(),
+        editedAt: new Date(),
       };
       (sprootDB.journals.getByIdAsync as sinon.SinonStub).resolves([existing]);
       (sprootDB.journals.tags.getTagsAsync as sinon.SinonStub).resolves([]);
@@ -357,8 +357,8 @@ describe("JournalsHandlers.ts tests", () => {
           color: null,
           archived: false,
           archivedAt: null,
-          createdAt: new Date().toISOString(),
-          editedAt: new Date().toISOString(),
+          createdAt: new Date(),
+          editedAt: new Date(),
         },
       ];
       (sprootDB.journals.getByIdAsync as sinon.SinonStub).resolves(existing);
@@ -416,8 +416,8 @@ describe("JournalsHandlers.ts tests", () => {
           color: null,
           archived: false,
           archivedAt: null,
-          createdAt: new Date().toISOString(),
-          editedAt: new Date().toISOString(),
+          createdAt: new Date(),
+          editedAt: new Date(),
         },
       ];
       (sprootDB.journals.getByIdAsync as sinon.SinonStub).resolves(existing);
@@ -451,8 +451,8 @@ describe("JournalsHandlers.ts tests", () => {
           color: null,
           archived: false,
           archivedAt: null,
-          createdAt: new Date().toISOString(),
-          editedAt: new Date().toISOString(),
+          createdAt: new Date(),
+          editedAt: new Date(),
         },
       ];
       (sprootDB.journals.getByIdAsync as sinon.SinonStub).resolves(existing);
@@ -513,8 +513,8 @@ describe("JournalsHandlers.ts tests", () => {
           color: null,
           archived: false,
           archivedAt: null,
-          createdAt: new Date().toISOString(),
-          editedAt: new Date().toISOString(),
+          createdAt: new Date(),
+          editedAt: new Date(),
         },
       ];
       (sprootDB.journals.getByIdAsync as sinon.SinonStub).resolves(journals);
@@ -551,8 +551,8 @@ describe("JournalsHandlers.ts tests", () => {
           color: null,
           archived: false,
           archivedAt: null,
-          createdAt: new Date().toISOString(),
-          editedAt: new Date().toISOString(),
+          createdAt: new Date(),
+          editedAt: new Date(),
         },
       ];
       (sprootDB.journals.getByIdAsync as sinon.SinonStub).resolves(journals);
@@ -596,8 +596,8 @@ describe("JournalsHandlers.ts tests", () => {
           color: null,
           archived: false,
           archivedAt: null,
-          createdAt: new Date().toISOString(),
-          editedAt: new Date().toISOString(),
+          createdAt: new Date(),
+          editedAt: new Date(),
         },
       ];
       (sprootDB.journals.getByIdAsync as sinon.SinonStub).resolves(journals);
@@ -666,8 +666,8 @@ describe("JournalsHandlers.ts tests", () => {
           color: null,
           archived: false,
           archivedAt: null,
-          createdAt: new Date().toISOString(),
-          editedAt: new Date().toISOString(),
+          createdAt: new Date(),
+          editedAt: new Date(),
         },
       ];
       (sprootDB.journals.getByIdAsync as sinon.SinonStub).resolves(existing);
@@ -704,8 +704,8 @@ describe("JournalsHandlers.ts tests", () => {
           color: null,
           archived: false,
           archivedAt: null,
-          createdAt: new Date().toISOString(),
-          editedAt: new Date().toISOString(),
+          createdAt: new Date(),
+          editedAt: new Date(),
         },
       ];
       (sprootDB.journals.getByIdAsync as sinon.SinonStub).resolves(journals);
@@ -742,8 +742,8 @@ describe("JournalsHandlers.ts tests", () => {
           color: null,
           archived: false,
           archivedAt: null,
-          createdAt: new Date().toISOString(),
-          editedAt: new Date().toISOString(),
+          createdAt: new Date(),
+          editedAt: new Date(),
         },
       ];
       (sprootDB.journals.getByIdAsync as sinon.SinonStub).resolves(journals);

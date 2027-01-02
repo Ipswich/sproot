@@ -21,7 +21,7 @@ export class OutputConditionsRepository
   }
 
   async getAsync(automationId: number): Promise<SDBOutputCondition[]> {
-    const rows: SDBOutputCondition[] = await this.connection("output_conditions as oc")
+    return this.connection("output_conditions as oc")
       .select([
         "oc.id",
         "oc.automation_id as automationId",
@@ -36,7 +36,6 @@ export class OutputConditionsRepository
       .innerJoin("outputs as o", "oc.output_id", "o.id")
       .where("automation_id", automationId)
       .orderBy("oc.id", "asc");
-    return rows.map((row) => ({ ...row, comparisonValue: Number(row.comparisonValue) }));
   }
 
   async addAsync(
@@ -117,7 +116,7 @@ export class OutputConditionsRepository
       .orderBy("d.logTime", "desc")
       .first();
 
-    return row?.logTime != null ? new Date(row.logTime) : null;
+    return row?.logTime ?? null;
   }
 
   async deleteAsync(conditionId: number): Promise<void> {

@@ -7,7 +7,7 @@ import { app } from "./setup";
 
 const JOURNAL_ID = 1_900_000_004;
 const ENTRY_ID = 1_900_000_004;
-const LONG_AGO = "2020-01-01 00:00:00";
+const LONG_AGO = new Date("2020-01-01T00:00:00Z");
 
 describe("Journal entry writes", () => {
   let knex: Knex;
@@ -45,7 +45,9 @@ describe("Journal entry writes", () => {
     journalId: JOURNAL_ID,
     title: "Changed",
     content: "Changed",
-  } as SDBJournalEntry;
+    createdAt: LONG_AGO,
+    editedAt: new Date(),
+  } satisfies SDBJournalEntry;
 
   const getTitlesAsync = (): Promise<string[]> =>
     knex("journal_entries").where("journal_id", JOURNAL_ID).orderBy("title").pluck("title");

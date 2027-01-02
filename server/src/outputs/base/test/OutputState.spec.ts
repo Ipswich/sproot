@@ -69,12 +69,12 @@ describe("OutputState.ts tests", () => {
       const automaticState = {
         controlMode: ControlMode.automatic,
         value: 50,
-        logTime: "2022-01-01",
+        logTime: new Date("2022-01-01"),
       } as SDBOutputState;
       const manualState = {
         controlMode: ControlMode.manual,
         value: 25,
-        logTime: "2022-01-01",
+        logTime: new Date("2022-01-01"),
       } as SDBOutputState;
       await outputState.setNewStateAsync(automaticState);
       await outputState.setNewStateAsync(manualState);
@@ -101,12 +101,12 @@ describe("OutputState.ts tests", () => {
       const automaticState = {
         controlMode: ControlMode.automatic,
         value: 50,
-        logTime: "2022-01-01",
+        logTime: new Date("2022-01-01"),
       } as SDBOutputState;
       const manualState = {
         controlMode: ControlMode.manual,
         value: 25,
-        logTime: "2022-01-01",
+        logTime: new Date("2022-01-01"),
       } as SDBOutputState;
       await outputState.setNewStateAsync(automaticState);
       await outputState.setNewStateAsync(manualState);
@@ -124,12 +124,12 @@ describe("OutputState.ts tests", () => {
       const automaticState = {
         controlMode: ControlMode.automatic,
         value: 50,
-        logTime: "2022-01-01",
+        logTime: new Date("2022-01-01"),
       } as SDBOutputState;
       const manualState = {
         controlMode: ControlMode.manual,
         value: 25,
-        logTime: "2022-01-01",
+        logTime: new Date("2022-01-01"),
       } as SDBOutputState;
       await outputState.setNewStateAsync(automaticState);
       await outputState.setNewStateAsync(manualState);
@@ -147,12 +147,12 @@ describe("OutputState.ts tests", () => {
       const automaticState = {
         controlMode: ControlMode.automatic,
         value: 50,
-        logTime: "2022-01-01",
+        logTime: new Date("2022-01-01"),
       } as SDBOutputState;
       const manualState = {
         controlMode: ControlMode.manual,
         value: 25,
-        logTime: "2022-01-02",
+        logTime: new Date("2022-01-02"),
       } as SDBOutputState;
       await outputState.setNewStateAsync(automaticState);
       await outputState.setNewStateAsync(manualState);
@@ -175,7 +175,7 @@ describe("OutputState.ts tests", () => {
       const automaticState = {
         controlMode: ControlMode.automatic,
         value: 50,
-        logTime: "2022-01-01",
+        logTime: new Date("2022-01-01"),
       } as SDBOutputState;
       localOutputState.setNewStateAsync(automaticState);
 

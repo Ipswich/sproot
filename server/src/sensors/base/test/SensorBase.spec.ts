@@ -132,7 +132,7 @@ describe("SensorBase", () => {
       await sensor.updateDataStoresAsync();
 
       assert.isTrue(addSensorReadingAsync.calledOnceWith(sensor));
-      assert.deepEqual(cachedTemperatures(), ["21.5"]);
+      assert.deepEqual(cachedTemperatures(), [21.5]);
     });
 
     it("stores nothing before the first reading", async () => {
@@ -159,7 +159,7 @@ describe("SensorBase", () => {
       await sensor.updateDataStoresAsync();
 
       assert.isTrue(addSensorReadingAsync.calledOnce);
-      assert.deepEqual(cachedTemperatures(), ["21.5"]);
+      assert.deepEqual(cachedTemperatures(), [21.5]);
     });
 
     it("does not store a reading whose time matches the last stored one", async () => {
@@ -181,7 +181,7 @@ describe("SensorBase", () => {
       await sensor.updateDataStoresAsync();
 
       assert.isTrue(addSensorReadingAsync.calledTwice);
-      assert.deepEqual(cachedTemperatures(), ["21.5", "22.0"]);
+      assert.deepEqual(cachedTemperatures(), [21.5, 22]);
     });
 
     it("logs and throws a failed database write, and still caches the reading", async () => {
@@ -203,7 +203,7 @@ describe("SensorBase", () => {
           "sproot.sensor.id": 1,
         }),
       );
-      assert.deepEqual(cachedTemperatures(), ["21.5"]);
+      assert.deepEqual(cachedTemperatures(), [21.5]);
     });
   });
 

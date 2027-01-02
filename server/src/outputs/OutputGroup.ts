@@ -115,7 +115,7 @@ export class OutputGroup extends OutputBase {
       watts,
       isPartial:
         readings.length < this.getChildren().length || readings.some((power) => power.isPartial),
-      logTime: watts === null ? null : (logTimes.sort()[0] ?? null),
+      logTime: watts === null ? null : getEarliest(logTimes),
     };
   }
 
@@ -223,4 +223,11 @@ function sumUnlessMissing(values: (number | null)[]): number | null {
     sum += value;
   }
   return sum;
+}
+
+function getEarliest(times: Date[]): Date | null {
+  return times.reduce<Date | null>(
+    (earliest, time) => (earliest === null || time < earliest ? time : earliest),
+    null,
+  );
 }

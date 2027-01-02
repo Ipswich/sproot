@@ -73,7 +73,7 @@ export class SystemRepository extends BaseKnexRepository implements ISystemRepos
     const result = await this.connection.raw(
       "SELECT ROUND(pg_database_size(current_database()) / 1024.0 / 1024.0, 2) AS size",
     );
-    return this.parseSizeValue(this.getFirstRawRow(result)?.["size"]);
+    return Number(this.getFirstRawRow(result)?.["size"] ?? 0);
   }
 
   async getDatabaseJobRunsAsync(): Promise<DatabaseJobRuns[]> {
@@ -357,7 +357,9 @@ export class SystemRepository extends BaseKnexRepository implements ISystemRepos
           logger,
         );
         if (result) {
-          logger.info(`Refreshed ${result.tableName}: ${result.minStart} to ${result.maxEnd}`);
+          logger.info(
+            `Refreshed ${result.tableName}: ${result.minStart.toISOString()} to ${result.maxEnd.toISOString()}`,
+          );
         }
       } catch (error) {
         logger.error("Failed to refresh aggregate table", {
@@ -374,7 +376,7 @@ export class SystemRepository extends BaseKnexRepository implements ISystemRepos
     tableName: string,
     rawTable: string,
     logger: winston.Logger,
-  ): Promise<{ tableName: string; minStart: string; maxEnd: string } | null> {
+  ): Promise<{ tableName: string; minStart: Date; maxEnd: Date } | null> {
     const oldestResult = await this.connection(rawTable).min("logTime as oldest");
     const oldestTime = oldestResult[0]?.["oldest"];
     if (!oldestTime) {
@@ -383,7 +385,7 @@ export class SystemRepository extends BaseKnexRepository implements ISystemRepos
 
     let windowEnd = new Date();
     let windowStart = this.alignToMonth(windowEnd);
-    const refreshed: { minStart: string | null; maxEnd: string | null } = {
+    const refreshed: { minStart: Date | null; maxEnd: Date | null } = {
       minStart: null,
       maxEnd: null,
     };
@@ -391,7 +393,7 @@ export class SystemRepository extends BaseKnexRepository implements ISystemRepos
     while (windowStart > oldestTime) {
       await this.refreshAggregateChunkAsync(tableName, windowStart, windowEnd, refreshed, logger);
       windowEnd = windowStart;
-      windowStart = new Date(windowStart.getFullYear(), windowStart.getMonth() - 1, 1, 0, 0, 0, 0);
+      windowStart = new Date(Date.UTC(windowStart.getUTCFullYear(), windowStart.getUTCMonth() - 1));
     }
 
     if (windowStart <= oldestTime) {
@@ -410,40 +412,34 @@ export class SystemRepository extends BaseKnexRepository implements ISystemRepos
     tableName: string,
     windowStart: Date,
     windowEnd: Date,
-    refreshed: { minStart: string | null; maxEnd: string | null },
+    refreshed: { minStart: Date | null; maxEnd: Date | null },
     logger: winston.Logger,
   ): Promise<void> {
-    const startStr = this.formatDbDate(windowStart);
-    const endStr = this.formatDbDate(windowEnd);
     try {
       await refreshContinuousAggregateAsync(this.connection, tableName, {
-        windowStart: startStr,
-        windowEnd: endStr,
+        windowStart,
+        windowEnd,
         ...this.refreshRetryOptions,
       });
-      if (refreshed.minStart === null || startStr < refreshed.minStart) {
-        refreshed.minStart = startStr;
+      if (refreshed.minStart === null || windowStart < refreshed.minStart) {
+        refreshed.minStart = windowStart;
       }
-      if (refreshed.maxEnd === null || endStr > refreshed.maxEnd) {
-        refreshed.maxEnd = endStr;
+      if (refreshed.maxEnd === null || windowEnd > refreshed.maxEnd) {
+        refreshed.maxEnd = windowEnd;
       }
     } catch (error) {
       logger.error("Failed to refresh aggregate chunk", {
         "sproot.database.table": tableName,
-        "sproot.database.window.start": startStr,
-        "sproot.database.window.end": endStr,
+        "sproot.database.window.start": windowStart.toISOString(),
+        "sproot.database.window.end": windowEnd.toISOString(),
         err: error,
       });
     }
   }
 
+  /** The start of the month in UTC, where aggregate buckets start. A bucket split between two refresh windows is skipped. */
   private alignToMonth(date: Date): Date {
-    return new Date(date.getFullYear(), date.getMonth(), 1, 0, 0, 0, 0);
-  }
-
-  private formatDbDate(date: Date): string {
-    const pad = (value: number) => String(value).padStart(2, "0");
-    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+    return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth()));
   }
 
   private getFirstRawRow(
@@ -452,17 +448,5 @@ export class SystemRepository extends BaseKnexRepository implements ISystemRepos
     return Array.isArray(result?.rows)
       ? (result.rows[0] as Record<string, unknown> | undefined)
       : undefined;
-  }
-
-  private parseSizeValue(value: unknown): number {
-    if (typeof value === "number") {
-      return value;
-    }
-
-    if (typeof value === "string") {
-      return parseFloat(value);
-    }
-
-    return 0;
   }
 }

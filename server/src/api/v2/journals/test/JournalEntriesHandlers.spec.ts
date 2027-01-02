@@ -119,8 +119,8 @@ describe("JournalEntriesHandlers", () => {
     journalId: 2,
     title: "t",
     content: "c",
-    createdAt: new Date().toISOString(),
-    editedAt: new Date().toISOString(),
+    createdAt: new Date(),
+    editedAt: new Date(),
   } as SDBJournalEntry;
 
   const sampleTag: SDBJournalEntryTag = {
@@ -165,8 +165,8 @@ describe("JournalEntriesHandlers", () => {
           archived: false,
           icon: null,
           color: null,
-          createdAt: new Date().toISOString(),
-          editedAt: new Date().toISOString(),
+          createdAt: new Date(),
+          editedAt: new Date(),
           archivedAt: null,
         },
       ]);
@@ -230,8 +230,8 @@ describe("JournalEntriesHandlers", () => {
           archived: false,
           icon: null,
           color: null,
-          createdAt: new Date().toISOString(),
-          editedAt: new Date().toISOString(),
+          createdAt: new Date(),
+          editedAt: new Date(),
           archivedAt: null,
         },
       ]);
@@ -405,8 +405,8 @@ describe("JournalEntriesHandlers", () => {
           archived: false,
           icon: null,
           color: null,
-          createdAt: new Date().toISOString(),
-          editedAt: new Date().toISOString(),
+          createdAt: new Date(),
+          editedAt: new Date(),
           archivedAt: null,
         },
       ]);
@@ -441,8 +441,8 @@ describe("JournalEntriesHandlers", () => {
           archived: false,
           icon: null,
           color: null,
-          createdAt: new Date().toISOString(),
-          editedAt: new Date().toISOString(),
+          createdAt: new Date(),
+          editedAt: new Date(),
           archivedAt: null,
         },
       ]);
@@ -477,8 +477,8 @@ describe("JournalEntriesHandlers", () => {
           archived: false,
           icon: null,
           color: null,
-          createdAt: new Date().toISOString(),
-          editedAt: new Date().toISOString(),
+          createdAt: new Date(),
+          editedAt: new Date(),
           archivedAt: null,
         },
       ]);

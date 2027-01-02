@@ -1210,6 +1210,20 @@ describe("API Tests", function () {
           validateMiddlewareValues(response);
           assert.equal(app.get("outputList").outputs["1"].state.manual.value, 100);
         });
+
+        it("records when the state was set, as UTC text", async () => {
+          const before = new Date().toISOString();
+          await request(server)
+            .put("/api/v2/outputs/1/manual-state")
+            .send({ value: 100 })
+            .expect(200);
+          const after = new Date().toISOString();
+
+          const response = await request(server).get("/api/v2/outputs/1").expect(200);
+          const { logTime } = response.body["content"].data[0].state.manual;
+          assert.match(logTime, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+          assert.isTrue(before <= logTime && logTime <= after);
+        });
       });
     });
 

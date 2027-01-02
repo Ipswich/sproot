@@ -69,10 +69,9 @@ describe("Bucketed history", function () {
         at(since),
         minutes,
         bucketMinutes,
-        true,
       );
-    const reading = (minutes: number, data: string, metric = "temperature") => ({
-      logTime: at(minutes).toISOString(),
+    const reading = (minutes: number, data: number, metric = "temperature") => ({
+      logTime: at(minutes),
       metric,
       data,
       units: UNITS[metric],
@@ -94,8 +93,8 @@ describe("Bucketed history", function () {
         await refreshAsync(bucketMinutes);
 
         assert.deepEqual(await getAsync(bucketMinutes * 2, bucketMinutes * 3, bucketMinutes), [
-          reading(0, "30.0000000"),
-          reading(bucketMinutes, "31.0000000"),
+          reading(0, 30),
+          reading(bucketMinutes, 31),
         ]);
       });
     }
@@ -108,10 +107,10 @@ describe("Bucketed history", function () {
       await refreshAsync();
 
       assert.deepEqual(await getAsync(60, 90), [
-        reading(0, "50.0000000", "humidity"),
-        reading(0, "20.0000000"),
-        reading(5, "50.0000000", "humidity"),
-        reading(5, "20.0000000"),
+        reading(0, 50, "humidity"),
+        reading(0, 20),
+        reading(5, 50, "humidity"),
+        reading(5, 20),
       ]);
     });
 
@@ -121,7 +120,7 @@ describe("Bucketed history", function () {
       await refreshAsync();
       await knex("sensor_data").where("sensor_id", DEVICE_ID).delete();
 
-      assert.deepEqual(await getAsync(60, 90), [reading(0, "20.0000000")]);
+      assert.deepEqual(await getAsync(60, 90), [reading(0, 20)]);
     });
 
     it("reads only the most recent bucket from readings that are not summarized yet", async () => {
@@ -130,10 +129,7 @@ describe("Bucketed history", function () {
       await addAsync(58, 3);
       await addAsync(58, 40, { metric: "humidity" });
 
-      assert.deepEqual(await getAsync(60, 90), [
-        reading(55, "40.0000000", "humidity"),
-        reading(55, "3.0000000"),
-      ]);
+      assert.deepEqual(await getAsync(60, 90), [reading(55, 40, "humidity"), reading(55, 3)]);
     });
 
     it("replaces a summarized bucket with a newer reading", async () => {
@@ -141,7 +137,7 @@ describe("Bucketed history", function () {
       await refreshAsync();
       await addAsync(58, 3);
 
-      assert.deepEqual(await getAsync(60, 90), [reading(55, "3.0000000")]);
+      assert.deepEqual(await getAsync(60, 90), [reading(55, 3)]);
     });
 
     it("leaves out other sensors and the bucket at the start of the lookback", async () => {
@@ -151,17 +147,14 @@ describe("Bucketed history", function () {
       await addAsync(58, 9, { sensorId: OTHER_DEVICE_ID });
       await refreshAsync();
 
-      assert.deepEqual(await getAsync(60, 60), [reading(5, "2.0000000")]);
+      assert.deepEqual(await getAsync(60, 60), [reading(5, 2)]);
     });
 
     it("returns every reading for a bucket size without a summary", async () => {
       await addAsync(1, 1);
       await addAsync(2, 2);
 
-      assert.deepEqual(await getAsync(60, 90, 7), [
-        reading(1, "1.0000000"),
-        reading(2, "2.0000000"),
-      ]);
+      assert.deepEqual(await getAsync(60, 90, 7), [reading(1, 1), reading(2, 2)]);
     });
   });
 
@@ -185,10 +178,9 @@ describe("Bucketed history", function () {
         at(since),
         minutes,
         bucketMinutes,
-        true,
       );
     const state = (minutes: number, value: number, controlMode = "automatic") => ({
-      logTime: at(minutes).toISOString(),
+      logTime: at(minutes),
       value,
       controlMode,
     });

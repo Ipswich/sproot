@@ -31,26 +31,20 @@ export class SensorsRepository extends HistoryRepository implements ISensorsRepo
   }
 
   async getAllAsync(): Promise<SDBSensor[]> {
-    const sensors = await this.connection("sensors").select(
-      "*",
-      "subcontroller_id as subcontrollerId",
-    );
-    return this.normalizeSensors(sensors);
+    return this.connection("sensors").select("*", "subcontroller_id as subcontrollerId");
   }
 
   async getByIdAsync(id: number): Promise<SDBSensor[]> {
-    const sensors = await this.connection("sensors")
+    return this.connection("sensors")
       .select("*", "subcontroller_id as subcontrollerId")
       .where("id", id);
-    return this.normalizeSensors(sensors);
   }
 
   async getDS18B20AddressesAsync(): Promise<SDBSensor[]> {
-    const sensors = await this.connection("sensors as s")
+    return this.connection("sensors as s")
       .leftJoin("subcontrollers as ed", "s.subcontroller_id", "ed.id")
       .select("s.*", "subcontroller_id as subcontrollerId", "ed.hostName")
       .whereIn("s.model", ["DS18B20", "ESP32_DS18B20"]);
-    return this.normalizeSensors(sensors);
   }
 
   async addAsync(sensor: Omit<SDBSensor, "id">): Promise<number> {
@@ -137,16 +131,13 @@ export class SensorsRepository extends HistoryRepository implements ISensorsRepo
     sensor: ISensorBase | { id: number },
     since: Date,
     minutes: number,
-    toIsoString: boolean = false,
   ): Promise<SDBReading[]> {
-    const readings = await this.connection("sensors as s")
+    return this.connection("sensors as s")
       .join("sensor_data as d", "s.id", "d.sensor_id")
       .select("metric", "data", "units", "logTime")
       .where("d.logTime", ">", getLookbackDate(since, minutes))
       .andWhere("d.sensor_id", sensor.id)
       .orderBy("d.logTime", "asc");
-
-    return this.normalizeLogTimes(readings, toIsoString);
   }
 
   async getBucketedSensorReadingsAsync(
@@ -154,12 +145,11 @@ export class SensorsRepository extends HistoryRepository implements ISensorsRepo
     since: Date,
     minutes: number,
     bucketMinutes: number,
-    toIsoString: boolean = false,
   ): Promise<SDBReading[]> {
     const bucketInterval = normalizeBucketMinutes(bucketMinutes);
     const aggregateViewName = BUCKET_MINUTES_TO_SENSOR_TABLE[bucketInterval] ?? null;
     if (!aggregateViewName) {
-      return this.getSensorReadingsAsync(sensor, since, minutes, toIsoString);
+      return this.getSensorReadingsAsync(sensor, since, minutes);
     }
 
     const lookbackDate = getLookbackDate(since, minutes);
@@ -170,7 +160,7 @@ export class SensorsRepository extends HistoryRepository implements ISensorsRepo
           SELECT
             a.bucket AS "logTime",
             a.metric,
-            COALESCE(raw.data::text, a.average_data::text) AS data,
+            COALESCE(raw.data, a.average_data) AS data,
             COALESCE(raw.units, a.units) AS units
           FROM ${aggregateViewName} a
           LEFT JOIN sensor_data raw
@@ -191,7 +181,7 @@ export class SensorsRepository extends HistoryRepository implements ISensorsRepo
           )
             time_bucket(INTERVAL '${bucketInterval} minutes', d."logTime") AS "logTime",
             d.metric,
-            d.data::text AS data,
+            d.data,
             d.units
           FROM sensor_data d
           WHERE d.sensor_id = ?
@@ -205,12 +195,9 @@ export class SensorsRepository extends HistoryRepository implements ISensorsRepo
       ),
     ]);
 
-    return this.normalizeLogTimes(
-      this.mergeHistory(
-        this.getRawRows<SDBReading>(aggregateResult),
-        this.getRawRows<SDBReading>(tailResult),
-      ),
-      toIsoString,
+    return this.mergeHistory(
+      this.getRawRows<SDBReading>(aggregateResult),
+      this.getRawRows<SDBReading>(tailResult),
     );
   }
 
@@ -279,31 +266,6 @@ export class SensorsRepository extends HistoryRepository implements ISensorsRepo
       SENSOR_HISTORY_COLUMNS,
       request.aggregates ?? DEFAULT_AGGREGATES,
     );
-  }
-
-  private normalizeSensors(sensors: SDBSensor[]): SDBSensor[] {
-    return sensors.map((sensor) => ({
-      ...sensor,
-      lowCalibrationPoint: this.normalizeNullableNumber(sensor.lowCalibrationPoint),
-      highCalibrationPoint: this.normalizeNullableNumber(sensor.highCalibrationPoint),
-    }));
-  }
-
-  private normalizeNullableNumber(value: unknown): number | null {
-    if (value == null) {
-      return null;
-    }
-
-    if (typeof value === "number") {
-      return Number.isFinite(value) ? value : null;
-    }
-
-    if (typeof value === "bigint") {
-      return Number(value);
-    }
-
-    const normalizedValue = Number(value);
-    return Number.isFinite(normalizedValue) ? normalizedValue : null;
   }
 }
 

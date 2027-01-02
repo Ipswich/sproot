@@ -1,7 +1,6 @@
 import { SDBJournalEntry } from "@sproot/common/database/SDBJournalEntry";
 import { SDBJournalEntryTag } from "@sproot/common/database/SDBJournalEntryTag";
 import { IEntriesRepository } from "../../database/repositories/journals/entries/IEntriesRepository";
-import { toDbDate } from "../../utils/dateUtils";
 
 export default class EntryManager {
   #entriesRepository: IEntriesRepository;
@@ -55,14 +54,9 @@ export default class EntryManager {
     journalId: number,
     text: string,
     name?: string | null,
-    createdAt?: Date | null,
+    createdAt?: Date,
   ): Promise<number> {
-    return this.#entriesRepository.addEntryAsync(
-      journalId,
-      name ?? null,
-      text,
-      createdAt ? toDbDate(createdAt) : null,
-    );
+    return this.#entriesRepository.addEntryAsync(journalId, name ?? null, text, createdAt);
   }
 
   updateAsync(entry: SDBJournalEntry): Promise<void> {

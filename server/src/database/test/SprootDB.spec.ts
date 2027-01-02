@@ -99,7 +99,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
       const r: unknown[] = [];
       for (let i = 0; i < count; i++) {
         r.push({
-          bucket: `2024-01-01T${String(hourOffset + i).padStart(2, "0")}:00:00.000Z`,
+          bucket: new Date(Date.UTC(2024, 0, 1, hourOffset + i)),
           sensor_id: sensorId,
           sensor_name: `Sensor ${sensorId}`,
           metric,
@@ -259,7 +259,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
       const r: unknown[] = [];
       for (let i = 0; i < count; i++) {
         r.push({
-          bucket: `2024-01-01T${String(hourOffset + i).padStart(2, "0")}:00:00.000Z`,
+          bucket: new Date(Date.UTC(2024, 0, 1, hourOffset + i)),
           output_id: outputId,
           output_name: `Output ${outputId}`,
           output_units: "V",
@@ -389,7 +389,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
     it("should return null for first and last in aggregate path", async () => {
       const rows = [
         {
-          bucket: "2024-01-01T00:00:00.000Z",
+          bucket: new Date("2024-01-01T00:00:00.000Z"),
           output_id: 1,
           output_name: "Output 1",
           output_units: "V",
@@ -422,7 +422,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
       const r: unknown[] = [];
       for (let i = 0; i < count; i++) {
         r.push({
-          bucket: `2024-01-01T${String(i * 15).padStart(2, "0")}:00:00.000Z`,
+          bucket: new Date(Date.UTC(2024, 0, 1, i * 15)),
           sensor_id: sensorId,
           sensor_name: `Sensor ${sensorId}`,
           metric,
@@ -515,7 +515,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
       const r: unknown[] = [];
       for (let i = 0; i < count; i++) {
         r.push({
-          bucket: `2024-01-01T${String(i * 15).padStart(2, "0")}:00:00.000Z`,
+          bucket: new Date(Date.UTC(2024, 0, 1, i * 15)),
           output_id: outputId,
           output_name: `Output ${outputId}`,
           output_units: "V",
@@ -633,7 +633,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
 
       it(`${repository}: does not check the interval when the query returns rows`, async () => {
         const { knex, raw } = createFailingKnexStub(null, null, [
-          { bucket: "2024-01-01T00:00:00.000Z", metric: "temperature" },
+          { bucket: new Date("2024-01-01T00:00:00.000Z"), metric: "temperature" },
         ]);
 
         await new SprootDB(knex)[repository].getDataAsync({ ...request, downsample: "15 minutes" });
@@ -689,8 +689,8 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
       it(`throws MultipleReadingTypesError for downsample "${downsample}"`, async () => {
         const bucket = "2024-01-01T00:00:00.000Z";
         const knex = createKnexStub([
-          { bucket, sensor_id: 1, metric: "temperature" },
-          { bucket, sensor_id: 1, metric: "humidity" },
+          { bucket: new Date(bucket), sensor_id: 1, metric: "temperature" },
+          { bucket: new Date(bucket), sensor_id: 1, metric: "humidity" },
         ]);
 
         const error = await new SprootDB(knex).sensors
@@ -831,7 +831,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
     it("should handle limit=1 correctly", async () => {
       const rows = [
         {
-          bucket: "2024-01-01T00:00:00.000Z",
+          bucket: new Date("2024-01-01T00:00:00.000Z"),
           sensor_id: 1,
           metric: "temperature",
           units: "°C",
@@ -969,7 +969,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
     function makeZoneSensorRows(sensorId: number, _zoneId: number) {
       return [
         {
-          bucket: "2024-01-01T00:00:00.000Z",
+          bucket: new Date("2024-01-01T00:00:00.000Z"),
           sensor_id: sensorId,
           sensor_name: `Sensor ${sensorId}`,
           metric: "temperature",
@@ -989,7 +989,7 @@ describe("SprootDB.ts — querySensorDataAsync and queryOutputDataAsync", () => 
     function makeZoneOutputRows(outputId: number, _zoneId: number) {
       return [
         {
-          bucket: "2024-01-01T00:00:00.000Z",
+          bucket: new Date("2024-01-01T00:00:00.000Z"),
           output_id: outputId,
           output_name: `Output ${outputId}`,
           output_units: "V",

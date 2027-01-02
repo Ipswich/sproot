@@ -5,7 +5,6 @@ import { Request, Response } from "express";
 import { DI_KEYS } from "../../../../utils/DependencyInjectionConstants";
 import { OutputList } from "../../../../outputs/list/OutputList";
 import { SDBOutputState } from "@sproot/common/database/SDBOutputState";
-import { toDbDate } from "../../../../utils/dateUtils";
 
 /**
  * Possible statusCodes: 200, 400, 404, 409
@@ -104,7 +103,7 @@ export async function setManualStateAsync(
   await outputList.setStateAsync(outputId, {
     value: Math.trunc(body.value),
     controlMode: ControlMode.manual,
-    logTime: toDbDate(),
+    logTime: new Date(),
   } as SDBOutputState);
 
   if (output.state.controlMode == ControlMode.manual) {

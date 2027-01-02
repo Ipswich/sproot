@@ -17,7 +17,6 @@ import { EventEmitter } from "events";
 import * as sinon from "sinon";
 import winston from "winston";
 import { OutputBase } from "../base/OutputBase";
-import { toDbDate } from "../../utils/dateUtils";
 import { MemoryEventBus } from "../../eventbus/MemoryEventBus";
 import { AutomationsEvaluatedEvent } from "../../eventbus/events/automations/AutomationsEvaluatedEvent";
 import { triggeredPayload } from "../../test/stubs";
@@ -150,7 +149,7 @@ describe("tplinkPlug.ts tests", async function () {
     await tplinkSmartPlugs.outputs["2"]?.setAndExecuteStateAsync({
       value: 0,
       controlMode: ControlMode.manual,
-      logTime: toDbDate(),
+      logTime: new Date(),
     } as SDBOutputState);
 
     // Dispose 1 output
@@ -375,7 +374,7 @@ describe("tplinkPlug.ts tests", async function () {
     await tplinkSmartPlugs.setAndExecuteStateAsync("1", {
       value: 100,
       controlMode: ControlMode.automatic,
-      logTime: new Date().toISOString(),
+      logTime: new Date(),
     } as SDBOutputState);
     await waitForCallCountAsync(1);
     assert.equal(tplinkSmartPlugs.outputs["1"]?.state.automatic.value, 100);
@@ -386,7 +385,7 @@ describe("tplinkPlug.ts tests", async function () {
     await tplinkSmartPlugs.setAndExecuteStateAsync("1", {
       value: 0,
       controlMode: ControlMode.automatic,
-      logTime: new Date().toISOString(),
+      logTime: new Date(),
     } as SDBOutputState);
     await waitForCallCountAsync(2);
     assert.equal(tplinkSmartPlugs.outputs["1"]?.state.automatic.value, 0);
@@ -402,7 +401,7 @@ describe("tplinkPlug.ts tests", async function () {
     await tplinkSmartPlugs.setAndExecuteStateAsync("1", {
       value: 100,
       controlMode: ControlMode.manual,
-      logTime: new Date().toISOString(),
+      logTime: new Date(),
     } as SDBOutputState);
     await waitForCallCountAsync(3);
     assert.equal(tplinkSmartPlugs.outputs["1"]?.state.manual.value, 100);
@@ -414,7 +413,7 @@ describe("tplinkPlug.ts tests", async function () {
     await tplinkSmartPlugs.setAndExecuteStateAsync("1", {
       value: 0,
       controlMode: ControlMode.automatic,
-      logTime: new Date().toISOString(),
+      logTime: new Date(),
     } as SDBOutputState);
     await waitForCallCountAsync(4);
     assert.equal(setStatePowerStub.callCount, 4);
@@ -755,7 +754,7 @@ describe("tplinkPlug.ts tests", async function () {
     }
 
     const setAsync = (output: TPLinkPlug, controlMode: ControlMode, value: number) =>
-      output.setAndExecuteStateAsync({ value, controlMode, logTime: toDbDate() });
+      output.setAndExecuteStateAsync({ value, controlMode, logTime: new Date() });
     const oppositeOf = (output: TPLinkPlug) => (output.tplinkPlug!.relayState ? 0 : 100);
     const connectionsOf = (commands: ReceivedCommand[]) =>
       new Set(commands.map(({ connection }) => connection)).size;
@@ -887,7 +886,7 @@ describe("tplinkPlug.ts tests", async function () {
       await output.setStateAsync({
         value: 100 - value,
         controlMode: ControlMode.manual,
-        logTime: toDbDate(),
+        logTime: new Date(),
       });
       await output.updateControlModeAsync(ControlMode.manual);
       assert.equal(setPowerState.callCount, 9);
@@ -1061,7 +1060,7 @@ describe("tplinkPlug.ts tests", async function () {
     };
 
     const setAsync = (output: TPLinkPlug, controlMode: ControlMode, value: number) =>
-      output.setAndExecuteStateAsync({ controlMode, value, logTime: toDbDate() });
+      output.setAndExecuteStateAsync({ controlMode, value, logTime: new Date() });
 
     it("are available under their device id until an output uses them", async function () {
       await startPlugAsync("hs110");
@@ -1148,7 +1147,7 @@ describe("tplinkPlug.ts tests", async function () {
     const manualState = (value: number): SDBOutputState => ({
       controlMode: ControlMode.manual,
       value,
-      logTime: toDbDate(),
+      logTime: new Date(),
     });
 
     /** Emits power events when the relay changes, as the library does for its own and external changes. */
@@ -1283,7 +1282,7 @@ describe("tplinkPlug.ts tests", async function () {
     const createSmartPlugs = (controlMode: ControlMode, value: number) => {
       const outputsRepo = createMockOutputsRepo();
       outputsRepo.getLastOutputStateAsync = async () => [
-        { controlMode, value, logTime: "" } as SDBOutputState,
+        { controlMode, value, logTime: new Date() } as SDBOutputState,
       ];
       return new TPLinkSmartPlugs(
         new MemoryEventBus(logger),
@@ -1367,7 +1366,7 @@ describe("tplinkPlug.ts tests", async function () {
       await output.setAndExecuteStateAsync({
         controlMode: ControlMode.manual,
         value: 0,
-        logTime: toDbDate(),
+        logTime: new Date(),
       });
 
       assert.deepEqual(sentValues(), [false]);
@@ -1398,7 +1397,7 @@ describe("tplinkPlug.ts tests", async function () {
         await waitForDiscoveryAsync(tplinkSmartPlugs);
         assert.deepEqual(sentValues(), []);
 
-        await output.setStateAsync({ controlMode, value, logTime: toDbDate() });
+        await output.setStateAsync({ controlMode, value, logTime: new Date() });
         await output.updateControlModeAsync(controlMode);
 
         assert.deepEqual(sentValues(), expected);
@@ -1459,7 +1458,7 @@ describe("tplinkPlug.ts tests", async function () {
       assert.equal(power.watts, power_mw! / 1000);
       assert.equal(power.volts, voltage_mv! / 1000);
       assert.equal(power.amps, current_ma! / 1000);
-      assert.isFalse(Number.isNaN(Date.parse(power.logTime!)));
+      assert.instanceOf(power.logTime, Date);
     });
 
     describe("latest watts", function () {
@@ -1467,7 +1466,7 @@ describe("tplinkPlug.ts tests", async function () {
         output.setAndExecuteStateAsync({
           controlMode: ControlMode.manual,
           value,
-          logTime: toDbDate(),
+          logTime: new Date(),
         });
       /** Readings and switches that share a millisecond cannot be told apart. */
       const nextMillisecondAsync = () => new Promise((resolve) => setTimeout(resolve, 2));

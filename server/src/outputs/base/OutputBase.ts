@@ -14,7 +14,6 @@ import winston from "winston";
 import { OutputState } from "./OutputState";
 import { OutputActionManager } from "../../automation/outputs/OutputActionManager";
 import { Models } from "@sproot/common/outputs/Models";
-import { toDbDate } from "../../utils/dateUtils";
 import { IEventBus } from "../../eventbus/IEventBus";
 import { Attributes } from "@opentelemetry/api";
 import { recordOutputStateChange } from "../../telemetry/Metrics";
@@ -488,7 +487,7 @@ export abstract class OutputBase implements IOutputBase, AsyncDisposable {
     await this.setStateAsync({
       value: actionValue ?? 0,
       controlMode: ControlMode.automatic,
-      logTime: toDbDate(),
+      logTime: new Date(),
     } as SDBOutputState);
 
     if (this.controlMode !== ControlMode.automatic) {

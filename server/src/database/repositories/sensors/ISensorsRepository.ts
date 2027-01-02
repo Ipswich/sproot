@@ -28,14 +28,12 @@ export interface ISensorsRepository {
     sensor: ISensorBase | { id: number },
     since: Date,
     minutes: number,
-    toIsoString: boolean,
   ): Promise<SDBReading[]>;
   getBucketedSensorReadingsAsync(
     sensor: ISensorBase | { id: number },
     since: Date,
     minutes: number,
     bucketMinutes: number,
-    toIsoString: boolean,
   ): Promise<SDBReading[]>;
   getDataAsync(request: SensorDataQueryRequest): Promise<SensorDataQueryResponse>;
 }

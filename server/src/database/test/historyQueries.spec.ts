@@ -145,7 +145,7 @@ describe("extractPercentile", () => {
 describe("extractRowAggregates", () => {
   it("should extract all sensor aggregate fields", () => {
     const row = {
-      bucket: "2024-01-15T10:00:00.000Z",
+      bucket: new Date("2024-01-15T10:00:00.000Z"),
       average_data: 22,
       minimum_data: 20,
       maximum_data: 24,
@@ -180,7 +180,7 @@ describe("extractRowAggregates", () => {
 
   it("should only extract requested aggregates", () => {
     const row = {
-      bucket: "2024-01-15T10:00:00.000Z",
+      bucket: new Date("2024-01-15T10:00:00.000Z"),
       average_data: 22,
       minimum_data: 20,
       maximum_data: 24,
@@ -194,7 +194,7 @@ describe("extractRowAggregates", () => {
 
   it("should handle null values", () => {
     const row = {
-      bucket: "2024-01-15T10:00:00.000Z",
+      bucket: new Date("2024-01-15T10:00:00.000Z"),
       minimum_data: null,
       maximum_data: null,
       sample_count: null,
@@ -221,7 +221,7 @@ describe("extractRowAggregates", () => {
 
   it("should return null for non-numeric string inputs", () => {
     const row = {
-      bucket: "2024-01-15T10:00:00.000Z",
+      bucket: new Date("2024-01-15T10:00:00.000Z"),
       average_data: "abc",
       minimum_data: "xyz",
       maximum_data: "123",
@@ -239,13 +239,18 @@ describe("extractRowAggregates", () => {
   });
 
   it("should prefer the row's own sum over one from avg and count", () => {
-    const row = { bucket: "2024-01-01", average_value: 1, sample_count: 60, sum_value: "0.25" };
+    const row = {
+      bucket: new Date("2024-01-01"),
+      average_value: 1,
+      sample_count: 60,
+      sum_value: "0.25",
+    };
     assert.strictEqual(extractRowAggregates(row, ["sum"], "_value")["sum"], 0.25);
   });
 
   it("should return null for sum when avg or count is NaN", () => {
     const row = {
-      bucket: "2024-01-15T10:00:00.000Z",
+      bucket: new Date("2024-01-15T10:00:00.000Z"),
       average_data: "invalid",
       minimum_data: 20,
       maximum_data: 24,
@@ -260,7 +265,7 @@ describe("extractRowAggregates", () => {
 describe("extractOutputAggregateValue (via extractRowAggregates)", () => {
   it("should extract all output aggregate fields", () => {
     const row = {
-      bucket: "2024-01-15T10:00:00.000Z",
+      bucket: new Date("2024-01-15T10:00:00.000Z"),
       average_value: 0.5,
       minimum_value: 0,
       maximum_value: 1,
@@ -287,7 +292,7 @@ describe("extractOutputAggregateValue (via extractRowAggregates)", () => {
 
   it("should extract first_value and last_value when present", () => {
     const row = {
-      bucket: "2024-01-15T10:00:00.000Z",
+      bucket: new Date("2024-01-15T10:00:00.000Z"),
       average_value: 0.5,
       minimum_value: 0,
       maximum_value: 1,
@@ -314,7 +319,7 @@ describe("getPageLimit", () => {
 
 describe("buildHistoryPage", () => {
   const sensorRow = (time: string, average: number) => ({
-    bucket: time,
+    bucket: new Date(time),
     sensor_id: 1,
     metric: "temperature",
     units: "°C",

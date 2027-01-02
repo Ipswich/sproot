@@ -50,14 +50,14 @@ describe("ContinuousAggregateUtilities", () => {
       const raw = sinon.stub().resolves();
 
       await refreshContinuousAggregateAsync(createKnex(raw), "sensor_data_1h", {
-        windowStart: "2026-11-01T00:00:00",
-        windowEnd: "2026-12-01T00:00:00",
+        windowStart: new Date("2026-11-01T00:00:00Z"),
+        windowEnd: new Date("2026-12-01T00:00:00Z"),
       });
 
       assert.deepEqual(raw.firstCall.args[1], [
         "sensor_data_1h",
-        "2026-11-01T00:00:00",
-        "2026-12-01T00:00:00",
+        new Date("2026-11-01T00:00:00Z"),
+        new Date("2026-12-01T00:00:00Z"),
       ]);
     });
 

@@ -10,8 +10,8 @@ export function toJournalEntryResponse(entry: SDBJournalEntry): JournalEntry {
     journalId: entry.journalId,
     title: entry.title,
     ...(entry.content === undefined ? {} : { content: entry.content }),
-    createdAt: entry.createdAt,
-    editedAt: entry.editedAt,
+    createdAt: entry.createdAt.toISOString(),
+    editedAt: entry.editedAt.toISOString(),
   };
 }
 

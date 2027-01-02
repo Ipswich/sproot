@@ -1,7 +1,6 @@
 import type { IJournalRepository } from "./IJournalRepository";
 import { SDBJournal } from "@sproot/common/database/SDBJournal";
 import { Knex } from "knex";
-import { dbToIso, isoToDb, toDbDate } from "../../../utils/dateUtils";
 import { BaseKnexRepository } from "../utils/BaseKnexRepository";
 import type { IEntriesRepository } from "./entries/IEntriesRepository";
 import type { IJournalTagsRepository } from "./tags/IJournalTagsRepository";
@@ -19,14 +18,11 @@ export class JournalsRepository extends BaseKnexRepository implements IJournalRe
   }
 
   async getAllAsync(): Promise<SDBJournal[]> {
-    return (await this.connection("journals").select("*")).map((journal: SDBJournal) =>
-      this.mapJournal(journal),
-    );
+    return this.connection("journals").select("*");
   }
 
   async getByIdAsync(id: number): Promise<SDBJournal[]> {
-    const results = await this.connection("journals").where("id", id).select("*");
-    return (results as SDBJournal[]).map((journal: SDBJournal) => this.mapJournal(journal));
+    return this.connection("journals").where("id", id).select("*");
   }
 
   async addAsync(
@@ -34,50 +30,35 @@ export class JournalsRepository extends BaseKnexRepository implements IJournalRe
     description: string | null,
     icon: string | null,
     color: string | null,
-    startDate?: string | null,
+    startDate?: Date | null,
   ): Promise<number> {
+    const createdAt = startDate ?? new Date();
     return this.insertAndGetIdAsync("journals", {
       title,
       description,
       archived: false,
       icon,
       color,
-      createdAt: startDate ?? toDbDate(),
-      editedAt: startDate ?? toDbDate(),
+      createdAt,
+      editedAt: createdAt,
       archivedAt: null,
     });
   }
 
   async updateAsync(journal: SDBJournal): Promise<void> {
-    const archivedAt = journal.archived ? (isoToDb(journal.archivedAt) ?? toDbDate()) : null;
-    return this.connection("journals")
-      .where("id", journal.id)
-      .update({
-        title: journal.title,
-        description: journal.description,
-        archived: journal.archived,
-        icon: journal.icon,
-        color: journal.color,
-        editedAt: isoToDb(journal.editedAt),
-        archivedAt,
-      });
-  }
-
-  async deleteAsync(id: number): Promise<void> {
-    return this.connection("journals").where("id", id).delete();
-  }
-
-  private mapJournal(journal: SDBJournal): SDBJournal {
-    return {
-      id: journal.id,
+    const archivedAt = journal.archived ? (journal.archivedAt ?? new Date()) : null;
+    return this.connection("journals").where("id", journal.id).update({
       title: journal.title,
       description: journal.description,
       archived: journal.archived,
       icon: journal.icon,
       color: journal.color,
-      createdAt: dbToIso(journal.createdAt)!,
-      editedAt: dbToIso(journal.editedAt)!,
-      archivedAt: dbToIso(journal.archivedAt),
-    };
+      editedAt: journal.editedAt,
+      archivedAt,
+    });
+  }
+
+  async deleteAsync(id: number): Promise<void> {
+    return this.connection("journals").where("id", id).delete();
   }
 }

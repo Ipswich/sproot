@@ -4,9 +4,9 @@ const LOCK_NOT_AVAILABLE = "55P03";
 
 export type RefreshOptions = {
   /** Start of the window to refresh. Omitted or null refreshes from the earliest data. */
-  windowStart?: string | null;
+  windowStart?: Date | null;
   /** End of the window to refresh. Omitted or null refreshes up to the latest data. */
-  windowEnd?: string | null;
+  windowEnd?: Date | null;
   maxAttempts?: number;
   retryDelayMs?: number;
 };

@@ -10,7 +10,6 @@ import { PowerReadings, WattsReading } from "./base/PowerReadings";
 import { AvailableDevice } from "@sproot/common/outputs/AvailableDevice";
 import { ControlMode, OutputPower, OutputPowerValues } from "@sproot/common/outputs/IOutputBase";
 import { EventEmitter } from "events";
-import { toDbDate } from "../utils/dateUtils";
 import { IEventBus } from "../eventbus/IEventBus";
 import { settleAllAsync } from "../utils/settleAll";
 import { NoAnswerError, TPLinkConnections } from "./TPLinkConnection";
@@ -573,7 +572,7 @@ class TPLinkPlug extends OutputBase implements MeteredPlug {
           await this.state.setNewStateAsync({
             value: value ? 100 : 0,
             controlMode: ControlMode.manual,
-            logTime: toDbDate(),
+            logTime: new Date(),
           });
         } else {
           this.logger.info(

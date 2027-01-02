@@ -50,12 +50,12 @@ describe("OutputCache.ts", function () {
         {
           controlMode: ControlMode.automatic,
           value: 100,
-          logTime: "2024-03-03T03:29:01Z",
+          logTime: new Date("2024-03-03T03:29:01Z"),
         } as SDBOutputState,
         {
           controlMode: ControlMode.manual,
           value: 200,
-          logTime: "2024-03-03T03:30:01Z",
+          logTime: new Date("2024-03-03T03:30:01Z"),
         } as SDBOutputState,
       ]);
       const outputCache = new OutputCache(2, mockOutputsRepo, logger);
@@ -64,14 +64,10 @@ describe("OutputCache.ts", function () {
       assert.equal(outputCache.get().length, 2);
       assert.equal(outputCache.get()[0]!.controlMode, ControlMode.automatic);
       assert.equal(outputCache.get()[0]!.value, 100);
-      assert.isTrue(
-        outputCache.get()[0]!.logTime.includes("Z") && outputCache.get()[0]!.logTime.includes("T"),
-      );
+      assert.deepEqual(outputCache.get()[0]!.logTime, new Date("2024-03-03T03:29:01Z"));
       assert.equal(outputCache.get()[1]!.controlMode, ControlMode.manual);
       assert.equal(outputCache.get()[1]!.value, 200);
-      assert.isTrue(
-        outputCache.get()[1]!.logTime.includes("Z") && outputCache.get()[1]!.logTime.includes("T"),
-      );
+      assert.deepEqual(outputCache.get()[1]!.logTime, new Date("2024-03-03T03:30:01Z"));
     });
   });
 
@@ -85,14 +81,13 @@ describe("OutputCache.ts", function () {
 
       //This one should be added
       const data = { controlMode: ControlMode.automatic, value: 100 } as SDBOutputState;
-      outputCache.addData(data);
+      const now = new Date("2024-03-03T03:31:01Z");
+      outputCache.addData(data, now);
 
       assert.equal(outputCache.get().length, 1);
       assert.equal(outputCache.get()[0]!.controlMode, ControlMode.automatic);
       assert.equal(outputCache.get()[0]!.value, 100);
-      assert.isTrue(
-        outputCache.get()[0]!.logTime.includes("Z") && outputCache.get()[0]!.logTime.includes("T"),
-      );
+      assert.equal(outputCache.get()[0]!.logTime, now);
     });
 
     it("should remove the oldest data if the cache is full", function () {

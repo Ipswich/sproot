@@ -1,7 +1,15 @@
 import type { Knex } from "knex";
+import { TypeOverrides, types } from "pg";
 import * as Constants from "@sproot/common/utility/Constants";
 
 const DATABASE_DEFAULT_PORT = 5432;
+
+/** Reads `numeric` columns as numbers, which `pg` returns as text by default. */
+function getTypeParsers(): Knex.PgCustomTypesConfig {
+  const typeParsers = new TypeOverrides();
+  typeParsers.setTypeParser(types.builtins.NUMERIC, Number);
+  return typeParsers as Knex.PgCustomTypesConfig;
+}
 
 /**
  * Development and production load migrations only from `dist`. Knex records each migration by
@@ -26,7 +34,7 @@ function getDatabasePort(): number {
   return port;
 }
 
-function getConnectionConfiguration(databaseSuffix: string): Knex.StaticConnectionConfig {
+function getConnectionConfiguration(databaseSuffix: string): Knex.PgConnectionConfig {
   const databaseName =
     process.env["DATABASE_NAME"] ?? `${Constants.DATABASE_NAME}${databaseSuffix}`;
   return {
@@ -35,6 +43,7 @@ function getConnectionConfiguration(databaseSuffix: string): Knex.StaticConnecti
     password: process.env["DATABASE_PASSWORD"]!,
     database: databaseName,
     port: getDatabasePort(),
+    types: getTypeParsers(),
   };
 }
 

@@ -371,7 +371,7 @@ describe("OutputList.ts tests", function () {
       isPwm: false,
     };
     const manual = (value: number) =>
-      ({ value, controlMode: ControlMode.manual, logTime: "" }) as SDBOutputState;
+      ({ value, controlMode: ControlMode.manual, logTime: new Date() }) as SDBOutputState;
 
     async function createListAsync(rows: SDBOutput[]) {
       const discovery = sinon.stub(Client.prototype, "startDiscovery").returnsThis();
@@ -1325,7 +1325,7 @@ describe("OutputList.ts tests", function () {
           await outputList.setAndExecuteStateAsync("3", {
             controlMode: ControlMode.manual,
             value: 100,
-            logTime: new Date().toISOString(),
+            logTime: new Date(),
           });
           assert.equal(outputList.outputs["1"]!.value, 100);
         });

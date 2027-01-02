@@ -1,6 +1,10 @@
-import { Output, OutputModeState } from "@sproot/common/api/v2/Schemas";
+import {
+  Output,
+  OutputModeState,
+  OutputPower as OutputPowerResponse,
+} from "@sproot/common/api/v2/Schemas";
 import { SDBOutputState } from "@sproot/common/database/SDBOutputState";
-import { IOutputBase } from "@sproot/common/outputs/IOutputBase";
+import { IOutputBase, OutputPower } from "@sproot/common/outputs/IOutputBase";
 
 export function toOutputResponse(output: IOutputBase): Output {
   const { state } = output;
@@ -26,10 +30,14 @@ export function toOutputResponse(output: IOutputBase): Output {
     actionWarnings: output.actionWarnings,
     triggeredBy: output.triggeredBy,
     activeConflict: output.activeConflict,
-    power: output.power,
+    power: output.power && toPowerResponse(output.power),
   };
 }
 
 function toModeState({ controlMode, value, logTime }: SDBOutputState): OutputModeState {
-  return { controlMode, value, logTime };
+  return { controlMode, value, logTime: logTime.toISOString() };
+}
+
+function toPowerResponse(power: OutputPower): OutputPowerResponse {
+  return { ...power, logTime: power.logTime?.toISOString() ?? null };
 }
