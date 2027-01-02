@@ -22,7 +22,17 @@ const OUTPUTS = [
       },
     ],
   }),
-  testOutput({ id: 5, name: "Red", parentOutputId: 3 }),
+  testOutput({
+    id: 5,
+    name: "Red",
+    parentOutputId: 3,
+    actionWarnings: [
+      {
+        precedence: "Normal",
+        actions: [{ automationId: 8, automationName: "Night watering" }],
+      },
+    ],
+  }),
 ];
 const action = (id: number, outputId: number, value: number) => ({
   id,
@@ -73,8 +83,44 @@ describe("OutputActionsTable", () => {
     expect(await screen.findByText(text)).toBeVisible();
   });
 
-  it("leaves out the actions of an output that is part of another", async () => {
-    renderTable([action(1, 5, 100)]);
+  describe("for an output in a group", () => {
+    it("marks only its actions as inactive", async () => {
+      renderTable([action(1, 5, 100), action(2, 4, 0)]);
+
+      expect(await screen.findByText("Red")).toBeVisible();
+      expect(screen.getByText("Turn On")).toBeVisible();
+      expect(screen.getByText("Turn Off")).toBeVisible();
+      expect(screen.getAllByText("Inactive")).toHaveLength(1);
+    });
+
+    it("does not warn about other automations", async () => {
+      renderTable([action(1, 5, 100)]);
+      await screen.findByText("Inactive");
+      expect(screen.queryByRole("alert")).toBeNull();
+    });
+
+    it("deletes an action but does not offer to edit it", async () => {
+      const api = renderTable([action(1, 5, 100)]);
+      await screen.findByText("Inactive");
+      expect(screen.queryByRole("button", { name: "Edit Red" })).toBeNull();
+      await confirmDelete(userEvent.setup(), document.body);
+
+      await waitFor(() =>
+        expect(api.changes()).toMatchObject([
+          { method: "DELETE", path: "/output-actions/1" },
+        ]),
+      );
+    });
+
+    it("offers no way to delete when it is read-only", async () => {
+      renderTable([action(1, 5, 100)], true);
+      await screen.findByText("Inactive");
+      expect(screen.queryByRole("button")).toBeNull();
+    });
+  });
+
+  it("leaves out the actions of an output that is not known", async () => {
+    renderTable([action(1, 99, 100)]);
     expect(await screen.findByText("None")).toBeVisible();
   });
 
