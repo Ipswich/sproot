@@ -491,6 +491,8 @@ paths:
           $ref: "common.yaml#/components/responses/Unauthorized"
         403:
           $ref: "common.yaml#/components/responses/Forbidden"
+        503:
+          $ref: "common.yaml#/components/responses/ServiceUnavailable"
 
   /api/v2/sensors/reading-types:
     get:

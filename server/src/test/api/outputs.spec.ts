@@ -1,5 +1,6 @@
 import { assert } from "chai";
 import request from "supertest";
+import sinon from "sinon";
 import { EventEmitter } from "events";
 import {
   flushAsync,
@@ -9,6 +10,7 @@ import {
 } from "../utils";
 import { app, server, tplinkClient } from "../setup";
 import { DI_KEYS } from "../../utils/DependencyInjectionConstants";
+import { ISprootDB } from "../../database/ISprootDB";
 import { AutomationsEvaluatedEvent } from "../../eventbus/events/automations/AutomationsEvaluatedEvent";
 import { OutputList } from "../../outputs/list/OutputList";
 import { triggeredPayload } from "../stubs";
@@ -904,6 +906,38 @@ describe("API Tests", function () {
             .expect(200);
 
           assert.include(response.body["content"].data[0].pins, "0");
+        });
+
+        describe("errors", () => {
+          const sandbox = sinon.createSandbox();
+
+          afterEach(() => sandbox.restore());
+
+          it("should return 400 for a model or subcontroller that is not valid", async () => {
+            for (const path of ["UNKNOWN", "ESP32_PCA9685?subcontrollerId=first"]) {
+              const response = await request(server)
+                .get(`/api/v2/outputs/available-devices/${path}`)
+                .expect(400);
+              validateMiddlewareValues(response);
+              assert.equal(response.body["error"].name, "Bad Request");
+            }
+          });
+
+          it("should return 503 when the subcontrollers cannot be read", async () => {
+            const sprootDB = app.get(DI_KEYS.SprootDB) as ISprootDB;
+            sandbox.stub(sprootDB.subcontrollers, "getAllAsync").rejects(new Error("no database"));
+
+            const response = await request(server)
+              .get("/api/v2/outputs/available-devices/ESP32_PCA9685")
+              .expect(503);
+
+            validateMiddlewareValues(response);
+            assert.deepEqual(response.body["error"], {
+              name: "Service Unavailable",
+              url: "/api/v2/outputs/available-devices/ESP32_PCA9685",
+              details: ["no database"],
+            });
+          });
         });
 
         describe("a TP-Link plug with a single outlet", () => {
