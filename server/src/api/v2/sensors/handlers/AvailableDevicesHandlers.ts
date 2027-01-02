@@ -33,9 +33,9 @@ export async function getAvailableDevices(
     };
   } catch (error) {
     return {
-      statusCode: 400,
+      statusCode: 503,
       error: {
-        name: "Bad Request",
+        name: "Service Unavailable",
         url: request.originalUrl,
         details: [(error as Error).message],
       },
