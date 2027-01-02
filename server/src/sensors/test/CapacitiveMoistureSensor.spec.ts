@@ -246,9 +246,45 @@ describe("CapacitiveMoistureSensor.ts tests", function () {
     assert.isTrue(
       loggerSpy.calledWithMatch("Sensor returned an invalid reading", {
         ...sensorFields,
-        "sproot.sensor.reading.raw": NaN,
-        "sproot.sensor.reading.normalized": NaN,
+        "sproot.sensor.reading_type": "moisture",
+        "sproot.sensor.reading.raw": "NaN",
       }),
     );
+  });
+
+  it("clears the previous reading when a reading is invalid", async () => {
+    const logger = {
+      info: () => {},
+      error: () => {},
+      startTimer: () => ({ done: () => {} }) as winston.Profiler,
+    } as unknown as winston.Logger;
+    let rawReading = 15000;
+    sinon.stub(Ads1115Device, "openAsync").resolves({
+      measureAsync: async (_mux, _gain) => rawReading,
+      [Symbol.asyncDispose]: async () => {},
+    } as Ads1115Device);
+    await using sensor = await CapacitiveMoistureSensor.createInstanceAsync(
+      {
+        id: 4,
+        name: "moisture",
+        model: "ADS1115",
+        address: "0x48",
+        pin: "0",
+      } as SensorConfiguration,
+      { ...mockSensorsRepo, updateSensorCalibrationAsync: sinon.stub().resolves() },
+      5,
+      5,
+      5,
+      logger,
+    );
+    await sensor!.takeReadingAsync();
+    const readAt = sensor!.lastReadingTime;
+    assert.isNumber(sensor!.lastReading[ReadingType.moisture]);
+
+    rawReading = NaN;
+    await sensor!.takeReadingAsync();
+
+    assert.isUndefined(sensor!.lastReading[ReadingType.moisture]);
+    assert.equal(sensor!.lastReadingTime, readAt);
   });
 });

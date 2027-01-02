@@ -220,4 +220,42 @@ describe("ESP32_CapacitiveMoistureSensor.ts tests", function () {
     assert.isUndefined(capacitiveMoistureSensor3!.lastReading[ReadingType.moisture]);
     assert.isTrue(loggerSpy.calledOnce);
   });
+
+  it("clears the previous reading when a reading is invalid", async () => {
+    const esp32Connections = sinon.createStubInstance(ESP32ConnectionRegistry);
+    esp32Connections.requestAsync.resolves({
+      readings: { raw: 15000, voltage: ESP32_Ads1115Device.computeVoltage(15000, "1") },
+    });
+    const logger = {
+      info: () => {},
+      error: () => {},
+      startTimer: () => ({ done: () => {} }) as winston.Profiler,
+    } as unknown as winston.Logger;
+    await using sensor = await ESP32_CapacitiveMoistureSensor.createInstanceAsync(
+      {
+        id: 1,
+        name: "moisture",
+        subcontrollerId: 1,
+        model: "ESP32_CAPACITIVE_MOISTURE_SENSOR",
+        address: "0x48",
+        pin: "0",
+      } as SensorConfiguration,
+      { id: 1, name: "host", hostName: "host.local" } as Subcontroller,
+      { ...mockSensorsRepo, updateSensorCalibrationAsync: sinon.stub().resolves() },
+      esp32Connections,
+      5,
+      5,
+      5,
+      logger,
+    );
+    await sensor!.takeReadingAsync();
+    const readAt = sensor!.lastReadingTime;
+    assert.isNumber(sensor!.lastReading[ReadingType.moisture]);
+
+    esp32Connections.requestAsync.resolves({ readings: { raw: NaN, voltage: NaN } });
+    await sensor!.takeReadingAsync();
+
+    assert.isUndefined(sensor!.lastReading[ReadingType.moisture]);
+    assert.equal(sensor!.lastReadingTime, readAt);
+  });
 });
