@@ -420,7 +420,7 @@ paths:
                       content:
                         properties:
                           data:
-                            $ref: "#/components/schemas/ApplicationSettingsUpdate"
+                            $ref: "#/components/schemas/ApplicationSettings"
         400:
           $ref: "common.yaml#/components/responses/BadRequest"
         401:

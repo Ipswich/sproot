@@ -57,10 +57,10 @@ export const applicationSettingsQuery = queryOptions({
   queryFn: () => getApplicationSettingsAsync(),
 });
 
-/** Returns the settings that were changed, as they were saved. */
+/** Returns all settings, as they were saved. */
 export async function patchApplicationSettingsAsync(
   settings: ApplicationSettingsUpdate,
-): Promise<ApplicationSettingsUpdate> {
+): Promise<ApplicationSettings> {
   return requestAsync(
     "PATCH",
     "/settings",

@@ -7,6 +7,7 @@ import JournalManager from "../../../../journals/managers/JournalManager";
 import { SuccessResponse, ErrorResponse } from "@sproot/common/api/v2/Responses";
 import {
   getAsync,
+  getByIdAsync,
   addAsync,
   updateAsync,
   deleteAsync,
@@ -100,6 +101,28 @@ describe("JournalsHandlers.ts tests", () => {
       assert.strictEqual((success.content?.data as Array<{ journal: Journal }>)[0]!.journal.id, 1);
     });
 
+    it("should return 503 when DB fails", async () => {
+      const mockResponse = {
+        locals: { defaultProperties: { timestamp: new Date().toISOString(), requestId: "r4" } },
+      } as unknown as Response;
+      const sprootDB = createMockSprootDB();
+      stubJournalsMethods(sprootDB);
+      (sprootDB.journals.getAllAsync as sinon.SinonStub).rejects(new Error("boom"));
+      const journalManager = new JournalManager(sprootDB.journals);
+      const mockRequest = {
+        app: { get: (k: string) => (k === "journalService" ? { journalManager } : undefined) },
+        originalUrl: "/api/v2/journals",
+        params: {},
+      } as unknown as Request;
+
+      const error = (await getAsync(mockRequest, mockResponse)) as ErrorResponse;
+      assert.equal(error.statusCode, 503);
+      assert.equal(error.error.name, "Service Unavailable");
+      assert.include(error.error.details[0], "boom");
+    });
+  });
+
+  describe("getByIdAsync", () => {
     it("should return 404 when specific journal not found", async () => {
       const mockResponse = {
         locals: { defaultProperties: { timestamp: new Date().toISOString(), requestId: "r3" } },
@@ -119,10 +142,50 @@ describe("JournalsHandlers.ts tests", () => {
         originalUrl: "/api/v2/journals/9",
       } as unknown as Request;
 
-      const error = (await getAsync(mockRequest, mockResponse)) as ErrorResponse;
+      const error = (await getByIdAsync(mockRequest, mockResponse)) as ErrorResponse;
       assert.equal(error.statusCode, 404);
       assert.equal(error.error.name, "Not Found");
       assert.includeMembers(error.error.details, [`Journal with ID 9 not found.`]);
+    });
+
+    it("should return 200 and the journal with its tags", async () => {
+      const mockResponse = {
+        locals: { defaultProperties: { timestamp: new Date().toISOString(), requestId: "r3" } },
+      } as unknown as Response;
+      const sprootDB = createMockSprootDB();
+      stubJournalsMethods(sprootDB);
+      const time = new Date();
+      const journal = {
+        id: 9,
+        title: "Fern",
+        description: null,
+        icon: null,
+        color: null,
+        archived: false,
+        archivedAt: null,
+        createdAt: time,
+        editedAt: time,
+      };
+      const tag = { id: 3, name: "x", color: null };
+      (sprootDB.journals.getByIdAsync as sinon.SinonStub).withArgs(9).resolves([journal]);
+      (sprootDB.journals.tags.getTagsAsync as sinon.SinonStub).resolves([tag]);
+      (sprootDB.journals.tags.getLookupsAsync as sinon.SinonStub).resolves([
+        { id: 1, journalId: 9, tagId: 3 },
+      ]);
+      const journalManager = new JournalManager(sprootDB.journals);
+      const mockRequest = {
+        app: { get: (k: string) => (k === "journalService" ? { journalManager } : undefined) },
+        params: { journalId: "9" },
+      } as unknown as Request;
+
+      const success = (await getByIdAsync(mockRequest, mockResponse)) as SuccessResponse<unknown>;
+
+      assert.equal(success.statusCode, 200);
+      const savedAt = time.toISOString();
+      assert.deepEqual(success.content?.data, {
+        journal: { ...journal, createdAt: savedAt, editedAt: savedAt },
+        tags: [tag],
+      });
     });
 
     it("should return 503 when DB fails", async () => {
@@ -131,18 +194,18 @@ describe("JournalsHandlers.ts tests", () => {
       } as unknown as Response;
       const sprootDB = createMockSprootDB();
       stubJournalsMethods(sprootDB);
-      (sprootDB.journals.getAllAsync as sinon.SinonStub).rejects(new Error("boom"));
+      (sprootDB.journals.getByIdAsync as sinon.SinonStub).rejects(new Error("boom"));
       const journalManager = new JournalManager(sprootDB.journals);
       const mockRequest = {
         app: { get: (k: string) => (k === "journalService" ? { journalManager } : undefined) },
-        originalUrl: "/api/v2/journals",
-        params: {},
+        originalUrl: "/api/v2/journals/9",
+        params: { journalId: "9" },
       } as unknown as Request;
 
-      const error = (await getAsync(mockRequest, mockResponse)) as ErrorResponse;
+      const error = (await getByIdAsync(mockRequest, mockResponse)) as ErrorResponse;
+
       assert.equal(error.statusCode, 503);
-      assert.equal(error.error.name, "Service Unavailable");
-      assert.include(error.error.details[0], "boom");
+      assert.deepEqual(error.error.details, ["Failed to retrieve journals: boom"]);
     });
   });
 

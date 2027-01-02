@@ -65,15 +65,16 @@ export default function ApplicationSettingsAccordionItem() {
 
   const save = useMutation({
     mutationFn: patchApplicationSettingsAsync,
-    onSuccess: (savedSettings) => {
-      queryClient.setQueryData(
-        applicationSettingsQuery.queryKey,
-        (current) => current && { ...current, ...savedSettings },
-      );
-      setEdits({});
-      void queryClient.invalidateQueries({
+    onSuccess: async (savedSettings) => {
+      // A load that started before the save would replace the saved settings with the old ones.
+      await queryClient.cancelQueries({
         queryKey: applicationSettingsQuery.queryKey,
       });
+      queryClient.setQueryData(
+        applicationSettingsQuery.queryKey,
+        savedSettings,
+      );
+      setEdits({});
     },
   });
 

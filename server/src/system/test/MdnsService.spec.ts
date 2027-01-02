@@ -97,7 +97,7 @@ describe("MdnsService.ts tests", () => {
     fake.emit("response", announcement("192.168.1.10"));
 
     assert.deepEqual(service.devices, [
-      { name: "greenhouse-1", hostName: "greenhouse-1.local", address: "192.168.1.10" },
+      { name: "greenhouse-1", hostName: "greenhouse-1.local", address: ["192.168.1.10"] },
     ]);
     assert.equal(service.getIPAddressByHostName("greenhouse-1.local"), "192.168.1.10");
     assert.isNull(service.getIPAddressByHostName(null));

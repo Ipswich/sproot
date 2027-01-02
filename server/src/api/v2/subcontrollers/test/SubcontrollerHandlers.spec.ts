@@ -52,8 +52,8 @@ function setup(rows: Subcontroller[] = [esp32Row()]) {
   esp32Connections.removeAsync.resolves();
   const mdnsService = sinon.createStubInstance(MdnsService);
   sinon.stub(mdnsService, "devices").get(() => [
-    { name: "a", hostName: "sproot-a1b2c3.local", address: "10.0.0.2" },
-    { name: "b", hostName: "sproot-ffffff", address: "10.0.0.2" },
+    { name: "a", hostName: "sproot-a1b2c3.local", address: ["10.0.0.2"] },
+    { name: "b", hostName: "sproot-ffffff", address: ["10.0.0.2"] },
   ]);
   const sensorList = { regenerateAsync: sinon.stub().resolves() };
   const outputList = {

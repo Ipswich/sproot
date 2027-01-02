@@ -84,9 +84,10 @@ export function stubJournals() {
         tags: [],
       },
     ],
-    "GET /entries/10": [
-      { entry: makeEntry({ content: "Sown in rows" }), tags: [WATER] },
-    ],
+    "GET /entries/10": {
+      entry: makeEntry({ content: "Sown in rows" }),
+      tags: [WATER],
+    },
     "POST /journals": makeJournal({ id: 9, title: "Mint" }),
     "PATCH /journals/1": {},
     "DELETE /journals/1": "Deleted",

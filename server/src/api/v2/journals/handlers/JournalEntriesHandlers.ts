@@ -14,6 +14,7 @@ import {
 import { JournalEntry } from "../../../../journals/JournalEntry";
 import { JournalEntryTag } from "../../../../journals/JournalEntryTag";
 import { toJournalEntryResponse, toJournalEntryWithTagsResponse } from "../toJournalEntryResponse";
+import { notFound, serviceUnavailable, success } from "../../ResponseHelpers";
 
 /**
  * Possible statusCodes: 200, 400, 404, 503
@@ -71,46 +72,19 @@ export async function getByJournalIdAsync(
 export async function getByEntryIdAsync(
   req: Request,
   res: Response,
-): Promise<SuccessResponse<JournalEntryWithTags[]> | ErrorResponse> {
-  let response: SuccessResponse<JournalEntryWithTags[]> | ErrorResponse;
+): Promise<SuccessResponse<JournalEntryWithTags> | ErrorResponse> {
   const journalService = req.app.get(DI_KEYS.JournalService) as JournalService;
   const entryId = Number(req.params["entryId"]);
   const { withContent } = readQuery<JournalEntriesQuery, "withContent">(req);
 
   try {
-    let results: { entry: JournalEntry; tags: JournalEntryTag[] }[] = [];
-    results = await journalService.entryManager.getAsync(undefined, entryId, withContent);
-    if (results.length == 0) {
-      response = {
-        statusCode: 404,
-        error: {
-          name: "Not Found",
-          url: req.originalUrl,
-          details: [`Journal Entry with ID ${entryId} not found.`],
-        },
-        ...res.locals["defaultProperties"],
-      };
-    } else {
-      response = {
-        statusCode: 200,
-        content: {
-          data: results.map(toJournalEntryWithTagsResponse),
-        },
-        ...res.locals["defaultProperties"],
-      };
-    }
+    const [entry] = await journalService.entryManager.getAsync(undefined, entryId, withContent);
+    return entry
+      ? success(res, 200, toJournalEntryWithTagsResponse(entry))
+      : notFound(req, res, `Journal Entry with ID ${entryId} not found.`);
   } catch (error) {
-    response = {
-      statusCode: 503,
-      error: {
-        name: "Service Unavailable",
-        url: req.originalUrl,
-        details: [`Failed to retrieve journal entries: ${(error as Error).message}`],
-      },
-      ...res.locals["defaultProperties"],
-    };
+    return serviceUnavailable(req, res, "Failed to retrieve journal entries", error);
   }
-  return response;
 }
 
 export async function addAsync(

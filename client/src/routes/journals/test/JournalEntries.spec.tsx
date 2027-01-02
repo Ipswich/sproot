@@ -142,9 +142,10 @@ describe("JournalEntryView", () => {
     const { user, dialog } = await openEditor();
     await user.type(within(dialog).getByLabelText(/Content/), "!");
     await pickTag(user, "Select tags", "Water");
-    api.responses["GET /entries/10"] = [
-      { entry: makeEntry({ content: "Sown in rows!" }), tags: [] },
-    ];
+    api.responses["GET /entries/10"] = {
+      entry: makeEntry({ content: "Sown in rows!" }),
+      tags: [],
+    };
     await user.click(update(dialog));
     await closed();
     expect(await screen.findByText("Sown in rows!")).toBeInTheDocument();

@@ -10,51 +10,39 @@ import {
   JournalWithTags,
 } from "@sproot/common/api/v2/Schemas";
 import { toJournalResponse, toJournalWithTagsResponse } from "../toJournalResponse";
+import { notFound, serviceUnavailable, success } from "../../ResponseHelpers";
 
-/**
- * Possible statusCodes: 200, 400, 404, 503
- */
+/** Possible statusCodes: 200, 503 */
 export async function getAsync(
   req: Request,
   res: Response,
 ): Promise<SuccessResponse<JournalWithTags[]> | ErrorResponse> {
-  let response: SuccessResponse<JournalWithTags[]> | ErrorResponse;
   const journalService = req.app.get(DI_KEYS.JournalService) as JournalService;
-  const journalId = req.params["journalId"] ? Number(req.params["journalId"]) : undefined;
 
   try {
-    const results = await journalService.journalManager.getJournalsAsync(journalId);
-    if (journalId !== undefined && results.length == 0) {
-      response = {
-        statusCode: 404,
-        error: {
-          name: "Not Found",
-          url: req.originalUrl,
-          details: [`Journal with ID ${journalId} not found.`],
-        },
-        ...res.locals["defaultProperties"],
-      };
-    } else {
-      response = {
-        statusCode: 200,
-        content: {
-          data: results.map(toJournalWithTagsResponse),
-        },
-        ...res.locals["defaultProperties"],
-      };
-    }
+    const journals = await journalService.journalManager.getJournalsAsync();
+    return success(res, 200, journals.map(toJournalWithTagsResponse));
   } catch (error) {
-    response = {
-      statusCode: 503,
-      error: {
-        name: "Service Unavailable",
-        url: req.originalUrl,
-        details: [`Failed to retrieve journals: ${(error as Error).message}`],
-      },
-      ...res.locals["defaultProperties"],
-    };
+    return serviceUnavailable(req, res, "Failed to retrieve journals", error);
   }
-  return response;
+}
+
+/** Possible statusCodes: 200, 400, 404, 503 */
+export async function getByIdAsync(
+  req: Request,
+  res: Response,
+): Promise<SuccessResponse<JournalWithTags> | ErrorResponse> {
+  const journalService = req.app.get(DI_KEYS.JournalService) as JournalService;
+  const journalId = Number(req.params["journalId"]);
+
+  try {
+    const [journal] = await journalService.journalManager.getJournalsAsync(journalId);
+    return journal
+      ? success(res, 200, toJournalWithTagsResponse(journal))
+      : notFound(req, res, `Journal with ID ${journalId} not found.`);
+  } catch (error) {
+    return serviceUnavailable(req, res, "Failed to retrieve journals", error);
+  }
 }
 
 export async function addAsync(

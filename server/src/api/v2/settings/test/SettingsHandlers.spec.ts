@@ -18,16 +18,19 @@ describe("SettingsHandlers", () => {
   beforeEach(() => {
     sandbox = createSandbox();
 
+    const saved = {
+      [SETTINGS.sensors.data_retention]: "30 days",
+      [SETTINGS.outputs.data_retention]: "60 days",
+      [SETTINGS.system.backup_retention]: "30 days",
+      [SETTINGS.system.log_debug]: false,
+      [SETTINGS.system.latitude]: "40.7128",
+      [SETTINGS.system.longitude]: "-74.0060",
+    };
     mockService = {
-      getAllAsync: sandbox.stub().resolves({
-        [SETTINGS.sensors.data_retention]: "30 days",
-        [SETTINGS.outputs.data_retention]: "60 days",
-        [SETTINGS.system.backup_retention]: "30 days",
-        [SETTINGS.system.log_debug]: false,
-        [SETTINGS.system.latitude]: "40.7128",
-        [SETTINGS.system.longitude]: "-74.0060",
+      getAllAsync: sandbox.stub().callsFake(async () => ({ ...saved })),
+      updateAsync: sandbox.stub().callsFake(async (updates) => {
+        Object.assign(saved, updates);
       }),
-      updateAsync: sandbox.stub().resolves(),
     };
 
     mockRetentionService = { isApplicableDurationAsync: sandbox.stub().resolves(true) };
@@ -114,7 +117,7 @@ describe("SettingsHandlers", () => {
       );
     });
 
-    it("should return 200 with multiple updated keys", async () => {
+    it("should return 200 with every setting when several are updated", async () => {
       mockRequest.body = {
         [SETTINGS.sensors.data_retention]: "45 days",
         [SETTINGS.outputs.data_retention]: "90 days",
@@ -125,7 +128,19 @@ describe("SettingsHandlers", () => {
       >;
 
       assert.equal(result.statusCode, 200);
-      assert.equal(Object.keys(result.content!.data).length, 2);
+      assert.deepEqual(result.content!.data, {
+        "sensors.data_retention": "45 days",
+        "outputs.data_retention": "90 days",
+        "system.backup_retention": "30 days",
+        "system.log_debug": false,
+        "system.latitude": "40.7128",
+        "system.longitude": "-74.0060",
+        "notifications.stale_after": null,
+        "notifications.episode_retention": null,
+        "notifications.max_delivery_age": null,
+        "notifications.temperature_unit": "celsius",
+        "notifications.heartbeat_url": null,
+      });
       assert.isTrue(mockService.updateAsync.calledOnceWithExactly(mockRequest.body));
     });
 
@@ -155,13 +170,27 @@ describe("SettingsHandlers", () => {
       assert.include(result.error!.details[0], "Failed to update settings: DB error");
     });
 
+    it("should return 503 when the saved settings cannot be read back", async () => {
+      mockRequest.body = { [SETTINGS.sensors.data_retention]: "45 days" };
+      mockService.getAllAsync.rejects(new Error("DB error"));
+
+      const result = (await updateSettingsAsync(mockRequest, mockResponse)) as ErrorResponse;
+
+      assert.isTrue(mockService.updateAsync.calledOnce);
+      assert.equal(result.statusCode, 503);
+      assert.deepEqual(result.error!.details, ["Failed to retrieve settings: DB error"]);
+    });
+
     it("should return 200 with empty body (no keys to update)", async () => {
       mockRequest.body = {};
 
       const result = (await updateSettingsAsync(mockRequest, mockResponse)) as SuccessResponse;
 
       assert.equal(result.statusCode, 200);
-      assert.deepEqual(result.content!.data, {});
+      assert.equal(
+        (result.content!.data as ApplicationSettings)[SETTINGS.sensors.data_retention],
+        "30 days",
+      );
       assert.isTrue(mockService.updateAsync.notCalled);
     });
 

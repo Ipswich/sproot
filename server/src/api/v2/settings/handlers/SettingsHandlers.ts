@@ -132,7 +132,7 @@ export async function getSettingsAsync(
 export async function updateSettingsAsync(
   request: Request,
   response: Response,
-): Promise<SuccessResponse<ApplicationSettingsUpdate> | ErrorResponse> {
+): Promise<SuccessResponse<ApplicationSettings> | ErrorResponse> {
   const updates: ApplicationSettingsUpdate = request.body;
   const errors = await validateUpdatesAsync(updates, request.app.get(DI_KEYS.RetentionService));
 
@@ -154,13 +154,6 @@ export async function updateSettingsAsync(
     if (Object.keys(updates).length > 0) {
       await service.updateAsync(updates);
     }
-    return {
-      statusCode: 200,
-      content: {
-        data: maskSecrets(updates),
-      },
-      ...response.locals["defaultProperties"],
-    };
   } catch (error) {
     return {
       statusCode: 503,
@@ -172,4 +165,6 @@ export async function updateSettingsAsync(
       ...response.locals["defaultProperties"],
     };
   }
+
+  return getSettingsAsync(request, response);
 }

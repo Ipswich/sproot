@@ -203,7 +203,7 @@ export type Subcontroller = {
 export type UnrecognizedSubcontroller = {
     name: string;
     hostName: string;
-    address: string | string[];
+    address: string[];
 };
 
 export type SubcontrollerList = {
@@ -2379,15 +2379,15 @@ export type CameraSettingsCreate = {
 };
 
 /**
- * Optional fields that are left out keep their values.
+ * Fields that are left out keep their values.
  */
 export type CameraSettingsUpdate = {
-    enabled: boolean;
+    enabled?: boolean;
     /**
      * @minLength 1
      * @maxLength 64
      */
-    name: string;
+    name?: string;
     /**
      * An http or https URL, or an empty string. At least one of captureUrl and streamUrl is required.
      * @maxLength 512
@@ -2407,18 +2407,18 @@ export type CameraSettingsUpdate = {
      * @minimum 1
      * @maximum 60
      */
-    latestImageRefreshIntervalSeconds: number;
-    timelapseEnabled: boolean;
+    latestImageRefreshIntervalSeconds?: number;
+    timelapseEnabled?: boolean;
     /**
      * @minimum 0
      * @maximum 2147483647
      */
-    imageRetentionDays: number;
+    imageRetentionDays?: number;
     /**
      * @minimum 0
      * @maximum 2147483647
      */
-    imageRetentionSize: number;
+    imageRetentionSize?: number;
     /**
      * Minutes between timelapse images. Required when timelapseEnabled is true.
      */

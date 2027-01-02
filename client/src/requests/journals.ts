@@ -48,14 +48,12 @@ export const journalEntriesQuery = (journalId: number) =>
 export const journalEntryQuery = (entryId: number) =>
   queryOptions({
     queryKey: [...JOURNALS_KEY, "entry", entryId],
-    queryFn: async () => {
-      const [entry] = await requestAsync<JournalEntryWithTags[]>(
+    queryFn: () =>
+      requestAsync<JournalEntryWithTags>(
         "GET",
         `/entries/${entryId}?${queryBuilder<JournalEntriesQuery>({ withContent: true })}`,
         "Error fetching the journal entry",
-      );
-      return entry ?? null;
-    },
+      ),
   });
 
 /** Creates a journal, or updates the one with the ID, and returns its ID. */
