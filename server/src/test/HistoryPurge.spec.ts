@@ -294,6 +294,11 @@ describe("History purge", function () {
   });
 
   describe("HistoryPurgeService", () => {
+    // Devices deleted by other tests are queued too, and would take runs of their own to purge.
+    beforeEach(async () => {
+      await knex("history_purge_queue").delete();
+    });
+
     it("purges queued history over several runs and then empties the queue", async () => {
       const keptOutputId = await insertOutputAsync();
       const keptSensorId = await insertSensorAsync();
