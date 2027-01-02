@@ -1,5 +1,6 @@
 import type { ISensorsRepository } from "./ISensorsRepository";
 import { toDeviceZoneNotFoundError } from "../device-zones/toDeviceZoneNotFoundError";
+import { toSubcontrollerNotFoundError } from "../subcontrollers/toSubcontrollerNotFoundError";
 import { SDBReading } from "@sproot/common/database/SDBReading";
 import { SDBSensor } from "@sproot/common/database/SDBSensor";
 import { ISensorBase } from "@sproot/common/sensors/ISensorBase";
@@ -66,7 +67,10 @@ export class SensorsRepository extends HistoryRepository implements ISensorsRepo
         highCalibrationPoint: sensor.highCalibrationPoint,
       });
     } catch (error) {
-      throw toDeviceZoneNotFoundError(error, sensor.deviceZoneId);
+      throw toSubcontrollerNotFoundError(
+        toDeviceZoneNotFoundError(error, sensor.deviceZoneId),
+        sensor.subcontrollerId,
+      );
     }
   }
 
@@ -86,7 +90,10 @@ export class SensorsRepository extends HistoryRepository implements ISensorsRepo
           highCalibrationPoint: sensor.highCalibrationPoint,
         });
     } catch (error) {
-      throw toDeviceZoneNotFoundError(error, sensor.deviceZoneId);
+      throw toSubcontrollerNotFoundError(
+        toDeviceZoneNotFoundError(error, sensor.deviceZoneId),
+        sensor.subcontrollerId,
+      );
     }
   }
 

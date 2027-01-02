@@ -139,6 +139,25 @@ describe("API Tests", function () {
             ]);
             assert.lengthOf(Object.keys(app.get("sensorList").sensors), sensorCount);
           });
+
+          it("should return 400 for a subcontroller that does not exist", async () => {
+            const sensorCount = Object.keys(app.get("sensorList").sensors).length;
+            const response = await request(server)
+              .post("/api/v2/sensors")
+              .send({
+                name: "Missing Subcontroller Sensor",
+                model: "ESP32_BME280",
+                subcontrollerId: 999999,
+                address: "0x77",
+                color: "#82c91e",
+              })
+              .expect(400);
+            validateMiddlewareValues(response);
+            assert.deepEqual(response.body["error"]["details"], [
+              "Subcontroller with ID 999999 not found.",
+            ]);
+            assert.lengthOf(Object.keys(app.get("sensorList").sensors), sensorCount);
+          });
         });
 
         describe("PATCH", async () => {
@@ -188,6 +207,28 @@ describe("API Tests", function () {
             ]);
             const after = await request(server).get(sensorPath).expect(200);
             for (const key of ["name", "deviceZoneId"]) {
+              assert.deepEqual(
+                after.body["content"].data[0][key],
+                before.body["content"].data[0][key],
+              );
+            }
+            const [saved] = await app.get(DI_KEYS.SprootDB).sensors.getByIdAsync(createdSensorId);
+            assert.equal(saved.name, before.body["content"].data[0].name);
+          });
+
+          it("should return 400 for a subcontroller that does not exist, and change nothing", async () => {
+            const sensorPath = `/api/v2/sensors/${createdSensorId}`;
+            const before = await request(server).get(sensorPath).expect(200);
+            const response = await request(server)
+              .patch(sensorPath)
+              .send({ name: "Refused", model: "ESP32_BME280", subcontrollerId: 999999 })
+              .expect(400);
+            validateMiddlewareValues(response);
+            assert.deepEqual(response.body["error"]["details"], [
+              "Subcontroller with ID 999999 not found.",
+            ]);
+            const after = await request(server).get(sensorPath).expect(200);
+            for (const key of ["name", "model", "subcontrollerId"]) {
               assert.deepEqual(
                 after.body["content"].data[0][key],
                 before.body["content"].data[0][key],

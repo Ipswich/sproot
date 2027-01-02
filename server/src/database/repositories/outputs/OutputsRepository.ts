@@ -11,6 +11,7 @@ import {
 } from "@sproot/common/api/v2/QueryTypes";
 import type { IOutputsRepository } from "./IOutputsRepository";
 import { toDeviceZoneNotFoundError } from "../device-zones/toDeviceZoneNotFoundError";
+import { toSubcontrollerNotFoundError } from "../subcontrollers/toSubcontrollerNotFoundError";
 import { SDBOutput } from "@sproot/common/database/SDBOutput";
 import { SDBOutputState } from "@sproot/common/database/SDBOutputState";
 import { ControlMode, IOutputBase, OutputPowerValues } from "@sproot/common/outputs/IOutputBase";
@@ -58,7 +59,10 @@ export class OutputsRepository extends HistoryRepository implements IOutputsRepo
         failsafeValue: output.failsafeValue,
       });
     } catch (error) {
-      throw toDeviceZoneNotFoundError(error, output.deviceZoneId);
+      throw toSubcontrollerNotFoundError(
+        toDeviceZoneNotFoundError(error, output.deviceZoneId),
+        output.subcontrollerId,
+      );
     }
   }
 
@@ -85,7 +89,10 @@ export class OutputsRepository extends HistoryRepository implements IOutputsRepo
           failsafeValue: output.failsafeValue,
         });
     } catch (error) {
-      throw toDeviceZoneNotFoundError(error, output.deviceZoneId);
+      throw toSubcontrollerNotFoundError(
+        toDeviceZoneNotFoundError(error, output.deviceZoneId),
+        output.subcontrollerId,
+      );
     }
   }
 

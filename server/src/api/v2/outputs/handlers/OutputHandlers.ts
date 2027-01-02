@@ -13,6 +13,7 @@ import { Models } from "@sproot/common/outputs/Models";
 import { toDeviceZoneId } from "../../shared/toDeviceZoneId";
 import { badRequest } from "../../ResponseHelpers";
 import { DeviceZoneNotFoundError } from "../../../../database/repositories/device-zones/IDeviceZonesRepository";
+import { SubcontrollerNotFoundError } from "../../../../database/repositories/subcontrollers/ISubcontrollersRepository";
 import { toOutputResponse } from "../toOutputResponse";
 
 /**
@@ -118,7 +119,7 @@ export async function addAsync(
     };
     return addOutputResponse;
   } catch (error) {
-    if (error instanceof DeviceZoneNotFoundError) {
+    if (error instanceof DeviceZoneNotFoundError || error instanceof SubcontrollerNotFoundError) {
       return badRequest(request, response, [error.message]);
     }
     addOutputResponse = {
@@ -206,7 +207,7 @@ export async function updateAsync(
   try {
     await outputList.updateOutputAsync(outputData as SDBOutput);
   } catch (error) {
-    if (error instanceof DeviceZoneNotFoundError) {
+    if (error instanceof DeviceZoneNotFoundError || error instanceof SubcontrollerNotFoundError) {
       return badRequest(request, response, [error.message]);
     }
     updateOutputResponse = {
